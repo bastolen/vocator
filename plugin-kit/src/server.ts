@@ -65,8 +65,15 @@ export interface PluginContext {
   db: Kysely<Database>
   /** Creates or changes the tables of this plugin. Start their names with the id of the plugin. */
   migrate(migrations: Migrations): Promise<void>
-  /** Keeps a route for users with a permission: `router.get('/list', allow('hello.greet'), …)`. */
-  allow(permission: string): RequestHandler
+  /**
+   * Says who may use a route, and has to come first in every one:
+   * `router.get('/list', allow('hello.greet'), …)`. A plugin with a route without it does not start.
+   *
+   * - `allow('signed-in')` is for everyone who is signed in.
+   * - After an `owned` permission, the answer has to come from a query with `request.user.reach`.
+   *   `{ reach: false }` is for an answer without items of others, such as after making a new one.
+   */
+  allow(permission: string, options?: { reach?: boolean }): RequestHandler
 }
 
 /** The default export of a plugin's `src/server.ts`. */

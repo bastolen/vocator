@@ -21,9 +21,8 @@ export const config = {
   // Where to send emails, such as smtp://name:password@smtp.example.com:587
   smtpUrl: process.env.SMTP_URL,
   mailFrom: process.env.MAIL_FROM,
-  databaseUrl:
-    process.env.DATABASE_URL ||
-    `postgres://vocator:${process.env.DATABASE_PASSWORD}@127.0.0.1:5433/vocator`,
+  // Docker Compose sets this. Without Docker it has to be in the file.
+  databaseUrl: process.env.DATABASE_URL,
   pluginsDir: resolve(process.env.PLUGINS_DIR ?? `${root}/plugins`),
   webDir: `${root}/web/dist`,
 }

@@ -23,14 +23,15 @@ Your function in `server.ts` gets:
 | Part | What it does |
 | --- | --- |
 | `router` | Only lets in people who are signed in. `request.user` is the one who asks |
-| `allow('hello.greet')` | Keeps a route for people whose role has that permission |
+| `allow('hello.greet')` | Says who may use a route, here people whose role has [that permission](permissions.md) |
 | `db` | The database, through [Kysely](https://kysely.dev). `user_id` in the database is `userId` in the code |
 | `migrate({ … })` | Creates and changes [your own tables](tables.md) |
 
 Check input with [Zod](https://zod.dev). Vocator answers with status 400 when it does not match.
 
 :::caution
-A route without `allow` is open to everyone who is signed in.
+Start every route with `allow`. If one has none, your plugin does not start, and the page Plugins
+says which route it is.
 :::
 
 ## The screen

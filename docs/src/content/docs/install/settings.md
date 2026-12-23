@@ -37,7 +37,27 @@ SMTP_URL='smtp://name:password@smtp.example.com:587'
 MAIL_FROM='Vocator <vocator@example.com>'
 ```
 
-Without them Vocator works too. Administrators then copy the links and pass them on themselves.
+Vocator only sends them over an encrypted connection. `smtps://`, often with port 465, is encrypted
+from the start. With `smtp://`, often with port 587, the mail server has to switch to encryption
+first. Only a mail server on the same computer can do without. For a Vocator in Docker, every mail
+server is on another computer.
+
+Settings after a `?` are not allowed, because they can switch off the encryption. Write a `?` in the
+password as `%3F`.
+
+Without a mail server Vocator works too. Administrators then copy the links and pass them on
+themselves.
+
+## The database
+
+Nothing outside Docker can reach the database. To look inside:
+
+```bash
+docker compose exec db psql -U vocator
+```
+
+When you run Vocator without Docker, set `DATABASE_URL` in `.env` to the address of your own
+PostgreSQL.
 
 ## Change the database password
 
