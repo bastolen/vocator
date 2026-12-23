@@ -58,7 +58,7 @@ export type HeadingLevel = keyof typeof headingSizes
 const id = z.string().regex(/^[\w-]{1,40}$/)
 const align = z.enum(['start', 'center', 'end']).optional()
 const Line = z.object({ text: Parts })
-const Block = z.discriminatedUnion('type', [
+const leaves = [
   z.object({
     id,
     type: z.literal('heading'),
@@ -78,7 +78,36 @@ const Block = z.discriminatedUnion('type', [
     style: z.object({ width: z.literal('full').optional() }).optional(),
   }),
   z.object({ id, type: z.literal('line') }),
-])
+] as const
+const Leaf = z.discriminatedUnion('type', leaves)
+
+/** The widths that a row can have: all the same, or in quarters. */
+export const layouts: Record<number, number[][]> = {
+  2: [
+    [1, 1],
+    [1, 3],
+    [3, 1],
+  ],
+  3: [
+    [1, 1, 1],
+    [2, 1, 1],
+    [1, 2, 1],
+    [1, 1, 2],
+  ],
+  4: [[1, 1, 1, 1]],
+}
+const Columns = z.object({
+  id,
+  type: z.literal('columns'),
+  columns: z
+    .array(z.object({ width: z.number(), blocks: z.array(Leaf).max(500) }))
+    .refine((columns) =>
+      layouts[columns.length]?.some((widths) =>
+        widths.every((width, index) => width === columns[index]!.width),
+      ),
+    ),
+})
+const Block = z.discriminatedUnion('type', [...leaves, Columns])
 
 export const Content = z.object({
   format: z.literal(3),
@@ -91,7 +120,10 @@ export const Content = z.object({
 export type Part = z.infer<typeof Part>
 export type FieldPart = Extract<Part, { type: 'field' }>
 export type Line = z.infer<typeof Line>
-export type Block = z.infer<typeof Block>
+/** A block that can be in a column. */
+export type Leaf = z.infer<typeof Leaf>
+export type Columns = z.infer<typeof Columns>
+export type Block = Leaf | Columns
 export type Content = z.infer<typeof Content>
 
 export const newContent = (): Content => ({
@@ -117,8 +149,14 @@ export interface Problem {
 const isEmpty = (parts: Part[]) =>
   parts.every((part) => part.type === 'text' && part.text.trim() === '')
 
+/** Every block, also those in columns. */
+export const leavesOf = (blocks: Block[]): Leaf[] =>
+  blocks.flatMap((block) =>
+    block.type === 'columns' ? block.columns.flatMap(({ blocks }) => blocks) : [block],
+  )
+
 /** What someone wrote in a block. */
-export const textOf = (block: Block): Part[] =>
+export const textOf = (block: Leaf): Part[] =>
   block.type === 'line'
     ? []
     : block.type === 'text'
@@ -131,13 +169,17 @@ export function findProblems({ subject, blocks }: Content): Problem[] {
   if (isEmpty(subject)) problems.push({ at: 'subject', problem: 'empty' })
   if (!blocks.length) problems.push({ at: 'blocks', problem: 'empty' })
   for (const block of blocks) {
-    if (block.type === 'line') continue
-    const text = textOf(block)
-    if (isEmpty(text)) problems.push({ at: block.id, problem: 'empty' })
-    else if (text.some(({ link }) => link !== undefined && !isGoodLink(link.trim())))
-      problems.push({ at: block.id, problem: 'link' })
-    if (block.type === 'button' && !isGoodLink(block.link.trim()))
-      problems.push({ at: `${block.id}-link`, problem: 'link' })
+    if (block.type === 'columns' && block.columns.every(({ blocks }) => !blocks.length))
+      problems.push({ at: block.id, problem: 'empty' })
+    for (const leaf of leavesOf([block])) {
+      if (leaf.type === 'line') continue
+      const text = textOf(leaf)
+      if (isEmpty(text)) problems.push({ at: leaf.id, problem: 'empty' })
+      else if (text.some(({ link }) => link !== undefined && !isGoodLink(link.trim())))
+        problems.push({ at: leaf.id, problem: 'link' })
+      if (leaf.type === 'button' && !isGoodLink(leaf.link.trim()))
+        problems.push({ at: `${leaf.id}-link`, problem: 'link' })
+    }
   }
   return problems
 }

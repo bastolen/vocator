@@ -166,29 +166,67 @@ test('the format refuses what it does not know, and says what is unfinished', ()
   expect(email([], [text('a\0b\ud800')]).subject).toEqual([text('ab\ufffd')])
 })
 
-test('text has bold, italic and links', async () => {
-  const { html, plain } = await render(
-    email([
+const rich: Block[] = [
+  {
+    id: 'a',
+    type: 'text',
+    lines: [
+      line(
+        text('Read '),
+        { ...text('all '), link: 'https://example.com/?a=1&b=2' },
+        { ...text('about it'), bold: true, link: 'https://example.com/?a=1&b=2' },
+        { ...text('!'), italic: true, link: 'javascript:alert(1)' },
+      ),
+    ],
+  },
+  {
+    id: 'b',
+    type: 'columns',
+    columns: [
       {
-        id: 'a',
-        type: 'text',
-        lines: [
-          line(
-            text('Read '),
-            { ...text('all '), link: 'https://example.com/?a=1&b=2' },
-            { ...text('about it'), bold: true, link: 'https://example.com/?a=1&b=2' },
-            { ...text('!'), italic: true, link: 'javascript:alert(1)' },
-          ),
-        ],
+        width: 1,
+        blocks: [{ id: 'c', type: 'heading', level: 3, align: 'center', text: [text('When')] }],
       },
-    ]),
-  )
+      {
+        width: 3,
+        blocks: [{ id: 'd', type: 'button', text: [text('Go')], link: 'https://example.com' }],
+      },
+    ],
+  },
+]
+
+test('text has bold and links, and columns have widths', async () => {
+  const { html, plain } = await render(email(rich))
   const page = fillHtml(html, {})
   expect(page).toContain(
     '<a href="https://example.com/?a=1&#38;b=2" style="color:inherit">all <strong>about it</strong></a><em>!</em>',
   )
+  expect(page).toContain('mj-column-per-25')
+  expect(page).toContain('mj-column-per-75')
   expect(page).not.toContain('javascript')
-  expect(fill(plain, {})).toBe('Read all about it (https://example.com/?a=1&b=2)!')
+  expect(fill(plain, {})).toBe(
+    'Read all about it (https://example.com/?a=1&b=2)!\n\nWhen\n\nGo: https://example.com',
+  )
+})
+
+test('a row has two to four columns, and no rows inside', () => {
+  const parse = (...columns: object[]) =>
+    Content.safeParse({
+      ...{ format: 3, subject: [], preview: [] },
+      blocks: [{ id: 'a', type: 'columns', columns }],
+    }).success
+  const one = { width: 1, blocks: [] }
+  expect(parse(one, one)).toBe(true)
+  expect(parse(one, { width: 3, blocks: [] })).toBe(true)
+  expect(parse(one)).toBe(false)
+  expect(parse(one, one, one, one, one)).toBe(false)
+  expect(parse(one, { width: 5, blocks: [] })).toBe(false)
+  expect(
+    parse(one, { width: 1, blocks: [{ id: 'b', type: 'columns', columns: [one, one] }] }),
+  ).toBe(false)
+  expect(findProblems(email([{ id: 'a', type: 'columns', columns: [one, one] }]))).toEqual([
+    { at: 'a', problem: 'empty' },
+  ])
 })
 
 test('a heading holds no links', () => {

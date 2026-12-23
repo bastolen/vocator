@@ -57,9 +57,13 @@ const en = {
     heading: 'Heading',
     text: 'Text',
     button: 'Button',
+    columns: 'Columns',
     line: 'Divider',
   },
-  howToMove: 'Drag a block to move it. With the keyboard, use Alt and the arrow keys.',
+  addHere: 'Add',
+  howToMove:
+    'Drag a block to move it, also next to another block. With the keyboard, use Alt and the arrow keys.',
+  newColumn: 'new column',
   writeHere: {
     heading: 'Write a heading',
     text: 'Write your text',
@@ -67,11 +71,15 @@ const en = {
   },
   toolsOf: (block: string) => `Tools: ${block}`,
   settings: 'Settings',
+  columnAt: (place: string) => `Column ${place}`,
   chooseBlock: 'Choose a block to see its settings here.',
   noSettings: 'This block has no settings.',
   move: 'Move',
   up: 'Move up',
   down: 'Move down',
+  columnBefore: 'Move to the previous column',
+  columnAfter: 'Move to the next column',
+  outOfColumns: 'Move out of the columns',
   copyBlock: 'Duplicate',
   remove: 'Delete',
   bold: 'Bold',
@@ -87,6 +95,11 @@ const en = {
   headingLevel: 'Heading level',
   fullWidth: 'Full width',
   heading: (level: number) => `Heading ${level}`,
+  howMany: 'Number of columns',
+  widths: 'Column widths',
+  equal: 'Equal',
+  column: (place: string, count: string) => `Column ${place} of ${count}`,
+  inColumn: (place: string) => `in column ${place}`,
   link: 'Link',
   linkHint: 'Starts with https://, mailto: or tel:',
   blockAt: (kind: string, place: string) => `${place}. ${kind}`,
@@ -106,6 +119,8 @@ const en = {
         : problem === 'link'
           ? `${block}: give a full address, such as https://example.com`
           : `${block}: write something, or delete it.`,
+
+  nothingInside: (block: string) => `${block}: add a block to it, or delete it.`,
 
   // Publishing
   publish: 'Publish',
@@ -206,10 +221,13 @@ const nl: typeof en = {
     heading: 'Kop',
     text: 'Tekst',
     button: 'Knop',
+    columns: 'Kolommen',
     line: 'Scheidingslijn',
   },
+  addHere: 'Toevoegen',
   howToMove:
-    'Sleep een blok om het te verplaatsen. Met het toetsenbord gebruik je Alt en de pijltjestoetsen.',
+    'Sleep een blok om het te verplaatsen, ook naast een ander blok. Met het toetsenbord gebruik je Alt en de pijltjestoetsen.',
+  newColumn: 'nieuwe kolom',
   writeHere: {
     heading: 'Schrijf een kop',
     text: 'Schrijf je tekst',
@@ -218,11 +236,15 @@ const nl: typeof en = {
   toolsOf: (block) => `Gereedschap: ${block}`,
   settings: 'Instellingen',
   fullWidth: 'Volledige breedte',
+  columnAt: (place) => `Kolom ${place}`,
   chooseBlock: 'Kies een blok om de instellingen hier te zien.',
   noSettings: 'Dit blok heeft geen instellingen.',
   move: 'Verplaatsen',
   up: 'Omhoog verplaatsen',
   down: 'Omlaag verplaatsen',
+  columnBefore: 'Naar de vorige kolom',
+  columnAfter: 'Naar de volgende kolom',
+  outOfColumns: 'Uit de kolommen',
   copyBlock: 'Dupliceren',
   remove: 'Verwijderen',
   bold: 'Vet',
@@ -237,6 +259,11 @@ const nl: typeof en = {
   aligns: { left: 'Links uitlijnen', center: 'Centreren', right: 'Rechts uitlijnen' },
   headingLevel: 'Kopniveau',
   heading: (level) => `Kop ${level}`,
+  howMany: 'Aantal kolommen',
+  widths: 'Kolombreedtes',
+  equal: 'Gelijk',
+  column: (place, count) => `Kolom ${place} van ${count}`,
+  inColumn: (place) => `in kolom ${place}`,
   link: 'Link',
   linkHint: 'Begint met https://, mailto: of tel:',
   blockAt: (kind, place) => `${place}. ${kind}`,
@@ -255,6 +282,8 @@ const nl: typeof en = {
         : problem === 'link'
           ? `${block}: geef een volledig adres, zoals https://example.com`
           : `${block}: schrijf iets, of verwijder dit blok.`,
+
+  nothingInside: (block) => `${block}: voeg er een blok aan toe, of verwijder dit blok.`,
 
   publish: 'Publiceren',
   publishTitle: (number) => `Versie ${number} publiceren`,

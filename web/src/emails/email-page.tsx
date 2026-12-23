@@ -19,6 +19,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useExplain, useTask } from '../use-task.ts'
 import { words } from '../words.ts'
+import { inOrder, isColumns } from './blocks.ts'
 import { Details } from './details.tsx'
 import { useDraft, type Draft, type Email, type Problem, type Version } from './draft.ts'
 import { Editor } from './editor.tsx'
@@ -153,10 +154,12 @@ function EditEmail({ email, reload, canEmail }: Props) {
 
   const { content, problems } = state
   function say(problem: Problem) {
-    const { blocks } = content
-    const index = blocks.findIndex(({ id }) => problem.at === id || problem.at === `${id}-link`)
-    const block = blocks[index]
-    return text.problem(problem, block && text.blockAt(text.kinds[block.type], number(index + 1)))
+    const all = inOrder(content.blocks)
+    const index = all.findIndex(({ id }) => problem.at === id || problem.at === `${id}-link`)
+    const block = all[index]
+    const name = block && text.blockAt(text.kinds[block.type], number(index + 1))
+    if (name && isColumns(block)) return text.nothingInside(name)
+    return text.problem(problem, name)
   }
   // Nobody has to see what is missing before they want to publish.
   const shown = problems.filter(({ at }) => wanted?.problems.some((other) => other.at === at))

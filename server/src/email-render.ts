@@ -2,10 +2,11 @@ import { createRequire } from 'node:module'
 import {
   isGoodLink,
   headingSizes,
+  leavesOf,
   textOf,
-  type Block,
   type Content,
   type FieldPart,
+  type Leaf,
   type Part,
   type Person,
 } from './email-content.ts'
@@ -57,7 +58,7 @@ export async function render(content: Content) {
 
   // MJML gets a tree and no text to read, so nothing that someone writes can become a tag of MJML.
   const { html } = await mjml(withDefaults(toTree(content, put)), options)
-  const plain = content.blocks
+  const plain = leavesOf(content.blocks)
     .map((block) => {
       if (block.type === 'line') return '---'
       if (block.type === 'text') {
@@ -120,7 +121,37 @@ const plainRich = (parts: Part[], put: Put) =>
 
 /** The whole email as MJML. */
 function toTree({ subject, preview, blocks }: Content, put: Put): Node {
-  const direction = readsRightToLeft([...subject, ...blocks.flatMap(textOf)]) ? 'rtl' : 'ltr'
+  const leaves = leavesOf(blocks)
+  const direction = readsRightToLeft([...subject, ...leaves.flatMap(textOf)]) ? 'rtl' : 'ltr'
+  const toNode = (block: Leaf) => draw(block, put, direction)
+  const column = (blocks: Leaf[], width?: string): Node => ({
+    tagName: 'mj-column',
+    attributes: { direction, ...(width && { width }) },
+    children: blocks.map(toNode),
+  })
+
+  // Blocks under each other share a section, and every row with columns has its own.
+  const sections: Node[][] = []
+  let open: Leaf[] | undefined
+  for (const block of blocks) {
+    if (block.type !== 'columns') {
+      if (open) open.push(block)
+      else sections.push([])
+      open ??= [block]
+      sections[sections.length - 1] = [column(open)]
+      continue
+    }
+    open = undefined
+    const whole = block.columns.reduce((sum, { width }) => sum + width, 0)
+    const equal = block.columns.every(({ width }) => width === block.columns[0]!.width)
+    sections.push(
+      block.columns.map(({ width, blocks }) =>
+        column(blocks, equal ? undefined : `${(width / whole) * 100}%`),
+      ),
+    )
+  }
+  if (!sections.length) sections.push([column([])])
+
   return {
     tagName: 'mjml',
     attributes: { dir: direction },
@@ -131,7 +162,7 @@ function toTree({ subject, preview, blocks }: Content, put: Put): Node {
           { tagName: 'mj-title', content: write(subject, put, escape) },
           { tagName: 'mj-preview', content: write(preview, put, escape) },
           // Without this, only the text of a wide button is a link.
-          ...(blocks.some(isWide)
+          ...(leaves.some(isWide)
             ? [
                 {
                   tagName: 'mj-style',
@@ -145,19 +176,14 @@ function toTree({ subject, preview, blocks }: Content, put: Put): Node {
       {
         tagName: 'mj-body',
         attributes: { 'background-color': '#ffffff' },
-        children: [
-          {
-            tagName: 'mj-section',
-            attributes: { direction, padding: '20px 0' },
-            children: [
-              {
-                tagName: 'mj-column',
-                attributes: { direction },
-                children: blocks.map((block) => draw(block, put, direction)),
-              },
-            ],
+        children: sections.map((children, index) => ({
+          tagName: 'mj-section',
+          attributes: {
+            direction,
+            padding: `${index ? 0 : 20}px 0 ${index === sections.length - 1 ? 20 : 0}px`,
           },
-        ],
+          children,
+        })),
       },
     ],
   }
@@ -194,11 +220,11 @@ function readsRightToLeft(parts: Part[]) {
   return /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}]/u.test(letter)
 }
 
-const isWide = (block: Block) => block.type === 'button' && block.style?.width === 'full'
+const isWide = (block: Leaf) => block.type === 'button' && block.style?.width === 'full'
 
 const font = { 'font-family': 'Arial, Helvetica, sans-serif', color: '#1f1f1f' }
 
-function draw(block: Block, put: Put, direction: string): Node {
+function draw(block: Leaf, put: Put, direction: string): Node {
   const [start, end] = direction === 'rtl' ? ['right', 'left'] : ['left', 'right']
   const align = { start, end, center: 'center' }[('align' in block && block.align) || 'start']
   switch (block.type) {

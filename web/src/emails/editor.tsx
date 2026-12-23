@@ -19,17 +19,32 @@ import {
 } from '@vocator/ui-kit'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { textOf, type Block, type Content } from '../../../server/src/email-content.ts'
+import { leavesOf, textOf, type Block, type Content } from '../../../server/src/email-content.ts'
 import { usePhone } from '../use-phone.ts'
 import { useRoom } from '../use-room.ts'
 import { AnyBlock, blockIcons, type Tools, type Way } from './block.tsx'
-import { duplicate, find, insert, moveTo, newBlock, remove, replace, step } from './blocks.ts'
+import {
+  duplicate,
+  find,
+  inOrder,
+  insert,
+  isColumns,
+  moveTo,
+  newBlock,
+  pathTo,
+  putBeside,
+  remove,
+  replace,
+  step,
+  type Place,
+  type Step,
+} from './blocks.ts'
 import type { Around } from './bar-place.ts'
 import { newId, type Problem } from './draft.ts'
-import { useDrag, type Dragged } from './use-drag.ts'
+import { useDrag, type Dragged, type Target } from './use-drag.ts'
 import { emailWords } from './words.ts'
 
-const kinds = ['heading', 'text', 'button', 'line'] as const
+const kinds = ['heading', 'text', 'button', 'columns', 'line'] as const
 
 /** The steps that Undo goes back. Typing in one block is one step, until someone waits a moment. */
 function useHistory(blocks: Block[], onChange: (blocks: Block[]) => void) {
@@ -94,7 +109,7 @@ export function Editor({
   const { number } = useLanguage()
   const { blocks } = content
   const canvas = useRef<HTMLOListElement>(null)
-  const [selected, setSelected] = useState<string>()
+  const [selected, setSelected] = useState<Step>()
   const [news, setNews] = useState('')
   const [side, setSide] = useState<HTMLElement | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -105,7 +120,11 @@ export function Editor({
   const history = useHistory(blocks, onChange)
   const { now } = history
   const kindOf = (block: Block) => text.kinds[block.type]
-  const chosen = blocks.find(({ id }) => id === selected)
+  const all = inOrder(blocks)
+  const path = pathTo(blocks, selected)
+  const chosen = path.length ? all.find(({ id }) => id === path.at(-1)!.id) : undefined
+  const column = path.at(-1)?.column
+  const nameOf = (block: Block) => text.blockAt(kindOf(block), number(all.indexOf(block) + 1))
 
   function around(): Around {
     const box = free.current!.getBoundingClientRect()
@@ -117,8 +136,10 @@ export function Editor({
     return { view, middle: middle.current!.getBoundingClientRect(), row: box }
   }
 
-  function focus(id: string) {
-    const element = canvas.current?.querySelector<HTMLElement>(`[data-block="${id}"]`)
+  function focus(id: string, column?: number) {
+    const element = canvas.current?.querySelector<HTMLElement>(
+      column === undefined ? `[data-block="${id}"]` : `[data-row="${id}"][data-column="${column}"]`,
+    )
     element?.focus()
     // The browser does not scroll to something that had the focus already.
     element?.scrollIntoView({ block: 'nearest' })
@@ -128,29 +149,38 @@ export function Editor({
   function tell(id: string) {
     const found = find(now.current, id)
     if (!found) return
-    const { block, index } = found
-    setNews(text.movedTo(kindOf(block), number(index + 1), number(now.current.length)))
+    const { place, block, count } = found
+    const where = text.movedTo(kindOf(block), number(place.index + 1), number(count))
+    setNews(
+      place.row === undefined ? where : `${where}, ${text.inColumn(number(place.column! + 1))}`,
+    )
   }
 
   function show(next: Block[], id: string) {
     if (next === now.current) return
     flushSync(() => {
       history.set(next)
-      setSelected(id)
+      setSelected({ id })
     })
     focus(id)
     flushSync(() => tell(id))
   }
 
   /** After the block that is selected. Without one, at the end. */
-  function placeAfter() {
-    const found = selected && find(now.current, selected)
-    return found ? found.index + 1 : now.current.length
+  function placeAfter(): Place {
+    const found = selected && find(now.current, selected.id)
+    if (!found) return { index: now.current.length }
+    const inside = isColumns(found.block) && found.block.columns[selected.column ?? -1]
+    if (inside) return { row: selected.id, column: selected.column, index: inside.blocks.length }
+    return { ...found.place, index: found.place.index + 1 }
   }
 
-  function add(type: Block['type'], index = placeAfter()) {
+  function add(type: Block['type'], place = placeAfter()) {
     const block = newBlock(type, newId(), now.current)
-    show(insert(now.current, block, index), block.id)
+    // A row does not fit in a column, so it comes after the row that this is in.
+    const row = now.current.findIndex(({ id }) => id === place.row)
+    const to = type === 'columns' && row >= 0 ? { index: row + 1 } : place
+    show(insert(now.current, block, to), block.id)
     // Someone who adds text wants to type. The menu gives the focus back to its button first.
     requestAnimationFrame(() => {
       const element = canvas.current?.querySelector<HTMLElement>(`[data-block="${block.id}"]`)
@@ -158,11 +188,18 @@ export function Editor({
     })
   }
 
-  function drop(what: Dragged, index: number) {
+  function drop(what: Dragged, to: Target) {
     const { current } = now
-    if ('id' in what) return show(moveTo(current, what.id, index), what.id)
-    const block = newBlock(what.type, newId(), current)
-    show(insert(current, block, index), block.id)
+    const block =
+      'id' in what ? find(current, what.id)?.block : newBlock(what.type, newId(), current)
+    if (!block) return
+    const next =
+      'beside' in to
+        ? putBeside(current, block, to, newId())
+        : 'id' in what
+          ? moveTo(current, block.id, to)
+          : insert(current, block, to)
+    show(next, block.id)
   }
 
   /** Goes on typing in a block. Says whether that has a text. */
@@ -180,67 +217,83 @@ export function Editor({
 
   const { grab, shown } = useDrag({ canvas, scroller, blocks, onDrop: drop })
 
-  const written = [...content.subject, ...blocks.flatMap(textOf)].map((part) =>
+  const written = [...content.subject, ...leavesOf(blocks).flatMap(textOf)].map((part) =>
     part.type === 'text' ? part.text : '',
   )
   const direction = rightToLeft.test(written.join('').match(/\p{L}/u)?.[0] ?? '') ? 'rtl' : 'ltr'
 
   const tools: Tools = {
     blocks,
-    selected: chosen?.id,
+    selected: path.at(-1),
     side,
     around,
     direction,
     dragged: shown && 'id' in shown.drag.what ? shown.drag.what.id : undefined,
     select: setSelected,
-    focus: () => selected && focus(selected),
+    focus: () => selected && focus(selected.id, selected.column),
     errorOf: (id) =>
       problems.filter(({ at }) => at === id || at === `${id}-link`).map((problem) => say(problem)),
     change: (block) => history.set(replace(now.current, block), block.id),
     move(id: string, way: Way) {
       const to = step(now.current, id, way)
       // The menu gives the focus back to its button first.
-      if (to !== undefined) requestAnimationFrame(() => show(moveTo(now.current, id, to), id))
+      if (to) requestAnimationFrame(() => show(moveTo(now.current, id, to), id))
     },
     copy(id) {
       const found = find(now.current, id)
       if (!found) return
       const block = duplicate(found.block, newId)
-      show(insert(now.current, block, found.index + 1), block.id)
+      const place = { ...found.place, index: found.place.index + 1 }
+      show(insert(now.current, block, place), block.id)
     },
     remove(id) {
       const found = find(now.current, id)
       if (!found) return
+      const all = inOrder(now.current).map(({ id }) => id)
       const next = remove(now.current, id)
-      const near = (next[found.index] ?? next.at(-1))?.id
+      const left = new Set(inOrder(next).map(({ id }) => id))
+      const at = all.indexOf(id)
+      const near =
+        all.slice(at).find((id) => left.has(id)) ?? all.slice(0, at).findLast((id) => left.has(id))
       flushSync(() => {
         history.set(next)
-        setSelected(near)
+        setSelected(near ? { id: near } : undefined)
       })
       if (near) focus(near)
       else adder.current?.querySelector('button')?.focus()
       toast({
         kind: 'info',
         title: text.blockRemoved(kindOf(found.block)),
-        action: { label: text.undo, onClick: () => putBack.current(found.block, found.index) },
+        action: { label: text.undo, onClick: () => putBack.current(found.block, found.place) },
       })
     },
     grab: (event, id) => {
       const block = find(now.current, id)?.block
       if (block) grab(event, { id }, kindOf(block))
     },
+    adder: (row, column) => (
+      <Adder
+        place="column"
+        onAdd={(type) => add(type, { row, column, index: 0 })}
+        without="columns"
+      />
+    ),
   }
 
   // The toast stays while someone goes on writing, so it needs what is there by then.
-  const putBack = useRef((_block: Block, _index: number) => {})
-  putBack.current = (block, index) => {
+  const putBack = useRef((_block: Block, _place: Place) => {})
+  putBack.current = (block, place) => {
     if (find(now.current, block.id)) return
-    show(insert(now.current, block, Math.min(index, now.current.length)), block.id)
+    const row = now.current.some(({ id }) => id === place.row)
+    show(
+      insert(now.current, block, row ? place : { index: Math.min(place.index, blocks.length) }),
+      block.id,
+    )
   }
   const adder = useRef<HTMLDivElement>(null)
 
   function takeStep(way: 'undo' | 'redo') {
-    const last = selected
+    const last = selected?.id
     const before = document.activeElement
     const typing = document.activeElement?.matches('[role=textbox]')
     let done = false
@@ -279,12 +332,24 @@ export function Editor({
       if (target.closest('[popover]')) return
       return takeStep(way)
     }
-    const { block: id } = target.dataset
-    if (!id || event.altKey) return
+    const { block: id, row, column } = target.dataset
+    if (!(id || row) || event.altKey) return
+    if (event.key === 'Escape') {
+      const up = path.at(-2)
+      if (!up) return
+      event.preventDefault()
+      return focus(up.id, up.column)
+    }
+    if (event.key === 'Enter' && !id) {
+      event.preventDefault()
+      return target.querySelector<HTMLElement>('[data-block], button')?.focus()
+    }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     event.preventDefault()
-    const at = blocks.findIndex((block) => block.id === id)
-    const next = blocks[event.key === 'ArrowDown' ? at + 1 : at - 1]
+    const all = inOrder(blocks)
+    // From a column, the arrows go to the blocks around the start of its row.
+    const at = all.findIndex((block) => block.id === (id ?? row))
+    const next = event.key === 'ArrowDown' ? all[at + 1] : all[at - (column ? 0 : 1)]
     if (next) focus(next.id)
   }
 
@@ -388,16 +453,18 @@ export function Editor({
               // While someone drags, only the line matters.
               className={cx('mx-auto max-w-[600px] py-3', shown && '[&_button]:invisible')}
             >
-              <Adder end onAdd={(type) => add(type, blocks.length)} />
+              <Adder place="end" onAdd={(type) => add(type, { index: blocks.length })} />
             </div>
           </div>
         </div>
         <SidePanel
           label={text.settings}
           title={
-            chosen
-              ? text.blockAt(kindOf(chosen), number(blocks.indexOf(chosen) + 1))
-              : text.settings
+            !chosen
+              ? text.settings
+              : column === undefined
+                ? nameOf(chosen)
+                : text.columnAt(number(column + 1))
           }
           icon={chosen && blockIcons[chosen.type]}
           width={248}
@@ -417,6 +484,7 @@ export function Editor({
             style={{ left: shown.x + 14, top: shown.y + 10 }}
           >
             {shown.drag.label}
+            {shown.drop && 'beside' in shown.drop.to && `: ${text.newColumn}`}
           </span>
         </div>
       )}
@@ -430,34 +498,38 @@ const beside = 'sticky top-20 max-h-[calc(100dvh-6rem)] shrink-0 overflow-y-auto
 
 function Adder({
   onAdd,
-  end,
+  place,
+  without,
 }: {
   onAdd: (type: Block['type']) => void
-  /** Whether it is the one below the last block. */
-  end?: boolean
+  /** Where the block comes: at the end of the email or in an empty column. */
+  place?: 'end' | 'column'
+  without?: Block['type']
 }) {
   const text = useWords(emailWords)
   const phone = usePhone()
   const [open, setOpen] = useState(false)
-  const choices = kinds.map((type) => ({
-    label: text.kinds[type],
-    icon: blockIcons[type],
-    onSelect: () => onAdd(type),
-  }))
+  const choices = kinds
+    .filter((type) => type !== without)
+    .map((type) => ({
+      label: text.kinds[type],
+      icon: blockIcons[type],
+      onSelect: () => onAdd(type),
+    }))
   const line = <span aria-hidden className="grow border-t-[1.5px] border-dashed border-rose/50" />
   const button = (props: object) =>
-    end ? (
+    place ? (
       <div dir={document.documentElement.dir} className="flex items-center gap-2">
         {line}
         <button
           {...props}
           type="button"
           // The list of what is missing goes here.
-          data-name="blocks"
+          data-name={place === 'end' ? 'blocks' : undefined}
           className="flex h-8 items-center gap-1.5 rounded-control border border-rose/50 bg-[#fae1ea] px-2.5 font-sans text-small font-semibold text-mulberry outline-mulberry hover:bg-[#f5cddb] focus-visible:shadow-[0_0_0_5px_#fff] max-sm:h-11"
         >
           <Glyph icon={PlusIcon} size={14} />
-          {text.addBlock}
+          {place === 'end' ? text.addBlock : text.addHere}
         </button>
         {line}
       </div>

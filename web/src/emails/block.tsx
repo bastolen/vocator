@@ -1,6 +1,10 @@
 import {
   ArrowDownIcon,
+  ArrowLeftIcon,
+  ArrowLineDownIcon,
+  ArrowRightIcon,
   ArrowUpIcon,
+  ColumnsIcon,
   CopyIcon,
   CursorClickIcon,
   DotsSixVerticalIcon,
@@ -33,6 +37,7 @@ import {
   Menu,
   Popover,
   Segmented,
+  SelectField,
   Stack,
   Switch,
   useLanguage,
@@ -40,6 +45,7 @@ import {
   type MenuItem,
 } from '@vocator/ui-kit'
 import {
+  Fragment,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -51,14 +57,16 @@ import {
 import {
   headingSizes,
   isGoodLink,
-  textOf,
+  layouts,
   type Block,
+  type Columns,
   type HeadingLevel,
+  type Leaf,
 } from '../../../server/src/email-content.ts'
 import { createPortal } from 'react-dom'
 import { words } from '../words.ts'
 import { placeBar, type Around } from './bar-place.ts'
-import { step } from './blocks.ts'
+import { closest, inOrder, partsOf, setWidths, step, widthsOf, type Step } from './blocks.ts'
 import { EditText, useTextEditor } from './rich-text.tsx'
 import { emailWords } from './words.ts'
 
@@ -66,6 +74,7 @@ export const blockIcons = {
   heading: TextAaIcon,
   text: TextTIcon,
   button: CursorClickIcon,
+  columns: ColumnsIcon,
   line: MinusIcon,
 }
 
@@ -74,11 +83,11 @@ export type Way = Parameters<typeof step>[2]
 /** What every block can do, from the editor around it. */
 export interface Tools {
   blocks: Block[]
-  selected?: string
+  selected?: Step
   /** The block that someone drags now. */
   dragged?: string
   errorOf: (id: string) => string[]
-  select: (id: string) => void
+  select: (step: Step) => void
   /** Puts the keyboard at what is selected. */
   focus: () => void
   change: (block: Block) => void
@@ -92,6 +101,8 @@ export interface Tools {
   around: () => Around
   /** How the email reads. */
   direction: 'ltr' | 'rtl'
+  /** The button that adds a block to an empty column. */
+  adder: (row: string, column: number) => ReactNode
 }
 
 /** Finishes an address that someone typed without the start. */
@@ -126,7 +137,8 @@ function Frame({
 }) {
   const text = useWords(emailWords)
   const bar = useRef<HTMLDivElement>(null)
-  const selected = tools.selected === block.id
+  const inside = tools.selected?.id === block.id
+  const selected = inside && tools.selected?.column === undefined
   const errors = tools.errorOf(block.id)
   const { id } = block
   const errorId = `${id}-error`
@@ -141,11 +153,14 @@ function Frame({
   const ways: [Way, string, typeof ArrowUpIcon][] = [
     ['up', text.up, ArrowUpIcon],
     ['down', text.down, ArrowDownIcon],
+    ['before', text.columnBefore, ArrowLeftIcon],
+    ['after', text.columnAfter, ArrowRightIcon],
+    ['out', text.outOfColumns, ArrowLineDownIcon],
   ]
   const moves = ways.map(([way, label, icon]): MenuItem => ({
     label,
     icon,
-    disabled: step(tools.blocks, id, way) === undefined,
+    disabled: !step(tools.blocks, id, way),
     onSelect: () => tools.move(id, way),
   }))
 
@@ -154,7 +169,13 @@ function Frame({
     const inText = (event.target as HTMLElement).isContentEditable
     if (!here && !inText) return
     if (event.altKey && !event.metaKey && !event.ctrlKey) {
-      const way = { ArrowUp: 'up', ArrowDown: 'down' }[event.key] as Way | undefined
+      const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
+      const way = {
+        ArrowUp: 'up',
+        ArrowDown: 'down',
+        // In text these go to another word.
+        ...(here && { ArrowLeft: rtl ? 'after' : 'before', ArrowRight: rtl ? 'before' : 'after' }),
+      }[event.key] as Way | undefined
       if (!way) return
       event.preventDefault()
       event.stopPropagation()
@@ -186,14 +207,15 @@ function Frame({
       aria-describedby={errors.length ? errorId : undefined}
       data-block={id}
       data-name={id}
-      onFocus={() => {
-        if (!selected) tools.select(id)
+      onFocus={(event) => {
+        event.stopPropagation()
+        if (!selected) tools.select({ id })
       }}
       onKeyDown={keys}
       onPointerDown={(event) => {
         // With a mouse, anywhere that is not text. A finger scrolls the page there.
         const inside = (event.target as HTMLElement).closest(
-          '[contenteditable], button, input, [popover]',
+          '[contenteditable], button, input, [popover], [data-edge]',
         )
         if (event.pointerType === 'mouse' && !inside) tools.grab(event, id)
       }}
@@ -237,7 +259,7 @@ function Frame({
           <IconButton icon={TrashIcon} label={text.remove} onClick={() => tools.remove(id)} />
         </Toolbar>
       )}
-      {selected &&
+      {inside &&
         tools.side &&
         createPortal(
           <div
@@ -485,9 +507,9 @@ function LinkForm({ editor, link, empty }: { editor: Editor; link?: string; empt
   )
 }
 
-type Written = Extract<Block, { type: 'heading' | 'text' | 'button' }>
+type Written = Extract<Leaf, { type: 'heading' | 'text' | 'button' }>
 
-type Side = NonNullable<Extract<Block, { type: 'text' }>['align']>
+type Side = NonNullable<Extract<Leaf, { type: 'text' }>['align']>
 
 /** Left and right are what people see. An email keeps the start and the end, for any language. */
 function Align({
@@ -561,6 +583,7 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
   })
   const align = block.align ?? 'start'
   const [size, height] = headingSizes[(type === 'heading' && block.level) || 1]
+  const parts = partsOf(block)
   const wide = block.type === 'button' && block.style?.width === 'full'
   const settings = (
     <>
@@ -611,7 +634,7 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
       )}
     </>
   )
-  const empty = textOf(block).length ? undefined : text.writeHere[type]
+  const empty = parts.length ? undefined : text.writeHere[type]
   const side = { start: 'text-start', center: 'text-center', end: 'text-end' }[align]
   return (
     <Frame
@@ -650,11 +673,131 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
   )
 }
 
+function ColumnsBlock({ block, label, tools }: { block: Columns; label: string; tools: Tools }) {
+  const text = useWords(emailWords)
+  const { number } = useLanguage()
+  const row = useRef<HTMLDivElement>(null)
+  const { columns } = block
+  const widths = widthsOf(block)
+  const parts = { 1: '¼', 2: '½', 3: '¾' } as Record<number, string>
+  const nameOf = (widths: number[]) =>
+    new Set(widths).size === 1 ? text.equal : widths.map((width) => parts[width]).join(' ')
+  const choices = layouts[columns.length]!
+  const same = (one: number[]) => one.join() === widths.join()
+  const isChosen = tools.selected?.id === block.id
+  const chosen = isChosen ? tools.selected?.column : undefined
+  return (
+    <Frame
+      block={block}
+      label={label}
+      tools={tools}
+      onEnter={() => row.current?.querySelector<HTMLElement>('[data-block], button')?.focus()}
+      settings={
+        <>
+          <SelectField
+            label={text.howMany}
+            options={[2, 3, 4].map((count) => ({ value: String(count), label: number(count) }))}
+            value={String(columns.length)}
+            onChange={(count) => tools.change(setWidths(block, layouts[Number(count)]![0]!))}
+          />
+          {choices.length > 1 && (
+            <SelectField
+              label={text.widths}
+              options={choices.map((widths, index) => ({
+                value: String(index),
+                label: nameOf(widths),
+              }))}
+              value={String(choices.findIndex(same))}
+              onChange={(index) => tools.change(setWidths(block, choices[Number(index)]!))}
+            />
+          )}
+        </>
+      }
+    >
+      <div ref={row} className="flex flex-col py-2 sm:flex-row">
+        {columns.map(({ width, blocks }, index) => (
+          <Fragment key={index}>
+            <ol
+              data-row={block.id}
+              data-column={index}
+              aria-label={text.column(number(index + 1), number(columns.length))}
+              tabIndex={-1}
+              onFocus={(event) => {
+                if (event.target !== event.currentTarget) return
+                event.stopPropagation()
+                tools.select({ id: block.id, column: index })
+              }}
+              className={cx(
+                'min-h-14 min-w-0 scroll-my-2 rounded-[4px] outline-offset-0',
+                chosen === index
+                  ? 'shadow-[inset_0_0_0_2px_#7a1f45]'
+                  : 'shadow-[inset_0_0_0_1px_#e6dade]',
+              )}
+              style={{ flex: `${width} 1 0` }}
+            >
+              {blocks.map((leaf) => (
+                <li key={leaf.id}>
+                  <AnyBlock block={leaf} tools={tools} />
+                </li>
+              ))}
+              {!blocks.length && <li className="px-1.5 py-3">{tools.adder(block.id, index)}</li>}
+            </ol>
+            {index < columns.length - 1 &&
+              choices.length > 1 &&
+              isChosen &&
+              chosen === undefined && (
+                <Edge
+                  row={row}
+                  onMove={(share) => {
+                    const next = closest(columns.length, index, share, widths)
+                    if (!same(next)) tools.change(setWidths(block, next))
+                  }}
+                />
+              )}
+          </Fragment>
+        ))}
+      </div>
+    </Frame>
+  )
+}
+
+/** The edge between two columns. The list of widths does the same for the keyboard. */
+function Edge({
+  row,
+  onMove,
+}: {
+  row: { current: HTMLElement | null }
+  onMove: (share: number) => void
+}) {
+  return (
+    <span
+      data-edge
+      aria-hidden
+      onPointerDown={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+        event.currentTarget.setPointerCapture(event.pointerId)
+      }}
+      onPointerMove={(event) => {
+        if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
+        const { left, width } = row.current!.getBoundingClientRect()
+        const share = (event.clientX - left) / width
+        onMove(getComputedStyle(row.current!).direction === 'rtl' ? 1 - share : share)
+      }}
+      className="relative z-3 -mx-3 hidden w-6 shrink-0 cursor-col-resize touch-none place-items-center sm:grid"
+    >
+      <span className="h-10 w-1.5 rounded-full bg-[#7a1f45]" />
+    </span>
+  )
+}
+
 export function AnyBlock({ block, tools }: { block: Block; tools: Tools }) {
   const text = useWords(emailWords)
   const { number } = useLanguage()
-  const place = tools.blocks.findIndex(({ id }) => id === block.id) + 1
+  // One count for the whole email, also in columns, so every block has a name of its own.
+  const place = inOrder(tools.blocks).findIndex(({ id }) => id === block.id) + 1
   const label = text.blockAt(text.kinds[block.type], number(place))
+  if (block.type === 'columns') return <ColumnsBlock block={block} label={label} tools={tools} />
   if (block.type !== 'line') {
     return <WrittenBlock block={block} label={label} tools={tools} />
   }
