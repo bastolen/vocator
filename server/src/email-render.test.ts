@@ -180,6 +180,7 @@ const rich: Block[] = [
     ],
   },
   { id: 'e', type: 'list', items: [line(text('Clay')), line(firstName('you {x} | y'))] },
+  { id: 'q', type: 'quote', lines: [line(text('Go <on>'))], by: 'Ada {x}', look: 'pull' },
   { id: 'f', type: 'list', ordered: true, items: [line(text('{{firstName}}'))] },
   {
     id: 'b',
@@ -209,8 +210,33 @@ test('text has bold, links and lists, and columns have widths', async () => {
   expect(page).toContain('mj-column-per-75')
   expect(page).not.toContain('javascript')
   expect(fill(plain, { firstName: 'Ada' })).toBe(
-    'Read all about it (https://example.com/?a=1&b=2)!\n\n- Clay\n- Ada\n\n1. {{firstName}}\n\nWhen\n\nGo: https://example.com',
+    'Read all about it (https://example.com/?a=1&b=2)!\n\n- Clay\n- Ada\n\n> Go <on>\nAda {x}\n\n1. {{firstName}}\n\nWhen\n\nGo: https://example.com',
   )
+})
+
+test('a quote has its line at the start, and a pull quote is large with the name below', async () => {
+  const lines = [line(text('Clay\nwaits')), line(firstName('you'))]
+  const quote = { id: 'a', type: 'quote' as const, lines, by: '<b>Noor</b> ' }
+  const made = await render(email([quote]))
+  const page = fillHtml(made.html, {})
+  expect(page).toContain('border-left:3px solid #1f1f1f;padding-left:16px')
+  expect(page).toMatch(
+    /<blockquote style="margin:0"><p [^>]*>Clay<br ?\/?>waits<\/p><p [^>]*>you<\/p>/,
+  )
+  expect(page).toMatch(/<\/blockquote><p [^>]*>&#60;b&#62;Noor/)
+  expect(fill(made.plain, {})).toBe('> Clay\n> waits\n>\n> you\n<b>Noor</b>')
+
+  const pull = await render(email([{ ...quote, by: ' ', look: 'pull' as const }]))
+  const large = fillHtml(pull.html, {})
+  expect(large).toContain('<td align="center" style="border-top:3px')
+  expect(large).toContain('margin:0;font-size:22px')
+  expect(large).not.toMatch(/<\/blockquote><p/)
+  const arabic = await render(email([{ ...quote, lines: [line(text('مرحبا'))] }], [text('مرحبا')]))
+  expect(fillHtml(arabic.html, {})).toContain('border-right:3px')
+  expect(findProblems(email([{ ...quote, lines: [] }]))).toContainEqual({
+    at: 'a',
+    problem: 'empty',
+  })
 })
 
 test('blocks go on as MJML with the same result', async () => {

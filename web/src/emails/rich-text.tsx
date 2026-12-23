@@ -101,6 +101,25 @@ const StartList = Extension.create<{
   },
 })
 
+/** Enter on an empty paragraph at the end goes on after the quote. */
+const LeaveQuote = Extension.create<{ onLeave: (index: number) => void }>({
+  name: 'leaveQuote',
+  priority: 1000,
+  addOptions: () => ({ onLeave: () => {} }),
+  addKeyboardShortcuts() {
+    return {
+      Enter: () => {
+        const { selection, doc } = this.editor.state
+        const { $from, empty } = selection
+        const last = doc.childCount - 1
+        if (!empty || $from.parent.content.size || !last || $from.index(0) !== last) return false
+        setTimeout(() => this.options.onLeave(last))
+        return true
+      },
+    }
+  },
+})
+
 const OneList = Node.create({ name: 'doc', topNode: true, content: 'list' })
 
 /** Bullets or numbers are the choice of the whole block, so the look comes from around it. */
@@ -188,7 +207,7 @@ const off = {
   undoRedo: false,
 } as const
 
-type Kind = 'text' | 'heading' | 'button' | 'list'
+type Kind = 'text' | 'heading' | 'button' | 'list' | 'quote'
 
 function extensions(
   kind: Kind,
@@ -198,27 +217,33 @@ function extensions(
 ) {
   const field = FieldNode.configure({ labels })
   const link = { openOnClick: false, autolink: false, protocols: ['mailto', 'tel'] }
+  const lists = {
+    bulletList: false,
+    orderedList: false,
+    listItem: false,
+    listKeymap: false,
+  } as const
   if (kind === 'text') {
     // It knows lists for when someone pastes one, and then it becomes a block of its own.
     return [StarterKit.configure({ ...off, link }), StartList.configure({ onStart }), field]
   }
   if (kind === 'list') {
-    const own = {
-      bulletList: false,
-      orderedList: false,
-      listItem: false,
-      listKeymap: false,
-    } as const
     return [
-      StarterKit.configure({ ...off, ...own, link, document: false }),
+      StarterKit.configure({ ...off, ...lists, link, document: false }),
       OneList,
       ListNode,
       ItemNode.configure({ onLeave }),
       field,
     ]
   }
-  const plain = { bold: false, italic: false, link: false, bulletList: false } as const
-  const lists = { orderedList: false, listItem: false, listKeymap: false } as const
+  if (kind === 'quote') {
+    return [
+      StarterKit.configure({ ...off, ...lists, link }),
+      LeaveQuote.configure({ onLeave }),
+      field,
+    ]
+  }
+  const plain = { bold: false, italic: false, link: false } as const
   return [
     StarterKit.configure({ ...off, ...plain, ...lists, document: false }),
     OneParagraph,
@@ -353,7 +378,7 @@ export function useTextEditor({
   onPieces: (pieces: Piece[]) => void
   /** Someone typed the start of a list in this paragraph. */
   onStart: (index: number, list: { ordered?: true; start?: number }) => void
-  /** Someone wants to go on without a list at this item. */
+  /** Someone wants to go on without the list or the quote here. */
   onLeave: (index: number) => void
 }): Editor {
   const now = useRef({ fields, written, onLines, onPieces, onStart, onLeave })

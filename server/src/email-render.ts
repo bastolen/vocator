@@ -17,6 +17,8 @@ import {
   type Part,
   type Person,
   type Utm,
+  type Quote,
+  type Line,
 } from './email-content.ts'
 
 /** A part of an email in MJML. */
@@ -84,6 +86,7 @@ export async function render(content: Content) {
         return lines.filter(Boolean).join('\n\n')
       }
       if (block.type === 'list') return plainList(block, put, content.utm)
+      if (block.type === 'quote') return plainQuote(block, put, content.utm)
       const text = write(block.text, put)
       if (block.type !== 'button') return text
       return [text, tagLink(goodLink(block) ?? '', content.utm)].filter(Boolean).join(': ')
@@ -193,6 +196,12 @@ function plainList(list: List, put: Put, utm?: Utm) {
       return [...(words ? [line] : []), ...write(items, `${space}   `, 1)]
     })
   return write(nest(list.items), '', startOf(list)).join('\n')
+}
+
+function plainQuote({ lines, by }: Quote, put: Put, utm?: Utm) {
+  const words = lines.map(({ text }) => plainRich(text, put, utm)).filter(Boolean)
+  const quote = words.join('\n\n').replace(/^/gm, '> ').replace(/ +$/gm, '')
+  return [...(words.length ? [quote] : []), ...(by?.trim() ? [by.trim()] : [])].join('\n')
 }
 
 /** The whole email as MJML. `safe` makes text fit to put in HTML. */
@@ -385,13 +394,20 @@ function draw(
       return {
         tagName: 'mj-text',
         attributes: { ...font, align, 'font-size': '16px', 'line-height': '25px' },
-        content: block.lines
-          .map(
-            ({ text }, index) =>
-              `<p style="margin:${index ? 16 : 0}px 0 0">${writeRich(text, put, safe)}</p>`,
-          )
-          .join(''),
+        content: paragraphs(block.lines, put, safe),
       }
+    case 'quote': {
+      const pull = block.look === 'pull'
+      const side = block.align ? align : pull ? 'center' : start!
+      return {
+        tagName: 'mj-text',
+        attributes: { ...font, align: side, 'font-size': '16px', 'line-height': '25px' },
+        content: drawQuote(block, paragraphs(block.lines, put, safe), safe, {
+          start: start!,
+          side,
+        }),
+      }
+    }
     case 'list':
       return {
         tagName: 'mj-text',
@@ -424,6 +440,38 @@ function draw(
  * space at the side from `margin`. Gmail and Outlook do not know `reversed`, so a list that counts
  * down has the number at every item.
  */
+const paragraphs = (lines: Line[], put: Put, safe: (text: string) => string) =>
+  lines
+    .map(
+      ({ text }, index) =>
+        `<p style="margin:${index ? 16 : 0}px 0 0">${writeRich(text, put, safe)}</p>`,
+    )
+    .join('')
+
+/** In a table, because Outlook only draws the line and the space around it at a cell. */
+function drawQuote(
+  { look, by }: Quote,
+  words: string,
+  safe: (text: string) => string,
+  { start, side }: { start: string; side: string },
+) {
+  const line = `3px solid ${font.color}`
+  const cell =
+    look === 'pull'
+      ? `border-top:${line};border-bottom:${line};padding:16px 0`
+      : `border-${start}:${line};padding-${start}:16px`
+  const size = look === 'pull' ? ';font-size:22px;line-height:32px' : ''
+  const name = by?.trim()
+  return (
+    `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>` +
+    `<td align="${side}" style="${cell}"><blockquote style="margin:0${size}">${words}</blockquote>` +
+    (name
+      ? `<p style="margin:8px 0 0;font-size:14px;line-height:22px;color:#595959">${safe(name)}</p>`
+      : '') +
+    '</td></tr></table>'
+  )
+}
+
 function drawList(list: List, html: (parts: Part[]) => string, side: string) {
   const tag = list.ordered ? 'ol' : 'ul'
   const first = startOf(list)

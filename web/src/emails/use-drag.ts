@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import type { Block } from '../../../server/src/email-content.ts'
-import { find, isColumns, type Beside, type Place } from './blocks.ts'
+import { find, isColumns, type Beside, type Kind, type Place } from './blocks.ts'
 
 /** Moving a block with a mouse, a pen or a finger. The keyboard has its own way, see editor.tsx. */
 
 /** A block that is in the email, or a kind of block to add. */
-export type Dragged = { id: string } | { type: Block['type'] }
+export type Dragged = { id: string } | { type: Kind }
 export type Target = Place | Beside
 
 interface Drop {

@@ -14,12 +14,12 @@ HTML and use it somewhere else.
 1. Choose **New email** and give it a name. Only people who work in your Vocator see the name.
 2. Under **Details**, write the subject and the preview text. The inbox shows the preview text after the
    subject.
-3. Under **Editor**, add blocks: a heading, a text, a list, a button, columns or a divider. Choose one at
-   the side, or drag it to its place.
+3. Under **Editor**, add blocks: a heading, a text, a list, a quote, a button, columns or a divider.
+   Choose one at the side, or drag it to its place.
 
 Click a block to change it. The toolbar above the email then has what you can do with it: move, duplicate or
-delete it, make text bold or italic, or add a link. **Turn into** makes a text, a heading or a list of what
-you wrote. The other settings of the block are on the right. On a small screen, **Settings** in the toolbar
+delete it, make text bold or italic, or add a link. **Turn into** makes a text, a heading, a list or a quote
+of what you wrote. The other settings of the block are on the right. On a small screen, **Settings** in the toolbar
 opens them.
 
 A heading has a level from H1 to H6. Use H1 for the title of the email and the next levels for what is below
@@ -32,7 +32,8 @@ number (`tel:`).
 
 ## Lists
 
-Add a **List**, or type `- ` or `1. ` at the start of a text. In the settings you choose bullets or numbers.
+Add a **List**, or type `- ` or `1. ` at the start of a text. In the toolbar or the settings you choose bullets or
+numbers.
 A list with numbers can start at another number, and can count down with **Reverse order**.
 
 | Key       | What it does                                                             |
@@ -43,6 +44,14 @@ A list with numbers can start at another number, and can count down with **Rever
 | Escape    | Leaves the text, so Tab goes to the next part of the page again          |
 
 The buttons **Indent** and **Outdent** in the toolbar do the same as Tab and Shift+Tab.
+
+## Quotes
+
+Add a **Quote** for something that someone said. Write their name under **Name** in the settings, and it
+comes below the quote. Press Enter twice at the end to go on with a normal text.
+
+A **Pull quote** is large and in the middle, to draw attention to one sentence. In the settings you can change
+a quote into a pull quote and back.
 
 ## The whole email
 

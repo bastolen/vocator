@@ -8,7 +8,9 @@ import {
   inOrder,
   insert,
   isColumns,
+  kindOf,
   leaveList,
+  leaveQuote,
   moveTo,
   newBlock,
   pathTo,
@@ -102,9 +104,11 @@ test('add, find, copy and remove', () => {
   expect(find(email, 'c')?.place).toEqual({ row: 'r', column: 0, index: 1 })
   expect(find(email, 'x')).toBeUndefined()
   expect(show(remove(email, 'd'))).toBe('a [b c|] e')
-  for (const type of ['heading', 'text', 'list', 'button', 'line', 'columns'] as const) {
+  for (const type of ['heading', 'text', 'list', 'quote', 'button', 'line', 'columns'] as const) {
     expect(show([newBlock(type, 'a')])).toBe(type === 'columns' ? '[|]' : 'a')
   }
+  expect(kindOf(newBlock('pullQuote', 'a'))).toBe('pullQuote')
+  expect(kindOf(newBlock('quote', 'a'))).toBe('quote')
   const first = newBlock('heading', 'a')
   expect(first).toMatchObject({ level: 1 })
   expect(newBlock('heading', 'b', [first])).toMatchObject({ level: 2 })
@@ -141,8 +145,8 @@ const tell = (blocks: Leaf[]) => {
   const line = ({ text, level = 0 }: { text: Part[]; level?: number }) =>
     '>'.repeat(level) + text.map((part) => ('text' in part ? part.text : part.field)).join('')
   return blocks.map((block) =>
-    block.type === 'text'
-      ? `text(${block.lines.map(line)})`
+    block.type === 'text' || block.type === 'quote'
+      ? `${block.type}(${block.lines.map(line)})`
       : block.type === 'list'
         ? `list(${block.items.map(line)})`
         : block.type,
@@ -191,6 +195,23 @@ test('a list that someone pastes in a text becomes a block', () => {
   const list = { items: [item('Two'), item('Deep', 1)] }
   const pieces = [{ lines: [item('One')] }, list, { lines: [item('')] }]
   expect(tell(fromPieces(text, pieces, ids()))).toEqual(['text(One)', 'list(Two,>Deep)'])
+})
+
+test('a quote keeps the name in every other kind, and someone gets out at the end', () => {
+  const quote = {
+    ...{ id: 'a', type: 'quote' as const, look: 'pull' as const, by: 'Noor' },
+    lines: [item('One'), item('')],
+  }
+  const { blocks, at } = leaveQuote(quote, ids())
+  expect(tell(blocks)).toEqual(['quote(One)', 'text()'])
+  expect(blocks[0]).toMatchObject({ id: 'a', look: 'pull', by: 'Noor' })
+  expect(at).toBe('n1')
+  expect(tell([turnInto(quote, 'text', [])])).toEqual(['text(One,,Noor)'])
+  expect(turnInto(quote, 'heading', [])).toMatchObject({
+    text: [words('One'), words('\n'), words('Noor')],
+  })
+  const text: Leaf = { id: 'a', type: 'text', lines: [item('One')], align: 'end' }
+  expect(turnInto(text, 'quote', [])).toEqual({ ...text, type: 'quote' })
 })
 
 test('a heading, a text and a list turn into each other with all their words', () => {

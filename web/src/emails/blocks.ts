@@ -11,6 +11,7 @@ import {
   type Line,
   type List,
   type Part,
+  type Quote,
 } from '../../../server/src/email-content.ts'
 
 /** What changes when someone moves, adds or removes blocks. It knows nothing of the screen. */
@@ -36,11 +37,14 @@ export interface Step {
   column?: number
 }
 
-type Kinds = Block['type']
+/** What someone can add. A pull quote is a quote with another look. */
+export type Kind = Block['type'] | 'pullQuote'
+export const kindOf = (block: Block): Kind =>
+  block.type === 'quote' && block.look === 'pull' ? 'pullQuote' : block.type
 export const isColumns = (block: Block): block is Columns => block.type === 'columns'
 
 /** The first heading in an email is its title, and the ones after it are below that. */
-export function newBlock(type: Kinds, id: string, blocks: Block[] = []): Block {
+export function newBlock(type: Kind, id: string, blocks: Block[] = []): Block {
   switch (type) {
     case 'line':
       return { id, type }
@@ -50,6 +54,10 @@ export function newBlock(type: Kinds, id: string, blocks: Block[] = []): Block {
       return { id, type, lines: [{ text: [] }] }
     case 'list':
       return { id, type, items: [{ text: [] }] }
+    case 'quote':
+      return { id, type, lines: [{ text: [] }] }
+    case 'pullQuote':
+      return { id, type: 'quote', lines: [{ text: [] }], look: 'pull' }
     case 'heading':
       return {
         id,
@@ -242,7 +250,7 @@ export function setFallback(block: Leaf, field: string, fallback: string): Leaf 
       part.type === 'field' && part.field === field ? { ...part, fallback } : part,
     )
   if (block.type === 'line') return block
-  if (block.type === 'text') {
+  if (block.type === 'text' || block.type === 'quote') {
     const lines = block.lines.map((line): Line => ({ ...line, text: change(line.text) }))
     return { ...block, lines }
   }
@@ -277,7 +285,7 @@ export function swap(blocks: Block[], id: string, next: Leaf[]): Block[] {
 }
 
 /** The kinds that can become each other. */
-export const written = ['heading', 'text', 'list'] as const
+export const written = ['heading', 'text', 'list', 'quote'] as const
 export type WrittenKind = (typeof written)[number]
 export type Text = Extract<Leaf, { type: 'text' }>
 
@@ -354,9 +362,20 @@ export function leaveList(block: List, index: number, newId: () => string) {
   return { blocks, at }
 }
 
-/** Every line of a heading, a text or a list on its own. */
+/** Goes on with a text after a quote, where someone pressed Enter twice. */
+export function leaveQuote(block: Quote, newId: () => string) {
+  const at = newId()
+  const text: Leaf = { id: at, type: 'text', lines: [{ text: [] }] }
+  return { blocks: [{ ...block, lines: block.lines.slice(0, -1) }, text], at }
+}
+
+/** Every line on its own. The name below a quote is one too, so no words get lost. */
 const linesOf = (block: Extract<Leaf, { type: WrittenKind }>): Line[] => {
   if (block.type === 'text') return block.lines
+  if (block.type === 'quote') {
+    const by = block.by?.trim()
+    return [...block.lines, ...(by ? [{ text: [{ type: 'text' as const, text: by }] }] : [])]
+  }
   if (block.type === 'list') return block.items.map(({ text }) => ({ text }))
   const lines: Line[] = [{ text: [] }]
   for (const part of block.text) {
@@ -382,7 +401,7 @@ export function turnInto(
   const align = block.type === 'list' ? undefined : block.align
   const lines = linesOf(block)
   const own = { id, ...(align && { align }) }
-  if (type === 'text') return { ...own, type, lines }
+  if (type === 'text' || type === 'quote') return { ...own, type, lines }
   if (type === 'list') return { id, type, items: lines }
   const text = lines
     .filter((line) => !isEmpty(line.text))

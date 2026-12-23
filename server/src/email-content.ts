@@ -75,6 +75,16 @@ const leaves = [
   z.object({ id, type: z.literal('text'), lines: z.array(Line).max(500), align }),
   z.object({
     id,
+    type: z.literal('quote'),
+    lines: z.array(Line).max(500),
+    align,
+    /** Who said it, below the quote. */
+    by: Words(200).optional(),
+    /** Large and in the middle, to draw attention. Without it, there is a line next to the quote. */
+    look: z.literal('pull').optional(),
+  }),
+  z.object({
+    id,
     type: z.literal('list'),
     items: z.array(Item).max(500),
     /** With numbers. Without it, a list has bullets. */
@@ -206,13 +216,14 @@ export const leavesOf = (blocks: Block[]): Leaf[] =>
 export const textOf = (block: Leaf): Part[] =>
   block.type === 'line'
     ? []
-    : block.type === 'text'
+    : block.type === 'text' || block.type === 'quote'
       ? block.lines.flatMap(({ text }) => text)
       : block.type === 'list'
         ? block.items.flatMap(({ text }) => text)
         : block.text
 
 export type List = Extract<Leaf, { type: 'list' }>
+export type Quote = Extract<Leaf, { type: 'quote' }>
 
 /** An item with the items below it. */
 export interface Branch {

@@ -42,6 +42,7 @@ import {
   inOrder,
   insert,
   isColumns,
+  kindOf,
   moveTo,
   newBlock,
   pathTo,
@@ -50,6 +51,7 @@ import {
   replace,
   step,
   swap,
+  type Kind,
   type Place,
   type Step,
 } from './blocks.ts'
@@ -59,7 +61,9 @@ import { EmailSettings } from './email-settings.tsx'
 import { useDrag, type Dragged, type Target } from './use-drag.ts'
 import { emailWords } from './words.ts'
 
-const kinds = ['heading', 'text', 'list', 'button', 'columns', 'line'] as const
+const kinds = [
+  ...(['heading', 'text', 'list', 'quote', 'pullQuote', 'button', 'columns', 'line'] as const),
+]
 
 /** What Undo can change. */
 type Made = Pick<Content, 'blocks' | 'style'>
@@ -162,12 +166,12 @@ export function Editor({
   const { element: desk, room } = useRoom({ least: 380, below: 28 })
   const history = useHistory(content, onChange)
   const { now } = history
-  const kindOf = (block: Block) => text.kinds[block.type]
+  const nameOfKind = (block: Block) => text.kinds[kindOf(block)]
   const all = inOrder(blocks)
   const path = pathTo(blocks, selected)
   const chosen = path.length ? all.find(({ id }) => id === path.at(-1)!.id) : undefined
   const column = path.at(-1)?.column
-  const nameOf = (block: Block) => text.blockAt(kindOf(block), number(all.indexOf(block) + 1))
+  const nameOf = (block: Block) => text.blockAt(nameOfKind(block), number(all.indexOf(block) + 1))
 
   function around(): Around {
     const box = free.current!.getBoundingClientRect()
@@ -213,7 +217,7 @@ export function Editor({
     const found = find(now.current, id)
     if (!found) return
     const { place, block, count } = found
-    const where = text.movedTo(kindOf(block), number(place.index + 1), number(count))
+    const where = text.movedTo(nameOfKind(block), number(place.index + 1), number(count))
     setNews(
       place.row === undefined ? where : `${where}, ${text.inColumn(number(place.column! + 1))}`,
     )
@@ -238,7 +242,7 @@ export function Editor({
     return { ...found.place, index: found.place.index + 1 }
   }
 
-  function add(type: Block['type'], place = placeAfter()) {
+  function add(type: Kind, place = placeAfter()) {
     const block = newBlock(type, newId(), now.current)
     // A row does not fit in a column, so it comes after the row that this is in.
     const row = now.current.findIndex(({ id }) => id === place.row)
@@ -334,14 +338,13 @@ export function Editor({
       if (near) focus(near)
       else adder.current?.querySelector('button')?.focus()
       toast({
-        kind: 'info',
-        title: text.blockRemoved(kindOf(found.block)),
+        title: text.blockRemoved(nameOfKind(found.block)),
         action: { label: text.undo, onClick: () => putBack.current(found.block, found.place) },
       })
     },
     grab: (event, id) => {
       const block = find(now.current, id)?.block
-      if (block) grab(event, { id }, kindOf(block))
+      if (block) grab(event, { id }, nameOfKind(block))
     },
     adder: (row, column) => (
       <Adder
@@ -561,7 +564,7 @@ export function Editor({
                 ? nameOf(chosen)
                 : text.columnAt(number(column + 1))
           }
-          icon={chosen ? blockIcons[chosen.type] : EnvelopeSimpleIcon}
+          icon={chosen ? blockIcons[kindOf(chosen)] : EnvelopeSimpleIcon}
           above={
             blocks.length > 0 && (
               <Segmented
@@ -638,7 +641,7 @@ function Path({
   const nameOf = (step?: Step) => {
     if (!step) return text.email
     if (step.column !== undefined) return text.columnAt(number(step.column + 1))
-    return text.kinds[find(blocks, step.id)!.block.type]
+    return text.kinds[kindOf(find(blocks, step.id)!.block)]
   }
   return (
     <nav aria-label={text.path} className="shrink-0 pt-2">
@@ -672,10 +675,10 @@ function Adder({
   place,
   without,
 }: {
-  onAdd: (type: Block['type']) => void
+  onAdd: (type: Kind) => void
   /** Where the block comes: at the end of the email or in an empty column. */
   place?: 'end' | 'column'
-  without?: Block['type']
+  without?: Kind
 }) {
   const text = useWords(emailWords)
   const phone = usePhone()

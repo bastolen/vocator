@@ -4,6 +4,7 @@ import {
   ArrowLineDownIcon,
   ArrowRightIcon,
   ArrowUpIcon,
+  ChatTextIcon,
   ColumnsIcon,
   CopyIcon,
   CursorClickIcon,
@@ -12,6 +13,7 @@ import {
   ListBulletsIcon,
   ListNumbersIcon,
   MinusIcon,
+  QuotesIcon,
   SlidersHorizontalIcon,
   SwapIcon,
   TextAaIcon,
@@ -81,7 +83,9 @@ import {
   inOrder,
   partsOf,
   fromPieces,
+  kindOf,
   leaveList,
+  leaveQuote,
   setFallback,
   setWidths,
   startList,
@@ -99,6 +103,8 @@ export const blockIcons = {
   heading: TextAaIcon,
   text: TextTIcon,
   list: ListBulletsIcon,
+  quote: QuotesIcon,
+  pullQuote: ChatTextIcon,
   button: CursorClickIcon,
   columns: ColumnsIcon,
   line: MinusIcon,
@@ -577,10 +583,10 @@ function LinkForm({ editor, link, empty }: { editor: Editor; link?: string; empt
   )
 }
 
-type Written = Extract<Leaf, { type: 'heading' | 'text' | 'list' | 'button' }>
+type Written = Extract<Leaf, { type: 'heading' | 'text' | 'list' | 'quote' | 'button' }>
 
 function wordsOf(block: Written): Words {
-  if (block.type === 'text') return { lines: block.lines }
+  if (block.type === 'text' || block.type === 'quote') return { lines: block.lines }
   if (block.type !== 'list') return { lines: [{ text: block.text }] }
   // Bullets have no first number.
   const { items, start, reversed } = block
@@ -768,7 +774,7 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
     fields: text.fields,
     onLines(lines) {
       const block = now.current
-      if (block.type === 'text') tools.change({ ...block, lines })
+      if (block.type === 'text' || block.type === 'quote') tools.change({ ...block, lines })
       else if (block.type === 'list') tools.change({ ...block, items: lines })
       else tools.change({ ...block, text: lines[0]?.text ?? [] })
     },
@@ -783,13 +789,18 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
       tools.swap(block.id, blocks, at)
     },
     onLeave(index) {
+      if (now.current.type === 'quote') {
+        const { blocks, at } = leaveQuote(now.current, newId)
+        return tools.swap(block.id, blocks, at)
+      }
       if (now.current.type !== 'list' || !now.current.items[index]) return
       const { blocks, at } = leaveList(now.current, index, newId)
       tools.swap(block.id, blocks, at)
     },
   })
   // The bullets of a list stay where they are, so its text does too.
-  const align = (block.type !== 'list' && block.align) || 'start'
+  const pull = kindOf(block) === 'pullQuote'
+  const align = (block.type !== 'list' && block.align) || (pull ? 'center' : 'start')
   const [size, height] = headingSizes[(type === 'heading' && block.level) || 1]
   const parts = partsOf(block)
   const used = new Map(
@@ -836,6 +847,30 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
         />
       )}
       {block.type === 'list' && <ListSettings list={block} onChange={tools.change} />}
+      {block.type === 'quote' && (
+        <>
+          <Segmented
+            label={text.quoteLook}
+            value={pull ? 'pull' : 'normal'}
+            onChange={(look) => {
+              const { look: _, ...rest } = block
+              tools.change({ ...rest, ...(look === 'pull' && { look }) })
+            }}
+            options={[
+              { value: 'normal', label: text.kinds.quote },
+              { value: 'pull', label: text.kinds.pullQuote },
+            ]}
+          />
+          <Field
+            label={text.quoteBy}
+            hint={text.quoteByHint}
+            autoComplete="off"
+            maxLength={200}
+            value={block.by ?? ''}
+            onChange={({ target }) => tools.change({ ...block, by: target.value || undefined })}
+          />
+        </>
+      )}
       {block.type !== 'list' && !wide && (
         <Align
           label={type === 'button' ? text.alignButton : text.align}
@@ -869,7 +904,7 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
           {block.type === 'list' && <ListKind list={block} tools={tools} />}
           <TextButtons
             editor={editor}
-            rich={type === 'text' || type === 'list'}
+            rich={type === 'text' || type === 'list' || type === 'quote'}
             list={type === 'list'}
           />
         </>
@@ -879,7 +914,25 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
     >
       {/* The sizes are those of server/src/email-render.ts. */}
       <div className={cx('px-[25px] py-2.5', side)}>
-        {type === 'button' ? (
+        {block.type === 'quote' ? (
+          <div
+            className={cx('border-[#1f1f1f]', pull ? 'border-y-[3px] py-4' : 'border-s-[3px] ps-4')}
+          >
+            <EditText
+              editor={editor}
+              empty={empty}
+              className={cx(
+                pull ? 'text-[22px] leading-8' : 'text-[16px] leading-[25px]',
+                '[&_.tiptap>*+*]:mt-4 [&_a]:underline',
+              )}
+            />
+            {block.by?.trim() && (
+              <p className="mt-2 text-[14px] leading-[22px] wrap-break-word text-[#595959]">
+                {block.by}
+              </p>
+            )}
+          </div>
+        ) : type === 'button' ? (
           <EditText
             editor={editor}
             empty={empty}
@@ -1030,7 +1083,7 @@ export function AnyBlock({ block, tools }: { block: Block; tools: Tools }) {
   const { number } = useLanguage()
   // One count for the whole email, also in columns, so every block has a name of its own.
   const place = inOrder(tools.blocks).findIndex(({ id }) => id === block.id) + 1
-  const label = text.blockAt(text.kinds[block.type], number(place))
+  const label = text.blockAt(text.kinds[kindOf(block)], number(place))
   if (block.type === 'columns') return <ColumnsBlock block={block} label={label} tools={tools} />
   if (block.type !== 'line') {
     // Each kind has its own way of typing.

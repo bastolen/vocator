@@ -19,7 +19,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useExplain, useTask } from '../use-task.ts'
 import { words } from '../words.ts'
-import { inOrder, isColumns } from './blocks.ts'
+import { inOrder, isColumns, kindOf } from './blocks.ts'
 import { Details } from './details.tsx'
 import { useDraft, type Draft, type Email, type Problem, type Version } from './draft.ts'
 import { EmailMenu } from './email-menu.tsx'
@@ -157,7 +157,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
     const all = inOrder(content.blocks)
     const index = all.findIndex(({ id }) => problem.at === id || problem.at === `${id}-link`)
     const block = all[index]
-    const name = block && text.blockAt(text.kinds[block.type], number(index + 1))
+    const name = block && text.blockAt(text.kinds[kindOf(block)], number(index + 1))
     if (name && isColumns(block)) return text.nothingInside(name)
     return text.problem(problem, name)
   }
