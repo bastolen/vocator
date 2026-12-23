@@ -1,0 +1,155 @@
+---
+title: Emails
+description: Write an email, publish versions of it, and send yourself a test.
+sidebar:
+  order: 6
+---
+
+You find your emails under **Emails** in the menu. What you can do there depends on your
+[role](roles.md). Vocator cannot send emails to contacts yet. You can send a test, or copy the finished
+HTML and use it somewhere else.
+
+## Write an email
+
+1. Choose **New email** and give it a name. Only people who work in your Vocator see the name.
+2. Under **Details**, write the subject and the preview text. The inbox shows the preview text after the
+   subject.
+3. Under **Editor**, add blocks: a heading, a text, a list, a button, columns or a divider. Choose one at
+   the side, or drag it to its place.
+
+Click a block to change it. The toolbar above the email then has what you can do with it: move, duplicate or
+delete it, make text bold or italic, or add a link. **Turn into** makes a text, a heading or a list of what
+you wrote. The other settings of the block are on the right. On a small screen, **Settings** in the toolbar
+opens them.
+
+A heading has a level from H1 to H6. Use H1 for the title of the email and the next levels for what is below
+it, so people with a screen reader can find their way.
+
+A button is as wide as its text. Turn on **Full width** to make it as wide as the email.
+
+A button and a link need a full address: a page (`https://`), an email address (`mailto:`) or a phone
+number (`tel:`).
+
+## Lists
+
+Add a **List**, or type `- ` or `1. ` at the start of a text. In the settings you choose bullets or numbers.
+A list with numbers can start at another number, and can count down with **Reverse order**.
+
+| Key       | What it does                                                             |
+| --------- | ------------------------------------------------------------------------ |
+| Enter     | Adds an item. On an empty item, it goes back a level or leaves the list. |
+| Tab       | Indents the item                                                         |
+| Shift+Tab | Outdents the item                                                        |
+| Escape    | Leaves the text, so Tab goes to the next part of the page again          |
+
+The buttons **Indent** and **Outdent** in the toolbar do the same as Tab and Shift+Tab.
+
+## The whole email
+
+Choose **Email** at the top of the settings to change the background, the background of the content and the
+width. Below the email you see where you are, for example **Email** > **Columns** > **Text**. Choose a part
+of it to select that part.
+
+## Reply-to address
+
+When someone answers the email, the answer goes to the address of the sender. For another address, write
+it under **Details**.
+
+## UTM tags
+
+UTM tags are words behind a link, so the statistics of a website show where a visitor came from. Write
+them once under **Details**, and Vocator puts them behind every web link in the email:
+
+| Field    | Tag            | For example   |
+| -------- | -------------- | ------------- |
+| Source   | `utm_source`   | `newsletter`  |
+| Medium   | `utm_medium`   | `email`       |
+| Campaign | `utm_campaign` | `spring-sale` |
+| Term     | `utm_term`     |               |
+| Content  | `utm_content`  |               |
+
+An empty field adds nothing. A link that already has a tag keeps its own. Your website needs its own
+program for statistics to read them.
+
+## Columns
+
+Drag a block against the left or right side of another block to put them next to each other. Or add
+**Columns** and fill them. A row has two to four columns.
+
+Drag the edge between two columns to change how wide they are, or choose the widths in the settings of the row.
+On a phone the columns are under each other.
+
+## With the keyboard
+
+| Keys                      | What they do                                                                                                                   |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Up and down               | Go to another block                                                                                                            |
+| Enter                     | Write in the block. Escape goes back to the block                                                                              |
+| Tab                       | Go to the toolbar. The arrow keys go through its buttons. **Settings** goes to the settings of the block, and Escape goes back |
+| Alt with up or down       | Move the block                                                                                                                 |
+| Alt with left or right    | Move the block to another column                                                                                               |
+| Delete                    | Delete the block                                                                                                               |
+| Ctrl+Z, or Cmd+Z on a Mac | Undo. With Shift, do it again                                                                                                  |
+
+On a Mac, Alt is the Option key.
+
+## Personal fields
+
+**Add a personal field** puts a first name, last name or email address in your text. Each person gets
+their own.
+
+You do not always know someone's name. So in the settings of the block you write what to use when it is empty. With
+“there”, someone without a name reads “Hi there”.
+
+## Edit code
+
+**Edit code** turns the email into [MJML](https://documentation.mjml.io), a language for emails that
+work in every inbox. You then write the code yourself, and Vocator says on which line something is
+wrong. A personal field is `{{firstName|there}}`, with the word for when it is empty. The others are
+`lastName` and `email`. Vocator does not read other files, so `mj-include` does nothing.
+
+**Back to blocks** brings the email back as it was before the code. What you changed in the code is then
+lost, because code cannot become blocks. To keep it, publish a version first.
+
+## The draft saves by itself
+
+You always write in the draft. Next to the name of the email you see whether it is saved.
+
+- **No connection**: Vocator keeps trying. Leave the page open until the draft is saved.
+- **Someone else changed the same draft**: Vocator shows who it was, and asks which one you want to
+  keep. The other changes are then lost, so talk to each other first.
+
+## Publish a version
+
+**Publish** turns the draft into the next version. You can write down what is new in it. If something is
+missing, such as a subject, Vocator shows what to change first.
+
+A version never changes. It keeps its number, its date and the name of who published it, also after that
+person is deleted. You go on in the draft, and publish again when it is ready.
+
+Under **Versions** you can:
+
+- **Open** a version to see it.
+- **Compare** two versions next to each other, or a version with the draft.
+- **Put back as the draft**: the draft becomes the same as that version. What you changed in the draft
+  since the last version is lost. All versions stay.
+
+## Look at it first
+
+**Preview** shows the draft or a version, as wide as on a computer or a phone. The personal fields are
+filled in for a made-up person, or for someone you know nothing about. Links do not open in the preview.
+
+**Copy the HTML** copies the whole email. Each personal field then has the words for when it is empty.
+
+## Send yourself a test
+
+Choose **Send a test**. Your own address is already there, and you can type another. The subject starts
+with “[Test]”, and the personal fields are filled in for the made-up person.
+
+You can send 20 tests in an hour. It only works when Vocator has a
+[mail server](../install/settings.md).
+
+## Copy or delete
+
+The menu with the three dots has **Make a copy** and **Delete**. A copy starts with the draft and has no
+versions. When you delete an email, all its versions go too. You cannot undo that.
