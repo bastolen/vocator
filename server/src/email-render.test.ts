@@ -266,6 +266,41 @@ test('a row has two to four columns, and no rows inside', () => {
   ])
 })
 
+test('UTM tags come behind every web link', async () => {
+  const link = (link: string, text = link): Part => ({ type: 'text', text, link })
+  const content = {
+    ...email([
+      { id: 'a', type: 'button', text: [text('Join')], link: 'https://example.com/?a=1#top' },
+      {
+        id: 'b',
+        type: 'text',
+        lines: [
+          line(link('https://example.com')),
+          line(link('https://example.com/?utm_source=mine', 'Mine')),
+          line(link('mailto:noor@example.com')),
+        ],
+      },
+    ]),
+    utm: { source: 'news & more', campaign: 'spring', term: ' ' },
+  }
+  const tags = 'utm_source=news%20%26%20more&utm_campaign=spring'
+  const linksOf = (html: string) =>
+    [...html.matchAll(/<a\b[^>]*?\shref="([^"]*)"/g)].map(([, link]) =>
+      link!.replaceAll('&#38;', '&'),
+    )
+  const expected = [
+    `https://example.com/?a=1&${tags}#top`,
+    `https://example.com?${tags}`,
+    'https://example.com/?utm_source=mine&utm_campaign=spring',
+    'mailto:noor@example.com',
+  ]
+  const { html, plain } = await render(content)
+  expect(linksOf(fillHtml(html, {}))).toEqual(expected)
+  expect(fill(plain, {})).toBe(
+    `Join: ${expected[0]}\n\n${expected[1]}\n\nMine (${expected[2]})\n\n${expected[3]}`,
+  )
+})
+
 test('a reply-to address has to be a whole address, or nothing', () => {
   const problems = (replyTo?: string) =>
     findProblems({ ...email([{ id: 'a', type: 'line' }]), replyTo })
@@ -279,7 +314,7 @@ test('a reply-to address has to be a whole address, or nothing', () => {
     expect(problems(bad)).toEqual([{ at: 'replyTo', problem: 'address' }])
 })
 
-test('a heading holds no links', () => {
+test('a heading holds no links, so nothing there can miss its UTM tags', () => {
   const linked = { type: 'text' as const, text: 'Clay', link: 'https://example.com' }
   const { blocks } = Content.parse(email([{ id: 'a', type: 'heading', text: [linked] }]))
   expect(blocks).toEqual([{ id: 'a', type: 'heading', text: [text('Clay')] }])

@@ -6,6 +6,7 @@ import {
   nest,
   startOf,
   textOf,
+  utmTags,
   type Content,
   type FieldPart,
   type Leaf,
@@ -13,6 +14,7 @@ import {
   type Branch,
   type Part,
   type Person,
+  type Utm,
 } from './email-content.ts'
 
 /** A part of an email in MJML. */
@@ -61,18 +63,19 @@ export async function render(content: Content) {
       .filter((piece) => piece !== '')
 
   // MJML gets a tree and no text to read, so nothing that someone writes can become a tag of MJML.
-  const { html } = await mjml(withDefaults(toTree(content, put)), options)
+  const { html: made } = await mjml(withDefaults(toTree(content, put)), options)
+  const html = tagLinks(made, content.utm)
   const plain = leavesOf(content.blocks)
     .map((block) => {
       if (block.type === 'line') return '---'
       if (block.type === 'text') {
-        const lines = block.lines.map(({ text }) => plainRich(text, put))
+        const lines = block.lines.map(({ text }) => plainRich(text, put, content.utm))
         return lines.filter(Boolean).join('\n\n')
       }
-      if (block.type === 'list') return plainList(block, put)
+      if (block.type === 'list') return plainList(block, put, content.utm)
       const text = write(block.text, put)
       if (block.type !== 'button') return text
-      return [text, goodLink(block)].filter(Boolean).join(': ')
+      return [text, tagLink(goodLink(block) ?? '', content.utm)].filter(Boolean).join(': ')
     })
     .filter(Boolean)
     .join('\n\n')
@@ -115,11 +118,13 @@ const writeRich = (parts: Part[], put: Put) =>
     .join('')
 
 /** Text for the plain version, with the address behind every link. */
-const plainRich = (parts: Part[], put: Put) =>
+const plainRich = (parts: Part[], put: Put, utm?: Utm) =>
   byLink(parts)
     .map(({ link, parts }) => {
       const words = parts.map((part) => (part.type === 'text' ? part.text : put(part))).join('')
-      return !link || link === words ? words : `${words} (${link})`
+      if (!link) return words
+      const tagged = tagLink(link, utm)
+      return link === words ? tagged : `${words} (${tagged})`
     })
     .join('')
     .trim()
@@ -128,11 +133,11 @@ const plainRich = (parts: Part[], put: Put) =>
 const numberAt = ({ reversed }: List, first: number, index: number) =>
   reversed ? first - index : first + index
 
-function plainList(list: List, put: Put) {
+function plainList(list: List, put: Put, utm?: Utm) {
   const write = (branches: Branch[], space: string, first: number): string[] =>
     branches.flatMap(({ text, items }, index) => {
       const number = space ? index + 1 : numberAt(list, first, index)
-      const words = plainRich(text, put).replaceAll('\n', `\n${space}  `)
+      const words = plainRich(text, put, utm).replaceAll('\n', `\n${space}  `)
       const line = `${space}${list.ordered ? `${number}.` : '-'} ${words}`
       return [...(words ? [line] : []), ...write(items, `${space}   `, 1)]
     })
@@ -233,7 +238,30 @@ export const fillSubject = (subject: Part[], person: Person) =>
 export const escape = (text: string) =>
   text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`)
 
+/** The opposite of `escape`. */
+const decode = (text: string) =>
+  text.replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+
 const goodLink = ({ link }: { link: string }) => (isGoodLink(link.trim()) ? link.trim() : undefined)
+
+/** Puts the UTM tags behind a web address. A tag that is there already stays as it is. */
+function tagLink(link: string, utm: Utm = {}) {
+  if (!/^https?:/i.test(link)) return link
+  const [, address, hash] = link.match(/^([^#]*)(.*)$/s)!
+  const tags = utmTags
+    .filter((tag) => utm[tag]?.trim() && !address!.includes(`utm_${tag}=`))
+    .map((tag) => `utm_${tag}=${encodeURIComponent(utm[tag]!.trim())}`)
+  if (!tags.length) return link
+  const start = !address!.includes('?') ? '?' : /[?&]$/.test(address!) ? '' : '&'
+  return `${address}${start}${tags.join('&')}${hash}`
+}
+
+/** The same for every link in the finished HTML. */
+const tagLinks = (html: string, utm?: Utm) =>
+  html.replace(
+    /<a\b([^>]*?)\shref="([^"]*)"/g,
+    (_, before, link) => `<a${before} href="${escape(tagLink(decode(link), utm))}"`,
+  )
 
 /** Whether the first letter is of a language that is written from right to left. */
 function readsRightToLeft(parts: Part[]) {

@@ -1,4 +1,6 @@
-import type { FieldName, Problem } from '../../../server/src/email-content.ts'
+import type { FieldName, Problem, utmTags } from '../../../server/src/email-content.ts'
+
+type UtmTag = (typeof utmTags)[number]
 
 const en = {
   intro: 'Write an email once, and publish a new version when something changes.',
@@ -52,6 +54,16 @@ const en = {
   previewLineHint: 'The inbox shows it after the subject.',
   replyTo: 'Reply-to address',
   replyToHint: 'Where answers go. Without it, they go to the sender.',
+  utm: 'UTM tags',
+  utmIntro:
+    'They come behind every web link in this email, so the statistics of a website show where a visitor came from. A link that already has a tag keeps its own.',
+  utmTags: {
+    source: ['Source', 'utm_source, such as newsletter'],
+    medium: ['Medium', 'utm_medium, such as email'],
+    campaign: ['Campaign', 'utm_campaign, such as spring-sale'],
+    term: ['Term', 'utm_term'],
+    content: ['Content', 'utm_content'],
+  } satisfies Record<UtmTag, [string, string]> as Record<UtmTag, [string, string]>,
   blocks: 'Content',
   blocksEmpty: 'There is nothing in this email yet.',
   addBlock: 'Add a block',
@@ -256,6 +268,16 @@ const nl: typeof en = {
   previewLineHint: 'De inbox toont deze tekst na het onderwerp.',
   replyTo: 'Antwoordadres',
   replyToHint: 'Waar antwoorden naartoe gaan. Zonder dit adres gaan ze naar de afzender.',
+  utm: 'UTM-tags',
+  utmIntro:
+    'Ze komen achter elke weblink in deze e-mail, zodat de statistieken van een website laten zien waar een bezoeker vandaan komt. Een link die al een tag heeft, houdt die.',
+  utmTags: {
+    source: ['Bron', 'utm_source, zoals nieuwsbrief'],
+    medium: ['Medium', 'utm_medium, zoals email'],
+    campaign: ['Campagne', 'utm_campaign, zoals lente-actie'],
+    term: ['Zoekwoord', 'utm_term'],
+    content: ['Inhoud', 'utm_content'],
+  },
   blocks: 'Inhoud',
   blocksEmpty: 'Er staat nog niets in deze e-mail.',
   addBlock: 'Blok toevoegen',

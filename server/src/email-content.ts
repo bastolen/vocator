@@ -137,6 +137,10 @@ const EmailStyle = z.object({
   width: z.int().min(emailWidth.least).max(emailWidth.most).optional(),
 })
 
+/** What comes behind the web links of an email, so a website can count where visitors come from. */
+export const utmTags = ['source', 'medium', 'campaign', 'term', 'content'] as const
+const Utm = z.partialRecord(z.enum(utmTags), Words(200))
+
 export const Content = z.object({
   format: z.literal(3),
   subject: PlainParts,
@@ -144,6 +148,7 @@ export const Content = z.object({
   preview: PlainParts,
   /** Where answers go. Without it, that is the sender. */
   replyTo: Words(254).optional(),
+  utm: Utm.optional(),
   style: EmailStyle.optional(),
   blocks: z.array(Block).max(1000),
 })
@@ -157,6 +162,7 @@ export type Leaf = z.infer<typeof Leaf>
 export type Columns = z.infer<typeof Columns>
 export type Block = Leaf | Columns
 export type Content = z.infer<typeof Content>
+export type Utm = z.infer<typeof Utm>
 export type EmailStyle = z.infer<typeof EmailStyle>
 
 export const newContent = (): Content => ({
