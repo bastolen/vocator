@@ -1,0 +1,10 @@
+{
+  "name": "vocator-repo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "packageManager": "pnpm@12.15.0"
+}
