@@ -100,7 +100,11 @@ export function PersonChip({ name, onRemove }: { name: string; onRemove?: () => 
       <Avatar name={name} size={26} />
       <bdi>{name}</bdi>
       {onRemove && (
-        <RemoveButton label={text.remove(name)} onClick={onRemove} className="rounded-full" />
+        <RemoveButton
+          label={text.remove(name)}
+          onClick={onRemove}
+          className="-mx-px rounded-full"
+        />
       )}
     </span>
   )
@@ -168,7 +172,9 @@ export function Tag({ children, onRemove }: { children: string; onRemove?: () =>
       )}
     >
       <bdi>{children}</bdi>
-      {onRemove && <RemoveButton label={text.remove(children)} onClick={onRemove} />}
+      {onRemove && (
+        <RemoveButton label={text.remove(children)} onClick={onRemove} className="-mx-px" />
+      )}
     </span>
   )
 }

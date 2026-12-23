@@ -280,6 +280,13 @@ interface ToastItem extends ToastOptions {
   id: number
 }
 
+/** How many are on the screen at once. The others wait. */
+const shown = 3
+
+/** After this it goes away by itself. What went wrong and what is busy stays. */
+const secondsOf = ({ kind, action }: ToastOptions) =>
+  kind === 'done' || kind === 'info' || !kind ? (action ? 10 : 5) : undefined
+
 let toasts: ToastItem[] = []
 let lastId = 0
 const listeners = new Set<() => void>()
@@ -297,7 +304,9 @@ function setToasts(next: ToastItem[]) {
  */
 export function toast(options: ToastOptions) {
   const id = ++lastId
-  setToasts([...toasts, { id, ...options }])
+  // Newer news takes the place of the oldest that goes away by itself.
+  const old = toasts.length < shown ? undefined : toasts.find((item) => secondsOf(item))
+  setToasts([...toasts.filter((item) => item !== old), { id, ...options }])
   return {
     update: (next: ToastOptions) =>
       setToasts(toasts.map((item) => (item.id === id ? { id, ...next } : item))),
@@ -326,7 +335,7 @@ export function Toasts() {
       }}
       className="pointer-events-none fixed bottom-6 start-6 z-50 flex flex-col gap-2 max-sm:inset-x-3 max-sm:bottom-[90px]"
     >
-      {items.slice(0, 3).map((item) => (
+      {items.slice(0, shown).map((item) => (
         <Toast
           key={item.id}
           {...item}
@@ -377,13 +386,23 @@ export function Toast({
   onWine,
 }: ToastProps) {
   const text = useText()
-  // Something with a button stays, so nobody has to be fast.
-  const seconds = !action && (kind === 'done' || kind === 'info') ? 10 : undefined
+  const seconds = secondsOf({ kind, title, action })
   const [wine] = useState(() => onWine ?? !!document.querySelector('[data-page=wine]'))
-  const [paused, setPaused] = useState(false)
+  // Nobody has to be fast: the time stands still while someone is at it, or in another tab.
+  const [pointed, setPointed] = useState(false)
+  const [focused, setFocused] = useState(false)
+  const [away, setAway] = useState(() => document.hidden)
+  const paused = pointed || focused || away
+  const [calm] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const left = useRef(0)
   const close = useRef(onClose)
   close.current = onClose
+
+  useEffect(() => {
+    const look = () => setAway(document.hidden)
+    document.addEventListener('visibilitychange', look)
+    return () => document.removeEventListener('visibilitychange', look)
+  }, [])
 
   useEffect(() => {
     left.current = (seconds ?? 0) * 1000
@@ -404,10 +423,10 @@ export function Toast({
       data-toast
       data-surface={wine ? 'white' : undefined}
       data-on-wine={wine || undefined}
-      onPointerEnter={() => setPaused(true)}
-      onPointerLeave={() => setPaused(false)}
-      onFocus={() => setPaused(true)}
-      onBlur={() => setPaused(false)}
+      onPointerEnter={() => setPointed(true)}
+      onPointerLeave={() => setPointed(false)}
+      onFocus={() => setFocused(true)}
+      onBlur={() => setFocused(false)}
       className={cx(
         'pointer-events-auto relative flex w-[348px] max-w-full items-start gap-3 overflow-hidden rounded-card py-[13px] pe-2 ps-3.5 shadow-float motion-safe:animate-[rise_0.16s_ease-out] max-sm:w-full',
         wine ? 'bg-float' : 'bg-toast text-white',
@@ -448,7 +467,7 @@ export function Toast({
       >
         <Glyph icon={XIcon} size={14} />
       </button>
-      {progress !== undefined && (
+      {progress !== undefined ? (
         <span
           className={cx(
             'absolute bottom-0 start-0 h-[3px] transition-[width]',
@@ -456,6 +475,26 @@ export function Toast({
           )}
           style={{ width: `${progress * 100}%` }}
         />
+      ) : (
+        seconds && (
+          // How long it stays. With less motion, it only changes once in a second.
+          <span
+            data-time-left
+            className={cx(
+              'absolute bottom-0 start-0 h-[3px] w-full origin-left rtl:origin-right forced-colors:bg-[CanvasText]',
+              wine ? 'bg-mulberry' : 'bg-petal',
+            )}
+            style={
+              timed
+                ? {
+                    ['--stays' as string]: `${seconds}s`,
+                    animation: `drain ${seconds}s ${calm ? `steps(${seconds})` : 'linear'} forwards`,
+                    animationPlayState: paused ? 'paused' : 'running',
+                  }
+                : { width: '62%' }
+            }
+          />
+        )
       )}
     </div>
   )

@@ -44,7 +44,7 @@ export function Page({ title, intro, actions, back, surface = 'white', children 
             )}
             <h1
               className={cx(
-                'font-display text-title font-bold tracking-[-0.012em] rtl:tracking-normal',
+                'font-display text-title font-bold tracking-[-0.012em] text-balance rtl:tracking-normal',
                 back && 'max-sm:text-[28px] max-sm:leading-[34px]',
               )}
             >

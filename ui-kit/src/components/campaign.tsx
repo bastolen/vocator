@@ -16,7 +16,7 @@ export interface StepCardProps {
 
 // Not an outline: that shows where the keyboard is.
 const ring =
-  'shadow-[0_0_0_3px_light-dark(#8e1b4f,#fbefec)]! focus-visible:outline-offset-5 forced-colors:border-4'
+  'relative after:pointer-events-none after:absolute after:-inset-1.5 after:rounded-[16px] after:border-3 after:border-[light-dark(#8e1b4f,#fbefec)] focus-visible:outline-offset-8'
 
 /** A campaign step that does something for a person. White, also on wine. */
 export function StepCard({ icon, kind, title, result, selected, onClick }: StepCardProps) {

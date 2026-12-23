@@ -581,17 +581,22 @@ export function Switch({ label, hint, on, onChange, disabled }: SwitchProps) {
         aria-describedby={hint && id}
         disabled={disabled}
         onClick={() => onChange(!on)}
-        className={cx(
-          'relative h-6 w-10 shrink-0 rounded-[6px] shadow-[0_0_0_1px_var(--color-control-border)] transition-colors forced-colors:border',
-          disabled ? 'bg-edge' : on ? 'bg-[#1d6a5c]' : 'bg-[#957886]',
-        )}
+        // Two pixels larger than it looks, so it is easy enough to press.
+        className="-m-px grid h-6 w-10 shrink-0 place-items-center rounded-[7px]"
       >
         <span
           className={cx(
-            'absolute top-1 start-1 size-4 rounded-[3.5px] bg-white transition-transform forced-colors:bg-[CanvasText]',
-            on && 'translate-x-4 rtl:-translate-x-4',
+            'relative h-[22px] w-[38px] rounded-[6px] transition-colors forced-colors:border',
+            disabled ? 'bg-edge' : on ? 'bg-[#1d6a5c]' : 'bg-[#957886]',
           )}
-        />
+        >
+          <span
+            className={cx(
+              'absolute top-[3px] start-[3px] size-4 rounded-[3.5px] bg-white transition-transform forced-colors:bg-[CanvasText]',
+              on && 'translate-x-4 rtl:-translate-x-4',
+            )}
+          />
+        </span>
       </button>
     </label>
   )
@@ -627,7 +632,7 @@ export function DateField({
   today = isoDay(new Date()),
 }: DateFieldProps) {
   const text = useText()
-  const { locale, date, number } = useLanguage()
+  const { language, locale, date, number } = useLanguage()
   // 1 is Monday, 7 is Sunday. Where a week starts depends on the country.
   const firstDay = new Intl.Locale(locale).getWeekInfo?.().firstDay ?? 1
   const id = useId()
@@ -718,7 +723,11 @@ export function DateField({
                   aria-hidden
                   className="h-[26px] text-small text-text-muted"
                 >
-                  {date(new Date(2027, 0, 3 + firstDay + index), { weekday: 'short' })}
+                  {/* "Mo" in English, as in other languages, and not "Mon". */}
+                  {date(new Date(2027, 0, 3 + firstDay + index), { weekday: 'short' }).slice(
+                    0,
+                    language === 'en' ? 2 : undefined,
+                  )}
                 </span>
               ))}
               {Array.from({ length: blanks }, (_, index) => (

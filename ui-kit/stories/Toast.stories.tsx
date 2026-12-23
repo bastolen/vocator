@@ -6,7 +6,8 @@ import preview from '../.storybook/preview.tsx'
  * Short news about something that just happened, at the bottom left. Call `toast()` from anywhere.
  *
  * - Say what happened, with the number or the name: "2,310 contacts added".
- * - It goes away after 5 seconds, or 10 when there is something to undo. Pointing at it stops the clock.
+ * - It goes away after 5 seconds, or 10 when there is something to undo.
+ *   The bar at the bottom shows how long.
  * - `wait` and `failed` stay until someone closes them.
  * - For long work, start with `busy` and `update` it when it is done.
  * - At most three show at once. Vocator places them, so a plugin only calls `toast()`.
@@ -15,7 +16,8 @@ import preview from '../.storybook/preview.tsx'
  * **With the keyboard and a screen reader**
  *
  * - It is read aloud, without moving the keyboard.
- * - It stays while someone points at it or is in it, and it stays until it is closed when it has an `action`.
+ * - The time stands still while someone points at it, is in it with the keyboard, or is in another tab.
+ * - Undo is never only in a toast: people can still go back after it is gone.
  * - Never put something in a toast that people cannot do anywhere else.
  */
 const meta = preview.meta({
