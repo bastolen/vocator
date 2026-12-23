@@ -19,6 +19,10 @@ export interface NoticeProps {
   children?: ReactNode
   /** One small button. */
   action?: ReactNode
+  /** Puts the text on its own line, under the title. */
+  stacked?: boolean
+  /** Replaces the usual icon of this tone. */
+  icon?: Icon
 }
 
 const notices = {
@@ -29,16 +33,16 @@ const notices = {
 }
 
 /** Stays on the screen as long as it is true. For news about something you just did, use toast(). */
-export function Notice({ tone = 'info', title, children, action }: NoticeProps) {
-  const { look, icon } = notices[tone]
+export function Notice({ tone = 'info', title, children, action, stacked, icon }: NoticeProps) {
+  const { look, icon: usual } = notices[tone]
   return (
     <div
       role={tone === 'bad' ? 'alert' : undefined}
       className={cx('flex items-start gap-3 rounded-card px-4 py-3.5', look)}
     >
-      <Glyph icon={icon} size={19} className={tone === 'info' ? 'text-link' : ''} />
+      <Glyph icon={icon ?? usual} size={19} className={tone === 'info' ? 'text-link' : ''} />
       <div className="min-w-0 grow">
-        {title && <b className="font-semibold">{title} </b>}
+        {title && <b className={cx('font-semibold', stacked && 'block text-[15px]')}>{title} </b>}
         {children}
       </div>
       {action && (

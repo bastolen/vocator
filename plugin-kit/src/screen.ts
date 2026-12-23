@@ -1,23 +1,88 @@
-import { useCallback, useEffect, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 
 export { Link } from 'react-router'
 
 export class ApiError extends Error {
   /** Such as 403, when someone may not see this. */
   readonly status: number
+  /** Says which problem it is, for a screen that translates it. */
+  readonly code?: string
+  /** After how many seconds a new try is possible. */
+  readonly wait?: number
 
-  constructor(message: string, status: number) {
+  constructor(message: string, status: number, code?: string, wait?: number) {
     super(message)
     this.status = status
+    this.code = code
+    this.wait = wait
   }
 }
 
+/** What someone is about to do, for when they have to give their password first. */
+export interface Reason {
+  /** Finishes "Enter your password to …", such as "make Lotte an administrator". */
+  text: string
+  /** The button, such as "Change the role". */
+  action: string
+}
+
+export interface ApiOptions extends RequestInit {
+  /** Sends this along. The request is then a POST, unless `method` says something else. */
+  json?: unknown
+  reason?: Reason
+}
+
+/** Asks for the password and says whether it was given. Vocator sets this. */
+let askPassword = async (_reason?: Reason): Promise<boolean> => false
+export const setAskPassword = (ask: typeof askPassword) => {
+  askPassword = ask
+}
+
 /** Calls the Vocator API and returns the JSON answer. Throws an `ApiError` when the request fails. */
-export async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(`/api${path}`, init)
-  const body = await response.json()
-  if (!response.ok) throw new ApiError(body.message ?? response.statusText, response.status)
-  return body
+export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
+  const { json, reason, ...init } = options
+  const response = await fetch(`/auth/api${path}`, {
+    ...(json !== undefined && { method: 'POST', body: JSON.stringify(json) }),
+    ...init,
+    headers: {
+      'Accept-Language': document.documentElement.lang,
+      ...(json !== undefined && { 'Content-Type': 'application/json' }),
+      ...(init.headers as Record<string, string>),
+    },
+  })
+  const body = await response.json().catch(() => ({}))
+  if (response.ok) return body
+  const wait = body.wait ?? (Number(response.headers.get('X-Retry-After')) || undefined)
+  const code = body.code ?? (response.status === 429 ? 'too-many' : undefined)
+  // The session ended, for example because someone logged out in another tab.
+  if (code === 'log-in') location.reload()
+  if (code === 'confirm-password') {
+    if (await askPassword(reason)) return api(path, options)
+    throw new ApiError('Cancelled', 403, 'cancelled')
+  }
+  throw new ApiError(body.message ?? response.statusText, response.status, code, wait)
+}
+
+/** Who is using this screen. */
+export interface CurrentUser {
+  id: string
+  name: string
+  email: string
+  roleId: string
+  /** The name of their role. */
+  role: string
+  /** Administrators may do everything. */
+  admin: boolean
+  /** Whether their role allows something, such as `hello.greet`. The server checks it too. */
+  may(permission: string): boolean
+}
+
+export const UserContext = createContext<CurrentUser | null>(null)
+
+export function useUser() {
+  const user = useContext(UserContext)
+  if (!user) throw new Error('useUser only works on a screen of Vocator.')
+  return user
 }
 
 /**
@@ -51,9 +116,12 @@ export function useApi<T>(path: string) {
     setRound((round) => round + 1)
   }, [])
 
+  /** Loads it again after a change, and keeps showing what is there until then. */
+  const reload = useCallback(() => setRound((round) => round + 1), [])
+
   // An answer to the path before this one does not count.
   const { data, error } = answer?.path === path ? answer : {}
-  return { state: stateOf(data, error), data, onRetry }
+  return { state: stateOf(data, error), data, onRetry, reload }
 }
 
 function stateOf(

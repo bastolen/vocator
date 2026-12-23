@@ -30,7 +30,7 @@ The tests need the database, and a browser for the components:
 
 ```bash
 pnpm --filter @vocator/ui-kit exec playwright install chromium
-docker compose up --detach db
+docker compose --file compose.dev.yaml up --detach --wait
 pnpm typecheck
 pnpm test
 ```

@@ -3,8 +3,10 @@
 !web
 !plugin-kit
 !ui-kit
+!emails
 !package.json
 !pnpm-lock.yaml
 !pnpm-workspace.yaml
 **/node_modules
 **/dist
+**/.env*

@@ -1,4 +1,4 @@
-import { DotsThreeIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react'
+import { DotsThreeIcon, GearSixIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react'
 import { IconButton, Row } from '@vocator/ui-kit'
 import preview from '../.storybook/preview.tsx'
 
@@ -7,6 +7,7 @@ import preview from '../.storybook/preview.tsx'
  *
  * - `label` is required. It shows when you point at the button and is read aloud.
  * - Use `outlined` when the button stands alone. Leave it out in a table row or a toolbar.
+ * - With `to`, it is a link to another screen. It looks pressed on that screen.
  * - When you doubt whether the picture is clear, use a `Button` with a word.
  *
  * **With the keyboard and a screen reader**
@@ -29,6 +30,7 @@ export const Examples = meta.story(function Example() {
       <IconButton icon={TrashIcon} label="Delete" />
       <IconButton icon={DotsThreeIcon} label="More" outlined />
       <IconButton icon={PencilSimpleIcon} label="Edit" outlined disabled />
+      <IconButton icon={GearSixIcon} label="Settings" to="/" />
     </Row>
   )
 })

@@ -1,0 +1,23 @@
+{
+  "name": "@vocator/emails",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "exports": {
+    ".": {
+      "types": "./src/index.tsx",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "dev": "vite build --watch --logLevel warn",
+    "build": "vite build --bypass-lock"
+  },
+  "devDependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-email": "^6.11.21",
+    "vite": "^8.4.4"
+  }
+}

@@ -293,6 +293,11 @@
     opacity: 0;
   }
 }
+@keyframes slide-up {
+  from {
+    translate: 0 100%;
+  }
+}
 @keyframes rise {
   from {
     opacity: 0;

@@ -1,5 +1,5 @@
-import { EnvelopeSimpleIcon, PlugsIcon, UserIcon, UsersIcon } from '@phosphor-icons/react'
-import { SideMenu } from '@vocator/ui-kit'
+import { EnvelopeSimpleIcon, PlugsIcon, UsersIcon } from '@phosphor-icons/react'
+import { Avatar, SideMenu } from '@vocator/ui-kit'
 import preview from '../.storybook/preview.tsx'
 
 /**
@@ -18,7 +18,11 @@ export const Examples = meta.story(function Example() {
     <SideMenu
       label="Settings"
       groups={[
-        { title: 'You', items: [{ to: '/', title: 'Your account', icon: UserIcon }] },
+        {
+          items: [
+            { to: '/', title: 'Your account', before: <Avatar name="Noor Bakker" size={22} /> },
+          ],
+        },
         {
           title: 'Vocator',
           items: [

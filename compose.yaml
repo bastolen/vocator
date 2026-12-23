@@ -1,3 +1,4 @@
+# The values in ${…} come from .env, which ./setup.sh makes. See .env.example.
 name: vocator
 
 services:
@@ -8,9 +9,14 @@ services:
       db:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://vocator:vocator@db:5432/vocator
-    # Only reachable from this computer. There is no login yet.
-    ports: ['127.0.0.1:4000:4000']
+      DATABASE_URL: postgres://vocator:${DATABASE_PASSWORD:?Run ./setup.sh first}@db:5432/vocator
+      SECRET: ${SECRET:?Run ./setup.sh first}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:${PORT:-4000}}
+      ORGANISATION: ${ORGANISATION:-}
+      SMTP_URL: ${SMTP_URL:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+    # Only reachable from this computer. For visitors from elsewhere, see the README.
+    ports: ['127.0.0.1:${PORT:-4000}:4000']
     volumes: [plugins:/plugins]
 
   db:
@@ -18,7 +24,7 @@ services:
     restart: unless-stopped
     environment:
       POSTGRES_USER: vocator
-      POSTGRES_PASSWORD: vocator
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD}
     ports: ['127.0.0.1:5433:5432']
     volumes: [database:/var/lib/postgresql]
     healthcheck:

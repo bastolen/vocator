@@ -61,8 +61,8 @@ export function IconTile({
   }
   return (
     <span
-      className={cx('grid shrink-0 place-items-center rounded-[9px]', colours[tone])}
-      style={{ width: size, height: size }}
+      className={cx('grid shrink-0 place-items-center', colours[tone])}
+      style={{ width: size, height: size, borderRadius: size < 46 ? 9 : size < 60 ? 11 : 14 }}
     >
       <Glyph icon={icon} size={Math.round(size * 0.48)} />
     </span>

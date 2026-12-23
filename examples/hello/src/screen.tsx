@@ -1,35 +1,38 @@
-import { api } from '@vocator/plugin-kit/screen'
-import { Button, Field, Form, Page, useLanguage, useWords } from '@vocator/ui-kit'
+import { api, useUser } from '@vocator/plugin-kit/screen'
+import { Button, Field, Form, Page, useWords } from '@vocator/ui-kit'
 import { useState } from 'react'
 
 const words = {
   en: {
     title: 'Hello',
-    name: 'Your name',
+    name: 'Who do you want to greet?',
     say: 'Say hello',
-    hello: (name: string, time: string) => `Hello ${name}. The database clock says ${time}.`,
+    hello: (from: string, to: string, count: number) =>
+      `${from} says hello to ${to}. That makes ${count} in total.`,
   },
   nl: {
     title: 'Hallo',
-    name: 'Je naam',
+    name: 'Wie wil je groeten?',
     say: 'Zeg hallo',
-    hello: (name: string, time: string) => `Hallo ${name}. De klok van de database zegt ${time}.`,
+    hello: (from: string, to: string, count: number) =>
+      `${from} zegt hallo tegen ${to}. Dat zijn er ${count} in totaal.`,
   },
 }
 
 interface Greeting {
-  name: string
-  databaseTime: string
+  from: string
+  to: string
+  count: number
 }
 
 export default function HelloScreen() {
   const text = useWords(words)
-  const { date } = useLanguage()
-  const [name, setName] = useState('')
+  const user = useUser()
+  const [name, setName] = useState(user.name)
   const [greeting, setGreeting] = useState<Greeting>()
 
   async function greet() {
-    setGreeting(await api<Greeting>(`/plugins/hello/greeting?name=${encodeURIComponent(name)}`))
+    setGreeting(await api<Greeting>('/plugins/hello/greetings', { json: { name } }))
   }
 
   return (
@@ -43,10 +46,7 @@ export default function HelloScreen() {
         />
         <Button>{text.say}</Button>
       </Form>
-      <p role="status">
-        {greeting &&
-          text.hello(greeting.name, date(greeting.databaseTime, { timeStyle: 'medium' }))}
-      </p>
+      <p role="status">{greeting && text.hello(greeting.from, greeting.to, greeting.count)}</p>
     </Page>
   )
 }

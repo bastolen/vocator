@@ -10,6 +10,7 @@ import preview from '../.storybook/preview.tsx'
  * - Check a field when someone leaves it, not while they type.
  * - Most fields are required, so mark the ones that are not: "Phone number, if you have it".
  * - `TextArea` is for more lines, `PasswordField` lets people see what they type, `NumberField` takes a `unit`.
+ * - `height={44}` or `48` is for a form with only a few fields, such as signing in.
  * - All of them take the usual input props, such as `value`, `onChange`, `type` and `autoComplete`.
  *
  * **With the keyboard and a screen reader**

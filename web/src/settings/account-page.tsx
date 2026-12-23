@@ -1,0 +1,163 @@
+import { SignOutIcon } from '@phosphor-icons/react'
+import { api, useUser } from '@vocator/plugin-kit/screen'
+import {
+  Avatar,
+  Button,
+  Field,
+  Form,
+  LanguageChoice,
+  ModeChoice,
+  Page,
+  PasswordField,
+  Section,
+  toast,
+  useWords,
+} from '@vocator/ui-kit'
+import { useState } from 'react'
+import { useRoleName } from '../use-role-name.ts'
+import { useQuickTask, useTask } from '../use-task.ts'
+import { words } from '../words.ts'
+
+export function useLogOut() {
+  const run = useQuickTask()
+  return () =>
+    run(async () => {
+      await api('/auth/sign-out', { json: {} })
+      // A fresh start, so nothing of this person stays in the memory of the browser.
+      location.assign('/auth/login')
+    })
+}
+
+export function AccountPage({ reload }: { reload: () => void }) {
+  const text = useWords(words)
+  const user = useUser()
+  const roleName = useRoleName()
+  const logOut = useLogOut()
+  return (
+    <Page title={text.yourAccount}>
+      <div className="grid gap-x-24 gap-y-8 xl:grid-cols-[minmax(0,560px)_300px]">
+        <div className="flex max-w-[560px] flex-col gap-8 [&>*+*]:border-t [&>*+*]:border-line [&>*+*]:pt-7">
+          <DetailsForm reload={reload} />
+          <PasswordForm />
+          <Section title={text.display} intro={text.displayIntro}>
+            <LanguageChoice />
+            <ModeChoice />
+          </Section>
+        </div>
+        <aside className="flex flex-col items-center self-start rounded-float bg-surface-tint px-6 py-7 text-center max-xl:max-w-[560px] max-sm:order-first">
+          <Avatar name={user.name} size={96} />
+          <p className="mt-4 font-display text-[26px] leading-8 font-bold tracking-[-0.012em] rtl:tracking-normal">
+            <bdi>{user.name}</bdi>
+          </p>
+          <p className="text-text-muted">{roleName({ ...user, name: user.role })}</p>
+          <Button kind="second" icon={SignOutIcon} onClick={logOut} className="mt-5">
+            {text.logOut}
+          </Button>
+        </aside>
+      </div>
+    </Page>
+  )
+}
+
+function DetailsForm({ reload }: { reload: () => void }) {
+  const text = useWords(words)
+  const user = useUser()
+  const [name, setName] = useState(user.name)
+  const [email, setEmail] = useState(user.email)
+  const { busy, run, error, problem } = useTask()
+
+  async function save() {
+    const reason = { text: text.reasonEmail, action: text.save }
+    const change = () => api('/account', { method: 'PUT', json: { name, email }, reason })
+    if (!(await run(change))) return
+    reload()
+    toast({ title: text.saved })
+  }
+
+  return (
+    <Form
+      className="max-w-none"
+      onSubmit={(event) => {
+        event.preventDefault()
+        void save()
+      }}
+    >
+      <Field
+        label={text.name}
+        autoComplete="name"
+        height={44}
+        maxLength={200}
+        required
+        value={name}
+        error={error?.code !== 'email-taken' ? problem : undefined}
+        onChange={(event) => setName(event.target.value)}
+      />
+      <Field
+        label={text.email}
+        type="email"
+        autoComplete="email"
+        height={44}
+        hint={text.emailHint}
+        required
+        value={email}
+        error={error?.code === 'email-taken' ? problem : undefined}
+        onChange={(event) => setEmail(event.target.value)}
+      />
+      <Button busy={busy}>{text.save}</Button>
+    </Form>
+  )
+}
+
+function PasswordForm() {
+  const text = useWords(words)
+  const user = useUser()
+  const [current, setCurrent] = useState('')
+  const [next, setNext] = useState('')
+  const { busy, run, error, problem } = useTask()
+  const aboutNew = error?.code?.startsWith('PASSWORD_TOO')
+
+  async function save() {
+    const json = { currentPassword: current, newPassword: next, revokeOtherSessions: true }
+    if (!(await run(() => api('/auth/change-password', { json })))) return
+    setCurrent('')
+    setNext('')
+    toast({ title: text.passwordChanged })
+  }
+
+  return (
+    <Section title={text.password} intro={text.passwordIntro}>
+      <Form
+        className="max-w-none"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void save()
+        }}
+      >
+        <input type="hidden" autoComplete="username" value={user.email} />
+        <PasswordField
+          label={text.currentPassword}
+          autoComplete="current-password"
+          height={44}
+          required
+          value={current}
+          error={aboutNew ? undefined : problem}
+          onChange={(event) => setCurrent(event.target.value)}
+        />
+        <PasswordField
+          label={text.newPassword}
+          autoComplete="new-password"
+          height={44}
+          minLength={12}
+          maxLength={128}
+          required
+          value={next}
+          error={aboutNew ? problem : undefined}
+          onChange={(event) => setNext(event.target.value)}
+        />
+        <Button kind="second" busy={busy}>
+          {text.changePassword}
+        </Button>
+      </Form>
+    </Section>
+  )
+}

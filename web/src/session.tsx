@@ -1,0 +1,49 @@
+import { useApi, type CurrentUser } from '@vocator/plugin-kit/screen'
+import { Content, type Mode } from '@vocator/ui-kit'
+import { useEffect, type ReactNode } from 'react'
+
+export interface Session {
+  mode: Mode | null
+  user: (Omit<CurrentUser, 'may'> & { permissions: Record<string, string> }) | null
+  organisation?: string
+  needsSetup: boolean
+  canEmail: boolean
+}
+
+/** Asks who is logged in, and shows the screen when that is known. */
+export function WithSession({
+  children,
+}: {
+  children: (session: Session, reload: () => void) => ReactNode
+}) {
+  const session = useApi<Session>('/session')
+  if (session.data) return children(session.data, session.reload)
+  return (
+    <main className="p-14 max-sm:p-4">
+      <Content {...session}>{() => null}</Content>
+    </main>
+  )
+}
+
+/** Whether an address is a screen after the login. */
+export const isWorkspace = (path: string) =>
+  /^\/auth(\/|$)/.test(path) && !/^\/auth\/(login|forgot-password|choose-password)(\/|$)/.test(path)
+
+/** Goes between the screens after the login and the ones for logging in, which are two apps. */
+export function Leave({ to }: { to: string }) {
+  useEffect(() => location.replace(to), [to])
+  return null
+}
+
+/** The login, which remembers the page that is open now. */
+export const loginAddress = () =>
+  `/auth/login?to=${encodeURIComponent(location.pathname + location.search)}`
+
+/** The page someone wanted to see before the login. */
+export function wantedPage() {
+  const to = new URLSearchParams(location.search).get('to') ?? ''
+  // Only a screen of Vocator itself, because anyone can make a link to the login.
+  const known = URL.canParse(to, location.origin) && new URL(to, location.origin)
+  const own = known && known.origin === location.origin && isWorkspace(known.pathname)
+  return own ? known.pathname + known.search : '/auth'
+}

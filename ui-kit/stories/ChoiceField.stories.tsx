@@ -8,7 +8,7 @@ import preview from '../.storybook/preview.tsx'
  *
  * - Use it from about five choices. For two to four, `Radios` or `Segmented` show them all at once.
  * - `group` puts a heading above choices that belong together.
- * - `SelectField` is the browser's own list. Use it for long, well-known lists such as countries.
+ * - For a short list without a search, use `SelectField`.
  *
  * **With the keyboard and a screen reader**
  *

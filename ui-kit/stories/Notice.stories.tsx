@@ -6,6 +6,7 @@ import preview from '../.storybook/preview.tsx'
  *
  * - Say what is going on first, then what to do. Add one small button that does it.
  * - Put it above the thing it is about, not at the top of every screen.
+ * - Use `stacked` in a narrow place, such as above a form.
  * - Use one per screen. If there are more, show the most urgent one.
  */
 const meta = preview.meta({
@@ -37,6 +38,9 @@ export const Examples = meta.story(function Example() {
       </Notice>
       <Notice tone="bad" title="The calendar does not answer.">
         New bookings are not coming in since 09:42.
+      </Notice>
+      <Notice stacked tone="bad" title="This email and password do not match.">
+        Check both and try again.
       </Notice>
     </Stack>
   )

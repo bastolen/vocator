@@ -1,6 +1,6 @@
-import { CaretRightIcon, CheckIcon } from '@phosphor-icons/react'
+import { CaretRightIcon, CheckIcon, ListIcon } from '@phosphor-icons/react'
 import { useId, type KeyboardEvent, type ReactNode } from 'react'
-import { NavLink } from 'react-router'
+import { Link, NavLink } from 'react-router'
 import { cx, Glyph, type Icon } from './base.tsx'
 import { Count } from './labels.tsx'
 import { readsRightToLeft, useText } from './language.tsx'
@@ -82,9 +82,19 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, children 
   )
 }
 
+export interface SideMenuItem {
+  to: string
+  title: string
+  icon?: Icon
+  /** Instead of an icon, such as an `Avatar` of 22 pixels. */
+  before?: ReactNode
+  /** Stays marked on the screens below this one. */
+  withBelow?: boolean
+}
+
 export interface SideMenuProps {
   label: string
-  groups: { title?: string; items: { to: string; title: string; icon?: Icon }[] }[]
+  groups: { title?: string; items: SideMenuItem[] }[]
 }
 
 /** The list of screens inside one part of Vocator, such as Settings. */
@@ -92,22 +102,30 @@ export function SideMenu({ label, groups }: SideMenuProps) {
   return (
     <nav
       aria-label={label}
-      className="flex w-62 shrink-0 flex-col gap-4 bg-surface-tint p-4 max-sm:w-full"
+      className="flex w-62 shrink-0 flex-col gap-3 bg-surface-tint px-4 py-[18px] max-sm:w-full"
     >
       {groups.map((group, index) => (
         <div key={group.title ?? index}>
           {group.title && (
-            <p className="px-3 py-1.5 text-small font-medium text-text-muted">{group.title}</p>
+            <p className="px-3 pt-1 pb-1.5 text-small font-semibold text-text-muted">
+              {group.title}
+            </p>
           )}
           {group.items.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
-              end
-              className="flex min-h-10 items-center gap-3 rounded-control px-3 font-medium text-text no-underline hover:bg-surface-strong aria-[current=page]:bg-surface aria-[current=page]:font-semibold aria-[current=page]:shadow-[0_0_0_1px_var(--color-line)] max-sm:min-h-11"
+              end={!item.withBelow}
+              className="group/item flex min-h-10 items-center gap-3 rounded-lg px-3 font-medium text-text no-underline hover:bg-surface-strong aria-[current=page]:bg-surface aria-[current=page]:font-semibold aria-[current=page]:shadow-[0_0_0_1px_var(--color-line)] max-sm:min-h-11"
             >
-              {item.icon && <Glyph icon={item.icon} className="text-text-muted" />}
-              {item.title}
+              {item.before && <span className="-mx-0.5 flex">{item.before}</span>}
+              {item.icon && (
+                <Glyph
+                  icon={item.icon}
+                  className="text-text-muted group-aria-[current=page]/item:text-link"
+                />
+              )}
+              <bdi>{item.title}</bdi>
             </NavLink>
           ))}
         </div>
@@ -164,11 +182,56 @@ export function TopMenu({ logo, items, pluginItems = [], children }: TopMenuProp
         className="flex min-w-0 grow items-center gap-0.5 overflow-x-auto py-1"
       >
         {items.map(link)}
-        {pluginItems.length > 0 && <span className="mx-2.5 h-5 w-px shrink-0 bg-line" />}
+        {items.length > 0 && pluginItems.length > 0 && (
+          <span className="mx-2.5 h-5 w-px shrink-0 bg-line" />
+        )}
         {pluginItems.map(link)}
       </nav>
       <div className="flex shrink-0 items-center gap-2">{children}</div>
     </header>
+  )
+}
+
+export interface TabBarProps {
+  /** The screens people use most. With the menu, there is room for five. */
+  items?: { to: string; title: string; icon: Icon; on?: boolean }[]
+  /** The button at the end, which opens a `Dialog` with everything else. */
+  menu: { open: boolean; onOpen: () => void }
+}
+
+/** The menu at the bottom of a phone, instead of the `TopMenu`. Vocator shows it itself. */
+export function TabBar({ items = [], menu }: TabBarProps) {
+  const text = useText()
+  const place =
+    'flex min-h-[62px] min-w-16 flex-col items-center justify-center gap-1 rounded-control px-1 text-xs font-medium no-underline -outline-offset-4'
+  return (
+    <nav
+      aria-label={text.mainMenu}
+      data-surface="wine"
+      className="sticky bottom-0 z-20 mt-auto flex justify-around px-1.5 pb-[max(16px,env(safe-area-inset-bottom))] sm:hidden"
+    >
+      {items.map(({ to, title, icon, on }) => (
+        <Link
+          key={to}
+          to={to}
+          aria-current={on ? 'page' : undefined}
+          className={cx(place, on ? 'text-white' : 'text-text-muted')}
+        >
+          <Glyph icon={icon} size={22} />
+          {title}
+        </Link>
+      ))}
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={menu.open}
+        onClick={menu.onOpen}
+        className={cx(place, 'text-text')}
+      >
+        <Glyph icon={ListIcon} size={22} />
+        {text.menu}
+      </button>
+    </nav>
   )
 }
 

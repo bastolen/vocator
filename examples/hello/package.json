@@ -1,6 +1,7 @@
 {
   "name": "vocator-plugin-hello",
   "version": "1.0.0",
+  "description": "Greets someone, as an example for your own plugin.",
   "type": "module",
   "files": [
     "dist"
@@ -10,7 +11,16 @@
     "title": "Hello",
     "titles": {
       "nl": "Hallo"
-    }
+    },
+    "permissions": [
+      {
+        "key": "greet",
+        "label": "Say hello",
+        "labels": {
+          "nl": "Hallo zeggen"
+        }
+      }
+    ]
   },
   "scripts": {
     "build": "vite build"
