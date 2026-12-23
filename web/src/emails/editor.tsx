@@ -25,7 +25,7 @@ import { useRoom } from '../use-room.ts'
 import { AnyBlock, blockIcons, type Tools, type Way } from './block.tsx'
 import { duplicate, find, insert, moveTo, newBlock, remove, replace, step } from './blocks.ts'
 import type { Around } from './bar-place.ts'
-import { newId } from './draft.ts'
+import { newId, type Problem } from './draft.ts'
 import { useDrag, type Dragged } from './use-drag.ts'
 import { emailWords } from './words.ts'
 
@@ -81,9 +81,14 @@ const rightToLeft = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Scri
 export function Editor({
   content,
   onChange,
+  problems,
+  say,
 }: {
   content: Content
   onChange: (blocks: Block[]) => void
+  /** What to show at the blocks. */
+  problems: Problem[]
+  say: (problem: Problem) => string
 }) {
   const text = useWords(emailWords)
   const { number } = useLanguage()
@@ -189,6 +194,8 @@ export function Editor({
     dragged: shown && 'id' in shown.drag.what ? shown.drag.what.id : undefined,
     select: setSelected,
     focus: () => selected && focus(selected),
+    errorOf: (id) =>
+      problems.filter(({ at }) => at === id || at === `${id}-link`).map((problem) => say(problem)),
     change: (block) => history.set(replace(now.current, block), block.id),
     move(id: string, way: Way) {
       const to = step(now.current, id, way)
@@ -445,6 +452,8 @@ function Adder({
         <button
           {...props}
           type="button"
+          // The list of what is missing goes here.
+          data-name="blocks"
           className="flex h-8 items-center gap-1.5 rounded-control border border-rose/50 bg-[#fae1ea] px-2.5 font-sans text-small font-semibold text-mulberry outline-mulberry hover:bg-[#f5cddb] focus-visible:shadow-[0_0_0_5px_#fff] max-sm:h-11"
         >
           <Glyph icon={PlusIcon} size={14} />

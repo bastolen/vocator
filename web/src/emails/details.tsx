@@ -7,10 +7,12 @@ export function Details({
   draft,
   name,
   content,
+  errorOf,
 }: {
   draft: Draft
   name: string
   content: Content
+  errorOf: (at: string) => string | undefined
 }) {
   const text = useWords(emailWords)
   // Two fields can change before the page is drawn again, so this starts from the newest.
@@ -32,6 +34,7 @@ export function Details({
       <Field
         name="subject"
         label={text.subject}
+        error={errorOf('subject')}
         autoComplete="off"
         maxLength={1000}
         value={textOf(subject)}

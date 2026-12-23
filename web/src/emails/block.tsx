@@ -64,6 +64,7 @@ export interface Tools {
   selected?: string
   /** The block that someone drags now. */
   dragged?: string
+  errorOf: (id: string) => string[]
   select: (id: string) => void
   /** Puts the keyboard at what is selected. */
   focus: () => void
@@ -113,7 +114,9 @@ function Frame({
   const text = useWords(emailWords)
   const bar = useRef<HTMLDivElement>(null)
   const selected = tools.selected === block.id
+  const errors = tools.errorOf(block.id)
   const { id } = block
+  const errorId = `${id}-error`
   const own = useWords(words)
   /** Where there is no room for a side, the settings are in a dialog. */
   const [sheet, setSheet] = useState(false)
@@ -167,7 +170,9 @@ function Frame({
       role="group"
       tabIndex={0}
       aria-label={label}
+      aria-describedby={errors.length ? errorId : undefined}
       data-block={id}
+      data-name={id}
       onFocus={() => {
         if (!selected) tools.select(id)
       }}
@@ -182,6 +187,7 @@ function Frame({
       className={cx(
         'scroll-my-2 rounded-[4px] outline-offset-0 hover:shadow-[0_0_0_1px_#b9a3ad]',
         selected && 'shadow-[0_0_0_2px_#7a1f45]!',
+        errors.length > 0 && 'shadow-[0_0_0_2px_#b3310f]',
         tools.dragged === id && 'opacity-40',
       )}
     >
@@ -254,6 +260,15 @@ function Frame({
           document.body,
         )}
       {children}
+      {errors.length > 0 && (
+        <p
+          id={errorId}
+          dir={document.documentElement.dir}
+          className="px-6 pb-2 text-[13.5px] font-medium text-[#b3310f]"
+        >
+          {errors.join(' ')}
+        </p>
+      )}
     </div>
   )
 }

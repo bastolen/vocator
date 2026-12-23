@@ -1,18 +1,32 @@
 import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
-import { Button, Content, Notice, Page, Row, Tabs, toast, useWords } from '@vocator/ui-kit'
-import { useEffect, useRef } from 'react'
+import {
+  Button,
+  Content,
+  Dialog,
+  Field,
+  FormErrors,
+  goTo,
+  Notice,
+  Page,
+  Tabs,
+  toast,
+  useLanguage,
+  useWords,
+} from '@vocator/ui-kit'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useExplain, useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { Details } from './details.tsx'
-import { useDraft, type Draft, type Email } from './draft.ts'
+import { useDraft, type Draft, type Email, type Problem } from './draft.ts'
 import { Editor } from './editor.tsx'
 import { EmailMenu } from './email-menu.tsx'
 import { State } from './emails-page.tsx'
 import { Preview } from './preview.tsx'
+import { Versions } from './versions.tsx'
 import { emailWords } from './words.ts'
 
-type Tab = 'details' | 'editor' | 'preview'
+type Tab = 'details' | 'editor' | 'preview' | 'versions'
 
 interface Props {
   email: Email
@@ -37,16 +51,20 @@ export function EmailPage() {
   return may('emails.edit') ? <EditEmail key={id} {...props} /> : <ReadEmail key={id} {...props} />
 }
 
-/** The tab is in the address, so Back and a reload keep it. */
-function useTab() {
+/** The tab and the version are in the address, so Back and a reload keep them. */
+function useTab(first: Tab) {
   const [search, setSearch] = useSearchParams()
-  const go = (tab: Tab) => setSearch({ tab }, { replace: true })
-  return [(search.get('tab') as Tab | null) ?? 'details', go] as const
+  const wanted = search.get('tab') as Tab | null
+  const go = (tab: Tab, version?: string) =>
+    setSearch({ tab, ...(version && { version }) }, { replace: true })
+  return { tab: wanted ?? first, which: search.get('version') ?? 'draft', go }
 }
 
 /** For someone who may only look. */
 function ReadEmail({ email }: Props) {
+  const text = useWords(emailWords)
   const navigate = useNavigate()
+  const { tab, which, go } = useTab('preview')
   const { id, name, draft, revision, publishedRevision, versions } = email
   return (
     <Page
@@ -57,16 +75,40 @@ function ReadEmail({ email }: Props) {
       }
       actions={<EmailMenu id={id} name={name} onDeleted={() => navigate('/emails')} />}
     >
-      <Preview email={email} content={draft} revision={revision} />
+      <Tabs
+        label={text.parts}
+        value={tab === 'versions' ? 'versions' : 'preview'}
+        onChange={(tab) => go(tab)}
+        tabs={[
+          { id: 'preview', title: text.preview },
+          { id: 'versions', title: text.versions, count: versions.length },
+        ]}
+      >
+        {tab === 'versions' ? (
+          <Versions email={email} onOpen={(version) => go('preview', version)} />
+        ) : (
+          <Preview
+            email={email}
+            content={draft}
+            revision={revision}
+            which={which}
+            onWhich={(version) => go('preview', version)}
+          />
+        )}
+      </Tabs>
     </Page>
   )
 }
 
 function EditEmail({ email, reload }: Props) {
   const text = useWords(emailWords)
+  const { number } = useLanguage()
   const navigate = useNavigate()
-  const [tab, go] = useTab()
+  const { tab, which, go } = useTab('details')
   const { draft, state } = useDraft(email)
+  const [publishing, setPublishing] = useState(false)
+  /** What was still missing when someone wanted to publish. `round` makes the list come back. */
+  const [wanted, setWanted] = useState<{ problems: Problem[]; round: number }>()
   const { id, versions } = email
   const newest = versions[0]?.number ?? null
   // While something is not saved, the revision is still the one before it.
@@ -85,12 +127,40 @@ function EditEmail({ email, reload }: Props) {
     })
   useEffect(() => () => left.current(), [])
 
-  // The preview shows what the server has.
+  // The other tabs show what the server has.
   useEffect(() => {
-    if (tab === 'preview') void draft.flush()
+    if (tab === 'preview' || tab === 'versions') void draft.flush()
   }, [tab, draft])
 
-  const { content } = state
+  async function publish() {
+    if (!(await draft.flush())) return
+    const { problems, revision } = draft.get()
+    if (problems.length) {
+      return setWanted((before) => ({ problems, round: (before?.round ?? 0) + 1 }))
+    }
+    if (revision === email.publishedRevision) {
+      return void toast({ kind: 'info', title: text.nothingNew })
+    }
+    setPublishing(true)
+  }
+
+  const { content, problems } = state
+  function say(problem: Problem) {
+    const { blocks } = content
+    const index = blocks.findIndex(({ id }) => problem.at === id || problem.at === `${id}-link`)
+    const block = blocks[index]
+    return text.problem(problem, block && text.blockAt(text.kinds[block.type], number(index + 1)))
+  }
+  // Nobody has to see what is missing before they want to publish.
+  const shown = problems.filter(({ at }) => wanted?.problems.some((other) => other.at === at))
+  const errorOf = (at: string) => shown.filter((problem) => problem.at === at).map(say)[0]
+
+  /** The field to go to. It can be on another tab, which has to be there first. */
+  const [aim, setAim] = useState<string>()
+  useEffect(() => {
+    if (aim && goTo(aim)) setAim(undefined)
+  }, [aim, tab])
+
   return (
     <Page
       title={state.name.trim() || email.name}
@@ -103,37 +173,86 @@ function EditEmail({ email, reload }: Props) {
         </span>
       }
       actions={
-        <EmailMenu
-          id={id}
-          name={state.name.trim() || email.name}
-          beforeCopy={draft.flush}
-          onDeleted={() => {
-            draft.forget()
-            navigate('/emails')
-          }}
-        />
+        <>
+          <EmailMenu
+            id={id}
+            name={state.name.trim() || email.name}
+            beforeCopy={draft.flush}
+            onDeleted={() => {
+              draft.forget()
+              navigate('/emails')
+            }}
+          />
+          <Button onClick={publish}>{text.publish}</Button>
+        </>
       }
     >
       <NotSaved draft={draft} reload={reload} />
+      {wanted && problems.length > 0 && (
+        <FormErrors
+          key={wanted.round}
+          errors={wanted.problems.map((problem) => ({
+            // The address of a button is in its settings, so this goes to the button.
+            field: problem.at.replace(/-link$/, ''),
+            text: say(problem),
+          }))}
+          onGo={(field) => {
+            go(field === 'subject' ? 'details' : 'editor')
+            setAim(field)
+          }}
+        />
+      )}
       <Tabs
         label={text.parts}
         value={tab}
-        onChange={go}
+        onChange={(tab) => go(tab)}
         tabs={[
           { id: 'details', title: text.details },
           { id: 'editor', title: text.editor },
           { id: 'preview', title: text.preview },
+          { id: 'versions', title: text.versions, count: versions.length },
         ]}
       >
-        {tab === 'details' && <Details draft={draft} name={state.name} content={content} />}
+        {tab === 'details' && (
+          <Details draft={draft} name={state.name} content={content} errorOf={errorOf} />
+        )}
         {tab === 'editor' && (
           <Editor
             content={content}
             onChange={(blocks) => draft.change({ content: { ...draft.get().content, blocks } })}
+            problems={shown}
+            say={say}
           />
         )}
-        {tab === 'preview' && <Preview email={email} content={content} revision={state.revision} />}
+        {tab === 'preview' && (
+          <Preview
+            email={email}
+            content={state.content}
+            revision={state.revision}
+            which={which}
+            onWhich={(version) => go('preview', version)}
+          />
+        )}
+        {tab === 'versions' && (
+          <Versions email={email} onOpen={(version) => go('preview', version)} />
+        )}
       </Tabs>
+      {publishing && (
+        <Publish
+          number={number((newest ?? 0) + 1)}
+          onClose={() => setPublishing(false)}
+          onPublish={async (note) => {
+            const { revision } = draft.get()
+            const made = await api<{ number: number }>(`/emails/${id}/publish`, {
+              json: { revision, note },
+            })
+            setPublishing(false)
+            setWanted(undefined)
+            reload()
+            toast({ title: text.published(number(made.number)) })
+          }}
+        />
+      )}
     </Page>
   )
 }
@@ -187,5 +306,49 @@ function Conflict({ draft, reload }: { draft: Draft; reload: () => void }) {
         </Button>
       </span>
     </Notice>
+  )
+}
+
+function Publish({
+  number,
+  onClose,
+  onPublish,
+}: {
+  number: string
+  onClose: () => void
+  onPublish: (note: string) => Promise<void>
+}) {
+  const text = useWords(emailWords)
+  const own = useWords(words)
+  const [note, setNote] = useState('')
+  const { busy, run, problem } = useTask()
+  return (
+    <Dialog
+      large
+      open
+      onClose={onClose}
+      onSubmit={() => run(() => onPublish(note))}
+      title={text.publishTitle(number)}
+      intro={text.publishText}
+      actions={
+        <>
+          <Button type="button" kind="second" onClick={onClose}>
+            {own.cancel}
+          </Button>
+          <Button busy={busy}>{text.publish}</Button>
+        </>
+      }
+    >
+      <Field
+        label={text.whatIsNew}
+        hint={text.whatIsNewHint}
+        error={problem}
+        autoComplete="off"
+        height={44}
+        maxLength={200}
+        value={note}
+        onChange={(event) => setNote(event.target.value)}
+      />
+    </Dialog>
   )
 }

@@ -43,10 +43,22 @@ export function FieldGroup({ title, intro, children }: FieldGroupProps) {
 export interface FormErrorsProps {
   /** Which fields are wrong. `field` is the `name` of the field. */
   errors: { field: string; text: string }[]
+  /** For when the field is somewhere else, such as on another tab. Normally it gets the focus. */
+  onGo?: (field: string) => void
+}
+
+/** Puts the focus on the field with this `name` or `data-name`. */
+export function goTo(field: string) {
+  const name = CSS.escape(field)
+  const element = document.querySelector<HTMLElement>(
+    `:is([name="${name}"], [data-name="${name}"])`,
+  )
+  element?.focus()
+  return Boolean(element)
 }
 
 /** Shows above a form what is wrong, after someone tried to save it. Each line goes to its field. */
-export function FormErrors({ errors }: FormErrorsProps) {
+export function FormErrors({ errors, onGo = goTo }: FormErrorsProps) {
   const text = useText()
   const { number } = useLanguage()
   const panel = useRef<HTMLDivElement>(null)
@@ -70,9 +82,7 @@ export function FormErrors({ errors }: FormErrorsProps) {
             <li key={field}>
               <button
                 type="button"
-                onClick={() =>
-                  document.querySelector<HTMLElement>(`[name="${CSS.escape(field)}"]`)?.focus()
-                }
+                onClick={() => onGo(field)}
                 className="block min-h-6 text-start underline underline-offset-3 outline-on-danger-tint max-sm:min-h-11"
               >
                 {problem}

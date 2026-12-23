@@ -1,12 +1,17 @@
 import { api, ApiError } from '@vocator/plugin-kit/screen'
 import { useState, useSyncExternalStore } from 'react'
-import type { Block, Content, Part, Person } from '../../../server/src/email-content.ts'
+import type { Block, Content, Part, Person, Problem } from '../../../server/src/email-content.ts'
 
-export type { Block, Content, Part, Person }
+export type { Block, Content, Part, Person, Problem }
 
-interface Version {
+export interface Version {
   id: string
   number: number
+  note: string
+  maker: string
+  createdAt: string
+  subject: Part[]
+  preview: Part[]
 }
 
 export interface Email {
@@ -19,6 +24,7 @@ export interface Email {
   changedAt: string
   changedById: string | null
   changedBy: string | null
+  problems: Problem[]
   /** The newest first. */
   versions: Version[]
   /** Who the preview is filled in for. */
@@ -30,6 +36,8 @@ interface State {
   content: Content
   /** Changes with every save. */
   revision: string
+  /** What has to change before publishing, as of the last save. */
+  problems: Problem[]
   status:
     | 'saved'
     | 'saving'
@@ -84,7 +92,7 @@ function createDraft(email: Email) {
     const name = state.name.trim() || goodName
     const json = { name, content: state.content, from: known, to }
     try {
-      await api(`/emails/${id}`, {
+      const { problems } = await api<{ problems: Problem[] }>(`/emails/${id}`, {
         method: 'PUT',
         json,
         // So the browser finishes it when the page closes. It only does that for small ones.
@@ -93,7 +101,7 @@ function createDraft(email: Email) {
       known = [to]
       goodName = name
       savedChanges = now
-      set({ revision: to, status: isSaved() ? 'saved' : 'saving', error: undefined })
+      set({ revision: to, problems, status: isSaved() ? 'saved' : 'saving', error: undefined })
     } catch (error) {
       const refused = error instanceof ApiError && error.status < 500
       if (!refused) {
@@ -165,8 +173,8 @@ function createDraft(email: Email) {
   return draft
 }
 
-const stateOf = ({ name, draft, revision }: Email): State => ({
-  ...{ name, content: draft, revision },
+const stateOf = ({ name, draft, revision, problems }: Email): State => ({
+  ...{ name, content: draft, revision, problems },
   status: 'saved',
   error: undefined,
 })

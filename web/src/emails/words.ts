@@ -1,3 +1,5 @@
+import type { Problem } from '../../../server/src/email-content.ts'
+
 const en = {
   intro: 'Write an email once, and publish a new version when something changes.',
   newEmail: 'New email',
@@ -21,7 +23,9 @@ const en = {
   details: 'Details',
   editor: 'Editor',
   preview: 'Preview',
+  versions: 'Versions',
   draft: 'Draft',
+  version: (number: string) => `Version ${number}`,
   notPublished: 'Not published yet',
   isPublished: (number: string) => `Version ${number} is published`,
   changedSince: (number: string) => `Changed since version ${number}`,
@@ -90,7 +94,32 @@ const en = {
   undone: 'The last change is undone',
   redone: 'The change is back',
 
+  // What has to change before publishing
+  problem: ({ at, problem }: Problem, block?: string) =>
+    at === 'subject'
+      ? 'Write a subject.'
+      : at === 'blocks'
+        ? 'Add at least one block.'
+        : problem === 'link'
+          ? `${block}: give a full address, such as https://example.com`
+          : `${block}: write something, or delete it.`,
+
+  // Publishing
+  publish: 'Publish',
+  publishTitle: (number: string) => `Publish version ${number}`,
+  publishText: 'A version never changes. You can go on with the draft after this.',
+  whatIsNew: 'What is new',
+  whatIsNewHint: 'If you want to, for whoever looks at the versions later.',
+  published: (number: string) => `Version ${number} is published`,
+  nothingNew: 'Nothing has changed since the last version',
+
+  // Versions
+  noVersions: 'No versions yet',
+  noVersionsText: 'Publish the draft to make the first one.',
+  open: 'Open',
+
   // The preview
+  shown: 'Which one',
   width: 'Width',
   computer: 'Computer',
   phone: 'Phone',
@@ -122,7 +151,9 @@ const nl: typeof en = {
   details: 'Gegevens',
   editor: 'Editor',
   preview: 'Voorbeeld',
+  versions: 'Versies',
   draft: 'Concept',
+  version: (number) => `Versie ${number}`,
   notPublished: 'Nog niet gepubliceerd',
   isPublished: (number) => `Versie ${number} is gepubliceerd`,
   changedSince: (number) => `Gewijzigd sinds versie ${number}`,
@@ -191,6 +222,28 @@ const nl: typeof en = {
   undone: 'De laatste wijziging is ongedaan gemaakt',
   redone: 'De wijziging is terug',
 
+  problem: ({ at, problem }, block) =>
+    at === 'subject'
+      ? 'Schrijf een onderwerp.'
+      : at === 'blocks'
+        ? 'Voeg minstens één blok toe.'
+        : problem === 'link'
+          ? `${block}: geef een volledig adres, zoals https://example.com`
+          : `${block}: schrijf iets, of verwijder dit blok.`,
+
+  publish: 'Publiceren',
+  publishTitle: (number) => `Versie ${number} publiceren`,
+  publishText: 'Een versie verandert nooit. Daarna kun je verder met het concept.',
+  whatIsNew: 'Wat er nieuw is',
+  whatIsNewHint: 'Als je wilt, voor wie later naar de versies kijkt.',
+  published: (number) => `Versie ${number} is gepubliceerd`,
+  nothingNew: 'Er is niets gewijzigd sinds de laatste versie',
+
+  noVersions: 'Nog geen versies',
+  noVersionsText: 'Publiceer het concept om de eerste te maken.',
+  open: 'Openen',
+
+  shown: 'Welke',
   width: 'Breedte',
   computer: 'Computer',
   phone: 'Telefoon',
