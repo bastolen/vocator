@@ -1,0 +1,198 @@
+import { api, ApiError } from '@vocator/plugin-kit/screen'
+import { useState, useSyncExternalStore } from 'react'
+import type { Content, Part } from '../../../server/src/email-content.ts'
+
+export type { Content, Part }
+
+interface Version {
+  id: string
+  number: number
+}
+
+export interface Email {
+  id: string
+  name: string
+  draft: Content
+  revision: string
+  /** The revision that became the newest version. */
+  publishedRevision: string | null
+  changedAt: string
+  changedById: string | null
+  changedBy: string | null
+  /** The newest first. */
+  versions: Version[]
+}
+
+interface State {
+  name: string
+  content: Content
+  /** Changes with every save. */
+  revision: string
+  status:
+    | 'saved'
+    | 'saving'
+    /** No answer from the server. It tries again by itself. */
+    | 'offline'
+    /** The server does not want it, see `error`. */
+    | 'refused'
+    /** Someone else saved in between. */
+    | 'conflict'
+  error?: unknown
+}
+
+export type Draft = ReturnType<typeof createDraft>
+
+/** Drafts that are open, or that still have something to save after someone left the page. */
+const drafts = new Map<string, Draft>()
+
+// Not `crypto.randomUUID`, because that only works on https.
+const newId = () =>
+  [...crypto.getRandomValues(new Uint8Array(16))]
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('')
+
+/** Keeps a draft and saves it by itself. It lives outside React, so leaving a page loses nothing. */
+function createDraft(email: Email) {
+  const { id } = email
+  const listeners = new Set<() => void>()
+  let state = stateOf(email)
+  /** The name that was saved last, for while the field is empty. */
+  let goodName = email.name
+  /** What the server can have now. More than one when no answer came to a save. */
+  let known = [email.revision]
+  let changes = 0
+  let savedChanges = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let running: Promise<void> | undefined
+
+  const isSaved = () => changes === savedChanges
+  function set(change: Partial<State>) {
+    state = { ...state, ...change }
+    listeners.forEach((listener) => listener())
+  }
+
+  function saveIn(milliseconds: number) {
+    clearTimeout(timer)
+    timer = setTimeout(flush, milliseconds)
+  }
+
+  async function send() {
+    const now = changes
+    const to = newId()
+    const name = state.name.trim() || goodName
+    const json = { name, content: state.content, from: known, to }
+    try {
+      await api(`/emails/${id}`, {
+        method: 'PUT',
+        json,
+        // So the browser finishes it when the page closes. It only does that for small ones.
+        keepalive: JSON.stringify(json).length < 20_000,
+      })
+      known = [to]
+      goodName = name
+      savedChanges = now
+      set({ revision: to, status: isSaved() ? 'saved' : 'saving', error: undefined })
+    } catch (error) {
+      const refused = error instanceof ApiError && error.status < 500
+      if (!refused) {
+        // It can have arrived all the same. The first one is what we are sure of.
+        known = [known[0]!, ...known.slice(1).slice(-98), to]
+        saveIn(5000)
+      }
+      const conflict = refused && error.code === 'draft-changed'
+      set({ status: conflict ? 'conflict' : refused ? 'refused' : 'offline', error })
+    }
+  }
+
+  /** Saves what is not saved yet, one request at a time. Says whether everything is saved. */
+  async function flush() {
+    clearTimeout(timer)
+    while (!isSaved() || running) {
+      if (state.status === 'conflict') return false
+      const mine = (running ??= send().finally(() => (running = undefined)))
+      await mine
+      if (state.status !== 'saved' && state.status !== 'saving') return false
+    }
+    // Nobody looks at it any more, so the next visit starts with what the server has.
+    if (!listeners.size && drafts.get(id) === draft) drafts.delete(id)
+    return true
+  }
+
+  /** Starts again from what the server has. */
+  function reset(email: Email) {
+    clearTimeout(timer)
+    known = [email.revision]
+    goodName = email.name
+    savedChanges = changes
+    set(stateOf(email))
+  }
+
+  const draft = {
+    id,
+    get: () => state,
+    isSaved,
+    flush,
+    reset,
+    change(change: Partial<Pick<State, 'name' | 'content'>>) {
+      changes++
+      const stuck = state.status === 'conflict'
+      set({ ...change, ...(!stuck && { status: 'saving' }) })
+      if (!stuck) saveIn(800)
+    },
+    /** For a conflict: replaces what someone else saved. */
+    async keepMine() {
+      const { revision } = await api<Email>(`/emails/${id}`)
+      known = [revision]
+      set({ status: 'saving' })
+      await flush()
+    },
+    subscribe(listener: () => void) {
+      listeners.add(listener)
+      drafts.set(id, draft)
+      return () => {
+        listeners.delete(listener)
+        void flush()
+      }
+    },
+    /** For an email that was deleted. */
+    forget() {
+      clearTimeout(timer)
+      savedChanges = changes
+    },
+  }
+  return draft
+}
+
+const stateOf = ({ name, draft, revision }: Email): State => ({
+  ...{ name, content: draft, revision },
+  status: 'saved',
+  error: undefined,
+})
+
+/** The draft of this email. It goes on with what is not saved yet from an earlier visit. */
+export function useDraft(email: Email) {
+  const [draft] = useState(() => drafts.get(email.id) ?? createDraft(email))
+  return { draft, state: useSyncExternalStore(draft.subscribe, draft.get) }
+}
+
+const unsaved = () => [...drafts.values()].filter((draft) => !draft.isSaved())
+
+addEventListener('beforeunload', (event) => {
+  const left = unsaved()
+  left.forEach((draft) => void draft.flush())
+  // The browser asks whether someone is sure.
+  if (left.length) event.preventDefault()
+})
+// A phone can stop a page in the background without a word.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) unsaved().forEach((draft) => void draft.flush())
+})
+addEventListener('online', () => unsaved().forEach((draft) => void draft.flush()))
+
+/** The words on one line. A personal field shows what it says when it is empty. */
+export const fillIn = (parts: Part[]) =>
+  parts
+    .map((part) => (part.type === 'text' ? part.text : part.fallback))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim()

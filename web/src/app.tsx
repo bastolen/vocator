@@ -16,6 +16,8 @@ import {
 import { useEffect, useRef } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { ConfirmPassword } from './confirm-password.tsx'
+import { EmailPage } from './emails/email-page.tsx'
+import { EmailsPage } from './emails/emails-page.tsx'
 import { Mark } from './mark.tsx'
 import { PhoneMenu } from './phone-menu.tsx'
 import { PluginScreen } from './plugin-screen.tsx'
@@ -113,7 +115,7 @@ function Workspace({
               <Mark />
             </Link>
           }
-          items={[]}
+          items={user.may('emails.view') ? [{ to: '/emails', title: text.emails }] : []}
           pluginItems={pluginItems}
         >
           <IconButton to="/settings" icon={GearSixIcon} label={text.settings} />
@@ -134,6 +136,12 @@ function Workspace({
               <Route path="/settings" element={<Navigate to={settings} replace />} />
               <Route path="/settings/account" element={<AccountPage reload={reload} />} />
               <Route path="/settings/security" element={<SecurityPage />} />
+              {user.may('emails.view') && (
+                <>
+                  <Route path="/emails" element={<EmailsPage />} />
+                  <Route path="/emails/:id" element={<EmailPage />} />
+                </>
+              )}
               {user.may('users.view') && (
                 <Route
                   path="/settings/users"

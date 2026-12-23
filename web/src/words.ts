@@ -186,6 +186,7 @@ const en = {
   // The menus
   home: 'Vocator, go to the start',
   menu: 'Menu',
+  emails: 'Emails',
   settings: 'Settings',
   people: 'People',
   thisVocator: 'This Vocator',
@@ -676,6 +677,7 @@ const nl: typeof en = {
 
   home: 'Vocator, naar het begin',
   menu: 'Menu',
+  emails: 'E-mails',
   settings: 'Instellingen',
   people: 'Mensen',
   thisVocator: 'Deze Vocator',
