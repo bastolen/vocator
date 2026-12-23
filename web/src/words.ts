@@ -38,6 +38,8 @@ const en = {
     'check-input': 'Something is not filled in right. Check it and try again.',
     'server-error': 'Something went wrong. The log of Vocator says more.',
     INVALID_EMAIL_OR_PASSWORD: 'This email and password do not match.',
+    'not-signed-in':
+      'What you filled in is right, but you are not signed in. Allow cookies for Vocator in your browser, or ask an administrator for help.',
     INVALID_PASSWORD: 'This password is not right.',
     INVALID_CODE: 'This code is not right, or was used already.',
     INVALID_BACKUP_CODE: 'This code is not right, or was used already.',
@@ -446,6 +448,8 @@ const nl: typeof en = {
     'check-input': 'Er is iets niet goed ingevuld. Controleer het en probeer het opnieuw.',
     'server-error': 'Er ging iets mis. In het logboek van Vocator staat meer.',
     INVALID_EMAIL_OR_PASSWORD: 'Dit e-mailadres en wachtwoord horen niet bij elkaar.',
+    'not-signed-in':
+      'Wat je invulde klopt, maar je bent niet ingelogd. Sta cookies van Vocator toe in je browser, of vraag een beheerder om hulp.',
     INVALID_PASSWORD: 'Dit wachtwoord klopt niet.',
     INVALID_CODE: 'Deze code klopt niet, of is al gebruikt.',
     INVALID_BACKUP_CODE: 'Deze code klopt niet, of is al gebruikt.',

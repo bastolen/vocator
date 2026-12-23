@@ -7,6 +7,7 @@ import {
   type PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/browser'
 import { api, ApiError, type Reason } from '@vocator/plugin-kit/screen'
+import { checkLoggedIn } from './session.tsx'
 
 /** Passkeys belong to a domain, so they do not work on a bare IP address or without https. */
 export const canUsePasskeys = () =>
@@ -18,6 +19,7 @@ export async function signInWithPasskey() {
   )
   const response = await startAuthentication({ optionsJSON }).catch(explain)
   await api('/auth/passkey/verify-authentication', { json: { response } })
+  await checkLoggedIn()
 }
 
 /** Gives backup codes when this is the first second step of someone. */
