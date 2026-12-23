@@ -310,8 +310,10 @@ function useLines(about: About) {
   const permissions = new Map(
     about.groups.flatMap(({ title, titles, permissions }) =>
       permissions.map((permission) => {
-        const label = permission.labels[language] ?? permission.label
-        return [permission.key, { ...permission, name: `${titles[language] ?? title}, ${label}` }]
+        const { plugin } = permission
+        const own = permission.titles[language] ?? permission.title
+        const name = plugin ? text.fromPlugin(own, plugin.titles[language] ?? plugin.title) : own
+        return [permission.key, { ...permission, name: `${titles[language] ?? title}, ${name}` }]
       }),
     ),
   )

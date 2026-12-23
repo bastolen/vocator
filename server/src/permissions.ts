@@ -1,28 +1,165 @@
-import type { PluginContext, Reach, User } from '@vocator/plugin-kit/server'
+import type { Permissions, PluginContext, Reach, User } from '@vocator/plugin-kit/server'
 import { sql, type SqlBool } from 'kysely'
 import { fail } from './errors.ts'
 import { guard, markReached } from './guards.ts'
 
-export interface Permission {
-  /** For example `contacts.view`. The screen has columns for view, edit, delete and send. */
-  key: string
-  label: string
-  /** The label in other languages, such as `{ nl: 'Hallo zeggen' }`. */
-  labels: Record<string, string>
-  /** Whether a role can have this only for its own items. */
-  owned: boolean
-}
-
-export interface PermissionGroup {
+/** The title can be in other languages too, such as `{ nl: 'Hallo' }`. */
+interface Titled {
   title: string
   titles: Record<string, string>
+}
+
+export interface Permission extends Titled {
+  /** The id, for example `contacts.view`. Only code uses it, people see the title. */
+  key: string
+  /** What someone can do with it, in one short line. */
+  description: string
+  descriptions: Record<string, string>
+  /** Whether a role can have this only for its own items. */
+  owned: boolean
+  /** Another permission that a role gets with this one, because it is of no use without it. */
+  needs?: string
+  /** The plugin that added it to a category of Vocator, so nobody takes it for one of Vocator. */
+  plugin?: Titled
+}
+
+/** A category of permissions, with its own part of the screen. */
+export interface PermissionGroup extends Titled {
+  /** For example `users`. The keys of the permissions of Vocator start with it. */
+  id: string
   /** Whether a plugin added it. */
   plugin: boolean
   permissions: Permission[]
 }
 
-/** The permissions of Vocator itself. Each feature adds its group here. */
-export const corePermissions: PermissionGroup[] = []
+/** The titles that most categories need. A plugin can leave them out for these keys. */
+export const usualTitles: Record<string, Titled> = {
+  view: { title: 'View', titles: { nl: 'Bekijken' } },
+  edit: { title: 'Edit', titles: { nl: 'Bewerken' } },
+  delete: { title: 'Delete', titles: { nl: 'Verwijderen' } },
+}
+
+/** The permissions of Vocator itself. Each feature adds its category here. */
+export const corePermissions: PermissionGroup[] = [
+  {
+    ...{ id: 'users', title: 'Users', titles: { nl: 'Gebruikers' }, plugin: false },
+    permissions: [
+      {
+        ...{ key: 'users.view', ...usualTitles.view!, owned: false },
+        description: 'See who can sign in, and with which role.',
+        descriptions: { nl: 'Zien wie kan inloggen, en met welke rol.' },
+      },
+      {
+        ...{ key: 'users.edit', ...usualTitles.edit!, owned: false, needs: 'users.view' },
+        description:
+          'Invite people, change them, switch them off and send a link for a new password.',
+        descriptions: {
+          nl: 'Mensen uitnodigen, wijzigen, uitschakelen en een link voor een nieuw wachtwoord sturen.',
+        },
+      },
+      {
+        ...{ key: 'users.delete', ...usualTitles.delete!, owned: false, needs: 'users.view' },
+        description: 'Delete anyone for good, except administrators.',
+        descriptions: { nl: 'Iedereen definitief verwijderen, behalve beheerders.' },
+      },
+    ],
+  },
+  {
+    ...{ id: 'plugins', title: 'Plugins', titles: {}, plugin: false },
+    permissions: [
+      {
+        ...{ key: 'plugins.view', ...usualTitles.view!, owned: false },
+        description:
+          'See which plugins there are, and what went wrong with one. Installing is done on the server.',
+        descriptions: {
+          nl: 'Zien welke plugins er zijn, en wat er misging. Installeren gaat op de server.',
+        },
+      },
+    ],
+  },
+  {
+    ...{ id: 'activity', title: 'Activity', titles: { nl: 'Activiteit' }, plugin: false },
+    permissions: [
+      {
+        ...{ key: 'activity.view', ...usualTitles.view!, owned: false },
+        description: 'See what everyone did, and from which IP address.',
+        descriptions: { nl: 'Zien wat iedereen deed, en vanaf welk IP-adres.' },
+      },
+    ],
+  },
+]
+
+/** What a plugin adds to the list. */
+export interface PluginPermissions extends Titled {
+  id: string
+  /** Its own categories, next to the one with the title of the plugin. */
+  categories: (Titled & { id: string })[]
+  /** Each in a category of the plugin or of Vocator. */
+  permissions: (Permission & { category: string })[]
+}
+
+/** Every permission there is, of Vocator and of its plugins, in categories. */
+export function listPermissions(plugins: PluginPermissions[]): PermissionGroup[] {
+  const groups = corePermissions.map((group) => ({
+    ...group,
+    permissions: [...group.permissions],
+  }))
+  for (const { id, title, titles, categories, permissions } of plugins) {
+    const added = [{ id, title, titles }, ...categories].map((category) => ({
+      ...category,
+      plugin: true,
+      permissions: [] as Permission[],
+    }))
+    for (const { category, ...permission } of permissions) {
+      const own = added.find((group) => group.id === category)
+      const core = groups.find((group) => !group.plugin && group.id === category)
+      if (own) own.permissions.push(permission)
+      else core?.permissions.push({ ...permission, plugin: { title, titles } })
+    }
+    groups.push(...added.filter(({ permissions }) => permissions.length))
+  }
+  return groups
+}
+
+/** Adds the permissions that others need, such as seeing users for someone who may change them. */
+export function withNeeded(permissions: Permissions, groups: PermissionGroup[]): Permissions {
+  const all = { ...permissions }
+  const known = groups.flatMap((group) => group.permissions)
+  for (const { key, needs } of known) {
+    const reach = all[key]
+    const needed = known.find((permission) => permission.key === needs)
+    if (!reach || !needed) continue
+    // Someone who may edit the items of their role also sees those, and not only their own.
+    const least = needed.owned ? reach : 'all'
+    const now = all[needed.key]
+    if (!now || reaches.indexOf(now) < reaches.indexOf(least)) all[needed.key] = least
+  }
+  return all
+}
+
+/** From the least to the most. */
+const reaches: Reach[] = ['own', 'role', 'all']
+
+interface RoleRights {
+  id: string
+  admin: boolean
+  permissions: Permissions
+}
+
+/**
+ * Whether someone may give this role to others, and change the people who have it. Never when the
+ * role can do more than they can themselves, or they could use it to get more.
+ */
+export function covers(user: Pick<User, 'admin' | 'roleId' | 'permissions'>, role: RoleRights) {
+  if (user.admin) return true
+  if (role.admin) return false
+  return Object.entries(role.permissions).every(([key, reach]) => {
+    const own = user.permissions[key]
+    if (own === 'all' || (own && reach === 'own')) return true
+    // "Same role" means other people when it is another role.
+    return own === 'role' && reach === 'role' && role.id === user.roleId
+  })
+}
 
 export function createUser(row: Omit<User, 'may' | 'reach'>): User {
   const reachOf = (permission: string): Reach | undefined =>
@@ -65,12 +202,14 @@ export function createAllow(groups: PermissionGroup[]): PluginContext['allow'] {
     if (!permission) throw new Error(`The permission "${key}" does not exist.`)
     return guard(
       ({ user }) => {
-        if (!user.may(key)) throw fail(403, 'Your role does not allow this.', 'not-allowed')
+        if (!user.may(key)) throw notAllowed()
       },
       permission.owned && reach ? key : undefined,
     )
   }
 }
+
+export const notAllowed = () => fail(403, 'Your role does not allow this.', 'not-allowed')
 
 export const adminOnly = guard(({ user }) => {
   if (!user.admin) throw fail(403, 'Only administrators can do this.', 'not-allowed')

@@ -4,7 +4,7 @@ import type { Kysely } from 'kysely'
 import { z } from 'zod'
 import { changes, record } from './activity.ts'
 import { fail, isLinked, isTaken } from './errors.ts'
-import type { PermissionGroup } from './permissions.ts'
+import { withNeeded, type PermissionGroup } from './permissions.ts'
 
 const Id = z.object({ id: z.uuid() })
 const Role = z.object({
@@ -36,7 +36,8 @@ export function rolesRouter(db: Kysely<Database>, groups: PermissionGroup[]) {
   })
 
   router.post('/', async (request, response) => {
-    const { name, description, permissions } = Role.parse(request.body)
+    const { name, description, ...role } = Role.parse(request.body)
+    const permissions = withNeeded(role.permissions, groups)
     const id = await db.transaction().execute(async (transaction) => {
       const { id } = await transaction
         .insertInto('roles')
@@ -60,6 +61,7 @@ export function rolesRouter(db: Kysely<Database>, groups: PermissionGroup[]) {
   router.put('/:id', async (request, response) => {
     const { id } = Id.parse(request.params)
     const role = Role.parse(request.body)
+    role.permissions = withNeeded(role.permissions, groups)
     await db.transaction().execute(async (transaction) => {
       const before = await transaction
         .selectFrom('roles')

@@ -8,16 +8,43 @@ sidebar:
 A role decides what people may do. Everyone has one role. Administrators manage them in **Settings**,
 under **Roles**.
 
-The role **Administrator** may do everything, and cannot be changed. Only administrators manage users,
-roles and plugins.
+The role **Administrator** may do everything, and cannot be changed. Only administrators manage roles
+and plugins.
 
 ## Make a role
 
 1. Choose **New role**, and give it a name and a few words on what it is for.
-2. Choose what it may do for each part of Vocator.
+2. Open each part of Vocator that it is about, and choose what it may do there.
 3. Choose **Save**.
 
 You can only delete a role that nobody has.
+
+## Parts of Vocator
+
+Open a part to choose what the role may do there. When it is closed, you still see what you chose. The
+choices have the same names everywhere:
+
+- **View**: see what is there.
+- **Edit**: change it, and add something new.
+- **Delete**: delete it for good.
+
+Whoever may edit or delete can also view.
+
+| Part | View | Edit | Delete |
+| --- | --- | --- | --- |
+| **Users** | See who can sign in, and with which role | Invite and change people, switch them off, and send a link for a new password | Delete anyone, except administrators |
+| **Plugins** | See which plugins there are, and what went wrong with one | | |
+| **Activity** | See what everyone did, and from which IP address | | |
+
+You install and remove plugins [on the server](../plugins/add.md). [Plugins](../plugins/add.md) can add
+their own part here or a choice in one of these parts, which then has the title of the plugin behind it.
+
+These rules always count:
+
+- Only an administrator can change, switch off or delete an administrator, or make someone one.
+- Nobody can change a person whose role can do more than their own, or give such a role to anyone.
+- Whoever may delete users can delete everyone except administrators, also people whose role can do
+  more than their own.
 
 ## With whose work
 
@@ -28,6 +55,3 @@ Some permissions are about items that belong to someone. For those, you choose h
 | **Everyone’s** | All items |
 | **Same role** | Items of people with the same role |
 | **Only their own** | Only their own items |
-| **No** | None |
-
-[Plugins](../plugins/add.md) add their own permissions here.

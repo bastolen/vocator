@@ -15,17 +15,21 @@
     "permissions": [
       {
         "key": "view",
-        "label": "See greetings",
-        "labels": {
-          "nl": "Groeten bekijken"
+        "description": "See who was greeted.",
+        "descriptions": {
+          "nl": "Zien wie er begroet is."
         },
         "owned": true
       },
       {
         "key": "greet",
-        "label": "Say hello",
-        "labels": {
+        "title": "Say hello",
+        "titles": {
           "nl": "Hallo zeggen"
+        },
+        "description": "Greet someone by name.",
+        "descriptions": {
+          "nl": "Iemand bij naam begroeten."
         }
       }
     ],

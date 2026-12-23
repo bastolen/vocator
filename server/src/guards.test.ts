@@ -10,9 +10,13 @@ import { createTestDatabase } from './testing.ts'
 const { db, drop } = await createTestDatabase()
 afterAll(drop)
 
-const permission = (key: string, owned: boolean) => ({ key, label: key, labels: {}, owned })
+const permission = (key: string, owned: boolean) => ({
+  ...{ key, owned, title: key, titles: {} },
+  description: key,
+  descriptions: {},
+})
 const permissions = [permission('notes.view', true), permission('notes.send', false)]
-const allow = createAllow([{ title: 'Notes', titles: {}, plugin: true, permissions }])
+const allow = createAllow([{ id: 'notes', title: 'Notes', titles: {}, plugin: true, permissions }])
 const answer: RequestHandler = (_request, response) => void response.json(['secret'])
 
 const log = vi.spyOn(console, 'error')

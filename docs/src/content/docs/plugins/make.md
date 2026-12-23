@@ -59,8 +59,8 @@ copy. `@vocator/plugin-kit` connects your screen to Vocator, such as `api` to ca
 
 ## Translations
 
-`"titles"` in `package.json` translates the title in the menu, and `"labels"` does the same for a
-permission:
+`"titles"` in `package.json` translates the title in the menu. [Permissions](permissions.md) have their
+own translations:
 
 ```json title="package.json"
 "vocator": {

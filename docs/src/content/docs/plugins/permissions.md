@@ -5,18 +5,33 @@ sidebar:
   order: 3
 ---
 
-List the permissions of your plugin in its `package.json`. Administrators give them to
-[roles](../use/roles.md).
+Vocator has one list of permissions, with its own and those of plugins. Add yours in the
+`package.json` of your plugin. Administrators then turn them on or off for each
+[role](../use/roles.md).
 
 ```json title="package.json"
 "vocator": {
   "id": "hello",
   "title": "Hello",
   "permissions": [
-    { "key": "greet", "label": "Say hello", "labels": { "nl": "Hallo zeggen" } }
+    {
+      "key": "greet",
+      "title": "Say hello",
+      "titles": { "nl": "Hallo zeggen" },
+      "description": "Greet someone by name.",
+      "descriptions": { "nl": "Iemand bij naam begroeten." }
+    }
   ]
 }
 ```
+
+| Setting | What it is for |
+| --- | --- |
+| `key` | The name in the code. People do not see it |
+| `title` and `titles` | The name on the screen, and in other languages |
+| `description` and `descriptions` | One short line on what someone can do with it |
+| `category` | The part of the screen it is in. Without it, the part with the title of your plugin |
+| `owned` | For [items that belong to someone](#items-that-belong-to-someone) |
 
 In the code, the id of your plugin comes first:
 
@@ -24,11 +39,37 @@ In the code, the id of your plugin comes first:
 router.post('/greetings', allow('hello.greet'), async (request, response) => { … })
 ```
 
+So a plugin cannot replace a permission of Vocator or of another plugin. The id of a plugin cannot be
+`users`, `plugins` or `activity`, because Vocator uses those itself.
+
 Every route starts with `allow`. For one that is for everyone who is signed in, use
 `allow('signed-in')`.
 
-Keys that end in `view`, `edit`, `delete` or `send` share one row under Roles, with a column for each.
-Any other key gets a row of its own.
+## View, edit and delete
+
+Use the keys `view`, `edit` and `delete` where you can. They have a title in every language of
+Vocator, so you only write a description. Whoever gets `edit` or `delete` also gets `view`. Use `edit`
+for making new items too.
+
+## Categories
+
+Set `category` to put a permission somewhere else:
+
+- **In a part of Vocator**: `users`, `plugins` or `activity`. The title of your plugin is then behind
+  the title of the permission.
+- **In another part of your own**, which you add to `categories`:
+
+```json title="package.json"
+"categories": [
+  { "id": "cards", "title": "Cards", "titles": { "nl": "Kaarten" } }
+],
+"permissions": [
+  { "key": "cards.view", "description": "See all cards.", "category": "cards" }
+]
+```
+
+If something in this list is not right, such as a permission without a description, Vocator says so
+and does not install the plugin.
 
 ## Items that belong to someone
 

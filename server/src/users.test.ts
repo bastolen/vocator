@@ -180,7 +180,7 @@ test('administrators cannot lock themselves out', async () => {
   expect((await admin('/auth/api/users')).status).toBe(200)
 })
 
-test('only administrators manage users and roles, and nobody can give themselves a role', async () => {
+test('users and roles are closed without a permission, and nobody can give themselves a role', async () => {
   const editor = await vocator.logInWithRole({ 'contacts.view': 'all' })
   for (const path of ['/auth/api/users', '/auth/api/roles']) {
     expect((await vocator.visitor(path)).status).toBe(401)

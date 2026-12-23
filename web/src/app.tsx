@@ -97,7 +97,7 @@ function Workspace({
     shown.current = pathname
   }, [pathname])
 
-  const settings = user.admin ? '/settings/users' : '/settings/account'
+  const settings = user.may('users.view') ? '/settings/users' : '/settings/account'
   const pluginItems = withScreen.map(({ id, title }) => ({ to: `/plugins/${id}`, title }))
   return (
     <div className="flex min-h-screen flex-col">
@@ -129,17 +129,23 @@ function Workspace({
               <Route index element={<Navigate to={settings} replace />} />
               <Route path="/settings" element={<Navigate to={settings} replace />} />
               <Route path="/settings/account" element={<AccountPage reload={reload} />} />
+              {user.may('users.view') && (
+                <Route
+                  path="/settings/users"
+                  element={<UsersPage canEmail={canEmail} reloadSession={reload} />}
+                />
+              )}
               {user.admin && (
                 <>
-                  <Route
-                    path="/settings/users"
-                    element={<UsersPage canEmail={canEmail} reloadSession={reload} />}
-                  />
                   <Route path="/settings/roles" element={phone ? <RolesPage /> : <RolePage />} />
                   <Route path="/settings/roles/:id" element={<RolePage />} />
-                  <Route path="/settings/plugins" element={<PluginsPage plugins={plugins} />} />
-                  <Route path="/settings/activity" element={<ActivityPage />} />
                 </>
+              )}
+              {user.may('plugins.view') && (
+                <Route path="/settings/plugins" element={<PluginsPage plugins={plugins} />} />
+              )}
+              {user.may('activity.view') && (
+                <Route path="/settings/activity" element={<ActivityPage />} />
               )}
               {withScreen.map((plugin) => (
                 <Route

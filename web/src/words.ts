@@ -32,6 +32,8 @@ const en = {
     'no-user': 'This person does not exist any more.',
     'own-account': 'You cannot change your own role, switch yourself off or delete yourself.',
     'email-taken': 'There is already someone with this email address.',
+    'role-too-high':
+      'This role can do more than yours, so you cannot give it or change this person.',
     'still-linked': 'Something still belongs to this person. Switch them off instead.',
     'check-input': 'Something is not filled in right. Check it and try again.',
     'server-error': 'Something went wrong. The log of Vocator says more.',
@@ -191,13 +193,13 @@ const en = {
   others: (count: number) => plural('en', count, { one: '1 other', other: `${count} others` }),
   nobodyYet: 'Nobody has this role yet',
   whatMay: (role: string) => `What ${/^[aeio]/i.test(role) ? 'an' : 'a'} ${role} may do`,
-  noPermissions: 'There is nothing to choose yet. Features and plugins add their parts here.',
-  onlyAdministrators: 'Only administrators manage users, roles, plugins and the server.',
-  part: 'Part of Vocator',
-  mayDoThis: 'May do this',
+  onlyAdministrators:
+    'Only administrators manage roles, plugins and the server, and only they can change another administrator.',
   plugin: 'plugin',
-  columns: { view: 'See', edit: 'Change', delete: 'Delete', send: 'Send or make live' },
+  fromPlugin: (permission: string, plugin: string) => `${permission} (plugin ${plugin})`,
+  noAccess: 'No access',
   reach: { all: 'Everyone’s', role: 'Same role', own: 'Only their own', none: 'No' },
+  limit: { role: 'same role', own: 'only their own' },
   yes: 'Yes',
 
   activity: 'Activity',
@@ -247,6 +249,8 @@ const nl: typeof en = {
     'no-user': 'Deze persoon bestaat niet meer.',
     'own-account': 'Je kunt je eigen rol niet wijzigen en jezelf niet uitschakelen of verwijderen.',
     'email-taken': 'Er is al iemand met dit e-mailadres.',
+    'role-too-high':
+      'Deze rol mag meer dan de jouwe. Je kunt de rol niet geven en deze persoon niet wijzigen.',
     'still-linked':
       'Er hoort nog iets bij deze persoon. Schakel het account in plaats daarvan uit.',
     'check-input': 'Er is iets niet goed ingevuld. Controleer het en probeer het opnieuw.',
@@ -400,18 +404,13 @@ const nl: typeof en = {
   others: (count) => plural('nl', count, { one: '1 ander', other: `${count} anderen` }),
   nobodyYet: 'Nog niemand heeft deze rol',
   whatMay: (role) => `Wat een ${role} mag`,
-  noPermissions: 'Er is nog niets te kiezen. Functies en plugins voegen hier hun onderdelen toe.',
-  onlyAdministrators: 'Alleen beheerders beheren gebruikers, rollen, plugins en de server.',
-  part: 'Onderdeel van Vocator',
-  mayDoThis: 'Mag dit doen',
+  onlyAdministrators:
+    'Alleen beheerders beheren rollen, plugins en de server, en alleen zij kunnen een andere beheerder wijzigen.',
   plugin: 'plugin',
-  columns: {
-    view: 'Bekijken',
-    edit: 'Wijzigen',
-    delete: 'Verwijderen',
-    send: 'Versturen of live zetten',
-  },
+  fromPlugin: (permission, plugin) => `${permission} (plugin ${plugin})`,
+  noAccess: 'Geen toegang',
   reach: { all: 'Van iedereen', role: 'Zelfde rol', own: 'Alleen eigen werk', none: 'Nee' },
+  limit: { role: 'zelfde rol', own: 'alleen eigen werk' },
   yes: 'Ja',
 
   activity: 'Activiteit',

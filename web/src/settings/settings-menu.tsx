@@ -11,23 +11,31 @@ import { words } from '../words.ts'
 /** The screens of the settings that this person may open. */
 export function useSettings() {
   const text = useWords(words)
-  if (!useUser().admin) return []
+  const { admin, may } = useUser()
   return [
     {
       title: text.people,
       items: [
-        { to: '/settings/users', title: text.users, icon: UsersIcon },
-        { to: '/settings/roles', title: text.roles, icon: KeyIcon, withBelow: true },
-      ],
+        may('users.view') && { to: '/settings/users', title: text.users, icon: UsersIcon },
+        admin && { to: '/settings/roles', title: text.roles, icon: KeyIcon, withBelow: true },
+      ].filter((item) => item !== false),
     },
     {
       title: text.thisVocator,
       items: [
-        { to: '/settings/plugins', title: text.plugins, icon: PuzzlePieceIcon },
-        { to: '/settings/activity', title: text.activity, icon: ClockCounterClockwiseIcon },
-      ],
+        may('plugins.view') && {
+          to: '/settings/plugins',
+          title: text.plugins,
+          icon: PuzzlePieceIcon,
+        },
+        may('activity.view') && {
+          to: '/settings/activity',
+          title: text.activity,
+          icon: ClockCounterClockwiseIcon,
+        },
+      ].filter((item) => item !== false),
     },
-  ]
+  ].filter(({ items }) => items.length)
 }
 
 export function SettingsMenu() {

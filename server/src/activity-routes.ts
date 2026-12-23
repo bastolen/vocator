@@ -1,4 +1,4 @@
-import type { Database } from '@vocator/plugin-kit/server'
+import type { Database, PluginContext } from '@vocator/plugin-kit/server'
 import { Router } from 'express'
 import type { Kysely } from 'kysely'
 import { z } from 'zod'
@@ -19,6 +19,7 @@ const Filter = z.object({
 
 interface Options {
   db: Kysely<Database>
+  allow: PluginContext['allow']
   groups: PermissionGroup[]
   plugins: Plugin[]
   /** After how many days an entry is deleted. */
@@ -26,13 +27,13 @@ interface Options {
 }
 
 /**
- * The routes to read the activity log, at `/auth/api/activity`. Only for administrators. There is no
+ * The routes to read the activity log, at `/auth/api/activity`. There is no
  * route to change or delete an entry, or to choose how long they stay.
  */
-export function activityRouter({ db, groups, plugins, days }: Options) {
+export function activityRouter({ db, allow, groups, plugins, days }: Options) {
   const router = Router()
 
-  router.get('/', async (request, response) => {
+  router.get('/', allow('activity.view'), async (request, response) => {
     const { person, kind, from, until, before } = Filter.parse(request.query)
     let query = db
       .selectFrom('activity')
@@ -69,7 +70,7 @@ export function activityRouter({ db, groups, plugins, days }: Options) {
   })
 
   /** What the screen needs to know once: what to filter on, and the words of plugins. */
-  router.get('/about', async (_request, response) => {
+  router.get('/about', allow('activity.view'), async (_request, response) => {
     const users = await db
       .selectFrom('users')
       .select(['id', 'name', 'email'])
