@@ -16,7 +16,14 @@ Choose **Forgot it?** on the login screen and enter your email address. You get 
 password. Nothing in your inbox after a few minutes? Look in your spam folder, or ask an
 administrator, who can give you a link too.
 
+## A code or a passkey
+
+With a [second step](security.md), Vocator asks for a code after your password. Use one from your app,
+from your email or one of your backup codes.
+
+With a passkey, choose **Sign in with a passkey**. You do not need your password then.
+
 ## Too many tries
 
-After a few wrong passwords you have to wait before the next try. The wait gets longer each time, up
+After a few wrong passwords or codes you have to wait before the next try. The wait gets longer each time, up
 to one minute.

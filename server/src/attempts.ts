@@ -3,7 +3,7 @@ import { sql, type Kysely } from 'kysely'
 import { fail } from './errors.ts'
 
 /**
- * Counts a try to guess the password of an account, before the password is checked. After five wrong
+ * Counts a try to guess a password or code of an account, before it is checked. After five wrong
  * ones there is a wait before the next: 2 seconds, then 4, up to a minute. It never becomes longer,
  * because then anyone could keep someone else out. Unknown addresses count too, so the answer does
  * not give away who has an account.
@@ -23,7 +23,7 @@ export async function countAttempt(db: Kysely<Database>, email: string) {
     returning attempts`.execute(db)
   if (!rows.length) {
     const wait = await secondsToWait(db, email)
-    throw fail(429, 'Too many wrong passwords. Wait a minute and try again.', 'too-many', wait)
+    throw fail(429, 'Too many tries. Wait a minute and try again.', 'too-many', wait)
   }
 }
 
@@ -35,7 +35,15 @@ export async function secondsToWait(db: Kysely<Database>, email: string) {
   return rows[0] && rows[0].wait > 0 ? rows[0].wait : undefined
 }
 
-/** Starts counting from zero, because the right password was given. */
+/**
+ * Lets the next try go ahead, but keeps counting. For someone who chose a new password with a link,
+ * and still has to give a code: whoever can read their email would otherwise get new tries that way.
+ */
+export async function skipWait(db: Kysely<Database>, email: string) {
+  await sql`update login_attempts set next_at = now() where email = ${email}`.execute(db)
+}
+
+/** Starts counting from zero, because someone signed in or gave the right password. */
 export async function forgetAttempts(db: Kysely<Database>, email: string) {
   await sql`delete from login_attempts where email = ${email}`.execute(db)
 }

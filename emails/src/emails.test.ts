@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
 import { emails } from './index.tsx'
 import { dark, light, wine } from './theme.ts'
-import { words } from './words.ts'
+import { words, type SecurityEvent } from './words.ts'
 
 const link = 'https://vocator.example.com/auth/choose-password#abc'
 const invited = { name: 'Ada', link, from: 'Bas', organisation: 'Atelier Noord' }
@@ -23,6 +23,51 @@ test.each(Object.keys(words))(
     }
   },
 )
+
+const events: SecurityEvent[] = [
+  { kind: 'appOn' },
+  { kind: 'appOff' },
+  { kind: 'emailOn' },
+  { kind: 'emailOff' },
+  { kind: 'codesNew' },
+  { kind: 'codeUsed' },
+  { kind: 'passkeyAdded', name: 'Laptop' },
+  { kind: 'passkeyRemoved', name: 'Laptop' },
+  { kind: 'reset', by: 'Bo' },
+  { kind: 'passwordChanged' },
+  { kind: 'wrongCodes' },
+  { kind: 'emailChanged', before: 'ada@example.com', after: 'ada.lane@example.com' },
+]
+
+test.each(Object.keys(words))(
+  'there is an email for every security event in %s',
+  async (language) => {
+    expect(events.map(({ kind }) => kind)).toEqual(
+      expect.arrayContaining(Object.keys(words[language]!.security.events)),
+    )
+    for (const event of events) {
+      const about = { name: 'Ada', event, address: '203.0.113.7', link }
+      const { subject, text, html } = await emails(language).security(about)
+      expect(subject).not.toBe('')
+      expect(text).toContain('203.0.113.7')
+      expect(text).toContain(link)
+      expect(html).toContain(`lang="${language}"`)
+      for (const [key, value] of Object.entries(event))
+        if (key !== 'kind') expect(text).toContain(value)
+    }
+  },
+)
+
+test('a code is in the subject and the text, without a link', async () => {
+  const { subject, text, html } = await emails('nl').code({
+    name: 'Ada',
+    code: '012345',
+    minutes: 10,
+  })
+  expect(subject).toContain('012345')
+  expect(text).toContain('012345')
+  expect(html).not.toContain('<a')
+})
 
 test('a language without translations gets English', async () => {
   expect((await emails('fr-FR,fr;q=0.9').invitation(invited)).subject).toBe(

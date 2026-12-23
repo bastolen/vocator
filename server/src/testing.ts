@@ -30,6 +30,12 @@ export async function createTestDatabase() {
   }
 }
 
+/** Only `second-step.test.ts` is about the second step that administrators need. */
+export const skipSecondStep = (db: Kysely<Database>, email: string) =>
+  sql`
+    update user_sessions set second_step = 'app' from users join roles on roles.id = role_id
+    where user_id = users.id and admin and email = ${email}`.execute(db)
+
 interface Options {
   db: Kysely<Database>
   pluginsDir?: string
@@ -37,11 +43,14 @@ interface Options {
   webDir?: string
   organisation?: string
   activityDays?: number
+  secret?: string
+  /** To start again at the same address, so browsers keep their cookies. */
+  port?: number
 }
 
 export type Send = (path: string, init?: RequestInit & { json?: unknown }) => Promise<Response>
 
-const secret = 'only for tests, so it can be public'
+export const testSecret = 'only for tests, so it can be public'
 
 export const password = 'correct horse battery'
 
@@ -53,8 +62,10 @@ export async function startVocator({
   webDir = '/nowhere',
   organisation,
   activityDays = 31,
+  secret = testSecret,
+  port,
 }: Options) {
-  const port = await freePort()
+  port ??= await freePort()
   const publicUrl = `http://127.0.0.1:${port}`
   const app = await createApp({
     db,
@@ -102,6 +113,7 @@ export async function startVocator({
     const token = new URL(link).hash.slice(1)
     const response = await send('/auth/api/link/use', { json: { token, password } })
     if (!response.ok) throw new Error(await response.text())
+    await skipSecondStep(db, email)
     return send
   }
 

@@ -2,11 +2,13 @@
 import { config } from './config.ts'
 import { createAdmin } from './create-admin.ts'
 import { addPlugin, listPlugins, removePlugin } from './plugins.ts'
+import { resetTwoStep } from './reset-two-step.ts'
 import { start } from './start.ts'
 
 const help = `Usage:
   vocator start
   vocator create:admin [--email <address>] [--name <name>] [--password | --link]
+  vocator reset:two-step --email <address>
   vocator plugin list
   vocator plugin add <npm package, .tgz file, folder or URL>
   vocator plugin remove <package name>`
@@ -15,6 +17,7 @@ async function run([command, ...args]: string[]) {
   const [action, target] = args
   if (command === 'start') return start()
   if (command === 'create:admin') return createAdmin(args)
+  if (command === 'reset:two-step') return resetTwoStep(args)
   if (command === 'plugin' && action === 'list') {
     for (const { packageName, version, title } of listPlugins(config.pluginsDir)) {
       console.log(`${packageName} ${version} (${title})`)

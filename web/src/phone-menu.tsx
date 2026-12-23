@@ -3,7 +3,7 @@ import { useApi, useUser } from '@vocator/plugin-kit/screen'
 import { Avatar, Dialog, Glyph, TabBar, useLanguage, useWords, type Icon } from '@vocator/ui-kit'
 import type { ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
-import { useSettings } from './settings/settings-menu.tsx'
+import { useSecurityItem, useSettings } from './settings/settings-menu.tsx'
 import { words } from './words.ts'
 
 const openMenu = { menu: true }
@@ -31,6 +31,7 @@ export function PhoneMenu({ pluginItems }: { pluginItems: { to: string; title: s
 function MenuScreens({ pluginItems }: { pluginItems: { to: string; title: string }[] }) {
   const text = useWords(words)
   const user = useUser()
+  const security = useSecurityItem()
   const settings = useSettings().flatMap((group) => group.items)
   return (
     <nav aria-label={text.menu} className="flex flex-col gap-4">
@@ -48,6 +49,7 @@ function MenuScreens({ pluginItems }: { pluginItems: { to: string; title: string
         </span>
         <Glyph mirror icon={CaretRightIcon} size={16} className="text-text-muted" />
       </NavLink>
+      <Screens items={[security]} />
       <Screens items={pluginItems.map((item) => ({ ...item, icon: PuzzlePieceIcon }))} />
       {settings.length > 0 && (
         <section>

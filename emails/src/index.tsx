@@ -2,7 +2,9 @@
 import { render, toPlainText } from 'react-email'
 import header from './header.png?inline'
 import { Layout, type LayoutProps } from './layout.tsx'
-import { words } from './words.ts'
+import { securityWords, words, type SecurityEvent } from './words.ts'
+
+export type { SecurityEvent } from './words.ts'
 
 export interface Email {
   subject: string
@@ -51,6 +53,22 @@ export function emails(acceptLanguage?: string | null) {
         paragraphs: [text.hello(name), who, next],
         link,
       })
+    },
+
+    /** The code for the second step. It is in the subject too, so a phone shows it at once. */
+    code({ name, code, minutes }: { name: string; code: string; minutes: number }) {
+      const { subject, title, text: body, surprise } = text.code
+      const paragraphs = [text.hello(name), body(minutes)]
+      return make(subject(code), { title, surprise, preview: body(minutes), paragraphs, code })
+    },
+
+    /** Something about signing in changed. `link` goes to the page where people can look at it. */
+    security(about: { name: string; event: SecurityEvent; address?: string; link: string }) {
+      const { name, event, address, link } = about
+      const { subject, text: body } = securityWords(language, event)
+      const { button, surprise, from } = text.security
+      const paragraphs = [text.hello(name), body, ...(address ? [from(address)] : [])]
+      return make(subject, { title: subject, button, surprise, preview: body, paragraphs, link })
     },
   }
 }

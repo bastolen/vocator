@@ -11,7 +11,16 @@ declare module '@vocator/plugin-kit/server' {
       providerId: string
       accountId: string
     }
-    userSessions: { id: string; userId: string; expiresAt: Date; confirmedAt: Date }
+    userSessions: {
+      id: string
+      userId: string
+      expiresAt: Date
+      confirmedAt: Date
+      createdAt: Date
+      ipAddress: string | null
+      userAgent: string | null
+      secondStep: string | null
+    }
     userLinks: { value: string }
   }
 }

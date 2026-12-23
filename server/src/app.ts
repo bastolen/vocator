@@ -15,6 +15,8 @@ import type { SendMail } from './mail.ts'
 import { adminOnly, createAllow, listPermissions } from './permissions.ts'
 import { importServerPart, listPlugins } from './plugins.ts'
 import { rolesRouter } from './roles.ts'
+import { useNewestSecret } from './secrets.ts'
+import { securityRouter } from './security.ts'
 import { usersRouter } from './users.ts'
 import { trustProxy } from './visitor.ts'
 
@@ -60,7 +62,8 @@ export async function createApp({
   webDir,
   activityDays,
 }: Options) {
-  const auth = createAuth({ db, publicUrl, secret, sendMail })
+  const auth = createAuth({ db, publicUrl, organisation, secret, sendMail })
+  await useNewestSecret(db, auth)
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', trustProxy)
@@ -83,9 +86,16 @@ export async function createApp({
       '/auth/api/auth/sign-in/email',
       '/auth/api/auth/sign-out',
       '/auth/api/auth/request-password-reset',
+      // The second step, for someone who gave the right password.
+      '/auth/api/auth/two-factor/verify-totp',
+      '/auth/api/auth/two-factor/verify-backup-code',
+      '/auth/api/auth/two-factor/send-otp',
+      '/auth/api/auth/two-factor/verify-otp',
+      '/auth/api/auth/passkey/verify-authentication',
     ],
     auth.handler,
   )
+  app.get('/auth/api/auth/passkey/generate-authenticate-options', auth.handler)
   app.post('/auth/api/auth/change-password', auth.requireLogin, auth.changePassword)
   app.use('/auth/api', express.json())
 
@@ -96,9 +106,9 @@ export async function createApp({
 
   // The first thing a browser asks: who am I?
   app.get('/auth/api/session', async (request, response) => {
-    const { user, mode = null } = await auth.findUser(request, response)
-    const needsSetup = !user && !(await auth.hasUsers())
-    response.json({ user, mode, organisation, needsSetup, canEmail: Boolean(sendMail) })
+    const { user, settingUp = null, mode = null } = await auth.findUser(request, response)
+    const needsSetup = !user && !settingUp && !(await auth.hasUsers())
+    response.json({ user, settingUp, mode, organisation, needsSetup, canEmail: Boolean(sendMail) })
   })
 
   // For the first visitor of a new Vocator. It refuses everyone after the first user.
@@ -107,6 +117,12 @@ export async function createApp({
   // For people with a link to choose a password. They are not logged in yet.
   app.post('/auth/api/link', auth.showLink)
   app.post('/auth/api/link/use', auth.usePasswordLink)
+
+  // An administrator without a second step can only use these, to set one up.
+  app.post('/auth/api/session/confirm', auth.requirePerson, auth.confirmPassword)
+  const security = securityRouter({ db, auth, allow: createAllow([]), organisation, sendMail })
+  refuseOpenRoutes(security)
+  app.use('/auth/api/security', auth.requirePerson, checkAnswers, security)
 
   // Everything below is only for people who are logged in. Each route in `api` also says who of them
   // may use it, or Vocator does not start.
@@ -118,7 +134,6 @@ export async function createApp({
   await recordPlugins(db, installed)
   const groups = listPermissions(installed)
   const allow = createAllow(groups)
-  api.post('/session/confirm', allow('signed-in'), auth.confirmPassword)
   api.put('/account', allow('signed-in'), auth.changeAccount)
   api.put('/account/mode', allow('signed-in'), auth.changeMode)
   api.use('/users', usersRouter({ db, auth, allow, organisation, sendMail }))

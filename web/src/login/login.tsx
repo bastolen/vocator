@@ -1,9 +1,11 @@
-import { EnvelopeSimpleIcon, WarningIcon } from '@phosphor-icons/react'
+import { EnvelopeSimpleIcon, FingerprintIcon, WarningIcon } from '@phosphor-icons/react'
 import { api } from '@vocator/plugin-kit/screen'
 import { Button, Field, Notice, PasswordField, TextLink, useWords } from '@vocator/ui-kit'
 import { useRef, useState } from 'react'
+import { canUsePasskeys, signInWithPasskey } from '../passkeys.ts'
 import { useTask, useWait } from '../use-task.ts'
 import { words } from '../words.ts'
+import { CodeStep, type SecondStep } from './code-step.tsx'
 import { BackToLogin, loginButton, loginForm, LoginLayout } from './layout.tsx'
 
 export function Login({
@@ -21,15 +23,28 @@ export function Login({
   const [password, setPassword] = useState('')
   const passwordField = useRef<HTMLInputElement>(null)
   const { busy, run, error, problem } = useTask()
+  const [steps, setSteps] = useState<SecondStep>()
   const wait = useWait(error)
   const refused = error?.code === 'INVALID_EMAIL_OR_PASSWORD' || error?.code === 'too-many'
 
   async function logIn() {
-    if (await run(() => api('/auth/sign-in/email', { json: { email, password } }))) return onDone()
+    const json = { email, password }
+    let next: SecondStep | undefined
+    const work = async () => {
+      next = (await api<{ secondStep?: SecondStep }>('/auth/sign-in/email', { json })).secondStep
+    }
+    if (await run(work)) return next ? setSteps(next) : onDone()
     setPassword('')
     passwordField.current?.focus()
   }
 
+  if (steps) {
+    const back = () => {
+      setPassword('')
+      setSteps(undefined)
+    }
+    return <CodeStep steps={steps} onDone={onDone} onBack={back} />
+  }
   return (
     <LoginLayout
       title={newUser ? text.accountReady : text.welcomeBack}
@@ -93,6 +108,16 @@ export function Login({
           {wait ? text.inSeconds(text.logIn, wait) : text.logIn}
         </Button>
       </form>
+      {canUsePasskeys() && (
+        <Button
+          kind="second"
+          icon={FingerprintIcon}
+          className="mt-3 h-[50px]! w-full"
+          onClick={async () => (await run(signInWithPasskey)) && onDone()}
+        >
+          {text.logInWithPasskey}
+        </Button>
+      )}
       <p className="mt-[22px] text-text-muted lg:mt-[30px]">
         {error?.wait ? text.waitGetsLonger : !newUser && text.noAccount}
       </p>

@@ -5,11 +5,11 @@ import type { Email } from '@vocator/emails'
 import type { Database } from '@vocator/plugin-kit/server'
 import { hashPassword as hashScrypt } from 'better-auth/crypto'
 import { sql, type Kysely } from 'kysely'
-import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest'
+import { afterAll, beforeAll, expect, onTestFinished, test, vi } from 'vitest'
 import { createAuth } from './auth.ts'
 import { migrate } from './database.ts'
 import { createUser } from './permissions.ts'
-import { createTestDatabase, password, startVocator, type Send } from './testing.ts'
+import { createTestDatabase, password, skipSecondStep, startVocator, type Send } from './testing.ts'
 
 const { db, drop } = await createTestDatabase()
 const mails: (Email & { to: string })[] = []
@@ -99,7 +99,9 @@ test('an invitation says who it is for and from, and they can correct their name
 
   const ruben = vocator.browser()
   await ruben('/auth/api/link/use', { json: { token, password, name: 'Ruben de Boer' } })
-  expect((await (await ruben('/auth/api/session')).json()).user.name).toBe('Ruben de Boer')
+  expect((await (await ruben('/auth/api/session')).json()).settingUp.name).toBe('Ruben de Boer')
+  await skipSecondStep(db, 'ruben.de-boer@example.com')
+  await ruben('/auth/api/session')
 
   const users = await (await admin('/auth/api/users')).json()
   const row = users.find((user: { id: string }) => user.id === id)
@@ -142,7 +144,9 @@ test('emails are in the language of the browser that asks for them', async () =>
   expect(mails.at(-1)!.subject).toBe('Admin nodigt je uit voor Vocator')
   const ask = { json: { email: json.email }, headers: { 'Accept-Language': 'nl-BE,nl;q=0.9' } }
   await vocator.browser()('/auth/api/auth/request-password-reset', ask)
-  expect(mails.at(-1)!.subject).toBe('Kies een nieuw wachtwoord voor Vocator')
+  await vi.waitFor(() =>
+    expect(mails.at(-1)!.subject).toBe('Kies een nieuw wachtwoord voor Vocator'),
+  )
   await admin('/auth/api/users', {
     json: { ...json, email: 'lena@example.com' },
     headers: { 'Accept-Language': 'de' },

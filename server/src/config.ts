@@ -17,6 +17,7 @@ export const config = {
   // Whose Vocator this is, for the login screen and the emails.
   organisation: process.env.ORGANISATION || undefined,
   // Signs the login cookies. Not in the database, so a copy of the database is not enough to log in.
+  // Can be several, see secrets.ts.
   secret: process.env.SECRET ?? '',
   // Where to send emails, such as smtp://name:password@smtp.example.com:587
   smtpUrl: process.env.SMTP_URL,

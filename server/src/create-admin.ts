@@ -6,7 +6,7 @@ import type { z } from 'zod'
 import { record } from './activity.ts'
 import { createAuth, Email, Name, Password } from './auth.ts'
 import { config } from './config.ts'
-import { createMailer } from './mail.ts'
+import { createMailer, type SendMail } from './mail.ts'
 import { openDatabase } from './start.ts'
 import { makeAdmin } from './users.ts'
 
@@ -59,7 +59,8 @@ export async function createAdmin(args: string[]) {
     const name = known?.name ?? (await find('name', values.name, 'Name: ', Name))
     const password = values.link ? undefined : await askPassword()
 
-    const auth = createAuth({ ...config, db })
+    const sendMail = createMailer(config.smtpUrl, config.mailFrom)
+    const auth = createAuth({ ...config, db, sendMail })
     const id = await makeAdmin(db, email, name)
     if (password) {
       await auth.setPassword({ id, name }, password)
@@ -70,15 +71,14 @@ export async function createAdmin(args: string[]) {
     console.log(
       `\n${name} is an administrator. This link to choose a password works once, within 48 hours:\n\n${link}\n`,
     )
-    await send(email, name, link)
+    await send(email, name, link, sendMail)
   } finally {
     await db.destroy()
   }
 }
 
 /** Sends the link too, when there is a mail server. */
-async function send(to: string, name: string, link: string) {
-  const sendMail = createMailer(config.smtpUrl, config.mailFrom)
+async function send(to: string, name: string, link: string, sendMail?: SendMail) {
   if (!sendMail) return
   try {
     await sendMail({ to, ...(await emails().newPassword({ name, link, hours: 48 })) })

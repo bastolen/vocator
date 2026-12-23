@@ -1,3 +1,19 @@
+/** What changed about how someone signs in. */
+export type SecurityEvent =
+  | { kind: 'appOn' | 'appOff' | 'emailOn' | 'emailOff' | 'codesNew' | 'codeUsed' }
+  | { kind: 'passkeyAdded' | 'passkeyRemoved'; name: string }
+  /** `by` is the administrator who did it. Without one it was done on the server. */
+  | { kind: 'reset'; by?: string }
+  | { kind: 'passwordChanged' | 'wrongCodes' }
+  | { kind: 'emailChanged'; before: string; after: string }
+
+type SecurityWords = {
+  [Kind in SecurityEvent['kind']]: {
+    subject: string
+    text: (event: Extract<SecurityEvent, { kind: Kind }>) => string
+  }
+}
+
 export interface Words {
   hello: (name: string) => string
   noButton: string
@@ -15,6 +31,18 @@ export interface Words {
     next: string
     button: string
     surprise: string
+  }
+  code: {
+    subject: (code: string) => string
+    title: string
+    text: (minutes: number) => string
+    surprise: string
+  }
+  security: {
+    from: (address: string) => string
+    button: string
+    surprise: string
+    events: SecurityWords
   }
 }
 
@@ -39,6 +67,73 @@ const en: Words = {
     button: 'Choose your password',
     surprise: 'Do you not know who sent this? Then you can ignore this email.',
   },
+  code: {
+    subject: (code) => `${code} is your code for Vocator`,
+    title: 'Your code',
+    text: (minutes) =>
+      `Type this code in Vocator. It works once, within ${minutes} minutes. Never give it to someone else.`,
+    surprise:
+      'Did you not ask for this? Then someone knows your password. Sign in and choose a new one.',
+  },
+  security: {
+    from: (address) => `It was done from the IP address ${address}.`,
+    button: 'Look at your security settings',
+    surprise:
+      'Was this not you? Choose a new password at once, and tell an administrator of your Vocator.',
+    events: {
+      appOn: {
+        subject: 'An authenticator app was added to your account',
+        text: () => 'From now on you need a code from this app to sign in to Vocator.',
+      },
+      appOff: {
+        subject: 'The authenticator app was removed from your account',
+        text: () => 'Its codes no longer work to sign in to Vocator.',
+      },
+      emailOn: {
+        subject: 'You now get codes by email to sign in',
+        text: () => 'From now on Vocator emails you a code after your password.',
+      },
+      emailOff: {
+        subject: 'You no longer get codes by email to sign in',
+        text: () => 'Codes by email are switched off for your Vocator account.',
+      },
+      passkeyAdded: {
+        subject: 'A passkey was added to your account',
+        text: ({ name }) => `You can now sign in to Vocator with the passkey “${name}”.`,
+      },
+      passkeyRemoved: {
+        subject: 'A passkey was removed from your account',
+        text: ({ name }) => `The passkey “${name}” no longer works for Vocator.`,
+      },
+      codesNew: {
+        subject: 'You have new backup codes',
+        text: () => 'The backup codes for Vocator that you had before no longer work.',
+      },
+      codeUsed: {
+        subject: 'Someone signed in with one of your backup codes',
+        text: () => 'That code no longer works. You can make new ones in your security settings.',
+      },
+      reset: {
+        subject: 'Your second step was reset',
+        text: ({ by }) =>
+          `${by ?? 'Someone on the server'} removed your authenticator app, codes by email, passkeys and backup codes. You were signed out everywhere, and sign in with your password.`,
+      },
+      passwordChanged: {
+        subject: 'Your password was changed',
+        text: () => 'The password of your Vocator account was changed.',
+      },
+      wrongCodes: {
+        subject: 'Someone typed wrong codes for your account',
+        text: () =>
+          'Someone gave the right password for your Vocator account, and then three wrong codes in a row. If this was not you, someone else knows your password.',
+      },
+      emailChanged: {
+        subject: 'Your email address was changed',
+        text: ({ before, after }) =>
+          `The email address of your Vocator account was changed from ${before} to ${after}. You sign in with the new one.`,
+      },
+    },
+  },
 }
 
 const nl: Words = {
@@ -62,6 +157,80 @@ const nl: Words = {
     button: 'Kies je wachtwoord',
     surprise: 'Weet je niet van wie dit komt? Dan kun je deze e-mail negeren.',
   },
+  code: {
+    subject: (code) => `${code} is je code voor Vocator`,
+    title: 'Je code',
+    text: (minutes) =>
+      `Vul deze code in bij Vocator. De code werkt één keer, binnen ${minutes} minuten. Geef hem nooit aan iemand anders.`,
+    surprise:
+      'Heb je hier niet om gevraagd? Dan kent iemand je wachtwoord. Log in en kies een nieuw wachtwoord.',
+  },
+  security: {
+    from: (address) => `Dit gebeurde vanaf het IP-adres ${address}.`,
+    button: 'Je beveiliging bekijken',
+    surprise:
+      'Was jij dit niet? Kies dan meteen een nieuw wachtwoord en vertel het een beheerder van je Vocator.',
+    events: {
+      appOn: {
+        subject: 'Er is een authenticator-app aan je account toegevoegd',
+        text: () => 'Vanaf nu heb je een code uit deze app nodig om in te loggen bij Vocator.',
+      },
+      appOff: {
+        subject: 'De authenticator-app is van je account verwijderd',
+        text: () => 'Met de codes uit deze app kun je niet meer inloggen bij Vocator.',
+      },
+      emailOn: {
+        subject: 'Je krijgt nu codes per e-mail om in te loggen',
+        text: () => 'Vanaf nu mailt Vocator je na je wachtwoord een code.',
+      },
+      emailOff: {
+        subject: 'Je krijgt geen codes per e-mail meer om in te loggen',
+        text: () => 'Codes per e-mail zijn uitgeschakeld voor je account bij Vocator.',
+      },
+      passkeyAdded: {
+        subject: 'Er is een passkey aan je account toegevoegd',
+        text: ({ name }) => `Je kunt nu bij Vocator inloggen met de passkey ‘${name}’.`,
+      },
+      passkeyRemoved: {
+        subject: 'Er is een passkey van je account verwijderd',
+        text: ({ name }) => `De passkey ‘${name}’ werkt niet meer bij Vocator.`,
+      },
+      codesNew: {
+        subject: 'Je hebt nieuwe back-upcodes',
+        text: () => 'De back-upcodes voor Vocator die je eerder had, werken niet meer.',
+      },
+      codeUsed: {
+        subject: 'Er is ingelogd met een van je back-upcodes',
+        text: () => 'Die code werkt niet meer. Bij je beveiliging kun je nieuwe maken.',
+      },
+      reset: {
+        subject: 'Je tweede stap is gereset',
+        text: ({ by }) =>
+          `${by ?? 'Iemand op de server'} heeft je authenticator-app, codes per e-mail, passkeys en back-upcodes verwijderd. Je bent overal uitgelogd en logt in met je wachtwoord.`,
+      },
+      passwordChanged: {
+        subject: 'Je wachtwoord is gewijzigd',
+        text: () => 'Het wachtwoord van je account bij Vocator is gewijzigd.',
+      },
+      wrongCodes: {
+        subject: 'Iemand heeft verkeerde codes ingevuld voor je account',
+        text: () =>
+          'Iemand gaf het goede wachtwoord van je account bij Vocator, en daarna drie keer achter elkaar een verkeerde code. Was jij dit niet? Dan kent iemand anders je wachtwoord.',
+      },
+      emailChanged: {
+        subject: 'Je e-mailadres is gewijzigd',
+        text: ({ before, after }) =>
+          `Het e-mailadres van je account bij Vocator is gewijzigd van ${before} naar ${after}. Je logt in met het nieuwe adres.`,
+      },
+    },
+  },
 }
 
 export const words: Record<string, Words> = { en, nl }
+
+/** The words for one event. */
+export function securityWords(language: string, event: SecurityEvent) {
+  const { subject, text } = words[language]!.security.events[event.kind]
+  // TypeScript does not see that the words and the event are of the same kind.
+  return { subject, text: (text as (event: SecurityEvent) => string)(event) }
+}

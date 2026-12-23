@@ -20,12 +20,14 @@ import { Mark } from './mark.tsx'
 import { PhoneMenu } from './phone-menu.tsx'
 import { PluginScreen } from './plugin-screen.tsx'
 import { ActivityPage } from './settings/activity-page.tsx'
-import { AccountPage, useLogOut } from './settings/account-page.tsx'
+import { AccountPage } from './settings/account-page.tsx'
 import { Leave, loginAddress, WithSession } from './session.tsx'
 import { PluginsPage } from './settings/plugins-page.tsx'
 import { RolePage, RolesPage } from './settings/roles-page.tsx'
+import { SecurityPage } from './settings/security-page.tsx'
 import { SettingsMenu } from './settings/settings-menu.tsx'
 import { UsersPage } from './settings/users-page.tsx'
+import { useLogOut } from './use-log-out.ts'
 import { usePhone } from './use-phone.ts'
 import { useRoleName } from './use-role-name.ts'
 import { useSavedMode } from './use-saved-mode.ts'
@@ -129,6 +131,7 @@ function Workspace({
               <Route index element={<Navigate to={settings} replace />} />
               <Route path="/settings" element={<Navigate to={settings} replace />} />
               <Route path="/settings/account" element={<AccountPage reload={reload} />} />
+              <Route path="/settings/security" element={<SecurityPage />} />
               {user.may('users.view') && (
                 <Route
                   path="/settings/users"

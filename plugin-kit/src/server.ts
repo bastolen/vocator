@@ -12,6 +12,8 @@ export interface Database {
     invitedBy: string | null
     invitedAt: Date | null
     lastSeenAt: Date | null
+    /** Whether a password alone is not enough to sign in. */
+    twoFactorEnabled: Generated<boolean>
     /** Light, dark or like the device. Empty until they choose. */
     mode: string | null
     createdAt: Generated<Date>

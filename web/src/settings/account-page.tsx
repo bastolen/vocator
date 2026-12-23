@@ -14,19 +14,10 @@ import {
   useWords,
 } from '@vocator/ui-kit'
 import { useState } from 'react'
+import { useLogOut } from '../use-log-out.ts'
 import { useRoleName } from '../use-role-name.ts'
-import { useQuickTask, useTask } from '../use-task.ts'
+import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
-
-export function useLogOut() {
-  const run = useQuickTask()
-  return () =>
-    run(async () => {
-      await api('/auth/sign-out', { json: {} })
-      // A fresh start, so nothing of this person stays in the memory of the browser.
-      location.assign('/auth/login')
-    })
-}
 
 export function AccountPage({ reload }: { reload: () => void }) {
   const text = useWords(words)

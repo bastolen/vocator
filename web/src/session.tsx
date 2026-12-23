@@ -2,9 +2,13 @@ import { useApi, type CurrentUser } from '@vocator/plugin-kit/screen'
 import { Content, type Mode } from '@vocator/ui-kit'
 import { useEffect, type ReactNode } from 'react'
 
+type User = Omit<CurrentUser, 'may'> & { permissions: Record<string, string> }
+
 export interface Session {
   mode: Mode | null
-  user: (Omit<CurrentUser, 'may'> & { permissions: Record<string, string> }) | null
+  user: User | null
+  /** An administrator who can only set up a second step now. `user` is empty then. */
+  settingUp: User | null
   organisation?: string
   needsSetup: boolean
   canEmail: boolean

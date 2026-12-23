@@ -4,6 +4,7 @@ import {
   LinkSimpleIcon,
   PencilSimpleIcon,
   ProhibitIcon,
+  ShieldSlashIcon,
   SignInIcon,
   TrashIcon,
   UserIcon,
@@ -58,6 +59,8 @@ interface User {
   lastSeenAt: string | null
   /** Whether their role leaves room to change them. Never for an administrator, except by another. */
   mayManage: boolean
+  /** Whether they use one besides their password. Only administrators get to know this. */
+  secondStep?: boolean
 }
 
 interface NewLink {
@@ -67,7 +70,7 @@ interface NewLink {
 }
 
 /** What a dialog on this screen is about. */
-type Task = { kind: 'invite' } | { kind: 'change' | 'delete'; user: User }
+type Task = { kind: 'invite' } | { kind: 'change' | 'reset' | 'delete'; user: User }
 
 const firstName = (user: User) => user.name.split(' ')[0]!
 
@@ -175,6 +178,13 @@ export function UsersPage({
         label: user.invited ? text.copyLink : text.copyPasswordLink,
         icon: LinkSimpleIcon,
         onSelect: () => makeLink(user, false),
+      })
+    }
+    if (me.admin && user.secondStep) {
+      first.push({
+        label: text.resetStep,
+        icon: ShieldSlashIcon,
+        onSelect: () => setTask({ kind: 'reset', user }),
       })
     }
     if (canDelete(user)) {
@@ -340,6 +350,17 @@ export function UsersPage({
             users.reload()
             reloadSession()
             toast({ title: text.saved })
+          }}
+        />
+      )}
+      {task?.kind === 'reset' && (
+        <ResetStep
+          user={task.user}
+          onClose={done}
+          onReset={() => {
+            done()
+            users.reload()
+            toast({ title: text.stepReset(task.user.name) })
           }}
         />
       )}
@@ -578,6 +599,36 @@ function ChangeDialog({
         options={roles.map((role) => ({ value: role.id, label: roleName(role) }))}
       />
     </Dialog>
+  )
+}
+
+/** For someone who lost their phone and backup codes. */
+function ResetStep({
+  user,
+  onClose,
+  onReset,
+}: {
+  user: User
+  onClose: () => void
+  onReset: () => void
+}) {
+  const text = useWords(words)
+  const { busy, run, problem } = useTask()
+  return (
+    <DeleteDialog
+      open
+      busy={busy}
+      onClose={onClose}
+      onDelete={async () => {
+        const reason = { text: text.reasonResetStep(user.name), action: text.resetStep }
+        const path = `/users/${user.id}/second-step`
+        if (await run(() => api(path, { method: 'DELETE', reason }))) onReset()
+      }}
+      title={text.resetStepQuestion(user.name)}
+      deleteLabel={text.resetStep}
+    >
+      {problem ?? text.resetStepText(firstName(user))}
+    </DeleteDialog>
   )
 }
 

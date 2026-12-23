@@ -4,6 +4,7 @@ import { Avatar, Button, Failed, Field, NewPasswordField, Notice, useWords } fro
 import { useEffect, useState } from 'react'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
+import { CodeStep, type SecondStep } from './code-step.tsx'
 import { loginButton, loginForm, LoginLayout } from './layout.tsx'
 
 interface Person {
@@ -13,6 +14,8 @@ interface Person {
   /** Whether this is their first password. */
   invited: boolean
 }
+
+const open = (path: string) => location.replace(path)
 
 /** Where the link in an invitation goes, and the one for a forgotten password. */
 export function ChoosePassword({ organisation }: { organisation?: string }) {
@@ -44,11 +47,24 @@ function PasswordForm({
   const text = useWords(words)
   const [name, setName] = useState(person.name)
   const [password, setPassword] = useState('')
+  const [steps, setSteps] = useState<SecondStep>()
   const { busy, run, problem } = useTask()
 
   async function save() {
-    if (!(await run(() => api('/link/use', { json: { token, password, name } })))) return
-    location.replace('/auth')
+    const json = { token, password, name }
+    let next: SecondStep | undefined
+    const work = async () => {
+      next = (await api<{ secondStep?: SecondStep }>('/link/use', { json })).secondStep
+    }
+    if (!(await run(work))) return
+    if (next) setSteps(next)
+    else open('/auth')
+  }
+
+  if (steps) {
+    return (
+      <CodeStep steps={steps} onDone={() => open('/auth')} onBack={() => open('/auth/login')} />
+    )
   }
 
   return (
