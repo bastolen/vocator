@@ -12,6 +12,12 @@ import {
   TextAlignLeftIcon,
   TextAlignRightIcon,
   TextBIcon,
+  TextHFiveIcon,
+  TextHFourIcon,
+  TextHOneIcon,
+  TextHSixIcon,
+  TextHThreeIcon,
+  TextHTwoIcon,
   TextItalicIcon,
   TextTIcon,
   TrashIcon,
@@ -41,7 +47,13 @@ import {
   type PointerEvent,
   type ReactNode,
 } from 'react'
-import { isGoodLink, textOf, type Block } from '../../../server/src/email-content.ts'
+import {
+  headingSizes,
+  isGoodLink,
+  textOf,
+  type Block,
+  type HeadingLevel,
+} from '../../../server/src/email-content.ts'
 import { createPortal } from 'react-dom'
 import { words } from '../words.ts'
 import { placeBar, type Around } from './bar-place.ts'
@@ -507,6 +519,15 @@ function Align({
   )
 }
 
+const headingIcons = [
+  TextHOneIcon,
+  TextHTwoIcon,
+  TextHThreeIcon,
+  TextHFourIcon,
+  TextHFiveIcon,
+  TextHSixIcon,
+]
+
 /** A setting with a row of buttons. Left stays left, also when Vocator reads from right to left. */
 function Buttons({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -538,6 +559,7 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
     },
   })
   const align = block.align ?? 'start'
+  const [size, height] = headingSizes[(type === 'heading' && block.level) || 1]
   const settings = (
     <>
       {type === 'button' && (
@@ -554,6 +576,21 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
             if (link !== block.link) tools.change({ ...block, link })
           }}
         />
+      )}
+      {type === 'heading' && (
+        <Buttons label={text.headingLevel}>
+          <Segmented
+            iconsOnly
+            label={text.headingLevel}
+            value={`${block.level ?? 1}`}
+            onChange={(level) => tools.change({ ...block, level: Number(level) as HeadingLevel })}
+            options={headingIcons.map((icon, index) => ({
+              value: `${index + 1}`,
+              label: text.heading(index + 1),
+              icon,
+            }))}
+          />
+        </Buttons>
       )}
       <Align
         label={type === 'button' ? text.alignButton : text.align}
@@ -586,11 +623,12 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
           <EditText
             editor={editor}
             empty={empty}
-            className={
-              type === 'heading'
-                ? 'text-[28px] leading-[36px] font-bold'
-                : 'text-[16px] leading-[25px] [&_.tiptap>*+*]:mt-4 [&_a]:underline'
-            }
+            className={cx(
+              type === 'heading' && 'font-bold',
+              type !== 'heading' && 'text-[16px] leading-[25px] [&_a]:underline',
+              type === 'text' && '[&_.tiptap>*+*]:mt-4',
+            )}
+            style={type === 'heading' ? { fontSize: size, lineHeight: `${height}px` } : undefined}
           />
         )}
       </div>

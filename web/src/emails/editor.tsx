@@ -149,7 +149,7 @@ export function Editor({
   }
 
   function add(type: Block['type'], index = placeAfter()) {
-    const block = newBlock(type, newId())
+    const block = newBlock(type, newId(), now.current)
     show(insert(now.current, block, index), block.id)
     // Someone who adds text wants to type. The menu gives the focus back to its button first.
     requestAnimationFrame(() => {
@@ -161,7 +161,7 @@ export function Editor({
   function drop(what: Dragged, index: number) {
     const { current } = now
     if ('id' in what) return show(moveTo(current, what.id, index), what.id)
-    const block = newBlock(what.type, newId())
+    const block = newBlock(what.type, newId(), current)
     show(insert(current, block, index), block.id)
   }
 

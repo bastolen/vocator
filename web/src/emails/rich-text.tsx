@@ -2,7 +2,7 @@ import { Extension, Node, type Editor, type JSONContent } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { cx } from '@vocator/ui-kit'
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, type CSSProperties } from 'react'
 import type { Line, Part } from '../../../server/src/email-content.ts'
 
 /** The text of a block, right in the email. Tiptap does the typing, and this turns it into lines. */
@@ -153,14 +153,16 @@ export function EditText({
   editor,
   empty,
   className,
+  style,
 }: {
   editor: Editor
   /** Shown while there is nothing. */
   empty?: string
   className?: string
+  style?: CSSProperties
 }) {
   return (
-    <div className={cx('relative', className)}>
+    <div className={cx('relative', className)} style={style}>
       {empty && (
         <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 text-[#6b6b6b]">
           {empty}

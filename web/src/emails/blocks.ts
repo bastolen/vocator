@@ -2,7 +2,8 @@ import type { Block } from '../../../server/src/email-content.ts'
 
 /** What changes when someone moves, adds or removes blocks. It knows nothing of the screen. */
 
-export function newBlock(type: Block['type'], id: string): Block {
+/** The first heading in an email is its title, and the ones after it are below that. */
+export function newBlock(type: Block['type'], id: string, blocks: Block[] = []): Block {
   switch (type) {
     case 'line':
       return { id, type }
@@ -11,7 +12,7 @@ export function newBlock(type: Block['type'], id: string): Block {
     case 'text':
       return { id, type, lines: [{ text: [] }] }
     case 'heading':
-      return { id, type, text: [] }
+      return { id, type, level: blocks.some((block) => block.type === type) ? 2 : 1, text: [] }
   }
 }
 

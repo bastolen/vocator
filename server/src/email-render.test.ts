@@ -25,18 +25,20 @@ test('every kind of block becomes HTML and plain text', async () => {
         lines: [line(text('One\ntwo')), line(text('Three'))],
       },
       { id: 'c', type: 'line' },
+      { id: 'd', type: 'heading', level: 4, text: [text('When')] },
       { id: 'e', type: 'button', text: [text('Join')], link: 'https://example.com/?a=1&b=2' },
     ]),
   )
   const page = fillHtml(html, {})
   expect(page).toMatch(/<h1 [^>]*>Clay evenings<\/h1>/)
+  expect(page).toMatch(/font-size:18px[^>]*><h4 [^>]*>When<\/h4>/)
   expect(page).toContain('One<br>two</p>')
   expect(page).toContain('href="https://example.com/?a=1&#38;b=2"')
   expect(page).toContain('border-top:solid 1px')
   // Nothing is loaded from elsewhere.
   expect(page).not.toMatch(/<link|@import|url\(|src=/)
   expect(fill(plain, {})).toBe(
-    'Clay evenings\n\nOne\ntwo\n\nThree\n\n---\n\nJoin: https://example.com/?a=1&b=2',
+    'Clay evenings\n\nOne\ntwo\n\nThree\n\n---\n\nWhen\n\nJoin: https://example.com/?a=1&b=2',
   )
 })
 

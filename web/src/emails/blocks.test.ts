@@ -38,4 +38,7 @@ test('add, find, copy and remove', () => {
   for (const type of ['heading', 'text', 'button', 'line'] as const) {
     expect(show([newBlock(type, 'a')])).toBe('a')
   }
+  const first = newBlock('heading', 'a')
+  expect(first).toMatchObject({ level: 1 })
+  expect(newBlock('heading', 'b', [first])).toMatchObject({ level: 2 })
 })

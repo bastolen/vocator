@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module'
 import {
   isGoodLink,
+  headingSizes,
   textOf,
   type Block,
   type Content,
@@ -189,12 +190,15 @@ function draw(block: Block, put: Put, direction: string): Node {
   const [start, end] = direction === 'rtl' ? ['right', 'left'] : ['left', 'right']
   const align = { start, end, center: 'center' }[('align' in block && block.align) || 'start']
   switch (block.type) {
-    case 'heading':
+    case 'heading': {
+      const level = block.level ?? 1
+      const [size, height] = headingSizes[level]
       return {
         tagName: 'mj-text',
-        attributes: { ...font, align, 'font-size': '28px', 'line-height': '36px' },
-        content: `<h1 style="margin:0;font-size:inherit;line-height:inherit">${breaks(write(block.text, put, escape))}</h1>`,
+        attributes: { ...font, align, 'font-size': `${size}px`, 'line-height': `${height}px` },
+        content: `<h${level} style="margin:0;font-size:inherit;line-height:inherit">${breaks(write(block.text, put, escape))}</h${level}>`,
       }
+    }
     case 'text':
       return {
         tagName: 'mj-text',

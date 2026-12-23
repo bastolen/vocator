@@ -43,11 +43,30 @@ const PlainParts = z
   )
   .max(500)
 
+/** The size and the line height in pixels of H1 to H6. The editor and the emails use the same ones. */
+export const headingSizes = {
+  1: [28, 36],
+  2: [24, 32],
+  3: [20, 28],
+  4: [18, 26],
+  5: [16, 24],
+  6: [14, 22],
+} as const
+
+export type HeadingLevel = keyof typeof headingSizes
+
 const id = z.string().regex(/^[\w-]{1,40}$/)
 const align = z.enum(['start', 'center', 'end']).optional()
 const Line = z.object({ text: Parts })
 const Block = z.discriminatedUnion('type', [
-  z.object({ id, type: z.literal('heading'), text: PlainParts, align }),
+  z.object({
+    id,
+    type: z.literal('heading'),
+    text: PlainParts,
+    align,
+    /** H1 to H6. A heading without it is an H1. */
+    level: z.literal([1, 2, 3, 4, 5, 6]).optional(),
+  }),
   z.object({ id, type: z.literal('text'), lines: z.array(Line).max(500), align }),
   z.object({
     id,
@@ -78,7 +97,7 @@ export const newContent = (): Content => ({
   subject: [],
   preview: [],
   blocks: [
-    { id: crypto.randomUUID(), type: 'heading', text: [] },
+    { id: crypto.randomUUID(), type: 'heading', level: 1, text: [] },
     { id: crypto.randomUUID(), type: 'text', lines: [{ text: [] }] },
   ],
 })
