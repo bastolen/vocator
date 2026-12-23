@@ -57,6 +57,8 @@ const en = {
     added: 'Added',
     removed: 'Removed',
     source: 'Read from',
+    note: 'What is new',
+    copyOf: 'Copy of',
   } as Record<string, string>,
   /** What someone used besides their password. */
   steps: { app: 'authenticator app', email: 'code by email', backup: 'backup code' } as Record<
@@ -71,6 +73,7 @@ const en = {
     user: 'Users',
     role: 'Roles',
     access: 'IP addresses',
+    email: 'Emails',
     mail: 'Email',
     plugin: 'Plugins',
   } as Record<string, string>,
@@ -190,6 +193,19 @@ const en = {
       label: 'Source of IP addresses changed',
       sentence: (who) => `${who} changed where Vocator reads the IP address of visitors`,
     },
+    'email.made': { label: 'Email made', sentence: (who, what) => `${who} made the email ${what}` },
+    'email.copied': {
+      label: 'Email copied',
+      sentence: (who, what) => `${who} made the email ${what} as a copy`,
+    },
+    'email.published': {
+      label: 'Email published',
+      sentence: (who, what) => `${who} published a new version of the email ${what}`,
+    },
+    'email.deleted': {
+      label: 'Email deleted',
+      sentence: (who, what) => `${who} deleted the email ${what}`,
+    },
     'mail.changed': {
       label: 'Email settings changed',
       sentence: (who) => `${who} changed how Vocator sends email`,
@@ -256,6 +272,8 @@ const nl: typeof en = {
     added: 'Toegevoegd',
     removed: 'Verwijderd',
     source: 'Gelezen uit',
+    note: 'Wat er nieuw is',
+    copyOf: 'Kopie van',
   },
   steps: { app: 'authenticator-app', email: 'code per e-mail', backup: 'back-upcode' },
   groups: {
@@ -266,6 +284,7 @@ const nl: typeof en = {
     user: 'Gebruikers',
     role: 'Rollen',
     access: 'IP-adressen',
+    email: 'E-mails',
     mail: 'E-mail',
     plugin: 'Plugins',
   },
@@ -401,6 +420,22 @@ const nl: typeof en = {
     'access.source': {
       label: 'Bron van IP-adressen gewijzigd',
       sentence: (who) => `${who} heeft gewijzigd waar Vocator het IP-adres van bezoekers leest`,
+    },
+    'email.made': {
+      label: 'E-mail gemaakt',
+      sentence: (who, what) => `${who} heeft de e-mail ${what} gemaakt`,
+    },
+    'email.copied': {
+      label: 'E-mail gekopieerd',
+      sentence: (who, what) => `${who} heeft de e-mail ${what} gemaakt als kopie`,
+    },
+    'email.published': {
+      label: 'E-mail gepubliceerd',
+      sentence: (who, what) => `${who} heeft een nieuwe versie van de e-mail ${what} gepubliceerd`,
+    },
+    'email.deleted': {
+      label: 'E-mail verwijderd',
+      sentence: (who, what) => `${who} heeft de e-mail ${what} verwijderd`,
     },
     'mail.changed': {
       label: 'E-mailinstellingen gewijzigd',

@@ -1,0 +1,268 @@
+import type { Database, PluginContext, User } from '@vocator/plugin-kit/server'
+import { Router } from 'express'
+import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
+import { z } from 'zod'
+import { record } from './activity.ts'
+import { Content, findProblems, newContent, Words, type Part } from './email-content.ts'
+import { render, type Pieces } from './email-render.ts'
+import { fail } from './errors.ts'
+
+// pg would turn a list into a list of PostgreSQL, so it has to be written as text.
+type List<T> = ColumnType<T, string, never>
+
+declare module '@vocator/plugin-kit/server' {
+  interface Database {
+    emails: {
+      id: Generated<string>
+      name: string
+      draft: Content
+      revision: string
+      publishedRevision: string | null
+      createdBy: string | null
+      createdAt: Generated<Date>
+      changedBy: string | null
+      changedAt: Generated<Date>
+    }
+    /** What was published. PostgreSQL refuses every change. */
+    emailVersions: {
+      id: Generated<string>
+      emailId: string
+      number: number
+      content: ColumnType<Content, Content, never>
+      html: List<Pieces>
+      plain: List<Pieces>
+      note: string
+      makerId: string | null
+      makerName: string
+      createdAt: Generated<Date>
+    }
+  }
+}
+
+const Id = z.object({ id: z.uuid() })
+const Named = z.object({ name: Words(200).pipe(z.string().trim().min(1)) })
+const Revision = z.string().regex(/^[0-9a-f]{32}$/)
+const Draft = Named.extend({
+  content: Content,
+  /**
+   * The revisions that this may replace. More than one when no answer came to an earlier save, so
+   * the browser cannot know whether it worked.
+   */
+  from: z.array(Revision).min(1).max(100),
+  /** What this one is called from now on. */
+  to: Revision,
+})
+const Publish = z.object({ revision: Revision, note: Words(200).default('') })
+
+interface Options {
+  db: Kysely<Database>
+  allow: PluginContext['allow']
+}
+
+/** The routes to write emails, at `/auth/api/emails`. The emails of Vocator itself are in `emails/`. */
+export function emailsRouter({ db, allow }: Options) {
+  const router = Router()
+
+  router.get('/', allow('emails.view'), async (_request, response) => {
+    const emails = await db
+      .selectFrom('emails')
+      .leftJoin('users', 'users.id', 'emails.changedBy')
+      .select(['emails.id', 'emails.name', 'changedAt', 'users.name as changedBy'])
+      .select(sql<boolean>`published_revision is distinct from revision`.as('changed'))
+      .select((row) =>
+        row
+          .selectFrom('emailVersions')
+          .select((version) => version.fn.max('number').as('number'))
+          .whereRef('emailId', '=', 'emails.id')
+          .as('version'),
+      )
+      .orderBy('changedAt', 'desc')
+      .execute()
+    response.json(emails)
+  })
+
+  router.post('/', allow('emails.edit'), async (request, response) => {
+    const { name } = Named.parse(request.body)
+    const id = await db.transaction().execute(async (transaction) => {
+      const id = await insert(transaction, name, newContent(), request.user)
+      await record(transaction, {
+        kind: 'email.made',
+        userId: request.user.id,
+        subject: { id, name },
+        address: request.ip,
+      })
+      return id
+    })
+    response.status(201).json({ id })
+  })
+
+  router.get('/:id', allow('emails.view'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const email = await db
+      .selectFrom('emails')
+      .leftJoin('users', 'users.id', 'emails.changedBy')
+      .select(['emails.id', 'emails.name', 'draft', 'revision', 'publishedRevision', 'changedAt'])
+      .select(['changedBy as changedById', 'users.name as changedBy'])
+      .where('emails.id', '=', id)
+      .executeTakeFirst()
+    if (!email) throw noEmail()
+    const versions = await db
+      .selectFrom('emailVersions')
+      .select(['id', 'number', 'note', 'makerName as maker', 'createdAt'])
+      .select((row) => row.ref('content', '->').key('subject').$castTo<Part[]>().as('subject'))
+      .select((row) => row.ref('content', '->').key('preview').$castTo<Part[]>().as('preview'))
+      .where('emailId', '=', id)
+      .orderBy('number', 'desc')
+      .execute()
+    response.json({ ...email, problems: findProblems(email.draft), versions })
+  })
+
+  // The draft saves by itself, so this is not in the activity log.
+  router.put('/:id', allow('emails.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { name, content, from, to } = Draft.parse(request.body)
+    // One statement, so of two people who save at the same moment only one succeeds.
+    const saved = await db
+      .updateTable('emails')
+      .set({ name, draft: content, revision: to })
+      .set({ changedBy: request.user.id, changedAt: sql`now()` })
+      .where('id', '=', id)
+      .where('revision', 'in', from)
+      .returning('id')
+      .executeTakeFirst()
+    if (!saved) {
+      const email = await db
+        .selectFrom('emails')
+        .select('id')
+        .where('id', '=', id)
+        .executeTakeFirst()
+      throw email ? draftChanged() : noEmail()
+    }
+    response.json({ problems: findProblems(content) })
+  })
+
+  router.post('/:id/copy', allow('emails.edit'), async (request, response) => {
+    const { id: from } = Id.parse(request.params)
+    const { name } = Named.parse(request.body)
+    const id = await db.transaction().execute(async (transaction) => {
+      const email = await transaction
+        .selectFrom('emails')
+        .select(['name', 'draft'])
+        .where('id', '=', from)
+        .executeTakeFirst()
+      if (!email) throw noEmail()
+      const id = await insert(transaction, name, email.draft, request.user)
+      await record(transaction, {
+        kind: 'email.copied',
+        userId: request.user.id,
+        subject: { id, name },
+        details: { copyOf: email.name },
+        address: request.ip,
+      })
+      return id
+    })
+    response.status(201).json({ id })
+  })
+
+  router.post('/:id/publish', allow('emails.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { revision, note } = Publish.parse(request.body)
+    const version = await db.transaction().execute(async (transaction) => {
+      const email = await lock(transaction, id, revision)
+      if (email.publishedRevision === revision) {
+        throw fail(409, 'Nothing changed since the last version.', 'nothing-new')
+      }
+      if (findProblems(email.draft).length) {
+        throw fail(400, 'This email is not finished.', 'not-finished')
+      }
+      const { html, plain } = await render(email.draft)
+      const version = await transaction
+        .insertInto('emailVersions')
+        .values({
+          emailId: id,
+          // The email is locked, so nobody else gets this number.
+          number: (await newestNumber(transaction, id)) + 1,
+          content: email.draft,
+          html: JSON.stringify(html),
+          plain: JSON.stringify(plain),
+          note: note.trim(),
+          makerId: request.user.id,
+          makerName: request.user.name,
+        })
+        .returning(['id', 'number'])
+        .executeTakeFirstOrThrow()
+      await transaction
+        .updateTable('emails')
+        .set({ publishedRevision: revision })
+        .where('id', '=', id)
+        .execute()
+      await record(transaction, {
+        kind: 'email.published',
+        userId: request.user.id,
+        subject: { id, name: email.name },
+        details: { version: version.number, ...(note.trim() && { note: note.trim() }) },
+        address: request.ip,
+      })
+      return version
+    })
+    response.status(201).json(version)
+  })
+
+  router.delete('/:id', allow('emails.delete'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    await db.transaction().execute(async (transaction) => {
+      const email = await transaction
+        .deleteFrom('emails')
+        .where('id', '=', id)
+        .returning('name')
+        .executeTakeFirst()
+      if (!email) return
+      await record(transaction, {
+        kind: 'email.deleted',
+        userId: request.user.id,
+        subject: { id, name: email.name },
+        address: request.ip,
+      })
+    })
+    response.json({ id })
+  })
+
+  return router
+}
+
+const newRevision = () => crypto.randomUUID().replaceAll('-', '')
+
+async function insert(db: Kysely<Database>, name: string, draft: Content, user: User) {
+  const { id } = await db
+    .insertInto('emails')
+    .values({ name, draft, revision: newRevision(), createdBy: user.id, changedBy: user.id })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  return id
+}
+
+/** Keeps others from changing the email until the transaction is done. */
+async function lock(transaction: Kysely<Database>, id: string, revision: string) {
+  const email = await transaction
+    .selectFrom('emails')
+    .select(['name', 'draft', 'revision', 'publishedRevision'])
+    .where('id', '=', id)
+    .forUpdate()
+    .executeTakeFirst()
+  if (!email) throw noEmail()
+  // Someone publishes only what they saw.
+  if (email.revision !== revision) throw draftChanged()
+  return email
+}
+
+async function newestNumber(db: Kysely<Database>, emailId: string) {
+  const newest = await db
+    .selectFrom('emailVersions')
+    .select((row) => row.fn.max('number').as('number'))
+    .where('emailId', '=', emailId)
+    .executeTakeFirst()
+  return newest?.number ?? 0
+}
+
+const noEmail = () => fail(404, 'This email does not exist.', 'no-email')
+const draftChanged = () => fail(409, 'Someone else changed this draft.', 'draft-changed')

@@ -1,0 +1,305 @@
+import { sql } from 'kysely'
+import { afterAll, beforeAll, expect, test } from 'vitest'
+import { connect, migrate } from './database.ts'
+import { newContent, type Content } from './email-content.ts'
+import { migrations } from './migrations/index.ts'
+import { createTestDatabase, startVocator, type Send } from './testing.ts'
+
+const { db, url, drop } = await createTestDatabase()
+let vocator: Awaited<ReturnType<typeof startVocator>>
+let send: Send
+
+const path = '/auth/api/emails'
+const rights = { 'emails.view': 'all', 'emails.edit': 'all', 'emails.delete': 'all' } as const
+
+beforeAll(async () => {
+  vocator = await startVocator({ db })
+  send = await vocator.logInWithRole(rights)
+})
+
+afterAll(async () => {
+  vocator.stop()
+  await drop()
+})
+
+const put = (json: unknown) => ({ method: 'PUT', json })
+const remove = { method: 'DELETE' }
+const newRevision = () => crypto.randomUUID().replaceAll('-', '')
+
+const content = (words: string, link = 'https://example.com'): Content => ({
+  format: 3,
+  subject: [{ type: 'text', text: words }],
+  preview: [],
+  blocks: [
+    {
+      id: 'text',
+      type: 'text',
+      lines: [
+        {
+          text: [
+            { type: 'text', text: `${words} for ` },
+            { type: 'field', field: 'firstName', fallback: 'you' },
+          ],
+        },
+      ],
+    },
+    { id: 'button', type: 'button', text: [{ type: 'text', text: 'Go' }], link },
+  ],
+})
+
+const read = async (id: string) => (await send(`${path}/${id}`)).json()
+
+async function make(name = 'Newsletter') {
+  const response = await send(path, { json: { name } })
+  expect(response.status).toBe(201)
+  return (await response.json()).id as string
+}
+
+/** Saves over whatever is there now. */
+async function save(id: string, draft: Content, name = 'Newsletter') {
+  const to = newRevision()
+  const { revision } = await read(id)
+  const response = await send(`${path}/${id}`, put({ name, content: draft, from: [revision], to }))
+  expect(response.status).toBe(200)
+  return to
+}
+
+const publish = (id: string, revision: string, note?: string) =>
+  send(`${path}/${id}/publish`, { json: { revision, note } })
+
+/** An email with one version for each of the words. The newest version comes first. */
+async function published(...words: string[]) {
+  const id = await make()
+  for (const word of words) {
+    expect((await publish(id, await save(id, content(word)), `About ${word}`)).status).toBe(201)
+  }
+  return { id, versions: (await read(id)).versions as { id: string; number: number }[] }
+}
+
+async function expectRefused(answer: Promise<Response>, status: number, code: string) {
+  const response = await answer
+  expect([response.status, (await response.json()).code]).toEqual([status, code])
+}
+
+const count = async (table: 'emails' | 'emailVersions' | 'activity') =>
+  Number(
+    (await db
+      .selectFrom(table)
+      .select((row) => row.fn.countAll().as('n'))
+      .executeTakeFirst())!.n,
+  )
+
+test('every route needs its permission', async () => {
+  const { id } = await published('One')
+  const { revision } = await read(id)
+  const save = { name: 'X', content: content('X'), from: [revision], to: newRevision() }
+  const routes: [string, string, Parameters<Send>[1]?][] = [
+    ['emails.view', path],
+    ['emails.view', `${path}/${id}`],
+    ['emails.edit', path, { json: { name: 'X' } }],
+    ['emails.edit', `${path}/${id}`, put(save)],
+    ['emails.edit', `${path}/${id}/copy`, { json: { name: 'X' } }],
+    ['emails.edit', `${path}/${id}/publish`, { json: { revision } }],
+    ['emails.delete', `${path}/${id}`, remove],
+  ]
+  const before = [await count('emails'), await count('emailVersions'), await read(id)]
+  for (const permission of [undefined, 'emails.view', 'emails.edit', 'emails.delete']) {
+    const someone = await vocator.logInWithRole({
+      'users.view': 'all',
+      ...(permission && { [permission]: 'all' }),
+    })
+    for (const [needed, address, init] of routes) {
+      if (needed !== permission) await expectRefused(someone(address, init), 403, 'not-allowed')
+      else if (needed === 'emails.view') expect((await someone(address, init)).status).toBe(200)
+    }
+  }
+  for (const [, address, init] of routes) {
+    expect((await vocator.browser()(address, init)).status).toBe(401)
+  }
+  expect([await count('emails'), await count('emailVersions'), await read(id)]).toEqual(before)
+})
+
+test('make, write, copy and delete an email, with entries in the activity log', async () => {
+  await db.deleteFrom('activity').execute()
+  const id = await make('Spring')
+  await save(id, content('Hello'), 'Spring 2027')
+  const { revision } = await read(id)
+  await publish(id, revision, ' First try ')
+  const copy = (await (await send(`${path}/${id}/copy`, { json: { name: 'Summer' } })).json()).id
+  expect(await read(copy)).toMatchObject({ name: 'Summer', draft: content('Hello'), versions: [] })
+  const list = await (await send(path)).json()
+  expect(list.slice(0, 2)).toMatchObject([
+    { id: copy, version: null, changed: true, changedBy: 'Someone' },
+    { id, name: 'Spring 2027', version: 1, changed: false },
+  ])
+
+  expect((await send(`${path}/${id}`, remove)).status).toBe(200)
+  await expectRefused(send(`${path}/${id}`), 404, 'no-email')
+  expect((await read(copy)).name).toBe('Summer')
+  const entries = await db
+    .selectFrom('activity')
+    .select(['kind', 'userName', 'subjectName', 'details'])
+    .orderBy('at')
+    .orderBy('id')
+    .execute()
+  expect(entries.map((entry) => Object.values(entry))).toEqual([
+    ['email.made', 'Someone', 'Spring', {}],
+    ['email.published', 'Someone', 'Spring 2027', { version: 1, note: 'First try' }],
+    ['email.copied', 'Someone', 'Summer', { copyOf: 'Spring 2027' }],
+    ['email.deleted', 'Someone', 'Spring 2027', {}],
+  ])
+})
+
+test('of two people who save at once only one succeeds, and the other hears it', async () => {
+  const id = await make()
+  const other = await vocator.logInWithRole(rights)
+  const { revision } = await read(id)
+  const answers = await Promise.all(
+    Array.from({ length: 8 }, (_, index) => {
+      const json = {
+        name: `${index}`,
+        content: content(`${index}`),
+        from: [revision],
+        to: newRevision(),
+      }
+      return (index % 2 ? send : other)(`${path}/${id}`, put(json))
+    }),
+  )
+  const winners = answers.flatMap(({ status }, index) => (status === 200 ? [`${index}`] : []))
+  expect(winners).toHaveLength(1)
+  expect((await read(id)).name).toBe(winners[0])
+  const loser = answers.find(({ status }) => status !== 200)!
+  await expectRefused(Promise.resolve(loser), 409, 'draft-changed')
+})
+
+test('a save of which the answer got lost does not get in the way of the next one', async () => {
+  const id = await make()
+  const { revision } = await read(id)
+  const [lost, next] = [newRevision(), newRevision()]
+  const draft = (words: string, from: string[], to: string) =>
+    send(`${path}/${id}`, put({ name: 'A', content: content(words), from, to }))
+  expect((await draft('one', [revision], lost)).status).toBe(200)
+  // The browser does not know whether `lost` arrived, so it names both.
+  expect((await draft('two', [revision, lost], next)).status).toBe(200)
+  // The first one arrives again, much too late.
+  await expectRefused(draft('one', [revision], lost), 409, 'draft-changed')
+  expect((await read(id)).draft).toEqual(content('two'))
+})
+
+test('publishing takes exactly the draft that someone saw, once', async () => {
+  const id = await make()
+  const { revision } = await read(id)
+  await expectRefused(publish(id, revision), 400, 'not-finished')
+  const next = await save(id, content('One'))
+  await expectRefused(publish(id, revision), 409, 'draft-changed')
+
+  const answers = await Promise.all(Array.from({ length: 6 }, () => publish(id, next)))
+  expect(answers.map(({ status }) => status).sort()).toEqual([201, 409, 409, 409, 409, 409])
+  await expectRefused(publish(id, next), 409, 'nothing-new')
+  expect((await read(id)).versions).toMatchObject([{ number: 1, note: '', maker: 'Someone' }])
+
+  // An address that is not safe can be in a draft, but never in a version.
+  const bad = await save(id, content('Two', 'javascript:alert(1)'))
+  expect((await read(id)).problems).toEqual([{ at: 'button-link', problem: 'link' }])
+  await expectRefused(publish(id, bad), 400, 'not-finished')
+})
+
+test('versions count on without a gap or a double, also when many people publish', async () => {
+  const id = await make()
+  let done = 0
+  const work = async () => {
+    while (done < 12) {
+      const { revision } = await read(id)
+      const to = newRevision()
+      const json = { name: 'A', content: content(to), from: [revision], to }
+      if ((await send(`${path}/${id}`, put(json))).ok && (await publish(id, to)).ok) done++
+    }
+  }
+  await Promise.all([work(), work(), work(), work()])
+  const { versions } = await read(id)
+  const numbers = versions.map(({ number }: { number: number }) => number)
+  expect(numbers).toEqual(Array.from({ length: done }, (_, index) => done - index))
+})
+
+test('a version never changes, also not in the database', async () => {
+  const { id, versions } = await published('One')
+  const version = versions[0]!.id
+  const row = () =>
+    db.selectFrom('emailVersions').selectAll().where('id', '=', version).executeTakeFirst()
+  const before = await row()
+  await save(id, content('Two'))
+
+  for (const statement of [
+    sql`update email_versions set note = 'x' where id = ${version}`,
+    sql`update email_versions set html = '[]'`,
+    sql`delete from email_versions where id = ${version}`,
+  ]) {
+    await expect(statement.execute(db)).rejects.toThrow('never changes')
+  }
+  expect(await row()).toEqual(before)
+
+  // Not when its maker is deleted either.
+  const maker = await vocator.logInWithRole(rights)
+  const { user } = await (await maker('/auth/api/session')).json()
+  const { revision } = await read(id)
+  await maker(`${path}/${id}/publish`, { json: { revision } })
+  await db.deleteFrom('users').where('id', '=', user.id).execute()
+  expect((await read(id)).versions[0]).toMatchObject({ number: 2, maker: 'Someone' })
+
+  // The whole email can go, with its versions.
+  expect((await send(`${path}/${id}`, remove)).status).toBe(200)
+  expect(await row()).toBeUndefined()
+})
+
+test('too much text is refused', async () => {
+  const id = await make()
+  const { revision } = await read(id)
+  const json = {
+    name: 'A',
+    content: { ...content('A'), more: 'x'.repeat(2_100_000) } as Content,
+    from: [revision],
+    to: newRevision(),
+  }
+  await expectRefused(send(`${path}/${id}`, put(json)), 413, 'too-large')
+})
+
+test('the tables come to a database that is in use', async () => {
+  const name = `${new URL(url).pathname.slice(1)}_old`
+  await sql`create database ${sql.id(name)}`.execute(db)
+  const address = new URL(url)
+  address.pathname = name
+  const old = connect(address.href)
+  try {
+    const { '0008-emails': _, ...before } = migrations
+    await migrate(old, 'migrations', before)
+    const role = await old
+      .insertInto('roles')
+      .values({ name: 'Writer', permissions: { 'users.view': 'all' } })
+      .returning('id')
+      .executeTakeFirstOrThrow()
+    const user = await old
+      .insertInto('users')
+      .values({ name: 'Ada', email: 'ada@example.com', roleId: role.id })
+      .returning('id')
+      .executeTakeFirstOrThrow()
+    await sql`insert into email_limits (user_id, kind) values (${user.id}, 'code')`.execute(old)
+
+    await migrate(old, 'migrations', migrations)
+    expect(await old.selectFrom('users').select('name').execute()).toEqual([{ name: 'Ada' }])
+    const email = {
+      name: 'First',
+      draft: newContent(),
+      revision: newRevision(),
+      createdBy: user.id,
+    }
+    await old.insertInto('emails').values(email).execute()
+    // Someone can still be deleted, and their work stays.
+    await old.deleteFrom('users').execute()
+    expect(await old.selectFrom('emails').select(['name', 'createdBy']).execute()).toEqual([
+      { name: 'First', createdBy: null },
+    ])
+  } finally {
+    await old.destroy()
+    await sql`drop database ${sql.id(name)}`.execute(db)
+  }
+})

@@ -42,6 +42,26 @@ export const usualTitles: Record<string, Titled> = {
 /** The permissions of Vocator itself. Each feature adds its category here. */
 export const corePermissions: PermissionGroup[] = [
   {
+    ...{ id: 'emails', title: 'Emails', titles: { nl: 'E-mails' }, plugin: false },
+    permissions: [
+      {
+        ...{ key: 'emails.view', ...usualTitles.view!, owned: false },
+        description: 'See every email and its versions.',
+        descriptions: { nl: 'Alle e-mails en hun versies zien.' },
+      },
+      {
+        ...{ key: 'emails.edit', ...usualTitles.edit!, owned: false, needs: 'emails.view' },
+        description: 'Make, change, copy and publish emails.',
+        descriptions: { nl: 'E-mails maken, wijzigen, kopiëren en publiceren.' },
+      },
+      {
+        ...{ key: 'emails.delete', ...usualTitles.delete!, owned: false, needs: 'emails.view' },
+        description: 'Delete an email with all its versions for good.',
+        descriptions: { nl: 'Een e-mail met alle versies definitief verwijderen.' },
+      },
+    ],
+  },
+  {
     ...{ id: 'users', title: 'Users', titles: { nl: 'Gebruikers' }, plugin: false },
     permissions: [
       {

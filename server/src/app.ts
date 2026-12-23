@@ -7,6 +7,7 @@ import { record, recordPlugins } from './activity.ts'
 import { activityRouter } from './activity-routes.ts'
 import { addressesRouter, createAddresses } from './addresses.ts'
 import { createAuth } from './auth.ts'
+import { emailsRouter } from './emails.ts'
 import { createRedirects, isPage } from './redirects.ts'
 import { migrate } from './database.ts'
 import { fail } from './errors.ts'
@@ -161,6 +162,7 @@ export async function createApp({
   api.put('/account', allow('signed-in'), auth.changeAccount)
   api.put('/account/mode', allow('signed-in'), auth.changeMode)
   api.use('/users', usersRouter({ db, auth, allow, mail }))
+  api.use('/emails', emailsRouter({ db, allow }))
   api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups))
   api.use('/addresses', adminOnly, auth.confirmChanges, addressesRouter(db, addresses))
   api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings }))
@@ -267,6 +269,9 @@ export async function createApp({
   return app
 }
 
+/** Express refuses a request of more than 100 kB itself, without a code for the screens. */
+const tooLarge = ({ status }: { status: number }) => (status === 413 ? 'too-large' : undefined)
+
 const handleError: ErrorRequestHandler = (error, _request, response, next) => {
   if (response.headersSent) return next(error)
   response.locals.problem = error.message
@@ -279,7 +284,7 @@ const handleError: ErrorRequestHandler = (error, _request, response, next) => {
   if (error.status >= 400 && error.status < 500) {
     return response
       .status(error.status)
-      .json({ message: error.message, code: error.code, wait: error.wait })
+      .json({ message: error.message, code: error.code ?? tooLarge(error), wait: error.wait })
   }
   console.error(error)
   response
