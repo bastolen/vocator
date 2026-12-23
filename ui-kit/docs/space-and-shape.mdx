@@ -1,0 +1,15 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+import { Corners } from './tokens.tsx'
+
+<Meta title="Guide/Space and shape" />
+
+# Space and shape
+
+- Use these steps: 8px for things that belong together, 16px in a group, 24px in a card, 32px between sections.
+- Corners grow with the size of the thing: `radius-tag`, `radius-control`, `radius-card`, `radius-float`.
+- Only what floats above the page casts a shadow, with `shadow-float`. No gradients.
+- Give the most important thing the most room. Equal columns are for equal things.
+
+## Corners
+
+<Corners />

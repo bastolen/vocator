@@ -1,0 +1,91 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+
+<Meta title="Guide/Making a new component" />
+
+# Making a new component
+
+This guide covers what Vocator needs today. Sooner or later you need something that is not in it. Go through these steps in order, and stop at the first one that works.
+
+## 1. Can you use what is there?
+
+| You want to                    | Use                                                                                                                |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| Start something                | `Button`, or `IconButton` when everyone knows the picture                                                          |
+| Offer more actions             | `Menu`, or `SplitButton` for variants of one action                                                                |
+| Let someone choose             | 2 to 4: `Segmented` or `Radios`. 5 or more: `ChoiceField`. When each needs a picture and a sentence: `ChoiceCards` |
+| Let someone choose several     | Up to 5: `Checkbox`. More: `ChoicesField`. Words of their own: `TagField`                                          |
+| Ask for a rough amount         | `SliderField`. For an exact number: `NumberField`                                                                  |
+| Ask for a day or a time        | `DateField`, `TimeField`                                                                                           |
+| Ask for a lot                  | `FieldGroup`, `FormErrors` and `SaveBar`, as in `FormScreen`                                                       |
+| Let someone build a filter     | `Rule`, `RuleGroup` and `RuleJoin`                                                                                 |
+| Turn something on              | At once: `Switch`. With a save button: `Checkbox`                                                                  |
+| Say how something is doing     | `Status`                                                                                                           |
+| Say that something happened    | `toast`                                                                                                            |
+| Say that something stays wrong | `Notice`                                                                                                           |
+| Stop someone for a decision    | `Dialog`, or `DeleteDialog` when it cannot be undone                                                               |
+| Explain a word                 | `Explain`                                                                                                          |
+| Load a list or a form          | `Content`                                                                                                          |
+| Show things to compare         | `Table`                                                                                                            |
+| Show things to read or open    | `List`                                                                                                             |
+| Show what happened             | `Timeline`                                                                                                         |
+| Show a number                  | `Figure`                                                                                                           |
+| Show a number over time        | `Bars`                                                                                                             |
+| Show a share of people         | `PeopleDots`                                                                                                       |
+| Show a campaign                | `Flow`                                                                                                             |
+
+## 2. Can you put it together?
+
+Most new things are existing parts in a new order. A card for a payment plan is a `Card` with a `Figure`, a `Details` and a `Button`. Put them together with `Stack`, `Row` and `Columns`, and you need no CSS at all.
+
+## 3. Then make it
+
+Start from the job, not from the look. Write down in one sentence what someone does with it. That sentence becomes the first line of its page here.
+
+**Choose its place**
+
+- It lies on the page: no shadow. Use space, then `color-surface-tint`, then `color-line`.
+- It floats above the page: `color-float`, `radius-float` and `shadow-float`.
+- It shows something live: put it on wine with `data-surface="wine"`.
+
+**Choose its size**
+
+- Small, inside a line of text: 22px high, `radius-tag`.
+- Something you press or fill in: 38px or 40px high, 44px on a phone, `radius-control`.
+- Something that holds other things: 24px of space inside, `radius-card`.
+
+**Choose its colours by their job**
+
+- Use only values from this guide, by name. When you need a colour that is not there, you probably need an existing one.
+- Use names that change with the surface, such as `color-text`. Then it works on white, in the dark and on wine without extra work.
+
+**Draw every state**
+
+| State               | How it looks                                                                 |
+| ------------------- | ---------------------------------------------------------------------------- |
+| At rest             | Quiet. Only the main button is filled                                        |
+| Pointed at          | `color-surface-strong`, or `color-quiet-hover` on something quiet            |
+| Pressed             | One step darker, `color-quiet-pressed`                                       |
+| Reached by keyboard | A 2px ring in `color-action`, 2px away. You get this by itself               |
+| Chosen              | `color-selected`, with a tick or a filled mark                               |
+| Off                 | `color-surface-strong` with `color-disabled-text`, and a `Tip` that says why |
+| Busy                | A turning icon in the place of its own icon. The size stays the same         |
+| Wrong               | `color-danger`, an icon and a sentence that says how to fix it               |
+| Empty               | One sentence on what will be here, and a button that starts it               |
+
+**Build it on what the browser has**
+
+Use a real `button`, `dialog`, `details` or `input`. The keyboard, the screen reader and the phone then already know what it is.
+
+## 4. Check it
+
+- It works on white, in the dark, on wine and at 320px wide.
+- It meets [the accessibility rules](?path=/docs/guide-accessibility--docs), with the keyboard and with a screen reader. Its page says how.
+- It has no fixed words, and works [from right to left](?path=/docs/guide-languages--docs).
+- It still makes sense in black and white.
+- The longest name you can think of does not break it. Neither does nothing at all.
+- There is still one filled button and at most one coral dot on the screen.
+- Someone who sees it for the first time can say what it does.
+
+## 5. Share it
+
+When two screens need it, it belongs in the UI kit. Add it to `ui-kit/src/components`, and add a story with its rules and an example to `ui-kit/stories`. `pnpm storybook` then shows its page. From that moment every plugin can use it.

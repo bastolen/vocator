@@ -1,0 +1,32 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+
+<Meta title="Guide/Accessibility" />
+
+# Accessibility
+
+Everyone can use all of Vocator with only a keyboard, with a screen reader, enlarged, or without telling colours apart. Vocator follows [WCAG 2.2](https://www.w3.org/TR/WCAG22/), level AA. That goes for every screen, every component and every plugin.
+
+The components do most of the work. Their pages say what each one does with the keyboard and a screen reader, under its rules.
+
+## What a screen has to do
+
+- **Keyboard.** Everything that can be clicked can be reached with Tab and used with Enter or Space, in the order you read it. Escape closes what opened, and the keyboard goes back to where it was.
+- **Focus.** The ring around where you are is always visible, and nothing lies on top of it. When you remove something, move the keyboard to what comes in its place.
+- **Names.** Every field, button and picture that says something has a name in words. "Remove winter" is a name, "Remove" five times is not.
+- **Headings.** `Page` makes the one `h1`, and `Section` the headings under it. A screen reader uses them to jump.
+- **News.** What changes without moving the keyboard is read aloud. `toast`, `Notice`, `Content` and the fields do this. For something of your own, use `role="status"`.
+- **Contrast.** Text is at least 4.5 to 1 with what is behind it. Large text, icons and the edges of fields are at least 3 to 1. The colours in this guide are, as long as you use them for their own job.
+- **Never colour alone.** Add a word, an icon or a line.
+- **Size.** What you press is at least 24 by 24px, and 44px high on a phone.
+- **Enlarged.** At 400%, or 320px wide, nothing falls off the screen and nobody has to scroll sideways. Only a table may.
+- **Time.** Nothing important disappears by itself. Nothing moves for someone who asked their device for less movement.
+
+## How to check it
+
+1. Open your story. The Accessibility panel under it lists what is wrong and how to fix it.
+2. Run `pnpm test`. Every story is checked in light, in dark, on wine and from right to left. One mistake makes it fail.
+3. Put the mouse away and do the whole task with the keyboard.
+4. Do it once more with a screen reader: VoiceOver on a Mac with ⌘F5, or NVDA on Windows.
+5. Make the window 320px wide, and set the text to 200%.
+
+The first two steps find only a part of the mistakes. A machine can see that a button has a name, not that the name makes sense.

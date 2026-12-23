@@ -1,0 +1,274 @@
+import { ArrowLeftIcon, CaretRightIcon, XIcon } from '@phosphor-icons/react'
+import { useEffect, type ComponentProps, type ReactNode } from 'react'
+import { Link } from 'react-router'
+import { IconButton } from './actions.tsx'
+import { cx, Glyph, IconTile, type Icon } from './base.tsx'
+import { useText } from './language.tsx'
+
+export interface PageProps {
+  title: string
+  /** One sentence under the title. */
+  intro?: ReactNode
+  /** Buttons on the right, with the main one last. */
+  actions?: ReactNode
+  /** The screen that the arrow before the title goes to. */
+  back?: string
+  /** Use wine only when people are moving on this screen right now. */
+  surface?: 'white' | 'wine'
+  children?: ReactNode
+}
+
+/** Every screen starts with this. */
+export function Page({ title, intro, actions, back, surface = 'white', children }: PageProps) {
+  const text = useText()
+  useEffect(() => {
+    document.title = `${title} | Vocator`
+  }, [title])
+  return (
+    <div
+      data-surface={surface}
+      data-page={surface}
+      className="flex min-h-full flex-col gap-6 px-14 py-7 max-lg:px-8 max-sm:px-4 max-sm:py-5"
+    >
+      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-3">
+            {back && (
+              <Link
+                to={back}
+                aria-label={text.back}
+                className="-ms-2 grid size-9 place-items-center rounded-control text-text hover:bg-surface-strong"
+              >
+                <Glyph mirror icon={ArrowLeftIcon} size={22} />
+              </Link>
+            )}
+            <h1 className="font-display text-title font-bold tracking-[-0.012em] rtl:tracking-normal text-balance">
+              {title}
+            </h1>
+          </div>
+          {intro && <p className="mt-0.5 text-lead text-text-muted">{intro}</p>}
+        </div>
+        {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}
+      </header>
+      {children}
+    </div>
+  )
+}
+
+/** A part of a screen on its own colour. */
+export function Surface({
+  on = 'white',
+  className,
+  ...props
+}: { on?: 'white' | 'wine' } & ComponentProps<'section'>) {
+  return <section {...props} data-surface={on} className={cx('p-6', className)} />
+}
+
+export function Section({
+  title,
+  intro,
+  actions,
+  children,
+}: {
+  title: string
+  intro?: ReactNode
+  actions?: ReactNode
+  children?: ReactNode
+}) {
+  return (
+    <section className="flex min-w-0 flex-col gap-4">
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-subheading font-semibold tracking-[-0.005em] rtl:tracking-normal">
+            {title}
+          </h2>
+          {intro && <p className="text-[15px] leading-[22px] text-text-muted">{intro}</p>}
+        </div>
+        {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
+      </header>
+      {children}
+    </section>
+  )
+}
+
+/** For something you can open or move. Not for every group on a screen. */
+export function Card({
+  to,
+  quiet,
+  className,
+  children,
+  ...props
+}: {
+  /** Makes the whole card a link. */ to?: string
+  /** Mist instead of a line. */ quiet?: boolean
+} & ComponentProps<'div'>) {
+  const look = cx(
+    'block min-w-0 rounded-card p-6 text-text max-sm:p-4',
+    quiet ? 'bg-surface-tint' : 'bg-surface shadow-[0_0_0_1px_var(--color-line)]',
+    className,
+  )
+  if (!to)
+    return (
+      <div {...props} className={look}>
+        {children}
+      </div>
+    )
+  return (
+    <Link
+      to={to}
+      className={cx(look, 'no-underline hover:shadow-[0_0_0_1px_var(--color-control-border)]')}
+    >
+      {children}
+    </Link>
+  )
+}
+
+const gaps = { small: 'gap-2', normal: 'gap-4', large: 'gap-8' }
+
+/** Things under each other. */
+export function Stack({
+  gap = 'normal',
+  className,
+  ...props
+}: { gap?: keyof typeof gaps } & ComponentProps<'div'>) {
+  return <div {...props} className={cx('flex min-w-0 flex-col', gaps[gap], className)} />
+}
+
+/** Things next to each other. They wrap when there is no room. */
+export function Row({
+  gap = 'small',
+  spread,
+  className,
+  ...props
+}: {
+  gap?: keyof typeof gaps
+  /** Pushes the first and the last to the edges. */ spread?: boolean
+} & ComponentProps<'div'>) {
+  return (
+    <div
+      {...props}
+      className={cx(
+        'flex min-w-0 flex-wrap items-center',
+        gaps[gap],
+        spread && 'justify-between',
+        className,
+      )}
+    />
+  )
+}
+
+/** Equal columns, each at least `min` pixels wide. On a phone they go under each other. */
+export function Columns({
+  min = 260,
+  className,
+  style,
+  ...props
+}: { min?: number } & ComponentProps<'div'>) {
+  return (
+    <div
+      {...props}
+      className={cx('grid gap-6', className)}
+      style={{
+        gridTemplateColumns: `repeat(auto-fit, minmax(min(${min}px, 100%), 1fr))`,
+        ...style,
+      }}
+    />
+  )
+}
+
+export function Divider() {
+  return <hr className="border-0 border-t border-line" />
+}
+
+/** Fields under each other, at a width that reads well. */
+export function Form(props: ComponentProps<'form'>) {
+  return (
+    <form
+      {...props}
+      className={cx('flex w-full max-w-lg flex-col items-start gap-5', props.className)}
+    />
+  )
+}
+
+export interface SidePanelProps {
+  title: string
+  icon?: Icon
+  onClose?: () => void
+  /** Buttons at the bottom. */
+  footer?: ReactNode
+  children: ReactNode
+}
+
+/** Shows what you selected, next to the list or canvas you selected it in. */
+export function SidePanel({ title, icon, onClose, footer, children }: SidePanelProps) {
+  const text = useText()
+  return (
+    <aside
+      data-surface="white"
+      aria-label={title}
+      className="flex w-[340px] max-w-full flex-col gap-5 rounded-float bg-float p-5 shadow-float max-sm:w-full"
+    >
+      <header className="flex items-center gap-3">
+        {icon && <IconTile icon={icon} size={34} />}
+        <h2 className="grow text-base font-semibold">{title}</h2>
+        {onClose && <IconButton icon={XIcon} label={text.close} onClick={onClose} />}
+      </header>
+      {children}
+      {footer && (
+        <footer className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-4">
+          {footer}
+        </footer>
+      )}
+    </aside>
+  )
+}
+
+/** Lines in a list, each with an icon or a person, a title and something on the right. */
+export function List({ children }: { children: ReactNode }) {
+  return <ul className="flex flex-col divide-y divide-line">{children}</ul>
+}
+
+export interface ListItemProps {
+  title: ReactNode
+  detail?: ReactNode
+  /** An `IconTile` or an `Avatar`. */
+  before?: ReactNode
+  /** A status, a time or a button. */
+  after?: ReactNode
+  to?: string
+}
+
+export function ListItem({ title, detail, before, after, to }: ListItemProps) {
+  const inside = (
+    <>
+      {before}
+      <span className="min-w-0 grow">
+        <span className="block font-semibold">
+          <bdi>{title}</bdi>
+        </span>
+        {detail && (
+          <span className="block text-small text-text-muted">
+            <bdi>{detail}</bdi>
+          </span>
+        )}
+      </span>
+      {after && <span className="shrink-0 text-small text-text-muted">{after}</span>}
+      {to && <Glyph mirror icon={CaretRightIcon} size={16} className="text-text-muted" />}
+    </>
+  )
+  const look = 'flex min-h-[62px] items-center gap-3.5 py-2'
+  return (
+    <li>
+      {to ? (
+        <Link
+          to={to}
+          className={cx(look, '-mx-3 rounded-lg px-3 text-text no-underline hover:bg-surface-tint')}
+        >
+          {inside}
+        </Link>
+      ) : (
+        <div className={look}>{inside}</div>
+      )}
+    </li>
+  )
+}

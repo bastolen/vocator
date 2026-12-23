@@ -1,0 +1,27 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+import { Colours } from './tokens.tsx'
+
+<Meta title="Guide/Colour" />
+
+# Colour
+
+- Take colours by their job, not by their name: `color-action` for a main button, `color-text-muted` for a detail. They change by themselves between white, dark and wine.
+- Brand colours such as `color-wine` and `color-petal` never change. Use them for brand surfaces and illustrations.
+- `color-call` is a fill. It fails as text on white, so set text on it in `color-ink`.
+- Group with space first, then with `color-surface-tint`, and only then with a `color-line`.
+- Text needs a contrast of 4.5 to 1, and the border of a field 3 to 1. Every pair in this guide meets that.
+
+## Dark mode
+
+- Vocator follows the device. With `ModeChoice` someone can pick light or dark for themselves.
+- Dark is nearly black with a trace of wine. Wine itself stays the same by day and by night, so a live campaign still stands out.
+- What lies higher is lighter: the page, then `color-surface-tint`, then `color-float`. A shadow is hard to see in the dark.
+- The main button turns light, with dark text. `color-call` stays coral.
+- You draw nothing twice. Use colours by their job, and a new component works in the dark by itself.
+- Emails stay as you made them. Readers choose their own dark mode.
+
+## Every colour
+
+Each colour is shown on white, in the dark and on wine.
+
+<Colours />

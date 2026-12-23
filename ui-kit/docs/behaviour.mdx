@@ -1,0 +1,42 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+
+<Meta title="Guide/Behaviour" />
+
+# Behaviour
+
+## Forms
+
+- One column. Put two fields next to each other only when they are one answer, such as a day and a time.
+- Put the label above the field and the help under it. A placeholder is an example, never the label.
+- Make a field as wide as its answer. A number of days needs four characters, not the whole page.
+- Mark what people may skip with "if you have one", not what they must fill in.
+- Check a field when someone leaves it, not while they type. After saving, `FormErrors` lists everything that needs a change.
+- Group long forms with `FieldGroup`, and keep the save button in view with `SaveBar`.
+
+## Icons
+
+- Use Phosphor Icons in Bold, at 18px next to text and 20px alone.
+- Give every icon a word, or a label that is read aloud.
+- Use the same icon for the same thing everywhere. No emoji.
+
+## Movement
+
+- Things move only to show what a click changed, in 160ms or less.
+- The dot is the one exception. It may drop into place once, when a page opens, in 320ms.
+- With reduced motion switched on, show the end state at once.
+
+## On a phone
+
+- Everything works from 360px wide. Columns fold under each other, and less important table columns go away.
+- Buttons, fields and menu items are at least 44px high. Text in fields is 16px, so the phone does not zoom in.
+- Dialogs come up from the bottom, with their buttons under each other and the main one on top.
+
+## While something loads
+
+- Put `Content` around every list and form that has to be loaded. It shows loading, empty, failed and no access the same way everywhere.
+- The title and the buttons of the screen are there from the start.
+- Say what went wrong, what still works and what to do now.
+
+## For everyone
+
+Everything works with the keyboard and a screen reader. See [Accessibility](?path=/docs/guide-accessibility--docs).

@@ -1,0 +1,65 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+
+<Meta title="Guide/Using it in a plugin" />
+
+# Using it in a plugin
+
+A plugin gets all of this without doing anything. Vocator hands its own components to every plugin, so a button in a plugin is the same button as in Vocator. When the design changes, plugins change along without a new version.
+
+## Start
+
+```tsx
+import { PlusIcon } from '@phosphor-icons/react'
+import { Button, Page, toast } from '@vocator/ui-kit'
+
+export default function CoursesScreen() {
+  return (
+    <Page title="Courses" actions={<Button icon={PlusIcon}>New course</Button>}>
+      <Button kind="second" onClick={() => toast({ title: 'Calendar checked' })}>
+        Check the calendar
+      </Button>
+    </Page>
+  )
+}
+```
+
+For a whole screen to copy, see `PluginScreen` under In use.
+
+The components are in `@vocator/ui-kit`. What connects a plugin to Vocator, such as `api` and `useApi` to call the API, is in `@vocator/plugin-kit`. Put both in your `devDependencies`: Vocator brings its own copy.
+
+## What to use
+
+- `Page` around everything. Vocator puts the menu around it and sets the fonts and colours.
+- `Stack`, `Row`, `Columns` and `Section` to place things. They keep the right distances and fold on a phone.
+- `Content` around everything you load, together with `useApi`. It shows loading, empty, failed and no access.
+- `useWords` for your words and `useLanguage` for dates and numbers. See [Languages](?path=/docs/guide-languages--docs).
+- `toast()` for news. Vocator shows it in the right place.
+- Icons from `@phosphor-icons/react`, in your `devDependencies`. Pass the icon itself: `icon={PlusIcon}`. Only the icons you use are built in.
+
+## For everyone
+
+Vocator is for everyone, and so is every plugin. The components take care of most of [the accessibility rules](?path=/docs/guide-accessibility--docs). What you add yourself has to follow them too.
+
+## Something of your own
+
+When no component fits, follow [Making a new component](?path=/docs/guide-making-a-new-component--docs). Write a CSS file, import it in your screen and use Vocator's values:
+
+```css
+.course-seat {
+  border-radius: var(--radius-control);
+  background: var(--color-surface-tint);
+  color: var(--color-text);
+}
+```
+
+- Start your class names with the name of your plugin, so they never meet someone else's.
+- Never write a colour or a font yourself. Then your plugin also follows when the design changes, and works in the dark.
+- Tailwind classes do not work in plugins.
+- Put `data-surface="wine"` on an element to set everything in it on wine. Use it only for something live.
+
+## Please do not
+
+- Bring your own buttons, fields, dialogs or toasts, or another library of components.
+- Change how Vocator's own components look.
+- Use your own brand colours for controls. Your logo is welcome on your plugin's page in Settings.
+- Open a dialog, or show a toast, that nobody asked for.

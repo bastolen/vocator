@@ -1,0 +1,301 @@
+/*
+ * The Vocator style guide as code. Change a value here and every screen, every component and
+ * every plugin follows. In your own CSS, use the same names: `color: var(--color-action)`.
+ *
+ * light-dark(a, b): a is used on white, b in the dark. A part on wine, with `data-surface="wine"`,
+ * uses b too, except for the values it has of its own, further down. So a component never needs to
+ * know where it stands.
+ *
+ * Light or dark follows the device, unless `data-mode="light"` or `data-mode="dark"` is on <html>.
+ *
+ * The comment above a value says what it is for. The style guide is built from these.
+ */
+@theme static {
+  --font-display:
+    'Ysabeau Office Variable', 'Ysabeau Office', 'Gill Sans', 'Trebuchet MS',
+    'Noto Sans Arabic Variable', sans-serif;
+  --font-sans:
+    'Hanken Grotesk Variable', 'Hanken Grotesk', 'Noto Sans Arabic Variable', system-ui,
+    'Helvetica Neue', Arial, sans-serif;
+
+  /* Type. Display, title and heading are set in Ysabeau, the rest in Hanken Grotesk. */
+  /* Covers and website openings. In the app, only for one large number. */
+  --text-display: 50px;
+  --text-display--line-height: 54px;
+  /* The title of a screen. One per screen. */
+  --text-title: 38px;
+  --text-title--line-height: 42px;
+  /* The title of a dialog, or a large heading. */
+  --text-heading: 27px;
+  --text-heading--line-height: 32px;
+  /* The heading of a section. */
+  --text-subheading: 19px;
+  --text-subheading--line-height: 26px;
+  /* The sentence under a title. */
+  --text-lead: 16px;
+  --text-lead--line-height: 24px;
+  /* Everything in the app that has no reason to be something else. */
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  /* Details, times and help under a field. */
+  --text-small: 13px;
+  --text-small--line-height: 18px;
+
+  /* Brand colours. The same everywhere. */
+  /* Lead brand colour. The logo, the top bar and everything that is live. Carries plaster and petal text. */
+  --color-wine: #4a0d2b;
+  /* Darker wine, for depth behind a live campaign. */
+  --color-wine-deep: #390820;
+  /* Things that lie on wine, such as a waiting step. */
+  --color-wine-raised: #722048;
+  /* Wine at working brightness. Links and buttons on white. */
+  --color-mulberry: #8e1b4f;
+  /* Lines of people in a live campaign, and quiet bars on wine. Never for text. */
+  --color-rose: #a93a6c;
+  /* Second text colour on wine, and quiet dots. */
+  --color-petal: #f8cfc6;
+  /* Text and logo on wine. Also the main button there. */
+  --color-plaster: #fbefec;
+  /* The one thing to look at now, once per view. Fill only, never text on white. Text on it is color-ink. */
+  --color-call: #ff6f59;
+  /* Text on white. Also the background of a toast. */
+  --color-ink: #2a0718;
+
+  /* Surfaces */
+  /* The background of the page, a card or a menu. */
+  --color-surface: light-dark(#ffffff, #170a10);
+  /* Mist. Groups things without a line: table headings, side menus, quiet cards. */
+  --color-surface-tint: light-dark(#f8f4f6, #22121a);
+  /* Something you point at or that is switched off, and the empty part of a bar. */
+  --color-surface-strong: light-dark(#f1e9ed, #33202a);
+  /* Inside a field. */
+  --color-field: light-dark(#ffffff, #0f060a);
+  /* Behind a menu, a dialog or a side panel. In the dark, it is lighter than the page. */
+  --color-float: light-dark(#ffffff, #26141d);
+  /* A small thing that lies on the page, such as a waiting step. */
+  --color-raised: light-dark(#ffffff, #2c1a23);
+  /* Behind a toast and behind the small explanation at a button. */
+  --color-toast: light-dark(#2a0718, #45303b);
+  /* A selected row. */
+  --color-selected: light-dark(#fbf3f6, #3a1a2a);
+
+  /* Text and lines */
+  /* Text. */
+  --color-text: light-dark(#2a0718, #fbefec);
+  /* Details next to text. Never for something people must read to go on. */
+  --color-text-muted: light-dark(#6f4a5a, #ddb2b9);
+  /* Lines between rows and around cards. */
+  --color-line: light-dark(#ebe1e5, #3a2630);
+  /* The border of a second button, and lines in a draft. */
+  --color-edge: light-dark(#cdb9c2, #5c424f);
+  /* The border of a field. Dark enough to find. */
+  --color-control-border: light-dark(#9c7d8a, #8c6e7c);
+
+  /* Actions */
+  /* The main button, and what is switched on. */
+  --color-action: light-dark(#8e1b4f, #fbefec);
+  /* The main button under the pointer. */
+  --color-action-hover: light-dark(#741340, #ffffff);
+  /* The main button while you press it. */
+  --color-action-pressed: light-dark(#5a0e31, #f8cfc6);
+  /* Text on the main button. */
+  --color-on-action: light-dark(#ffffff, #2a0718);
+  /* Links, quiet buttons and icons that matter. */
+  --color-link: light-dark(#8e1b4f, #f8cfc6);
+  /* A quiet button under the pointer. */
+  --color-quiet-hover: light-dark(#f8ecf1, #2e1a24);
+  /* A quiet button while you press it. */
+  --color-quiet-pressed: light-dark(#f0dbe4, #43293a);
+  /* Text on something that is off. */
+  --color-disabled-text: light-dark(#75515f, #cfa3ae);
+
+  /* Status. Always together with an icon and a word. */
+  /* Done, delivered, connected. */
+  --color-success: light-dark(#1d6a5c, #9cdccb);
+  /* Behind a filled good status or notice. */
+  --color-success-tint: light-dark(#e2f1ed, #12312b);
+  /* Needs a look, or waits for something. */
+  --color-warning: light-dark(#7a4e07, #f3c878);
+  /* Behind a filled warning. */
+  --color-warning-tint: light-dark(#fbefd6, #3a2a0c);
+  /* Failed or bounced, and what is wrong with a field. */
+  --color-danger: light-dark(#b0360c, #ffb59c);
+  /* Behind a filled error. */
+  --color-danger-tint: light-dark(#fce9e1, #43190c);
+  /* The button that deletes. */
+  --color-danger-fill: #b0360c;
+  /* That button under the pointer. */
+  --color-danger-hover: #932b07;
+  /* That button while you press it. */
+  --color-danger-pressed: #762104;
+  /* Text on color-success-tint. */
+  --color-on-success-tint: light-dark(#155549, #9cdccb);
+  /* Text on color-warning-tint. */
+  --color-on-warning-tint: light-dark(#6b4405, #f3c878);
+  /* Text on color-danger-tint. */
+  --color-on-danger-tint: light-dark(#8f2b08, #ffb59c);
+
+  /* Charts */
+  /* Bars that are not the one to look at. */
+  --color-bar: light-dark(#c07898, #b8487b);
+
+  /* Corners. rounded-full is only for people. */
+  /* Tags, status labels and checkboxes. */
+  --radius-tag: 5px;
+  /* Buttons, fields and menu items. */
+  --radius-control: 7px;
+  /* Cards, tables and notices. */
+  --radius-card: 12px;
+  /* Menus, dialogs and side panels. */
+  --radius-float: 14px;
+  /* The old name for --radius-control, still used by the first screens. */
+  --radius-sharp: 7px;
+
+  /* Only for what floats above the page: menus, dialogs, toasts and side panels. */
+  --shadow-float: 0 1px 2px rgb(42 7 24 / 0.2), 0 18px 44px -10px rgb(25 0 12 / 0.45);
+}
+
+@layer base {
+  :root,
+  [data-surface='white'] {
+    color-scheme: light dark;
+  }
+  [data-mode='light'],
+  [data-mode='light'] [data-surface='white'] {
+    color-scheme: light;
+  }
+  [data-mode='dark'],
+  [data-mode='dark'] [data-surface='white'] {
+    color-scheme: dark;
+  }
+  /* Something live. The same by day and by night. */
+  [data-surface='wine'],
+  [data-mode] [data-surface='wine'] {
+    color-scheme: dark;
+    --color-surface: #4a0d2b;
+    --color-surface-tint: #571735;
+    --color-surface-strong: #67263f;
+    --color-selected: #63203f;
+    --color-field: #390820;
+    --color-float: #4a0d2b;
+    --color-raised: #722048;
+    --color-line: #6a2f4a;
+    --color-edge: #8d5a6f;
+    --color-control-border: #b98a9b;
+    --color-quiet-hover: #67263f;
+    --color-quiet-pressed: #7a3a54;
+    --color-success-tint: #e2f1ed;
+    --color-warning-tint: #fbefd6;
+    --color-danger-tint: #fce9e1;
+    --color-on-success-tint: #155549;
+    --color-on-warning-tint: #6b4405;
+    --color-on-danger-tint: #8f2b08;
+  }
+  /* A menu or a dialog that opens on wine goes back to the values from the top of this file. */
+  [data-surface='white'] {
+    --color-surface: light-dark(#ffffff, #170a10);
+    --color-surface-tint: light-dark(#f8f4f6, #22121a);
+    --color-surface-strong: light-dark(#f1e9ed, #33202a);
+    --color-selected: light-dark(#fbf3f6, #3a1a2a);
+    --color-field: light-dark(#ffffff, #0f060a);
+    --color-float: light-dark(#ffffff, #26141d);
+    --color-raised: light-dark(#ffffff, #2c1a23);
+    --color-line: light-dark(#ebe1e5, #3a2630);
+    --color-edge: light-dark(#cdb9c2, #5c424f);
+    --color-control-border: light-dark(#9c7d8a, #8c6e7c);
+    --color-quiet-hover: light-dark(#f8ecf1, #2e1a24);
+    --color-quiet-pressed: light-dark(#f0dbe4, #43293a);
+    --color-success-tint: light-dark(#e2f1ed, #12312b);
+    --color-warning-tint: light-dark(#fbefd6, #3a2a0c);
+    --color-danger-tint: light-dark(#fce9e1, #43190c);
+    --color-on-success-tint: light-dark(#155549, #9cdccb);
+    --color-on-warning-tint: light-dark(#6b4405, #f3c878);
+    --color-on-danger-tint: light-dark(#8f2b08, #ffb59c);
+  }
+  body,
+  [data-surface] {
+    background-color: var(--color-surface);
+    color: var(--color-text);
+  }
+  body {
+    font: 14px/20px var(--font-sans);
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-action);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  [role='button'],
+  summary {
+    cursor: pointer;
+  }
+  /* A heading is centred, unless the browser is told otherwise. */
+  th {
+    text-align: start;
+  }
+  /* Keeps what you reach with the keyboard above a bar at the bottom. */
+  :root:has([data-sticky]) {
+    scroll-padding-bottom: 120px;
+  }
+  dialog::backdrop {
+    background: light-dark(rgb(42 7 24 / 0.62), rgb(0 0 0 / 0.62));
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* The browser draws a slider in parts that only plain CSS can reach. */
+@layer components {
+  .slider {
+    height: 24px;
+    appearance: none;
+    background:
+      linear-gradient(var(--color-action), var(--color-action)) left / var(--part) 6px no-repeat,
+      linear-gradient(var(--color-surface-strong), var(--color-surface-strong)) center / 100% 6px
+        no-repeat;
+    cursor: pointer;
+  }
+  .slider:dir(rtl) {
+    background-position: right, center;
+  }
+  .slider::-webkit-slider-thumb {
+    width: 20px;
+    height: 20px;
+    appearance: none;
+    border: 2px solid var(--color-action);
+    border-radius: var(--radius-tag);
+    background: var(--color-surface);
+  }
+  .slider::-moz-range-thumb {
+    width: 16px;
+    height: 16px;
+    border: 2px solid var(--color-action);
+    border-radius: var(--radius-tag);
+    background: var(--color-surface);
+  }
+  .slider:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}

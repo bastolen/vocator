@@ -1,10 +1,9 @@
-# Runs the checks on pull requests and on pushes to main, and sums them up in one result,
+# Runs every check on pull requests and on pushes to main, and sums them up in one result,
 # "CI passed". The rules for main (.github/rulesets/main.json) only have to require that one, so
-# jobs can be added without touching them. Type-checking, building and testing join when there is
-# code to check.
+# jobs can be added without touching them.
 #
-# Actions are pinned to exact commits, with the version in a comment, so a moved tag can't change
-# what runs. Dependabot keeps them up to date.
+# Actions and images are pinned to exact commits and digests, with the version in a comment, so a
+# moved tag can't change what runs.
 name: CI
 
 on:
@@ -36,11 +35,53 @@ jobs:
       - name: Audit production dependencies
         run: pnpm audit --prod
 
+      - name: Type-check
+        run: pnpm typecheck
+
+      - name: Build
+        run: pnpm build
+
+      - name: Build Storybook
+        run: pnpm build:storybook
+
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # The same database, on the same port, as `docker compose up --detach db` gives you.
+    services:
+      db:
+        image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
+        env:
+          POSTGRES_USER: vocator
+          POSTGRES_PASSWORD: vocator
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U vocator"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Install the browser for the component tests
+        run: pnpm --filter @vocator/ui-kit exec playwright install --with-deps --only-shell chromium
+
+      - name: Tests
+        run: pnpm test
+
   # Runs whatever the other jobs did, because a required check that is skipped counts as passed.
   passed:
     name: CI passed
     if: ${{ always() }}
-    needs: [checks]
+    needs: [checks, tests]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
