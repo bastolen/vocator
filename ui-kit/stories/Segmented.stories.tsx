@@ -1,4 +1,10 @@
-import { ListIcon, SquaresFourIcon } from '@phosphor-icons/react'
+import {
+  ListIcon,
+  SquaresFourIcon,
+  TextAlignCenterIcon,
+  TextAlignLeftIcon,
+  TextAlignRightIcon,
+} from '@phosphor-icons/react'
 import { Row, Segmented } from '@vocator/ui-kit'
 import { useState } from 'react'
 import preview from '../.storybook/preview.tsx'
@@ -8,6 +14,7 @@ import preview from '../.storybook/preview.tsx'
  *
  * - The change shows at once, without a save button.
  * - For more than four choices, use a `ChoiceField`. For parts with their own content, use `Tabs`.
+ * - Use `iconsOnly` only for icons that everyone knows, such as those to align text.
  *
  * **With the keyboard and a screen reader**
  *
@@ -43,5 +50,22 @@ export const Examples = meta.story(function Example() {
         ]}
       />
     </Row>
+  )
+})
+
+export const IconsOnly = meta.story(function Example() {
+  const [align, setAlign] = useState('left')
+  return (
+    <Segmented
+      iconsOnly
+      label="Text align"
+      value={align}
+      onChange={setAlign}
+      options={[
+        { value: 'left', label: 'Align left', icon: TextAlignLeftIcon },
+        { value: 'center', label: 'Align center', icon: TextAlignCenterIcon },
+        { value: 'right', label: 'Align right', icon: TextAlignRightIcon },
+      ]}
+    />
   )
 })

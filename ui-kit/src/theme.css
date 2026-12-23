@@ -151,7 +151,9 @@
   /* The old name for --radius-control, still used by the first screens. */
   --radius-sharp: 7px;
 
-  /* Only for what floats above the page: menus, dialogs, toasts and side panels. */
+  /* Under a panel that lies on a canvas. */
+  --shadow-panel: 0 1px 2px rgb(42 7 24 / 0.1), 0 6px 20px -8px rgb(25 0 12 / 0.22);
+  /* Only for what floats above the page: menus, dialogs and toasts. */
   --shadow-float: 0 1px 2px rgb(42 7 24 / 0.2), 0 18px 44px -10px rgb(25 0 12 / 0.45);
 }
 

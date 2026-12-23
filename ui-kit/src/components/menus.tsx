@@ -147,8 +147,9 @@ export function Menu({ items, align, header, trigger }: MenuProps) {
         )}
         onOpen={(panel) =>
           (
-            panel.querySelector<HTMLElement>('[aria-checked=true]:not([role=group] *)') ??
-            stops(panel)[0]
+            panel.querySelector<HTMLElement>(
+              '[aria-checked=true]:not([role=menu] [role=group] *)',
+            ) ?? stops(panel)[0]
           )?.focus()
         }
         onKeyDown={moveWithArrows}
@@ -281,7 +282,8 @@ function menuItems(panel: Element) {
   return [...panel.querySelectorAll<HTMLElement>('[role^=menuitem]:not(:disabled)')]
 }
 
-const rowOf = (item: Element | null) => item?.closest('[role=group]')
+/** Only inside the menu, because the menu itself can be in a group too. */
+const rowOf = (item: Element | null) => item?.closest('[role=menu] [role=group]')
 
 /** Where up and down stop: every action, and in a row only the one you are on or that is chosen. */
 function stops(panel: HTMLElement) {

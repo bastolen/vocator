@@ -198,21 +198,47 @@ export function Form(props: ComponentProps<'form'>) {
 export interface SidePanelProps {
   title: string
   icon?: Icon
+  /** The name for screen readers, when the title changes with what is selected. */
+  label?: string
+  /** In pixels. */
+  width?: number
+  /** For its place on the screen. */
+  className?: string
+  /** Over the title, such as a switch between two panels. */
+  above?: ReactNode
   onClose?: () => void
   /** Buttons at the bottom. */
   footer?: ReactNode
   children: ReactNode
 }
 
-/** Shows what you selected, next to the list or canvas you selected it in. */
-export function SidePanel({ title, icon, onClose, footer, children }: SidePanelProps) {
+/**
+ * Lies next to a list or canvas, with what you can add to it or what you selected in it. Put the
+ * panels and the canvas on `bg-surface-strong`, so they stand out by day and by night.
+ */
+export function SidePanel({
+  title,
+  icon,
+  label = title,
+  width = 340,
+  className,
+  above,
+  onClose,
+  footer,
+  children,
+}: SidePanelProps) {
   const text = useText()
   return (
     <aside
       data-surface="white"
-      aria-label={title}
-      className="flex w-[340px] max-w-full flex-col gap-5 rounded-float bg-float p-5 shadow-float max-sm:w-full"
+      aria-label={label}
+      className={cx(
+        'flex max-w-full flex-col gap-5 rounded-float bg-float p-5 shadow-panel max-sm:w-full! forced-colors:border',
+        className,
+      )}
+      style={{ width }}
     >
+      {above}
       <header className="flex items-center gap-3">
         {icon && <IconTile icon={icon} size={34} />}
         <h2 className="grow text-base font-semibold">{title}</h2>

@@ -186,6 +186,8 @@ export interface SegmentedProps<T extends string> {
   options: { value: T; label: string; icon?: Icon }[]
   value: T
   onChange: (value: T) => void
+  /** Shows the label of an icon only when someone points at it. For icons that everyone knows. */
+  iconsOnly?: boolean
 }
 
 /** One of a few, to switch how you look at something. */
@@ -194,12 +196,16 @@ export function Segmented<T extends string>({
   options,
   value,
   onChange,
+  iconsOnly,
 }: SegmentedProps<T>) {
   return (
     <span
       role="group"
       aria-label={label}
-      className="inline-flex w-fit max-w-full flex-wrap rounded-[9px] bg-surface-strong p-[3px]"
+      className={cx(
+        'inline-flex max-w-full flex-wrap rounded-[9px] bg-surface-strong p-[3px]',
+        iconsOnly ? 'w-52' : 'w-fit',
+      )}
     >
       {options.map((option) => {
         const on = option.value === value
@@ -209,16 +215,18 @@ export function Segmented<T extends string>({
             key={option.value}
             type="button"
             aria-pressed={on}
+            aria-label={iconsOnly ? option.label : undefined}
             onClick={() => onChange(option.value)}
             className={cx(
-              'flex h-8 items-center gap-2 rounded-[7px] px-4 whitespace-nowrap max-sm:h-10',
+              'group/tip relative flex h-8 items-center gap-2 rounded-[7px] whitespace-nowrap max-sm:h-10',
+              iconsOnly ? 'min-w-8 grow justify-center' : 'px-4',
               on
                 ? 'bg-[light-dark(#fff,#fbefec)] font-semibold text-ink shadow-[0_0_0_1px_light-dark(var(--color-control-border),transparent),0_1px_3px_rgb(42_7_24/0.22)] forced-colors:border'
                 : 'font-medium',
             )}
           >
-            {option.icon && <Glyph icon={option.icon} size={16} />}
-            {option.label}
+            {option.icon && <Glyph icon={option.icon} size={iconsOnly ? 18 : 16} />}
+            {iconsOnly ? <TipText>{option.label}</TipText> : option.label}
           </button>
         )
       })}
