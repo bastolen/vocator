@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, beforeEach, expect, test } from 'vitest'
-import { createTestDatabase, password, startVocator } from './testing.ts'
+import { createTestDatabase, password, skipSecondStep, startVocator } from './testing.ts'
 
 const { db, url, drop } = await createTestDatabase()
 const webDir = mkdtempSync(join(tmpdir(), 'vocator-'))
@@ -41,8 +41,10 @@ test('the first visitor makes their own account, and logs in as an administrator
 
   const json = { email: 'ada@example.com', password }
   expect((await browser('/auth/api/auth/sign-in/email', { json })).status).toBe(200)
-  const { user } = await (await browser('/auth/api/session')).json()
-  expect(user).toMatchObject({ name: 'Ada Vos', admin: true })
+  const { user, settingUp } = await (await browser('/auth/api/session')).json()
+  // An administrator goes on with a second step.
+  expect(user).toBe(null)
+  expect(settingUp).toMatchObject({ name: 'Ada Vos', admin: true })
 })
 
 const page = async (path: string, send = vocator.browser()) => {
@@ -95,6 +97,8 @@ test('with users, a visitor goes to the login, which remembers the page', async 
 
   const browser = vocator.browser()
   await browser('/auth/api/auth/sign-in/email', { json: { email: 'ada@example.com', password } })
+  expect(await page('/auth/settings/users', browser)).toContain('302 /auth/login')
+  await skipSecondStep(db, 'ada@example.com')
   expect(await page('/auth/settings/users', browser)).toBe('200 the screens')
   expect(await page('/auth', browser)).toBe('200 the screens')
   // Free for something else later, also for someone who is logged in.

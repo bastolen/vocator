@@ -4,7 +4,7 @@ import { record } from './activity.ts'
 
 const period = 15 * 60 * 1000
 
-/** Three wrong passwords can be an attack. One or two are a typo, which is nobody's business. */
+/** Three wrong passwords or codes can be an attack. One or two are a typo, which is nobody's business. */
 const enough = 3
 
 interface Failures {
@@ -17,17 +17,19 @@ interface Failures {
 /**
  * Remembers a wrong password, next to the count that makes people wait. After the third within 15
  * minutes there is one entry in the activity log. More of them change its number, and after 15
- * minutes a new entry begins. The right password deletes the row, and so starts from zero.
+ * minutes a new entry begins. Signing in deletes the row, and so starts from zero. A wrong code for the
+ * second step counts as a wrong password. Says whether this one made a new entry.
  */
 export async function countFailure(
   db: Kysely<Database>,
   { email, signedIn, address }: { email: string; signedIn: boolean; address?: string },
 ) {
-  await db.transaction().execute(async (transaction) => {
+  return db.transaction().execute(async (transaction) => {
     const { rows } = await sql<{ failures: Failures }>`
       select failures from login_attempts where email = ${email} for update`.execute(transaction)
-    if (!rows[0]) return
+    if (!rows[0]) return false
     const now = Date.now()
+    let isNew = false
     let { tries = [], entryId } = rows[0].failures
     if (entryId && tries[0]!.at < now - period) {
       tries = []
@@ -50,6 +52,7 @@ export async function countFailure(
         .where('email', '=', email)
         .executeTakeFirst()
       if (subject) {
+        isNew = true
         entryId = await record(transaction, { kind: 'login.failed', subject, details, address })
       }
     }
@@ -57,5 +60,6 @@ export async function countFailure(
     await sql`
       update login_attempts set failures = ${JSON.stringify(failures)}::jsonb
       where email = ${email}`.execute(transaction)
+    return isNew
   })
 }

@@ -2,11 +2,18 @@ import {
   ClockCounterClockwiseIcon,
   KeyIcon,
   PuzzlePieceIcon,
+  ShieldCheckIcon,
   UsersIcon,
 } from '@phosphor-icons/react'
 import { useUser } from '@vocator/plugin-kit/screen'
 import { Avatar, SideMenu, useWords } from '@vocator/ui-kit'
 import { words } from '../words.ts'
+
+/** For everyone, next to their account. */
+export function useSecurityItem() {
+  const text = useWords(words)
+  return { to: '/settings/security', title: text.security, icon: ShieldCheckIcon }
+}
 
 /** The screens of the settings that this person may open. */
 export function useSettings() {
@@ -46,5 +53,10 @@ export function SettingsMenu() {
     title: text.yourAccount,
     before: <Avatar name={user.name} size={22} />,
   }
-  return <SideMenu label={text.settings} groups={[{ items: [account] }, ...useSettings()]} />
+  return (
+    <SideMenu
+      label={text.settings}
+      groups={[{ items: [account, useSecurityItem()] }, ...useSettings()]}
+    />
+  )
 }

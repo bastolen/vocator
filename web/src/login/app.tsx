@@ -1,8 +1,11 @@
+import { UserContext } from '@vocator/plugin-kit/screen'
 import { useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router'
+import { ConfirmPassword } from '../confirm-password.tsx'
 import { Leave, wantedPage, WithSession, type Session } from '../session.tsx'
 import { ChoosePassword } from './choose-password.tsx'
 import { ForgotPassword, Login } from './login.tsx'
+import { SetUpStep } from './set-up-step.tsx'
 import { Setup } from './setup.tsx'
 
 /** The screens for people who are not logged in yet. */
@@ -13,7 +16,7 @@ export function LoginApp() {
 }
 
 function Screens({ session, reload }: { session: Session; reload: () => void }) {
-  const { user, organisation, needsSetup, canEmail } = session
+  const { user, settingUp, organisation, needsSetup, canEmail } = session
   // Who has just made their account in the setup.
   const [newUser, setNewUser] = useState<string>()
 
@@ -30,6 +33,16 @@ function Screens({ session, reload }: { session: Session; reload: () => void }) 
       />
       {user ? (
         <Route path="*" element={<Leave to={wantedPage()} />} />
+      ) : settingUp ? (
+        <Route
+          path="*"
+          element={
+            <UserContext value={{ ...settingUp, may: () => false }}>
+              <SetUpStep onDone={reload} />
+              <ConfirmPassword />
+            </UserContext>
+          }
+        />
       ) : needsSetup ? (
         <>
           <Route path="/setup" element={<Setup onDone={finishSetup} />} />

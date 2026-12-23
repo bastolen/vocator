@@ -13,9 +13,9 @@ docker compose up --detach
 
 | Setting | What it is | Without it |
 | --- | --- | --- |
-| `SECRET` | Signs the login cookies. At least 32 random characters. With a new one, everyone signs in again | Vocator does not start |
+| `SECRET` | Signs the login cookies. At least 32 random characters. See [a new secret](#a-new-secret) before you change it | Vocator does not start |
 | `DATABASE_PASSWORD` | The password of the database. Only letters and digits | Vocator does not start |
-| `PUBLIC_URL` | The address people open Vocator at | `http://localhost` with the port |
+| `PUBLIC_URL` | The address people open Vocator at. Passkeys belong to its domain, so with another domain people add new ones | `http://localhost` with the port |
 | `ORGANISATION` | The name of your organisation, for the login screen and the emails | No name |
 | `PORT` | The port on the server | `4000` |
 | `SMTP_URL` | The mail server | No email |
@@ -28,6 +28,29 @@ Put single quotes around a value with a `$`, a `#` or a space in it.
 Keep `.env` to yourself, and apart from copies of the database. Someone who has both can sign in as
 anyone.
 :::
+
+## A new secret
+
+Use a new `SECRET` when someone may have seen the old one. Make one with `openssl rand -hex 32`, and
+keep the old one behind it. Each has a number in front, and the new one comes first:
+
+```bash
+SECRET=2:the-new-secret,1:the-old-secret
+```
+
+A secret that had no number yet is number 1. After `docker compose up --detach`, Vocator has encrypted
+everything with the new secret. You can then take the old one out, and leave `2:` in front of the new
+one.
+
+| | After a new secret |
+| --- | --- |
+| Passwords, passkeys and links in emails | Keep working |
+| Authenticator apps and backup codes | Keep working, if the old secret was still there at the first start |
+| Everyone who is signed in | Signs in again |
+
+Without the old secret, authenticator apps and backup codes stop working. An administrator can then
+reset the second step of others, and [a command on the server](commands.md#take-away-a-second-step)
+does it for an administrator.
 
 ## Email
 

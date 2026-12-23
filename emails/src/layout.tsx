@@ -24,8 +24,10 @@ export interface LayoutProps {
   /** What the inbox shows after the subject. */
   preview: string
   paragraphs: string[]
-  button: string
-  link: string
+  button?: string
+  link?: string
+  /** To type somewhere, in place of a button. */
+  code?: string
   /** What to do when this email is a surprise. */
   surprise: string
 }
@@ -39,6 +41,7 @@ export function Layout({
   paragraphs,
   button,
   link,
+  code,
   surprise,
 }: LayoutProps) {
   const { direction } = new Intl.Locale(language).getTextInfo()
@@ -98,35 +101,55 @@ export function Layout({
                   {text}
                 </Text>
               ))}
-              <Button
-                className="button"
-                href={link}
-                style={{
-                  margin: '10px 0 28px',
-                  padding: '14px 24px',
-                  borderRadius: 9,
-                  background: light.action,
-                  color: light.onAction,
-                  fontSize: 16,
-                  lineHeight: '22px',
-                  fontWeight: 600,
-                }}
-              >
-                {button}
-              </Button>
-              <div
-                className="line"
-                style={{ borderTop: `1px solid ${light.line}`, paddingTop: 20 }}
-              >
-                <Text className="muted" style={small}>
-                  {words.noButton}
+              {code && (
+                <Text
+                  className="text"
+                  dir="ltr"
+                  style={{
+                    margin: '10px 0 0',
+                    fontSize: 34,
+                    lineHeight: '42px',
+                    fontWeight: 700,
+                    letterSpacing: 6,
+                    color: light.text,
+                  }}
+                >
+                  {code}
                 </Text>
-                <Text style={{ ...small, wordBreak: 'break-all' }}>
-                  <Link className="link" dir="ltr" href={link} style={{ color: light.action }}>
-                    {link}
-                  </Link>
-                </Text>
-              </div>
+              )}
+              {link && (
+                <>
+                  <Button
+                    className="button"
+                    href={link}
+                    style={{
+                      margin: '10px 0 28px',
+                      padding: '14px 24px',
+                      borderRadius: 9,
+                      background: light.action,
+                      color: light.onAction,
+                      fontSize: 16,
+                      lineHeight: '22px',
+                      fontWeight: 600,
+                    }}
+                  >
+                    {button}
+                  </Button>
+                  <div
+                    className="line"
+                    style={{ borderTop: `1px solid ${light.line}`, paddingTop: 20 }}
+                  >
+                    <Text className="muted" style={small}>
+                      {words.noButton}
+                    </Text>
+                    <Text style={{ ...small, wordBreak: 'break-all' }}>
+                      <Link className="link" dir="ltr" href={link} style={{ color: light.action }}>
+                        {link}
+                      </Link>
+                    </Text>
+                  </div>
+                </>
+              )}
             </div>
           </Section>
           <Text className="muted" style={{ ...small, padding: '20px 16px 0', textAlign: 'center' }}>

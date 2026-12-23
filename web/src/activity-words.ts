@@ -51,24 +51,42 @@ const en = {
     byEmail: 'Sent by email',
     version: 'Version',
     signedIn: 'By someone who was already signed in',
+    step: 'Second step',
+    passkey: 'Passkey',
+    sessions: 'Devices',
   } as Record<string, string>,
+  /** What someone used besides their password. */
+  steps: { app: 'authenticator app', email: 'code by email', backup: 'backup code' } as Record<
+    string,
+    string
+  >,
   groups: {
     login: 'Signing in',
     password: 'Passwords',
+    step: 'Second step',
+    passkey: 'Passkeys',
     user: 'Users',
     role: 'Roles',
     plugin: 'Plugins',
   } as Record<string, string>,
   kinds: {
     'login.in': { label: 'Signed in', sentence: (who) => `${who} signed in` },
+    'login.passkey': {
+      label: 'Signed in with a passkey',
+      sentence: (who) => `${who} signed in with a passkey`,
+    },
     'login.failed': {
       label: 'Failed attempts',
       sentence: (_who, what, { attempts, signedIn }) =>
         signedIn
-          ? `${attempts} wrong passwords in a row for ${what}`
+          ? `${attempts} wrong passwords or codes in a row for ${what}`
           : `${attempts} failed attempts to sign in as ${what}`,
     },
     'login.out': { label: 'Signed out', sentence: (who) => `${who} signed out` },
+    'login.ended': {
+      label: 'Signed out elsewhere',
+      sentence: (who) => `${who} signed out on other devices`,
+    },
     'password.changed': {
       label: 'Password changed',
       sentence: (who, what) =>
@@ -85,6 +103,31 @@ const en = {
     'password.reset': {
       label: 'New password with a link',
       sentence: (who) => `${who} chose a new password with a link`,
+    },
+    'step.on': {
+      label: 'Second step added',
+      sentence: (who) => `${who} added a second step for signing in`,
+    },
+    'step.off': {
+      label: 'Second step removed',
+      sentence: (who) => `${who} removed a second step for signing in`,
+    },
+    'step.reset': {
+      label: 'Second step reset',
+      sentence: (who, what) => `${who} reset the second step of ${what}`,
+    },
+    'step.codes': {
+      label: 'New backup codes',
+      sentence: (who) => `${who} made new backup codes`,
+    },
+    'passkey.added': { label: 'Passkey added', sentence: (who) => `${who} added a passkey` },
+    'passkey.renamed': {
+      label: 'Passkey renamed',
+      sentence: (who) => `${who} renamed a passkey`,
+    },
+    'passkey.removed': {
+      label: 'Passkey removed',
+      sentence: (who) => `${who} removed a passkey`,
     },
     'user.first': {
       label: 'First administrator',
@@ -182,24 +225,38 @@ const nl: typeof en = {
     byEmail: 'Per e-mail gestuurd',
     version: 'Versie',
     signedIn: 'Door iemand die al was ingelogd',
+    step: 'Tweede stap',
+    passkey: 'Passkey',
+    sessions: 'Apparaten',
   },
+  steps: { app: 'authenticator-app', email: 'code per e-mail', backup: 'back-upcode' },
   groups: {
     login: 'Inloggen',
     password: 'Wachtwoorden',
+    step: 'Tweede stap',
+    passkey: 'Passkeys',
     user: 'Gebruikers',
     role: 'Rollen',
     plugin: 'Plugins',
   },
   kinds: {
     'login.in': { label: 'Ingelogd', sentence: (who) => `${who} heeft ingelogd` },
+    'login.passkey': {
+      label: 'Ingelogd met een passkey',
+      sentence: (who) => `${who} heeft ingelogd met een passkey`,
+    },
     'login.failed': {
       label: 'Mislukte pogingen',
       sentence: (_who, what, { attempts, signedIn }) =>
         signedIn
-          ? `${attempts} verkeerde wachtwoorden achter elkaar voor ${what}`
+          ? `${attempts} verkeerde wachtwoorden of codes achter elkaar voor ${what}`
           : `${attempts} mislukte pogingen om in te loggen als ${what}`,
     },
     'login.out': { label: 'Uitgelogd', sentence: (who) => `${who} heeft uitgelogd` },
+    'login.ended': {
+      label: 'Elders uitgelogd',
+      sentence: (who) => `${who} heeft uitgelogd op andere apparaten`,
+    },
     'password.changed': {
       label: 'Wachtwoord gewijzigd',
       sentence: (who, what) =>
@@ -219,6 +276,34 @@ const nl: typeof en = {
     'password.reset': {
       label: 'Nieuw wachtwoord met een link',
       sentence: (who) => `${who} heeft met een link een nieuw wachtwoord gekozen`,
+    },
+    'step.on': {
+      label: 'Tweede stap toegevoegd',
+      sentence: (who) => `${who} heeft een tweede stap voor het inloggen toegevoegd`,
+    },
+    'step.off': {
+      label: 'Tweede stap verwijderd',
+      sentence: (who) => `${who} heeft een tweede stap voor het inloggen verwijderd`,
+    },
+    'step.reset': {
+      label: 'Tweede stap gereset',
+      sentence: (who, what) => `${who} heeft de tweede stap van ${what} gereset`,
+    },
+    'step.codes': {
+      label: 'Nieuwe back-upcodes',
+      sentence: (who) => `${who} heeft nieuwe back-upcodes gemaakt`,
+    },
+    'passkey.added': {
+      label: 'Passkey toegevoegd',
+      sentence: (who) => `${who} heeft een passkey toegevoegd`,
+    },
+    'passkey.renamed': {
+      label: 'Passkey hernoemd',
+      sentence: (who) => `${who} heeft een passkey hernoemd`,
+    },
+    'passkey.removed': {
+      label: 'Passkey verwijderd',
+      sentence: (who) => `${who} heeft een passkey verwijderd`,
     },
     'user.first': {
       label: 'Eerste beheerder',

@@ -1,0 +1,45 @@
+import { parseArgs } from 'node:util'
+import { Email } from './auth.ts'
+import { config } from './config.ts'
+import { createMailer } from './mail.ts'
+import { resetSteps } from './second-step.ts'
+import { createNotify } from './security-emails.ts'
+import { openDatabase } from './start.ts'
+
+const help = `Takes away the second step of someone who lost their phone, passkeys and backup codes.
+They are signed out everywhere, and sign in with only their password after this. An administrator
+then sets up a new second step first.
+
+Options:
+  --email <address>  Email address of this person
+  -h, --help         Show this text
+
+Example:
+  reset:two-step --email you@example.com`
+
+/** The command `reset:two-step`. */
+export async function resetTwoStep(args: string[]) {
+  const { values } = parseArgs({
+    args,
+    options: { email: { type: 'string' }, help: { type: 'boolean', short: 'h' } },
+  })
+  if (values.help) return console.log(help)
+  if (!values.email) throw new Error('Add --email. See reset:two-step --help.')
+  const { data: email } = Email.safeParse(values.email)
+  if (!email) throw new Error(`"${values.email}" does not work for --email.`)
+  const db = await openDatabase()
+  try {
+    const user = await db
+      .selectFrom('users')
+      .select(['id', 'name', 'email'])
+      .where('email', '=', email)
+      .executeTakeFirst()
+    if (!user) throw new Error(`Nobody uses Vocator with the address ${email}.`)
+    await resetSteps(db, user)
+    const sendMail = createMailer(config.smtpUrl, config.mailFrom)
+    createNotify({ publicUrl: config.publicUrl, sendMail })({ to: user }, { kind: 'reset' })
+    console.log(`${user.name} can sign in with only a password now, at ${config.publicUrl}`)
+  } finally {
+    await db.destroy()
+  }
+}

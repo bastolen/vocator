@@ -14,6 +14,7 @@ The newest entries are at the top, and you can filter on a person, a kind of ent
 
 - Signing in and out
 - New, forgotten and changed passwords, but never the password itself
+- Authenticator apps, codes by email, backup codes and passkeys, but never the codes
 - Changes to users and roles, with the old and the new value
 - Plugins that were added, updated or removed
 - What [plugins](../plugins/activity.md) write down themselves

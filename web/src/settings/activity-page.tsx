@@ -326,6 +326,7 @@ function useLines(about: About) {
       return value === 'all' && !owned ? text.yes : (text.reach[value as 'all'] ?? String(value))
     }
     if (value === null || value === '') return own.nothing
+    if (key === 'step') return own.steps[String(value)] ?? String(value)
     if (typeof value === 'boolean') return value ? own.yes : own.no
     if (typeof value === 'number') return number(value)
     if (typeof value === 'string') return isolate(value)

@@ -1,23 +1,40 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
-import { randomBytes } from 'node:crypto'
+import { randomBytes, randomInt } from 'node:crypto'
+import { passkey } from '@better-auth/passkey'
 import { emails } from '@vocator/emails'
-import type { Database } from '@vocator/plugin-kit/server'
+import type { Database, User } from '@vocator/plugin-kit/server'
 import { betterAuth, getCurrentAdapter, type BetterAuthPlugin } from 'better-auth'
 import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from 'better-auth/api'
+import { parseEnvelope, symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto'
 import { fromNodeHeaders, toNodeHandler } from 'better-auth/node'
+import { twoFactor } from 'better-auth/plugins'
 import type { Request, RequestHandler, Response } from 'express'
 import { sql, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { changes, record, toRow, type Entry } from './activity.ts'
-import { countAttempt, forgetAttempts, secondsToWait } from './attempts.ts'
+import { countAttempt, forgetAttempts, secondsToWait, skipWait } from './attempts.ts'
+import {
+  answerWithSteps,
+  checkCodeStep,
+  codePaths,
+  findWaiting,
+  stepOf,
+  wrongCode,
+} from './code-step.ts'
+import { mayEmail } from './email-limits.ts'
 import { emailTaken, fail, isTaken } from './errors.ts'
 import { countFailure } from './failures.ts'
 import type { SendMail } from './mail.ts'
 import { hashPassword, createVerifyPassword } from './passwords.ts'
 import { createUser } from './permissions.ts'
+import { claimCode, findSteps, isStrong, type Step } from './second-step.ts'
+import { readSecrets } from './secrets.ts'
+import { createNotify } from './security-emails.ts'
 
 const hour = 60 * 60
 const day = 24 * hour
+/** How long someone has for the second step after their password, and how long an emailed code works. */
+export const codeMinutes = 10
 
 export const Name = z.string().trim().min(1).max(200)
 export const Email = z.string().trim().toLowerCase().pipe(z.email())
@@ -34,33 +51,55 @@ interface Options {
   db: Kysely<Database>
   /** The address people open Vocator at. */
   publicUrl: string
-  /** Signs the cookies. */
+  organisation?: string
+  /** SECRET, see `readSecrets`. Signs the cookies, and hides the secrets of apps in the database. */
   secret: string
   sendMail?: SendMail
 }
 
+interface Visitor {
+  user: User | null
+  /** An administrator who first has to set up a second step. `user` is empty then. */
+  settingUp?: User
+  mode?: string | null
+  sessionId?: string
+}
+
 /** Everything about logging in. Better Auth does the passwords, sessions and cookies. */
-export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
-  if (secret.length < 32) {
-    throw new Error('Set SECRET to at least 32 random characters. ./setup.sh does that for you.')
-  }
+export function createAuth({ db, publicUrl, organisation, secret, sendMail }: Options) {
+  const secrets = readSecrets(secret)
+  const notify = createNotify({ publicUrl, sendMail })
   const passwordUrl = (token: string) => `${publicUrl}/auth/choose-password#${token}`
 
-  /** The entry for the activity log that belongs to the password being saved. */
-  const newPassword = new AsyncLocalStorage<Entry>()
+  /** The entry for the activity log that belongs to the password being saved, and the reader's language. */
+  const newPassword = new AsyncLocalStorage<{ entry: Entry; language?: string }>()
 
   /** Better Auth saves a password in a transaction of its own, so the entry goes along with it. */
   async function recordPassword(_change: unknown, context: AuthContext | null) {
-    const entry = newPassword.getStore()
+    const entry = newPassword.getStore()?.entry
     if (!entry || !context) return
     const adapter = await getCurrentAdapter(context.context.adapter)
     await adapter.create({ model: 'activity', data: await toRow(db, entry) })
   }
 
+  /** Tells someone that their password changed. A first password is made and not updated. */
+  async function tellAboutPassword() {
+    const { entry, language } = newPassword.getStore() ?? {}
+    const userId = entry?.userId ?? entry?.subject?.id
+    if (!userId) return
+    const to = await db
+      .selectFrom('users')
+      .select(['name', 'email'])
+      .where('id', '=', userId)
+      .executeTakeFirst()
+    if (to) notify({ to, language, address: entry!.address }, { kind: 'passwordChanged' })
+  }
+
   const auth = betterAuth({
     baseURL: publicUrl,
     basePath: '/auth/api/auth',
-    secret,
+    // The first one signs the cookies, so with a new one everyone signs in again.
+    secrets,
     database: { db, type: 'postgres', transaction: true },
     user: {
       modelName: 'users',
@@ -68,10 +107,48 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
       additionalFields: { roleId: { type: 'string', required: true, input: false } },
     },
     // Ends after a week without a visit, and see `findUser` for the longest it can last.
-    session: { modelName: 'userSessions', expiresIn: 7 * day },
+    session: {
+      modelName: 'userSessions',
+      expiresIn: 7 * day,
+      // Adding a passkey needs a recent password instead, see `confirmChanges`.
+      freshAge: 0,
+      additionalFields: { secondStep: { type: 'string', required: false, input: false } },
+    },
     account: { modelName: 'userLogins' },
     verification: { modelName: 'userLinks', storeIdentifier: 'hashed' },
-    plugins: [activityTable],
+    plugins: [
+      activityTable,
+      twoFactor({
+        twoFactorTable: 'secondSteps',
+        twoFactorCookieMaxAge: codeMinutes * 60,
+        backupCodeOptions: { storeBackupCodes: 'encrypted' },
+        otpOptions: {
+          storeOTP: 'hashed',
+          period: codeMinutes,
+          sendOTP:
+            sendMail &&
+            (async ({ user, otp }, context) => {
+              const make = emails(context?.headers?.get('accept-language'))
+              await sendMail({
+                to: user.email,
+                ...(await make.code({ name: user.name, code: otp, minutes: codeMinutes })),
+              })
+            }),
+        },
+      }),
+      answerWithSteps(db),
+      passkey({
+        rpID: new URL(publicUrl).hostname,
+        rpName: organisation ? `Vocator, ${organisation}` : 'Vocator',
+        origin: new URL(publicUrl).origin,
+        // With a fingerprint, face or PIN, a passkey is both steps at once: something that someone
+        // has, and something that they are or know.
+        authenticatorSelection: { residentKey: 'required', userVerification: 'required' },
+        schema: {
+          passkey: { modelName: 'passkeys', fields: { credentialID: 'credentialId' } },
+        },
+      }),
+    ],
     emailAndPassword: {
       enabled: true,
       disableSignUp: true,
@@ -81,35 +158,57 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
       password: { hash: hashPassword, verify: createVerifyPassword(db) },
       async onPasswordReset({ user }) {
         await deleteLinks(user.id)
-        await forgetAttempts(db, user.email)
+        const known = await db
+          .selectFrom('users')
+          .select('twoFactorEnabled')
+          .where('id', '=', user.id)
+          .executeTakeFirst()
+        await (known?.twoFactorEnabled ? skipWait : forgetAttempts)(db, user.email)
       },
       sendResetPassword:
         sendMail &&
         (async ({ user, token }, request) => {
-          // Not waiting for the log or the mail server, because that would give away which users exist.
-          record(db, { kind: 'password.asked', subject: user, address: addressOf(request) }).catch(
-            (error) => console.error('Could not write in the activity log.', error),
+          // Not waiting for this, because that would give away which users exist. So the answer is also
+          // the same after the last email of this hour.
+          sendPasswordLink().catch((error) =>
+            console.error('Could not send a password email.', error),
           )
-          emails(request?.headers.get('accept-language'))
-            .newPassword({ name: user.name, link: passwordUrl(token), hours: 1 })
-            .then((mail) => sendMail({ to: user.email, ...mail }))
-            .catch((error) => console.error('Could not send a password email.', error))
+
+          async function sendPasswordLink() {
+            if (!(await mayEmail(db, user.id, 'password'))) return
+            await record(db, { kind: 'password.asked', subject: user, address: addressOf(request) })
+            const make = emails(request?.headers.get('accept-language'))
+            const link = passwordUrl(token)
+            const mail = await make.newPassword({ name: user.name, link, hours: 1 })
+            await sendMail!({ to: user.email, ...mail })
+          }
         }),
     },
     hooks: {
       before: createAuthMiddleware(async (context) => {
         const email = await findGuessedAccount(context)
         if (email) await countAttempt(db, email).catch(toApiError)
+        const tried = await checkCodeStep(db, context)
+        if (!tried) return
+        await countAttempt(db, tried.email).catch(toApiError)
+        if (!tried.isUsed) return
+        await countWrongCode(tried, context)
+        throw new APIError('UNAUTHORIZED', { message: 'Invalid code', code: 'INVALID_CODE' })
       }),
       after: createAuthMiddleware(async (context) => {
+        const { returned, newSession } = context.context
+        const address = addressOf(context)
+        const step = stepOf(context.path)
+        if (step) return afterStep(step, context, returned)
         const email = await findGuessedAccount(context)
         if (!email) return
-        const { returned } = context.context
-        const address = addressOf(context)
         const signedIn = context.path !== '/sign-in/email'
         if (!isAPIError(returned)) {
-          const userId = context.context.newSession?.user.id
-          if (!signedIn && userId) await record(db, { kind: 'login.in', userId, address })
+          if (!signedIn && newSession) {
+            // The right password is only half of it. Whoever has it may still be guessing the code.
+            if (newSession.user.twoFactorEnabled) return
+            await record(db, { kind: 'login.in', userId: newSession.user.id, address })
+          }
           return forgetAttempts(db, email)
         }
         // Not waiting for this, because it takes longer for an account that exists.
@@ -124,7 +223,10 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
       }),
     },
     databaseHooks: {
-      account: { create: { before: recordPassword }, update: { before: recordPassword } },
+      account: {
+        create: { before: recordPassword },
+        update: { before: recordPassword, after: tellAboutPassword },
+      },
       session: {
         delete: {
           async after({ userId }, context) {
@@ -133,7 +235,8 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
           },
         },
         create: {
-          async before({ userId }) {
+          async before(session, context) {
+            const { userId } = session
             const user = await db
               .selectFrom('users')
               .select('active')
@@ -145,6 +248,15 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
                 code: 'switched-off',
               })
             }
+            const step = stepOf(context?.path)
+            // `checkCodeStep` looked too, but the same code can come in twice at the same moment.
+            if (step === 'app' && !(await claimCode(db, userId, String(context?.body.code)))) {
+              throw new APIError('UNAUTHORIZED', { message: 'Invalid code', code: 'INVALID_CODE' })
+            }
+            // Changing a password makes a new session for someone who is signed in already.
+            const before = context?.path === '/change-password' && context.context.session
+            const secondStep = step ?? (before ? before.session.secondStep : null)
+            return { data: { ...session, secondStep } }
           },
         },
       },
@@ -153,7 +265,10 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
       enabled: true,
       storage: 'database',
       modelName: 'rateLimits',
-      customRules: { '/sign-in/email': { window: 5 * 60, max: 20 } },
+      customRules: {
+        '/sign-in/email': { window: 5 * 60, max: 20 },
+        '/two-factor/*': { window: 5 * 60, max: 20 },
+      },
     },
     advanced: {
       cookiePrefix: 'vocator',
@@ -164,6 +279,49 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
     telemetry: { enabled: false },
   })
   const handle = toNodeHandler(auth)
+
+  /** After a code or a passkey: someone is signed in, or it was wrong. */
+  async function afterStep(step: Step, context: AuthContext, returned: unknown) {
+    const { newSession } = context.context
+    const address = addressOf(context)
+    if (!isAPIError(returned) && newSession) {
+      const { id: userId, name, email } = newSession.user
+      if (step === 'passkey') {
+        // What a hook returns becomes the answer, so nothing is returned here.
+        await record(db, { kind: 'login.passkey', userId, address })
+        return
+      }
+      await record(db, { kind: 'login.in', userId, address, details: { step } })
+      await forgetAttempts(db, email)
+      if (step !== 'backup') return
+      const language = context.headers?.get('accept-language')
+      return notify({ to: { name, email }, language, address }, { kind: 'codeUsed' })
+    }
+    if (!isAPIError(returned) || !codePaths[context.path!]) return
+    if (!wrongCode.includes(returned.body?.code ?? '')) return
+    const user = await findWaiting(db, context)
+    if (!user) return
+    await countWrongCode(user, context)
+    const wait = await secondsToWait(db, user.email)
+    if (wait) throw new APIError(returned.status, { ...returned.body, wait })
+  }
+
+  async function countWrongCode(user: { name: string; email: string }, context: AuthContext) {
+    const address = addressOf(context)
+    const isNew = await countFailure(db, { email: user.email, signedIn: false, address })
+    // Whoever gets this far knows the password.
+    if (isNew) {
+      const language = context.headers?.get('accept-language')
+      notify({ to: user, language, address }, { kind: 'wrongCodes' })
+    }
+  }
+
+  /** The key from SECRET, for what may not be readable in a copy of the database. */
+  const encrypt = async (data: string) =>
+    symmetricEncrypt({ key: (await auth.$context).secretConfig, data })
+  const decrypt = async (data: string) =>
+    symmetricDecrypt({ key: (await auth.$context).secretConfig, data })
+  const hasNewestSecret = (data: string) => parseEnvelope(data)?.version === secrets[0]!.version
 
   async function deleteLinks(userId: string) {
     await db.deleteFrom('userLinks').where('value', '=', userId).execute()
@@ -179,7 +337,10 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
   /** For someone who changes their own password. */
   const changePassword: RequestHandler = (request, response, next) =>
     newPassword.run(
-      { kind: 'password.changed', userId: request.user.id, address: request.ip },
+      {
+        entry: { kind: 'password.changed', userId: request.user.id, address: request.ip },
+        language: request.headers['accept-language'],
+      },
       () => handler(request, response, next),
     )
 
@@ -189,6 +350,15 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
     if (!user) throw fail(401, 'Log in first.', 'log-in')
     request.user = user
     response.locals.sessionId = sessionId
+    next()
+  }
+
+  /** As `requireLogin`, but also for an administrator who still has to set up a second step. */
+  const requirePerson: RequestHandler = async (request, response, next) => {
+    const { user, settingUp, sessionId } = await findUser(request, response)
+    if (!user && !settingUp) throw fail(401, 'Log in first.', 'log-in')
+    request.user = (user ?? settingUp)!
+    Object.assign(response.locals, { sessionId, settingUp: Boolean(settingUp) })
     next()
   }
 
@@ -223,8 +393,12 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
     response.json({ confirmed: true })
   }
 
-  /** Who is logged in. A visit makes the login last longer, so the answer can get a new cookie. */
-  async function findUser(request: Request, response: Response) {
+  /**
+   * Who is logged in. Someone whose session misses the second step is not. An administrator without
+   * one is `settingUp`, and can only do that. A visit makes the login last longer, so the answer can get
+   * a new cookie.
+   */
+  async function findUser(request: Request, response: Response): Promise<Visitor> {
     const { response: session, headers } = await auth.api.getSession({
       headers: fromNodeHeaders(request.headers),
       returnHeaders: true,
@@ -242,13 +416,20 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
         .selectFrom('users')
         .innerJoin('roles', 'roles.id', 'users.roleId')
         .select(['users.id', 'users.name', 'users.email', 'users.roleId'])
-        .select(['users.lastSeenAt', 'users.mode'])
+        .select(['users.lastSeenAt', 'users.mode', 'users.twoFactorEnabled'])
         .select(['roles.name as role', 'roles.admin', 'roles.permissions'])
         .where('users.id', '=', session.user.id)
         .where('users.active', '=', true)
         .executeTakeFirst())
     if (!row) return { user: null }
-    const { lastSeenAt, mode, ...user } = row
+    const { lastSeenAt, mode, twoFactorEnabled, ...user } = row
+    const step = session!.session.secondStep
+    const about = { mode, sessionId: session!.session.id }
+    if (row.admin ? !step || step === 'email' : twoFactorEnabled && !step) {
+      const missing = row.admin && (step || !twoFactorEnabled)
+      if (!missing || isStrong(await findSteps(db, row.id))) return { user: null }
+      return { user: null, settingUp: createUser(user), ...about }
+    }
     if (!lastSeenAt || lastSeenAt.getTime() < Date.now() - 60 * 1000) {
       await db
         .updateTable('users')
@@ -256,11 +437,7 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
         .where('id', '=', user.id)
         .execute()
     }
-    return {
-      user: createUser(user),
-      mode,
-      sessionId: session?.session.id,
-    }
+    return { user: createUser(user), ...about }
   }
 
   /**
@@ -281,9 +458,30 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
   /** Changes someone's password from the command line, and logs them out everywhere. */
   async function setPassword(subject: { id: string; name: string }, password: string) {
     const token = new URL(await createPasswordLink(subject.id)).hash.slice(1)
-    await newPassword.run({ kind: 'password.changed', subject }, () =>
+    await newPassword.run({ entry: { kind: 'password.changed', subject } }, () =>
       auth.api.resetPassword({ body: { token, newPassword: password } }),
     )
+  }
+
+  /** A code to prove that someone gets email, before the codes to sign in go there. */
+  async function makeEmailCode(userId: string) {
+    const code = String(randomInt(1_000_000)).padStart(6, '0')
+    const { internalAdapter } = await auth.$context
+    await internalAdapter.createVerificationValue({
+      identifier: `email-code:${userId}`,
+      value: await encrypt(code),
+      expiresAt: new Date(Date.now() + codeMinutes * 60 * 1000),
+    })
+    return code
+  }
+
+  /** Whether a code is the last one that was sent. It works once. */
+  async function useEmailCode(userId: string, code: string) {
+    const { internalAdapter } = await auth.$context
+    const identifier = `email-code:${userId}`
+    const sent = await internalAdapter.findVerificationValue(identifier)
+    if (!sent || (await decrypt(sent.value)) !== code) return false
+    return Boolean(await internalAdapter.consumeVerificationValue(identifier))
   }
 
   /** Whose link this is, so the screen can greet them. */
@@ -316,8 +514,12 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
     const { id, name: before, email, invited } = await findLink(token)
     const about = { userId: id, address: request.ip }
     await newPassword
-      .run({ kind: invited ? 'user.joined' : 'password.reset', ...about }, () =>
-        auth.api.resetPassword({ body: { token, newPassword: password } }),
+      .run(
+        {
+          entry: { kind: invited ? 'user.joined' : 'password.reset', ...about },
+          language: request.headers['accept-language'],
+        },
+        () => auth.api.resetPassword({ body: { token, newPassword: password } }),
       )
       .catch(explain)
     if (invited && name && name !== before) {
@@ -328,14 +530,16 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
       })
     }
     request.headers['x-client-ip'] = request.ip
-    const { headers } = await auth.api
+    const { headers, response: answer } = await auth.api
       .signInEmail({
         body: { email, password },
         headers: fromNodeHeaders(request.headers),
         returnHeaders: true,
       })
       .catch(explain)
-    response.append('Set-Cookie', headers.getSetCookie()).json({ id })
+    // Someone with a second step is not logged in yet, and gets the question for it first.
+    const secondStep = 'secondStep' in answer ? answer.secondStep : undefined
+    response.append('Set-Cookie', headers.getSetCookie()).json({ id, secondStep })
   }
 
   /** Whether Vocator has users. Without any, the first visitor can make themselves one. */
@@ -395,7 +599,18 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
       if (!Object.keys(details).length) return
       await record(transaction, { kind: 'user.changed', userId: id, details, address: request.ip })
     })
+    if (email !== oldEmail) tellAboutEmail(request, name, oldEmail, email)
     response.json({ name, email })
+  }
+
+  /** Goes to both addresses, so also to someone whose address was taken away. */
+  function tellAboutEmail(request: Request, name: string, before: string, after: string) {
+    for (const email of [before, after]) {
+      notify(
+        { to: { name, email }, language: request.headers['accept-language'], address: request.ip },
+        { kind: 'emailChanged', before, after },
+      )
+    }
   }
 
   /** Remembers light or dark for every device of this person. */
@@ -409,10 +624,13 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
     handler,
     changePassword,
     requireLogin,
+    requirePerson,
     confirmChanges,
     confirmPassword,
     findUser,
     createPasswordLink,
+    makeEmailCode,
+    useEmailCode,
     setPassword,
     deleteLinks,
     hasUsers,
@@ -421,6 +639,12 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
     usePasswordLink,
     changeAccount,
     changeMode,
+    tellAboutEmail,
+    notify,
+    encrypt,
+    decrypt,
+    hasNewestSecret,
+    api: auth.api,
   }
 }
 

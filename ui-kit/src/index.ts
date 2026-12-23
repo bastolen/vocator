@@ -59,6 +59,7 @@ export {
 } from './components/menus.tsx'
 export * from './components/mode.tsx'
 export * from './components/navigation.tsx'
+export { QrCode, type QrCodeProps } from './components/qr-code.tsx'
 export { languages, plural } from './components/words.ts'
 export {
   ChoiceField,

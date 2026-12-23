@@ -7,7 +7,8 @@ import { changes, record } from './activity.ts'
 import { Email, hasNoPassword, Name, type Auth } from './auth.ts'
 import { emailTaken, fail, isLinked, isTaken } from './errors.ts'
 import type { SendMail } from './mail.ts'
-import { covers } from './permissions.ts'
+import { adminOnly, covers } from './permissions.ts'
+import { resetSteps } from './second-step.ts'
 
 const Id = z.object({ id: z.uuid() })
 // Without `send`, the link is only for the administrator to pass on.
@@ -45,14 +46,17 @@ export function usersRouter({ db, auth, allow, organisation, sendMail }: Options
         'active',
       ])
       .select(['invitedAt', 'lastSeenAt', hasNoPassword.as('invited')])
+      .select('twoFactorEnabled as secondStep')
       // Who was here last comes first, and who is switched off comes last.
       .orderBy('users.active', 'desc')
       .orderBy('users.lastSeenAt', (order) => order.desc().nullsLast())
       .orderBy('users.name')
       .execute()
     response.json(
-      users.map(({ permissions, ...user }) => ({
+      users.map(({ permissions, secondStep, ...user }) => ({
         ...user,
+        // Not for everyone, because it says which accounts have only a password.
+        ...(me.admin && { secondStep }),
         mayManage: covers(me, { id: user.roleId, admin: user.admin, permissions }),
       })),
     )
@@ -136,6 +140,8 @@ export function usersRouter({ db, auth, allow, organisation, sendMail }: Options
         await record(transaction, { kind: 'user.changed', ...about, details })
       }
       if (user.roleId !== before.roleId) {
+        // Administrators need a better second step, and an old session could be someone else's.
+        if (role.admin) await signOut(transaction, id)
         await record(transaction, {
           kind: 'user.role',
           ...about,
@@ -149,7 +155,9 @@ export function usersRouter({ db, auth, allow, organisation, sendMail }: Options
     })
     // Links that went to an earlier address, or to someone who may no longer come in.
     if (!user.active || user.email !== before.email) await auth.deleteLinks(id)
-    if (!user.active) await db.deleteFrom('userSessions').where('userId', '=', id).execute()
+    if (!user.active) await signOut(db, id)
+    if (user.email !== before.email)
+      auth.tellAboutEmail(request, user.name, before.email, user.email)
     response.json({ id })
   })
 
@@ -176,6 +184,23 @@ export function usersRouter({ db, auth, allow, organisation, sendMail }: Options
         address: request.ip,
       })
     })
+    response.json({ id })
+  })
+
+  // For someone who lost their phone and backup codes.
+  router.delete('/:id/second-step', adminOnly, auth.confirmChanges, async (request, response) => {
+    const { id } = Id.parse(request.params)
+    // The Security page does this for yourself, and keeps an administrator from having none.
+    if (id === request.user.id) throw fail(400, 'You cannot reset your own.', 'own-account')
+    const user = await db
+      .selectFrom('users')
+      .select(['id', 'name', 'email'])
+      .where('id', '=', id)
+      .executeTakeFirst()
+    if (!user) throw fail(404, 'This user does not exist.', 'no-user')
+    await resetSteps(db, user, { userId: request.user.id, address: request.ip })
+    const language = request.headers['accept-language']
+    auth.notify({ to: user, language }, { kind: 'reset', by: request.user.name })
     response.json({ id })
   })
 
@@ -251,6 +276,9 @@ export function usersRouter({ db, auth, allow, organisation, sendMail }: Options
   return router
 }
 
+const signOut = (db: Kysely<Database>, userId: string) =>
+  db.deleteFrom('userSessions').where('userId', '=', userId).execute()
+
 const roleTooHigh = () => fail(403, 'This role can do more than yours.', 'role-too-high')
 const noUser = () => fail(404, 'This user does not exist.', 'no-user')
 
@@ -298,6 +326,17 @@ export async function makeAdmin(db: Kysely<Database>, email: string, name: strin
       .select('id')
       .where('admin', '=', true)
       .executeTakeFirstOrThrow()
+    // As when an administrator gives someone this role.
+    await transaction
+      .deleteFrom('userSessions')
+      .where('userId', 'in', (row) =>
+        row
+          .selectFrom('users')
+          .select('id')
+          .where('email', '=', email)
+          .where('roleId', '!=', roleId),
+      )
+      .execute()
     const user = await transaction
       .insertInto('users')
       .values({ email, name, roleId })

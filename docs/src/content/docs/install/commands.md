@@ -22,6 +22,16 @@ In a script, use `--link`. It prints a link to choose a password, which works on
 docker compose exec -T vocator vocator create:admin --email you@example.com --name "Your Name" --link
 ```
 
+## Take away a second step
+
+```bash
+docker compose exec vocator vocator reset:two-step --email you@example.com
+```
+
+For someone who lost their phone, passkeys and backup codes. It signs them out everywhere, and after
+that their password is enough to sign in. An administrator then first adds a new
+[second step](../use/security.md).
+
 ## Plugins
 
 ```bash
