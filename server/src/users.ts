@@ -1,5 +1,5 @@
 import { emails } from '@vocator/emails'
-import type { Database } from '@vocator/plugin-kit/server'
+import type { Database, PluginContext, User } from '@vocator/plugin-kit/server'
 import { Router, type Request } from 'express'
 import type { Kysely, Selectable } from 'kysely'
 import { z } from 'zod'
@@ -7,6 +7,7 @@ import { changes, record } from './activity.ts'
 import { Email, hasNoPassword, Name, type Auth } from './auth.ts'
 import { emailTaken, fail, isLinked, isTaken } from './errors.ts'
 import type { SendMail } from './mail.ts'
+import { covers } from './permissions.ts'
 
 const Id = z.object({ id: z.uuid() })
 // Without `send`, the link is only for the administrator to pass on.
@@ -17,15 +18,19 @@ const ChangedUser = z.object({ name: Name, email: Email, roleId: z.uuid(), activ
 interface Options {
   db: Kysely<Database>
   auth: Auth
+  allow: PluginContext['allow']
   organisation?: string
   sendMail?: SendMail
 }
 
-/** The routes to manage users, at `/auth/api/users`. Only for administrators. */
-export function usersRouter({ db, auth, organisation, sendMail }: Options) {
+/**
+ * The routes to manage users, at `/auth/api/users`. Whatever someone's own role allows, they cannot
+ * change a user whose role can do more, or give such a role to anyone.
+ */
+export function usersRouter({ db, auth, allow, organisation, sendMail }: Options) {
   const router = Router()
 
-  router.get('/', async (_request, response) => {
+  router.get('/', allow('users.view'), async ({ user: me }, response) => {
     const users = await db
       .selectFrom('users')
       .innerJoin('roles', 'roles.id', 'users.roleId')
@@ -36,6 +41,7 @@ export function usersRouter({ db, auth, organisation, sendMail }: Options) {
         'roleId',
         'roles.name as role',
         'admin',
+        'permissions',
         'active',
       ])
       .select(['invitedAt', 'lastSeenAt', hasNoPassword.as('invited')])
@@ -44,12 +50,33 @@ export function usersRouter({ db, auth, organisation, sendMail }: Options) {
       .orderBy('users.lastSeenAt', (order) => order.desc().nullsLast())
       .orderBy('users.name')
       .execute()
-    response.json(users)
+    response.json(
+      users.map(({ permissions, ...user }) => ({
+        ...user,
+        mayManage: covers(me, { id: user.roleId, admin: user.admin, permissions }),
+      })),
+    )
   })
 
-  router.post('/', async (request, response) => {
+  // The roles that someone may give to others.
+  router.get('/roles', allow('users.view'), async ({ user }, response) => {
+    const roles = await db
+      .selectFrom('roles')
+      .select(['id', 'name', 'description', 'admin', 'permissions'])
+      .orderBy('admin', 'desc')
+      .orderBy('name')
+      .execute()
+    response.json(
+      roles
+        .filter((role) => covers(user, role))
+        .map(({ id, name, description, admin }) => ({ id, name, description, admin })),
+    )
+  })
+
+  router.post('/', allow('users.edit'), auth.confirmChanges, async (request, response) => {
     const { email, roleId, send } = NewUser.parse(request.body)
     const user = await db.transaction().execute(async (transaction) => {
+      const role = await findRole(transaction, roleId, request.user)
       const user = await transaction
         .insertInto('users')
         .values({
@@ -62,7 +89,6 @@ export function usersRouter({ db, auth, organisation, sendMail }: Options) {
         .returning(['id', 'name', 'email'])
         .executeTakeFirstOrThrow()
         .catch(explain)
-      const role = await findRole(transaction, roleId)
       await record(transaction, {
         kind: 'user.invited',
         userId: request.user.id,
@@ -75,7 +101,7 @@ export function usersRouter({ db, auth, organisation, sendMail }: Options) {
     response.status(201).json(await createLink(user, request, send))
   })
 
-  router.put('/:id', async (request, response) => {
+  router.put('/:id', allow('users.edit'), auth.confirmChanges, async (request, response) => {
     const { id } = Id.parse(request.params)
     const user = ChangedUser.parse(request.body)
     // So there is always an administrator left.
@@ -89,7 +115,12 @@ export function usersRouter({ db, auth, organisation, sendMail }: Options) {
         .where('id', '=', id)
         .forUpdate()
         .executeTakeFirst()
-      if (!before) throw fail(404, 'This user does not exist.', 'no-user')
+      if (!before) throw noUser()
+      const oldRole = await findRole(transaction, before.roleId, request.user)
+      const role =
+        user.roleId === before.roleId
+          ? oldRole
+          : await findRole(transaction, user.roleId, request.user)
       await transaction.updateTable('users').set(user).where('id', '=', id).execute().catch(explain)
 
       const about = {
@@ -105,11 +136,11 @@ export function usersRouter({ db, auth, organisation, sendMail }: Options) {
         await record(transaction, { kind: 'user.changed', ...about, details })
       }
       if (user.roleId !== before.roleId) {
-        const role = [
-          await findRole(transaction, before.roleId),
-          await findRole(transaction, user.roleId),
-        ]
-        await record(transaction, { kind: 'user.role', ...about, details: { role } })
+        await record(transaction, {
+          kind: 'user.role',
+          ...about,
+          details: { role: [oldRole, role] },
+        })
       }
       if (user.active !== before.active) {
         await record(transaction, { kind: user.active ? 'user.on' : 'user.off', ...about })
@@ -122,17 +153,21 @@ export function usersRouter({ db, auth, organisation, sendMail }: Options) {
     response.json({ id })
   })
 
-  router.delete('/:id', async (request, response) => {
+  router.delete('/:id', allow('users.delete'), auth.confirmChanges, async (request, response) => {
     const { id } = Id.parse(request.params)
     if (id === request.user.id) throw fail(400, 'You cannot delete yourself.', 'own-account')
     await db.transaction().execute(async (transaction) => {
       const user = await transaction
-        .deleteFrom('users')
-        .where('id', '=', id)
-        .returning(['name', 'email'])
+        .selectFrom('users')
+        .innerJoin('roles', 'roles.id', 'users.roleId')
+        .select(['users.name', 'users.email', 'roles.admin'])
+        .where('users.id', '=', id)
+        .forUpdate('users')
         .executeTakeFirst()
-        .catch(explain)
       if (!user) return
+      // Unlike a change, this also goes for someone who may do more: nobody gets their rights by it.
+      if (user.admin && !request.user.admin) throw roleTooHigh()
+      await transaction.deleteFrom('users').where('id', '=', id).execute().catch(explain)
       await record(transaction, {
         kind: 'user.deleted',
         userId: request.user.id,
@@ -145,17 +180,19 @@ export function usersRouter({ db, auth, organisation, sendMail }: Options) {
   })
 
   // For someone whose invitation expired, or who forgot their password.
-  router.post('/:id/link', async (request, response) => {
+  router.post('/:id/link', allow('users.edit'), auth.confirmChanges, async (request, response) => {
     const { id } = Id.parse(request.params)
     const { send } = NewLink.parse(request.body)
-    const user = await db
-      .selectFrom('users')
-      .select(['id', 'name', 'email', hasNoPassword.as('invited')])
-      .where('id', '=', id)
-      .executeTakeFirst()
-    if (!user) throw fail(404, 'This user does not exist.', 'no-user')
     const byEmail = send && Boolean(sendMail)
-    await db.transaction().execute(async (transaction) => {
+    const user = await db.transaction().execute(async (transaction) => {
+      const user = await transaction
+        .selectFrom('users')
+        .select(['id', 'name', 'email', 'roleId', hasNoPassword.as('invited')])
+        .where('id', '=', id)
+        .forUpdate()
+        .executeTakeFirst()
+      if (!user) throw noUser()
+      await findRole(transaction, user.roleId, request.user)
       if (user.invited && send) {
         await transaction
           .updateTable('users')
@@ -170,6 +207,7 @@ export function usersRouter({ db, auth, organisation, sendMail }: Options) {
         details: { email: user.email, byEmail },
         address: request.ip,
       })
+      return user
     })
     response.json(await createLink(user, request, send))
   })
@@ -213,18 +251,33 @@ export function usersRouter({ db, auth, organisation, sendMail }: Options) {
   return router
 }
 
-/** A role as the activity log keeps it. The name of the administrator role is translated. */
-const findRole = (db: Kysely<Database>, id: string) =>
-  db.selectFrom('roles').select(['name', 'admin']).where('id', '=', id).executeTakeFirstOrThrow()
+const roleTooHigh = () => fail(403, 'This role can do more than yours.', 'role-too-high')
+const noUser = () => fail(404, 'This user does not exist.', 'no-user')
+
+/**
+ * A role as the activity log keeps it. The name of the administrator role is translated. Refuses a
+ * role that can do more than `user` can. It cannot change until the transaction is done.
+ */
+async function findRole(transaction: Kysely<Database>, id: string, user: User) {
+  const role = await transaction
+    .selectFrom('roles')
+    .select(['id', 'name', 'admin', 'permissions'])
+    .where('id', '=', id)
+    .forShare()
+    .executeTakeFirst()
+  if (!role) throw stillLinked()
+  if (!covers(user, role)) {
+    throw roleTooHigh()
+  }
+  return { name: role.name, admin: role.admin }
+}
+
+const stillLinked = () =>
+  fail(409, 'This role does not exist, or something still belongs to this user.', 'still-linked')
 
 function explain(error: unknown): never {
   if (isTaken(error)) throw emailTaken()
-  if (isLinked(error))
-    throw fail(
-      409,
-      'This role does not exist, or something still belongs to this user.',
-      'still-linked',
-    )
+  if (isLinked(error)) throw stillLinked()
   throw error
 }
 

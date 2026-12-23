@@ -5,8 +5,8 @@ sidebar:
   order: 5
 ---
 
-Administrators find it in **Settings**, under **Activity**. The newest entries are at the top, and you
-can filter on a person, a kind of entry and a period.
+Administrators find it in **Settings**, under **Activity**. They can let a [role](roles.md) see it too.
+The newest entries are at the top, and you can filter on a person, a kind of entry and a period.
 
 ![The page Activity, with filters and entries of today](../../../assets/activity-light.png)
 

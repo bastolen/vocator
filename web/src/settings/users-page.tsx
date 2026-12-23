@@ -41,6 +41,9 @@ import { useWhen } from '../when.ts'
 import { words } from '../words.ts'
 import type { Role } from './roles-page.tsx'
 
+/** A role that this person may give to others. */
+type GivenRole = Pick<Role, 'id' | 'name' | 'description' | 'admin'>
+
 interface User {
   id: string
   name: string
@@ -53,6 +56,8 @@ interface User {
   invited: boolean
   invitedAt: string | null
   lastSeenAt: string | null
+  /** Whether their role leaves room to change them. Never for an administrator, except by another. */
+  mayManage: boolean
 }
 
 interface NewLink {
@@ -76,7 +81,7 @@ export function UsersPage({
   const text = useWords(words)
   const phone = usePhone()
   const users = useApi<User[]>('/users')
-  const roles = useApi<{ roles: Role[] }>('/roles').data?.roles ?? []
+  const roles = useApi<GivenRole[]>('/users/roles').data ?? []
   const [task, setTask] = useState<Task>()
   const [link, setLink] = useState<string>()
   const navigate = useNavigate()
@@ -133,46 +138,54 @@ export function UsersPage({
     }
   }
 
+  const canEdit = (user: User) => user.mayManage && me.may('users.edit')
+
+  /** Also someone who may do more, but an administrator only by another. */
+  const canDelete = (user: User) => me.may('users.delete') && (me.admin || !user.admin)
+
+  /** Empty when there is nothing that this person may do. */
   function actions(user: User): MenuItem[] {
     if (user.id === me.id) {
       const onSelect = () => navigate('/settings/account')
       return [{ label: text.yourAccount, icon: UserIcon, onSelect }]
     }
-    return [
-      {
+    const first: MenuItem[] = []
+    const last: MenuItem[] = []
+    if (canEdit(user)) {
+      first.push({
         label: text.change,
         icon: PencilSimpleIcon,
         onSelect: () => setTask({ kind: 'change', user }),
-      },
-      ...(user.active
-        ? [
-            ...(canEmail
-              ? [
-                  {
-                    label: user.invited ? text.inviteAgain : text.sendPasswordLink,
-                    icon: EnvelopeSimpleIcon,
-                    onSelect: () => makeLink(user, true),
-                  },
-                ]
-              : []),
-            {
-              label: user.invited ? text.copyLink : text.copyPasswordLink,
-              icon: LinkSimpleIcon,
-              onSelect: () => makeLink(user, false),
-            },
-          ]
-        : []),
-      'divider',
-      user.active
-        ? { label: text.switchOff, icon: ProhibitIcon, onSelect: () => switchUser(user, false) }
-        : { label: text.switchOn, icon: SignInIcon, onSelect: () => switchUser(user, true) },
-      {
+      })
+      last.push(
+        user.active
+          ? { label: text.switchOff, icon: ProhibitIcon, onSelect: () => switchUser(user, false) }
+          : { label: text.switchOn, icon: SignInIcon, onSelect: () => switchUser(user, true) },
+      )
+    }
+    if (user.active && canEdit(user)) {
+      if (canEmail) {
+        first.push({
+          label: user.invited ? text.inviteAgain : text.sendPasswordLink,
+          icon: EnvelopeSimpleIcon,
+          onSelect: () => makeLink(user, true),
+        })
+      }
+      first.push({
+        label: user.invited ? text.copyLink : text.copyPasswordLink,
+        icon: LinkSimpleIcon,
+        onSelect: () => makeLink(user, false),
+      })
+    }
+    if (canDelete(user)) {
+      last.push({
         label: text.delete,
         icon: TrashIcon,
         danger: true,
         onSelect: () => setTask({ kind: 'delete', user }),
-      },
-    ]
+      })
+    }
+    return first.length && last.length ? [...first, 'divider', ...last] : [...first, ...last]
   }
 
   const invite = () => setTask({ kind: 'invite' })
@@ -181,7 +194,7 @@ export function UsersPage({
       title={text.users}
       intro={phone ? undefined : text.usersIntro}
       actions={
-        phone ? (
+        !me.may('users.edit') ? undefined : phone ? (
           <IconButton
             label={text.inviteSomeone}
             icon={UserPlusIcon}
@@ -224,7 +237,7 @@ export function UsersPage({
                   title: text.role,
                   width: '18%',
                   cell: (user) =>
-                    user.id === me.id ? (
+                    user.id === me.id || !canEdit(user) ? (
                       <b className="font-semibold">{roleName({ ...user, name: user.role })}</b>
                     ) : (
                       <QuickChoice
@@ -242,7 +255,7 @@ export function UsersPage({
                   cell: (user) => (
                     <span className="flex flex-col items-start">
                       <Access user={user} />
-                      {user.active && user.invited && (
+                      {user.active && user.invited && canEdit(user) && (
                         <button
                           type="button"
                           aria-label={text.copyLinkFor(user.name)}
@@ -266,26 +279,32 @@ export function UsersPage({
                   title: text.actions,
                   hideTitle: true,
                   width: '7%',
-                  cell: (user) => (
-                    <Menu
-                      align="end"
-                      items={actions(user)}
-                      trigger={(open) => (
-                        <IconButton
-                          {...open}
-                          icon={DotsThreeIcon}
-                          label={text.moreFor(user.name)}
-                        />
-                      )}
-                    />
-                  ),
+                  cell: (user) => {
+                    const items = actions(user)
+                    if (!items.length) return null
+                    return (
+                      <Menu
+                        align="end"
+                        items={items}
+                        trigger={(open) => (
+                          <IconButton
+                            {...open}
+                            icon={DotsThreeIcon}
+                            label={text.moreFor(user.name)}
+                          />
+                        )}
+                      />
+                    )
+                  },
                 },
               ]}
             />
           )
         }
       </Content>
-      <p className="-mt-2 text-text-muted max-sm:hidden">{text.switchingOff}</p>
+      {me.may('users.edit') && (
+        <p className="-mt-2 text-text-muted max-sm:hidden">{text.switchingOff}</p>
+      )}
 
       <Dialog
         open={Boolean(link)}
@@ -361,43 +380,50 @@ function LastHere({ user, short }: { user: User; short?: boolean }) {
   )
 }
 
-/** On a phone, a row opens the menu with what you can do. */
+/** On a phone, a row opens the menu with what you can do, if there is anything. */
 function PhoneList({ users, actions }: { users: User[]; actions: (user: User) => MenuItem[] }) {
   const roleName = useRoleName()
+  const row = 'flex min-h-[75px] w-full items-center gap-3 px-4 py-2 text-start -outline-offset-2'
+  const about = (user: User) => (
+    <>
+      <Avatar name={user.name} size={46} off={!user.active} />
+      <span className="min-w-0 grow">
+        <span className="block text-base font-semibold">
+          <bdi>{user.name}</bdi>
+        </span>
+        <span className="text-small text-text-muted">{roleName({ ...user, name: user.role })}</span>
+      </span>
+      <span className="shrink-0 text-small">
+        {user.active && !user.invited ? (
+          <LastHere short user={user} />
+        ) : (
+          <Access short user={user} />
+        )}
+      </span>
+    </>
+  )
   return (
     <ul className="-mx-4 divide-y divide-line border-y border-line">
-      {users.map((user) => (
-        <li key={user.id}>
-          <Menu
-            align="end"
-            items={actions(user)}
-            trigger={(open) => (
-              <button
-                type="button"
-                {...open}
-                className="flex min-h-[75px] w-full items-center gap-3 px-4 py-2 text-start -outline-offset-2"
-              >
-                <Avatar name={user.name} size={46} off={!user.active} />
-                <span className="min-w-0 grow">
-                  <span className="block text-base font-semibold">
-                    <bdi>{user.name}</bdi>
-                  </span>
-                  <span className="text-small text-text-muted">
-                    {roleName({ ...user, name: user.role })}
-                  </span>
-                </span>
-                <span className="shrink-0 text-small">
-                  {user.active && !user.invited ? (
-                    <LastHere short user={user} />
-                  ) : (
-                    <Access short user={user} />
-                  )}
-                </span>
-              </button>
+      {users.map((user) => {
+        const items = actions(user)
+        return (
+          <li key={user.id}>
+            {items.length ? (
+              <Menu
+                align="end"
+                items={items}
+                trigger={(open) => (
+                  <button type="button" {...open} className={row}>
+                    {about(user)}
+                  </button>
+                )}
+              />
+            ) : (
+              <div className={row}>{about(user)}</div>
             )}
-          />
-        </li>
-      ))}
+          </li>
+        )
+      })}
     </ul>
   )
 }
@@ -408,7 +434,7 @@ function InviteDialog({
   onClose,
   onInvited,
 }: {
-  roles: Role[]
+  roles: GivenRole[]
   canEmail: boolean
   onClose: () => void
   onInvited: (made: NewLink, email: string, send: boolean) => void
@@ -499,7 +525,7 @@ function ChangeDialog({
   onSave,
 }: {
   user: User
-  roles: Role[]
+  roles: GivenRole[]
   onClose: () => void
   onSave: (change: Pick<User, 'name' | 'email' | 'roleId'>) => Promise<void>
 }) {

@@ -180,10 +180,109 @@ test.each([
   expect(listPlugins(pluginsDir).map(({ id }) => id)).toEqual(['hello'])
 })
 
+test('what went wrong with a plugin is only for people who may see plugins', async () => {
+  const server = 'export default () => { throw new Error("Oh no") }'
+  addPlugin(pluginsDir, makePackage('secret', { vocator: { id: 'secret', title: 'S' } }, server))
+  const vocator = await startVocator({ db, pluginsDir })
+  onTestFinished(vocator.stop)
+  const errorFor = async (permissions: Record<string, 'all'>) => {
+    const send = await vocator.logInWithRole(permissions)
+    const plugins = await (await send('/auth/api/plugins')).json()
+    return plugins.find(({ id }: { id: string }) => id === 'secret').error
+  }
+  expect(await errorFor({})).toBe('It did not start.')
+  expect(await errorFor({ 'plugins.view': 'all' })).toBe('Oh no')
+  removePlugin(pluginsDir, 'secret')
+})
+
+/** The permissions that administrators can choose from, by the id of their category. */
+async function listGroups() {
+  const { groups } = await (await (await startApp())('/auth/api/roles')).json()
+  return Object.fromEntries(groups.map((group: { id: string }) => [group.id, group]))
+}
+
+test('a plugin adds permissions in its own categories and in those of Vocator', async () => {
+  const before = await listGroups()
+  const vocator = {
+    ...{ id: 'cards', title: 'Cards', titles: { nl: 'Kaarten' } },
+    categories: [{ id: 'paper', title: 'Paper' }],
+    permissions: [
+      { key: 'view', description: 'See cards.', descriptions: { nl: 'Kaarten zien.' } },
+      { key: 'edit', title: 'Write', description: 'Write cards.', owned: true },
+      { key: 'order', title: 'Order', description: 'Order paper.', category: 'paper' },
+      // The same as in Vocator itself, on purpose.
+      { key: 'users.delete', title: 'Delete', description: 'Mine.', category: 'users' },
+    ],
+  }
+  addPlugin(pluginsDir, makePackage('cards', { vocator }))
+  onTestFinished(() => removePlugin(pluginsDir, 'cards'))
+  const { users, ...groups } = await listGroups()
+
+  expect(groups.cards).toMatchObject({ title: 'Cards', titles: { nl: 'Kaarten' }, plugin: true })
+  expect(groups.cards.permissions).toEqual([
+    {
+      ...{ key: 'cards.view', title: 'View', titles: { nl: 'Bekijken' }, owned: false },
+      ...{ description: 'See cards.', descriptions: { nl: 'Kaarten zien.' } },
+    },
+    {
+      ...{ key: 'cards.edit', title: 'Write', titles: {}, owned: true, needs: 'cards.view' },
+      ...{ description: 'Write cards.', descriptions: {} },
+    },
+  ])
+  expect(groups['cards.paper'].permissions).toMatchObject([{ key: 'cards.order' }])
+
+  // What Vocator has itself stays the same, and what is new says which plugin it is from.
+  const own = before.users.permissions
+  expect(users.permissions.slice(0, own.length)).toEqual(own)
+  expect(users.permissions.slice(own.length)).toMatchObject([
+    { key: 'cards.users.delete', plugin: { title: 'Cards' } },
+  ])
+  const vocatorApp = await startVocator({ db, pluginsDir })
+  onTestFinished(vocatorApp.stop)
+  const someone = await vocatorApp.logInWithRole({ 'cards.users.delete': 'all' })
+  expect((await someone('/auth/api/users')).status).toBe(403)
+})
+
+const greet = { key: 'greet', title: 'Greet', description: 'Greet someone.' }
+test.each([
+  ['a key twice', { permissions: [greet, greet] }, '"greet" is there twice'],
+  ['a strange key', { permissions: [{ ...greet, key: '../users' }] }, 'cannot be the key'],
+  ['no title', { permissions: [{ ...greet, title: '' }] }, 'has no title'],
+  ['no description', { permissions: [{ ...greet, description: '' }] }, 'has no description'],
+  ['no such category', { permissions: [{ ...greet, category: 'typo' }] }, 'no category "typo"'],
+  ['a category of Vocator', { categories: [{ id: 'users', title: 'Mine' }] }, 'already a category'],
+])(
+  'a plugin with %s is not installed, and does not stop Vocator',
+  async (_name, extra, message) => {
+    const mistake = { vocator: { id: 'mistake', title: 'Mistake', ...extra } }
+    const source = makePackage('mistake', mistake)
+    expect(() => addPlugin(pluginsDir, source)).toThrow(message)
+
+    // Also when it gets there in another way, such as an update with npm.
+    makePackage('mistake', { vocator: { id: 'mistake', title: 'Mistake' } })
+    addPlugin(pluginsDir, source)
+    onTestFinished(() => removePlugin(pluginsDir, 'mistake'))
+    writeFileSync(
+      join(pluginsDir, 'node_modules/mistake/package.json'),
+      JSON.stringify({ name: 'mistake', version: '1.0.1', type: 'module', ...mistake }),
+    )
+    const get = await startApp()
+    const plugins = await (await get('/auth/api/plugins')).json()
+    expect(plugins).toContainEqual(
+      expect.objectContaining({ id: 'mistake', error: expect.stringContaining(message) }),
+    )
+    const { groups } = await (await get('/auth/api/roles')).json()
+    expect(groups.map(({ id }: { id: string }) => id)).not.toContain('mistake')
+  },
+)
+
 test('refuses packages that are not plugins and ids that are taken', () => {
   expect(() => addPlugin(pluginsDir, makePackage('other', {}))).toThrow('not a Vocator plugin')
   const twin = makePackage('twin', { vocator: { id: 'hello', title: 'Twin' } })
   expect(() => addPlugin(pluginsDir, twin)).toThrow('already uses the id')
+  // It would share the permissions of Vocator itself.
+  const core = makePackage('core', { vocator: { id: 'users', title: 'Core' } })
+  expect(() => addPlugin(pluginsDir, core)).toThrow('not a Vocator plugin')
   expect(listPlugins(pluginsDir).map(({ packageName }) => packageName)).toEqual([
     'vocator-plugin-hello',
   ])

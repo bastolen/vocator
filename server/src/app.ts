@@ -12,7 +12,7 @@ import { fail } from './errors.ts'
 import { checkAnswers, refuseOpenRoutes } from './guards.ts'
 import { securityHeaders } from './headers.ts'
 import type { SendMail } from './mail.ts'
-import { adminOnly, corePermissions, createAllow } from './permissions.ts'
+import { adminOnly, createAllow, listPermissions } from './permissions.ts'
 import { importServerPart, listPlugins } from './plugins.ts'
 import { rolesRouter } from './roles.ts'
 import { usersRouter } from './users.ts'
@@ -116,32 +116,25 @@ export async function createApp({
 
   const installed = listPlugins(pluginsDir)
   await recordPlugins(db, installed)
-  const groups = [
-    ...corePermissions,
-    ...installed.flatMap(({ title, titles, permissions }) =>
-      permissions.length ? [{ title, titles, plugin: true, permissions }] : [],
-    ),
-  ]
+  const groups = listPermissions(installed)
   const allow = createAllow(groups)
   api.post('/session/confirm', allow('signed-in'), auth.confirmPassword)
   api.put('/account', allow('signed-in'), auth.changeAccount)
   api.put('/account/mode', allow('signed-in'), auth.changeMode)
-  api.use(
-    '/users',
-    adminOnly,
-    auth.confirmChanges,
-    usersRouter({ db, auth, organisation, sendMail }),
-  )
+  api.use('/users', usersRouter({ db, auth, allow, organisation, sendMail }))
   api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups))
   api.use(
     '/activity',
-    adminOnly,
-    activityRouter({ db, groups, plugins: installed, days: activityDays }),
+    activityRouter({ db, allow, groups, plugins: installed, days: activityDays }),
   )
 
   const plugins: PluginInfo[] = []
-  api.get('/plugins', allow('signed-in'), (_request, response) => {
-    response.json(plugins)
+  // Everyone needs the plugins for the menu. What went wrong with one is not for everyone.
+  api.get('/plugins', allow('signed-in'), ({ user }, response) => {
+    if (user.may('plugins.view')) return void response.json(plugins)
+    response.json(
+      plugins.map((plugin) => ({ ...plugin, error: plugin.error && 'It did not start.' })),
+    )
   })
   refuseOpenRoutes(api)
 
@@ -154,11 +147,13 @@ export async function createApp({
     description,
     permissions,
     activity,
+    problem = null,
     serverFile,
     screenDir,
   } of installed) {
-    let error: string | null = null
-    if (serverFile) {
+    let error: string | null = problem
+    if (problem) console.error(`Plugin ${packageName} did not start. ${problem}`)
+    else if (serverFile) {
       try {
         const start = await importServerPart(serverFile)
         const router = express.Router()

@@ -5,7 +5,8 @@ sidebar:
   order: 3
 ---
 
-Administrators manage users in **Settings**, under **Users**.
+You find them in **Settings**, under **Users**. Administrators can do everything here. Others see what
+their [role](roles.md) allows.
 
 ![The page Users, with a role and a status for each person](../../../assets/users-light.png)
 

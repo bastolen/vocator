@@ -1,4 +1,4 @@
-import { CaretRightIcon, CheckIcon, ListIcon } from '@phosphor-icons/react'
+import { CaretDownIcon, CaretRightIcon, CheckIcon, ListIcon } from '@phosphor-icons/react'
 import { useId, type KeyboardEvent, type ReactNode } from 'react'
 import { Link, NavLink } from 'react-router'
 import { cx, Glyph, type Icon } from './base.tsx'
@@ -304,5 +304,44 @@ export function More({
       </summary>
       <div className="pb-5 ps-6">{children}</div>
     </details>
+  )
+}
+
+export interface AccordionItem {
+  id: string
+  title: ReactNode
+  /** What is chosen or found inside, so nobody has to open it to know. */
+  summary?: ReactNode
+  children: ReactNode
+}
+
+/** Parts of a screen under each other, which you open one by one. More than one can be open. */
+export function Accordion({
+  items,
+  heading: Heading = 'h3',
+}: {
+  items: AccordionItem[]
+  /** One level below the heading above it. */
+  heading?: 'h2' | 'h3' | 'h4'
+}) {
+  return (
+    <div className="divide-y divide-line overflow-clip rounded-card shadow-[0_0_0_1px_var(--color-line)]">
+      {items.map(({ id, title, summary, children }) => (
+        <details key={id} className="group/part">
+          <summary className="flex min-h-[62px] cursor-pointer list-none items-center gap-4 px-6 py-3 -outline-offset-2 hover:bg-surface-tint max-sm:px-4 [&::-webkit-details-marker]:hidden">
+            <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
+              <Heading className="font-semibold">{title}</Heading>
+              {summary && <span className="text-text-muted">{summary}</span>}
+            </span>
+            <Glyph
+              icon={CaretDownIcon}
+              size={14}
+              className="text-link transition-transform group-open/part:rotate-180"
+            />
+          </summary>
+          <div className="px-6 pt-1 pb-5 max-sm:px-4">{children}</div>
+        </details>
+      ))}
+    </div>
   )
 }

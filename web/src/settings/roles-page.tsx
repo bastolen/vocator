@@ -7,8 +7,10 @@ import {
 } from '@phosphor-icons/react'
 import { api, useApi } from '@vocator/plugin-kit/screen'
 import {
+  Accordion,
   Avatar,
   Button,
+  Checkbox,
   Content,
   cx,
   DeleteDialog,
@@ -46,12 +48,19 @@ export interface Role {
 
 interface Permission {
   key: string
-  label: string
-  labels: Record<string, string>
+  title: string
+  titles: Record<string, string>
+  description: string
+  descriptions: Record<string, string>
   owned: boolean
+  /** Another permission that a role gets with this one. */
+  needs?: string
+  /** The plugin that added it to a category of Vocator. */
+  plugin?: { title: string; titles: Record<string, string> }
 }
 
 export interface Group {
+  id: string
   title: string
   titles: Record<string, string>
   plugin: boolean
@@ -233,18 +242,12 @@ function RoleDetail({
         <p className="rounded-card px-6 py-5 shadow-[0_0_0_1px_var(--color-line)]">
           {text.administratorAll}
         </p>
-      ) : groups.length === 0 ? (
-        <p className="rounded-card px-6 py-5 shadow-[0_0_0_1px_var(--color-line)]">
-          {text.noPermissions}
-        </p>
       ) : (
-        <PermissionTable
-          label={text.whatMay(name)}
+        <PermissionParts
           groups={groups}
           permissions={permissions}
           onChange={(key, reach) => {
-            const { [key]: _, ...others } = permissions
-            const next = reach ? { ...others, [key]: reach } : others
+            const next = withChoice(permissions, groups, key, reach)
             onDraft(isSame(next, role.permissions) ? undefined : next)
           }}
         />
@@ -286,6 +289,37 @@ function RoleDetail({
   )
 }
 
+/** From the least to the most. */
+const reachOrder: Reach[] = ['own', 'role', 'all']
+
+/** Keeps permissions together: nobody can edit or delete more than they view. */
+function withChoice(
+  permissions: Permissions,
+  groups: Group[],
+  key: string,
+  reach: Reach | undefined,
+): Permissions {
+  const all = groups.flatMap((group) => group.permissions)
+  const next = { ...permissions }
+  const isLess = (one: Reach | undefined, other: Reach) =>
+    !one || reachOrder.indexOf(one) < reachOrder.indexOf(other)
+  if (reach) next[key] = reach
+  else delete next[key]
+  const needs = all.find((permission) => permission.key === key)?.needs
+  const needed = all.find((permission) => permission.key === needs)
+  if (reach && needed) {
+    const least = needed.owned ? reach : 'all'
+    if (isLess(next[needed.key], least)) next[needed.key] = least
+  }
+  for (const other of all) {
+    const now = next[other.key]
+    if (other.needs !== key || !now || !isLess(reach, now)) continue
+    if (reach && other.owned) next[other.key] = reach
+    else delete next[other.key]
+  }
+  return next
+}
+
 const isSame = (one: Permissions, other: Permissions) =>
   Object.keys(one).length === Object.keys(other).length &&
   Object.entries(one).every(([key, reach]) => other[key] === reach)
@@ -309,132 +343,80 @@ function People({ names }: { names: string[] }) {
   )
 }
 
-const columns = ['view', 'edit', 'delete', 'send'] as const
-
-/** The last part of a key such as `contacts.view`. */
-const actionOf = ({ key }: Permission) => key.slice(key.lastIndexOf('.') + 1)
-
 interface PermissionsProps {
   groups: Group[]
   permissions: Permissions
   onChange: (key: string, reach: Reach | undefined) => void
 }
 
-/**
- * A row for each part of Vocator, with a column for what most parts have. Anything else that a
- * plugin asks for gets a row of its own.
- */
-function PermissionTable({
-  label,
-  groups,
-  permissions,
-  onChange,
-}: PermissionsProps & { label: string }) {
+/** A part of the screen for each category, with a choice for each permission. */
+function PermissionParts({ groups, permissions, onChange }: PermissionsProps) {
   const text = useWords(words)
-  const { language } = useLanguage()
-  const phone = usePhone()
-  const inColumns = (permission: Permission) =>
-    (columns as readonly string[]).includes(actionOf(permission))
-  const rows = groups.map((group) => ({
-    group,
-    title: group.titles[language] ?? group.title,
-    usual: group.permissions.filter(inColumns),
-    special: group.permissions.filter((permission) => !inColumns(permission)),
-  }))
-  const shown = columns.filter((column) =>
-    rows.some(({ usual }) => usual.some((permission) => actionOf(permission) === column)),
-  )
+  const { language, locale } = useLanguage()
 
-  const choice = (permission: Permission, title: string) => (
-    <ReachChoice
-      label={title}
-      owned={permission.owned}
-      value={permissions[permission.key]}
-      onChange={(reach) => onChange(permission.key, reach)}
-    />
-  )
-  const nameOf = ({ label, labels }: Permission) => labels[language] ?? label
-
-  if (phone) {
-    return (
-      <div className="flex flex-col gap-5">
-        {rows.map(({ group, title, usual, special }) => (
-          <section key={title}>
-            <h3 className="font-semibold">
-              <bdi>{title}</bdi> {group.plugin && <PluginMark />}
-            </h3>
-            <ul className="divide-y divide-line">
-              {[...usual, ...special].map((permission) => {
-                const name = usual.includes(permission)
-                  ? text.columns[actionOf(permission) as (typeof columns)[number]]
-                  : nameOf(permission)
-                return (
-                  <li key={permission.key} className="flex items-center justify-between gap-3 py-1">
-                    <bdi>{name}</bdi>
-                    {choice(permission, `${title}, ${name}`)}
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
-        ))}
-      </div>
-    )
+  function nameOf({ title, titles, plugin }: Permission) {
+    const name = titles[language] ?? title
+    return plugin ? text.fromPlugin(name, plugin.titles[language] ?? plugin.title) : name
   }
 
-  const cell = 'h-[62px] px-3 whitespace-nowrap first:ps-6 last:pe-6'
+  function summary(all: Permission[]) {
+    const given = all.flatMap((permission) => {
+      const reach = permissions[permission.key]
+      if (!reach) return []
+      const name = nameOf(permission)
+      return reach === 'all' ? name : `${name} (${text.limit[reach]})`
+    })
+    if (!given.length) return text.noAccess
+    return new Intl.ListFormat(locale, { type: 'unit' }).format(given)
+  }
+
   return (
-    <div className="overflow-x-auto rounded-card shadow-[0_0_0_1px_var(--color-line)]">
-      <table aria-label={label} className="w-full border-collapse text-start">
-        <thead>
-          <tr className="h-[38px] bg-surface-tint text-small whitespace-nowrap text-text-muted">
-            <th scope="col" className="w-[19%] px-3 ps-6 font-medium">
-              {text.part}
-            </th>
-            {shown.length ? (
-              shown.map((column) => (
-                <th key={column} scope="col" className="px-3 font-medium">
-                  {text.columns[column]}
-                </th>
-              ))
-            ) : (
-              <th scope="col" className="px-3 font-medium">
-                {text.mayDoThis}
-              </th>
-            )}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.flatMap(({ group, title, usual, special }) => [
-            usual.length > 0 && (
-              <tr key={title} className="border-t border-line">
-                <th scope="row" className={cx(cell, 'font-semibold')}>
-                  <bdi>{title}</bdi> {group.plugin && <PluginMark />}
-                </th>
-                {shown.map((column) => {
-                  const permission = usual.find((permission) => actionOf(permission) === column)
-                  return (
-                    <td key={column} className={cell}>
-                      {permission && choice(permission, `${title}, ${text.columns[column]}`)}
-                    </td>
-                  )
-                })}
-              </tr>
-            ),
-            ...special.map((permission) => (
-              <tr key={permission.key} className="border-t border-line">
-                <th scope="row" className={cx(cell, 'font-semibold')}>
-                  <bdi>{`${title}: ${nameOf(permission)}`}</bdi> {group.plugin && <PluginMark />}
-                </th>
-                <td colSpan={Math.max(1, shown.length)} className={cell}>
-                  {choice(permission, `${title}, ${nameOf(permission)}`)}
-                </td>
-              </tr>
-            )),
-          ])}
-        </tbody>
-      </table>
-    </div>
+    <Accordion
+      items={groups.map((group) => {
+        const title = group.titles[language] ?? group.title
+        return {
+          id: group.id,
+          title: (
+            <>
+              <bdi>{title}</bdi> {group.plugin && <PluginMark />}
+            </>
+          ),
+          summary: <bdi>{summary(group.permissions)}</bdi>,
+          children: (
+            <div role="group" aria-label={title} className="flex flex-col gap-1">
+              {group.permissions.map((permission) => {
+                const { key, owned, needs } = permission
+                const reach = permissions[key]
+                const name = nameOf(permission)
+                return (
+                  <div key={key} className="flex flex-wrap items-start justify-between gap-x-4">
+                    <Checkbox
+                      label={name}
+                      hint={permission.descriptions[language] ?? permission.description}
+                      checked={Boolean(reach)}
+                      onChange={({ target }) => {
+                        // Starts with the same people as someone already views.
+                        const first = (owned && needs && permissions[needs]) || 'all'
+                        onChange(key, target.checked ? first : undefined)
+                      }}
+                    />
+                    {owned && reach && (
+                      <span className="max-sm:ps-7">
+                        <ReachChoice
+                          label={`${title}, ${name}`}
+                          value={reach}
+                          onChange={(reach) => onChange(key, reach)}
+                        />
+                      </span>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          ),
+        }
+      })}
+    />
   )
 }
 
@@ -443,30 +425,26 @@ function PluginMark() {
   return <span className="text-small font-normal text-text-muted">{text.plugin}</span>
 }
 
+/** With whose work, for a permission about items that belong to someone. */
 function ReachChoice({
   label,
-  owned,
   value,
   onChange,
 }: {
   label: string
-  /** Whether it can be limited to someone's own work. */
-  owned: boolean
-  value: Reach | undefined
-  onChange: (reach: Reach | undefined) => void
+  value: Reach
+  onChange: (reach: Reach) => void
 }) {
   const text = useWords(words)
-  const reaches = owned ? (['all', 'role', 'own', 'none'] as const) : (['all', 'none'] as const)
   return (
     <QuickChoice
       label={label}
       caret="down"
-      quiet={!value}
-      value={value ?? 'none'}
-      onChange={(reach) => onChange(reach === 'none' ? undefined : reach)}
-      options={reaches.map((reach) => ({
+      value={value}
+      onChange={onChange}
+      options={reachOrder.toReversed().map((reach) => ({
         value: reach,
-        label: !owned && reach === 'all' ? text.yes : text.reach[reach],
+        label: text.reach[reach],
         before: <Dots reach={reach} />,
       }))}
     />
@@ -474,7 +452,7 @@ function ReachChoice({
 }
 
 /** Nine people, with the ones whose work it is about filled in. */
-function Dots({ reach }: { reach: Reach | 'none' }) {
+function Dots({ reach }: { reach: Reach }) {
   const isOn = (index: number) =>
     reach === 'all' ||
     (reach === 'role' && index > 2 && index < 6) ||

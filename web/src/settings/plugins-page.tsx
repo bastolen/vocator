@@ -1,4 +1,5 @@
 import { PlusIcon, PuzzlePieceIcon } from '@phosphor-icons/react'
+import { useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
   Code,
@@ -18,6 +19,7 @@ import { words } from '../words.ts'
 
 export function PluginsPage({ plugins }: { plugins: Plugin[] }) {
   const text = useWords(words)
+  const { admin } = useUser()
   const [adding, setAdding] = useState(false)
   const close = () => setAdding(false)
   return (
@@ -25,9 +27,11 @@ export function PluginsPage({ plugins }: { plugins: Plugin[] }) {
       title={text.plugins}
       intro={text.pluginsIntro}
       actions={
-        <Button icon={PlusIcon} onClick={() => setAdding(true)}>
-          {text.installPlugin}
-        </Button>
+        admin && (
+          <Button icon={PlusIcon} onClick={() => setAdding(true)}>
+            {text.installPlugin}
+          </Button>
+        )
       }
     >
       {plugins

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ServerPlugin } from '@vocator/plugin-kit/server'
-import type { Permission } from './permissions.ts'
+import { corePermissions, usualTitles, type PluginPermissions } from './permissions.ts'
 
 export interface ActivityKind {
   /** For example `hello:greeted`. */
@@ -20,12 +20,22 @@ export interface ActivityKind {
  *   "vocator": { "id": "hello", "title": "Hello", "titles": { "nl": "Hallo" } }
  *
  * where `titles` has the title in other languages. It can add permissions, which administrators then
- * give to roles. An `owned` one can be limited to someone's own items. This one is called
- * "hello.greet" in the code:
+ * give to roles. This one is called "hello.greet" in the code:
  *
- *   "permissions": [{ "key": "greet", "label": "Say hello", "labels": { "nl": "Hallo zeggen" } }]
+ *   "permissions": [{
+ *     "key": "greet",
+ *     "title": "Say hello", "titles": { "nl": "Hallo zeggen" },
+ *     "description": "Greet someone by name.",
+ *     "descriptions": { "nl": "Iemand bij naam begroeten." }
+ *   }]
  *
- * Keys that end in `view`, `edit`, `delete` or `send` share a row under Roles, with a column each.
+ * An `owned` one can be limited to someone's own items. The keys `view`, `edit` and `delete` have a
+ * title already, and whoever gets `edit` or `delete` also gets `view`.
+ *
+ * A permission is in the category of the plugin, unless it has a `category`: one of Vocator, such as
+ * "users", or another one of the plugin:
+ *
+ *   "categories": [{ "id": "cards", "title": "Cards", "titles": { "nl": "Kaarten" } }]
  *
  * It can also write entries in the activity log. A sentence can have a place for `{who}` did it and
  * for `{what}` it was about. The label is for the filter:
@@ -43,16 +53,14 @@ export interface ActivityKind {
  *
  * The plugins folder is an ordinary npm project. Its dependencies are the installed plugins.
  */
-export interface Plugin {
+export interface Plugin extends PluginPermissions {
   packageName: string
   version: string
-  id: string
-  title: string
-  titles: Record<string, string>
   /** From the package.json of the plugin. */
   description: string
-  permissions: Permission[]
   activity: ActivityKind[]
+  /** What is wrong in its package.json. It does not start then, and adds no permissions. */
+  problem?: string
   serverFile?: string
   screenDir?: string
 }
@@ -86,6 +94,7 @@ function findProblem(pluginsDir: string, before: string[]) {
     if (twin) {
       return { packageName, message: `${twin.packageName} already uses the id "${added.id}".` }
     }
+    if (added.problem) return { packageName, message: added.problem }
   }
 }
 
@@ -111,10 +120,11 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
   const dir = join(pluginsDir, 'node_modules', packageName)
   if (!existsSync(join(dir, 'package.json'))) return
   const { version, description = '', vocator } = readJson(join(dir, 'package.json'))
-  if (!vocator?.title || !/^[a-z][a-z0-9-]*$/.test(vocator.id)) return
+  if (!vocator?.title || !/^[a-z][a-z0-9-]*$/.test(vocator.id) || isCore(vocator.id)) return
 
   const serverFile = join(dir, 'dist/server.js')
   const screenDir = join(dir, 'dist/screen')
+  const problem = findMistake(vocator)
   return {
     packageName,
     version,
@@ -122,12 +132,7 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
     title: vocator.title,
     titles: vocator.titles ?? {},
     description,
-    permissions: (vocator.permissions ?? []).map((permission: Partial<Permission>) => ({
-      key: `${vocator.id}.${permission.key}`,
-      label: permission.label ?? permission.key,
-      labels: permission.labels ?? {},
-      owned: permission.owned ?? false,
-    })),
+    ...(problem ? { problem, categories: [], permissions: [] } : readPermissions(vocator)),
     activity: (vocator.activity ?? []).map(
       ({ key, label = key, labels = {}, sentence, sentences = {} }: Record<string, any>) => ({
         kind: `${vocator.id}:${key}`,
@@ -141,6 +146,68 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
     screenDir: existsSync(join(screenDir, 'index.js')) ? screenDir : undefined,
   }
 }
+
+interface Manifest {
+  id: string
+  categories?: { id: string; title: string; titles?: Record<string, string> }[]
+  permissions?: {
+    key: string
+    title?: string
+    titles?: Record<string, string>
+    description: string
+    descriptions?: Record<string, string>
+    category?: string
+    owned?: boolean
+  }[]
+}
+
+/**
+ * What the plugin adds to the list of permissions. Its id comes before every key and category, so it
+ * can never change one of Vocator or of another plugin.
+ */
+function readPermissions({ id, categories = [], permissions = [] }: Manifest) {
+  const keys = permissions.map(({ key }) => key)
+  return {
+    categories: categories.map((own) => ({ titles: {}, ...own, id: `${id}.${own.id}` })),
+    permissions: permissions.map(({ key, category, ...permission }) => {
+      const { title = '', titles = {}, description, descriptions = {}, owned = false } = permission
+      const view = key.replace(/(^|\.)(edit|delete)$/, '$1view')
+      const own = categories.some((known) => known.id === category)
+      return {
+        ...{ key: `${id}.${key}`, description, descriptions, owned },
+        ...(title ? { title, titles } : usualTitles[lastPart(key)]!),
+        needs: view !== key && keys.includes(view) ? `${id}.${view}` : undefined,
+        category: own ? `${id}.${category}` : (category ?? id),
+      }
+    }),
+  }
+}
+
+/** Says what is wrong with the permissions in a package.json, for the one who makes the plugin. */
+function findMistake({ id, categories = [], permissions = [] }: Manifest) {
+  const isId = (id: unknown) => typeof id === 'string' && /^[a-z][\w-]*(\.[a-z][\w-]*)*$/i.test(id)
+  const known = [id, ...corePermissions.map((group) => group.id)]
+  for (const category of categories) {
+    if (!isId(category.id)) return `"${category.id}" cannot be the id of a category.`
+    if (known.includes(category.id)) return `There is already a category "${category.id}".`
+    if (!category.title) return `The category "${category.id}" has no title.`
+    known.push(category.id)
+  }
+  const keys = new Set<string>()
+  for (const { key, title, description, category } of permissions) {
+    if (!isId(key)) return `"${key}" cannot be the key of a permission.`
+    if (keys.has(key)) return `The permission "${key}" is there twice.`
+    if (!title && !usualTitles[lastPart(key)]) return `The permission "${key}" has no title.`
+    if (!description) return `The permission "${key}" has no description.`
+    if (category && !known.includes(category)) return `There is no category "${category}".`
+    keys.add(key)
+  }
+}
+
+const lastPart = (key: string) => key.slice(key.lastIndexOf('.') + 1)
+
+/** Whether Vocator uses this itself, so a plugin with this id would share its permissions. */
+const isCore = (id: string) => corePermissions.some((group) => group.id === id)
 
 const npmOptions = [
   '--omit=dev',
