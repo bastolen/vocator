@@ -51,7 +51,7 @@ interface Permission {
   owned: boolean
 }
 
-interface Group {
+export interface Group {
   title: string
   titles: Record<string, string>
   plugin: boolean

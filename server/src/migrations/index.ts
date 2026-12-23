@@ -3,6 +3,7 @@ import { users } from './0001-users.ts'
 import { saferLogin } from './0002-safer-login.ts'
 import { people } from './0003-people.ts'
 import { mode } from './0004-mode.ts'
+import { activity } from './0005-activity.ts'
 
 /**
  * Every change to the database tables, in order. Vocator runs the new ones when it starts, so
@@ -13,4 +14,5 @@ export const migrations: Migrations = {
   '0002-safer-login': saferLogin,
   '0003-people': people,
   '0004-mode': mode,
+  '0005-activity': activity,
 }

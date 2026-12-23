@@ -1,4 +1,9 @@
-import { KeyIcon, PuzzlePieceIcon, UsersIcon } from '@phosphor-icons/react'
+import {
+  ClockCounterClockwiseIcon,
+  KeyIcon,
+  PuzzlePieceIcon,
+  UsersIcon,
+} from '@phosphor-icons/react'
 import { useUser } from '@vocator/plugin-kit/screen'
 import { Avatar, SideMenu, useWords } from '@vocator/ui-kit'
 import { words } from '../words.ts'
@@ -17,7 +22,10 @@ export function useSettings() {
     },
     {
       title: text.thisVocator,
-      items: [{ to: '/settings/plugins', title: text.plugins, icon: PuzzlePieceIcon }],
+      items: [
+        { to: '/settings/plugins', title: text.plugins, icon: PuzzlePieceIcon },
+        { to: '/settings/activity', title: text.activity, icon: ClockCounterClockwiseIcon },
+      ],
     },
   ]
 }

@@ -200,6 +200,8 @@ const en = {
   reach: { all: 'Everyone’s', role: 'Same role', own: 'Only their own', none: 'No' },
   yes: 'Yes',
 
+  activity: 'Activity',
+
   // Plugins
   plugins: 'Plugins',
   pluginsIntro: 'Plugins add screens and features to Vocator.',
@@ -411,6 +413,8 @@ const nl: typeof en = {
   },
   reach: { all: 'Van iedereen', role: 'Zelfde rol', own: 'Alleen eigen werk', none: 'Nee' },
   yes: 'Ja',
+
+  activity: 'Activiteit',
 
   plugins: 'Plugins',
   pluginsIntro: 'Plugins voegen schermen en functies toe aan Vocator.',

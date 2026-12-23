@@ -5,6 +5,15 @@ import { pathToFileURL } from 'node:url'
 import type { ServerPlugin } from '@vocator/plugin-kit/server'
 import type { Permission } from './permissions.ts'
 
+export interface ActivityKind {
+  /** For example `hello:greeted`. */
+  kind: string
+  label: string
+  labels: Record<string, string>
+  sentence: string
+  sentences: Record<string, string>
+}
+
 /**
  * A plugin is an npm package with this in its package.json:
  *
@@ -17,6 +26,15 @@ import type { Permission } from './permissions.ts'
  *   "permissions": [{ "key": "greet", "label": "Say hello", "labels": { "nl": "Hallo zeggen" } }]
  *
  * Keys that end in `view`, `edit`, `delete` or `send` share a row under Roles, with a column each.
+ *
+ * It can also write entries in the activity log. A sentence can have a place for `{who}` did it and
+ * for `{what}` it was about. The label is for the filter:
+ *
+ *   "activity": [{
+ *     "key": "greeted",
+ *     "label": "Greeting", "labels": { "nl": "Begroeting" },
+ *     "sentence": "{who} greeted {what}", "sentences": { "nl": "{who} begroette {what}" }
+ *   }]
  *
  * It has one or both of these files:
  *
@@ -34,6 +52,7 @@ export interface Plugin {
   /** From the package.json of the plugin. */
   description: string
   permissions: Permission[]
+  activity: ActivityKind[]
   serverFile?: string
   screenDir?: string
 }
@@ -109,6 +128,15 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
       labels: permission.labels ?? {},
       owned: permission.owned ?? false,
     })),
+    activity: (vocator.activity ?? []).map(
+      ({ key, label = key, labels = {}, sentence, sentences = {} }: Record<string, any>) => ({
+        kind: `${vocator.id}:${key}`,
+        label,
+        labels,
+        sentence: sentence ?? `{who}: ${label}`,
+        sentences,
+      }),
+    ),
     serverFile: existsSync(serverFile) ? serverFile : undefined,
     screenDir: existsSync(join(screenDir, 'index.js')) ? screenDir : undefined,
   }

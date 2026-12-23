@@ -2,6 +2,7 @@ import type { Database } from '@vocator/plugin-kit/server'
 import { Router } from 'express'
 import type { Kysely } from 'kysely'
 import { z } from 'zod'
+import { changes, record } from './activity.ts'
 import { fail, isLinked, isTaken } from './errors.ts'
 import type { PermissionGroup } from './permissions.ts'
 
@@ -35,37 +36,76 @@ export function rolesRouter(db: Kysely<Database>, groups: PermissionGroup[]) {
   })
 
   router.post('/', async (request, response) => {
-    const role = await db
-      .insertInto('roles')
-      .values(Role.parse(request.body))
-      .returning('id')
-      .executeTakeFirstOrThrow()
-      .catch(explain)
-    response.status(201).json(role)
+    const { name, description, permissions } = Role.parse(request.body)
+    const id = await db.transaction().execute(async (transaction) => {
+      const { id } = await transaction
+        .insertInto('roles')
+        .values({ name, description, permissions })
+        .returning('id')
+        .executeTakeFirstOrThrow()
+        .catch(explain)
+      await record(transaction, {
+        kind: 'role.made',
+        userId: request.user.id,
+        subject: { id, name },
+        details: { ...(description && { description }), ...permissions },
+        address: request.ip,
+      })
+      return id
+    })
+    response.status(201).json({ id })
   })
 
   // The administrator role stays as it is, so nobody can lock everyone out.
   router.put('/:id', async (request, response) => {
     const { id } = Id.parse(request.params)
-    const { numUpdatedRows } = await db
-      .updateTable('roles')
-      .set(Role.parse(request.body))
-      .where('id', '=', id)
-      .where('admin', '=', false)
-      .executeTakeFirstOrThrow()
-      .catch(explain)
-    if (!numUpdatedRows) throw fail(404, 'There is no role here that you can change.', 'no-role')
+    const role = Role.parse(request.body)
+    await db.transaction().execute(async (transaction) => {
+      const before = await transaction
+        .selectFrom('roles')
+        .select(['name', 'description', 'permissions'])
+        .where('id', '=', id)
+        .where('admin', '=', false)
+        .forUpdate()
+        .executeTakeFirst()
+      if (!before) throw fail(404, 'There is no role here that you can change.', 'no-role')
+      await transaction.updateTable('roles').set(role).where('id', '=', id).execute().catch(explain)
+      const flat = ({ name, description, permissions }: typeof before) => ({
+        name,
+        description,
+        ...permissions,
+      })
+      const details = changes(flat(before), flat(role))
+      if (!Object.keys(details).length) return
+      await record(transaction, {
+        kind: 'role.changed',
+        userId: request.user.id,
+        subject: { id, name: before.name },
+        details,
+        address: request.ip,
+      })
+    })
     response.json({ id })
   })
 
   router.delete('/:id', async (request, response) => {
     const { id } = Id.parse(request.params)
-    await db
-      .deleteFrom('roles')
-      .where('id', '=', id)
-      .where('admin', '=', false)
-      .execute()
-      .catch(explain)
+    await db.transaction().execute(async (transaction) => {
+      const role = await transaction
+        .deleteFrom('roles')
+        .where('id', '=', id)
+        .where('admin', '=', false)
+        .returning('name')
+        .executeTakeFirst()
+        .catch(explain)
+      if (!role) return
+      await record(transaction, {
+        kind: 'role.deleted',
+        userId: request.user.id,
+        subject: { id, name: role.name },
+        address: request.ip,
+      })
+    })
     response.json({ id })
   })
 

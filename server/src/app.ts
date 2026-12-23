@@ -3,6 +3,8 @@ import { join } from 'node:path'
 import type { Database } from '@vocator/plugin-kit/server'
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { sql, type Kysely } from 'kysely'
+import { record, recordPlugins } from './activity.ts'
+import { activityRouter } from './activity-routes.ts'
 import { createAuth } from './auth.ts'
 import { createRedirects, isPage } from './redirects.ts'
 import { migrate } from './database.ts'
@@ -29,6 +31,8 @@ interface Options {
   log?: RequestHandler
   pluginsDir: string
   webDir: string
+  /** After how many days an entry of the activity log is deleted. */
+  activityDays: number
 }
 
 /** What the browser gets to know about a plugin. */
@@ -54,6 +58,7 @@ export async function createApp({
   log,
   pluginsDir,
   webDir,
+  activityDays,
 }: Options) {
   const auth = createAuth({ db, publicUrl, secret, sendMail })
   const app = express()
@@ -81,7 +86,7 @@ export async function createApp({
     ],
     auth.handler,
   )
-  app.post('/auth/api/auth/change-password', auth.requireLogin, auth.handler)
+  app.post('/auth/api/auth/change-password', auth.requireLogin, auth.changePassword)
   app.use('/auth/api', express.json())
 
   app.get('/api/health', async (_request, response) => {
@@ -110,6 +115,7 @@ export async function createApp({
   app.use('/auth/plugin-files', auth.requireLogin)
 
   const installed = listPlugins(pluginsDir)
+  await recordPlugins(db, installed)
   const groups = [
     ...corePermissions,
     ...installed.flatMap(({ title, titles, permissions }) =>
@@ -127,6 +133,11 @@ export async function createApp({
     usersRouter({ db, auth, organisation, sendMail }),
   )
   api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups))
+  api.use(
+    '/activity',
+    adminOnly,
+    activityRouter({ db, groups, plugins: installed, days: activityDays }),
+  )
 
   const plugins: PluginInfo[] = []
   api.get('/plugins', allow('signed-in'), (_request, response) => {
@@ -142,6 +153,7 @@ export async function createApp({
     titles,
     description,
     permissions,
+    activity,
     serverFile,
     screenDir,
   } of installed) {
@@ -154,6 +166,13 @@ export async function createApp({
           router,
           db,
           allow,
+          async record(db, entry) {
+            const kind = `${id}:${entry.kind}` as const
+            if (!activity.some((known) => known.kind === kind)) {
+              throw new Error(`"${entry.kind}" is not under "activity" in the package.json.`)
+            }
+            await record(db, { ...entry, kind })
+          },
           migrate: (migrations) =>
             migrate(db, `plugin_${id.replaceAll('-', '_')}_migrations`, migrations),
         })

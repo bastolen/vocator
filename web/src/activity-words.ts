@@ -1,0 +1,289 @@
+import { plural } from '@vocator/ui-kit'
+import type { Kind } from '../../server/src/activity.ts'
+
+interface KindWords {
+  /** In the filter. */
+  label: string
+  /** What someone reads. `who` did it, and `what` is the person or thing it was about. */
+  sentence: (who: string, what: string, details: Record<string, unknown>) => string
+}
+
+/** The words of the activity log. Every kind of the server needs them. */
+const en = {
+  intro: (days: number) =>
+    `Who signed in and who changed what. Vocator deletes this after ${plural('en', days, { one: '1 day', other: `${days} days` })}.`,
+  person: 'Person',
+  everyone: 'Everyone',
+  deletedPerson: 'Deleted',
+  kind: 'What',
+  everything: 'Everything',
+  period: 'When',
+  periods: {
+    all: 'The whole period',
+    today: 'Today',
+    week: 'The last 7 days',
+    days: 'Choose the days',
+  },
+  from: 'From',
+  until: 'Up to and including',
+  nothingYet: 'Nothing has happened yet',
+  nothingYetText: 'You will see here who signs in and who changes something.',
+  nothingFound: 'Nothing found',
+  nothingFoundText: 'Choose another person, period or kind of activity.',
+  clearFilters: 'Show everything',
+  showOlder: 'Show older activity',
+  noOlder: 'There is nothing older.',
+  shown: (count: number, shown: string) =>
+    plural('en', count, { one: `${shown} line shown`, other: `${shown} lines shown` }),
+  /** In the place of a name, for a command on the server. */
+  onServer: 'Someone on the server',
+  address: (address: string) => `IP address ${address}`,
+  changed: (field: string, from: string, to: string) => `${field}: from ${from} to ${to}`,
+  fact: (field: string, value: string) => `${field}: ${value}`,
+  nothing: 'nothing',
+  yes: 'yes',
+  no: 'no',
+  fields: {
+    name: 'Name',
+    email: 'Email',
+    role: 'Role',
+    description: 'What it is for',
+    byEmail: 'Sent by email',
+    version: 'Version',
+    signedIn: 'By someone who was already signed in',
+  } as Record<string, string>,
+  groups: {
+    login: 'Signing in',
+    password: 'Passwords',
+    user: 'Users',
+    role: 'Roles',
+    plugin: 'Plugins',
+  } as Record<string, string>,
+  kinds: {
+    'login.in': { label: 'Signed in', sentence: (who) => `${who} signed in` },
+    'login.failed': {
+      label: 'Failed attempts',
+      sentence: (_who, what, { attempts, signedIn }) =>
+        signedIn
+          ? `${attempts} wrong passwords in a row for ${what}`
+          : `${attempts} failed attempts to sign in as ${what}`,
+    },
+    'login.out': { label: 'Signed out', sentence: (who) => `${who} signed out` },
+    'password.changed': {
+      label: 'Password changed',
+      sentence: (who, what) =>
+        what ? `${who} changed the password of ${what}` : `${who} changed their password`,
+    },
+    'password.asked': {
+      label: 'Forgot a password',
+      sentence: (_who, what) => `Someone asked for a new password for ${what}`,
+    },
+    'password.link': {
+      label: 'Link made',
+      sentence: (who, what) => `${who} made a link for ${what} to choose a password`,
+    },
+    'password.reset': {
+      label: 'New password with a link',
+      sentence: (who) => `${who} chose a new password with a link`,
+    },
+    'user.first': {
+      label: 'First administrator',
+      sentence: (who) => `${who} set up this Vocator and is the first administrator`,
+    },
+    'user.admin': {
+      label: 'Administrator made on the server',
+      sentence: (who, what) => `${who} made ${what} an administrator`,
+    },
+    'user.invited': {
+      label: 'Invited',
+      sentence: (who, what) => `${who} invited ${what}`,
+    },
+    'user.joined': {
+      label: 'Accepted an invitation',
+      sentence: (who) => `${who} accepted the invitation and chose a password`,
+    },
+    'user.changed': {
+      label: 'Name or email changed',
+      sentence: (who, what) =>
+        what ? `${who} changed the details of ${what}` : `${who} changed their own details`,
+    },
+    'user.role': {
+      label: 'Role given',
+      sentence: (who, what) => `${who} changed the role of ${what}`,
+    },
+    'user.off': { label: 'Switched off', sentence: (who, what) => `${who} switched ${what} off` },
+    'user.on': { label: 'Switched on', sentence: (who, what) => `${who} switched ${what} on` },
+    'user.deleted': { label: 'User deleted', sentence: (who, what) => `${who} deleted ${what}` },
+    'role.made': {
+      label: 'Role made',
+      sentence: (who, what) => `${who} made the role ${what}`,
+    },
+    'role.changed': {
+      label: 'Role changed',
+      sentence: (who, what) => `${who} changed the role ${what}`,
+    },
+    'role.deleted': {
+      label: 'Role deleted',
+      sentence: (who, what) => `${who} deleted the role ${what}`,
+    },
+    'plugin.added': {
+      label: 'Plugin added',
+      sentence: (_who, what) => `The plugin ${what} was added`,
+    },
+    'plugin.updated': {
+      label: 'Plugin updated',
+      sentence: (_who, what) => `The plugin ${what} was updated`,
+    },
+    'plugin.removed': {
+      label: 'Plugin removed',
+      sentence: (_who, what) => `The plugin ${what} was removed`,
+    },
+  } satisfies Record<Kind, KindWords> as Record<string, KindWords>,
+}
+
+const nl: typeof en = {
+  intro: (days) =>
+    `Wie er inlogde en wie wat wijzigde. Vocator verwijdert dit na ${plural('nl', days, { one: '1 dag', other: `${days} dagen` })}.`,
+  person: 'Persoon',
+  everyone: 'Iedereen',
+  deletedPerson: 'Verwijderd',
+  kind: 'Wat',
+  everything: 'Alles',
+  period: 'Wanneer',
+  periods: {
+    all: 'De hele periode',
+    today: 'Vandaag',
+    week: 'De laatste 7 dagen',
+    days: 'Dagen kiezen',
+  },
+  from: 'Vanaf',
+  until: 'Tot en met',
+  nothingYet: 'Er is nog niets gebeurd',
+  nothingYetText: 'Je ziet hier wie er inlogt en wie iets wijzigt.',
+  nothingFound: 'Niets gevonden',
+  nothingFoundText: 'Kies een andere persoon, periode of soort activiteit.',
+  clearFilters: 'Alles tonen',
+  showOlder: 'Oudere activiteit tonen',
+  noOlder: 'Er is niets ouders.',
+  shown: (count, shown) =>
+    plural('nl', count, { one: `${shown} regel getoond`, other: `${shown} regels getoond` }),
+  onServer: 'Iemand op de server',
+  address: (address) => `IP-adres ${address}`,
+  changed: (field, from, to) => `${field}: van ${from} naar ${to}`,
+  fact: (field, value) => `${field}: ${value}`,
+  nothing: 'niets',
+  yes: 'ja',
+  no: 'nee',
+  fields: {
+    name: 'Naam',
+    email: 'E-mail',
+    role: 'Rol',
+    description: 'Waar de rol voor is',
+    byEmail: 'Per e-mail gestuurd',
+    version: 'Versie',
+    signedIn: 'Door iemand die al was ingelogd',
+  },
+  groups: {
+    login: 'Inloggen',
+    password: 'Wachtwoorden',
+    user: 'Gebruikers',
+    role: 'Rollen',
+    plugin: 'Plugins',
+  },
+  kinds: {
+    'login.in': { label: 'Ingelogd', sentence: (who) => `${who} heeft ingelogd` },
+    'login.failed': {
+      label: 'Mislukte pogingen',
+      sentence: (_who, what, { attempts, signedIn }) =>
+        signedIn
+          ? `${attempts} verkeerde wachtwoorden achter elkaar voor ${what}`
+          : `${attempts} mislukte pogingen om in te loggen als ${what}`,
+    },
+    'login.out': { label: 'Uitgelogd', sentence: (who) => `${who} heeft uitgelogd` },
+    'password.changed': {
+      label: 'Wachtwoord gewijzigd',
+      sentence: (who, what) =>
+        what
+          ? `${who} heeft het wachtwoord van ${what} gewijzigd`
+          : `${who} heeft het eigen wachtwoord gewijzigd`,
+    },
+    'password.asked': {
+      label: 'Wachtwoord vergeten',
+      sentence: (_who, what) => `Iemand vroeg om een nieuw wachtwoord voor ${what}`,
+    },
+    'password.link': {
+      label: 'Link gemaakt',
+      sentence: (who, what) =>
+        `${who} heeft een link gemaakt waarmee ${what} een wachtwoord kan kiezen`,
+    },
+    'password.reset': {
+      label: 'Nieuw wachtwoord met een link',
+      sentence: (who) => `${who} heeft met een link een nieuw wachtwoord gekozen`,
+    },
+    'user.first': {
+      label: 'Eerste beheerder',
+      sentence: (who) => `${who} heeft deze Vocator ingesteld en is de eerste beheerder`,
+    },
+    'user.admin': {
+      label: 'Beheerder gemaakt op de server',
+      sentence: (who, what) => `${who} heeft ${what} beheerder gemaakt`,
+    },
+    'user.invited': {
+      label: 'Uitgenodigd',
+      sentence: (who, what) => `${who} heeft ${what} uitgenodigd`,
+    },
+    'user.joined': {
+      label: 'Uitnodiging gebruikt',
+      sentence: (who) => `${who} heeft de uitnodiging gebruikt en een wachtwoord gekozen`,
+    },
+    'user.changed': {
+      label: 'Naam of e-mail gewijzigd',
+      sentence: (who, what) =>
+        what
+          ? `${who} heeft de gegevens van ${what} gewijzigd`
+          : `${who} heeft de eigen gegevens gewijzigd`,
+    },
+    'user.role': {
+      label: 'Rol gegeven',
+      sentence: (who, what) => `${who} heeft de rol van ${what} gewijzigd`,
+    },
+    'user.off': {
+      label: 'Uitgeschakeld',
+      sentence: (who, what) => `${who} heeft ${what} uitgeschakeld`,
+    },
+    'user.on': {
+      label: 'Ingeschakeld',
+      sentence: (who, what) => `${who} heeft ${what} ingeschakeld`,
+    },
+    'user.deleted': {
+      label: 'Gebruiker verwijderd',
+      sentence: (who, what) => `${who} heeft ${what} verwijderd`,
+    },
+    'role.made': {
+      label: 'Rol gemaakt',
+      sentence: (who, what) => `${who} heeft de rol ${what} gemaakt`,
+    },
+    'role.changed': {
+      label: 'Rol gewijzigd',
+      sentence: (who, what) => `${who} heeft de rol ${what} gewijzigd`,
+    },
+    'role.deleted': {
+      label: 'Rol verwijderd',
+      sentence: (who, what) => `${who} heeft de rol ${what} verwijderd`,
+    },
+    'plugin.added': {
+      label: 'Plugin toegevoegd',
+      sentence: (_who, what) => `De plugin ${what} is toegevoegd`,
+    },
+    'plugin.updated': {
+      label: 'Plugin bijgewerkt',
+      sentence: (_who, what) => `De plugin ${what} is bijgewerkt`,
+    },
+    'plugin.removed': {
+      label: 'Plugin verwijderd',
+      sentence: (_who, what) => `De plugin ${what} is verwijderd`,
+    },
+  },
+}
+
+export const activityWords = { en, nl }

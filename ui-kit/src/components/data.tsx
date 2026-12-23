@@ -259,12 +259,19 @@ export interface TimelineEvent {
 }
 
 /** What happened, newest first, under a heading per day. */
-export function Timeline({ days }: { days: { title: string; events: TimelineEvent[] }[] }) {
+export function Timeline({
+  days,
+  heading: Heading = 'h3',
+}: {
+  days: { title: string; events: TimelineEvent[] }[]
+  /** `h2` right under the title of a screen, so no level is left out. */
+  heading?: 'h2' | 'h3'
+}) {
   return (
     <div className="flex flex-col gap-6">
       {days.map((day) => (
         <section key={day.title}>
-          <h3 className="mb-1 font-semibold text-text-muted">{day.title}</h3>
+          <Heading className="mb-1 font-semibold text-text-muted">{day.title}</Heading>
           <ol>
             {day.events.map((event) => (
               <li key={event.id} className="flex items-start gap-3.5 py-2.5">
@@ -274,10 +281,12 @@ export function Timeline({ days }: { days: { title: string; events: TimelineEven
                   event.icon && <IconTile icon={event.icon} />
                 )}
                 <div className="min-w-0 grow">
-                  <p className="font-semibold">{event.title}</p>
-                  {event.detail && <p className="text-small text-text-muted">{event.detail}</p>}
+                  <p className="font-semibold break-words">{event.title}</p>
+                  {event.detail && (
+                    <p className="text-small break-words text-text-muted">{event.detail}</p>
+                  )}
                 </div>
-                <time className="text-small text-text-muted">{event.time}</time>
+                <time className="shrink-0 text-small text-text-muted">{event.time}</time>
               </li>
             ))}
           </ol>

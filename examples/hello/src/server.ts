@@ -10,7 +10,7 @@ declare module '@vocator/plugin-kit/server' {
 
 const Greeting = z.object({ name: z.string().min(1) })
 
-const plugin: ServerPlugin = async ({ router, db, migrate, allow }) => {
+const plugin: ServerPlugin = async ({ router, db, migrate, allow, record }) => {
   await migrate({
     async '0001-greetings'(db) {
       await sql`
@@ -39,7 +39,12 @@ const plugin: ServerPlugin = async ({ router, db, migrate, allow }) => {
   // POST /auth/api/plugins/hello/greetings
   router.post('/greetings', allow('hello.greet'), async (request, response) => {
     const { name } = Greeting.parse(request.body)
-    await db.insertInto('helloGreetings').values({ name, userId: request.user.id }).execute()
+    // The greeting and its line in the activity log belong together: both are saved, or neither.
+    await db.transaction().execute(async (transaction) => {
+      const userId = request.user.id
+      await transaction.insertInto('helloGreetings').values({ name, userId }).execute()
+      await record(transaction, { kind: 'greeted', userId, subject: { name }, address: request.ip })
+    })
     const { count } = await db
       .selectFrom('helloGreetings')
       .select((row) => row.fn.countAll<string>().as('count'))
