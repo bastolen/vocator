@@ -7,13 +7,17 @@
   ],
   "vocator": {
     "id": "hello",
-    "title": "Hello"
+    "title": "Hello",
+    "titles": {
+      "nl": "Hallo"
+    }
   },
   "scripts": {
     "build": "vite build"
   },
   "devDependencies": {
     "@vocator/plugin-kit": "workspace:*",
+    "@vocator/ui-kit": "workspace:*",
     "react": "^19.3.1",
     "vite": "^8.4.4"
   },

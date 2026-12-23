@@ -18,21 +18,24 @@ screens and API.
 
 1. For anything bigger than a small fix, open an issue first so we can agree on the approach.
 2. Create a branch from `main`.
-3. Make your change, and add or update tests.
+3. Make your change, and add or update tests. A new or changed component also needs its story in
+   `ui-kit/stories`. Everything has to work with the keyboard and a screen reader, and in every
+   language: see Accessibility and Languages in `pnpm storybook`.
 4. Commit using [Conventional Commits](https://www.conventionalcommits.org) (see below).
 5. Open a pull request and fill in the template. CI must pass before it can be merged.
 
 ## Tests
 
-The tests need the database, so start it first:
+The tests need the database, and a browser for the components:
 
 ```bash
+pnpm --filter @vocator/ui-kit exec playwright install chromium
 docker compose up --detach db
 pnpm typecheck
 pnpm test
 ```
 
-CI runs both on every pull request, along with a build and a check for known security problems in the
+CI runs both on every pull request, along with the builds and a check for known security problems in the
 packages Vocator uses.
 
 ## Commit messages

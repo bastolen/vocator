@@ -1,0 +1,30 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+
+<Meta title="Guide/Introduction" />
+
+# Introduction
+
+Vocator is Latin for the one who calls. In a Roman house the vocator went out to invite the guests to dinner. The product does the same work: it brings the right people in at the right moment.
+
+This guide holds everything you need to design a screen, an email or a plugin that belongs to Vocator. The components in it are the real ones: the app and every plugin use them.
+
+## The idea
+
+The logo is a V that waits for someone. The left stroke is heavy and tall, as in letters cut in Roman stone. The right arm stops short, and a dot completes it. The dot is the guest.
+
+Everything else follows from that. Wine is the room, the `color-call` dot is the person you invite, and there is only ever one of them in view.
+
+## Six rules
+
+1. **Live is wine, work is white.** Building happens on `color-surface`, which is white by day and nearly black in the dark. When people are moving through something right now, it stands on `color-wine`. A draft turns wine when it goes live.
+2. **Round is for people.** Letters, chips and dots of people are fully round. Nothing else is.
+3. **One coral dot.** Apart from the logo, `color-call` appears once per view, on the thing to look at now.
+4. **One filled button.** Each screen has one `main` button. Everything else is quieter.
+5. **Thickness is people.** In a campaign, a line is as thick as the number of people on it.
+6. **Never colour alone.** A status always has an icon and a word.
+
+## Finding your way
+
+- The buttons at the top put every component in the dark, on wine, in another language or from right to left.
+- Each component has a page with its rules, its props and examples. In a Playground you can change the props.
+- Every example is also a test, with the [accessibility](?path=/docs/guide-accessibility--docs) checks included. `pnpm test` runs them.

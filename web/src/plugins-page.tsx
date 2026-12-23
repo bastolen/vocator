@@ -1,23 +1,59 @@
-import { Page } from '@vocator/plugin-kit/screen'
+import { PuzzlePieceIcon } from '@phosphor-icons/react'
+import {
+  Code,
+  Empty,
+  IconTile,
+  List,
+  ListItem,
+  Notice,
+  Page,
+  Section,
+  Status,
+  useWords,
+} from '@vocator/ui-kit'
 import type { Plugin } from './app.tsx'
+import { words } from './words.ts'
 
 export function PluginsPage({ plugins }: { plugins: Plugin[] }) {
+  const text = useWords(words)
   return (
-    <Page title="Plugins">
-      {plugins.length === 0 && <p>No plugins are installed yet.</p>}
-      {plugins.map(({ packageName, version, title, error }) => (
-        <section key={packageName} className="rounded-card bg-surface-tint p-6">
-          <h2 className="font-display text-[26px] leading-[1.2] font-bold">{title}</h2>
-          <p className="text-sm text-text-muted">
-            {packageName} {version}
-          </p>
-          {error && <p className="mt-3 text-danger">Did not start. {error}</p>}
-        </section>
-      ))}
-      <p className="text-text-muted">
-        To add a plugin, run <code>vocator plugin add</code> with its name on your server, then
-        restart Vocator.
-      </p>
+    <Page title={text.plugins} intro={text.pluginsIntro}>
+      {plugins
+        .filter(({ error }) => error)
+        .map(({ packageName, title, error }) => (
+          <Notice key={packageName} tone="bad" title={text.didNotStart(title)}>
+            {error}
+          </Notice>
+        ))}
+      {plugins.length === 0 ? (
+        <Empty icon={PuzzlePieceIcon} title={text.noPlugins}>
+          {text.noPluginsText}
+        </Empty>
+      ) : (
+        <List>
+          {plugins.map(({ packageName, version, id, title, error, screen }) => (
+            <ListItem
+              key={packageName}
+              before={<IconTile icon={PuzzlePieceIcon} />}
+              title={title}
+              detail={`${packageName} ${version}`}
+              after={
+                error ? (
+                  <Status tone="bad">{text.stateBroken}</Status>
+                ) : (
+                  <Status tone="good">{text.stateWorks}</Status>
+                )
+              }
+              to={screen && !error ? `/plugins/${id}` : undefined}
+            />
+          ))}
+        </List>
+      )}
+      <Section title={text.addPlugin} intro={text.addPluginText}>
+        <Code>
+          {'docker compose exec vocator vocator plugin add <name>\ndocker compose restart vocator'}
+        </Code>
+      </Section>
     </Page>
   )
 }

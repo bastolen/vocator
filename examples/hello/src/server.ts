@@ -9,7 +9,7 @@ const plugin: ServerPlugin = ({ router, db }) => {
   router.get('/greeting', async (request, response) => {
     const { name } = Query.parse(request.query)
     const { rows } = await sql<{ now: Date }>`select now()`.execute(db)
-    response.json({ message: `Hello ${name}`, databaseTime: rows[0]!.now })
+    response.json({ name, databaseTime: rows[0]!.now })
   })
 }
 

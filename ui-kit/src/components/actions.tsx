@@ -1,0 +1,252 @@
+import { CaretDownIcon, CircleNotchIcon, XIcon } from '@phosphor-icons/react'
+import type { ComponentProps, ReactNode } from 'react'
+import { Link } from 'react-router'
+import { cx, Glyph, type Icon } from './base.tsx'
+import { Menu, type MenuItem } from './menus.tsx'
+import { useText } from './language.tsx'
+
+const button =
+  'inline-flex shrink-0 items-center justify-center gap-2 rounded-control font-semibold whitespace-nowrap no-underline forced-colors:border'
+
+const kinds = {
+  main: 'bg-action text-on-action hover:bg-action-hover active:bg-action-pressed',
+  second:
+    'text-text shadow-[inset_0_0_0_1px_var(--color-edge)] hover:bg-surface-tint hover:shadow-[inset_0_0_0_1px_var(--color-control-border)] active:bg-surface-strong',
+  quiet: 'text-link hover:bg-quiet-hover active:bg-quiet-pressed',
+  danger: 'bg-danger-fill text-white hover:bg-danger-hover active:bg-danger-pressed',
+}
+
+const sizes = {
+  small: 'h-8 px-[11px] text-[13.5px]',
+  normal: 'h-[38px] px-[15px] text-body max-sm:h-11 max-sm:text-[15px]',
+  large: 'h-[46px] px-5 text-base',
+}
+
+const off = 'cursor-default text-disabled-text'
+
+export interface ButtonProps extends ComponentProps<'button'> {
+  /** main: what you came to do, one per screen. danger: only inside a dialog. */
+  kind?: 'main' | 'second' | 'quiet' | 'danger'
+  size?: 'small' | 'normal' | 'large'
+  icon?: Icon
+  /** Shows a turning icon and ignores clicks while something is being done. */
+  busy?: boolean
+  /** Makes it a link to another screen, such as `/contacts`. */
+  to?: string
+}
+
+export function Button({
+  kind = 'main',
+  size = 'normal',
+  icon,
+  busy,
+  to,
+  className,
+  children,
+  ...props
+}: ButtonProps) {
+  const disabled = props.disabled
+  const look = cx(
+    button,
+    sizes[size],
+    disabled ? cx(off, kind !== 'quiet' && 'bg-surface-strong') : kinds[kind],
+    className,
+  )
+  const inside = (
+    <>
+      {busy ? (
+        <Glyph icon={CircleNotchIcon} size={17} className="animate-spin" />
+      ) : (
+        icon && <Glyph icon={icon} size={17} />
+      )}
+      {children}
+    </>
+  )
+  if (to) {
+    return (
+      <Link to={to} className={look}>
+        {inside}
+      </Link>
+    )
+  }
+  return (
+    <button
+      {...props}
+      aria-busy={busy || undefined}
+      onClick={busy ? (event) => event.preventDefault() : props.onClick}
+      className={look}
+    >
+      {inside}
+    </button>
+  )
+}
+
+export interface IconButtonProps extends ComponentProps<'button'> {
+  icon: Icon
+  /** Says what the button does. Shown when you point at it, and read aloud. */
+  label: string
+  /** With a border, for a button that stands alone. */
+  outlined?: boolean
+  /** For an arrow: turns it around where people read from right to left. */
+  mirror?: boolean
+}
+
+export function IconButton({
+  icon,
+  label,
+  outlined,
+  mirror,
+  className,
+  ...props
+}: IconButtonProps) {
+  return (
+    <button
+      type="button"
+      {...props}
+      aria-label={label}
+      className={cx(
+        button,
+        'group/tip relative size-[38px] max-sm:size-11',
+        props.disabled
+          ? off
+          : outlined
+            ? kinds.second
+            : 'hover:bg-surface-strong active:bg-quiet-pressed',
+        className,
+      )}
+    >
+      <Glyph icon={icon} mirror={mirror} />
+      <TipText>{label}</TipText>
+    </button>
+  )
+}
+
+/** The small dark label under a button. */
+export function TipText({ children }: { children: ReactNode }) {
+  return (
+    <span
+      aria-hidden
+      className="absolute top-full left-1/2 z-10 mt-2 hidden w-max max-w-56 -translate-x-1/2 animate-[appear_0.15s_0.3s_both] rounded-md bg-toast px-2.5 py-1.5 text-start text-small font-medium whitespace-normal text-white group-hover/tip:block group-focus-visible/tip:block before:absolute before:inset-x-0 before:-top-2 before:h-2 in-data-[tips=off]:hidden!"
+    >
+      {children}
+    </span>
+  )
+}
+
+export interface SplitButtonProps extends Omit<ButtonProps, 'to' | 'size' | 'kind'> {
+  /** The variants behind the arrow. */
+  items: MenuItem[]
+  /** What the arrow does, for screen readers. */
+  moreLabel?: string
+}
+
+export function SplitButton({ items, moreLabel, children, ...props }: SplitButtonProps) {
+  const text = useText()
+  return (
+    <span className="inline-flex gap-px">
+      <Button {...props} className="rounded-e-none">
+        {children}
+      </Button>
+      <Menu
+        items={items}
+        align="end"
+        trigger={(open) => (
+          <button
+            type="button"
+            aria-label={moreLabel ?? text.moreWays}
+            {...open}
+            className={cx(button, kinds.main, 'rounded-s-none px-[11px]')}
+          >
+            <Glyph icon={CaretDownIcon} size={15} />
+          </button>
+        )}
+      />
+    </span>
+  )
+}
+
+export interface SegmentedProps<T extends string> {
+  /** Says what you are choosing. Not visible, but read aloud. */
+  label: string
+  options: { value: T; label: string; icon?: Icon }[]
+  value: T
+  onChange: (value: T) => void
+}
+
+/** One of a few, to switch how you look at something. */
+export function Segmented<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: SegmentedProps<T>) {
+  return (
+    <span
+      role="group"
+      aria-label={label}
+      className="inline-flex w-fit max-w-full flex-wrap rounded-[9px] bg-surface-strong p-[3px]"
+    >
+      {options.map((option) => {
+        const on = option.value === value
+        return (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChange(option.value)}
+            className={cx(
+              'flex h-8 items-center gap-2 rounded-[7px] px-4 whitespace-nowrap max-sm:h-10',
+              on
+                ? 'bg-[light-dark(#fff,#fbefec)] font-semibold text-ink shadow-[0_0_0_1px_var(--color-control-border)] forced-colors:border'
+                : 'font-medium',
+            )}
+          >
+            {option.icon && <Glyph icon={option.icon} size={16} />}
+            {option.label}
+          </button>
+        )
+      })}
+    </span>
+  )
+}
+
+export interface BulkBarProps {
+  /** Such as "3 people selected". */
+  label: string
+  /** Buttons for what you can do with the selection. */
+  children: ReactNode
+  onClose: () => void
+}
+
+/** Appears at the bottom of a list once something in it is selected. */
+export function BulkBar({ label, children, onClose }: BulkBarProps) {
+  const text = useText()
+  return (
+    <div
+      role="region"
+      aria-label={label}
+      data-surface="wine"
+      data-sticky
+      className="sticky bottom-6 z-10 mx-auto flex w-max max-w-full flex-wrap items-center gap-1 rounded-float py-2 pe-2 ps-[18px] shadow-float"
+    >
+      <span role="status" className="me-3 text-[15px] font-semibold">
+        {label}
+      </span>
+      {children}
+      <IconButton icon={XIcon} label={text.clearSelection} onClick={onClose} />
+    </div>
+  )
+}
+
+/** A link inside a sentence. */
+export function TextLink(props: ComponentProps<typeof Link>) {
+  return (
+    <Link
+      {...props}
+      className={cx(
+        'font-semibold text-link underline underline-offset-3 hover:text-action-hover',
+        props.className,
+      )}
+    />
+  )
+}

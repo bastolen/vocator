@@ -1,0 +1,58 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+
+<Meta title="Guide/Languages" />
+
+# Languages
+
+Vocator has i18n support, with English and Dutch translations. It follows the language of the device until someone chooses one. What is not translated shows in English.
+
+The globe at the top changes the language of the components here. The arrows next to it turn everything from right to left. The examples themselves stay English.
+
+## Words
+
+Never write a sentence straight into a component or a screen. Put the words of a screen together, and pick them with `useWords`. A plugin does the same and brings its own translations:
+
+```tsx
+import { Page, useWords } from '@vocator/ui-kit'
+
+const words = {
+  en: { title: 'Courses', free: (seats: string) => `${seats} seats free` },
+  nl: { title: 'Cursussen', free: (seats: string) => `${seats} plekken vrij` },
+}
+
+export default function CoursesScreen() {
+  const text = useWords(words)
+  return <Page title={text.title}>…</Page>
+}
+```
+
+- Translate whole sentences, with a function for what changes in them. Never glue parts together, because other languages have another order.
+- Use `plural` when the words depend on a number. English has two forms, Arabic has six.
+- Leave room. Dutch is often a third longer than English.
+- The title of a plugin in the menu comes from its `package.json`: `"titles": { "nl": "Cursussen" }`.
+
+## Dates and numbers
+
+`useLanguage` writes them the way people do in their own country:
+
+```tsx
+const { date, number } = useLanguage()
+
+date('2027-01-14') // 14 January 2027, or 14 januari 2027
+date(course.start, { dateStyle: 'medium', timeStyle: 'short' })
+number(1204) // 1,204 or 1.204
+number(0.42, { style: 'percent' })
+```
+
+## From right to left
+
+Arabic, Hebrew, Persian and Urdu read from right to left. Vocator has no translation in them yet, but the components are ready. [A screen in Arabic](?path=/docs/in-use-righttoleft--docs) shows how that looks.
+
+- In your own CSS, write `margin-inline-start` instead of `margin-left`, and `text-align: start` instead of `left`.
+- An arrow that means "next" or "back" turns around. Give a `Glyph` or an `IconButton` with one `mirror`. A picture of a thing, such as a clock or a pencil, does not turn around.
+- Put a name, an email address or anything else that people typed in a `<bdi>`, so that it cannot mix up the sentence around it. The components do this for titles and details.
+- The brand fonts have no Arabic letters. Noto Sans Arabic takes over by itself, and is only loaded when it is needed.
+
+## Add a language
+
+Copy `en` in `ui-kit/src/components/words.ts` and in `web/src/words.ts`, translate it, and add it to `words` and `languages`. TypeScript tells you what is still missing.

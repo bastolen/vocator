@@ -1,15 +1,15 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ServerPlugin } from '@vocator/plugin-kit/server'
 
 /**
  * A plugin is an npm package with this in its package.json:
  *
- *   "vocator": { "id": "hello", "title": "Hello" }
+ *   "vocator": { "id": "hello", "title": "Hello", "titles": { "nl": "Hallo" } }
  *
- * and one or both of these files:
+ * where `titles` has the title in other languages, and one or both of these files:
  *
  *   dist/server.js         adds API routes, loaded when Vocator starts
  *   dist/screen/index.js   adds a screen, loaded by the browser when someone opens it
@@ -21,6 +21,7 @@ export interface Plugin {
   version: string
   id: string
   title: string
+  titles: Record<string, string>
   serverFile?: string
   screenDir?: string
 }
@@ -35,7 +36,8 @@ export function addPlugin(pluginsDir: string, source: string) {
   if (!existsSync(manifest)) writeFileSync(manifest, '{ "private": true }\n')
 
   const before = installedPackages(pluginsDir)
-  npm(pluginsDir, 'install', source)
+  // npm runs in the plugins folder, so a path such as ./my-plugin has to be made complete first.
+  npm(pluginsDir, 'install', /^\.\.?\//.test(source) ? resolve(source) : source)
 
   const problem = findProblem(pluginsDir, before)
   if (!problem) return
@@ -87,6 +89,7 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
     version,
     id: vocator.id,
     title: vocator.title,
+    titles: vocator.titles ?? {},
     serverFile: existsSync(serverFile) ? serverFile : undefined,
     screenDir: existsSync(join(screenDir, 'index.js')) ? screenDir : undefined,
   }

@@ -3,7 +3,7 @@ import { once } from 'node:events'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, relative, resolve } from 'node:path'
 import type { Database } from '@vocator/plugin-kit/server'
 import { Kysely, PostgresDialect } from 'kysely'
 import pg from 'pg'
@@ -22,7 +22,8 @@ const db = new Kysely<Database>({
 beforeAll(() => {
   const build = spawnSync('pnpm', ['build'], { cwd: helloDir, encoding: 'utf8' })
   expect(build.status, build.stdout + build.stderr).toBe(0)
-  addPlugin(pluginsDir, helloDir)
+  // As in the README: a path from the folder you are in.
+  addPlugin(pluginsDir, `./${relative('.', helloDir)}`)
 }, 120_000)
 
 afterAll(async () => {
@@ -55,7 +56,7 @@ async function startApp() {
 test('a plugin adds an API route that can use the database', async () => {
   const get = await startApp()
   const response = await get('/api/plugins/hello/greeting?name=Bas')
-  expect(await response.json()).toEqual({ message: 'Hello Bas', databaseTime: expect.any(String) })
+  expect(await response.json()).toEqual({ name: 'Bas', databaseTime: expect.any(String) })
   expect((await get('/api/plugins/hello/greeting')).status).toBe(400)
 })
 
@@ -64,7 +65,12 @@ test('a plugin adds a screen that uses the React of Vocator', async () => {
   const [plugin] = await (await get('/api/plugins')).json()
   const body = await (await get(plugin.screen)).text()
   const imports = [...body.matchAll(/from\s*"([^"]+)"/g)].map((match) => match[1])
-  expect(imports.sort()).toEqual(['@vocator/plugin-kit/screen', 'react', 'react/jsx-runtime'])
+  expect(imports.sort()).toEqual([
+    '@vocator/plugin-kit/screen',
+    '@vocator/ui-kit',
+    'react',
+    'react/jsx-runtime',
+  ])
 })
 
 test('the server part of a plugin is not public', async () => {

@@ -1,7 +1,8 @@
 {
   "compilerOptions": {
     "target": "esnext",
-    "module": "nodenext",
+    "module": "esnext",
+    "moduleResolution": "bundler",
     "lib": ["esnext", "dom", "dom.iterable"],
     "types": ["node"],
     "jsx": "react-jsx",
@@ -13,6 +14,6 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["server", "web", "plugin-kit", "examples"],
+  "include": ["server", "web", "plugin-kit", "ui-kit", "ui-kit/.storybook", "examples"],
   "exclude": ["**/dist", "**/node_modules"]
 }

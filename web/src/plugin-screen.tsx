@@ -1,13 +1,30 @@
+import { Loading, Notice, useWords } from '@vocator/ui-kit'
 import { Component, lazy, Suspense, useState, type ReactNode } from 'react'
 import type { Plugin } from './app.tsx'
+import { words } from './words.ts'
 
 /** Fetches a plugin's screen from the server and shows it. */
 export function PluginScreen({ plugin }: { plugin: Plugin }) {
   const [Screen] = useState(() => lazy(() => import(/* @vite-ignore */ plugin.screen!)))
+  const text = useWords(words)
   return (
-    <ErrorBoundary title={plugin.title}>
+    <ErrorBoundary
+      instead={
+        <div className="p-14 max-sm:p-4">
+          <Notice tone="bad" title={text.screenFailed(plugin.title)}>
+            {text.screenFailedText}
+          </Notice>
+        </div>
+      }
+    >
       {plugin.style && <link rel="stylesheet" href={plugin.style} precedence="default" />}
-      <Suspense>
+      <Suspense
+        fallback={
+          <div className="p-14 max-sm:p-4">
+            <Loading />
+          </div>
+        }
+      >
         <Screen />
       </Suspense>
     </ErrorBoundary>
@@ -15,7 +32,7 @@ export function PluginScreen({ plugin }: { plugin: Plugin }) {
 }
 
 /** Keeps the rest of Vocator working when a plugin's screen crashes. */
-class ErrorBoundary extends Component<{ title: string; children: ReactNode }> {
+class ErrorBoundary extends Component<{ instead: ReactNode; children: ReactNode }> {
   override state = { failed: false }
 
   static getDerivedStateFromError() {
@@ -23,12 +40,6 @@ class ErrorBoundary extends Component<{ title: string; children: ReactNode }> {
   }
 
   override render() {
-    if (!this.state.failed) return this.props.children
-    return (
-      <p className="p-8 text-danger">
-        {this.props.title} could not be shown. Reload the page, or ask the maker of this plugin for
-        help.
-      </p>
-    )
+    return this.state.failed ? this.props.instead : this.props.children
   }
 }

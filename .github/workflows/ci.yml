@@ -41,6 +41,9 @@ jobs:
       - name: Build
         run: pnpm build
 
+      - name: Build Storybook
+        run: pnpm build:storybook
+
   tests:
     name: Tests
     runs-on: ubuntu-latest
@@ -67,6 +70,9 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup
+
+      - name: Install the browser for the component tests
+        run: pnpm --filter @vocator/ui-kit exec playwright install --with-deps --only-shell chromium
 
       - name: Tests
         run: pnpm test

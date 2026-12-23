@@ -10,7 +10,9 @@
   "scripts": {
     "dev": "pnpm --parallel --filter @vocator/server --filter @vocator/web dev",
     "build": "pnpm --filter @vocator/web build",
+    "build:storybook": "pnpm --filter @vocator/ui-kit build-storybook",
     "vocator": "node server/src/cli.ts",
+    "storybook": "pnpm --filter @vocator/ui-kit storybook",
     "typecheck": "tsc",
     "test": "vitest run"
   },

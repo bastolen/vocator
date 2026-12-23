@@ -5,8 +5,10 @@ COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 COPY server/package.json server/
 COPY web/package.json web/
 COPY plugin-kit/package.json plugin-kit/
+COPY ui-kit/package.json ui-kit/
 RUN pnpm install --frozen-lockfile --filter @vocator/web...
 COPY plugin-kit plugin-kit
+COPY ui-kit ui-kit
 COPY web web
 RUN pnpm --filter @vocator/web build
 # Keep only the packages the server needs while running.

@@ -1,0 +1,39 @@
+import { Meta } from '@storybook/addon-docs/blocks'
+import { ClearSpace, GuestList, Mistakes, Versions, WebsiteHero } from './brand.tsx'
+
+<Meta title="Guide/Logo" />
+
+# Logo
+
+- Use the logo wherever the name is not already visible. Use the mark for the app icon and the favicon.
+- On white, the letters are wine. On `color-wine` they are `color-plaster`. On `color-petal`, `color-call` or a mid tone, the whole logo is wine, with the dot.
+- Keep one dot of clear space on every side. Do not go below 20px high.
+- Vocator itself uses `web/public/logo.svg` and `web/public/favicon.svg`. Place a drawn file. Do not set the name in Ysabeau and call it the logo, because the V is drawn by hand.
+
+## Versions
+
+<Versions />
+
+## Clear space
+
+The dot is the measuring unit, so the space scales with the logo. The smallest logo is 20px high on screen and 6mm in print. Smaller than that, use the mark.
+
+<ClearSpace />
+
+## What breaks it
+
+The dot completes the right arm of the V. If it moves, changes colour or disappears into the background, the V falls apart.
+
+<Mistakes />
+
+## The guest list
+
+The brand pattern: a room full of people, and the one you are calling. An even grid of dots with exactly one in `color-call`, drawn half as large again. Use it for website bands, social images and slide covers. Keep it away from body text and out of the app.
+
+<GuestList />
+
+## A website opening
+
+A full wine field with the mark, cropped large. Keep the whole dot in view.
+
+<WebsiteHero />

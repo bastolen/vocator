@@ -30,7 +30,7 @@ A plugin is an npm package. Copy [examples/hello](examples/hello), which has bot
 
 | File | What it does |
 | --- | --- |
-| `package.json` | `"vocator": { "id": "hello", "title": "Hello" }` names the plugin and its menu item |
+| `package.json` | `"vocator": { "id": "hello", "title": "Hello" }` names the plugin and its menu item. `"titles": { "nl": "Hallo" }` translates it |
 | `src/server.ts` | Exports a function that gets an [Express](https://expressjs.com) `router` for `/api/plugins/<id>` and the database, `db` |
 | `src/screen.tsx` | Exports a React component, shown at `/plugins/<id>` |
 
@@ -39,9 +39,17 @@ Leave out the file you do not need. `vite build` turns them into the `dist` fold
 - Packages used by `server.ts` go in `dependencies`. Packages used by `screen.tsx` go in
   `devDependencies`, because they are built in.
 - Check input with [Zod](https://zod.dev). Vocator answers with status 400 when it does not match.
-- React and `@vocator/plugin-kit/screen` come from Vocator itself, so every plugin uses the same copy.
-- For looks, use the components from `@vocator/plugin-kit/screen` or import your own CSS file.
-  Tailwind classes only work inside Vocator, not in plugins.
+- `@vocator/plugin-kit` connects a plugin to Vocator, such as `api` to call the API.
+  `@vocator/ui-kit` has the components, so screens look like the rest of Vocator without any CSS.
+  `pnpm storybook` shows them, with a guide for plugins and a whole screen as an example.
+- Vocator has i18n support, with English and Dutch, and follows WCAG 2.2 AA. Please do the same in
+  your plugin. The guide in Storybook explains how.
+- Icons come from [Phosphor](https://phosphoricons.com). Add `@phosphor-icons/react` to your
+  `devDependencies`.
+- For something of your own, import a CSS file and use Vocator's values, such as
+  `var(--color-action)`. Tailwind classes only work inside Vocator, not in plugins.
+- React and both kits come from Vocator itself, so every plugin uses the same copy. Put them in your
+  `devDependencies`.
 
 To try your plugin, build it and install its folder with `pnpm vocator plugin add ./examples/hello`.
 
@@ -55,13 +63,16 @@ docker compose up --detach db
 pnpm dev
 ```
 
-Open http://localhost:5173. Check your work with `pnpm typecheck` and `pnpm test`.
+Open http://localhost:5173. Check your work with `pnpm typecheck` and `pnpm test`. The tests of the
+components run in a browser, which you download once with
+`pnpm --filter @vocator/ui-kit exec playwright install chromium`.
 
 | Folder | What is in it |
 | --- | --- |
 | `server` | The API, the command line and the plugin loader. Node.js runs the TypeScript as it is |
 | `web` | The screens, in React |
-| `plugin-kit` | What plugins can use from Vocator |
+| `plugin-kit` | What connects a plugin to Vocator: the build, the server part and calls to the API |
+| `ui-kit` | The components, colours and type that Vocator and every plugin use, with their rules and examples. `pnpm storybook` shows them at http://localhost:6006 |
 | `examples` | Example plugins |
 
 ## Contributing

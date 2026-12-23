@@ -2,7 +2,12 @@ packages:
   - server
   - web
   - plugin-kit
+  - ui-kit
   - examples/*
 
 # Wait 3 days (in minutes) after a release before installing it, in case it is pulled or compromised.
 minimumReleaseAge: 4320
+
+# Storybook uses esbuild, which works without its install script.
+allowBuilds:
+  esbuild: false

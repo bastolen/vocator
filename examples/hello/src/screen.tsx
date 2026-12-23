@@ -1,12 +1,30 @@
-import { api, Button, Field, Form, Page } from '@vocator/plugin-kit/screen'
+import { api } from '@vocator/plugin-kit/screen'
+import { Button, Field, Form, Page, useLanguage, useWords } from '@vocator/ui-kit'
 import { useState } from 'react'
 
+const words = {
+  en: {
+    title: 'Hello',
+    name: 'Your name',
+    say: 'Say hello',
+    hello: (name: string, time: string) => `Hello ${name}. The database clock says ${time}.`,
+  },
+  nl: {
+    title: 'Hallo',
+    name: 'Je naam',
+    say: 'Zeg hallo',
+    hello: (name: string, time: string) => `Hallo ${name}. De klok van de database zegt ${time}.`,
+  },
+}
+
 interface Greeting {
-  message: string
+  name: string
   databaseTime: string
 }
 
 export default function HelloScreen() {
+  const text = useWords(words)
+  const { date } = useLanguage()
   const [name, setName] = useState('')
   const [greeting, setGreeting] = useState<Greeting>()
 
@@ -15,17 +33,20 @@ export default function HelloScreen() {
   }
 
   return (
-    <Page title="Hello">
+    <Page title={text.title}>
       <Form action={greet}>
-        <Field label="Your name" value={name} onChange={(event) => setName(event.target.value)} required />
-        <Button>Say hello</Button>
+        <Field
+          label={text.name}
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+          required
+        />
+        <Button>{text.say}</Button>
       </Form>
-      {greeting && (
-        <p role="status">
-          {greeting.message}. The database clock says{' '}
-          {new Date(greeting.databaseTime).toLocaleTimeString()}.
-        </p>
-      )}
+      <p role="status">
+        {greeting &&
+          text.hello(greeting.name, date(greeting.databaseTime, { timeStyle: 'medium' }))}
+      </p>
     </Page>
   )
 }

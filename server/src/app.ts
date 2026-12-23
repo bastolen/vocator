@@ -17,6 +17,7 @@ interface PluginInfo {
   version: string
   id: string
   title: string
+  titles: Record<string, string>
   error: string | null
   screen: string | null
   style: string | null
@@ -33,7 +34,7 @@ export async function createApp({ db, pluginsDir, webDir }: Options) {
   })
 
   const plugins: PluginInfo[] = []
-  for (const { packageName, version, id, title, serverFile, screenDir } of listPlugins(pluginsDir)) {
+  for (const { packageName, version, id, title, titles, serverFile, screenDir } of listPlugins(pluginsDir)) {
     let error: string | null = null
     if (serverFile) {
       try {
@@ -54,6 +55,7 @@ export async function createApp({ db, pluginsDir, webDir }: Options) {
       version,
       id,
       title,
+      titles,
       error,
       screen: screenDir ? `${files}/index.js` : null,
       style: screenDir && existsSync(join(screenDir, 'style.css')) ? `${files}/style.css` : null,

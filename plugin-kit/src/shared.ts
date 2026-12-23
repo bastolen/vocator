@@ -7,4 +7,5 @@ export const sharedModules = [
   'react/jsx-runtime',
   'react-dom',
   '@vocator/plugin-kit/screen',
+  '@vocator/ui-kit',
 ]
