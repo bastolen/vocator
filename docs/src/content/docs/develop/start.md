@@ -1,0 +1,46 @@
+---
+title: Work on Vocator
+description: Run Vocator from the code and check your changes.
+sidebar:
+  order: 1
+---
+
+You need [Node.js](https://nodejs.org) 26, [pnpm](https://pnpm.io) and Docker.
+
+```bash
+git clone https://github.com/bastolen/vocator.git
+cd vocator
+pnpm install
+pnpm dev
+```
+
+Vocator is now at http://localhost:4100. The browser follows every change to the screens, and the
+server starts again after every change to its code. The terminal shows each request and each mistake.
+
+The database is new and empty, so the first screen asks you to make your own account. Or use a second
+terminal:
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev:examples` | Adds a few example people and roles to an empty database |
+| `pnpm create:admin` | Makes an administrator |
+| `pnpm dev:reset` | Deletes the database and the inbox, so the next `pnpm dev` begins empty |
+
+Emails go to an inbox on your own computer, at http://localhost:4103, and never to a real address. The
+database and the inbox have nothing to do with a Vocator that you really use.
+
+## Check your work
+
+```bash
+pnpm typecheck
+pnpm test
+```
+
+The tests need the database of `pnpm dev`, and a browser for the components, which you download once:
+
+```bash
+pnpm --filter @vocator/ui-kit exec playwright install chromium
+```
+
+[CONTRIBUTING.md](https://github.com/bastolen/vocator/blob/main/CONTRIBUTING.md) explains how to get a
+change merged.

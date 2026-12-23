@@ -14,7 +14,7 @@ const { db, drop } = await createTestDatabase()
 beforeAll(() => {
   const build = spawnSync('pnpm', ['build'], { cwd: helloDir, encoding: 'utf8' })
   expect(build.status, build.stdout + build.stderr).toBe(0)
-  // As in the README: a path from the folder you are in.
+  // As in the documentation: a path from the folder you are in.
   addPlugin(pluginsDir, `./${relative('.', helloDir)}`)
 }, 120_000)
 

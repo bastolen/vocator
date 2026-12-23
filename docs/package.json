@@ -1,0 +1,22 @@
+{
+  "name": "@vocator/docs",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "dev": "astro dev --port 4110",
+    "build": "astro build"
+  },
+  "devDependencies": {
+    "@astrojs/markdown-satteri": "^0.5.0",
+    "@astrojs/starlight": "^0.43.3",
+    "@fontsource-variable/hanken-grotesk": "^5.3.1",
+    "@fontsource-variable/ysabeau-office": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.5.2",
+    "satteri": "^0.11.7",
+    "starlight-links-validator": "^0.27.2",
+    "tailwindcss": "^4.3.5"
+  }
+}

@@ -8,5 +8,7 @@ The brand files are:
 
 - web/public/assets/favicon.svg
 - web/public/assets/logo.svg
+- docs/src/assets/logo-light.svg
+- docs/src/assets/logo-dark.svg
 
 The fonts Vocator ships are licensed separately (see LICENSES/).

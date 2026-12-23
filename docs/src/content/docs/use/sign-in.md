@@ -1,0 +1,22 @@
+---
+title: Sign in
+description: Signing in, choosing a password and what to do when it does not work.
+sidebar:
+  order: 1
+---
+
+## Your first time
+
+Someone invites you by email, or gives you a link. Open it, choose a password of at least 12
+characters, and you are in. The link works once, for 48 hours. After that, ask for a new one.
+
+## Forgot your password
+
+Choose **Forgot it?** on the login screen and enter your email address. You get a link to choose a new
+password. Nothing in your inbox after a few minutes? Look in your spam folder, or ask an
+administrator, who can give you a link too.
+
+## Too many tries
+
+After a few wrong passwords you have to wait before the next try. The wait gets longer each time, up
+to one minute.
