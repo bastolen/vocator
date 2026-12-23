@@ -1,11 +1,14 @@
+import type { Email } from '@vocator/emails'
 import { sql } from 'kysely'
-import { afterAll, beforeAll, expect, test } from 'vitest'
+import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { connect, migrate } from './database.ts'
 import { newContent, type Content } from './email-content.ts'
 import { migrations } from './migrations/index.ts'
 import { createTestDatabase, startVocator, type Send } from './testing.ts'
 
 const { db, url, drop } = await createTestDatabase()
+const mails: (Email & { to: string })[] = []
+let mailWorks = true
 let vocator: Awaited<ReturnType<typeof startVocator>>
 let send: Send
 
@@ -13,7 +16,11 @@ const path = '/auth/api/emails'
 const rights = { 'emails.view': 'all', 'emails.edit': 'all', 'emails.delete': 'all' } as const
 
 beforeAll(async () => {
-  vocator = await startVocator({ db })
+  const sendMail = async (mail: Email & { to: string }) => {
+    if (!mailWorks) throw new Error('No mail today')
+    mails.push(mail)
+  }
+  vocator = await startVocator({ db, sendMail })
   send = await vocator.logInWithRole(rights)
 })
 
@@ -21,6 +28,8 @@ afterAll(async () => {
   vocator.stop()
   await drop()
 })
+
+beforeEach(() => void mails.splice(0))
 
 const put = (json: unknown) => ({ method: 'PUT', json })
 const remove = { method: 'DELETE' }
@@ -103,6 +112,7 @@ test('every route needs its permission', async () => {
     ['emails.edit', `${path}/${id}/copy`, { json: { name: 'X' } }],
     ['emails.edit', `${path}/${id}/publish`, { json: { revision } }],
     ['emails.edit', `${path}/${id}/put-back`, { json: { revision, version: versions[0]!.id } }],
+    ['emails.edit', `${path}/${id}/test`, { json: { to: 'x@example.com' } }],
     ['emails.delete', `${path}/${id}`, remove],
   ]
   const before = [await count('emails'), await count('emailVersions'), await read(id)]
@@ -120,6 +130,7 @@ test('every route needs its permission', async () => {
     expect((await vocator.browser()(address, init)).status).toBe(401)
   }
   expect([await count('emails'), await count('emailVersions'), await read(id)]).toEqual(before)
+  expect(mails).toEqual([])
 })
 
 test('make, write, copy and delete an email, with entries in the activity log', async () => {
@@ -312,8 +323,66 @@ test('the preview has headers of its own', async () => {
   expect(list.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
 })
 
-test('too much text is refused', async () => {
-  const id = await make()
+test('a test goes to one address, with the words of the sample person', async () => {
+  const { id, versions } = await published('One')
+  await save(id, content('Two'))
+  await db.deleteFrom('activity').execute()
+  const ask = (json: object) => send(`${path}/${id}/test`, { json })
+  expect((await ask({ to: ' Bo@Example.com ' })).status).toBe(200)
+  expect((await ask({ to: 'bo@example.com', version: versions[0]!.id })).status).toBe(200)
+  expect(mails.map(({ to, subject, text }) => [to, subject, text])).toEqual([
+    ['bo@example.com', '[Test] Two', 'Two for Noor\n\nGo: https://example.com'],
+    ['bo@example.com', '[Test] One', 'One for Noor\n\nGo: https://example.com'],
+  ])
+  expect(mails[0]!.html).toContain('Two for Noor')
+  for (const to of ['a@example.com, b@example.com', 'a@example.com\nBcc: b@example.com', 'a', '']) {
+    await expectRefused(ask({ to }), 400, 'check-input')
+  }
+
+  mailWorks = false
+  const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await expectRefused(ask({ to: 'bo@example.com' }), 400, 'not-sent')
+  quiet.mockRestore()
+  mailWorks = true
+  const entries = await db
+    .selectFrom('activity')
+    .select(['kind', 'details'])
+    .orderBy('at')
+    .execute()
+  expect(entries).toEqual([
+    { kind: 'email.tested', details: { to: 'bo@example.com' } },
+    { kind: 'email.tested', details: { to: 'bo@example.com', version: 1 } },
+  ])
+})
+
+test('nobody sends more than 20 tests an hour, also not all at once', async () => {
+  const { id } = await published('One')
+  const someone = await vocator.logInWithRole(rights)
+  const ask = () => someone(`${path}/${id}/test`, { json: { to: 'bo@example.com' } })
+  const answers = await Promise.all(Array.from({ length: 30 }, ask))
+  expect(answers.filter(({ ok }) => ok)).toHaveLength(20)
+  expect(mails).toHaveLength(20)
+  await expectRefused(ask(), 429, 'too-many-tests')
+  // It counts for each person.
+  const other = await vocator.logInWithRole(rights)
+  expect((await other(`${path}/${id}/test`, { json: { to: 'bo@example.com' } })).status).toBe(200)
+
+  await sql`update email_limits set since = now() - interval '61 minutes' where kind = 'test'`.execute(
+    db,
+  )
+  expect((await ask()).status).toBe(200)
+})
+
+test('without a mail server a test says so, and too much text is refused', async () => {
+  const without = await startVocator({ db })
+  const someone = await without.logInWithRole(rights)
+  const { id } = await published('One')
+  await expectRefused(
+    someone(`${path}/${id}/test`, { json: { to: 'a@example.com' } }),
+    409,
+    'cannot-email',
+  )
+  without.stop()
   const { revision } = await read(id)
   const json = {
     name: 'A',

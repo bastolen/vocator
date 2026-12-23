@@ -20,7 +20,7 @@ import { fillIn, type Content, type Email, type Person } from './draft.ts'
 import { emailWords } from './words.ts'
 
 /** A version by its id, or the draft. */
-const isDraft = (which: string) => which === 'draft'
+export const isDraft = (which: string) => which === 'draft'
 
 /** What someone can choose from to look at. */
 export function useVersions({ versions }: Email) {

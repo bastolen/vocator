@@ -17,7 +17,7 @@ The newest entries are at the top, and you can filter on a person, a kind of ent
 - Authenticator apps, codes by email, backup codes and passkeys, but never the codes
 - Changes to users and roles, with the old and the new value
 - Changes to the list of [IP addresses](../install/ip-addresses.md)
-- Emails that were made, copied, published, put back or deleted, but not every change to a draft
+- Emails that were made, copied, published, put back, tested or deleted, but not every change to a draft
 - Changes to how Vocator sends [email](email.md), but not to what
 - Plugins that were added, updated or removed
 - What [plugins](../plugins/activity.md) write down themselves

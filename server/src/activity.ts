@@ -60,6 +60,7 @@ export const kinds = [
   'email.copied',
   'email.published',
   'email.restored',
+  'email.tested',
   'email.deleted',
   'mail.changed',
   'plugin.added',

@@ -59,6 +59,7 @@ const en = {
     source: 'Read from',
     note: 'What is new',
     copyOf: 'Copy of',
+    to: 'To',
   } as Record<string, string>,
   /** What someone used besides their password. */
   steps: { app: 'authenticator app', email: 'code by email', backup: 'backup code' } as Record<
@@ -206,6 +207,10 @@ const en = {
       label: 'Old version put back',
       sentence: (who, what) => `${who} put back an old version of the email ${what}`,
     },
+    'email.tested': {
+      label: 'Test sent',
+      sentence: (who, what) => `${who} sent a test of the email ${what}`,
+    },
     'email.deleted': {
       label: 'Email deleted',
       sentence: (who, what) => `${who} deleted the email ${what}`,
@@ -278,6 +283,7 @@ const nl: typeof en = {
     source: 'Gelezen uit',
     note: 'Wat er nieuw is',
     copyOf: 'Kopie van',
+    to: 'Aan',
   },
   steps: { app: 'authenticator-app', email: 'code per e-mail', backup: 'back-upcode' },
   groups: {
@@ -440,6 +446,10 @@ const nl: typeof en = {
     'email.restored': {
       label: 'Oude versie teruggezet',
       sentence: (who, what) => `${who} heeft een oude versie van de e-mail ${what} teruggezet`,
+    },
+    'email.tested': {
+      label: 'Test gestuurd',
+      sentence: (who, what) => `${who} heeft een test van de e-mail ${what} gestuurd`,
     },
     'email.deleted': {
       label: 'E-mail verwijderd',

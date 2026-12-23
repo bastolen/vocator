@@ -51,8 +51,8 @@ export const corePermissions: PermissionGroup[] = [
       },
       {
         ...{ key: 'emails.edit', ...usualTitles.edit!, owned: false, needs: 'emails.view' },
-        description: 'Make, change, copy and publish emails.',
-        descriptions: { nl: 'E-mails maken, wijzigen, kopiëren en publiceren.' },
+        description: 'Make, change, copy and publish emails, and send tests.',
+        descriptions: { nl: 'E-mails maken, wijzigen, kopiëren en publiceren, en tests sturen.' },
       },
       {
         ...{ key: 'emails.delete', ...usualTitles.delete!, owned: false, needs: 'emails.view' },

@@ -56,6 +56,8 @@ const en = {
     'draft-changed': 'Someone else changed this in the meantime. Reload the page to see it.',
     'nothing-new': 'Nothing has changed since the last version.',
     'not-finished': 'This email is not finished yet.',
+    'too-many-tests': 'You can send 20 tests in an hour. Try again later.',
+    'cannot-email': 'This Vocator cannot send email yet.',
     'too-large': 'This is too long to save. Make it shorter.',
     'start-again': 'Another code was made in the meantime. Close this and start again.',
     'last-step': 'Administrators need an app or a passkey. Add another one first.',
@@ -86,7 +88,6 @@ const en = {
     'password-needed':
       'Fill in the password. A saved one is only kept for the same server, port, security and username.',
     'bad-sender': 'This is not an email address, such as vocator@example.com.',
-    'too-many-tests': 'Too many test emails. Try again in an hour.',
     'check-setting': 'This is not right. Check that you copied all of it, and nothing else.',
     'secret-needed': 'Fill this in. A saved one is only kept when the other fields stay the same.',
     'mail-offline':
@@ -548,6 +549,8 @@ const nl: typeof en = {
       'Iemand anders heeft dit intussen gewijzigd. Herlaad de pagina om het te zien.',
     'nothing-new': 'Er is niets gewijzigd sinds de laatste versie.',
     'not-finished': 'Deze e-mail is nog niet af.',
+    'too-many-tests': 'Je kunt 20 tests per uur sturen. Probeer het later opnieuw.',
+    'cannot-email': 'Deze Vocator kan nog geen e-mail versturen.',
     'too-large': 'Dit is te lang om op te slaan. Maak het korter.',
     'start-again': 'Er is intussen een andere code gemaakt. Sluit dit en begin opnieuw.',
     'last-step': 'Beheerders hebben een app of passkey nodig. Voeg eerst een andere toe.',
@@ -578,7 +581,6 @@ const nl: typeof en = {
     'password-needed':
       'Vul het wachtwoord in. Een opgeslagen wachtwoord blijft alleen bewaard bij dezelfde server, poort, beveiliging en gebruikersnaam.',
     'bad-sender': 'Dit is geen e-mailadres, zoals vocator@example.com.',
-    'too-many-tests': 'Te veel testmails. Probeer het over een uur opnieuw.',
     'check-setting': 'Dit klopt niet. Controleer of je alles hebt gekopieerd, en niets anders.',
     'secret-needed':
       'Vul dit in. Wat is opgeslagen blijft alleen bewaard als de andere velden hetzelfde blijven.',

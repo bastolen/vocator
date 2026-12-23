@@ -137,6 +137,15 @@ const en = {
   copyHtml: 'Copy the HTML',
   htmlCopied: 'The HTML is copied',
   htmlOf: 'The finished HTML',
+
+  // A test
+  sendTest: 'Send a test',
+  testText: 'The subject starts with [Test].',
+  sendTo: 'Send it to',
+  sendIt: 'Send',
+  testSent: (email: string) => `The test is sent to ${email}`,
+  cannotTest:
+    'Vocator cannot send email yet. An administrator can set that up under Settings, Email.',
 }
 
 const nl: typeof en = {
@@ -271,6 +280,14 @@ const nl: typeof en = {
   copyHtml: 'HTML kopiëren',
   htmlCopied: 'De HTML is gekopieerd',
   htmlOf: 'De HTML van deze e-mail',
+
+  sendTest: 'Test sturen',
+  testText: 'Het onderwerp begint met [Test].',
+  sendTo: 'Sturen naar',
+  sendIt: 'Sturen',
+  testSent: (email) => `De test is naar ${email} gestuurd`,
+  cannotTest:
+    'Vocator kan nog geen e-mail versturen. Een beheerder stelt dat in onder Instellingen, E-mail.',
 }
 
 export const emailWords = { en, nl }

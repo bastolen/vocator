@@ -1,3 +1,4 @@
+import { PaperPlaneTiltIcon } from '@phosphor-icons/react'
 import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
@@ -8,6 +9,7 @@ import {
   goTo,
   Notice,
   Page,
+  SelectField,
   Tabs,
   toast,
   useLanguage,
@@ -22,7 +24,7 @@ import { useDraft, type Draft, type Email, type Problem, type Version } from './
 import { Editor } from './editor.tsx'
 import { EmailMenu } from './email-menu.tsx'
 import { State } from './emails-page.tsx'
-import { Preview } from './preview.tsx'
+import { isDraft, Preview, useVersions } from './preview.tsx'
 import { Versions } from './versions.tsx'
 import { emailWords } from './words.ts'
 
@@ -31,9 +33,10 @@ type Tab = 'details' | 'editor' | 'preview' | 'versions'
 interface Props {
   email: Email
   reload: () => void
+  canEmail: boolean
 }
 
-export function EmailPage() {
+export function EmailPage({ canEmail }: { canEmail: boolean }) {
   const own = useWords(words)
   const { may } = useUser()
   const { id } = useParams()
@@ -47,7 +50,7 @@ export function EmailPage() {
       </Page>
     )
   }
-  const props = { email: answer.data, reload: answer.reload }
+  const props = { email: answer.data, reload: answer.reload, canEmail }
   return may('emails.edit') ? <EditEmail key={id} {...props} /> : <ReadEmail key={id} {...props} />
 }
 
@@ -104,13 +107,13 @@ function ReadEmail({ email }: Props) {
   )
 }
 
-function EditEmail({ email, reload }: Props) {
+function EditEmail({ email, reload, canEmail }: Props) {
   const text = useWords(emailWords)
   const { number } = useLanguage()
   const navigate = useNavigate()
   const { tab, which, go } = useTab('details')
   const { draft, state } = useDraft(email)
-  const [publishing, setPublishing] = useState(false)
+  const [open, setOpen] = useState<'publish' | 'test'>()
   /** What was still missing when someone wanted to publish. `round` makes the list come back. */
   const [wanted, setWanted] = useState<{ problems: Problem[]; round: number }>()
   const { id, versions } = email
@@ -145,7 +148,7 @@ function EditEmail({ email, reload }: Props) {
     if (revision === email.publishedRevision) {
       return void toast({ kind: 'info', title: text.nothingNew })
     }
-    setPublishing(true)
+    setOpen('publish')
   }
 
   const { content, problems } = state
@@ -197,6 +200,9 @@ function EditEmail({ email, reload }: Props) {
               navigate('/emails')
             }}
           />
+          <Button kind="second" icon={PaperPlaneTiltIcon} onClick={() => setOpen('test')}>
+            {text.sendTest}
+          </Button>
           <Button onClick={publish}>{text.publish}</Button>
         </>
       }
@@ -255,19 +261,32 @@ function EditEmail({ email, reload }: Props) {
           />
         )}
       </Tabs>
-      {publishing && (
+      {open === 'publish' && (
         <Publish
           number={number((newest ?? 0) + 1)}
-          onClose={() => setPublishing(false)}
+          onClose={() => setOpen(undefined)}
           onPublish={async (note) => {
             const { revision } = draft.get()
             const made = await api<{ number: number }>(`/emails/${id}/publish`, {
               json: { revision, note },
             })
-            setPublishing(false)
+            setOpen(undefined)
             setWanted(undefined)
             reload()
             toast({ title: text.published(number(made.number)) })
+          }}
+        />
+      )}
+      {open === 'test' && (
+        <SendTest
+          email={email}
+          canEmail={canEmail}
+          first={tab === 'preview' ? which : 'draft'}
+          save={draft.flush}
+          onClose={() => setOpen(undefined)}
+          onSent={(to) => {
+            setOpen(undefined)
+            toast({ title: text.testSent(to) })
           }}
         />
       )}
@@ -366,6 +385,86 @@ function Publish({
         maxLength={200}
         value={note}
         onChange={(event) => setNote(event.target.value)}
+      />
+    </Dialog>
+  )
+}
+
+function SendTest({
+  email,
+  canEmail,
+  first,
+  save,
+  onClose,
+  onSent,
+}: {
+  email: Email
+  canEmail: boolean
+  /** What to send, unless someone chooses something else. */
+  first: string
+  save: () => Promise<boolean>
+  onClose: () => void
+  onSent: (to: string) => void
+}) {
+  const text = useWords(emailWords)
+  const own = useWords(words)
+  const me = useUser()
+  const versions = useVersions(email)
+  const [which, setWhich] = useState(first)
+  const [to, setTo] = useState(me.email)
+  const { busy, run, problem } = useTask()
+  if (!canEmail) {
+    return (
+      <Dialog
+        open
+        onClose={onClose}
+        title={text.sendTest}
+        intro={text.cannotTest}
+        actions={<Button onClick={onClose}>{own.done}</Button>}
+      />
+    )
+  }
+  const send = async () => {
+    // Without a connection, the page behind this says so.
+    if (isDraft(which) && !(await save())) return onClose()
+    const json = { to, ...(!isDraft(which) && { version: which }) }
+    if (await run(() => api(`/emails/${email.id}/test`, { json }))) onSent(to)
+  }
+  return (
+    <Dialog
+      large
+      open
+      onClose={onClose}
+      onSubmit={send}
+      title={text.sendTest}
+      intro={text.testText}
+      actions={
+        <>
+          <Button type="button" kind="second" onClick={onClose}>
+            {own.cancel}
+          </Button>
+          <Button busy={busy}>{text.sendIt}</Button>
+        </>
+      }
+    >
+      {email.versions.length > 0 && (
+        <SelectField
+          label={text.shown}
+          options={versions}
+          value={which}
+          onChange={setWhich}
+          height={44}
+        />
+      )}
+      <Field
+        label={text.sendTo}
+        type="email"
+        autoComplete="email"
+        height={44}
+        required
+        value={to}
+        error={problem}
+        onChange={(event) => setTo(event.target.value)}
       />
     </Dialog>
   )

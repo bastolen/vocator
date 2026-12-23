@@ -140,7 +140,7 @@ function Workspace({
               {user.may('emails.view') && (
                 <>
                   <Route path="/emails" element={<EmailsPage />} />
-                  <Route path="/emails/:id" element={<EmailPage />} />
+                  <Route path="/emails/:id" element={<EmailPage canEmail={canEmail} />} />
                   <Route path="/emails/:id/compare" element={<ComparePage />} />
                 </>
               )}

@@ -3,6 +3,7 @@ import { Router } from 'express'
 import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { record } from './activity.ts'
+import { Email } from './auth.ts'
 import {
   Content,
   findProblems,
@@ -11,9 +12,11 @@ import {
   type Part,
   type Person,
 } from './email-content.ts'
-import { fillHtml, render, type Pieces } from './email-render.ts'
+import { mayEmail } from './email-limits.ts'
+import { fill, fillHtml, fillSubject, render, type Pieces } from './email-render.ts'
 import { fail } from './errors.ts'
 import { previewHeaders } from './headers.ts'
+import type { Mail } from './mail.ts'
 
 // pg would turn a list into a list of PostgreSQL, so it has to be written as text.
 type List<T> = ColumnType<T, string, never>
@@ -65,6 +68,7 @@ const PutBack = z.object({ revision: Revision, version: z.uuid() })
 /** Which version. Without one, it is the draft. */
 const Which = z.object({ version: z.uuid().optional() })
 const Preview = Which.extend({ person: z.enum(['sample', 'nobody']).default('sample') })
+const Test = Which.extend({ to: Email })
 
 /** Who an email is shown for until there are contacts. With `nobody`, only the fallbacks show. */
 const people: Record<'sample' | 'nobody', Person> = {
@@ -75,10 +79,11 @@ const people: Record<'sample' | 'nobody', Person> = {
 interface Options {
   db: Kysely<Database>
   allow: PluginContext['allow']
+  mail: Mail
 }
 
 /** The routes to write emails, at `/auth/api/emails`. The emails of Vocator itself are in `emails/`. */
-export function emailsRouter({ db, allow }: Options) {
+export function emailsRouter({ db, allow, mail }: Options) {
   const router = Router()
 
   router.get('/', allow('emails.view'), async (_request, response) => {
@@ -282,7 +287,7 @@ export function emailsRouter({ db, allow }: Options) {
   router.get('/:id/preview', allow('emails.view'), async (request, response) => {
     const { id } = Id.parse(request.params)
     const { version, person } = Preview.parse(request.query)
-    const html = await find(id, version)
+    const { html } = await find(id, version)
     response.set(previewHeaders).type('html').send(fillHtml(html, people[person]))
   })
 
@@ -290,29 +295,62 @@ export function emailsRouter({ db, allow }: Options) {
   router.get('/:id/html', allow('emails.view'), async (request, response) => {
     const { id } = Id.parse(request.params)
     const { version } = Which.parse(request.query)
-    const html = await find(id, version)
+    const { html } = await find(id, version)
     response.json({ html: fillHtml(html, people.nobody) })
   })
 
-  /** The HTML of the draft or of a version. */
+  router.post('/:id/test', allow('emails.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { to, version } = Test.parse(request.body)
+    if (!(await mail.canSend()))
+      throw fail(409, 'This Vocator cannot send email yet.', 'cannot-email')
+    const { name, subject, html, plain, number } = await find(id, version)
+    if (!(await mayEmail(db, request.user.id, 'test'))) {
+      throw fail(429, 'You can send 20 tests in an hour.', 'too-many-tests')
+    }
+    try {
+      await mail.send({
+        to,
+        subject: `[Test] ${fillSubject(subject, people.sample)}`.trim(),
+        html: fillHtml(html, people.sample),
+        text: fill(plain, people.sample),
+        attachments: [],
+      })
+    } catch (error) {
+      console.error('Could not send a test.', error)
+      throw fail(400, 'The email could not be sent.', 'not-sent')
+    }
+    await record(db, {
+      kind: 'email.tested',
+      userId: request.user.id,
+      subject: { id, name },
+      details: { to, ...(number && { version: number }) },
+      address: request.ip,
+    })
+    response.json({ id })
+  })
+
+  /** The finished draft or version. */
   async function find(id: string, version?: string) {
     if (version) {
       const found = await db
         .selectFrom('emailVersions')
-        .select('html')
-        .where('id', '=', version)
+        .innerJoin('emails', 'emails.id', 'emailId')
+        .select(['name', 'number', 'content', 'html', 'plain'])
+        .where('emailVersions.id', '=', version)
         .where('emailId', '=', id)
         .executeTakeFirst()
       if (!found) throw noVersion()
-      return found.html
+      return { ...found, subject: found.content.subject }
     }
     const email = await db
       .selectFrom('emails')
-      .select('draft')
+      .select(['name', 'draft'])
       .where('id', '=', id)
       .executeTakeFirst()
     if (!email) throw noEmail()
-    return (await render(email.draft)).html
+    const { name, draft } = email
+    return { name, number: undefined, subject: draft.subject, ...(await render(draft)) }
   }
 
   return router
