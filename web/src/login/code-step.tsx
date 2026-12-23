@@ -10,6 +10,7 @@ import { Button, Field, Notice, useWords } from '@vocator/ui-kit'
 import { useEffect, useRef, useState } from 'react'
 import { CodeField } from '../add-step.tsx'
 import { canUsePasskeys, signInWithPasskey } from '../passkeys.ts'
+import { checkLoggedIn } from '../session.tsx'
 import { useTask, useWait } from '../use-task.ts'
 import { words } from '../words.ts'
 import { loginButton, loginForm, LoginLayout } from './layout.tsx'
@@ -77,7 +78,11 @@ export function CodeStep({
     if (way === 'passkey') return (await run(signInWithPasskey)) && onDone()
     // A backup code has capitals and a dash that count, so only spaces go.
     const json = { code: code.replace(/\s/g, '') }
-    if (await run(() => api(`/auth/two-factor/${paths[way]}`, { json }))) return onDone()
+    const work = async () => {
+      await api(`/auth/two-factor/${paths[way]}`, { json })
+      await checkLoggedIn()
+    }
+    if (await run(work)) return onDone()
     setCode('')
     field.current?.focus()
   }

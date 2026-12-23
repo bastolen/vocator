@@ -3,6 +3,7 @@ import { api } from '@vocator/plugin-kit/screen'
 import { Button, Field, Notice, PasswordField, TextLink, useWords } from '@vocator/ui-kit'
 import { useRef, useState } from 'react'
 import { canUsePasskeys, signInWithPasskey } from '../passkeys.ts'
+import { checkLoggedIn } from '../session.tsx'
 import { useTask, useWait } from '../use-task.ts'
 import { words } from '../words.ts'
 import { CodeStep, type SecondStep } from './code-step.tsx'
@@ -32,6 +33,7 @@ export function Login({
     let next: SecondStep | undefined
     const work = async () => {
       next = (await api<{ secondStep?: SecondStep }>('/auth/sign-in/email', { json })).secondStep
+      if (!next) await checkLoggedIn()
     }
     if (await run(work)) return next ? setSteps(next) : onDone()
     setPassword('')

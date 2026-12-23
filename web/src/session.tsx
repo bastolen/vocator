@@ -1,4 +1,4 @@
-import { useApi, type CurrentUser } from '@vocator/plugin-kit/screen'
+import { api, ApiError, useApi, type CurrentUser } from '@vocator/plugin-kit/screen'
 import { Content, type Mode } from '@vocator/ui-kit'
 import { useEffect, type ReactNode } from 'react'
 
@@ -12,6 +12,15 @@ export interface Session {
   organisation?: string
   needsSetup: boolean
   canEmail: boolean
+}
+
+/**
+ * After a right password, code or passkey. Without this check, the login would stay as it is and say
+ * nothing when the browser refuses the cookie, or when the server does not count the login.
+ */
+export async function checkLoggedIn() {
+  const { user, settingUp } = await api<Session>('/session')
+  if (!user && !settingUp) throw new ApiError('You are not signed in.', 401, 'not-signed-in')
 }
 
 /** Asks who is logged in, and shows the screen when that is known. */
