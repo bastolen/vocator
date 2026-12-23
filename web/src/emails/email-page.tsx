@@ -9,10 +9,10 @@ import { useDraft, type Draft, type Email } from './draft.ts'
 import { Editor } from './editor.tsx'
 import { EmailMenu } from './email-menu.tsx'
 import { State } from './emails-page.tsx'
-import { Inbox } from './preview.tsx'
+import { Preview } from './preview.tsx'
 import { emailWords } from './words.ts'
 
-type Tab = 'details' | 'editor'
+type Tab = 'details' | 'editor' | 'preview'
 
 interface Props {
   email: Email
@@ -57,7 +57,7 @@ function ReadEmail({ email }: Props) {
       }
       actions={<EmailMenu id={id} name={name} onDeleted={() => navigate('/emails')} />}
     >
-      <Inbox {...draft} />
+      <Preview email={email} content={draft} revision={revision} />
     </Page>
   )
 }
@@ -84,6 +84,11 @@ function EditEmail({ email, reload }: Props) {
       })
     })
   useEffect(() => () => left.current(), [])
+
+  // The preview shows what the server has.
+  useEffect(() => {
+    if (tab === 'preview') void draft.flush()
+  }, [tab, draft])
 
   const { content } = state
   return (
@@ -117,6 +122,7 @@ function EditEmail({ email, reload }: Props) {
         tabs={[
           { id: 'details', title: text.details },
           { id: 'editor', title: text.editor },
+          { id: 'preview', title: text.preview },
         ]}
       >
         {tab === 'details' && <Details draft={draft} name={state.name} content={content} />}
@@ -126,6 +132,7 @@ function EditEmail({ email, reload }: Props) {
             onChange={(blocks) => draft.change({ content: { ...draft.get().content, blocks } })}
           />
         )}
+        {tab === 'preview' && <Preview email={email} content={content} revision={state.revision} />}
       </Tabs>
     </Page>
   )

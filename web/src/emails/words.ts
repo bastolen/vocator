@@ -20,6 +20,8 @@ const en = {
   parts: 'Parts of this email',
   details: 'Details',
   editor: 'Editor',
+  preview: 'Preview',
+  draft: 'Draft',
   notPublished: 'Not published yet',
   isPublished: (number: string) => `Version ${number} is published`,
   changedSince: (number: string) => `Changed since version ${number}`,
@@ -87,6 +89,15 @@ const en = {
   redo: 'Redo',
   undone: 'The last change is undone',
   redone: 'The change is back',
+
+  // The preview
+  width: 'Width',
+  computer: 'Computer',
+  phone: 'Phone',
+  previewOf: (what: string) => `Preview of ${what.toLowerCase()}`,
+  copyHtml: 'Copy the HTML',
+  htmlCopied: 'The HTML is copied',
+  htmlOf: 'The finished HTML',
 }
 
 const nl: typeof en = {
@@ -110,6 +121,8 @@ const nl: typeof en = {
   parts: 'Onderdelen van deze e-mail',
   details: 'Gegevens',
   editor: 'Editor',
+  preview: 'Voorbeeld',
+  draft: 'Concept',
   notPublished: 'Nog niet gepubliceerd',
   isPublished: (number) => `Versie ${number} is gepubliceerd`,
   changedSince: (number) => `Gewijzigd sinds versie ${number}`,
@@ -177,6 +190,14 @@ const nl: typeof en = {
   redo: 'Opnieuw doen',
   undone: 'De laatste wijziging is ongedaan gemaakt',
   redone: 'De wijziging is terug',
+
+  width: 'Breedte',
+  computer: 'Computer',
+  phone: 'Telefoon',
+  previewOf: (what) => `Voorbeeld van ${what.toLowerCase()}`,
+  copyHtml: 'HTML kopiëren',
+  htmlCopied: 'De HTML is gekopieerd',
+  htmlOf: 'De HTML van deze e-mail',
 }
 
 export const emailWords = { en, nl }

@@ -96,6 +96,8 @@ test('every route needs its permission', async () => {
   const routes: [string, string, Parameters<Send>[1]?][] = [
     ['emails.view', path],
     ['emails.view', `${path}/${id}`],
+    ['emails.view', `${path}/${id}/preview`],
+    ['emails.view', `${path}/${id}/html`],
     ['emails.edit', path, { json: { name: 'X' } }],
     ['emails.edit', `${path}/${id}`, put(save)],
     ['emails.edit', `${path}/${id}/copy`, { json: { name: 'X' } }],
@@ -227,6 +229,7 @@ test('a version never changes, also not in the database', async () => {
   const row = () =>
     db.selectFrom('emailVersions').selectAll().where('id', '=', version).executeTakeFirst()
   const before = await row()
+  const page = await (await send(`${path}/${id}/preview?version=${version}`)).text()
   await save(id, content('Two'))
 
   for (const statement of [
@@ -237,6 +240,8 @@ test('a version never changes, also not in the database', async () => {
     await expect(statement.execute(db)).rejects.toThrow('never changes')
   }
   expect(await row()).toEqual(before)
+  expect(await (await send(`${path}/${id}/preview?version=${version}`)).text()).toBe(page)
+  expect(page).toContain('One for Noor')
 
   // Not when its maker is deleted either.
   const maker = await vocator.logInWithRole(rights)
@@ -249,6 +254,31 @@ test('a version never changes, also not in the database', async () => {
   // The whole email can go, with its versions.
   expect((await send(`${path}/${id}`, remove)).status).toBe(200)
   expect(await row()).toBeUndefined()
+})
+
+test('the preview has headers of its own', async () => {
+  const id = await make()
+  await save(id, content('<script>alert(1)</script>'))
+  const response = await send(`${path}/${id}/preview`)
+  const headers = Object.fromEntries(response.headers)
+  expect(headers['content-type']).toBe('text/html; charset=utf-8')
+  expect(headers['content-security-policy']).toBe(
+    "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox",
+  )
+  expect(headers).toMatchObject({
+    'cache-control': 'no-store',
+    'x-content-type-options': 'nosniff',
+    'referrer-policy': 'no-referrer',
+  })
+  const page = await response.text()
+  expect(page).toContain('&#60;script&#62;alert(1)&#60;/script&#62; for Noor')
+  expect(page).not.toContain('<script')
+  const nobody = await (await send(`${path}/${id}/preview?person=nobody`)).text()
+  expect(nobody).toContain('for you')
+  expect((await (await send(`${path}/${id}/html`)).json()).html).toBe(nobody)
+  // Everything else keeps the strict headers.
+  const list = await send(path)
+  expect(list.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
 })
 
 test('too much text is refused', async () => {

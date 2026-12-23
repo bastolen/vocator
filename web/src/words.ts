@@ -52,6 +52,7 @@ const en = {
     'too-many-emails': 'Too many codes were sent. Try again in 15 minutes.',
     'not-sent': 'The email could not be sent. Try again later.',
     'no-email': 'This email does not exist any more.',
+    'no-version': 'This version does not exist.',
     'draft-changed': 'Someone else changed this in the meantime. Reload the page to see it.',
     'nothing-new': 'Nothing has changed since the last version.',
     'not-finished': 'This email is not finished yet.',
@@ -542,6 +543,7 @@ const nl: typeof en = {
     'too-many-emails': 'Er zijn te veel codes verstuurd. Probeer het over 15 minuten opnieuw.',
     'not-sent': 'De e-mail kon niet worden verstuurd. Probeer het later opnieuw.',
     'no-email': 'Deze e-mail bestaat niet meer.',
+    'no-version': 'Deze versie bestaat niet.',
     'draft-changed':
       'Iemand anders heeft dit intussen gewijzigd. Herlaad de pagina om het te zien.',
     'nothing-new': 'Er is niets gewijzigd sinds de laatste versie.',

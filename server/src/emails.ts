@@ -3,9 +3,17 @@ import { Router } from 'express'
 import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { record } from './activity.ts'
-import { Content, findProblems, newContent, Words, type Part } from './email-content.ts'
-import { render, type Pieces } from './email-render.ts'
+import {
+  Content,
+  findProblems,
+  newContent,
+  Words,
+  type Part,
+  type Person,
+} from './email-content.ts'
+import { fillHtml, render, type Pieces } from './email-render.ts'
 import { fail } from './errors.ts'
+import { previewHeaders } from './headers.ts'
 
 // pg would turn a list into a list of PostgreSQL, so it has to be written as text.
 type List<T> = ColumnType<T, string, never>
@@ -53,6 +61,15 @@ const Draft = Named.extend({
   to: Revision,
 })
 const Publish = z.object({ revision: Revision, note: Words(200).default('') })
+/** Which version. Without one, it is the draft. */
+const Which = z.object({ version: z.uuid().optional() })
+const Preview = Which.extend({ person: z.enum(['sample', 'nobody']).default('sample') })
+
+/** Who an email is shown for until there are contacts. With `nobody`, only the fallbacks show. */
+const people: Record<'sample' | 'nobody', Person> = {
+  sample: { firstName: 'Noor', lastName: 'Bakker', email: 'noor@example.com' },
+  nobody: {},
+}
 
 interface Options {
   db: Kysely<Database>
@@ -114,7 +131,7 @@ export function emailsRouter({ db, allow }: Options) {
       .where('emailId', '=', id)
       .orderBy('number', 'desc')
       .execute()
-    response.json({ ...email, problems: findProblems(email.draft), versions })
+    response.json({ ...email, problems: findProblems(email.draft), versions, people })
   })
 
   // The draft saves by itself, so this is not in the activity log.
@@ -227,6 +244,43 @@ export function emailsRouter({ db, allow }: Options) {
     response.json({ id })
   })
 
+  // A page of its own, for in a frame.
+  router.get('/:id/preview', allow('emails.view'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { version, person } = Preview.parse(request.query)
+    const html = await find(id, version)
+    response.set(previewHeaders).type('html').send(fillHtml(html, people[person]))
+  })
+
+  /** To use somewhere else, where nobody fills in the fields. So it has the fallbacks. */
+  router.get('/:id/html', allow('emails.view'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { version } = Which.parse(request.query)
+    const html = await find(id, version)
+    response.json({ html: fillHtml(html, people.nobody) })
+  })
+
+  /** The HTML of the draft or of a version. */
+  async function find(id: string, version?: string) {
+    if (version) {
+      const found = await db
+        .selectFrom('emailVersions')
+        .select('html')
+        .where('id', '=', version)
+        .where('emailId', '=', id)
+        .executeTakeFirst()
+      if (!found) throw noVersion()
+      return found.html
+    }
+    const email = await db
+      .selectFrom('emails')
+      .select('draft')
+      .where('id', '=', id)
+      .executeTakeFirst()
+    if (!email) throw noEmail()
+    return (await render(email.draft)).html
+  }
+
   return router
 }
 
@@ -265,4 +319,5 @@ async function newestNumber(db: Kysely<Database>, emailId: string) {
 }
 
 const noEmail = () => fail(404, 'This email does not exist.', 'no-email')
+const noVersion = () => fail(404, 'This version does not exist.', 'no-version')
 const draftChanged = () => fail(409, 'Someone else changed this draft.', 'draft-changed')

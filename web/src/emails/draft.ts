@@ -1,8 +1,8 @@
 import { api, ApiError } from '@vocator/plugin-kit/screen'
 import { useState, useSyncExternalStore } from 'react'
-import type { Block, Content, Part } from '../../../server/src/email-content.ts'
+import type { Block, Content, Part, Person } from '../../../server/src/email-content.ts'
 
-export type { Block, Content, Part }
+export type { Block, Content, Part, Person }
 
 interface Version {
   id: string
@@ -21,6 +21,8 @@ export interface Email {
   changedBy: string | null
   /** The newest first. */
   versions: Version[]
+  /** Who the preview is filled in for. */
+  people: { sample: Person; nobody: Person }
 }
 
 interface State {
@@ -189,10 +191,10 @@ document.addEventListener('visibilitychange', () => {
 })
 addEventListener('online', () => unsaved().forEach((draft) => void draft.flush()))
 
-/** The words on one line. A personal field shows what it says when it is empty. */
-export const fillIn = (parts: Part[]) =>
+/** The words for one person, on one line. */
+export const fillIn = (parts: Part[], person: Person) =>
   parts
-    .map((part) => (part.type === 'text' ? part.text : part.fallback))
+    .map((part) => (part.type === 'text' ? part.text : person[part.field] || part.fallback))
     .join('')
     .replace(/\s+/g, ' ')
     .trim()
