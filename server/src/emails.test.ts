@@ -433,3 +433,20 @@ test('the tables come to a database that is in use', async () => {
     await sql`drop database ${sql.id(name)}`.execute(db)
   }
 })
+
+test('the reply-to address is in a test and stays in the version', async () => {
+  const id = await make()
+  const test = async (json: object = {}) => {
+    const response = await send(`${path}/${id}/test`, { json: { to: 'me@example.com', ...json } })
+    expect(response.status).toBe(200)
+    return mails.at(-1)
+  }
+  const revision = await save(id, { ...content('Hi'), replyTo: ' noor@example.com ' })
+  const { id: version } = await (await send(`${path}/${id}/publish`, { json: { revision } })).json()
+  expect(await test()).toMatchObject({ replyTo: 'noor@example.com' })
+
+  // Half an address in the draft is left out, and the version keeps its own.
+  await save(id, { ...content('Hi'), replyTo: 'noor@' })
+  expect(await test()).not.toHaveProperty('replyTo')
+  expect(await test({ version })).toMatchObject({ replyTo: 'noor@example.com' })
+})

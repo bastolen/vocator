@@ -50,6 +50,8 @@ const en = {
   subject: 'Subject',
   previewLine: 'Preview text',
   previewLineHint: 'The inbox shows it after the subject.',
+  replyTo: 'Reply-to address',
+  replyToHint: 'Where answers go. Without it, they go to the sender.',
   blocks: 'Content',
   blocksEmpty: 'There is nothing in this email yet.',
   addBlock: 'Add a block',
@@ -145,11 +147,13 @@ const en = {
   problem: ({ at, problem }: Problem, block?: string) =>
     at === 'subject'
       ? 'Write a subject.'
-      : at === 'blocks'
-        ? 'Add at least one block.'
-        : problem === 'link'
-          ? `${block}: give a full address, such as https://example.com`
-          : `${block}: write something, or delete it.`,
+      : at === 'replyTo'
+        ? 'Give a full reply-to address, such as name@example.com'
+        : at === 'blocks'
+          ? 'Add at least one block.'
+          : problem === 'link'
+            ? `${block}: give a full address, such as https://example.com`
+            : `${block}: write something, or delete it.`,
 
   nothingInside: (block: string) => `${block}: add a block to it, or delete it.`,
 
@@ -250,6 +254,8 @@ const nl: typeof en = {
   subject: 'Onderwerp',
   previewLine: 'Voorbeeldtekst',
   previewLineHint: 'De inbox toont deze tekst na het onderwerp.',
+  replyTo: 'Antwoordadres',
+  replyToHint: 'Waar antwoorden naartoe gaan. Zonder dit adres gaan ze naar de afzender.',
   blocks: 'Inhoud',
   blocksEmpty: 'Er staat nog niets in deze e-mail.',
   addBlock: 'Blok toevoegen',
@@ -340,11 +346,13 @@ const nl: typeof en = {
   problem: ({ at, problem }, block) =>
     at === 'subject'
       ? 'Schrijf een onderwerp.'
-      : at === 'blocks'
-        ? 'Voeg minstens één blok toe.'
-        : problem === 'link'
-          ? `${block}: geef een volledig adres, zoals https://example.com`
-          : `${block}: schrijf iets, of verwijder dit blok.`,
+      : at === 'replyTo'
+        ? 'Geef een volledig antwoordadres, zoals naam@example.com'
+        : at === 'blocks'
+          ? 'Voeg minstens één blok toe.'
+          : problem === 'link'
+            ? `${block}: geef een volledig adres, zoals https://example.com`
+            : `${block}: schrijf iets, of verwijder dit blok.`,
 
   nothingInside: (block) => `${block}: voeg er een blok aan toe, of verwijder dit blok.`,
 

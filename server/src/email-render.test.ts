@@ -266,6 +266,19 @@ test('a row has two to four columns, and no rows inside', () => {
   ])
 })
 
+test('a reply-to address has to be a whole address, or nothing', () => {
+  const problems = (replyTo?: string) =>
+    findProblems({ ...email([{ id: 'a', type: 'line' }]), replyTo })
+  for (const good of [undefined, '', ' ', 'noor@example.com']) expect(problems(good)).toEqual([])
+  for (const bad of [
+    'noor',
+    'noor@example',
+    'a@example.com, b@example.com',
+    'Noor <a@example.com>',
+  ])
+    expect(problems(bad)).toEqual([{ at: 'replyTo', problem: 'address' }])
+})
+
 test('a heading holds no links', () => {
   const linked = { type: 'text' as const, text: 'Clay', link: 'https://example.com' }
   const { blocks } = Content.parse(email([{ id: 'a', type: 'heading', text: [linked] }]))

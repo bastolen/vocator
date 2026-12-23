@@ -220,7 +220,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
             text: say(problem),
           }))}
           onGo={(field) => {
-            go(field === 'subject' ? 'details' : 'editor')
+            go(['subject', 'replyTo'].includes(field) ? 'details' : 'editor')
             setAim(field)
           }}
         />

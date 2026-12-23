@@ -19,7 +19,7 @@ export function Details({
   // Two fields can change before the page is drawn again, so this starts from the newest.
   const set = (change: Partial<Content>) =>
     draft.change({ content: { ...draft.get().content, ...change } })
-  const { subject, preview } = content
+  const { subject, preview, replyTo = '' } = content
   return (
     <Stack className="max-w-2xl gap-5!">
       <Field
@@ -46,6 +46,17 @@ export function Details({
         fields={fields}
         value={preview}
         onChange={(preview) => set({ preview: known(preview) })}
+      />
+      <Field
+        name="replyTo"
+        type="email"
+        label={text.replyTo}
+        hint={text.replyToHint}
+        error={errorOf('replyTo')}
+        autoComplete="off"
+        maxLength={254}
+        value={replyTo}
+        onChange={({ target }) => set({ replyTo: target.value || undefined })}
       />
     </Stack>
   )

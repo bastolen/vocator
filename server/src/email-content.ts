@@ -142,6 +142,8 @@ export const Content = z.object({
   subject: PlainParts,
   /** What the inbox shows after the subject. */
   preview: PlainParts,
+  /** Where answers go. Without it, that is the sender. */
+  replyTo: Words(254).optional(),
   style: EmailStyle.optional(),
   blocks: z.array(Block).max(1000),
 })
@@ -171,10 +173,14 @@ export const newContent = (): Content => ({
 export const isGoodLink = (link: string) =>
   /^(https?:\/\/[^\s/]\S*|mailto:[^\s@]+@\S+|tel:\+?\d[\d().-]*)$/i.test(link) && URL.canParse(link)
 
+/** One email address, without a name. */
+export const isGoodAddress = (address: string) =>
+  /^[^\s@<>()[\],;:"\\]+@[^\s@<>()[\],;:"\\]+\.[^\s@<>()[\],;:"\\]+$/.test(address)
+
 export interface Problem {
-  /** `subject`, `blocks`, the id of a block, or that id with `-link`. */
+  /** `subject`, `replyTo`, `blocks`, the id of a block, or that id with `-link`. */
   at: string
-  problem: 'empty' | 'link'
+  problem: 'empty' | 'link' | 'address'
 }
 
 const isEmpty = (parts: Part[]) =>
@@ -221,9 +227,11 @@ export const startOf = ({ items, start, reversed }: List) =>
   start ?? (reversed ? nest(items).length : 1)
 
 /** What has to change before this can be published. A draft may be unfinished. */
-export function findProblems({ subject, blocks }: Content): Problem[] {
+export function findProblems({ subject, replyTo, blocks }: Content): Problem[] {
   const problems: Problem[] = []
   if (isEmpty(subject)) problems.push({ at: 'subject', problem: 'empty' })
+  if (replyTo?.trim() && !isGoodAddress(replyTo.trim()))
+    problems.push({ at: 'replyTo', problem: 'address' })
   if (!blocks.length) problems.push({ at: 'blocks', problem: 'empty' })
   for (const block of blocks) {
     if (block.type === 'columns' && block.columns.every(({ blocks }) => !blocks.length))

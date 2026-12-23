@@ -7,6 +7,7 @@ import { Email } from './auth.ts'
 import {
   Content,
   findProblems,
+  isGoodAddress,
   newContent,
   Words,
   type Part,
@@ -304,7 +305,7 @@ export function emailsRouter({ db, allow, mail }: Options) {
     const { to, version } = Test.parse(request.body)
     if (!(await mail.canSend()))
       throw fail(409, 'This Vocator cannot send email yet.', 'cannot-email')
-    const { name, subject, html, plain, number } = await find(id, version)
+    const { name, subject, replyTo, html, plain, number } = await find(id, version)
     if (!(await mayEmail(db, request.user.id, 'test'))) {
       throw fail(429, 'You can send 20 tests in an hour.', 'too-many-tests')
     }
@@ -315,6 +316,8 @@ export function emailsRouter({ db, allow, mail }: Options) {
         html: fillHtml(html, people.sample),
         text: fill(plain, people.sample),
         attachments: [],
+        // A draft can have half an address.
+        ...(replyTo && isGoodAddress(replyTo.trim()) && { replyTo: replyTo.trim() }),
       })
     } catch (error) {
       console.error('Could not send a test.', error)
@@ -341,7 +344,8 @@ export function emailsRouter({ db, allow, mail }: Options) {
         .where('emailId', '=', id)
         .executeTakeFirst()
       if (!found) throw noVersion()
-      return { ...found, subject: found.content.subject }
+      const { subject, replyTo } = found.content
+      return { ...found, subject, replyTo }
     }
     const email = await db
       .selectFrom('emails')
@@ -350,7 +354,8 @@ export function emailsRouter({ db, allow, mail }: Options) {
       .executeTakeFirst()
     if (!email) throw noEmail()
     const { name, draft } = email
-    return { name, number: undefined, subject: draft.subject, ...(await render(draft)) }
+    const { subject, replyTo } = draft
+    return { name, number: undefined, subject, replyTo, ...(await render(draft)) }
   }
 
   return router
