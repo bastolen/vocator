@@ -1,0 +1,41 @@
+// Keeps the npm packages, container images, Node.js and pnpm up to date with pull requests. The
+// GitHub Actions are Dependabot's (.github/dependabot.yml). Needs the Renovate app on the repository.
+{
+  $schema: 'https://docs.renovatebot.com/renovate-schema.json',
+  extends: ['config:recommended'],
+  schedule: ['before 6am on monday'],
+  timezone: 'Europe/Amsterdam',
+  // Wait 3 days after a release, in case it is pulled or compromised.
+  minimumReleaseAge: '3 days',
+  lockFileMaintenance: { enabled: true },
+  dependencyDashboard: false,
+  semanticCommits: 'enabled',
+  packageRules: [
+    {
+      matchManagers: ['github-actions'],
+      matchDepTypes: ['action', 'workflow'],
+      enabled: false,
+    },
+    {
+      // Container images stay pinned to a digest.
+      matchManagers: ['github-actions', 'dockerfile'],
+      matchDatasources: ['docker'],
+      pinDigests: true,
+    },
+    {
+      // These carry no release date to wait for, which would keep the check pending forever.
+      matchUpdateTypes: ['digest', 'pinDigest', 'lockFileMaintenance'],
+      minimumReleaseAgeBehaviour: 'timestamp-optional',
+    },
+    {
+      // A major update gets a pull request of its own.
+      matchUpdateTypes: ['minor', 'patch'],
+      groupName: 'all non-major dependencies',
+      groupSlug: 'all-minor-patch',
+    },
+    {
+      matchPackageNames: ['react', 'react-dom', '@types/react', '@types/react-dom'],
+      groupName: 'React',
+    },
+  ],
+}

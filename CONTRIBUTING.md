@@ -22,7 +22,7 @@ pnpm install
 2. Create a branch from `main`.
 3. Make your change, and add or update tests.
 4. Commit using [Conventional Commits](https://www.conventionalcommits.org) (see below).
-5. Open a pull request that says what changes and how you tested it.
+5. Open a pull request and fill in the template. CI must pass before it can be merged.
 
 ## Commit messages
 
@@ -32,4 +32,4 @@ pnpm install
 
 Common types: `feat` (new feature), `fix` (bug fix), `docs`, `style`, `refactor`, `test`, `chore`,
 `ci`. Add `!` after the type (such as `feat!:`) for a breaking change. Pull request titles have the
-same form, because a pull request lands on `main` as one commit with its title.
+same form, and CI checks them, because a pull request lands on `main` as one commit with its title.

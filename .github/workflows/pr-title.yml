@@ -1,0 +1,36 @@
+# Checks that the title of a pull request follows Conventional Commits (commitlint.config.mjs). A
+# pull request lands on main as one commit with its title, and Release Please makes the changelog
+# and the next version from those.
+#
+# It is a workflow of its own, so editing a title doesn't run CI again.
+name: PR title
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  title:
+    name: Conventional Commits title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      # The title comes in through the environment, never pasted into the script, so it can't run
+      # as shell code.
+      - name: Check the title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$PR_TITLE" | pnpm exec commitlint

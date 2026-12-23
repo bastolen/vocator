@@ -1,0 +1,54 @@
+# Runs the checks on pull requests and on pushes to main, and sums them up in one result,
+# "CI passed". The rules for main (.github/rulesets/main.json) only have to require that one, so
+# jobs can be added without touching them. Type-checking, building and testing join when there is
+# code to check.
+#
+# Actions are pinned to exact commits, with the version in a comment, so a moved tag can't change
+# what runs. Dependabot keeps them up to date.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Cancel an older run when new commits are pushed to the same branch or pull request.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    name: Static checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Also fails when the lockfile doesn't match the packages.
+      - uses: ./.github/actions/setup
+
+      - name: Audit production dependencies
+        run: pnpm audit --prod
+
+  # Runs whatever the other jobs did, because a required check that is skipped counts as passed.
+  passed:
+    name: CI passed
+    if: ${{ always() }}
+    needs: [checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Check every job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            [[ "$result" == success ]] || exit 1
+          done

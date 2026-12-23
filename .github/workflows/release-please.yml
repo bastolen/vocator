@@ -1,0 +1,41 @@
+# Keeps a release pull request open that raises the version and updates CHANGELOG.md, from the
+# commit messages on main. Merging it tags the release and creates a GitHub release. How versions
+# move is in release-please-config.json.
+#
+# It works as a small GitHub App instead of with the built-in token, because pull requests opened
+# with that token don't start the checks. It needs the repository variable RELEASE_APP_CLIENT_ID and
+# the secret RELEASE_APP_PRIVATE_KEY. Until the variable is set, the job is skipped.
+name: Release Please
+
+on:
+  push:
+    branches: [main]
+
+# The built-in token gets no access at all; the app's token does the writing.
+permissions: {}
+
+# Never two runs at once: a newer push waits for the running one.
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    if: ${{ vars.RELEASE_APP_CLIENT_ID != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Get a token for the release app
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          # The release commit and tag, the pull request, and its labels.
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+
+      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+        with:
+          token: ${{ steps.app-token.outputs.token }}

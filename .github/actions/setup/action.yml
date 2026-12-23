@@ -1,0 +1,21 @@
+# Shared setup for the jobs in .github/workflows: pnpm (its version from "packageManager" in
+# package.json), Node.js (from .nvmrc, with pnpm's store cached) and the dependencies, exactly as
+# the lockfile has them. A job checks out the repository before using it.
+#
+# Actions are pinned to exact commits, with the version in a comment. Dependabot keeps them up to
+# date (.github/dependabot.yml).
+name: Set up
+description: Installs pnpm, Node.js and the dependencies from the lockfile.
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version-file: .nvmrc
+        cache: pnpm
+
+    - name: Install dependencies
+      shell: bash
+      run: pnpm install --frozen-lockfile

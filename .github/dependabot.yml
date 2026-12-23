@@ -1,0 +1,23 @@
+# Keeps the GitHub Actions in .github up to date. They are pinned to exact commits with the
+# version in a comment, and Dependabot updates both.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Amsterdam
+    # Wait 3 days after a release, in case it is pulled or compromised.
+    cooldown:
+      default-days: 3
+    commit-message:
+      prefix: ci
+      include: scope
+    # All updates in one pull request.
+    groups:
+      github-actions:
+        patterns: ['*']
