@@ -1,0 +1,236 @@
+import { createRequire } from 'node:module'
+import {
+  isGoodLink,
+  textOf,
+  type Block,
+  type Content,
+  type FieldPart,
+  type Part,
+  type Person,
+} from './email-content.ts'
+
+/** A part of an email in MJML. */
+interface Node {
+  tagName: string
+  attributes?: Record<string, string>
+  children?: Node[]
+  /** HTML, for the elements with text. */
+  content?: string
+}
+
+// These packages have no types, and are made for `require`.
+const require = createRequire(import.meta.url)
+const mjml: (email: Node, options: object) => Promise<{ html: string }> =
+  require('mjml-core').default
+const preset: object = require('mjml-preset-core')
+
+/**
+ * HTML or plain text in pieces, with the places for what differs for each person in between. So an
+ * email is only made once, and not again for everyone who gets it.
+ */
+export type Pieces = (string | Pick<FieldPart, 'field' | 'fallback'>)[]
+
+type Put = (part: Pick<FieldPart, 'field' | 'fallback'>) => string
+
+const options = {
+  presets: [preset],
+  // So a file on the server never ends up in an email.
+  ignoreIncludes: true,
+  // Without this, MJML can load fonts from another company.
+  fonts: {},
+  validationLevel: 'strict',
+}
+
+/** Makes the HTML and the plain text. What is unfinished in a draft is left out. */
+export async function render(content: Content) {
+  // Nobody can write this in an email, because it is different every time.
+  const mark = crypto.randomUUID()
+  const places: Pieces = []
+  const put: Put = ({ field, fallback }) => `${mark}:${places.push({ field, fallback }) - 1};`
+  /** Cuts the result at the marks. */
+  const cut = (made: string): Pieces =>
+    made
+      .split(new RegExp(`${mark}:(\\d+);`))
+      .map((piece, index) => (index % 2 ? places[Number(piece)]! : piece))
+      .filter((piece) => piece !== '')
+
+  // MJML gets a tree and no text to read, so nothing that someone writes can become a tag of MJML.
+  const { html } = await mjml(withDefaults(toTree(content, put)), options)
+  const plain = content.blocks
+    .map((block) => {
+      if (block.type === 'line') return '---'
+      if (block.type === 'text') {
+        const lines = block.lines.map(({ text }) => plainRich(text, put))
+        return lines.filter(Boolean).join('\n\n')
+      }
+      const text = write(block.text, put)
+      if (block.type !== 'button') return text
+      return [text, goodLink(block)].filter(Boolean).join(': ')
+    })
+    .filter(Boolean)
+    .join('\n\n')
+  return { html: cut(html), plain: cut(plain) }
+}
+
+const write = (parts: Part[], put: Put, change = (text: string) => text) =>
+  parts
+    .map((part) => (part.type === 'text' ? change(part.text) : put(part)))
+    .join('')
+    .replaceAll('\r\n', '\n')
+    .trim()
+
+/** Text with its good links. Parts that follow each other with the same link are one link. */
+function byLink(parts: Part[]) {
+  const groups: { link?: string; parts: Part[] }[] = []
+  for (const part of parts) {
+    const link = part.link === undefined ? undefined : goodLink({ link: part.link })
+    const last = groups.at(-1)
+    if (last && last.link === link) last.parts.push(part)
+    else groups.push({ link, parts: [part] })
+  }
+  return groups
+}
+
+/** Text with bold, italic and links, as HTML. */
+const writeRich = (parts: Part[], put: Put) =>
+  byLink(parts)
+    .map(({ link, parts }) => {
+      const html = parts
+        .map((part) => {
+          const text = part.type === 'text' ? part.text.replaceAll('\r\n', '\n') : ''
+          let html = part.type === 'text' ? breaks(escape(text)) : put(part)
+          if (part.italic) html = `<em>${html}</em>`
+          return part.bold ? `<strong>${html}</strong>` : html
+        })
+        .join('')
+      return link ? `<a href="${escape(link)}" style="color:inherit">${html}</a>` : html
+    })
+    .join('')
+
+/** Text for the plain version, with the address behind every link. */
+const plainRich = (parts: Part[], put: Put) =>
+  byLink(parts)
+    .map(({ link, parts }) => {
+      const words = parts.map((part) => (part.type === 'text' ? part.text : put(part))).join('')
+      return !link || link === words ? words : `${words} (${link})`
+    })
+    .join('')
+    .trim()
+
+/** The whole email as MJML. */
+function toTree({ subject, preview, blocks }: Content, put: Put): Node {
+  const direction = readsRightToLeft([...subject, ...blocks.flatMap(textOf)]) ? 'rtl' : 'ltr'
+  return {
+    tagName: 'mjml',
+    attributes: { dir: direction },
+    children: [
+      {
+        tagName: 'mj-head',
+        children: [
+          { tagName: 'mj-title', content: write(subject, put, escape) },
+          { tagName: 'mj-preview', content: write(preview, put, escape) },
+        ],
+      },
+      {
+        tagName: 'mj-body',
+        attributes: { 'background-color': '#ffffff' },
+        children: [
+          {
+            tagName: 'mj-section',
+            attributes: { direction, padding: '20px 0' },
+            children: [
+              {
+                tagName: 'mj-column',
+                attributes: { direction },
+                children: blocks.map((block) => draw(block, put, direction)),
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  }
+}
+
+/** Fills in the places for one person. */
+export const fill = (pieces: Pieces, person: Person, change = (text: string) => text) =>
+  pieces
+    .map((piece) =>
+      typeof piece === 'string' ? piece : change(person[piece.field]?.trim() || piece.fallback),
+    )
+    .join('')
+
+export const fillHtml = (pieces: Pieces, person: Person) => fill(pieces, person, escape)
+
+/** The subject for one person, always on one line. */
+export const fillSubject = (subject: Part[], person: Person) =>
+  fill(
+    subject.map((part) => (part.type === 'text' ? part.text : part)),
+    person,
+  )
+    .replace(/\s+/g, ' ')
+    .trim()
+
+export const escape = (text: string) =>
+  text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`)
+
+const goodLink = ({ link }: { link: string }) => (isGoodLink(link.trim()) ? link.trim() : undefined)
+
+/** Whether the first letter is of a language that is written from right to left. */
+function readsRightToLeft(parts: Part[]) {
+  const text = parts.map((part) => (part.type === 'text' ? part.text : '')).join('')
+  const letter = text.match(/\p{L}/u)?.[0] ?? ''
+  return /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}]/u.test(letter)
+}
+
+const font = { 'font-family': 'Arial, Helvetica, sans-serif', color: '#1f1f1f' }
+
+function draw(block: Block, put: Put, direction: string): Node {
+  const [start, end] = direction === 'rtl' ? ['right', 'left'] : ['left', 'right']
+  const align = { start, end, center: 'center' }[('align' in block && block.align) || 'start']
+  switch (block.type) {
+    case 'heading':
+      return {
+        tagName: 'mj-text',
+        attributes: { ...font, align, 'font-size': '28px', 'line-height': '36px' },
+        content: `<h1 style="margin:0;font-size:inherit;line-height:inherit">${breaks(write(block.text, put, escape))}</h1>`,
+      }
+    case 'text':
+      return {
+        tagName: 'mj-text',
+        attributes: { ...font, align, 'font-size': '16px', 'line-height': '25px' },
+        content: block.lines
+          .map(
+            ({ text }, index) =>
+              `<p style="margin:${index ? 16 : 0}px 0 0">${writeRich(text, put)}</p>`,
+          )
+          .join(''),
+      }
+    case 'button': {
+      const link = goodLink(block)
+      return {
+        tagName: 'mj-button',
+        attributes: {
+          ...{ 'font-family': font['font-family'], 'font-size': '16px', 'font-weight': '700' },
+          ...{ align, 'background-color': font.color, 'inner-padding': '14px 24px' },
+          ...(link && { href: escape(link) }),
+        },
+        content: write(block.text, put, escape),
+      }
+    }
+    case 'line':
+      return {
+        tagName: 'mj-divider',
+        attributes: { 'border-width': '1px', 'border-color': '#d9d9d9' },
+      }
+  }
+}
+
+const breaks = (html: string) => html.replaceAll('\n', '<br>')
+
+/** MJML expects every part to be there. */
+const withDefaults = ({ attributes = {}, children = [], ...node }: Node): Node => ({
+  ...node,
+  attributes,
+  children: children.map(withDefaults),
+})

@@ -1,0 +1,122 @@
+import { z } from 'zod'
+
+/**
+ * What an email is made of: a subject, a line for the inbox and a list of blocks. It is stored as
+ * JSON with the number of this format. For another block, add it to `Block` and to
+ * email-render.ts. For a change that old emails do not fit in, raise `format`.
+ */
+
+/** What Vocator can fill in for each person. */
+export const fields = ['firstName', 'lastName', 'email'] as const
+export type FieldName = (typeof fields)[number]
+/** What is known about someone who gets the email. */
+export type Person = Partial<Record<FieldName, string>>
+
+/** PostgreSQL cannot keep these in JSON: a zero, and half of a character that takes two. */
+export const Words = (most: number) =>
+  z
+    .string()
+    .max(most)
+    .transform((text) => text.toWellFormed().replaceAll('\0', ''))
+
+const look = {
+  bold: z.literal(true).optional(),
+  italic: z.literal(true).optional(),
+  link: Words(2000).optional(),
+}
+// `fallback` is for people of whom Vocator does not know this.
+const field = { type: z.literal('field'), field: z.enum(fields), fallback: Words(200) }
+
+/** A piece of text, or a place where something about the person comes. */
+const Part = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('text'), text: Words(50_000), ...look }),
+  z.object({ ...field, ...look }),
+])
+const Parts = z.array(Part).max(500)
+/** The same without bold, italic and links, for where an email program shows only letters. */
+const PlainParts = z
+  .array(
+    z.discriminatedUnion('type', [
+      z.object({ type: z.literal('text'), text: Words(50_000) }),
+      z.object(field),
+    ]),
+  )
+  .max(500)
+
+const id = z.string().regex(/^[\w-]{1,40}$/)
+const align = z.enum(['start', 'center', 'end']).optional()
+const Line = z.object({ text: Parts })
+const Block = z.discriminatedUnion('type', [
+  z.object({ id, type: z.literal('heading'), text: PlainParts, align }),
+  z.object({ id, type: z.literal('text'), lines: z.array(Line).max(500), align }),
+  z.object({
+    id,
+    type: z.literal('button'),
+    text: PlainParts,
+    link: Words(2000),
+    align,
+  }),
+  z.object({ id, type: z.literal('line') }),
+])
+
+export const Content = z.object({
+  format: z.literal(3),
+  subject: PlainParts,
+  /** What the inbox shows after the subject. */
+  preview: PlainParts,
+  blocks: z.array(Block).max(1000),
+})
+
+export type Part = z.infer<typeof Part>
+export type FieldPart = Extract<Part, { type: 'field' }>
+export type Line = z.infer<typeof Line>
+export type Block = z.infer<typeof Block>
+export type Content = z.infer<typeof Content>
+
+export const newContent = (): Content => ({
+  format: 3,
+  subject: [],
+  preview: [],
+  blocks: [
+    { id: crypto.randomUUID(), type: 'heading', text: [] },
+    { id: crypto.randomUUID(), type: 'text', lines: [{ text: [] }] },
+  ],
+})
+
+/** Only addresses that are safe to open from an email. So never `javascript:`. */
+export const isGoodLink = (link: string) =>
+  /^(https?:\/\/[^\s/]\S*|mailto:[^\s@]+@\S+|tel:\+?\d[\d().-]*)$/i.test(link) && URL.canParse(link)
+
+export interface Problem {
+  /** `subject`, `blocks`, the id of a block, or that id with `-link`. */
+  at: string
+  problem: 'empty' | 'link'
+}
+
+const isEmpty = (parts: Part[]) =>
+  parts.every((part) => part.type === 'text' && part.text.trim() === '')
+
+/** What someone wrote in a block. */
+export const textOf = (block: Block): Part[] =>
+  block.type === 'line'
+    ? []
+    : block.type === 'text'
+      ? block.lines.flatMap(({ text }) => text)
+      : block.text
+
+/** What has to change before this can be published. A draft may be unfinished. */
+export function findProblems({ subject, blocks }: Content): Problem[] {
+  const problems: Problem[] = []
+  if (isEmpty(subject)) problems.push({ at: 'subject', problem: 'empty' })
+  if (!blocks.length) problems.push({ at: 'blocks', problem: 'empty' })
+  for (const block of blocks) {
+    if (block.type === 'line') continue
+    const text = textOf(block)
+    if (isEmpty(text)) problems.push({ at: block.id, problem: 'empty' })
+    else if (text.some(({ link }) => link !== undefined && !isGoodLink(link.trim())))
+      problems.push({ at: block.id, problem: 'link' })
+    if (block.type === 'button' && !isGoodLink(block.link.trim()))
+      problems.push({ at: `${block.id}-link`, problem: 'link' })
+  }
+  return problems
+}

@@ -13,3 +13,17 @@ minimumReleaseAge: 4320
 # Storybook uses esbuild, which works without its install script.
 allowBuilds:
   esbuild: false
+
+# MJML asks for older versions of these, which have known security problems. Remove a line once
+# `pnpm why` no longer finds the old version.
+overrides:
+  css-what@<8.1.0: ^8.1.0
+  domutils@<4.1.0: ^4.1.0
+  glob@<14.0.6: ^14.0.6
+  minimatch@<11.0.8: ^11.0.8
+  parse5@<8.1.1: ^8.1.1
+
+# MJML's own packages expect a function that this version left out. Without it, MJML cannot put
+# styles into the elements.
+patchedDependencies:
+  domutils@4.1.2: patches/domutils@4.1.2.patch

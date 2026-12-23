@@ -2,6 +2,7 @@ FROM node:26-slim AS build
 WORKDIR /app
 RUN npm install --global pnpm@12.15.0
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
+COPY patches patches
 COPY server/package.json server/
 COPY web/package.json web/
 COPY plugin-kit/package.json plugin-kit/

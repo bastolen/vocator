@@ -1,0 +1,196 @@
+import { expect, test } from 'vitest'
+import {
+  Content,
+  findProblems,
+  isGoodLink,
+  type Block,
+  type Line,
+  type Part,
+} from './email-content.ts'
+import { fill, fillHtml, fillSubject, render } from './email-render.ts'
+
+const text = (text: string): Part => ({ type: 'text', text })
+const firstName = (fallback: string): Part => ({ type: 'field', field: 'firstName', fallback })
+const line = (...text: Part[]): Line => ({ text })
+const email = (blocks: Block[], subject = [text('Hello')], preview: Part[] = []) =>
+  Content.parse({ format: 3, subject, preview, blocks })
+
+test('every kind of block becomes HTML and plain text', async () => {
+  const { html, plain } = await render(
+    email([
+      { id: 'a', type: 'heading', text: [text('Clay evenings')] },
+      {
+        id: 'b',
+        type: 'text',
+        lines: [line(text('One\ntwo')), line(text('Three'))],
+      },
+      { id: 'c', type: 'line' },
+      { id: 'e', type: 'button', text: [text('Join')], link: 'https://example.com/?a=1&b=2' },
+    ]),
+  )
+  const page = fillHtml(html, {})
+  expect(page).toMatch(/<h1 [^>]*>Clay evenings<\/h1>/)
+  expect(page).toContain('One<br>two</p>')
+  expect(page).toContain('href="https://example.com/?a=1&#38;b=2"')
+  expect(page).toContain('border-top:solid 1px')
+  // Nothing is loaded from elsewhere.
+  expect(page).not.toMatch(/<link|@import|url\(|src=/)
+  expect(fill(plain, {})).toBe(
+    'Clay evenings\n\nOne\ntwo\n\nThree\n\n---\n\nJoin: https://example.com/?a=1&b=2',
+  )
+})
+
+test('nothing that someone writes becomes a tag, also not one of MJML', async () => {
+  const bad = [
+    '<script>alert(1)</script>',
+    '</mj-text><mj-raw><b>raw</b></mj-raw><mj-text>',
+    '<mj-include path="/etc/passwd" type="html" />',
+    '<mj-include path="./package.json" />',
+    '<!--[if mso]><b>office</b><![endif]-->',
+    '"><img src=x onerror=alert(1)>',
+    '{{ firstName }} [[ firstName ]]',
+  ].join('\n')
+  const { html, plain } = await render(
+    email(
+      [
+        { id: 'a', type: 'heading', text: [text(bad)] },
+        { id: 'b', type: 'text', lines: [line(text(bad), firstName(bad.slice(0, 200)))] },
+        { id: 'c', type: 'button', text: [text(bad)], link: `https://example.com/"><script>` },
+      ],
+      [text(bad)],
+      [text(bad)],
+    ),
+  )
+  for (const page of [fillHtml(html, {}), fillHtml(html, { firstName: bad })]) {
+    expect(page).not.toMatch(/<(script|mj-|img|b>)/)
+    expect(page).not.toContain('denied')
+    expect(page).not.toContain('"private"')
+    expect(page).toContain('&#60;mj-include path=&#34;/etc/passwd&#34;')
+    expect(page).toContain('{{ firstName }}')
+    // Outside the quotes of an attribute there is nothing either.
+    expect(page.replace(/"[^"]*"/g, '')).not.toMatch(/<[^>]* onerror/)
+  }
+  expect(fill(plain, {})).toContain('<script>alert(1)</script>')
+})
+
+test('a field is a place that each person fills in, with a fallback', async () => {
+  const content = email(
+    [{ id: 'a', type: 'text', lines: [line(text('Hi '), firstName('there'), text('!'))] }],
+    [text('For\n'), firstName('you')],
+  )
+  const { html, plain } = await render(content)
+  expect(plain).toEqual(['Hi ', { field: 'firstName', fallback: 'there' }, '!'])
+  expect(html.filter((piece) => typeof piece !== 'string').length).toBeGreaterThan(1)
+
+  expect(fill(plain, { firstName: 'Ada' })).toBe('Hi Ada!')
+  expect(fill(plain, { firstName: '  ' })).toBe('Hi there!')
+  expect(fillHtml(html, { firstName: '<b>Ada</b> & "co"' })).toContain(
+    'Hi &#60;b&#62;Ada&#60;/b&#62; &#38; &#34;co&#34;!',
+  )
+  // A name that looks like a place stays a name.
+  const mark = '00000000-0000-0000-0000-000000000000:0;'
+  expect(fill(plain, { firstName: mark })).toBe(`Hi ${mark}!`)
+  // Always one line, so nothing can add a header to the email.
+  expect(fillSubject(content.subject, { firstName: 'Ada\r\nBcc: x@example.com' })).toBe(
+    'For Ada Bcc: x@example.com',
+  )
+})
+
+test('only safe addresses become a link', async () => {
+  const good = [
+    'https://example.com',
+    'HTTP://example.com/a?b=c#d',
+    'mailto:hello@example.com?subject=Hi',
+    'tel:+31201234567',
+  ]
+  const bad = [
+    '',
+    'example.com',
+    'javascript:alert(1)',
+    'JavaScript:alert(1)',
+    'java\nscript:alert(1)',
+    ' javascript:alert(1)',
+    'data:text/html,<script>alert(1)</script>',
+    'vbscript:x',
+    'file:///etc/passwd',
+    '//example.com',
+    'https:example.com',
+    'https://',
+    'https://example.com/a b',
+    'mailto:nobody',
+    'tel:call-me',
+  ]
+  expect(good.filter((link) => !isGoodLink(link))).toEqual([])
+  expect(bad.filter(isGoodLink)).toEqual([])
+  for (const link of bad) {
+    const content = email([{ id: 'a', type: 'button', text: [text('Go')], link }])
+    const { html, plain } = await render(content)
+    expect(fillHtml(html, {})).not.toContain('href')
+    expect(fill(plain, {})).toBe('Go')
+    expect(findProblems(content)).toEqual([{ at: 'a-link', problem: 'link' }])
+  }
+})
+
+test('an email in Arabic or Hebrew reads from right to left', async () => {
+  const page = async (words: string) =>
+    fillHtml(
+      (await render(email([{ id: 'a', type: 'text', lines: [line(text(words))] }], []))).html,
+      {},
+    )
+  expect(await page('2027: مرحبا')).toMatch(/<html [^>]*dir="rtl"[^]*text-align:right/)
+  expect(await page('Hello مرحبا')).toMatch(/<html [^>]*dir="ltr"/)
+})
+
+test('the format refuses what it does not know, and says what is unfinished', () => {
+  const parse = (change: object) =>
+    Content.safeParse({ format: 3, subject: [], preview: [], blocks: [], ...change }).success
+  expect(parse({})).toBe(true)
+  expect(parse({ format: 4 })).toBe(false)
+  expect(parse({ blocks: [{ id: 'a', type: 'html', html: '<b>' }] })).toBe(false)
+  expect(parse({ subject: [{ type: 'field', field: 'password', fallback: '' }] })).toBe(false)
+  expect(parse({ subject: ['text'] })).toBe(false)
+
+  const content = email(
+    [
+      { id: 'a', type: 'heading', text: [text('  ')] },
+      { id: 'b', type: 'text', lines: [line(firstName(''))] },
+      { id: 'c', type: 'button', text: [], link: 'https://example.com' },
+    ],
+    [],
+  )
+  expect(findProblems(content).map(({ at }) => at)).toEqual(['subject', 'a', 'c'])
+  expect(findProblems(email([]))).toEqual([{ at: 'blocks', problem: 'empty' }])
+  // What PostgreSQL cannot keep is left out.
+  expect(email([], [text('a\0b\ud800')]).subject).toEqual([text('ab\ufffd')])
+})
+
+test('text has bold, italic and links', async () => {
+  const { html, plain } = await render(
+    email([
+      {
+        id: 'a',
+        type: 'text',
+        lines: [
+          line(
+            text('Read '),
+            { ...text('all '), link: 'https://example.com/?a=1&b=2' },
+            { ...text('about it'), bold: true, link: 'https://example.com/?a=1&b=2' },
+            { ...text('!'), italic: true, link: 'javascript:alert(1)' },
+          ),
+        ],
+      },
+    ]),
+  )
+  const page = fillHtml(html, {})
+  expect(page).toContain(
+    '<a href="https://example.com/?a=1&#38;b=2" style="color:inherit">all <strong>about it</strong></a><em>!</em>',
+  )
+  expect(page).not.toContain('javascript')
+  expect(fill(plain, {})).toBe('Read all about it (https://example.com/?a=1&b=2)!')
+})
+
+test('a heading holds no links', () => {
+  const linked = { type: 'text' as const, text: 'Clay', link: 'https://example.com' }
+  const { blocks } = Content.parse(email([{ id: 'a', type: 'heading', text: [linked] }]))
+  expect(blocks).toEqual([{ id: 'a', type: 'heading', text: [text('Clay')] }])
+})
