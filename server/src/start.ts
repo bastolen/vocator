@@ -7,6 +7,11 @@ import { migrations } from './migrations/index.ts'
 
 /** Connects to the database and brings its tables up to date. */
 export async function openDatabase() {
+  if (!config.databaseUrl) {
+    throw new Error(
+      'Set DATABASE_URL to the address of a PostgreSQL database, such as postgres://name:password@localhost:5432/vocator',
+    )
+  }
   const db = connect(config.databaseUrl)
   await migrate(db, 'migrations', migrations)
   return db

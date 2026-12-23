@@ -84,7 +84,6 @@ test('everyone may load the static files, also before the setup', async () => {
 
 test('with users, a visitor goes to the login, which remembers the page', async () => {
   await setUp('ada@example.com')
-  expect(await page('/setup')).toBe('302 /auth/login')
   expect(await page('/')).toBe('302 /auth')
   expect(await page('/auth')).toBe('302 /auth/login')
   expect(await page('/auth/settings/users?a=1&b=2')).toBe(
@@ -121,6 +120,9 @@ test('the setup is closed after the first user', async () => {
   expect(second.status).toBe(409)
   expect(await second.json()).toMatchObject({ code: 'already-set-up' })
   expect(await users()).toHaveLength(1)
+  // Free for a public page later, like every address that Vocator does not use.
+  expect(await page('/setup')).toBe(await page('/nothing-here'))
+  expect(await page('/setup')).toContain('404')
 })
 
 test('only one of many visitors at the same moment becomes the first user', async () => {

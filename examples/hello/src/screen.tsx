@@ -1,5 +1,15 @@
-import { api, useUser } from '@vocator/plugin-kit/screen'
-import { Button, Field, Form, Page, useWords } from '@vocator/ui-kit'
+import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+import {
+  Button,
+  Content,
+  Field,
+  Form,
+  List,
+  ListItem,
+  Page,
+  Section,
+  useWords,
+} from '@vocator/ui-kit'
 import { useState } from 'react'
 
 const words = {
@@ -9,6 +19,8 @@ const words = {
     say: 'Say hello',
     hello: (from: string, to: string, count: number) =>
       `${from} says hello to ${to}. That makes ${count} in total.`,
+    latest: 'Latest greetings',
+    none: 'Nobody is greeted yet',
   },
   nl: {
     title: 'Hallo',
@@ -16,6 +28,8 @@ const words = {
     say: 'Zeg hallo',
     hello: (from: string, to: string, count: number) =>
       `${from} zegt hallo tegen ${to}. Dat zijn er ${count} in totaal.`,
+    latest: 'Laatste groeten',
+    none: 'Er is nog niemand gegroet',
   },
 }
 
@@ -30,23 +44,40 @@ export default function HelloScreen() {
   const user = useUser()
   const [name, setName] = useState(user.name)
   const [greeting, setGreeting] = useState<Greeting>()
+  const greetings = useApi<{ id: string; name: string }[]>('/plugins/hello/greetings')
 
   async function greet() {
     setGreeting(await api<Greeting>('/plugins/hello/greetings', { json: { name } }))
+    greetings.reload()
   }
 
   return (
     <Page title={text.title}>
-      <Form action={greet}>
-        <Field
-          label={text.name}
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          required
-        />
-        <Button>{text.say}</Button>
-      </Form>
+      {user.may('hello.greet') && (
+        <Form action={greet}>
+          <Field
+            label={text.name}
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            required
+          />
+          <Button>{text.say}</Button>
+        </Form>
+      )}
       <p role="status">{greeting && text.hello(greeting.from, greeting.to, greeting.count)}</p>
+      {user.may('hello.view') && (
+        <Section title={text.latest}>
+          <Content {...greetings} empty={<p>{text.none}</p>}>
+            {(greetings) => (
+              <List>
+                {greetings.map(({ id, name }) => (
+                  <ListItem key={id} title={name} />
+                ))}
+              </List>
+            )}
+          </Content>
+        </Section>
+      )}
     </Page>
   )
 }

@@ -50,6 +50,8 @@ test('a plugin adds an API route with its own table', async () => {
     to: 'Ada',
     count: 1,
   })
+  const list = await (await send('/auth/api/plugins/hello/greetings')).json()
+  expect(list).toEqual([{ id: expect.any(String), name: 'Ada' }])
   expect((await greet({})).status).toBe(400)
 
   // The table and what is in it stay when Vocator starts again.
@@ -70,6 +72,11 @@ test('a plugin is only for people who are logged in and have its permission', as
   expect((await vocator.visitor('/auth/plugin-files/hello/index.js')).status).toBe(401)
   expect(await greet(await vocator.logInWithRole({}))).toBe(403)
   expect(await greet(await vocator.logInWithRole({ 'hello.greet': 'all' }))).toBe(200)
+
+  const mine = await vocator.logInWithRole({ 'hello.greet': 'all', 'hello.view': 'own' })
+  await mine('/auth/api/plugins/hello/greetings', { json: { name: 'Mine' } })
+  const list = await (await mine('/auth/api/plugins/hello/greetings')).json()
+  expect(list).toEqual([{ id: expect.any(String), name: 'Mine' }])
 })
 
 test('a plugin adds a screen that uses the React of Vocator', async () => {
@@ -110,6 +117,12 @@ test.each([
     'asks for an unknown permission',
     'export default ({ allow }) => { allow("broken.typo") }',
     'broken.typo',
+  ],
+  [
+    'broken-open',
+    'does not say who may use a route',
+    'export default ({ router }) => { router.get("/list", (_, response) => response.json([1])) }',
+    'GET /list',
   ],
 ])('%s: a plugin that %s does not stop Vocator', async (id, _name, server, message) => {
   addPlugin(pluginsDir, makePackage(id, { vocator: { id, title: 'Broken' } }, server))

@@ -24,12 +24,23 @@ PUBLIC_URL=https://vocator.example.com
 
 Links in emails start with this address.
 
+## The address of a visitor
+
+Vocator limits how often one IP address can try to sign in. The web server in front of it passes that
+address on in `X-Forwarded-For`, as Caddy does by itself. Vocator uses the last address in it, and
+only when the web server is on the same computer or in a private network. A visitor can make up the
+rest.
+
+With one more service in front of your web server, such as Cloudflare, the last address is the one of
+that service. Visitors then share the limit, unless your web server passes on their own address as
+the last one.
+
 ## Addresses that Vocator uses
 
 | Address | What is there | Who can open it |
 | --- | --- | --- |
 | `/auth` | The login, all screens and their data | The login is open, the rest is for users |
-| `/setup` | The first account | Everyone, until there is a user |
+| `/setup` | The first account | Everyone, until there is a user. After that the address is free |
 | `/assets` | The logo, fonts, styles and scripts | Everyone |
 | `/api/health` | Tells a monitor whether Vocator works | Everyone |
 

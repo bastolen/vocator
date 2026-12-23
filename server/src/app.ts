@@ -7,12 +7,14 @@ import { createAuth } from './auth.ts'
 import { createRedirects, isPage } from './redirects.ts'
 import { migrate } from './database.ts'
 import { fail } from './errors.ts'
+import { checkAnswers, refuseOpenRoutes } from './guards.ts'
 import { securityHeaders } from './headers.ts'
 import type { SendMail } from './mail.ts'
 import { adminOnly, corePermissions, createAllow } from './permissions.ts'
 import { importServerPart, listPlugins } from './plugins.ts'
 import { rolesRouter } from './roles.ts'
 import { usersRouter } from './users.ts'
+import { trustProxy } from './visitor.ts'
 
 interface Options {
   db: Kysely<Database>
@@ -56,7 +58,7 @@ export async function createApp({
   const auth = createAuth({ db, publicUrl, secret, sendMail })
   const app = express()
   app.disable('x-powered-by')
-  app.set('trust proxy', 'loopback, linklocal, uniquelocal')
+  app.set('trust proxy', trustProxy)
   if (log) app.use(log)
   app.use(securityHeaders(publicUrl, webDir))
 
@@ -101,11 +103,11 @@ export async function createApp({
   app.post('/auth/api/link', auth.showLink)
   app.post('/auth/api/link/use', auth.usePasswordLink)
 
-  // Everything below is only for people who are logged in.
-  app.use(['/auth/api', '/auth/plugin-files'], auth.requireLogin)
-  app.post('/auth/api/session/confirm', auth.confirmPassword)
-  app.put('/auth/api/account', auth.changeAccount)
-  app.put('/auth/api/account/mode', auth.changeMode)
+  // Everything below is only for people who are logged in. Each route in `api` also says who of them
+  // may use it, or Vocator does not start.
+  const api = express.Router()
+  app.use('/auth/api', auth.requireLogin, checkAnswers, api)
+  app.use('/auth/plugin-files', auth.requireLogin)
 
   const installed = listPlugins(pluginsDir)
   const groups = [
@@ -115,15 +117,23 @@ export async function createApp({
     ),
   ]
   const allow = createAllow(groups)
-  app.use(
-    '/auth/api/users',
+  api.post('/session/confirm', allow('signed-in'), auth.confirmPassword)
+  api.put('/account', allow('signed-in'), auth.changeAccount)
+  api.put('/account/mode', allow('signed-in'), auth.changeMode)
+  api.use(
+    '/users',
     adminOnly,
     auth.confirmChanges,
     usersRouter({ db, auth, organisation, sendMail }),
   )
-  app.use('/auth/api/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups))
+  api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups))
 
   const plugins: PluginInfo[] = []
+  api.get('/plugins', allow('signed-in'), (_request, response) => {
+    response.json(plugins)
+  })
+  refuseOpenRoutes(api)
+
   for (const {
     packageName,
     version,
@@ -147,7 +157,8 @@ export async function createApp({
           migrate: (migrations) =>
             migrate(db, `plugin_${id.replaceAll('-', '_')}_migrations`, migrations),
         })
-        app.use(`/auth/api/plugins/${id}`, router)
+        refuseOpenRoutes(router)
+        api.use(`/plugins/${id}`, router)
       } catch (cause) {
         // One broken plugin must not stop Vocator, so its error is kept and shown instead.
         error = cause instanceof Error ? cause.message : String(cause)
@@ -169,8 +180,9 @@ export async function createApp({
       style: screenDir && existsSync(join(screenDir, 'style.css')) ? `${files}/style.css` : null,
     })
   }
-  app.get('/auth/api/plugins', (_request, response) => {
-    response.json(plugins)
+  // So a page never answers in the place of data.
+  api.use(() => {
+    throw fail(404, 'Not found')
   })
 
   // Everyone may load what is in /assets. Files of a build have a hash in their name, so they never
@@ -185,7 +197,7 @@ export async function createApp({
 
   app.use((request, response) => {
     if (isPage(request)) {
-      return response.sendFile(join(webDir, 'index.html'))
+      return response.sendFile('index.html', { root: webDir })
     }
     response.status(404).json({ message: 'Not found' })
   })

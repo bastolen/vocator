@@ -11,7 +11,8 @@ export const isPage = ({ method, headers }: Request) =>
 /**
  * Decides which addresses are screens. Everything under /auth needs a login, except the screens
  * above. All other addresses stay free, for public pages that Vocator gets later. While there are no
- * users everyone goes to the setup. `web/src/session.tsx` does the same for what changes on an open page.
+ * users everyone goes to the setup. After that, /setup is an address like any other.
+ * `web/src/session.tsx` does the same for what changes on an open page.
  */
 export function createRedirects(auth: Auth): RequestHandler {
   return async (request, response, next) => {
@@ -20,7 +21,6 @@ export function createRedirects(auth: Auth): RequestHandler {
     const redirect = (to: string) => response.set('Cache-Control', 'no-store').redirect(302, to)
 
     if (!(await auth.hasUsers())) return path === '/setup' ? next() : redirect('/setup')
-    if (path === '/setup') return redirect('/auth/login')
     if (path === '/') return redirect('/auth')
     if (loginScreens.includes(path)) return next()
     if (path !== '/auth' && !path.startsWith('/auth/')) {

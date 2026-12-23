@@ -14,6 +14,14 @@
     },
     "permissions": [
       {
+        "key": "view",
+        "label": "See greetings",
+        "labels": {
+          "nl": "Groeten bekijken"
+        },
+        "owned": true
+      },
+      {
         "key": "greet",
         "label": "Say hello",
         "labels": {

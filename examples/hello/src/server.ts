@@ -22,6 +22,20 @@ const plugin: ServerPlugin = async ({ router, db, migrate, allow }) => {
     },
   })
 
+  // GET /auth/api/plugins/hello/greetings
+  // Every route starts with `allow`, or the plugin does not start. A role can have "hello.view" only
+  // for its own greetings, so `reach` selects the right ones.
+  router.get('/greetings', allow('hello.view'), async (request, response) => {
+    const greetings = await db
+      .selectFrom('helloGreetings')
+      .select(['id', 'name'])
+      .where(request.user.reach('hello.view', 'userId'))
+      .orderBy('id', 'desc')
+      .limit(10)
+      .execute()
+    response.json(greetings)
+  })
+
   // POST /auth/api/plugins/hello/greetings
   router.post('/greetings', allow('hello.greet'), async (request, response) => {
     const { name } = Greeting.parse(request.body)
