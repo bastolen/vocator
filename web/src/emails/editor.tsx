@@ -36,6 +36,7 @@ import {
   remove,
   replace,
   step,
+  swap,
   type Place,
   type Step,
 } from './blocks.ts'
@@ -44,7 +45,7 @@ import { newId, type Problem } from './draft.ts'
 import { useDrag, type Dragged, type Target } from './use-drag.ts'
 import { emailWords } from './words.ts'
 
-const kinds = ['heading', 'text', 'button', 'columns', 'line'] as const
+const kinds = ['heading', 'text', 'list', 'button', 'columns', 'line'] as const
 
 /** The steps that Undo goes back. Typing in one block is one step, until someone waits a moment. */
 function useHistory(blocks: Block[], onChange: (blocks: Block[]) => void) {
@@ -203,15 +204,17 @@ export function Editor({
   }
 
   /** Goes on typing in a block. Says whether that has a text. */
-  function write(id: string) {
+  function write(id: string, caret?: 'end') {
     const element = canvas.current?.querySelector<HTMLElement>(
       `[data-block="${id}"] [role=textbox]`,
     )
     if (!element) return false
     element.focus()
     element.scrollIntoView({ block: 'nearest' })
-    getSelection()?.selectAllChildren(element)
-    getSelection()?.collapseToEnd()
+    if (caret) {
+      getSelection()?.selectAllChildren(element)
+      getSelection()?.collapseToEnd()
+    }
     return true
   }
 
@@ -234,6 +237,13 @@ export function Editor({
     errorOf: (id) =>
       problems.filter(({ at }) => at === id || at === `${id}-link`).map((problem) => say(problem)),
     change: (block) => history.set(replace(now.current, block), block.id),
+    swap(id, next, at, caret) {
+      flushSync(() => {
+        history.set(swap(now.current, id, next))
+        setSelected({ id: at })
+      })
+      write(at, caret)
+    },
     move(id: string, way: Way) {
       const to = step(now.current, id, way)
       // The menu gives the focus back to its button first.
@@ -305,7 +315,7 @@ export function Editor({
     if (!done || !last || before === document.body || document.activeElement !== document.body)
       return
     const next = find(now.current, last) ? last : now.current[0]?.id
-    if (next && !(typing && write(next))) focus(next)
+    if (next && !(typing && write(next, 'end'))) focus(next)
   }
 
   // Without this, the browser would undo in the text of the email, and Tiptap does not know that.

@@ -3,10 +3,14 @@ import {
   isGoodLink,
   headingSizes,
   leavesOf,
+  nest,
+  startOf,
   textOf,
   type Content,
   type FieldPart,
   type Leaf,
+  type List,
+  type Branch,
   type Part,
   type Person,
 } from './email-content.ts'
@@ -65,6 +69,7 @@ export async function render(content: Content) {
         const lines = block.lines.map(({ text }) => plainRich(text, put))
         return lines.filter(Boolean).join('\n\n')
       }
+      if (block.type === 'list') return plainList(block, put)
       const text = write(block.text, put)
       if (block.type !== 'button') return text
       return [text, goodLink(block)].filter(Boolean).join(': ')
@@ -118,6 +123,21 @@ const plainRich = (parts: Part[], put: Put) =>
     })
     .join('')
     .trim()
+
+/** What stands before an item of a list. */
+const numberAt = ({ reversed }: List, first: number, index: number) =>
+  reversed ? first - index : first + index
+
+function plainList(list: List, put: Put) {
+  const write = (branches: Branch[], space: string, first: number): string[] =>
+    branches.flatMap(({ text, items }, index) => {
+      const number = space ? index + 1 : numberAt(list, first, index)
+      const words = plainRich(text, put).replaceAll('\n', `\n${space}  `)
+      const line = `${space}${list.ordered ? `${number}.` : '-'} ${words}`
+      return [...(words ? [line] : []), ...write(items, `${space}   `, 1)]
+    })
+  return write(nest(list.items), '', startOf(list)).join('\n')
+}
 
 /** The whole email as MJML. */
 function toTree({ subject, preview, blocks }: Content, put: Put): Node {
@@ -248,6 +268,12 @@ function draw(block: Leaf, put: Put, direction: string): Node {
           )
           .join(''),
       }
+    case 'list':
+      return {
+        tagName: 'mj-text',
+        attributes: { ...font, align: start!, 'font-size': '16px', 'line-height': '25px' },
+        content: drawList(block, (parts) => writeRich(parts, put), start!),
+      }
     case 'button': {
       const link = goodLink(block)
       return {
@@ -267,6 +293,26 @@ function draw(block: Leaf, put: Put, direction: string): Node {
         attributes: { 'border-width': '1px', 'border-color': '#d9d9d9' },
       }
   }
+}
+
+/**
+ * A real list, so a screen reader says how many items there are. Outlook on Windows only takes the
+ * space at the side from `margin`. Gmail and Outlook do not know `reversed`, so a list that counts
+ * down has the number at every item.
+ */
+function drawList(list: List, html: (parts: Part[]) => string, side: string) {
+  const tag = list.ordered ? 'ol' : 'ul'
+  const first = startOf(list)
+  const write = (branches: Branch[], inside: boolean): string => {
+    const start = list.ordered && !inside && !list.reversed && first !== 1
+    const items = branches.map(({ text, items }, index) => {
+      const value =
+        list.ordered && list.reversed && !inside ? ` value="${numberAt(list, first, index)}"` : ''
+      return `<li${value} style="margin:0 0 4px">${html(text)}${items.length ? write(items, true) : ''}</li>`
+    })
+    return `<${tag}${start ? ` start="${first}"` : ''} style="margin:${inside ? '4px' : 0} 0 0;margin-${side}:24px;padding:0">${items.join('')}</${tag}>`
+  }
+  return write(nest(list.items), false)
 }
 
 const breaks = (html: string) => html.replaceAll('\n', '<br>')

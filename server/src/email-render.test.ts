@@ -179,6 +179,8 @@ const rich: Block[] = [
       ),
     ],
   },
+  { id: 'e', type: 'list', items: [line(text('Clay')), line(firstName('you {x} | y'))] },
+  { id: 'f', type: 'list', ordered: true, items: [line(text('{{firstName}}'))] },
   {
     id: 'b',
     type: 'columns',
@@ -195,18 +197,53 @@ const rich: Block[] = [
   },
 ]
 
-test('text has bold and links, and columns have widths', async () => {
+test('text has bold, links and lists, and columns have widths', async () => {
   const { html, plain } = await render(email(rich))
   const page = fillHtml(html, {})
   expect(page).toContain(
     '<a href="https://example.com/?a=1&#38;b=2" style="color:inherit">all <strong>about it</strong></a><em>!</em>',
   )
+  expect(page).toMatch(/<ul [^>]*>(<li [^>]*>[^<]*<\/li>){2}<\/ul>/)
+  expect(page).toMatch(/<ol [^>]*><li [^>]*>[^<]*<\/li><\/ol>/)
   expect(page).toContain('mj-column-per-25')
   expect(page).toContain('mj-column-per-75')
   expect(page).not.toContain('javascript')
-  expect(fill(plain, {})).toBe(
-    'Read all about it (https://example.com/?a=1&b=2)!\n\nWhen\n\nGo: https://example.com',
+  expect(fill(plain, { firstName: 'Ada' })).toBe(
+    'Read all about it (https://example.com/?a=1&b=2)!\n\n- Clay\n- Ada\n\n1. {{firstName}}\n\nWhen\n\nGo: https://example.com',
   )
+})
+
+test('a list has levels, a first number, and can count down', async () => {
+  const item = (words: string, level?: number) => ({ text: [text(words)], ...(level && { level }) })
+  const items = [item('One'), item('In', 1), item('Deep', 4), item('Two'), item('Three')]
+  const show = async (list: object, subject = 'Hello') => {
+    const block = { id: 'a', type: 'list' as const, items, ...list }
+    const { html, plain } = await render(email([block], [text(subject)]))
+    const page = fillHtml(html, {})
+    return { page, list: page.match(/<[ou]l[^]*<\/[ou]l>/)![0], plain: fill(plain, {}) }
+  }
+  const bullets = await show({})
+  expect(bullets.list.replace(/ style="[^"]*"/g, '')).toBe(
+    '<ul><li>One<ul><li>In<ul><li>Deep</li></ul></li></ul></li><li>Two</li><li>Three</li></ul>',
+  )
+  // Outlook on Windows does nothing with padding here.
+  expect(bullets.list).toMatch(/^<ul style="[^"]*margin-left:24px;padding:0/)
+  expect(bullets.plain).toBe('- One\n   - In\n      - Deep\n- Two\n- Three')
+  const five = await show({ ordered: true, start: 5 })
+  expect(five.list).toMatch(/^<ol start="5"/)
+  expect(five.plain).toBe('5. One\n   1. In\n      1. Deep\n6. Two\n7. Three')
+  // Not every email program knows `reversed`, so every item has its number.
+  const down = await show({ ordered: true, reversed: true })
+  expect(down.list).not.toMatch(/reversed|start=/)
+  expect(down.list.match(/value="\d+"/g)).toEqual(['value="3"', 'value="2"', 'value="1"'])
+  expect(down.plain).toBe('3. One\n   1. In\n      1. Deep\n2. Two\n1. Three')
+  expect((await show({}, 'مرحبا بكم')).list).toMatch(/^<ul style="[^"]*margin-right:24px/)
+  expect((await show({ ordered: true, reversed: true, start: 10 })).plain).toMatch(/^10\. One/)
+  const wrong = { id: 'a', type: 'list', items: [item('x', 5)] }
+  expect(Content.safeParse({ ...email([]), blocks: [wrong] }).success).toBe(false)
+  expect(findProblems(email([{ id: 'a', type: 'list', items: [line()] }]))).toEqual([
+    { at: 'a', problem: 'empty' },
+  ])
 })
 
 test('a row has two to four columns, and no rows inside', () => {

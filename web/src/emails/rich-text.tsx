@@ -1,9 +1,16 @@
-import { Extension, Node, type Editor, type JSONContent } from '@tiptap/core'
+import { Extension, InputRule, Node, type Editor, type JSONContent } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { cx } from '@vocator/ui-kit'
 import { useEffect, useRef, type CSSProperties } from 'react'
-import type { Line, Part } from '../../../server/src/email-content.ts'
+import {
+  deepest,
+  nest,
+  type Branch,
+  type Item,
+  type Part,
+} from '../../../server/src/email-content.ts'
+import type { Piece } from './blocks.ts'
 
 /** The text of a block, right in the email. Tiptap does the typing, and this turns it into lines. */
 
@@ -20,18 +27,116 @@ const Enter = Extension.create<{ breaks: boolean }>({
   },
 })
 
+/** In a text: `- ` or `1. ` at the start of a paragraph makes a list of it. */
+const StartList = Extension.create<{
+  onStart: (index: number, list: { ordered?: true; start?: number }) => void
+}>({
+  name: 'startList',
+  addOptions: () => ({ onStart: () => {} }),
+  addInputRules() {
+    const { onStart } = this.options
+    const rule = (find: RegExp) =>
+      new InputRule({
+        find,
+        handler: ({ state, match }) => {
+          const { $from } = state.selection
+          if ($from.depth !== 1) return null
+          const index = $from.index(0)
+          const number = match[1] === undefined ? undefined : Number(match[1])
+          // First the space arrives as usual, so Undo gives back what someone typed.
+          setTimeout(() =>
+            onStart(index, {
+              ...(number !== undefined && { ordered: true }),
+              ...(number !== undefined && number !== 1 && { start: number }),
+            }),
+          )
+          return null
+        },
+      })
+    return [rule(/^[-*•]\s$/), rule(/^(\d{1,4})[.)]\s$/)]
+  },
+})
+
+const OneList = Node.create({ name: 'doc', topNode: true, content: 'list' })
+
+/** Bullets or numbers are the choice of the whole block, so the look comes from around it. */
+const ListNode = Node.create({
+  name: 'list',
+  content: 'listItem+',
+  addAttributes: () => ({
+    start: { default: null, parseHTML: () => null },
+    reversed: { default: null, parseHTML: () => null },
+  }),
+  parseHTML: () => [{ tag: 'ul' }, { tag: 'ol' }],
+  renderHTML: ({ HTMLAttributes }) => ['ol', HTMLAttributes, 0],
+})
+
+/** Whether an item can go further in, or back. */
+export function canMove(editor: Editor, way: 'in' | 'out') {
+  const { $from } = editor.state.selection
+  // The document, a list, an item and its paragraph. Every level adds a list and an item.
+  const level = ($from.depth - 3) / 2
+  if (way === 'out') return level > 0
+  return level < deepest && $from.depth >= 3 && $from.index(-2) > 0
+}
+
+export const moveItem = (editor: Editor, way: 'in' | 'out') =>
+  canMove(editor, way) &&
+  (way === 'in'
+    ? editor.commands.sinkListItem('listItem')
+    : editor.commands.liftListItem('listItem'))
+
+const ItemNode = Node.create<{ onLeave: (index: number) => void }>({
+  name: 'listItem',
+  content: 'paragraph list*',
+  defining: true,
+  addOptions: () => ({ onLeave: () => {} }),
+  parseHTML: () => [{ tag: 'li' }],
+  renderHTML: () => ['li', 0],
+  addKeyboardShortcuts() {
+    const { editor } = this
+    /** Every item has one paragraph, so this counts the items. */
+    const leave = () => {
+      const { doc, selection } = editor.state
+      let index = -1
+      doc.nodesBetween(0, selection.from, (node) => {
+        if (node.type.name === 'paragraph') index++
+      })
+      setTimeout(() => this.options.onLeave(index))
+      return true
+    }
+    return {
+      Enter() {
+        const { $from, empty } = editor.state.selection
+        if (!empty || $from.parent.content.size) return editor.commands.splitListItem('listItem')
+        return moveItem(editor, 'out') || leave()
+      },
+      Backspace() {
+        const { $from, empty } = editor.state.selection
+        if (!empty || $from.parentOffset) return false
+        if (moveItem(editor, 'out')) return true
+        return $from.index(-2) ? editor.commands.joinTextblockBackward() : leave()
+      },
+      Delete() {
+        const { $from, empty } = editor.state.selection
+        if (!empty || $from.parentOffset < $from.parent.content.size) return false
+        return editor.commands.joinTextblockForward()
+      },
+      // Where an item cannot go further, Tab goes on as everywhere else.
+      Tab: () => moveItem(editor, 'in'),
+      'Shift-Tab': () => moveItem(editor, 'out'),
+    }
+  },
+})
+
 const off = {
   blockquote: false,
-  bulletList: false,
   code: false,
   codeBlock: false,
   dropcursor: false,
   gapcursor: false,
   heading: false,
   horizontalRule: false,
-  listItem: false,
-  listKeymap: false,
-  orderedList: false,
   strike: false,
   trailingNode: false,
   underline: false,
@@ -39,16 +144,36 @@ const off = {
   undoRedo: false,
 } as const
 
-type Kind = 'text' | 'heading' | 'button'
+type Kind = 'text' | 'heading' | 'button' | 'list'
 
-function extensions(kind: Kind) {
+function extensions(
+  kind: Kind,
+  onStart: (index: number, list: { ordered?: true; start?: number }) => void,
+  onLeave: (index: number) => void,
+) {
+  const link = { openOnClick: false, autolink: false, protocols: ['mailto', 'tel'] }
   if (kind === 'text') {
-    const link = { openOnClick: false, autolink: false, protocols: ['mailto', 'tel'] }
-    return [StarterKit.configure({ ...off, link })]
+    // It knows lists for when someone pastes one, and then it becomes a block of its own.
+    return [StarterKit.configure({ ...off, link }), StartList.configure({ onStart })]
   }
-  const plain = { bold: false, italic: false, link: false, document: false } as const
+  if (kind === 'list') {
+    const own = {
+      bulletList: false,
+      orderedList: false,
+      listItem: false,
+      listKeymap: false,
+    } as const
+    return [
+      StarterKit.configure({ ...off, ...own, link, document: false }),
+      OneList,
+      ListNode,
+      ItemNode.configure({ onLeave }),
+    ]
+  }
+  const plain = { bold: false, italic: false, link: false, bulletList: false } as const
+  const lists = { orderedList: false, listItem: false, listKeymap: false } as const
   return [
-    StarterKit.configure({ ...off, ...plain }),
+    StarterKit.configure({ ...off, ...plain, ...lists, document: false }),
     OneParagraph,
     Enter.configure({ breaks: kind === 'heading' }),
   ]
@@ -70,10 +195,29 @@ const toInline = (parts: Part[]): JSONContent[] =>
       ])
   })
 
-const toDoc = (lines: Line[]): JSONContent => ({
-  type: 'doc',
-  content: lines.map(({ text }) => ({ type: 'paragraph', content: toInline(text) })),
-})
+const toParagraph = (text: Part[]): JSONContent => ({ type: 'paragraph', content: toInline(text) })
+
+/** What someone writes in a block: paragraphs, or the items of a list. */
+export interface Written {
+  lines: Item[]
+  start?: number
+  reversed?: boolean
+}
+
+function toDoc(kind: Kind, { lines, start, reversed }: Written): JSONContent {
+  if (kind !== 'list') return { type: 'doc', content: lines.map(({ text }) => toParagraph(text)) }
+  const toList = (branches: Branch[], attrs?: object): JSONContent => ({
+    type: 'list',
+    attrs,
+    content: branches.map(({ text, items }) => ({
+      type: 'listItem',
+      content: [toParagraph(text), ...(items.length ? [toList(items)] : [])],
+    })),
+  })
+  const items = nest(lines)
+  const attrs = { start: start ?? null, reversed: reversed ? '' : null }
+  return { type: 'doc', content: [toList(items.length ? items : [{ text: [], items: [] }], attrs)] }
+}
 
 function fromInline(nodes: JSONContent[] = []): Part[] {
   const parts: Part[] = []
@@ -97,51 +241,109 @@ function fromInline(nodes: JSONContent[] = []): Part[] {
   return parts
 }
 
+const isList = ({ type }: JSONContent) => /list$/i.test(type ?? '')
+
+/** The items of a list. More than one paragraph in an item become more items. */
+function fromList(list: JSONContent, level = 0): Item[] {
+  return (list.content ?? []).flatMap((item) =>
+    (item.content ?? []).flatMap((node) =>
+      isList(node)
+        ? fromList(node, Math.min(level + 1, deepest))
+        : [{ text: fromInline(node.content), ...(level && { level }) }],
+    ),
+  )
+}
+
+export function fromDoc(doc: JSONContent): Piece[] {
+  const pieces: Piece[] = []
+  for (const node of doc.content ?? []) {
+    if (isList(node)) {
+      const { start } = node.attrs ?? {}
+      const ordered = node.type === 'orderedList'
+      pieces.push({
+        items: fromList(node),
+        ...(ordered && { ordered: true }),
+        ...(ordered && start > 1 && start < 10_000 && { start }),
+      })
+      continue
+    }
+    const last = pieces.at(-1)
+    const line = { text: fromInline(node.content) }
+    if (last && 'lines' in last) last.lines.push(line)
+    else pieces.push({ lines: [line] })
+  }
+  return pieces
+}
+
 export function useTextEditor({
   kind,
-  lines,
+  written,
   label,
+  hintId,
   onLines,
+  onPieces,
+  onStart,
+  onLeave,
 }: {
   kind: Kind
-  lines: Line[]
+  written: Written
   /** What a screen reader calls it. */
   label: string
-  onLines: (lines: Line[]) => void
+  /** The id of a text that says how the keys work. */
+  hintId?: string
+  onLines: (lines: Item[]) => void
+  /** Someone pasted a list between paragraphs. */
+  onPieces: (pieces: Piece[]) => void
+  /** Someone typed the start of a list in this paragraph. */
+  onStart: (index: number, list: { ordered?: true; start?: number }) => void
+  /** Someone wants to go on without a list at this item. */
+  onLeave: (index: number) => void
 }): Editor {
-  const now = useRef(onLines)
-  now.current = onLines
+  const now = useRef({ written, onLines, onPieces, onStart, onLeave })
+  now.current = { written, onLines, onPieces, onStart, onLeave }
   /** What the editor shows, to notice a change from outside, such as Undo. */
-  const shown = useRef(JSON.stringify(lines))
+  const shown = useRef(JSON.stringify(written))
   const attributes = {
     role: 'textbox',
     'aria-label': label,
     'aria-multiline': String(kind !== 'button'),
+    ...(hintId && { 'aria-describedby': hintId }),
     class: 'min-h-[1em] whitespace-pre-wrap break-words outline-none',
   }
   const editor = useEditor({
-    extensions: extensions(kind),
-    content: toDoc(lines),
+    extensions: extensions(
+      kind,
+      (index, list) => now.current.onStart(index, list),
+      (index) => now.current.onLeave(index),
+    ),
+    content: toDoc(kind, written),
+    // The ones of the lists would keep a list in the text.
+    enableInputRules: ['bold', 'italic', 'startList'],
     // The security headers refuse styles from a script.
     injectCSS: false,
     editorProps: { attributes },
     onUpdate({ editor }) {
-      const lines = (editor.getJSON().content ?? []).map(({ content }) => ({
-        text: fromInline(content),
-      }))
-      shown.current = JSON.stringify(lines)
-      now.current(lines)
+      const pieces = fromDoc(editor.getJSON())
+      if (kind === 'text' && pieces.some((piece) => 'items' in piece)) {
+        // The editor goes away with this, so it first has to be ready.
+        setTimeout(() => now.current.onPieces(pieces))
+        return
+      }
+      const [piece] = pieces
+      const lines = !piece ? [] : 'items' in piece ? piece.items : piece.lines
+      shown.current = JSON.stringify({ ...now.current.written, lines })
+      now.current.onLines(lines)
     },
   })
-  const wanted = JSON.stringify(lines)
+  const wanted = JSON.stringify(written)
   useEffect(() => {
     if (wanted === shown.current) return
     shown.current = wanted
     const { from, to } = editor.state.selection
-    editor.commands.setContent(toDoc(JSON.parse(wanted)), { emitUpdate: false })
+    editor.commands.setContent(toDoc(kind, JSON.parse(wanted)), { emitUpdate: false })
     const end = editor.state.doc.content.size - 1
     editor.commands.setTextSelection({ from: Math.min(from, end), to: Math.min(to, end) })
-  }, [wanted, editor])
+  }, [wanted, kind, editor])
   useEffect(() => {
     editor.setOptions({ editorProps: { attributes } })
   }, [label, editor])
@@ -152,19 +354,27 @@ export function useTextEditor({
 export function EditText({
   editor,
   empty,
+  emptyClassName,
   className,
   style,
 }: {
   editor: Editor
   /** Shown while there is nothing. */
   empty?: string
+  emptyClassName?: string
   className?: string
   style?: CSSProperties
 }) {
   return (
     <div className={cx('relative', className)} style={style}>
       {empty && (
-        <span aria-hidden className="pointer-events-none absolute inset-x-0 top-0 text-[#6b6b6b]">
+        <span
+          aria-hidden
+          className={cx(
+            'pointer-events-none absolute inset-x-0 top-0 text-[#6b6b6b]',
+            emptyClassName,
+          )}
+        >
           {empty}
         </span>
       )}

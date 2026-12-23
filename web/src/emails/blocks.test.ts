@@ -1,19 +1,24 @@
 import { expect, test } from 'vitest'
-import { Content, type Block, type Leaf } from '../../../server/src/email-content.ts'
+import { Content, type Block, type Leaf, type Part } from '../../../server/src/email-content.ts'
 import {
   closest,
   duplicate,
   find,
+  fromPieces,
   inOrder,
   insert,
   isColumns,
+  leaveList,
   moveTo,
   newBlock,
   pathTo,
   putBeside,
   remove,
   setWidths,
+  startList,
   step,
+  swap,
+  turnInto,
 } from './blocks.ts'
 
 const line = (id: string): Leaf => ({ id, type: 'line' })
@@ -96,7 +101,7 @@ test('add, find, copy and remove', () => {
   expect(find(email, 'c')?.place).toEqual({ row: 'r', column: 0, index: 1 })
   expect(find(email, 'x')).toBeUndefined()
   expect(show(remove(email, 'd'))).toBe('a [b c|] e')
-  for (const type of ['heading', 'text', 'button', 'line', 'columns'] as const) {
+  for (const type of ['heading', 'text', 'list', 'button', 'line', 'columns'] as const) {
     expect(show([newBlock(type, 'a')])).toBe(type === 'columns' ? '[|]' : 'a')
   }
   const first = newBlock('heading', 'a')
@@ -113,4 +118,92 @@ test('the path goes from the outside to what someone selected', () => {
   expect(pathTo(blocks, { id: 'r', column: 0 })).toEqual([{ id: 'r' }, { id: 'r', column: 0 }])
   // A column that is gone since then.
   expect(pathTo(blocks, { id: 'r', column: 3 })).toEqual([{ id: 'r' }])
+})
+
+const words = (text: string, more?: object) => ({ type: 'text' as const, text, ...more })
+const item = (text: string, level?: number) => ({
+  text: text ? [words(text)] : [],
+  ...(level && { level }),
+})
+const ids = () => {
+  let last = 0
+  return () => `n${++last}`
+}
+/** Short to compare: `text(a,b) list(c,>d)`. */
+const tell = (blocks: Leaf[]) => {
+  show(blocks)
+  const line = ({ text, level = 0 }: { text: Part[]; level?: number }) =>
+    '>'.repeat(level) + text.map((part) => ('text' in part ? part.text : part.field)).join('')
+  return blocks.map((block) =>
+    block.type === 'text'
+      ? `text(${block.lines.map(line)})`
+      : block.type === 'list'
+        ? `list(${block.items.map(line)})`
+        : block.type,
+  )
+}
+
+test('other blocks come in the place of one, also in a column', () => {
+  expect(show(swap(email, 'a', [line('x'), line('y')]))).toBe('x y [b c|d] e')
+  expect(show(swap(email, 'c', [line('x'), line('y')]))).toBe('a [b x y|d] e')
+})
+
+test('the start of a list in a text makes a list there', () => {
+  const text = {
+    ...{ id: 'a', type: 'text' as const, align: 'center' as const },
+    lines: [item('One'), { text: [words('1. '), words('Two', { bold: true })] }, item('Three')],
+  }
+  const { blocks, at } = startList(text, 1, { ordered: true }, ids())
+  expect(tell(blocks)).toEqual(['text(One)', 'list(Two)', 'text(Three)'])
+  expect(blocks[1]).toMatchObject({ id: at, ordered: true })
+  expect(blocks[0]).toMatchObject({ id: 'a', align: 'center' })
+  // An empty text goes away completely.
+  const empty = startList({ id: 'a', type: 'text', lines: [item('- ')] }, 0, {}, ids())
+  expect(empty).toEqual({ blocks: [{ id: 'a', type: 'list', items: [{ text: [] }] }], at: 'a' })
+})
+
+test('someone gets out of a list at every item', () => {
+  const list = {
+    ...{ id: 'a', type: 'list' as const, ordered: true as const, start: 3 },
+    items: [item('One'), item('Two'), item('Deep', 1), item('Three')],
+  }
+  const out = (index: number) => {
+    const { blocks, at } = leaveList(list, index, ids())
+    expect(blocks.find(({ id }) => id === at)!.type).toBe('text')
+    return tell(blocks)
+  }
+  expect(out(0)).toEqual(['text(One)', 'list(Two,>Deep,Three)'])
+  expect(out(1)).toEqual(['list(One)', 'text(Two)', 'list(Deep,Three)'])
+  expect(out(3)).toEqual(['list(One,Two,>Deep)', 'text(Three)'])
+  expect(tell(leaveList({ id: 'a', type: 'list', items: [item('')] }, 0, ids()).blocks)).toEqual([
+    'text()',
+  ])
+})
+
+test('a list that someone pastes in a text becomes a block', () => {
+  const text = { id: 'a', type: 'text' as const, lines: [] }
+  const list = { items: [item('Two'), item('Deep', 1)] }
+  const pieces = [{ lines: [item('One')] }, list, { lines: [item('')] }]
+  expect(tell(fromPieces(text, pieces, ids()))).toEqual(['text(One)', 'list(Two,>Deep)'])
+})
+
+test('a heading, a text and a list turn into each other with all their words', () => {
+  const name = { type: 'field', field: 'firstName', fallback: 'you', bold: true } as const
+  const text = {
+    ...{ id: 'a', type: 'text' as const, align: 'end' as const },
+    lines: [{ text: [words('Hi ', { link: 'https://example.com' }), name] }, item('Bye')],
+  }
+  const list = turnInto(text, 'list', [])
+  expect(tell([list])).toEqual(['list(Hi firstName,Bye)'])
+  expect(turnInto(list as never, 'text', [])).toEqual({ ...text, align: undefined })
+  const heading = turnInto(text, 'heading', [])
+  expect(heading).toMatchObject({ id: 'a', type: 'heading', align: 'end' })
+  expect(heading).toHaveProperty('text', [
+    words('Hi '),
+    { type: 'field', field: 'firstName', fallback: 'you' },
+    words('\n'),
+    words('Bye'),
+  ])
+  expect(show([heading])).toBe('a')
+  expect(tell([turnInto(heading as never, 'list', [])])).toEqual(['list(Hi firstName,Bye)'])
 })

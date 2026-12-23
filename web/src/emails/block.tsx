@@ -9,8 +9,11 @@ import {
   CursorClickIcon,
   DotsSixVerticalIcon,
   LinkIcon,
+  ListBulletsIcon,
+  ListNumbersIcon,
   MinusIcon,
   SlidersHorizontalIcon,
+  SwapIcon,
   TextAaIcon,
   TextAlignCenterIcon,
   TextAlignLeftIcon,
@@ -22,7 +25,9 @@ import {
   TextHSixIcon,
   TextHThreeIcon,
   TextHTwoIcon,
+  TextIndentIcon,
   TextItalicIcon,
+  TextOutdentIcon,
   TextTIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
@@ -35,6 +40,7 @@ import {
   Field,
   IconButton,
   Menu,
+  NumberField,
   Popover,
   Segmented,
   SelectField,
@@ -55,24 +61,42 @@ import {
   type ReactNode,
 } from 'react'
 import {
+  firstNumber,
   headingSizes,
   isGoodLink,
   layouts,
+  startOf,
   type Block,
   type Columns,
   type HeadingLevel,
   type Leaf,
+  type List,
 } from '../../../server/src/email-content.ts'
 import { createPortal } from 'react-dom'
 import { words } from '../words.ts'
 import { placeBar, type Around } from './bar-place.ts'
-import { closest, inOrder, partsOf, setWidths, step, widthsOf, type Step } from './blocks.ts'
-import { EditText, useTextEditor } from './rich-text.tsx'
+import {
+  closest,
+  inOrder,
+  partsOf,
+  fromPieces,
+  leaveList,
+  setWidths,
+  startList,
+  step,
+  turnInto,
+  widthsOf,
+  written,
+  type Step,
+} from './blocks.ts'
+import { newId } from './draft.ts'
+import { canMove, EditText, moveItem, useTextEditor, type Written as Words } from './rich-text.tsx'
 import { emailWords } from './words.ts'
 
 export const blockIcons = {
   heading: TextAaIcon,
   text: TextTIcon,
+  list: ListBulletsIcon,
   button: CursorClickIcon,
   columns: ColumnsIcon,
   line: MinusIcon,
@@ -91,6 +115,8 @@ export interface Tools {
   /** Puts the keyboard at what is selected. */
   focus: () => void
   change: (block: Block) => void
+  /** Puts other blocks in the place of one, and goes on writing in the block with the id `at`. */
+  swap: (id: string, next: Leaf[], at: string, caret?: 'end') => void
   move: (id: string, way: Way) => void
   copy: (id: string) => void
   remove: (id: string) => void
@@ -404,14 +430,16 @@ function Toolbar({
   )
 }
 
-/** Bold, italic and links. */
-function TextButtons({ editor }: { editor: Editor }) {
+/** Bold, italic, links and the levels of a list. */
+function TextButtons({ editor, list }: { editor: Editor; list: boolean }) {
   const text = useWords(emailWords)
   const on = useEditorState({
     editor,
     selector: ({ editor }) => ({
       bold: editor.isActive('bold'),
       italic: editor.isActive('italic'),
+      in: list && canMove(editor, 'in'),
+      out: list && canMove(editor, 'out'),
       link: editor.getAttributes('link').href as string | undefined,
       empty: editor.state.selection.empty,
     }),
@@ -431,6 +459,18 @@ function TextButtons({ editor }: { editor: Editor }) {
     <>
       {button(text.bold, TextBIcon, on.bold, () => chain().toggleBold().run())}
       {button(text.italic, TextItalicIcon, on.italic, () => chain().toggleItalic().run())}
+      {list &&
+        (['out', 'in'] as const).map((way) => (
+          <IconButton
+            key={way}
+            icon={way === 'in' ? TextIndentIcon : TextOutdentIcon}
+            mirror
+            label={way === 'in' ? text.indent : text.outdent}
+            disabled={!on[way]}
+            onMouseDown={keepFocus}
+            onClick={() => moveItem(editor, way)}
+          />
+        ))}
       <Popover
         label={text.linkInText}
         trigger={(open) => (
@@ -507,7 +547,15 @@ function LinkForm({ editor, link, empty }: { editor: Editor; link?: string; empt
   )
 }
 
-type Written = Extract<Leaf, { type: 'heading' | 'text' | 'button' }>
+type Written = Extract<Leaf, { type: 'heading' | 'text' | 'list' | 'button' }>
+
+function wordsOf(block: Written): Words {
+  if (block.type === 'text') return { lines: block.lines }
+  if (block.type !== 'list') return { lines: [{ text: block.text }] }
+  // Bullets have no first number.
+  const { items, start, reversed } = block
+  return block.ordered ? { lines: items, start, reversed } : { lines: items }
+}
 
 type Side = NonNullable<Extract<Leaf, { type: 'text' }>['align']>
 
@@ -565,6 +613,117 @@ function Buttons({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
+const listLook = '[&_li]:mb-1 [&_ol]:ps-6 [&_ol_ol]:mt-1'
+const numbers = '[&_ol]:list-decimal'
+/** What browsers and email programs draw by themselves. */
+const bullets = '[&_ol]:list-disc [&_ol_ol]:list-[circle] [&_ol_ol_ol]:list-[square]'
+
+function ListSettings({ list, onChange }: { list: List; onChange: (list: List) => void }) {
+  const text = useWords(emailWords)
+  const [typed, setTyped] = useState<string>()
+  const { least, most } = firstNumber
+  const fits = (typed: string) =>
+    /^\d+$/.test(typed) && Number(typed) >= least && Number(typed) <= most
+  /** What nobody chose is not kept. */
+  function change({ ordered, start, reversed }: Pick<List, 'ordered' | 'start' | 'reversed'>) {
+    const { id, type, items } = list
+    onChange({
+      ...{ id, type, items },
+      ...(ordered && { ordered }),
+      ...(start !== undefined && { start }),
+      ...(reversed && { reversed }),
+    })
+  }
+  return (
+    <>
+      <Segmented
+        label={text.listKind}
+        value={list.ordered ? 'numbers' : 'bullets'}
+        onChange={(kind) => change({ ...list, ordered: kind === 'numbers' || undefined })}
+        options={[
+          { value: 'bullets', label: text.bullets },
+          { value: 'numbers', label: text.numbers },
+        ]}
+      />
+      {list.ordered && (
+        <>
+          <div onBlur={() => setTyped(undefined)}>
+            <NumberField
+              label={text.startAt}
+              min={least}
+              max={most}
+              value={typed ?? startOf(list)}
+              error={typed && !fits(typed) ? text.badStart : undefined}
+              onChange={({ target }) => {
+                setTyped(target.value)
+                if (!target.value) change({ ...list, start: undefined })
+                else if (fits(target.value)) change({ ...list, start: Number(target.value) })
+              }}
+            />
+          </div>
+          <Switch
+            label={text.countDown}
+            on={!!list.reversed}
+            onChange={(on) => change({ ...list, reversed: on || undefined })}
+          />
+        </>
+      )}
+      <p id={`${list.id}-keys`} className="text-small text-text-muted">
+        {text.listKeys}
+      </p>
+    </>
+  )
+}
+
+/** The same choice as in the settings. */
+function ListKind({ list, tools }: { list: List; tools: Tools }) {
+  const text = useWords(emailWords)
+  return ([undefined, true] as const).map((ordered) => (
+    <IconButton
+      key={String(ordered)}
+      icon={ordered ? ListNumbersIcon : ListBulletsIcon}
+      label={ordered ? text.numbers : text.bullets}
+      aria-pressed={list.ordered === ordered}
+      className={list.ordered === ordered ? 'bg-surface-strong text-link' : undefined}
+      onMouseDown={keepFocus}
+      onClick={() => {
+        // Its own step for Undo, also right after typing.
+        if (list.ordered !== ordered) tools.swap(list.id, [withKind(list, ordered)], list.id)
+      }}
+    />
+  ))
+}
+
+function withKind({ ordered: _, ...list }: List, ordered?: true): List {
+  return { ...list, ...(ordered && { ordered }) }
+}
+
+function TurnInto({
+  block,
+  tools,
+}: {
+  block: Extract<Written, { type: (typeof written)[number] }>
+  tools: Tools
+}) {
+  const text = useWords(emailWords)
+  return (
+    <Menu
+      items={written
+        .filter((type) => type !== block.type)
+        .map((type) => ({
+          label: text.kinds[type],
+          icon: blockIcons[type],
+          // The menu gives the focus back to its button first.
+          onSelect: () =>
+            requestAnimationFrame(() =>
+              tools.swap(block.id, [turnInto(block, type, tools.blocks)], block.id, 'end'),
+            ),
+        }))}
+      trigger={(open) => <IconButton {...open} icon={SwapIcon} label={text.turnInto} />}
+    />
+  )
+}
+
 function WrittenBlock({ block, label, tools }: { block: Written; label: string; tools: Tools }) {
   const text = useWords(emailWords)
   const { type } = block
@@ -573,15 +732,33 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
   now.current = block
   const editor = useTextEditor({
     kind: type,
-    lines: block.type === 'text' ? block.lines : [{ text: block.text }],
+    written: wordsOf(block),
     label,
+    hintId: type === 'list' ? `${block.id}-keys` : undefined,
     onLines(lines) {
       const block = now.current
       if (block.type === 'text') tools.change({ ...block, lines })
+      else if (block.type === 'list') tools.change({ ...block, items: lines })
       else tools.change({ ...block, text: lines[0]?.text ?? [] })
     },
+    onPieces(pieces) {
+      if (now.current.type !== 'text') return
+      const next = fromPieces(now.current, pieces, newId)
+      tools.swap(block.id, next, next.at(-1)!.id, 'end')
+    },
+    onStart(index, list) {
+      if (now.current.type !== 'text' || !now.current.lines[index]) return
+      const { blocks, at } = startList(now.current, index, list, newId)
+      tools.swap(block.id, blocks, at)
+    },
+    onLeave(index) {
+      if (now.current.type !== 'list' || !now.current.items[index]) return
+      const { blocks, at } = leaveList(now.current, index, newId)
+      tools.swap(block.id, blocks, at)
+    },
   })
-  const align = block.align ?? 'start'
+  // The bullets of a list stay where they are, so its text does too.
+  const align = (block.type !== 'list' && block.align) || 'start'
   const [size, height] = headingSizes[(type === 'heading' && block.level) || 1]
   const parts = partsOf(block)
   const wide = block.type === 'button' && block.style?.width === 'full'
@@ -624,7 +801,8 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
           onChange={(on) => tools.change({ ...block, style: on ? { width: 'full' } : undefined })}
         />
       )}
-      {!wide && (
+      {block.type === 'list' && <ListSettings list={block} onChange={tools.change} />}
+      {block.type !== 'list' && !wide && (
         <Align
           label={type === 'button' ? text.alignButton : text.align}
           direction={tools.direction}
@@ -641,7 +819,15 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
       block={block}
       label={label}
       tools={tools}
-      extra={type === 'text' && <TextButtons editor={editor} />}
+      extra={
+        <>
+          {block.type !== 'button' && <TurnInto block={block} tools={tools} />}
+          {block.type === 'list' && <ListKind list={block} tools={tools} />}
+          {(type === 'text' || type === 'list') && (
+            <TextButtons editor={editor} list={type === 'list'} />
+          )}
+        </>
+      }
       settings={settings}
       onEnter={() => editor.commands.focus('end')}
     >
@@ -664,7 +850,9 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
               type === 'heading' && 'font-bold',
               type !== 'heading' && 'text-[16px] leading-[25px] [&_a]:underline',
               type === 'text' && '[&_.tiptap>*+*]:mt-4',
+              block.type === 'list' && cx(listLook, block.ordered ? numbers : bullets),
             )}
+            emptyClassName={type === 'list' ? 'ps-6' : undefined}
             style={type === 'heading' ? { fontSize: size, lineHeight: `${height}px` } : undefined}
           />
         )}
@@ -799,7 +987,8 @@ export function AnyBlock({ block, tools }: { block: Block; tools: Tools }) {
   const label = text.blockAt(text.kinds[block.type], number(place))
   if (block.type === 'columns') return <ColumnsBlock block={block} label={label} tools={tools} />
   if (block.type !== 'line') {
-    return <WrittenBlock block={block} label={label} tools={tools} />
+    // Each kind has its own way of typing.
+    return <WrittenBlock key={block.type} block={block} label={label} tools={tools} />
   }
   return (
     <Frame block={block} label={label} tools={tools}>

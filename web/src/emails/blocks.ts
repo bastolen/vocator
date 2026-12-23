@@ -1,10 +1,15 @@
 import {
   layouts,
   leavesOf,
+  nest,
   textOf,
   type Block,
+  type Branch,
   type Columns,
+  type Item,
   type Leaf,
+  type Line,
+  type List,
   type Part,
 } from '../../../server/src/email-content.ts'
 
@@ -43,6 +48,8 @@ export function newBlock(type: Kinds, id: string, blocks: Block[] = []): Block {
       return { id, type, text: [], link: '' }
     case 'text':
       return { id, type, lines: [{ text: [] }] }
+    case 'list':
+      return { id, type, items: [{ text: [] }] }
     case 'heading':
       return {
         id,
@@ -239,4 +246,136 @@ export function pathTo(blocks: Block[], selected?: Step): Step[] {
   }
   if (place.row === undefined) return [{ id }]
   return [{ id: place.row }, { id: place.row, column: place.column }, { id }]
+}
+
+/** Puts other blocks in the place of one. */
+export function swap(blocks: Block[], id: string, next: Leaf[]): Block[] {
+  const put = <T extends Block>(all: T[]) =>
+    all.flatMap((block): (T | Leaf)[] => (block.id === id ? next : [block]))
+  return put(blocks).map((block) =>
+    isColumns(block) && block.columns.some(({ blocks }) => blocks.some((leaf) => leaf.id === id))
+      ? { ...block, columns: block.columns.map((one) => ({ ...one, blocks: put(one.blocks) })) }
+      : block,
+  )
+}
+
+/** The kinds that can become each other. */
+export const written = ['heading', 'text', 'list'] as const
+export type WrittenKind = (typeof written)[number]
+export type Text = Extract<Leaf, { type: 'text' }>
+
+const isEmpty = (parts: Part[]) =>
+  parts.every((part) => part.type === 'text' && part.text.trim() === '')
+
+/** Makes every level fit after some items are gone. */
+function tidyLevels(items: Item[]): Item[] {
+  const flat = (branches: Branch[], level: number): Item[] =>
+    branches.flatMap(({ text, items }) => [
+      { text, ...(level && { level }) },
+      ...flat(items, level + 1),
+    ])
+  return flat(nest(items), 0)
+}
+
+/** A part of what someone wrote: some paragraphs, or a list. */
+export type Piece = Pick<Text, 'lines'> | Pick<List, 'items' | 'ordered' | 'start'>
+
+/** Makes a block of every piece. The first one keeps the id. */
+export function fromPieces(block: Text, pieces: Piece[], newId: () => string): Leaf[] {
+  const full = pieces.filter(
+    (piece) => 'items' in piece || !piece.lines.every((line) => isEmpty(line.text)),
+  )
+  const { id, align } = block
+  return full.map((piece, index) => {
+    const own = index ? newId() : id
+    return 'items' in piece
+      ? { id: own, type: 'list', ...piece }
+      : { id: own, type: 'text', ...piece, ...(align && { align }) }
+  })
+}
+
+const marker = /^\s*(?:[-*•]|\d+[.)])\s/
+
+/** Makes a list of the paragraph where someone typed `- ` or `1. `. */
+export function startList(
+  block: Text,
+  index: number,
+  list: Pick<List, 'ordered' | 'start'>,
+  newId: () => string,
+) {
+  const [first, ...rest] = block.lines[index]!.text
+  const start =
+    first?.type === 'text'
+      ? [{ ...first, text: first.text.replace(marker, '') }]
+      : first
+        ? [first]
+        : []
+  const text = [...start, ...rest].filter((part) => part.type !== 'text' || part.text)
+  const made = fromPieces(
+    block,
+    [
+      { lines: block.lines.slice(0, index) },
+      { ...list, items: [{ text }] },
+      { lines: block.lines.slice(index + 1) },
+    ],
+    newId,
+  )
+  return { blocks: made, at: made.find(({ type }) => type === 'list')!.id }
+}
+
+/** Takes one item out of a list. It becomes a text, and what is after it stays a list. */
+export function leaveList(block: List, index: number, newId: () => string) {
+  const { id, items, start: _, ...rest } = block
+  const before = items.slice(0, index)
+  const after = tidyLevels(items.slice(index + 1))
+  const at = before.length ? newId() : id
+  const blocks: Leaf[] = [
+    ...(before.length ? [{ ...block, items: before }] : []),
+    { id: at, type: 'text', lines: [{ text: items[index]!.text }] },
+    ...(after.length ? [{ ...rest, id: newId(), items: after }] : []),
+  ]
+  return { blocks, at }
+}
+
+/** Every line of a heading, a text or a list on its own. */
+const linesOf = (block: Extract<Leaf, { type: WrittenKind }>): Line[] => {
+  if (block.type === 'text') return block.lines
+  if (block.type === 'list') return block.items.map(({ text }) => ({ text }))
+  const lines: Line[] = [{ text: [] }]
+  for (const part of block.text) {
+    if (part.type !== 'text') lines.at(-1)!.text.push(part)
+    else {
+      part.text.split('\n').forEach((text, index) => {
+        if (index) lines.push({ text: [] })
+        if (text) lines.at(-1)!.text.push({ type: 'text', text })
+      })
+    }
+  }
+  return lines
+}
+
+/** The same words in another kind of block. A heading has no bold, italic or links. */
+export function turnInto(
+  block: Extract<Leaf, { type: WrittenKind }>,
+  type: WrittenKind,
+  blocks: Block[],
+): Leaf {
+  if (block.type === type) return block
+  const { id } = block
+  const align = block.type === 'list' ? undefined : block.align
+  const lines = linesOf(block)
+  const own = { id, ...(align && { align }) }
+  if (type === 'text') return { ...own, type, lines }
+  if (type === 'list') return { id, type, items: lines }
+  const text = lines
+    .filter((line) => !isEmpty(line.text))
+    .flatMap((line, index) => [
+      ...(index ? [{ type: 'text' as const, text: '\n' }] : []),
+      ...line.text.map((part) =>
+        part.type === 'text'
+          ? { type: part.type, text: part.text }
+          : { type: part.type, field: part.field, fallback: part.fallback },
+      ),
+    ])
+  return { ...(newBlock(type, id, blocks) as Extract<Leaf, { type: 'heading' }>), ...own, text }
 }

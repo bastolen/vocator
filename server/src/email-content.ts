@@ -58,6 +58,11 @@ export type HeadingLevel = keyof typeof headingSizes
 const id = z.string().regex(/^[\w-]{1,40}$/)
 const align = z.enum(['start', 'center', 'end']).optional()
 const Line = z.object({ text: Parts })
+/** How far in an item can be. 0 is the list itself. */
+export const deepest = 4
+const Item = z.object({ text: Parts, level: z.int().min(1).max(deepest).optional() })
+/** The first number of a list. */
+export const firstNumber = { least: 0, most: 9999 }
 const leaves = [
   z.object({
     id,
@@ -68,6 +73,16 @@ const leaves = [
     level: z.literal([1, 2, 3, 4, 5, 6]).optional(),
   }),
   z.object({ id, type: z.literal('text'), lines: z.array(Line).max(500), align }),
+  z.object({
+    id,
+    type: z.literal('list'),
+    items: z.array(Item).max(500),
+    /** With numbers. Without it, a list has bullets. */
+    ordered: z.literal(true).optional(),
+    start: z.int().min(firstNumber.least).max(firstNumber.most).optional(),
+    /** Counts down. */
+    reversed: z.literal(true).optional(),
+  }),
   z.object({
     id,
     type: z.literal('button'),
@@ -120,6 +135,7 @@ export const Content = z.object({
 export type Part = z.infer<typeof Part>
 export type FieldPart = Extract<Part, { type: 'field' }>
 export type Line = z.infer<typeof Line>
+export type Item = z.infer<typeof Item>
 /** A block that can be in a column. */
 export type Leaf = z.infer<typeof Leaf>
 export type Columns = z.infer<typeof Columns>
@@ -161,7 +177,33 @@ export const textOf = (block: Leaf): Part[] =>
     ? []
     : block.type === 'text'
       ? block.lines.flatMap(({ text }) => text)
-      : block.text
+      : block.type === 'list'
+        ? block.items.flatMap(({ text }) => text)
+        : block.text
+
+export type List = Extract<Leaf, { type: 'list' }>
+
+/** An item with the items below it. */
+export interface Branch {
+  text: Part[]
+  items: Branch[]
+}
+
+/** The items as a tree. An item is at most one step further in than the one before it. */
+export function nest(items: Item[]): Branch[] {
+  const open: Branch[][] = [[]]
+  for (const { text, level = 0 } of items) {
+    open.length = Math.min(level + 1, open.length)
+    const branch: Branch = { text, items: [] }
+    open.at(-1)!.push(branch)
+    open.push(branch.items)
+  }
+  return open[0]!
+}
+
+/** The number of the first item. A list that counts down ends with 1, unless someone chose a start. */
+export const startOf = ({ items, start, reversed }: List) =>
+  start ?? (reversed ? nest(items).length : 1)
 
 /** What has to change before this can be published. A draft may be unfinished. */
 export function findProblems({ subject, blocks }: Content): Problem[] {
