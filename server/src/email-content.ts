@@ -151,6 +151,8 @@ export const Content = z.object({
   utm: Utm.optional(),
   style: EmailStyle.optional(),
   blocks: z.array(Block).max(1000),
+  /** For someone who writes the email in MJML. The blocks only stay for when they go back. */
+  mjml: Words(200_000).optional(),
 })
 
 export type Part = z.infer<typeof Part>
@@ -184,9 +186,11 @@ export const isGoodAddress = (address: string) =>
   /^[^\s@<>()[\],;:"\\]+@[^\s@<>()[\],;:"\\]+\.[^\s@<>()[\],;:"\\]+$/.test(address)
 
 export interface Problem {
-  /** `subject`, `replyTo`, `blocks`, the id of a block, or that id with `-link`. */
+  /** `subject`, `replyTo`, `blocks`, `mjml`, the id of a block, or that id with `-link`. */
   at: string
-  problem: 'empty' | 'link' | 'address'
+  problem: 'empty' | 'link' | 'address' | 'code'
+  /** What MJML says about it, in English. */
+  detail?: string
 }
 
 const isEmpty = (parts: Part[]) =>
@@ -233,11 +237,15 @@ export const startOf = ({ items, start, reversed }: List) =>
   start ?? (reversed ? nest(items).length : 1)
 
 /** What has to change before this can be published. A draft may be unfinished. */
-export function findProblems({ subject, replyTo, blocks }: Content): Problem[] {
+export function findProblems({ subject, replyTo, blocks, mjml }: Content): Problem[] {
   const problems: Problem[] = []
   if (isEmpty(subject)) problems.push({ at: 'subject', problem: 'empty' })
   if (replyTo?.trim() && !isGoodAddress(replyTo.trim()))
     problems.push({ at: 'replyTo', problem: 'address' })
+  if (mjml !== undefined) {
+    if (!mjml.trim()) problems.push({ at: 'mjml', problem: 'empty' })
+    return problems
+  }
   if (!blocks.length) problems.push({ at: 'blocks', problem: 'empty' })
   for (const block of blocks) {
     if (block.type === 'columns' && block.columns.every(({ blocks }) => !blocks.length))

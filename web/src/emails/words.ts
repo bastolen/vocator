@@ -140,6 +140,17 @@ const en = {
   equal: 'Equal',
   column: (place: string, count: string) => `Column ${place} of ${count}`,
   inColumn: (place: string) => `in column ${place}`,
+
+  // Code
+  toCode: 'Edit code',
+  toCodeTitle: 'Edit the code?',
+  toCodeText:
+    'You then write the email in MJML. You can go back to the blocks as they are now, but what you change in the code does not come along.',
+  toParts: 'Back to blocks',
+  toPartsTitle: 'Back to blocks?',
+  toPartsText: 'The email is then as it was before you edited the code. The code is lost.',
+  code: 'MJML',
+  codeHint: 'A personal field is {{firstName|friend}}, with the word for when it is empty.',
   link: 'Link',
   linkHint: 'Starts with https://, mailto: or tel:',
   blockAt: (kind: string, place: string) => `${place}. ${kind}`,
@@ -156,16 +167,18 @@ const en = {
   } satisfies Record<FieldName, string> as Record<FieldName, string>,
 
   // What has to change before publishing
-  problem: ({ at, problem }: Problem, block?: string) =>
-    at === 'subject'
-      ? 'Write a subject.'
-      : at === 'replyTo'
-        ? 'Give a full reply-to address, such as name@example.com'
-        : at === 'blocks'
-          ? 'Add at least one block.'
-          : problem === 'link'
-            ? `${block}: give a full address, such as https://example.com`
-            : `${block}: write something, or delete it.`,
+  problem: ({ at, problem, detail }: Problem, block?: string) =>
+    at === 'mjml'
+      ? (detail ?? 'Write some MJML.')
+      : at === 'subject'
+        ? 'Write a subject.'
+        : at === 'replyTo'
+          ? 'Give a full reply-to address, such as name@example.com'
+          : at === 'blocks'
+            ? 'Add at least one block.'
+            : problem === 'link'
+              ? `${block}: give a full address, such as https://example.com`
+              : `${block}: write something, or delete it.`,
 
   nothingInside: (block: string) => `${block}: add a block to it, or delete it.`,
 
@@ -354,6 +367,16 @@ const nl: typeof en = {
   equal: 'Gelijk',
   column: (place, count) => `Kolom ${place} van ${count}`,
   inColumn: (place) => `in kolom ${place}`,
+
+  toCode: 'Code bewerken',
+  toCodeTitle: 'De code bewerken?',
+  toCodeText:
+    'Je schrijft de e-mail dan in MJML. Je kunt terug naar de blokken zoals ze nu zijn, maar wat je in de code verandert gaat niet mee.',
+  toParts: 'Terug naar blokken',
+  toPartsTitle: 'Terug naar blokken?',
+  toPartsText: 'De e-mail is dan zoals voordat je de code bewerkte. De code gaat verloren.',
+  code: 'MJML',
+  codeHint: 'Een persoonlijk veld is {{firstName|vriend}}, met het woord voor als het leeg is.',
   link: 'Link',
   linkHint: 'Begint met https://, mailto: of tel:',
   blockAt: (kind, place) => `${place}. ${kind}`,
@@ -365,16 +388,18 @@ const nl: typeof en = {
   redone: 'De wijziging is terug',
   fields: { firstName: 'Voornaam', lastName: 'Achternaam', email: 'E-mailadres' },
 
-  problem: ({ at, problem }, block) =>
-    at === 'subject'
-      ? 'Schrijf een onderwerp.'
-      : at === 'replyTo'
-        ? 'Geef een volledig antwoordadres, zoals naam@example.com'
-        : at === 'blocks'
-          ? 'Voeg minstens één blok toe.'
-          : problem === 'link'
-            ? `${block}: geef een volledig adres, zoals https://example.com`
-            : `${block}: schrijf iets, of verwijder dit blok.`,
+  problem: ({ at, problem, detail }, block) =>
+    at === 'mjml'
+      ? (detail ?? 'Schrijf MJML.')
+      : at === 'subject'
+        ? 'Schrijf een onderwerp.'
+        : at === 'replyTo'
+          ? 'Geef een volledig antwoordadres, zoals naam@example.com'
+          : at === 'blocks'
+            ? 'Voeg minstens één blok toe.'
+            : problem === 'link'
+              ? `${block}: geef een volledig adres, zoals https://example.com`
+              : `${block}: schrijf iets, of verwijder dit blok.`,
 
   nothingInside: (block) => `${block}: voeg er een blok aan toe, of verwijder dit blok.`,
 

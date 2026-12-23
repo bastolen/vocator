@@ -113,6 +113,8 @@ export async function createApp({
   )
   app.get('/auth/api/auth/passkey/generate-authenticate-options', auth.handler)
   app.post('/auth/api/auth/change-password', auth.requireLogin, auth.changePassword)
+  // An email in code can be long. This comes first, because the other one refuses it.
+  app.use('/auth/api/emails', express.json({ limit: '2mb' }))
   app.use('/auth/api', express.json())
 
   app.get('/api/health', async (_request, response) => {

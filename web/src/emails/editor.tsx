@@ -2,6 +2,7 @@ import {
   ArrowClockwiseIcon,
   ArrowCounterClockwiseIcon,
   CaretRightIcon,
+  CodeIcon,
   DotsSixVerticalIcon,
   EnvelopeSimpleIcon,
   PlusIcon,
@@ -130,12 +131,14 @@ export function Editor({
   onChange,
   problems,
   say,
+  onCode,
 }: {
   content: Content
   onChange: (made: Made) => void
   /** What to show at the blocks. */
   problems: Problem[]
   say: (problem: Problem) => string
+  onCode: () => void
 }) {
   const text = useWords(emailWords)
   const own = useWords(words)
@@ -484,6 +487,7 @@ export function Editor({
               onClick={() => setSheet(true)}
               className="@4xl/desk:hidden"
             />
+            <IconButton icon={CodeIcon} label={text.toCode} onClick={onCode} />
             <IconButton
               icon={ArrowCounterClockwiseIcon}
               mirror

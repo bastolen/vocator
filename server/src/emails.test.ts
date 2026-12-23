@@ -107,6 +107,7 @@ test('every route needs its permission', async () => {
     ['emails.view', `${path}/${id}`],
     ['emails.view', `${path}/${id}/preview`],
     ['emails.view', `${path}/${id}/html`],
+    ['emails.edit', `${path}/${id}/mjml`],
     ['emails.edit', path, { json: { name: 'X' } }],
     ['emails.edit', `${path}/${id}`, put(save)],
     ['emails.edit', `${path}/${id}/copy`, { json: { name: 'X' } }],

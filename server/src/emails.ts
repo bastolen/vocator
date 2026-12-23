@@ -12,9 +12,18 @@ import {
   Words,
   type Part,
   type Person,
+  type Problem,
 } from './email-content.ts'
 import { mayEmail } from './email-limits.ts'
-import { fill, fillHtml, fillSubject, render, type Pieces } from './email-render.ts'
+import {
+  fill,
+  fillHtml,
+  fillSubject,
+  findMistake,
+  render,
+  toMjml,
+  type Pieces,
+} from './email-render.ts'
 import { fail } from './errors.ts'
 import { previewHeaders } from './headers.ts'
 import type { Mail } from './mail.ts'
@@ -138,7 +147,7 @@ export function emailsRouter({ db, allow, mail }: Options) {
       .where('emailId', '=', id)
       .orderBy('number', 'desc')
       .execute()
-    response.json({ ...email, problems: findProblems(email.draft), versions, people })
+    response.json({ ...email, problems: await problemsOf(email.draft), versions, people })
   })
 
   // The draft saves by itself, so this is not in the activity log.
@@ -162,7 +171,7 @@ export function emailsRouter({ db, allow, mail }: Options) {
         .executeTakeFirst()
       throw email ? draftChanged() : noEmail()
     }
-    response.json({ problems: findProblems(content) })
+    response.json({ problems: await problemsOf(content) })
   })
 
   router.post('/:id/copy', allow('emails.edit'), async (request, response) => {
@@ -196,7 +205,7 @@ export function emailsRouter({ db, allow, mail }: Options) {
       if (email.publishedRevision === revision) {
         throw fail(409, 'Nothing changed since the last version.', 'nothing-new')
       }
-      if (findProblems(email.draft).length) {
+      if ((await problemsOf(email.draft)).length) {
         throw fail(400, 'This email is not finished.', 'not-finished')
       }
       const { html, plain } = await render(email.draft)
@@ -300,6 +309,18 @@ export function emailsRouter({ db, allow, mail }: Options) {
     response.json({ html: fillHtml(html, people.nobody) })
   })
 
+  /** The saved draft as MJML, to go on in code. */
+  router.get('/:id/mjml', allow('emails.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const email = await db
+      .selectFrom('emails')
+      .select('draft')
+      .where('id', '=', id)
+      .executeTakeFirst()
+    if (!email) throw noEmail()
+    response.json({ mjml: email.draft.mjml ?? toMjml(email.draft) })
+  })
+
   router.post('/:id/test', allow('emails.edit'), async (request, response) => {
     const { id } = Id.parse(request.params)
     const { to, version } = Test.parse(request.body)
@@ -359,6 +380,13 @@ export function emailsRouter({ db, allow, mail }: Options) {
   }
 
   return router
+}
+
+/** Also what MJML says about code that someone wrote. */
+async function problemsOf(content: Content): Promise<Problem[]> {
+  const problems = findProblems(content)
+  const detail = await findMistake(content)
+  return detail ? [...problems, { at: 'mjml', problem: 'code', detail }] : problems
 }
 
 const newRevision = () => crypto.randomUUID().replaceAll('-', '')

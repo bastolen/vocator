@@ -7,7 +7,7 @@ import {
   type Line,
   type Part,
 } from './email-content.ts'
-import { fill, fillHtml, fillSubject, render } from './email-render.ts'
+import { fill, fillHtml, fillSubject, findMistake, render, toMjml } from './email-render.ts'
 
 const text = (text: string): Part => ({ type: 'text', text })
 const firstName = (fallback: string): Part => ({ type: 'field', field: 'firstName', fallback })
@@ -213,6 +213,39 @@ test('text has bold, links and lists, and columns have widths', async () => {
   )
 })
 
+test('blocks go on as MJML with the same result', async () => {
+  const content = email(rich, [text('Hello')], [text('Look')])
+  // The blocks are still there for when someone goes back, and do not count.
+  const code = { ...content, blocks: [{ id: 'old', type: 'line' as const }], mjml: toMjml(content) }
+  expect(findProblems(code)).toEqual([])
+  expect(await findMistake(code)).toBeUndefined()
+  const letters = (html: string) =>
+    html.replace(/&#(\d+);|\s+/g, (_, n) => (n ? String.fromCharCode(n) : ''))
+  for (const person of [{}, { firstName: '<b>Ada</b>' }]) {
+    const [one, other] = [await render(content), await render(code)]
+    expect(letters(fillHtml(other.html, person))).toBe(letters(fillHtml(one.html, person)))
+  }
+  expect(fill((await render(code)).plain, {})).toContain('- you {x} | y')
+})
+
+test('code cannot read files, and says what is wrong', async () => {
+  const code = (body: string) => ({
+    ...email([]),
+    mjml: `<mjml><mj-body><mj-section><mj-column>${body}</mj-column></mj-section></mj-body></mjml>`,
+  })
+  const include = code(
+    '<mj-include path="./package.json" /><mj-include path="/etc/passwd" type="html" />',
+  )
+  const page = fillHtml((await render(include)).html, {})
+  expect(page).not.toMatch(/"private"|root:/)
+  expect(await findMistake(code('<mj-foo />'))).toMatch(/^Line 1: .*mj-foo/)
+  expect(await findMistake(code('<mj-text>Hi {{ email | friend }}</mj-text>'))).toBeUndefined()
+  expect(findProblems(code(''))).toEqual([])
+  expect(findProblems({ ...email([]), mjml: ' ' })).toEqual([{ at: 'mjml', problem: 'empty' }])
+  // Half a tag is no reason to fail.
+  expect((await render({ ...email([]), mjml: 'hello' })).html).toEqual([])
+})
+
 test('a list has levels, a first number, and can count down', async () => {
   const item = (words: string, level?: number) => ({ text: [text(words)], ...(level && { level }) })
   const items = [item('One'), item('In', 1), item('Deep', 4), item('Two'), item('Three')]
@@ -266,7 +299,7 @@ test('a row has two to four columns, and no rows inside', () => {
   ])
 })
 
-test('UTM tags come behind every web link', async () => {
+test('UTM tags come behind every web link, also in code', async () => {
   const link = (link: string, text = link): Part => ({ type: 'text', text, link })
   const content = {
     ...email([
@@ -299,6 +332,10 @@ test('UTM tags come behind every web link', async () => {
   expect(fill(plain, {})).toBe(
     `Join: ${expected[0]}\n\n${expected[1]}\n\nMine (${expected[2]})\n\n${expected[3]}`,
   )
+  // The code itself has the links as someone wrote them.
+  const mjml = toMjml(content)
+  expect(mjml).not.toContain('utm_campaign')
+  expect(linksOf(fillHtml((await render({ ...content, mjml })).html, {}))).toEqual(expected)
 })
 
 test('a reply-to address has to be a whole address, or nothing', () => {
@@ -312,6 +349,39 @@ test('a reply-to address has to be a whole address, or nothing', () => {
     'Noor <a@example.com>',
   ])
     expect(problems(bad)).toEqual([{ at: 'replyTo', problem: 'address' }])
+})
+
+test('UTM tags also come behind links in code that someone wrote in another way', async () => {
+  const { html, plain } = await render({
+    ...email([]),
+    utm: { source: 'news' },
+    mjml: `<mjml><mj-body><mj-raw>
+      <a class='x > y' href='https://example.com/one'>One</a>
+      <a href=https://example.com/two?a=1&amp;b=2#top>Two</a>
+      <A HREF = "https://example.com/three?name={{firstName|friend}}">Three</A>
+      <map name="m"><area alt="Four" href="https://example.com/four"></map>
+      <a href="{{email}}">Five</a>
+      <a href="mailto:{{email}}">Six</a>
+      <a href="tel:+31201234567">Seven</a>
+      <a href="#top">Eight</a>
+      <a data-href="https://example.com/nine">Nine</a>
+    </mj-raw></mj-body></mjml>`,
+  })
+  const made = fillHtml(html, { email: 'noor@example.com' }).replaceAll('&#38;', '&')
+  for (const link of [
+    'href="https://example.com/one?utm_source=news"',
+    'href="https://example.com/two?a=1&b=2&utm_source=news#top"',
+    '"https://example.com/three?name=friend&utm_source=news"',
+    'href="https://example.com/four?utm_source=news"',
+    'href="noor@example.com"',
+    'href="mailto:noor@example.com"',
+    'href="tel:+31201234567"',
+    'href="#top"',
+    'data-href="https://example.com/nine"',
+  ]) {
+    expect(made).toContain(link)
+  }
+  expect(fill(plain, {})).toContain('One (https://example.com/one?utm_source=news)')
 })
 
 test('a heading holds no links, so nothing there can miss its UTM tags', () => {
@@ -365,4 +435,7 @@ test('a button is only as wide as the email when someone chooses it', async () =
   expect(wide).toMatch(/border-collapse:\s*separate;\s*width:\s*100%/)
   // The whole button is the link, and not only its text.
   expect(wide).toMatch(/<a\s+href="https:\/\/example\.com"[^>]*display:\s*block/)
+  // The code has it too.
+  const mjml = toMjml(button({ width: 'full' }))
+  expect(await htmlOf({ ...button(), mjml })).toMatch(/<a\s+href[^>]*display:\s*block/)
 })

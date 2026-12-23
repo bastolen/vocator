@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module'
 import {
+  fields,
   isGoodLink,
   headingSizes,
   leavesOf,
@@ -8,6 +9,7 @@ import {
   textOf,
   utmTags,
   type Content,
+  type FieldName,
   type FieldPart,
   type Leaf,
   type List,
@@ -28,7 +30,10 @@ interface Node {
 
 // These packages have no types, and are made for `require`.
 const require = createRequire(import.meta.url)
-const mjml: (email: Node, options: object) => Promise<{ html: string }> =
+const mjml: (
+  email: Node | string,
+  options: object,
+) => Promise<{ html: string; errors: { line: number; message: string; tagName: string }[] }> =
   require('mjml-core').default
 const preset: object = require('mjml-preset-core')
 
@@ -46,7 +51,6 @@ const options = {
   ignoreIncludes: true,
   // Without this, MJML can load fonts from another company.
   fonts: {},
-  validationLevel: 'strict',
 }
 
 /** Makes the HTML and the plain text. What is unfinished in a draft is left out. */
@@ -62,8 +66,15 @@ export async function render(content: Content) {
       .map((piece, index) => (index % 2 ? places[Number(piece)]! : piece))
       .filter((piece) => piece !== '')
 
+  if (content.mjml !== undefined) {
+    const html = tagLinks((await compile(content.mjml, put)).html, content.utm)
+    return { html: cut(html), plain: cut(toPlain(html)) }
+  }
   // MJML gets a tree and no text to read, so nothing that someone writes can become a tag of MJML.
-  const { html: made } = await mjml(withDefaults(toTree(content, put)), options)
+  const { html: made } = await mjml(withDefaults(toTree(content, put, escape)), {
+    ...options,
+    validationLevel: 'strict',
+  })
   const html = tagLinks(made, content.utm)
   const plain = leavesOf(content.blocks)
     .map((block) => {
@@ -80,6 +91,46 @@ export async function render(content: Content) {
     .filter(Boolean)
     .join('\n\n')
   return { html: cut(html), plain: cut(plain) }
+}
+
+/** The blocks as MJML, for someone who goes on in code. A field is `{{firstName|friend}}` there. */
+export function toMjml(content: Content) {
+  // Braces that someone wrote themselves are not a field.
+  const inCode = (text: string) =>
+    escape(text).replace(/[{}|]/g, (character) => `&#${character.charCodeAt(0)};`)
+  const put: Put = ({ field, fallback }) =>
+    `{{${field}${fallback.trim() && `|${inCode(fallback)}`}}}`
+  const draw = ({ tagName, attributes = {}, children, content }: Node, space: string): string => {
+    const start = `${space}<${tagName}${Object.entries(attributes)
+      .map(([name, value]) => ` ${name}="${value}"`)
+      .join('')}`
+    if (children?.length)
+      return `${start}>\n${children.map((child) => draw(child, `${space}  `)).join('\n')}\n${space}</${tagName}>`
+    return content ? `${start}>${content}</${tagName}>` : `${start} />`
+  }
+  return `${draw(toTree(content, put, inCode), '')}\n`
+}
+
+/** What is wrong in the MJML that someone wrote. */
+export async function findMistake({ mjml }: Content): Promise<string | undefined> {
+  if (!mjml?.trim()) return
+  const { errors } = await compile(mjml, () => 'x')
+  return errors[0]
+}
+
+const place = new RegExp(`\\{\\{\\s*(${fields.join('|')})\\s*(?:\\|([^{}]{0,200}))?\\}\\}`, 'g')
+
+/** Code can be unfinished at any moment, so a mistake is an answer and not an error. */
+async function compile(code: string, put: Put) {
+  const marked = code.replace(place, (_, field: FieldName, fallback = '') =>
+    put({ field, fallback: decode(fallback).trim() }),
+  )
+  try {
+    const { html, errors } = await mjml(marked, { ...options, validationLevel: 'soft' })
+    return { html, errors: errors.map(({ line, message }) => `Line ${line}: ${message}`) }
+  } catch (error) {
+    return { html: '', errors: [error instanceof Error ? error.message : String(error)] }
+  }
 }
 
 const write = (parts: Part[], put: Put, change = (text: string) => text) =>
@@ -102,18 +153,18 @@ function byLink(parts: Part[]) {
 }
 
 /** Text with bold, italic and links, as HTML. */
-const writeRich = (parts: Part[], put: Put) =>
+const writeRich = (parts: Part[], put: Put, safe: (text: string) => string) =>
   byLink(parts)
     .map(({ link, parts }) => {
       const html = parts
         .map((part) => {
           const text = part.type === 'text' ? part.text.replaceAll('\r\n', '\n') : ''
-          let html = part.type === 'text' ? breaks(escape(text)) : put(part)
+          let html = part.type === 'text' ? breaks(safe(text)) : put(part)
           if (part.italic) html = `<em>${html}</em>`
           return part.bold ? `<strong>${html}</strong>` : html
         })
         .join('')
-      return link ? `<a href="${escape(link)}" style="color:inherit">${html}</a>` : html
+      return link ? `<a href="${safe(link)}" style="color:inherit">${html}</a>` : html
     })
     .join('')
 
@@ -144,11 +195,15 @@ function plainList(list: List, put: Put, utm?: Utm) {
   return write(nest(list.items), '', startOf(list)).join('\n')
 }
 
-/** The whole email as MJML. */
-function toTree({ subject, preview, blocks, style = {} }: Content, put: Put): Node {
+/** The whole email as MJML. `safe` makes text fit to put in HTML. */
+function toTree(
+  { subject, preview, blocks, style = {} }: Content,
+  put: Put,
+  safe: (text: string) => string,
+): Node {
   const leaves = leavesOf(blocks)
   const direction = readsRightToLeft([...subject, ...leaves.flatMap(textOf)]) ? 'rtl' : 'ltr'
-  const toNode = (block: Leaf) => draw(block, put, direction)
+  const toNode = (block: Leaf) => draw(block, { put, safe, direction })
   const column = (blocks: Leaf[], width?: string): Node => ({
     tagName: 'mj-column',
     attributes: { direction, ...(width && { width }) },
@@ -185,8 +240,8 @@ function toTree({ subject, preview, blocks, style = {} }: Content, put: Put): No
       {
         tagName: 'mj-head',
         children: [
-          { tagName: 'mj-title', content: write(subject, put, escape) },
-          { tagName: 'mj-preview', content: write(preview, put, escape) },
+          { tagName: 'mj-title', content: write(subject, put, safe) },
+          { tagName: 'mj-preview', content: write(preview, put, safe) },
           // Without this, only the text of a wide button is a link.
           ...(leaves.some(isWide)
             ? [
@@ -216,6 +271,28 @@ function toTree({ subject, preview, blocks, style = {} }: Content, put: Put): No
   }
 }
 
+/** Plain text from the HTML of someone who wrote the email in code. */
+const toPlain = (html: string) =>
+  decode(
+    html
+      .replace(/<!--[^]*?-->|<(head|style|script|title)\b[^]*?<\/\1>/gi, '')
+      // MJML hides the preview line in here.
+      .replace(/<div style="display:none[^]*?<\/div>/i, '')
+      .replace(/\s+/g, ' ')
+      .replace(
+        /<a\b(?:"[^"]*"|'[^']*'|[^<>"'])*?\shref="([^"]*)"(?:"[^"]*"|'[^']*'|[^<>"'])*>(.*?)<\/a>/gi,
+        (_, link, words) => (words.replace(/<[^>]*>/g, '').trim() ? `${words} (${link})` : ''),
+      )
+      .replace(/<br\b[^>]*>/gi, '\n')
+      .replace(/<li\b[^>]*>/gi, '\n- ')
+      .replace(/<\/(p|h[1-6]|table|ul|ol|div)>/gi, '\n\n')
+      .replace(/<[^>]*>/g, ''),
+  )
+    .replace(/[^\S\n]+/g, ' ')
+    .replace(/ ?\n ?/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+
 /** Fills in the places for one person. */
 export const fill = (pieces: Pieces, person: Person, change = (text: string) => text) =>
   pieces
@@ -238,9 +315,21 @@ export const fillSubject = (subject: Part[], person: Person) =>
 export const escape = (text: string) =>
   text.replace(/[&<>"']/g, (character) => `&#${character.charCodeAt(0)};`)
 
+const names: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+  nbsp: ' ',
+}
 /** The opposite of `escape`. */
 const decode = (text: string) =>
-  text.replace(/&#(\d+);/g, (_, code) => String.fromCodePoint(Number(code)))
+  text.replace(/&(?:#(\d{1,7})|#x([\da-f]{1,6})|(\w{2,6}));/gi, (all, number, hex, name) => {
+    if (name) return names[name] ?? all
+    const code = number ? Number(number) : parseInt(hex, 16)
+    return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : all
+  })
 
 const goodLink = ({ link }: { link: string }) => (isGoodLink(link.trim()) ? link.trim() : undefined)
 
@@ -256,11 +345,12 @@ function tagLink(link: string, utm: Utm = {}) {
   return `${address}${start}${tags.join('&')}${hash}`
 }
 
-/** The same for every link in the finished HTML. */
+/** The same for every link in the finished HTML, however someone wrote it in code. */
 const tagLinks = (html: string, utm?: Utm) =>
   html.replace(
-    /<a\b([^>]*?)\shref="([^"]*)"/g,
-    (_, before, link) => `<a${before} href="${escape(tagLink(decode(link), utm))}"`,
+    /<(a|area)\b((?:"[^"]*"|'[^']*'|[^<>"'])*?)\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+))/gi,
+    (_, tag, before, double, single, bare) =>
+      `<${tag}${before} href="${escape(tagLink(decode(double ?? single ?? bare).trim(), utm))}"`,
   )
 
 /** Whether the first letter is of a language that is written from right to left. */
@@ -274,7 +364,11 @@ const isWide = (block: Leaf) => block.type === 'button' && block.style?.width ==
 
 const font = { 'font-family': 'Arial, Helvetica, sans-serif', color: '#1f1f1f' }
 
-function draw(block: Leaf, put: Put, direction: string): Node {
+function draw(
+  block: Leaf,
+  tools: { put: Put; safe: (text: string) => string; direction: string },
+): Node {
+  const { put, safe, direction } = tools
   const [start, end] = direction === 'rtl' ? ['right', 'left'] : ['left', 'right']
   const align = { start, end, center: 'center' }[('align' in block && block.align) || 'start']
   switch (block.type) {
@@ -284,7 +378,7 @@ function draw(block: Leaf, put: Put, direction: string): Node {
       return {
         tagName: 'mj-text',
         attributes: { ...font, align, 'font-size': `${size}px`, 'line-height': `${height}px` },
-        content: `<h${level} style="margin:0;font-size:inherit;line-height:inherit">${breaks(write(block.text, put, escape))}</h${level}>`,
+        content: `<h${level} style="margin:0;font-size:inherit;line-height:inherit">${breaks(write(block.text, put, safe))}</h${level}>`,
       }
     }
     case 'text':
@@ -294,7 +388,7 @@ function draw(block: Leaf, put: Put, direction: string): Node {
         content: block.lines
           .map(
             ({ text }, index) =>
-              `<p style="margin:${index ? 16 : 0}px 0 0">${writeRich(text, put)}</p>`,
+              `<p style="margin:${index ? 16 : 0}px 0 0">${writeRich(text, put, safe)}</p>`,
           )
           .join(''),
       }
@@ -302,7 +396,7 @@ function draw(block: Leaf, put: Put, direction: string): Node {
       return {
         tagName: 'mj-text',
         attributes: { ...font, align: start!, 'font-size': '16px', 'line-height': '25px' },
-        content: drawList(block, (parts) => writeRich(parts, put), start!),
+        content: drawList(block, (parts) => writeRich(parts, put, safe), start!),
       }
     case 'button': {
       const link = goodLink(block)
@@ -312,9 +406,9 @@ function draw(block: Leaf, put: Put, direction: string): Node {
           ...{ 'font-family': font['font-family'], 'font-size': '16px', 'font-weight': '700' },
           ...{ align, 'background-color': font.color, 'inner-padding': '14px 24px' },
           ...(isWide(block) && { width: '100%', 'css-class': 'full-width' }),
-          ...(link && { href: escape(link) }),
+          ...(link && { href: safe(link) }),
         },
-        content: write(block.text, put, escape),
+        content: write(block.text, put, safe),
       }
     }
     case 'line':

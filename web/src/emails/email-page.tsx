@@ -22,12 +22,12 @@ import { words } from '../words.ts'
 import { inOrder, isColumns } from './blocks.ts'
 import { Details } from './details.tsx'
 import { useDraft, type Draft, type Email, type Problem, type Version } from './draft.ts'
-import { Editor } from './editor.tsx'
 import { EmailMenu } from './email-menu.tsx'
 import { State } from './emails-page.tsx'
 import { isDraft, Preview, useVersions } from './preview.tsx'
 import { Versions } from './versions.tsx'
 import { emailWords } from './words.ts'
+import { Write } from './write.tsx'
 
 type Tab = 'details' | 'editor' | 'preview' | 'versions'
 
@@ -240,12 +240,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
           <Details draft={draft} name={state.name} content={content} errorOf={errorOf} />
         )}
         {tab === 'editor' && (
-          <Editor
-            content={content}
-            onChange={(change) => draft.change({ content: { ...draft.get().content, ...change } })}
-            problems={shown}
-            say={say}
-          />
+          <Write draft={draft} content={content} problems={problems} open={shown} say={say} />
         )}
         {tab === 'preview' && (
           <Preview
