@@ -1,23 +1,15 @@
 import { spawnSync } from 'node:child_process'
-import { once } from 'node:events'
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
-import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
-import type { Database } from '@vocator/plugin-kit/server'
-import { Kysely, PostgresDialect } from 'kysely'
-import pg from 'pg'
 import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest'
-import { createApp } from './app.ts'
-import { config } from './config.ts'
 import { addPlugin, listPlugins, removePlugin } from './plugins.ts'
+import { createTestDatabase, startVocator } from './testing.ts'
 
 const helloDir = resolve(import.meta.dirname, '../../examples/hello')
 const dir = mkdtempSync(join(tmpdir(), 'vocator-'))
 const pluginsDir = join(dir, 'plugins')
-const db = new Kysely<Database>({
-  dialect: new PostgresDialect({ pool: new pg.Pool({ connectionString: config.databaseUrl }) }),
-})
+const { db, drop } = await createTestDatabase()
 
 beforeAll(() => {
   const build = spawnSync('pnpm', ['build'], { cwd: helloDir, encoding: 'utf8' })
@@ -27,7 +19,7 @@ beforeAll(() => {
 }, 120_000)
 
 afterAll(async () => {
-  await db.destroy()
+  await drop()
   rmSync(dir, { recursive: true })
 })
 
@@ -43,26 +35,46 @@ function makePackage(name: string, manifest: object, server = 'export default ()
   return source
 }
 
-/** Starts Vocator on a free port and returns a function that sends it requests. */
+/** Starts Vocator and returns a function that sends it requests as an administrator. */
 async function startApp() {
-  const app = await createApp({ db, pluginsDir, webDir: config.webDir })
-  const server = app.listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  onTestFinished(() => void server.close())
-  const { port } = server.address() as AddressInfo
-  return (path: string) => fetch(`http://127.0.0.1:${port}${path}`)
+  const vocator = await startVocator({ db, pluginsDir })
+  onTestFinished(vocator.stop)
+  return vocator.logInAsAdmin()
 }
 
-test('a plugin adds an API route that can use the database', async () => {
-  const get = await startApp()
-  const response = await get('/api/plugins/hello/greeting?name=Bas')
-  expect(await response.json()).toEqual({ name: 'Bas', databaseTime: expect.any(String) })
-  expect((await get('/api/plugins/hello/greeting')).status).toBe(400)
+test('a plugin adds an API route with its own table', async () => {
+  const send = await startApp()
+  const greet = (json: object) => send('/auth/api/plugins/hello/greetings', { json })
+  expect(await (await greet({ name: 'Ada' })).json()).toEqual({
+    from: 'Admin',
+    to: 'Ada',
+    count: 1,
+  })
+  expect((await greet({})).status).toBe(400)
+
+  // The table and what is in it stay when Vocator starts again.
+  const restarted = await startApp()
+  const response = await restarted('/auth/api/plugins/hello/greetings', { json: { name: 'Bob' } })
+  expect((await response.json()).count).toBe(2)
+})
+
+test('a plugin is only for people who are logged in and have its permission', async () => {
+  const vocator = await startVocator({ db, pluginsDir })
+  onTestFinished(vocator.stop)
+  const greet = (send: typeof vocator.visitor) =>
+    send('/auth/api/plugins/hello/greetings', { json: { name: 'Ada' } }).then(
+      ({ status }) => status,
+    )
+
+  expect(await greet(vocator.visitor)).toBe(401)
+  expect((await vocator.visitor('/auth/plugin-files/hello/index.js')).status).toBe(401)
+  expect(await greet(await vocator.logInWithRole({}))).toBe(403)
+  expect(await greet(await vocator.logInWithRole({ 'hello.greet': 'all' }))).toBe(200)
 })
 
 test('a plugin adds a screen that uses the React of Vocator', async () => {
   const get = await startApp()
-  const [plugin] = await (await get('/api/plugins')).json()
+  const [plugin] = await (await get('/auth/api/plugins')).json()
   const body = await (await get(plugin.screen)).text()
   const imports = [...body.matchAll(/from\s*"([^"]+)"/g)].map((match) => match[1])
   expect(imports.sort()).toEqual([
@@ -75,25 +87,46 @@ test('a plugin adds a screen that uses the React of Vocator', async () => {
 
 test('the server part of a plugin is not public', async () => {
   const get = await startApp()
-  expect((await get('/plugin-files/hello/index.js')).status).toBe(200)
-  expect((await get('/plugin-files/hello/..%2fserver.js')).ok).toBe(false)
+  expect((await get('/auth/plugin-files/hello/index.js')).status).toBe(200)
+  expect((await get('/auth/plugin-files/hello/..%2fserver.js')).ok).toBe(false)
 })
 
 test.each([
-  ['broken-start', 'fails while starting', 'export default () => { throw new Error("Oh no") }', 'Oh no'],
-  ['broken-later', 'fails a moment after starting', 'export default async () => { await null; throw new Error("Oh no") }', 'Oh no'],
+  [
+    'broken-start',
+    'fails while starting',
+    'export default () => { throw new Error("Oh no") }',
+    'Oh no',
+  ],
+  [
+    'broken-later',
+    'fails a moment after starting',
+    'export default async () => { await null; throw new Error("Oh no") }',
+    'Oh no',
+  ],
   ['broken-import', 'cannot be loaded', 'import "missing-package"', 'missing-package'],
+  [
+    'broken-permission',
+    'asks for an unknown permission',
+    'export default ({ allow }) => { allow("broken.typo") }',
+    'broken.typo',
+  ],
 ])('%s: a plugin that %s does not stop Vocator', async (id, _name, server, message) => {
   addPlugin(pluginsDir, makePackage(id, { vocator: { id, title: 'Broken' } }, server))
   const get = await startApp()
-  const plugins = await (await get('/api/plugins')).json()
+  const plugins = await (await get('/auth/api/plugins')).json()
   expect(plugins).toContainEqual(
     expect.objectContaining({ id, error: expect.stringContaining(message) }),
   )
-  expect((await get('/api/plugins/hello/greeting?name=Bas')).status).toBe(200)
+  expect((await get('/auth/api/plugins/hello/greetings', { json: { name: 'Ada' } })).status).toBe(
+    200,
+  )
 
   removePlugin(pluginsDir, id)
-  expect(existsSync(join(pluginsDir, 'node_modules/kysely')), 'packages of other plugins stay').toBe(true)
+  expect(
+    existsSync(join(pluginsDir, 'node_modules/kysely')),
+    'packages of other plugins stay',
+  ).toBe(true)
   expect(listPlugins(pluginsDir).map(({ id }) => id)).toEqual(['hello'])
 })
 
@@ -101,5 +134,7 @@ test('refuses packages that are not plugins and ids that are taken', () => {
   expect(() => addPlugin(pluginsDir, makePackage('other', {}))).toThrow('not a Vocator plugin')
   const twin = makePackage('twin', { vocator: { id: 'hello', title: 'Twin' } })
   expect(() => addPlugin(pluginsDir, twin)).toThrow('already uses the id')
-  expect(listPlugins(pluginsDir).map(({ packageName }) => packageName)).toEqual(['vocator-plugin-hello'])
+  expect(listPlugins(pluginsDir).map(({ packageName }) => packageName)).toEqual([
+    'vocator-plugin-hello',
+  ])
 })

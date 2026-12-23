@@ -1,9 +1,33 @@
-import { useApi } from '@vocator/plugin-kit/screen'
-import { Content, Page, SkipLink, TopMenu, useLanguage, useWords } from '@vocator/ui-kit'
+import { GearSixIcon, SignOutIcon, UserIcon } from '@phosphor-icons/react'
+import { useApi, UserContext, useUser } from '@vocator/plugin-kit/screen'
+import {
+  Avatar,
+  Content,
+  IconButton,
+  Menu,
+  Page,
+  SkipLink,
+  TopMenu,
+  useLanguage,
+  useModeRow,
+  useWords,
+  type Mode,
+} from '@vocator/ui-kit'
 import { useEffect, useRef } from 'react'
-import { Link, Route, Routes, useLocation } from 'react-router'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
+import { ConfirmPassword } from './confirm-password.tsx'
+import { Mark } from './mark.tsx'
+import { PhoneMenu } from './phone-menu.tsx'
 import { PluginScreen } from './plugin-screen.tsx'
-import { PluginsPage } from './plugins-page.tsx'
+import { AccountPage, useLogOut } from './settings/account-page.tsx'
+import { Leave, loginAddress, WithSession } from './session.tsx'
+import { PluginsPage } from './settings/plugins-page.tsx'
+import { RolePage, RolesPage } from './settings/roles-page.tsx'
+import { SettingsMenu } from './settings/settings-menu.tsx'
+import { UsersPage } from './settings/users-page.tsx'
+import { usePhone } from './use-phone.ts'
+import { useRoleName } from './use-role-name.ts'
+import { useSavedMode } from './use-saved-mode.ts'
 import { words } from './words.ts'
 
 export interface Plugin {
@@ -12,19 +36,56 @@ export interface Plugin {
   id: string
   title: string
   titles: Record<string, string>
+  description: string
+  permissions: string[]
   error: string | null
   screen: string | null
   style: string | null
 }
 
+/** The screens after the login. They are all under /auth, which main.tsx leaves out of `path`. */
 export function App() {
+  return (
+    <WithSession>
+      {({ user, mode, canEmail }, reload) =>
+        user ? (
+          <UserContext value={{ ...user, may: (key) => user.admin || key in user.permissions }}>
+            <Workspace mode={mode} canEmail={canEmail} reload={reload} />
+          </UserContext>
+        ) : (
+          <Leave to={loginAddress()} />
+        )
+      }
+    </WithSession>
+  )
+}
+
+/** Everything someone sees once they are logged in. */
+function Workspace({
+  mode,
+  canEmail,
+  reload,
+}: {
+  mode: Mode | null
+  canEmail: boolean
+  reload: () => void
+}) {
+  useSavedMode(mode)
   const text = useWords(words)
+  const user = useUser()
+  const phone = usePhone()
   const { language } = useLanguage()
   const loaded = useApi<Plugin[]>('/plugins')
   const plugins = loaded.data?.map((plugin) => ({
     ...plugin,
     title: plugin.titles[language] ?? plugin.title,
   }))
+  // A plugin with permissions only shows up for people who have at least one of them.
+  const withScreen =
+    plugins?.filter(
+      ({ screen, error, permissions }) =>
+        screen && !error && (permissions.length === 0 || permissions.some(user.may)),
+    ) ?? []
 
   // On a new screen, start reading at its top instead of at the link that is gone.
   const content = useRef<HTMLElement>(null)
@@ -35,38 +96,111 @@ export function App() {
     shown.current = pathname
   }, [pathname])
 
-  const withScreen = plugins?.filter((plugin) => plugin.screen && !plugin.error) ?? []
+  const settings = user.admin ? '/settings/users' : '/settings/account'
+  const pluginItems = withScreen.map(({ id, title }) => ({ to: `/plugins/${id}`, title }))
   return (
     <div className="flex min-h-screen flex-col">
       <SkipLink to="content" />
-      <TopMenu
-        logo={
-          <Link to="/" className="shrink-0">
-            <img src="/logo.svg" alt="Vocator" className="h-6" />
-          </Link>
-        }
-        items={[{ to: '/', title: text.plugins }]}
-        pluginItems={withScreen.map(({ id, title }) => ({ to: `/plugins/${id}`, title }))}
-      />
-      <main ref={content} id="content" tabIndex={-1} className="min-w-0 grow outline-none">
-        {plugins ? (
-          <Routes>
-            <Route index element={<PluginsPage plugins={plugins} />} />
-            {withScreen.map((plugin) => (
-              <Route
-                key={plugin.id}
-                path={`/plugins/${plugin.id}/*`}
-                element={<PluginScreen key={plugin.id} plugin={plugin} />}
-              />
-            ))}
-            <Route path="*" element={<Page title={text.noPage} back="/" />} />
-          </Routes>
-        ) : (
-          <div className="p-14 max-sm:p-4">
-            <Content {...loaded}>{() => null}</Content>
+      <div className="contents max-sm:hidden">
+        <TopMenu
+          logo={
+            <Link to="/" aria-label={text.home} className="me-1 shrink-0 rounded-control">
+              <Mark />
+            </Link>
+          }
+          items={[]}
+          pluginItems={pluginItems}
+        >
+          <IconButton to="/settings" icon={GearSixIcon} label={text.settings} />
+          <AccountMenu />
+        </TopMenu>
+      </div>
+      <ConfirmPassword />
+      <div className="flex grow">
+        {pathname.startsWith('/settings') && (
+          <div className="flex shrink-0 max-sm:hidden">
+            <SettingsMenu />
           </div>
         )}
-      </main>
+        <main ref={content} id="content" tabIndex={-1} className="min-w-0 grow outline-none">
+          {plugins ? (
+            <Routes>
+              <Route index element={<Navigate to={settings} replace />} />
+              <Route path="/settings" element={<Navigate to={settings} replace />} />
+              <Route path="/settings/account" element={<AccountPage reload={reload} />} />
+              {user.admin && (
+                <>
+                  <Route
+                    path="/settings/users"
+                    element={<UsersPage canEmail={canEmail} reloadSession={reload} />}
+                  />
+                  <Route path="/settings/roles" element={phone ? <RolesPage /> : <RolePage />} />
+                  <Route path="/settings/roles/:id" element={<RolePage />} />
+                  <Route path="/settings/plugins" element={<PluginsPage plugins={plugins} />} />
+                </>
+              )}
+              {withScreen.map((plugin) => (
+                <Route
+                  key={plugin.id}
+                  path={`/plugins/${plugin.id}/*`}
+                  element={<PluginScreen key={plugin.id} plugin={plugin} />}
+                />
+              ))}
+              <Route path="*" element={<Page title={text.noPage} back="/" />} />
+            </Routes>
+          ) : (
+            <div className="p-14 max-sm:p-4">
+              <Content {...loaded}>{() => null}</Content>
+            </div>
+          )}
+        </main>
+      </div>
+      {phone && <PhoneMenu pluginItems={pluginItems} />}
     </div>
+  )
+}
+
+function AccountMenu() {
+  const text = useWords(words)
+  const user = useUser()
+  const roleName = useRoleName()
+  const navigate = useNavigate()
+  const logOut = useLogOut()
+  const theme = useModeRow()
+  return (
+    <Menu
+      align="end"
+      header={
+        <div className="flex items-center gap-3">
+          <Avatar name={user.name} size={40} />
+          <div className="min-w-0">
+            <p className="text-[15px] font-semibold">
+              <bdi>{user.name}</bdi>
+            </p>
+            <p className="text-small text-text-muted">{roleName({ ...user, name: user.role })}</p>
+          </div>
+        </div>
+      }
+      items={[
+        { label: text.yourAccount, icon: UserIcon, onSelect: () => navigate('/settings/account') },
+        { label: text.settings, icon: GearSixIcon, onSelect: () => navigate('/settings') },
+        'divider',
+        theme,
+        'divider',
+        { label: text.logOut, icon: SignOutIcon, onSelect: logOut },
+      ]}
+      trigger={(open) => (
+        <button
+          type="button"
+          {...open}
+          className="relative grid size-[38px] place-items-center rounded-control hover:bg-surface-strong"
+        >
+          <span aria-hidden className="flex">
+            <Avatar name={user.name} size={30} />
+          </span>
+          <span className="sr-only">{text.accountMenu(user.name)}</span>
+        </button>
+      )}
+    />
   )
 }

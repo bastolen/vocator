@@ -1,11 +1,43 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import { sharedModules } from './shared-modules.ts'
 
+// The server that `pnpm dev` starts next to this one.
+const server = 'http://127.0.0.1:4101'
+
+/** Vite serves the screens here, so ask the server first whether there is one, or a redirect. */
+const redirects: Plugin = {
+  name: 'vocator-redirects',
+  configureServer({ middlewares }) {
+    middlewares.use(async (request, response, next) => {
+      const { accept, cookie = '' } = request.headers
+      if (request.method !== 'GET' || !accept?.includes('text/html')) return next()
+      const answer = await fetch(server + request.url, {
+        method: 'HEAD',
+        headers: { accept, cookie },
+        redirect: 'manual',
+      }).catch(() => undefined)
+      if (answer?.status === 404) return response.writeHead(404).end('There is nothing here.')
+      if (answer?.status !== 302) return next()
+      const location = answer.headers.get('location')!
+      response.writeHead(302, { location, 'cache-control': 'no-store' }).end()
+    })
+  },
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss(), sharedModules()],
+  plugins: [redirects, react(), tailwindcss(), sharedModules()],
   // Fonts stay files, so a page can refuse everything that does not come from Vocator itself.
-  build: { assetsInlineLimit: 0 },
-  server: { proxy: { '/api': 'http://127.0.0.1:4000', '/plugin-files': 'http://127.0.0.1:4000' } },
+  // For older browsers, `light-dark()` would be rewritten in a way that breaks the colours on wine.
+  build: {
+    assetsDir: 'assets/build',
+    assetsInlineLimit: 0,
+    cssTarget: ['chrome123', 'firefox120', 'safari17.5'],
+  },
+  server: {
+    port: 4100,
+    strictPort: true,
+    proxy: { '/api': server, '/auth/api': server, '/auth/plugin-files': server },
+  },
 })

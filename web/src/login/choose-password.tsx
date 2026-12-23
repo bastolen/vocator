@@ -1,0 +1,134 @@
+import { ClockIcon } from '@phosphor-icons/react'
+import { api, ApiError } from '@vocator/plugin-kit/screen'
+import { Avatar, Button, Failed, Field, NewPasswordField, Notice, useWords } from '@vocator/ui-kit'
+import { useEffect, useState } from 'react'
+import { useTask } from '../use-task.ts'
+import { words } from '../words.ts'
+import { loginButton, loginForm, LoginLayout } from './layout.tsx'
+
+interface Person {
+  name: string
+  email: string
+  invitedBy: string | null
+  /** Whether this is their first password. */
+  invited: boolean
+}
+
+/** Where the link in an invitation goes, and the one for a forgotten password. */
+export function ChoosePassword({ organisation }: { organisation?: string }) {
+  const [token] = useState(() => location.hash.slice(1))
+  const [person, setPerson] = useState<Person>()
+  const [failure, setFailure] = useState<unknown>()
+
+  const load = () => {
+    setFailure(undefined)
+    api<Person>('/link', { json: { token } }).then(setPerson, setFailure)
+  }
+  useEffect(load, [token])
+
+  if (failure instanceof ApiError) return <LinkExpired />
+  if (failure) return <Failed onRetry={load} />
+  if (!person) return null
+  return <PasswordForm token={token} person={person} organisation={organisation} />
+}
+
+function PasswordForm({
+  token,
+  person,
+  organisation,
+}: {
+  token: string
+  person: Person
+  organisation?: string
+}) {
+  const text = useWords(words)
+  const [name, setName] = useState(person.name)
+  const [password, setPassword] = useState('')
+  const { busy, run, problem } = useTask()
+
+  async function save() {
+    if (!(await run(() => api('/link/use', { json: { token, password, name } })))) return
+    location.replace('/auth')
+  }
+
+  return (
+    <LoginLayout
+      above={
+        person.invited &&
+        person.invitedBy && (
+          <div className="mb-[22px] flex items-center gap-3 text-[15.5px] leading-[22px]">
+            <Avatar name={person.invitedBy} size={44} />
+            <p>
+              <b className="font-semibold">
+                <bdi>{person.invitedBy}</bdi>
+              </b>{' '}
+              {text.invitedYouTo}
+              <br />
+              {text.theVocatorOf(organisation)}
+            </p>
+          </div>
+        )
+      }
+      title={person.invited ? text.welcome(person.name.split(' ')[0]!) : text.newPasswordTitle}
+      intro={person.invited ? text.welcomeText : text.chooseNewText}
+    >
+      <form
+        className={loginForm}
+        onSubmit={(event) => {
+          event.preventDefault()
+          void save()
+        }}
+      >
+        {problem && <Notice tone="bad" title={problem} />}
+        {person.invited && (
+          <Field
+            label={text.yourName}
+            name="name"
+            autoComplete="name"
+            height={48}
+            maxLength={200}
+            required
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        )}
+        <div className="flex flex-col gap-1.5">
+          <span className="text-[13.5px] leading-[18px] font-semibold">{text.email}</span>
+          <span className="text-base break-words">
+            <bdi>{person.email}</bdi>
+          </span>
+        </div>
+        <input type="hidden" autoComplete="username" value={person.email} />
+        <NewPasswordField
+          label={person.invited ? text.password : text.newPassword}
+          name="password"
+          height={48}
+          minLength={12}
+          maxLength={128}
+          required
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+        />
+        <Button size="large" className={loginButton} busy={busy}>
+          {person.invited ? text.startUsing : text.saveAndLogIn}
+        </Button>
+      </form>
+    </LoginLayout>
+  )
+}
+
+function LinkExpired() {
+  const text = useWords(words)
+  return (
+    <LoginLayout
+      icon={ClockIcon}
+      tone="quiet"
+      title={text.linkExpired}
+      intro={text.linkExpiredText}
+    >
+      <Button to="/auth/login" size="large" className="mt-[34px] h-[50px]! w-full">
+        {text.goToLogin}
+      </Button>
+    </LoginLayout>
+  )
+}

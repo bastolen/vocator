@@ -25,13 +25,14 @@ export default function CoursesScreen() {
 
 For a whole screen to copy, see `PluginScreen` under In use.
 
-The components are in `@vocator/ui-kit`. What connects a plugin to Vocator, such as `api` and `useApi` to call the API, is in `@vocator/plugin-kit`. Put both in your `devDependencies`: Vocator brings its own copy.
+The components are in `@vocator/ui-kit`. What connects a plugin to Vocator, such as `api` and `useApi` to call the API and `useUser` for who is signed in, is in `@vocator/plugin-kit`. Put both in your `devDependencies`: Vocator brings its own copy.
 
 ## What to use
 
 - `Page` around everything. Vocator puts the menu around it and sets the fonts and colours.
 - `Stack`, `Row`, `Columns` and `Section` to place things. They keep the right distances and fold on a phone.
 - `Content` around everything you load, together with `useApi`. It shows loading, empty, failed and no access.
+- `useUser` to know who is signed in and what they may do, such as `useUser().may('courses.edit')`. Hide what someone may not do, and protect the route in `server.ts` as well.
 - `useWords` for your words and `useLanguage` for dates and numbers. See [Languages](?path=/docs/guide-languages--docs).
 - `toast()` for news. Vocator shows it in the right place.
 - Icons from `@phosphor-icons/react`, in your `devDependencies`. Pass the icon itself: `icon={PlusIcon}`. Only the icons you use are built in.

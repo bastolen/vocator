@@ -47,6 +47,13 @@ const en = {
     plural('en', count, { one: `${shown} character left.`, other: `${shown} characters left.` }),
   showPassword: 'Show the password',
   hidePassword: 'Hide the password',
+  passwordLength: (length: string, minimum: string) =>
+    `${length} of at least ${minimum} characters. A short sentence is easy to remember.`,
+  longEnough: (count: number, shown: string) =>
+    plural('en', count, {
+      one: `${shown} character. That is long enough.`,
+      other: `${shown} characters. That is long enough.`,
+    }),
   dropFile: 'Drop a file here, or',
   chooseFile: 'choose one',
   pickColour: (label: string) => `${label}, pick a colour`,
@@ -96,7 +103,8 @@ const en = {
   waiting: (count: string) => `${count} waiting`,
 
   // Settings
-  lightOrDark: 'Light or dark',
+  theme: 'Theme',
+  menu: 'Menu',
   likeDevice: 'Like my device',
   light: 'Light',
   dark: 'Dark',
@@ -138,6 +146,13 @@ const nl: Words = {
     plural('nl', count, { one: `Nog ${shown} teken over.`, other: `Nog ${shown} tekens over.` }),
   showPassword: 'Wachtwoord tonen',
   hidePassword: 'Wachtwoord verbergen',
+  passwordLength: (length, minimum) =>
+    `${length} van minstens ${minimum} tekens. Een korte zin is makkelijk te onthouden.`,
+  longEnough: (count, shown) =>
+    plural('nl', count, {
+      one: `${shown} teken. Dat is lang genoeg.`,
+      other: `${shown} tekens. Dat is lang genoeg.`,
+    }),
   dropFile: 'Sleep een bestand hierheen, of',
   chooseFile: 'kies er een',
   pickColour: (label) => `${label}, kies een kleur`,
@@ -179,7 +194,8 @@ const nl: Words = {
   activeWeeks: (active, weeks) => `Actief in ${active} van de laatste ${weeks} weken`,
   waiting: (count) => `${count} wachten`,
 
-  lightOrDark: 'Licht of donker',
+  theme: 'Thema',
+  menu: 'Menu',
   likeDevice: 'Zoals mijn apparaat',
   light: 'Licht',
   dark: 'Donker',

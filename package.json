@@ -8,8 +8,11 @@
     "node": ">=26"
   },
   "scripts": {
-    "dev": "pnpm --parallel --filter @vocator/server --filter @vocator/web dev",
-    "build": "pnpm --filter @vocator/web build",
+    "dev": "docker compose --file compose.dev.yaml up --detach --wait && pnpm --filter @vocator/emails build && pnpm --parallel --filter @vocator/server --filter @vocator/web --filter @vocator/emails dev",
+    "create:admin": "node --import ./server/src/development.ts server/src/cli.ts create:admin",
+    "dev:examples": "node server/src/examples.ts",
+    "dev:reset": "docker compose --file compose.dev.yaml down --volumes",
+    "build": "pnpm --filter @vocator/web --filter @vocator/emails build",
     "build:storybook": "pnpm --filter @vocator/ui-kit build-storybook",
     "vocator": "node server/src/cli.ts",
     "storybook": "pnpm --filter @vocator/ui-kit storybook",

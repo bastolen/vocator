@@ -1,0 +1,155 @@
+import { EnvelopeSimpleIcon, WarningIcon } from '@phosphor-icons/react'
+import { api } from '@vocator/plugin-kit/screen'
+import { Button, Field, Notice, PasswordField, TextLink, useWords } from '@vocator/ui-kit'
+import { useRef, useState } from 'react'
+import { useTask, useWait } from '../use-task.ts'
+import { words } from '../words.ts'
+import { BackToLogin, loginButton, loginForm, LoginLayout } from './layout.tsx'
+
+export function Login({
+  organisation,
+  newUser,
+  onDone,
+}: {
+  organisation?: string
+  /** The email address of someone who comes from the setup. */
+  newUser?: string
+  onDone: () => void
+}) {
+  const text = useWords(words)
+  const [email, setEmail] = useState(newUser ?? '')
+  const [password, setPassword] = useState('')
+  const passwordField = useRef<HTMLInputElement>(null)
+  const { busy, run, error, problem } = useTask()
+  const wait = useWait(error)
+  const refused = error?.code === 'INVALID_EMAIL_OR_PASSWORD' || error?.code === 'too-many'
+
+  async function logIn() {
+    if (await run(() => api('/auth/sign-in/email', { json: { email, password } }))) return onDone()
+    setPassword('')
+    passwordField.current?.focus()
+  }
+
+  return (
+    <LoginLayout
+      title={newUser ? text.accountReady : text.welcomeBack}
+      intro={newUser ? text.accountReadyText : text.logInTo(organisation)}
+    >
+      {problem && (
+        <div className="mt-7">
+          <Notice
+            stacked
+            tone="bad"
+            icon={WarningIcon}
+            title={error?.code === 'too-many' ? text.tooManyTitle : problem}
+          >
+            {error?.wait ? (
+              <>
+                {/* Read aloud once, and not again every second. */}
+                <span className="sr-only">{text.tryAgainIn(error.wait)}</span>
+                <span aria-hidden>{wait ? text.tryAgainIn(wait) : text.tryAgainNow}</span>
+              </>
+            ) : (
+              refused && text.checkBoth
+            )}
+          </Notice>
+        </div>
+      )}
+      <form
+        className={problem ? 'mt-[22px] flex flex-col gap-5' : loginForm}
+        onSubmit={(event) => {
+          event.preventDefault()
+          void logIn()
+        }}
+      >
+        <Field
+          label={text.email}
+          type="email"
+          name="email"
+          autoComplete="username"
+          height={48}
+          required
+          invalid={refused}
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+        />
+        <PasswordField
+          ref={passwordField}
+          label={text.password}
+          name="password"
+          autoComplete="current-password"
+          height={48}
+          required
+          invalid={refused}
+          value={password}
+          onChange={(event) => setPassword(event.target.value)}
+          aside={
+            <TextLink alone to="/auth/forgot-password">
+              {text.forgotIt}
+            </TextLink>
+          }
+        />
+        <Button size="large" className={loginButton} busy={busy} disabled={wait > 0}>
+          {wait ? text.inSeconds(text.logIn, wait) : text.logIn}
+        </Button>
+      </form>
+      <p className="mt-[22px] text-text-muted lg:mt-[30px]">
+        {error?.wait ? text.waitGetsLonger : !newUser && text.noAccount}
+      </p>
+    </LoginLayout>
+  )
+}
+
+export function ForgotPassword({ canEmail }: { canEmail: boolean }) {
+  const text = useWords(words)
+  const [email, setEmail] = useState('')
+  const [sent, setSent] = useState(false)
+  const { busy, run, problem } = useTask()
+
+  if (sent) {
+    return (
+      <LoginLayout icon={EnvelopeSimpleIcon} title={text.lookInInbox} intro={text.linkSent(email)}>
+        <div className="mt-[30px] border-t border-line pt-[22px]">
+          <h2 className="text-base font-semibold">{text.nothingThere}</h2>
+          <p className="mt-1 text-[15px] leading-[23px] text-text-muted">{text.nothingThereText}</p>
+        </div>
+        <BackToLogin />
+      </LoginLayout>
+    )
+  }
+  if (!canEmail) {
+    return (
+      <LoginLayout title={text.newPasswordTitle} intro={text.cannotEmail}>
+        <BackToLogin />
+      </LoginLayout>
+    )
+  }
+  return (
+    <LoginLayout title={text.newPasswordTitle} intro={text.newPasswordIntro}>
+      <form
+        className={loginForm}
+        onSubmit={async (event) => {
+          event.preventDefault()
+          const ask = () => api('/auth/request-password-reset', { json: { email } })
+          if (await run(ask)) setSent(true)
+        }}
+      >
+        <Field
+          label={text.email}
+          type="email"
+          name="email"
+          autoComplete="username"
+          height={48}
+          required
+          error={problem}
+          value={email}
+          onChange={(event) => setEmail(event.target.value)}
+        />
+        <Button size="large" className={loginButton} busy={busy}>
+          {text.sendLink}
+        </Button>
+      </form>
+      <BackToLogin />
+    </LoginLayout>
+  )
+}

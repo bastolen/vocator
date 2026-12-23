@@ -3,13 +3,22 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ServerPlugin } from '@vocator/plugin-kit/server'
+import type { Permission } from './permissions.ts'
 
 /**
  * A plugin is an npm package with this in its package.json:
  *
  *   "vocator": { "id": "hello", "title": "Hello", "titles": { "nl": "Hallo" } }
  *
- * where `titles` has the title in other languages, and one or both of these files:
+ * where `titles` has the title in other languages. It can add permissions, which administrators then
+ * give to roles. An `owned` one can be limited to someone's own items. This one is called
+ * "hello.greet" in the code:
+ *
+ *   "permissions": [{ "key": "greet", "label": "Say hello", "labels": { "nl": "Hallo zeggen" } }]
+ *
+ * Keys that end in `view`, `edit`, `delete` or `send` share a row under Roles, with a column each.
+ *
+ * It has one or both of these files:
  *
  *   dist/server.js         adds API routes, loaded when Vocator starts
  *   dist/screen/index.js   adds a screen, loaded by the browser when someone opens it
@@ -22,6 +31,9 @@ export interface Plugin {
   id: string
   title: string
   titles: Record<string, string>
+  /** From the package.json of the plugin. */
+  description: string
+  permissions: Permission[]
   serverFile?: string
   screenDir?: string
 }
@@ -79,7 +91,7 @@ function installedPackages(pluginsDir: string): string[] {
 function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined {
   const dir = join(pluginsDir, 'node_modules', packageName)
   if (!existsSync(join(dir, 'package.json'))) return
-  const { version, vocator } = readJson(join(dir, 'package.json'))
+  const { version, description = '', vocator } = readJson(join(dir, 'package.json'))
   if (!vocator?.title || !/^[a-z][a-z0-9-]*$/.test(vocator.id)) return
 
   const serverFile = join(dir, 'dist/server.js')
@@ -90,6 +102,13 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
     id: vocator.id,
     title: vocator.title,
     titles: vocator.titles ?? {},
+    description,
+    permissions: (vocator.permissions ?? []).map((permission: Partial<Permission>) => ({
+      key: `${vocator.id}.${permission.key}`,
+      label: permission.label ?? permission.key,
+      labels: permission.labels ?? {},
+      owned: permission.owned ?? false,
+    })),
     serverFile: existsSync(serverFile) ? serverFile : undefined,
     screenDir: existsSync(join(screenDir, 'index.js')) ? screenDir : undefined,
   }

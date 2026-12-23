@@ -24,7 +24,7 @@ import { flushSync } from 'react-dom'
 import { IconButton } from './actions.tsx'
 import { cx, Glyph, type Icon } from './base.tsx'
 import { Count, PersonChip, Tag } from './labels.tsx'
-import { activeOption, Floating, FoundCount, useActiveInView } from './menus.tsx'
+import { Floating, FoundCount } from './menus.tsx'
 import { readsRightToLeft, useLanguage, useText } from './language.tsx'
 
 /** What every field has. */
@@ -36,6 +36,10 @@ export interface FieldProps {
   error?: string
   /** Hides the label from view, for a field inside a sentence such as a `Rule`. It is still read aloud. */
   hideLabel?: boolean
+  /** Marks the field without a text of its own, when a `Notice` above the form says what is wrong. */
+  invalid?: boolean
+  /** A higher field with larger text: 44 for a dialog or a short form, 48 for the login screen. */
+  height?: 44 | 48
 }
 
 export type Labelled<T> = FieldProps & Omit<T, keyof FieldProps>
@@ -43,7 +47,10 @@ export type Labelled<T> = FieldProps & Omit<T, keyof FieldProps>
 export const box =
   'min-h-10 w-full rounded-control border bg-field px-3 text-body text-text placeholder:text-text-muted disabled:border-line disabled:bg-surface-strong disabled:text-disabled-text max-sm:min-h-11 max-sm:text-base'
 
-export const edge = (error?: string) =>
+/** The style for the `height` of a field. */
+export const tall = (height?: number) => (height ? { minHeight: height, fontSize: 16 } : undefined)
+
+export const edge = (error?: string | boolean) =>
   error ? 'border-danger shadow-[0_0_0_1px_var(--color-danger)]' : 'border-control-border'
 
 /** Puts the label above a field and the help or the error below it. */
@@ -52,25 +59,39 @@ export function FieldFrame({
   hint,
   error,
   hideLabel,
+  invalid,
+  aside,
   children,
 }: FieldProps & {
+  /** A link at the other end of the label, such as "Forgot it?". */
+  aside?: ReactNode
   children: (field: { id: string; 'aria-describedby'?: string; 'aria-invalid'?: true }) => ReactNode
 }) {
   const id = useId()
   const note = error ?? hint
+  const name = (
+    <label
+      id={`${id}-label`}
+      htmlFor={id}
+      className={hideLabel ? 'sr-only' : 'text-[13.5px] leading-[18px] font-semibold'}
+    >
+      {label}
+    </label>
+  )
   return (
     <div className={cx('flex flex-col gap-1.5', hideLabel ? 'min-w-0' : 'w-full')}>
-      <label
-        id={`${id}-label`}
-        htmlFor={id}
-        className={hideLabel ? 'sr-only' : 'text-[13.5px] leading-[18px] font-semibold'}
-      >
-        {label}
-      </label>
+      {aside ? (
+        <span className="flex items-center justify-between gap-3">
+          {name}
+          {aside}
+        </span>
+      ) : (
+        name
+      )}
       {children({
         id,
         'aria-describedby': note ? `${id}-note` : undefined,
-        'aria-invalid': error ? true : undefined,
+        'aria-invalid': error || invalid ? true : undefined,
       })}
       {/* A mistake is read aloud when it shows up. The hint is only read with the field. */}
       <div aria-live="polite" className="contents">
@@ -91,7 +112,13 @@ export function FieldFrame({
 }
 
 /** For a field that is a button: its name is the label with the value, so both are read aloud. */
-const opens = ({ id, 'aria-describedby': note }: { id: string; 'aria-describedby'?: string }) => ({
+export const opens = ({
+  id,
+  'aria-describedby': note,
+}: {
+  id: string
+  'aria-describedby'?: string
+}) => ({
   id,
   'aria-describedby': note,
   'aria-labelledby': `${id}-label ${id}-value`,
@@ -103,6 +130,8 @@ export function Field({
   hint,
   error,
   hideLabel,
+  invalid,
+  height,
   before,
   after,
   className,
@@ -120,14 +149,15 @@ export function Field({
       ? 'ltr'
       : undefined
   return (
-    <FieldFrame label={label} hint={hint} error={error} hideLabel={hideLabel}>
+    <FieldFrame label={label} hint={hint} error={error} hideLabel={hideLabel} invalid={invalid}>
       {(field) =>
         before || after ? (
           <span
             dir={leftToRight}
+            style={tall(height)}
             className={cx(
               box,
-              edge(error),
+              edge(error ?? invalid),
               'flex items-center focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-action',
               className,
             )}
@@ -145,9 +175,10 @@ export function Field({
             dir={leftToRight}
             {...props}
             {...field}
+            style={tall(height)}
             className={cx(
               box,
-              edge(error),
+              edge(error ?? invalid),
               'rtl:text-right read-only:border-line read-only:bg-surface-tint',
               className,
             )}
@@ -209,29 +240,83 @@ export function PasswordField({
   hint,
   error,
   hideLabel,
+  invalid,
+  height,
+  aside,
   ...props
-}: Labelled<ComponentProps<'input'>>) {
+}: Labelled<ComponentProps<'input'>> & {
+  /** A link at the other end of the label, such as "Forgot it?". */
+  aside?: ReactNode
+}) {
   const [visible, setVisible] = useState(false)
   const text = useText()
   return (
-    <FieldFrame label={label} hint={hint} error={error} hideLabel={hideLabel}>
+    <FieldFrame
+      label={label}
+      hint={hint}
+      error={error}
+      hideLabel={hideLabel}
+      invalid={invalid}
+      aside={aside}
+    >
       {(field) => (
         <span className="relative">
           <input
             {...props}
             {...field}
+            style={tall(height)}
             type={visible ? 'text' : 'password'}
-            className={cx(box, edge(error), 'pe-12')}
+            className={cx(box, edge(error ?? invalid), 'pe-12')}
           />
           <IconButton
             icon={visible ? EyeSlashIcon : EyeIcon}
             label={visible ? text.hidePassword : text.showPassword}
             onClick={() => setVisible(!visible)}
-            className="absolute! top-px end-px"
+            className="absolute! inset-y-0 end-px my-auto"
           />
         </span>
       )}
     </FieldFrame>
+  )
+}
+
+/** For choosing a password. A bar fills up until it is long enough. */
+export function NewPasswordField({
+  minLength = 12,
+  onChange,
+  ...props
+}: Omit<ComponentProps<typeof PasswordField>, 'hint' | 'minLength'> & { minLength?: number }) {
+  const [typed, setTyped] = useState(String(props.defaultValue ?? ''))
+  const length = [...String(props.value ?? typed)].length
+  const text = useText()
+  const { number } = useLanguage()
+  const enough = length >= minLength
+  return (
+    <PasswordField
+      autoComplete="new-password"
+      {...props}
+      minLength={minLength}
+      onChange={(event) => {
+        setTyped(event.target.value)
+        onChange?.(event)
+      }}
+      hint={
+        <>
+          <span className="mt-1 mb-1.5 block h-1.5 overflow-hidden rounded-[3px] bg-surface-strong forced-colors:border">
+            <span
+              className={cx(
+                'block h-full rounded-[3px] transition-[width] forced-colors:bg-[Highlight]',
+                enough ? 'bg-success' : 'bg-link',
+              )}
+              style={{ width: `${Math.min(100, (100 * length) / minLength)}%` }}
+            />
+          </span>
+          {enough
+            ? text.longEnough(length, number(length))
+            : text.passwordLength(number(length), number(minLength))}
+        </>
+      }
+    />
   )
 }
 
@@ -256,184 +341,8 @@ export function NumberField({
   )
 }
 
-/** A short list to choose from. With more than seven choices, use ChoiceField. */
-export function SelectField({
-  label,
-  hint,
-  error,
-  hideLabel,
-  options,
-  ...props
-}: Labelled<ComponentProps<'select'>> & { options: { value: string; label: string }[] }) {
-  return (
-    <FieldFrame label={label} hint={hint} error={error} hideLabel={hideLabel}>
-      {(field) => (
-        <span className="relative">
-          <select
-            {...props}
-            {...field}
-            className={cx(
-              box,
-              edge(error),
-              'field-sizing-content appearance-none pe-9 text-ellipsis',
-            )}
-          >
-            {options.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <Glyph
-            icon={CaretDownIcon}
-            size={14}
-            className="pointer-events-none absolute top-1/2 end-3 -translate-y-1/2"
-          />
-        </span>
-      )}
-    </FieldFrame>
-  )
-}
-
-const searchBar =
+export const searchBar =
   'mb-1.5 flex h-[38px] items-center gap-2 border-b border-line px-3 focus-within:shadow-[inset_0_-2px_0_var(--color-action)]'
-
-export interface ChoiceFieldProps extends FieldProps {
-  options: { value: string; label: string; group?: string }[]
-  value: string
-  onChange: (value: string) => void
-  placeholder?: string
-}
-
-/** A long list with a search field on top. */
-export function ChoiceField({
-  label,
-  hint,
-  error,
-  hideLabel,
-  options,
-  value,
-  onChange,
-  placeholder,
-}: ChoiceFieldProps) {
-  const text = useText()
-  const id = useId()
-  const [query, setQuery] = useState('')
-  const [active, setActive] = useState(0)
-  const search = useRef<HTMLInputElement>(null)
-  const found = options.filter((option) =>
-    option.label.toLowerCase().includes(query.trim().toLowerCase()),
-  )
-  const current = Math.min(active, found.length - 1)
-  useActiveInView(found[current] && `${id}-${found[current].value}`)
-
-  function choose(option: { value: string }) {
-    onChange(option.value)
-    document.getElementById(id)?.hidePopover()
-  }
-
-  function pressed(event: KeyboardEvent) {
-    if (event.key === 'ArrowDown') setActive((current + 1) % found.length)
-    else if (event.key === 'ArrowUp') setActive((current - 1 + found.length) % found.length)
-    else if (event.key === 'Enter' && found[current]) choose(found[current])
-    else return
-    event.preventDefault()
-  }
-
-  return (
-    <FieldFrame label={label} hint={hint} error={error} hideLabel={hideLabel}>
-      {(field) => (
-        <>
-          <button
-            type="button"
-            {...opens(field)}
-            popoverTarget={id}
-            aria-haspopup="listbox"
-            className={cx(box, edge(error), 'flex items-center gap-2 text-start')}
-          >
-            <span
-              id={`${field.id}-value`}
-              className={cx('grow truncate', !value && 'text-text-muted')}
-            >
-              {options.find((option) => option.value === value)?.label ??
-                placeholder ??
-                text.choose}
-            </span>
-            <Glyph icon={CaretDownIcon} size={14} />
-          </button>
-          <Floating
-            id={id}
-            className="w-[300px] p-1.5"
-            onOpen={() => {
-              setActive(
-                Math.max(
-                  0,
-                  options.findIndex((option) => option.value === value),
-                ),
-              )
-              search.current?.focus()
-            }}
-            onClose={() => setQuery('')}
-          >
-            <div className={searchBar}>
-              <Glyph icon={MagnifyingGlassIcon} size={16} className="text-text-muted" />
-              <input
-                ref={search}
-                role="combobox"
-                aria-expanded
-                aria-controls={`${id}-list`}
-                aria-activedescendant={found[current] && `${id}-${found[current].value}`}
-                aria-label={text.searchIn(label)}
-                placeholder={text.search}
-                value={query}
-                onChange={(event) => {
-                  setActive(0)
-                  setQuery(event.target.value)
-                }}
-                onKeyDown={pressed}
-                className="min-w-0 grow bg-transparent outline-none placeholder:text-text-muted"
-              />
-            </div>
-            {query && <FoundCount count={found.length} />}
-            <div
-              id={`${id}-list`}
-              role="listbox"
-              aria-label={label}
-              className="max-h-64 overflow-y-auto"
-            >
-              {found.length === 0 && (
-                <p className="px-3 py-2 text-text-muted">{text.nothingFound}</p>
-              )}
-              {found.map((option, index) => (
-                <div key={option.value}>
-                  {option.group && option.group !== found[index - 1]?.group && (
-                    <p className="px-3 pt-2 pb-1 text-small text-text-muted">{option.group}</p>
-                  )}
-                  <div
-                    id={`${id}-${option.value}`}
-                    role="option"
-                    aria-selected={option.value === value}
-                    onClick={() => choose(option)}
-                    onPointerMove={() => setActive(index)}
-                    className={cx(
-                      'flex min-h-[38px] cursor-pointer items-center rounded-control px-3 font-medium max-sm:min-h-11',
-                      index === current && activeOption,
-                    )}
-                  >
-                    <span className="grow">{option.label}</span>
-                    {option.value === value && (
-                      <Glyph icon={CheckIcon} size={16} className="text-link" />
-                    )}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </Floating>
-        </>
-      )}
-    </FieldFrame>
-  )
-}
 
 export interface ChoicesFieldProps extends FieldProps {
   options: { value: string; label: string; detail?: string }[]
@@ -593,10 +502,18 @@ export interface RadiosProps<T extends string> {
   options: { value: T; label: string; detail?: string }[]
   value: T
   onChange: (value: T) => void
+  /** Puts the details in a column next to the choices. For short ones, on a wide screen. */
+  detailBeside?: boolean
 }
 
 /** Two to five choices that need a word of explanation. */
-export function Radios<T extends string>({ label, options, value, onChange }: RadiosProps<T>) {
+export function Radios<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  detailBeside,
+}: RadiosProps<T>) {
   const name = useId()
   return (
     <fieldset className="w-full min-w-0">
@@ -617,8 +534,10 @@ export function Radios<T extends string>({ label, options, value, onChange }: Ra
                 'mt-px rounded-full checked:border-[5.5px] checked:border-action',
               )}
             />
-            <span>
-              <span className="font-semibold">{option.label}</span>
+            <span className={cx('min-w-0', detailBeside && 'sm:flex sm:gap-3')}>
+              <span className={cx('font-semibold', detailBeside && 'sm:w-[110px] sm:shrink-0')}>
+                <bdi>{option.label}</bdi>
+              </span>
               {option.detail && <span className="block text-text-muted">{option.detail}</span>}
             </span>
           </label>

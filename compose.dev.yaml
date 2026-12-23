@@ -1,0 +1,28 @@
+# What Vocator needs while you work on it. `pnpm dev` starts it. It has nothing to do with the
+# Vocator that compose.yaml runs.
+name: vocator-dev
+
+services:
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_USER: vocator
+      POSTGRES_PASSWORD: vocator
+    ports: ['127.0.0.1:5434:5432']
+    volumes: [database:/var/lib/postgresql]
+    healthcheck:
+      test: pg_isready -U vocator
+      interval: 1s
+      retries: 30
+
+  # Catches every email, so none reaches a real inbox. Read them at http://localhost:4103.
+  mail:
+    image: axllent/mailpit:v1.34.0
+    ports: ['127.0.0.1:4102:1025', '127.0.0.1:4103:8025']
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 1s
+      retries: 30
+
+volumes:
+  database:

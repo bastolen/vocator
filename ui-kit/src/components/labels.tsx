@@ -47,11 +47,14 @@ export function Avatar({
 /** Someone's picture and name, with one line about them. */
 export function Person({
   name,
+  note,
   detail,
   size = 40,
   off,
 }: {
   name: string
+  /** Right behind the name, such as "(you)". */
+  note?: string
   detail?: ReactNode
   size?: number
   off?: boolean
@@ -62,6 +65,7 @@ export function Person({
       <span className="min-w-0">
         <span className="block truncate text-[15px] font-semibold">
           <bdi>{name}</bdi>
+          {note && <span className="font-normal text-text-muted"> {note}</span>}
         </span>
         {detail && (
           <span className="block truncate text-small text-text-muted">

@@ -9,6 +9,7 @@ import preview from '../.storybook/preview.tsx'
  * - Use the same verbs as elsewhere: "Rename", "Copy", "Delete".
  * - Put deleting last, after a `'divider'`, with `danger`.
  * - With one or two actions, show them as buttons.
+ * - `header` says whose menu it is. `checked` marks one out of a few, but a `QuickChoice` does that for you.
  * - Spread `open` on the button, so the browser knows what it opens.
  *
  * **With the keyboard and a screen reader**

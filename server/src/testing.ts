@@ -1,0 +1,133 @@
+import { once } from 'node:events'
+import { createServer, type AddressInfo } from 'node:net'
+import type { Database, Permissions } from '@vocator/plugin-kit/server'
+import { sql, type Kysely } from 'kysely'
+import { createApp } from './app.ts'
+import { createAuth } from './auth.ts'
+import { connect, migrate } from './database.ts'
+import { developmentDatabase } from './development.ts'
+import type { SendMail } from './mail.ts'
+import { migrations } from './migrations/index.ts'
+import { makeAdmin } from './users.ts'
+
+/** Makes an empty database next to the one you work with, which is left alone. */
+export async function createTestDatabase() {
+  const name = `vocator_test_${crypto.randomUUID().replaceAll('-', '')}`
+  const url = new URL(developmentDatabase)
+  url.pathname = name
+  const main = connect(developmentDatabase)
+  await sql`create database ${sql.id(name)}`.execute(main)
+  const db = connect(url.href)
+  await migrate(db, 'migrations', migrations)
+  return {
+    db,
+    url: url.href,
+    async drop() {
+      await db.destroy()
+      await sql`drop database ${sql.id(name)}`.execute(main)
+      await main.destroy()
+    },
+  }
+}
+
+interface Options {
+  db: Kysely<Database>
+  pluginsDir?: string
+  sendMail?: SendMail
+  webDir?: string
+  organisation?: string
+}
+
+export type Send = (path: string, init?: RequestInit & { json?: unknown }) => Promise<Response>
+
+const secret = 'only for tests, so it can be public'
+
+export const password = 'correct horse battery'
+
+/** Starts Vocator on a free port. */
+export async function startVocator({
+  db,
+  pluginsDir = '/nowhere',
+  sendMail,
+  webDir = '/nowhere',
+  organisation,
+}: Options) {
+  const port = await freePort()
+  const publicUrl = `http://127.0.0.1:${port}`
+  const app = await createApp({ db, publicUrl, organisation, secret, sendMail, pluginsDir, webDir })
+  const server = app.listen(port, '127.0.0.1')
+  await once(server, 'listening')
+  const auth = createAuth({ db, publicUrl, secret })
+
+  let browsers = 0
+  /** Sends requests like a browser does: with an origin, and with the cookies it got. */
+  function browser(): Send {
+    const cookies = new Map<string, string>()
+    // Every browser gets its own address, because Vocator counts login attempts per address.
+    const address = `203.0.113.${++browsers}`
+    return async (path, { json, ...init } = {}) => {
+      const response = await fetch(publicUrl + path, {
+        method: json === undefined ? 'GET' : 'POST',
+        body: json === undefined ? undefined : JSON.stringify(json),
+        ...init,
+        headers: {
+          Origin: publicUrl,
+          'Content-Type': 'application/json',
+          'X-Forwarded-For': address,
+          Cookie: [...cookies].map((cookie) => cookie.join('=')).join('; '),
+          ...init.headers,
+        },
+      })
+      for (const cookie of response.headers.getSetCookie()) {
+        const [, name, value] = cookie.match(/^([^=]+)=([^;]*)/)!
+        cookies.set(name!, value!)
+      }
+      return response
+    }
+  }
+
+  async function logIn(email: string, link: string) {
+    const send = browser()
+    const token = new URL(link).hash.slice(1)
+    const response = await send('/auth/api/link/use', { json: { token, password } })
+    if (!response.ok) throw new Error(await response.text())
+    return send
+  }
+
+  return {
+    publicUrl,
+    browser,
+    visitor: browser(),
+    logIn,
+    logInAsAdmin: async () =>
+      logIn(
+        'admin@example.com',
+        await auth.createPasswordLink(await makeAdmin(db, 'admin@example.com', 'Admin')),
+      ),
+    async logInWithRole(permissions: Permissions) {
+      const id = crypto.randomUUID()
+      const role = await db
+        .insertInto('roles')
+        .values({ name: id, permissions })
+        .returning('id')
+        .executeTakeFirstOrThrow()
+      const email = `${id}@example.com`
+      const user = await db
+        .insertInto('users')
+        .values({ name: 'Someone', email, roleId: role.id })
+        .returning('id')
+        .executeTakeFirstOrThrow()
+      return logIn(email, await auth.createPasswordLink(user.id))
+    },
+    stop: () => void server.close(),
+  }
+}
+
+async function freePort() {
+  const server = createServer().listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const { port } = server.address() as AddressInfo
+  server.close()
+  await once(server, 'close')
+  return port
+}

@@ -1,5 +1,13 @@
 import { TrashIcon, XIcon } from '@phosphor-icons/react'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from 'react'
 import { Button, IconButton } from './actions.tsx'
 import { cx, IconTile, type Icon, type Tone } from './base.tsx'
 import { Field } from './fields.tsx'
@@ -20,6 +28,10 @@ export interface DialogProps {
   top?: ReactNode
   /** Buttons, with the main one last. */
   actions?: ReactNode
+  /** For a task instead of a question: more room, and "Cancel" is the only way out you see. */
+  large?: boolean
+  /** In pixels, on a wide screen. */
+  width?: number
   /** Makes the dialog a form, so Enter works too. */
   onSubmit?: () => void
   children?: ReactNode
@@ -35,6 +47,8 @@ export function Dialog({
   tone,
   top,
   actions,
+  large,
+  width = 460,
   onSubmit,
   children,
 }: DialogProps) {
@@ -47,9 +61,20 @@ export function Dialog({
     else dialog.current?.close()
   }, [open])
 
+  // Closing gives the focus back to the button that opened it. That also has to happen when the
+  // screen takes the whole dialog away instead of closing it.
+  useLayoutEffect(() => {
+    const element = dialog.current
+    return () => element?.close()
+  }, [])
+
   const inside = (
     <>
-      {children && <div className="mt-[18px] flex flex-col gap-4">{children}</div>}
+      {children && (
+        <div className={cx('flex flex-col', large ? 'mt-[22px] gap-5' : 'mt-[18px] gap-4')}>
+          {children}
+        </div>
+      )}
       {actions && (
         <div className="mt-6 flex flex-wrap items-center justify-end gap-2 max-sm:flex-col-reverse max-sm:items-stretch">
           {actions}
@@ -69,24 +94,34 @@ export function Dialog({
       onClick={(event) => event.target === event.currentTarget && onClose()}
       className={cx(
         floating,
-        'm-auto w-[460px] max-w-[calc(100vw-32px)] overflow-y-auto p-0',
+        'm-auto w-(--width) max-w-[calc(100vw-32px)] overflow-y-auto p-0',
         'max-sm:mt-auto max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-t-[18px] max-sm:rounded-b-none',
+        'max-sm:max-h-[calc(100dvh-48px)] max-sm:pb-[env(safe-area-inset-bottom)] max-sm:open:animate-[slide-up_0.25s_ease-out]',
       )}
+      style={{ '--width': `${width}px` } as CSSProperties}
     >
       {top && (
         <div data-surface="wine" className="grid place-items-center px-[30px] py-6">
           {top}
         </div>
       )}
-      <div className="relative px-[30px] pt-7 pb-[26px] max-sm:px-5">
+      <div
+        className={cx(
+          'relative max-sm:px-5',
+          large ? 'px-9 pt-8 pb-[30px]' : 'px-[30px] pt-7 pb-[26px]',
+        )}
+      >
         {icon && (
-          <div className="mb-[18px]">
-            <IconTile icon={icon} tone={tone} size={46} />
+          <div className={large ? 'mb-5' : 'mb-[18px]'}>
+            <IconTile icon={icon} tone={tone} size={large ? 48 : 46} />
           </div>
         )}
         <h2
           id={id}
-          className="pe-8 font-display text-heading font-bold tracking-[-0.012em] rtl:tracking-normal"
+          className={cx(
+            'font-display font-bold tracking-[-0.012em] rtl:tracking-normal',
+            large ? 'text-[30px] leading-9' : 'pe-8 text-heading',
+          )}
         >
           {title}
         </h2>
@@ -107,12 +142,14 @@ export function Dialog({
         ) : (
           inside
         )}
-        <IconButton
-          icon={XIcon}
-          label={text.close}
-          onClick={onClose}
-          className="absolute! top-4 end-4"
-        />
+        {!large && (
+          <IconButton
+            icon={XIcon}
+            label={text.close}
+            onClick={onClose}
+            className="absolute! top-4 end-4"
+          />
+        )}
       </div>
     </dialog>
   )

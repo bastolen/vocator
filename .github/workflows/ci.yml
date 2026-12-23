@@ -49,7 +49,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
-    # The same database, on the same port, as `docker compose up --detach db` gives you.
+    # The same database, on the same port, as compose.dev.yaml gives you.
     services:
       db:
         image: postgres:18-alpine@sha256:8b91ad9fee480dd9c050dd82285299bd6922db2a7cf19afb00fdb936ec561ce5
@@ -57,7 +57,7 @@ jobs:
           POSTGRES_USER: vocator
           POSTGRES_PASSWORD: vocator
         ports:
-          - 5433:5432
+          - 5434:5432
         options: >-
           --health-cmd "pg_isready -U vocator"
           --health-interval 2s

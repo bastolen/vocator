@@ -1,10 +1,18 @@
-import { ArrowElbowDownLeftIcon, MagnifyingGlassIcon, QuestionIcon } from '@phosphor-icons/react'
+import {
+  ArrowElbowDownLeftIcon,
+  CaretDownIcon,
+  CaretUpDownIcon,
+  CheckIcon,
+  MagnifyingGlassIcon,
+  QuestionIcon,
+} from '@phosphor-icons/react'
 import {
   useEffect,
   useId,
   useRef,
   useState,
   type KeyboardEvent,
+  type MouseEvent,
   type ReactNode,
   type ToggleEvent,
 } from 'react'
@@ -18,7 +26,8 @@ export interface TriggerProps {
   'aria-haspopup'?: 'menu' | 'dialog' | 'listbox'
 }
 
-export const floating = 'm-0 rounded-float border-0 bg-float text-text shadow-float'
+export const floating =
+  'm-0 rounded-float border-0 bg-float text-text shadow-float forced-colors:border'
 
 /**
  * Something that opens next to a button. The browser closes it on Escape or a click outside
@@ -27,6 +36,7 @@ export const floating = 'm-0 rounded-float border-0 bg-float text-text shadow-fl
 export function Floating({
   id,
   align = 'start',
+  asWide,
   onOpen,
   onClose,
   className,
@@ -35,6 +45,8 @@ export function Floating({
 }: {
   id: string
   align?: 'start' | 'end'
+  /** At least as wide as the button, for a list that belongs to a field. */
+  asWide?: boolean
   onOpen?: (panel: HTMLElement) => void
   onClose?: () => void
   className?: string
@@ -43,12 +55,17 @@ export function Floating({
   tabIndex?: number
   'aria-label'?: string
   onKeyDown?: (event: KeyboardEvent<HTMLElement>) => void
+  onMouseDown?: (event: MouseEvent<HTMLElement>) => void
 }) {
   function toggled(event: ToggleEvent<HTMLElement>) {
     if (event.newState !== 'open') return onClose?.()
     const panel = event.currentTarget
     const button = document.querySelector(`[popovertarget="${CSS.escape(id)}"]`)
-    if (button) place(panel, button.getBoundingClientRect(), align)
+    if (button) {
+      const around = button.getBoundingClientRect()
+      if (asWide) panel.style.minWidth = `${around.width}px`
+      place(panel, around, align)
+    }
     onOpen?.(panel)
   }
   return (
@@ -88,20 +105,33 @@ export type MenuItem =
       label: string
       icon?: Icon
       onSelect: () => void
+      /** For a choice out of a few: whether this is the one. */
+      checked?: boolean
       /** For deleting. Put it last. */
       danger?: boolean
       disabled?: boolean
     }
   | 'divider'
 
+/** One out of a few as a row of icons, with its label above them. The menu stays open, so you see what it does. */
+export interface MenuRow<T extends string = string> {
+  label: string
+  options: { value: T; label: string; icon: Icon }[]
+  value: T
+  onChange: (value: T) => void
+}
+
 export interface MenuProps {
-  items: MenuItem[]
+  // Every row has its own kind of value, which only matters to that row.
+  items: (MenuItem | MenuRow<any>)[]
   align?: 'start' | 'end'
+  /** Something above the items, such as whose menu this is. */
+  header?: ReactNode
   /** The button that opens the menu: `trigger={(open) => <Button {...open}>More</Button>}` */
   trigger: (open: TriggerProps) => ReactNode
 }
 
-export function Menu({ items, align, trigger }: MenuProps) {
+export function Menu({ items, align, header, trigger }: MenuProps) {
   const id = useId()
   return (
     <>
@@ -110,18 +140,31 @@ export function Menu({ items, align, trigger }: MenuProps) {
         id={id}
         role="menu"
         align={align}
-        className="min-w-52 p-1.5"
-        onOpen={(panel) => focusItem(panel, 0)}
+        // A menu with only a row is as narrow as its icons.
+        className={cx(
+          'p-1.5',
+          items.some((item) => item !== 'divider' && !('options' in item)) && 'min-w-52',
+        )}
+        onOpen={(panel) =>
+          (
+            panel.querySelector<HTMLElement>('[aria-checked=true]:not([role=group] *)') ??
+            stops(panel)[0]
+          )?.focus()
+        }
         onKeyDown={moveWithArrows}
       >
+        {header && <div className="mb-1.5 border-b border-line px-3 pt-2.5 pb-3">{header}</div>}
         {items.map((item, index) =>
           item === 'divider' ? (
             <div key={index} role="separator" className="my-1.5 h-px bg-line" />
+          ) : 'options' in item ? (
+            <Row key={index} {...item} />
           ) : (
             <button
               key={index}
               type="button"
-              role="menuitem"
+              role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+              aria-checked={item.checked}
               tabIndex={-1}
               disabled={item.disabled}
               popoverTarget={id}
@@ -139,7 +182,10 @@ export function Menu({ items, align, trigger }: MenuProps) {
                   className={item.danger ? '' : 'text-text-muted'}
                 />
               )}
-              {item.label}
+              <span className="grow">
+                <bdi>{item.label}</bdi>
+              </span>
+              {item.checked && <Glyph icon={CheckIcon} size={15} className="text-link" />}
             </button>
           ),
         )}
@@ -148,18 +194,116 @@ export function Menu({ items, align, trigger }: MenuProps) {
   )
 }
 
-function menuItems(panel: HTMLElement) {
-  return [...panel.querySelectorAll<HTMLElement>('[role=menuitem]:not(:disabled)')]
+function Row({ label, options, value, onChange }: MenuRow) {
+  return (
+    <div role="group" aria-label={label} className="px-1.5 pt-1 pb-1.5">
+      <p aria-hidden className="mb-1.5 text-small font-semibold text-text-muted">
+        {label}
+      </p>
+      <span role="none" className="flex rounded-[9px] bg-surface-strong p-[3px]">
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            role="menuitemradio"
+            aria-checked={option.value === value}
+            aria-label={option.label}
+            title={option.label}
+            tabIndex={-1}
+            onClick={() => onChange(option.value)}
+            className={cx(
+              'grid h-8 min-w-9 grow place-items-center rounded-[7px] max-sm:h-11 max-sm:min-w-11',
+              option.value === value
+                ? 'bg-[light-dark(#fff,#fbefec)] text-ink shadow-[0_0_0_1px_var(--color-control-border)] forced-colors:border'
+                : 'hover:bg-quiet-pressed',
+            )}
+          >
+            <Glyph icon={option.icon} size={17} />
+          </button>
+        ))}
+      </span>
+    </div>
+  )
 }
 
-function focusItem(panel: HTMLElement, index: number) {
-  menuItems(panel).at(index)?.focus()
+export interface QuickChoiceProps<T extends string> {
+  /** Says what is chosen and for whom. Not visible, but read aloud: "Role of Lotte Smit". */
+  label: string
+  options: { value: T; label: string; before?: ReactNode }[]
+  value: T
+  onChange: (value: T) => void
+  /** Two arrows for one out of a list of names, one arrow for a step up or down. */
+  caret?: 'both' | 'down'
+  /** For a value that means nothing is chosen. */
+  quiet?: boolean
+}
+
+/** One out of a few that you change right in a table, without the look of a field. */
+export function QuickChoice<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  caret = 'both',
+  quiet,
+}: QuickChoiceProps<T>) {
+  const chosen = options.find((option) => option.value === value)
+  return (
+    <Menu
+      items={options.map((option) => ({
+        label: option.label,
+        checked: option.value === value,
+        onSelect: () => option.value !== value && onChange(option.value),
+      }))}
+      trigger={(open) => (
+        <button
+          type="button"
+          {...open}
+          aria-label={`${label}: ${chosen?.label ?? ''}`}
+          className={cx(
+            '-ms-1.5 inline-flex min-h-[38px] items-center gap-2 rounded-control px-1.5 text-start font-semibold hover:bg-surface-strong max-sm:min-h-11',
+            quiet && 'text-text-muted',
+          )}
+        >
+          {chosen?.before}
+          <bdi>{chosen?.label}</bdi>
+          <Glyph
+            icon={caret === 'both' ? CaretUpDownIcon : CaretDownIcon}
+            size={caret === 'both' ? 14 : 12}
+          />
+        </button>
+      )}
+    />
+  )
+}
+
+function menuItems(panel: Element) {
+  return [...panel.querySelectorAll<HTMLElement>('[role^=menuitem]:not(:disabled)')]
+}
+
+const rowOf = (item: Element | null) => item?.closest('[role=group]')
+
+/** Where up and down stop: every action, and in a row only the one you are on or that is chosen. */
+function stops(panel: HTMLElement) {
+  const at = document.activeElement
+  return menuItems(panel).filter((item) => {
+    const row = rowOf(item)
+    return !row || item === at || (row !== rowOf(at) && item.ariaChecked === 'true')
+  })
 }
 
 function moveWithArrows(event: KeyboardEvent<HTMLElement>) {
   // Back to the button first, so Tab goes on from there.
   if (event.key === 'Tab') return event.currentTarget.hidePopover()
-  const items = menuItems(event.currentTarget)
+  const row = rowOf(document.activeElement)
+  if (row && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+    event.preventDefault()
+    const options = menuItems(row)
+    const forward = (event.key === 'ArrowRight') !== readsRightToLeft(row)
+    const from = options.indexOf(document.activeElement as HTMLElement)
+    return options.at((from + (forward ? 1 : -1)) % options.length)?.focus()
+  }
+  const items = stops(event.currentTarget)
   const now = items.indexOf(document.activeElement as HTMLElement)
   const next = { ArrowDown: (now + 1) % items.length, ArrowUp: now - 1, Home: 0, End: -1 }[
     event.key
@@ -285,7 +429,8 @@ export function FoundCount({ count }: { count: number }) {
 }
 
 /** The option that Enter picks. The ring also shows without colour. */
-export const activeOption = 'bg-surface-strong shadow-[inset_0_0_0_2px_var(--color-action)]'
+export const activeOption =
+  'bg-surface-strong shadow-[inset_0_0_0_2px_var(--color-action)] forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight]'
 
 /** The search that opens with ⌘K. */
 export function FindAnything({ open, onClose, query, onQuery, groups }: FindAnythingProps) {

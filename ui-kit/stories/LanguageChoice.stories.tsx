@@ -1,5 +1,5 @@
 import { LanguageChoice, LanguageProvider } from '@vocator/ui-kit'
-import { expect } from 'storybook/test'
+import { expect, screen, waitFor } from 'storybook/test'
 import preview from '../.storybook/preview.tsx'
 
 /**
@@ -7,7 +7,8 @@ import preview from '../.storybook/preview.tsx'
  *
  * - It belongs in Settings, next to `ModeChoice`. Use it once.
  * - Vocator follows the device until someone chooses. The browser remembers the choice.
- * - Every language is written in that language, so people can always find their own.
+ * - Every language is written in that language, so people can always find their own. A screen reader also says it in that language.
+ * - The flag only helps to find it. It is not read aloud.
  */
 const meta = preview.meta({
   title: 'Navigation/LanguageChoice',
@@ -26,10 +27,15 @@ export const RemembersTheChoice = Examples.extend({
   tags: ['!autodocs'],
   play: async ({ canvas, userEvent }) => {
     const field = canvas.getByRole('combobox')
-    await userEvent.selectOptions(field, 'nl')
+    const pick = async (name: string) => {
+      await userEvent.click(field)
+      await userEvent.click(await screen.findByRole('option', { name }))
+      await waitFor(() => expect(field).toHaveAttribute('aria-expanded', 'false'))
+    }
+    await pick('Nederlands')
     await expect(field).toHaveAccessibleName('Taal')
     await expect(document.documentElement.lang).toBe('nl')
     await expect(localStorage.getItem('vocator-language')).toBe('nl')
-    await userEvent.selectOptions(field, 'device')
+    await pick('Zoals mijn apparaat')
   },
 })

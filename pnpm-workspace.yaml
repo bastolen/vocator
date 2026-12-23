@@ -3,6 +3,7 @@ packages:
   - web
   - plugin-kit
   - ui-kit
+  - emails
   - examples/*
 
 # Wait 3 days (in minutes) after a release before installing it, in case it is pulled or compromised.

@@ -7,7 +7,6 @@ export * from './components/dialogs.tsx'
 export * from './components/feedback.tsx'
 export {
   Checkbox,
-  ChoiceField,
   ChoicesField,
   ColourField,
   DateField,
@@ -15,15 +14,14 @@ export {
   FieldFrame,
   FileField,
   MergeField,
+  NewPasswordField,
   NumberField,
   PasswordField,
   Radios,
   SearchField,
-  SelectField,
   Switch,
   TagField,
   TextArea,
-  type ChoiceFieldProps,
   type ChoicesFieldProps,
   type DateFieldProps,
   type FieldProps,
@@ -32,6 +30,7 @@ export {
   type SwitchProps,
   type TagFieldProps,
 } from './components/fields.tsx'
+export { Flag } from './components/flags.tsx'
 export * from './components/forms.tsx'
 export * from './components/labels.tsx'
 export {
@@ -47,14 +46,24 @@ export {
   FindAnything,
   Menu,
   Popover,
+  QuickChoice,
   Tip,
   type FindAnythingProps,
   type FoundItem,
   type MenuItem,
   type MenuProps,
+  type MenuRow,
   type PopoverProps,
+  type QuickChoiceProps,
   type TriggerProps,
 } from './components/menus.tsx'
 export * from './components/mode.tsx'
 export * from './components/navigation.tsx'
 export { languages, plural } from './components/words.ts'
+export {
+  ChoiceField,
+  SelectField,
+  type ChoiceFieldProps,
+  type Option,
+  type SelectFieldProps,
+} from './components/select.tsx'

@@ -6,7 +6,7 @@ are, but other products and projects may not use them to represent themselves wi
 
 The brand files are:
 
-- web/public/favicon.svg
-- web/public/logo.svg
+- web/public/assets/favicon.svg
+- web/public/assets/logo.svg
 
 The fonts Vocator ships are licensed separately (see LICENSES/).

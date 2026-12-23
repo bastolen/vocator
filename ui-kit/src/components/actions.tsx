@@ -1,6 +1,6 @@
 import { CaretDownIcon, CircleNotchIcon, XIcon } from '@phosphor-icons/react'
 import type { ComponentProps, ReactNode } from 'react'
-import { Link } from 'react-router'
+import { Link, NavLink } from 'react-router'
 import { cx, Glyph, type Icon } from './base.tsx'
 import { Menu, type MenuItem } from './menus.tsx'
 import { useText } from './language.tsx'
@@ -89,9 +89,12 @@ export interface IconButtonProps extends ComponentProps<'button'> {
   outlined?: boolean
   /** For an arrow: turns it around where people read from right to left. */
   mirror?: boolean
+  /** Makes it a link to another screen. It is marked there, and on the screens below it. */
+  to?: string
 }
 
 export function IconButton({
+  to,
   icon,
   label,
   outlined,
@@ -99,24 +102,36 @@ export function IconButton({
   className,
   ...props
 }: IconButtonProps) {
-  return (
-    <button
-      type="button"
-      {...props}
-      aria-label={label}
-      className={cx(
-        button,
-        'group/tip relative size-[38px] max-sm:size-11',
-        props.disabled
-          ? off
-          : outlined
-            ? kinds.second
-            : 'hover:bg-surface-strong active:bg-quiet-pressed',
-        className,
-      )}
-    >
+  const look = cx(
+    button,
+    'group/tip relative size-[38px] max-sm:size-11',
+    props.disabled
+      ? off
+      : outlined
+        ? kinds.second
+        : 'hover:bg-surface-strong active:bg-quiet-pressed',
+    className,
+  )
+  const inside = (
+    <>
       <Glyph icon={icon} mirror={mirror} />
       <TipText>{label}</TipText>
+    </>
+  )
+  if (to) {
+    return (
+      <NavLink
+        to={to}
+        aria-label={label}
+        className={cx(look, 'text-text aria-[current=page]:bg-surface-strong')}
+      >
+        {inside}
+      </NavLink>
+    )
+  }
+  return (
+    <button type="button" {...props} aria-label={label} className={look}>
+      {inside}
     </button>
   )
 }
@@ -239,12 +254,19 @@ export function BulkBar({ label, children, onClose }: BulkBarProps) {
 }
 
 /** A link inside a sentence. */
-export function TextLink(props: ComponentProps<typeof Link>) {
+export interface TextLinkProps extends ComponentProps<typeof Link> {
+  /** On its own, so not in a sentence. The line under it only shows when you point at it. */
+  alone?: boolean
+}
+
+export function TextLink({ alone, ...props }: TextLinkProps) {
   return (
     <Link
       {...props}
       className={cx(
-        'font-semibold text-link underline underline-offset-3 hover:text-action-hover',
+        'font-semibold underline-offset-3',
+        alone ? 'no-underline hover:underline' : 'underline',
+        !props.className?.includes('text-text') && 'text-link hover:text-action-hover',
         props.className,
       )}
     />

@@ -24,6 +24,8 @@ export interface Column<T> {
   /** Numbers go right, so they line up. */
   align?: 'right'
   sortable?: boolean
+  /** Part of the width, such as `36%`. */
+  width?: string
   /** Leaves this column out on a phone. */
   hideOnPhone?: boolean
 }
@@ -43,6 +45,8 @@ export interface TableProps<T> {
   onSort?: (sort: { id: string; down: boolean }) => void
   /** Shown instead of rows, usually an `Empty`. */
   empty?: ReactNode
+  /** Higher rows, for people with their picture. */
+  roomy?: boolean
 }
 
 /** People and things in rows. The first column says which row it is. */
@@ -57,6 +61,7 @@ export function Table<T>({
   sort,
   onSort,
   empty,
+  roomy,
 }: TableProps<T>) {
   const text = useText()
   const frame = useRef<HTMLDivElement>(null)
@@ -98,6 +103,7 @@ export function Table<T>({
                 <th
                   key={column.id}
                   scope="col"
+                  style={{ width: column.width }}
                   aria-sort={sorted ? (sort.down ? 'descending' : 'ascending') : undefined}
                   className={cx(
                     'px-3 font-medium first:ps-6 last:pe-6',
@@ -134,7 +140,14 @@ export function Table<T>({
             const id = rowId(row)
             const on = selected?.includes(id)
             return (
-              <tr key={id} className={cx('h-[58px] border-t border-line', on && 'bg-selected')}>
+              <tr
+                key={id}
+                className={cx(
+                  roomy ? 'h-[70px]' : 'h-[58px]',
+                  'border-t border-line',
+                  on && 'bg-selected',
+                )}
+              >
                 {onSelect && (
                   <td className="ps-4">
                     <Checkbox
