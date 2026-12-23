@@ -196,3 +196,15 @@ test('a heading holds no links', () => {
   const { blocks } = Content.parse(email([{ id: 'a', type: 'heading', text: [linked] }]))
   expect(blocks).toEqual([{ id: 'a', type: 'heading', text: [text('Clay')] }])
 })
+
+test('a button is only as wide as the email when someone chooses it', async () => {
+  const button = (style?: { width: 'full' }): Content =>
+    email([{ id: 'a', type: 'button', text: [text('Join')], link: 'https://example.com', style }])
+  const htmlOf = async (content: Content) => fillHtml((await render(content)).html, {})
+  const normal = await htmlOf(button())
+  expect(normal).toMatch(/<a\s+href="https:\/\/example\.com" style="display:inline-block/)
+  const wide = await htmlOf(button({ width: 'full' }))
+  expect(wide).toMatch(/border-collapse:\s*separate;\s*width:\s*100%/)
+  // The whole button is the link, and not only its text.
+  expect(wide).toMatch(/<a\s+href="https:\/\/example\.com"[^>]*display:\s*block/)
+})

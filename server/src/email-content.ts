@@ -74,6 +74,8 @@ const Block = z.discriminatedUnion('type', [
     text: PlainParts,
     link: Words(2000),
     align,
+    /** What nobody chose is not in here. Without a width, a button is as wide as its text. */
+    style: z.object({ width: z.literal('full').optional() }).optional(),
   }),
   z.object({ id, type: z.literal('line') }),
 ])

@@ -130,6 +130,16 @@ function toTree({ subject, preview, blocks }: Content, put: Put): Node {
         children: [
           { tagName: 'mj-title', content: write(subject, put, escape) },
           { tagName: 'mj-preview', content: write(preview, put, escape) },
+          // Without this, only the text of a wide button is a link.
+          ...(blocks.some(isWide)
+            ? [
+                {
+                  tagName: 'mj-style',
+                  attributes: { inline: 'inline' },
+                  content: '.full-width a { display: block !important }',
+                },
+              ]
+            : []),
         ],
       },
       {
@@ -184,6 +194,8 @@ function readsRightToLeft(parts: Part[]) {
   return /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}]/u.test(letter)
 }
 
+const isWide = (block: Block) => block.type === 'button' && block.style?.width === 'full'
+
 const font = { 'font-family': 'Arial, Helvetica, sans-serif', color: '#1f1f1f' }
 
 function draw(block: Block, put: Put, direction: string): Node {
@@ -217,6 +229,7 @@ function draw(block: Block, put: Put, direction: string): Node {
         attributes: {
           ...{ 'font-family': font['font-family'], 'font-size': '16px', 'font-weight': '700' },
           ...{ align, 'background-color': font.color, 'inner-padding': '14px 24px' },
+          ...(isWide(block) && { width: '100%', 'css-class': 'full-width' }),
           ...(link && { href: escape(link) }),
         },
         content: write(block.text, put, escape),

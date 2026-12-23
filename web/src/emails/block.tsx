@@ -34,6 +34,7 @@ import {
   Popover,
   Segmented,
   Stack,
+  Switch,
   useLanguage,
   useWords,
   type MenuItem,
@@ -560,6 +561,7 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
   })
   const align = block.align ?? 'start'
   const [size, height] = headingSizes[(type === 'heading' && block.level) || 1]
+  const wide = block.type === 'button' && block.style?.width === 'full'
   const settings = (
     <>
       {type === 'button' && (
@@ -592,12 +594,21 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
           />
         </Buttons>
       )}
-      <Align
-        label={type === 'button' ? text.alignButton : text.align}
-        direction={tools.direction}
-        value={align}
-        onChange={(align) => tools.change({ ...block, align })}
-      />
+      {block.type === 'button' && (
+        <Switch
+          label={text.fullWidth}
+          on={wide}
+          onChange={(on) => tools.change({ ...block, style: on ? { width: 'full' } : undefined })}
+        />
+      )}
+      {!wide && (
+        <Align
+          label={type === 'button' ? text.alignButton : text.align}
+          direction={tools.direction}
+          value={align}
+          onChange={(align) => tools.change({ ...block, align })}
+        />
+      )}
     </>
   )
   const empty = textOf(block).length ? undefined : text.writeHere[type]
@@ -617,7 +628,10 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
           <EditText
             editor={editor}
             empty={empty}
-            className="inline-block max-w-full min-w-[min(8rem,100%)] rounded-[3px] bg-[#1f1f1f] px-6 py-3.5 text-center text-[16px] leading-[19px] font-bold text-white [&>span]:top-3.5! [&>span]:text-[#d0d0d0]!"
+            className={cx(
+              wide ? 'block' : 'inline-block max-w-full min-w-[min(8rem,100%)]',
+              'rounded-[3px] bg-[#1f1f1f] px-6 py-3.5 text-center text-[16px] leading-[19px] font-bold text-white [&>span]:top-3.5! [&>span]:text-[#d0d0d0]!',
+            )}
           />
         ) : (
           <EditText
