@@ -1,15 +1,18 @@
 import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
-import { Button, Content, Notice, Page, Row, toast, useWords } from '@vocator/ui-kit'
+import { Button, Content, Notice, Page, Row, Tabs, toast, useWords } from '@vocator/ui-kit'
 import { useEffect, useRef } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useExplain, useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { Details } from './details.tsx'
 import { useDraft, type Draft, type Email } from './draft.ts'
+import { Editor } from './editor.tsx'
 import { EmailMenu } from './email-menu.tsx'
 import { State } from './emails-page.tsx'
 import { Inbox } from './preview.tsx'
 import { emailWords } from './words.ts'
+
+type Tab = 'details' | 'editor'
 
 interface Props {
   email: Email
@@ -34,6 +37,13 @@ export function EmailPage() {
   return may('emails.edit') ? <EditEmail key={id} {...props} /> : <ReadEmail key={id} {...props} />
 }
 
+/** The tab is in the address, so Back and a reload keep it. */
+function useTab() {
+  const [search, setSearch] = useSearchParams()
+  const go = (tab: Tab) => setSearch({ tab }, { replace: true })
+  return [(search.get('tab') as Tab | null) ?? 'details', go] as const
+}
+
 /** For someone who may only look. */
 function ReadEmail({ email }: Props) {
   const navigate = useNavigate()
@@ -55,6 +65,7 @@ function ReadEmail({ email }: Props) {
 function EditEmail({ email, reload }: Props) {
   const text = useWords(emailWords)
   const navigate = useNavigate()
+  const [tab, go] = useTab()
   const { draft, state } = useDraft(email)
   const { id, versions } = email
   const newest = versions[0]?.number ?? null
@@ -74,6 +85,7 @@ function EditEmail({ email, reload }: Props) {
     })
   useEffect(() => () => left.current(), [])
 
+  const { content } = state
   return (
     <Page
       title={state.name.trim() || email.name}
@@ -98,7 +110,23 @@ function EditEmail({ email, reload }: Props) {
       }
     >
       <NotSaved draft={draft} reload={reload} />
-      <Details draft={draft} name={state.name} content={state.content} />
+      <Tabs
+        label={text.parts}
+        value={tab}
+        onChange={go}
+        tabs={[
+          { id: 'details', title: text.details },
+          { id: 'editor', title: text.editor },
+        ]}
+      >
+        {tab === 'details' && <Details draft={draft} name={state.name} content={content} />}
+        {tab === 'editor' && (
+          <Editor
+            content={content}
+            onChange={(blocks) => draft.change({ content: { ...draft.get().content, blocks } })}
+          />
+        )}
+      </Tabs>
     </Page>
   )
 }

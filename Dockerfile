@@ -8,11 +8,13 @@ COPY web/package.json web/
 COPY plugin-kit/package.json plugin-kit/
 COPY ui-kit/package.json ui-kit/
 COPY emails/package.json emails/
-RUN pnpm install --frozen-lockfile --filter @vocator/web... --filter @vocator/emails
+# The web build also reads some files of the server.
+RUN pnpm install --frozen-lockfile --filter @vocator/web... --filter @vocator/emails --filter @vocator/server
 COPY plugin-kit plugin-kit
 COPY ui-kit ui-kit
 COPY emails emails
 COPY web web
+COPY server server
 RUN pnpm --filter @vocator/web --filter @vocator/emails build
 # Keep only the packages the server needs while running.
 RUN rm -rf node_modules */node_modules && pnpm install --frozen-lockfile --prod --filter @vocator/server

@@ -1,8 +1,8 @@
 import { api, ApiError } from '@vocator/plugin-kit/screen'
 import { useState, useSyncExternalStore } from 'react'
-import type { Content, Part } from '../../../server/src/email-content.ts'
+import type { Block, Content, Part } from '../../../server/src/email-content.ts'
 
-export type { Content, Part }
+export type { Block, Content, Part }
 
 interface Version {
   id: string
@@ -46,7 +46,7 @@ export type Draft = ReturnType<typeof createDraft>
 const drafts = new Map<string, Draft>()
 
 // Not `crypto.randomUUID`, because that only works on https.
-const newId = () =>
+export const newId = () =>
   [...crypto.getRandomValues(new Uint8Array(16))]
     .map((byte) => byte.toString(16).padStart(2, '0'))
     .join('')

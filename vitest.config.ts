@@ -9,7 +9,7 @@ export default defineConfig({
         resolve: { alias: { '@vocator/emails': `${import.meta.dirname}/emails/src/index.tsx` } },
         test: {
           name: 'server',
-          include: ['{server,emails}/src/**/*.test.ts'],
+          include: ['{server,emails,web}/src/**/*.test.ts'],
           testTimeout: 60_000,
           // Removing a test database waits for the disk, which can be busy.
           hookTimeout: 60_000,

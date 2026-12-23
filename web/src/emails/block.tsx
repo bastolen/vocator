@@ -1,0 +1,538 @@
+import {
+  CopyIcon,
+  CursorClickIcon,
+  LinkIcon,
+  MinusIcon,
+  SlidersHorizontalIcon,
+  TextAaIcon,
+  TextAlignCenterIcon,
+  TextAlignLeftIcon,
+  TextAlignRightIcon,
+  TextBIcon,
+  TextItalicIcon,
+  TextTIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
+import type { Editor } from '@tiptap/core'
+import { useEditorState } from '@tiptap/react'
+import {
+  Button,
+  cx,
+  Dialog,
+  Field,
+  IconButton,
+  Popover,
+  Segmented,
+  Stack,
+  useLanguage,
+  useWords,
+} from '@vocator/ui-kit'
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
+import { isGoodLink, textOf, type Block } from '../../../server/src/email-content.ts'
+import { createPortal } from 'react-dom'
+import { words } from '../words.ts'
+import { placeBar, type Around } from './bar-place.ts'
+import { EditText, useTextEditor } from './rich-text.tsx'
+import { emailWords } from './words.ts'
+
+export const blockIcons = {
+  heading: TextAaIcon,
+  text: TextTIcon,
+  button: CursorClickIcon,
+  line: MinusIcon,
+}
+
+/** What every block can do, from the editor around it. */
+export interface Tools {
+  blocks: Block[]
+  selected?: string
+  select: (id: string) => void
+  /** Puts the keyboard at what is selected. */
+  focus: () => void
+  change: (block: Block) => void
+  copy: (id: string) => void
+  remove: (id: string) => void
+  /** The side of the editor that shows the settings of the selected block. */
+  side: HTMLElement | null
+  /** What the bar of a block has to stay in. */
+  around: () => Around
+  /** How the email reads. */
+  direction: 'ltr' | 'rtl'
+}
+
+/** Finishes an address that someone typed without the start. */
+export const complete = (link: string) => {
+  const typed = link.trim()
+  if (/^[^\s@:/]+@[^\s@:/]+\.\w+$/.test(typed)) return `mailto:${typed}`
+  return /^[\w-]+(\.[\w-]+)+([/?#]\S*)?$/.test(typed) ? `https://${typed}` : typed
+}
+
+/** Keeps the selection in the text while someone presses a button. */
+const keepFocus = (event: { preventDefault: () => void }) => event.preventDefault()
+
+/** Everything around a block: its frame, its toolbar and the keys. */
+function Frame({
+  block,
+  label,
+  tools,
+  extra,
+  settings,
+  children,
+  onEnter,
+}: {
+  block: Block
+  label: string
+  tools: Tools
+  /** Buttons for text. */
+  extra?: ReactNode
+  settings?: ReactNode
+  children: ReactNode
+  /** Goes into the block from the keyboard. */
+  onEnter?: () => void
+}) {
+  const text = useWords(emailWords)
+  const bar = useRef<HTMLDivElement>(null)
+  const selected = tools.selected === block.id
+  const { id } = block
+  const own = useWords(words)
+  /** Where there is no room for a side, the settings are in a dialog. */
+  const [sheet, setSheet] = useState(false)
+  function openSettings() {
+    if (!tools.side?.checkVisibility()) return setSheet(true)
+    tools.side.querySelector<HTMLElement>('input, button')?.focus()
+  }
+
+  function keys(event: KeyboardEvent<HTMLElement>) {
+    const here = event.target === event.currentTarget
+    const inText = (event.target as HTMLElement).isContentEditable
+    if (!here && !inText) return
+    if (inText && event.key === 'Escape') {
+      event.preventDefault()
+      event.stopPropagation()
+      return event.currentTarget.focus()
+    }
+    if (!here) return
+    if (event.key === 'Enter' && onEnter) {
+      event.preventDefault()
+      event.stopPropagation()
+      onEnter()
+    }
+    if (event.key === 'Delete' || event.key === 'Backspace') {
+      event.preventDefault()
+      event.stopPropagation()
+      tools.remove(id)
+    }
+  }
+
+  return (
+    <div
+      role="group"
+      tabIndex={0}
+      aria-label={label}
+      data-block={id}
+      onFocus={() => {
+        if (!selected) tools.select(id)
+      }}
+      onKeyDown={keys}
+      className={cx(
+        'scroll-my-2 rounded-[4px] outline-offset-0 hover:shadow-[0_0_0_1px_#b9a3ad]',
+        selected && 'shadow-[0_0_0_2px_#7a1f45]!',
+      )}
+    >
+      {selected && (
+        <Toolbar bar={bar} label={text.toolsOf(label)} around={tools.around}>
+          {extra}
+          {settings && (
+            <IconButton
+              icon={SlidersHorizontalIcon}
+              label={text.settings}
+              onClick={openSettings}
+              // Next to the settings themselves, this is only a shortcut for the keyboard.
+              className="@4xl/desk:not-focus:sr-only"
+            />
+          )}
+          <IconButton icon={CopyIcon} label={text.copyBlock} onClick={() => tools.copy(id)} />
+          <IconButton icon={TrashIcon} label={text.remove} onClick={() => tools.remove(id)} />
+        </Toolbar>
+      )}
+      {selected &&
+        tools.side &&
+        createPortal(
+          <div
+            onKeyDown={(event) => {
+              // The first Escape closes a list that is open.
+              if (event.key !== 'Escape' || tools.side?.querySelector(':popover-open')) return
+              tools.focus()
+            }}
+          >
+            {settings ? (
+              <Stack>{settings}</Stack>
+            ) : (
+              <p className="text-text-muted">{text.noSettings}</p>
+            )}
+          </div>,
+          tools.side,
+        )}
+      {sheet &&
+        createPortal(
+          <Dialog
+            open
+            onClose={() => setSheet(false)}
+            title={label}
+            actions={
+              <Button type="button" onClick={() => setSheet(false)}>
+                {own.done}
+              </Button>
+            }
+          >
+            {settings}
+          </Dialog>,
+          document.body,
+        )}
+      {children}
+    </div>
+  )
+}
+
+/** One stop for Tab, and the arrow keys go through the buttons. */
+function Toolbar({
+  bar,
+  label,
+  around,
+  children,
+}: {
+  bar: { current: HTMLDivElement | null }
+  label: string
+  around: () => Around
+  children: ReactNode
+}) {
+  const at = useRef(0)
+  const buttons = () => [...bar.current!.querySelectorAll<HTMLElement>(':scope > button')]
+  useLayoutEffect(() => {
+    buttons().forEach((button, index, { length }) => {
+      button.tabIndex = index === Math.min(at.current, length - 1) ? 0 : -1
+    })
+  })
+
+  const place = useRef(() => {})
+  place.current = () => {
+    const { current: element } = bar
+    const block = element?.closest('[data-block]')
+    if (!element || !block) return
+    const room = around()
+    const { offsetWidth: width, offsetHeight: height, style } = element
+    const to = placeBar(block.getBoundingClientRect(), { width, height }, room)
+    // Someone with the keyboard in the bar keeps it.
+    style.visibility = to || element.contains(document.activeElement) ? '' : 'hidden'
+    style.left = `${to ? to.left - room.middle.left : 0}px`
+    style.top = `${to ? to.top - room.middle.top : 0}px`
+  }
+  // Every change of the email draws this again.
+  useLayoutEffect(() => place.current())
+  useEffect(() => {
+    const again = () => place.current()
+    const sizes = new ResizeObserver(again)
+    for (const element of [bar.current!, bar.current!.closest('[data-canvas]')!]) {
+      sizes.observe(element)
+    }
+    addEventListener('scroll', again, { capture: true, passive: true })
+    addEventListener('resize', again)
+    return () => {
+      sizes.disconnect()
+      removeEventListener('scroll', again, { capture: true })
+      removeEventListener('resize', again)
+    }
+  }, [bar])
+
+  return (
+    <div
+      ref={bar}
+      role="toolbar"
+      aria-label={label}
+      dir={document.documentElement.dir}
+      data-surface="white"
+      onFocus={(event) => {
+        const index = buttons().indexOf(event.target)
+        if (index < 0) return
+        at.current = index
+        buttons().forEach((button, other) => (button.tabIndex = other === index ? 0 : -1))
+      }}
+      onKeyDown={(event) => {
+        const all = buttons()
+        const index = all.indexOf(event.target as HTMLElement)
+        if (index < 0) return
+        const forward = getComputedStyle(bar.current!).direction === 'rtl' ? -1 : 1
+        const next = {
+          ArrowRight: index + forward,
+          ArrowLeft: index - forward,
+          Home: 0,
+          End: all.length - 1,
+        }[event.key]
+        if (event.key === 'Escape') {
+          event.stopPropagation()
+          return bar.current!.closest<HTMLElement>('[data-block]')?.focus()
+        }
+        if (next === undefined) return
+        event.preventDefault()
+        event.stopPropagation()
+        all.at(next % all.length)?.focus()
+      }}
+      className="absolute z-4 flex w-max max-w-full flex-wrap rounded-control border border-control-border bg-float p-0.5 text-start font-sans text-body text-text shadow-panel"
+    >
+      {children}
+    </div>
+  )
+}
+
+/** Bold, italic and links. */
+function TextButtons({ editor }: { editor: Editor }) {
+  const text = useWords(emailWords)
+  const on = useEditorState({
+    editor,
+    selector: ({ editor }) => ({
+      bold: editor.isActive('bold'),
+      italic: editor.isActive('italic'),
+      link: editor.getAttributes('link').href as string | undefined,
+      empty: editor.state.selection.empty,
+    }),
+  })
+  const chain = () => editor.chain().focus()
+  const button = (label: string, icon: typeof TextBIcon, active: boolean, press: () => void) => (
+    <IconButton
+      icon={icon}
+      label={label}
+      aria-pressed={active}
+      onMouseDown={keepFocus}
+      onClick={press}
+      className={active ? 'bg-surface-strong text-link' : undefined}
+    />
+  )
+  return (
+    <>
+      {button(text.bold, TextBIcon, on.bold, () => chain().toggleBold().run())}
+      {button(text.italic, TextItalicIcon, on.italic, () => chain().toggleItalic().run())}
+      <Popover
+        label={text.linkInText}
+        trigger={(open) => (
+          <IconButton
+            {...open}
+            icon={LinkIcon}
+            label={text.linkInText}
+            aria-pressed={on.link !== undefined}
+            className={on.link !== undefined ? 'bg-surface-strong text-link' : undefined}
+          />
+        )}
+      >
+        <LinkForm key={`${on.link}`} editor={editor} link={on.link} empty={on.empty} />
+      </Popover>
+    </>
+  )
+}
+
+function LinkForm({ editor, link, empty }: { editor: Editor; link?: string; empty: boolean }) {
+  const text = useWords(emailWords)
+  const [typed, setTyped] = useState(link ?? '')
+  const [wrong, setWrong] = useState(false)
+  const field = useRef<HTMLDivElement>(null)
+  const close = () => field.current?.closest<HTMLElement>('[popover]')?.hidePopover()
+  function save() {
+    const href = complete(typed)
+    if (!isGoodLink(href)) return setWrong(true)
+    close()
+    const chain = editor.chain().focus().extendMarkRange('link')
+    // Without a selection, the address itself becomes the text.
+    if (empty && link === undefined) {
+      const marks = [{ type: 'link', attrs: { href } }]
+      chain.insertContent({ type: 'text', text: href.replace(/^(mailto|tel):/, ''), marks }).run()
+    } else chain.setLink({ href }).run()
+  }
+  return (
+    <div ref={field}>
+      <Stack>
+        <Field
+          type="url"
+          label={text.linkTo}
+          hint={text.linkHint}
+          error={wrong ? text.badLink : undefined}
+          autoComplete="off"
+          maxLength={2000}
+          value={typed}
+          onChange={({ target }) => setTyped(target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== 'Enter') return
+            event.preventDefault()
+            save()
+          }}
+        />
+        <div className="flex gap-2">
+          <Button type="button" size="small" onClick={save}>
+            {text.saveLink}
+          </Button>
+          {link !== undefined && (
+            <Button
+              type="button"
+              size="small"
+              kind="second"
+              onClick={() => {
+                close()
+                editor.chain().focus().extendMarkRange('link').unsetLink().run()
+              }}
+            >
+              {text.removeLink}
+            </Button>
+          )}
+        </div>
+      </Stack>
+    </div>
+  )
+}
+
+type Written = Extract<Block, { type: 'heading' | 'text' | 'button' }>
+
+type Side = NonNullable<Extract<Block, { type: 'text' }>['align']>
+
+/** Left and right are what people see. An email keeps the start and the end, for any language. */
+function Align({
+  label,
+  direction,
+  value,
+  onChange,
+}: {
+  label: string
+  direction: Tools['direction']
+  value: Side
+  onChange: (value: Side) => void
+}) {
+  const { aligns } = useWords(emailWords)
+  const [left, right]: Side[] = direction === 'rtl' ? ['end', 'start'] : ['start', 'end']
+  return (
+    <Buttons label={label}>
+      <Segmented
+        iconsOnly
+        label={label}
+        value={value}
+        onChange={onChange}
+        options={[
+          { value: left!, label: aligns.left, icon: TextAlignLeftIcon },
+          { value: 'center', label: aligns.center, icon: TextAlignCenterIcon },
+          { value: right!, label: aligns.right, icon: TextAlignRightIcon },
+        ]}
+      />
+    </Buttons>
+  )
+}
+
+/** A setting with a row of buttons. Left stays left, also when Vocator reads from right to left. */
+function Buttons({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span aria-hidden className="text-[13.5px] leading-[18px] font-semibold">
+        {label}
+      </span>
+      <div dir="ltr" className="rtl:text-end">
+        {children}
+      </div>
+    </div>
+  )
+}
+
+function WrittenBlock({ block, label, tools }: { block: Written; label: string; tools: Tools }) {
+  const text = useWords(emailWords)
+  const { type } = block
+  // Tiptap can call this after a change from elsewhere, so it needs the newest block.
+  const now = useRef(block)
+  now.current = block
+  const editor = useTextEditor({
+    kind: type,
+    lines: block.type === 'text' ? block.lines : [{ text: block.text }],
+    label,
+    onLines(lines) {
+      const block = now.current
+      if (block.type === 'text') tools.change({ ...block, lines })
+      else tools.change({ ...block, text: lines[0]?.text ?? [] })
+    },
+  })
+  const align = block.align ?? 'start'
+  const settings = (
+    <>
+      {type === 'button' && (
+        <Field
+          type="url"
+          label={text.link}
+          hint={text.linkHint}
+          autoComplete="off"
+          maxLength={2000}
+          value={block.link}
+          onChange={({ target }) => tools.change({ ...block, link: target.value })}
+          onBlur={() => {
+            const link = complete(block.link)
+            if (link !== block.link) tools.change({ ...block, link })
+          }}
+        />
+      )}
+      <Align
+        label={type === 'button' ? text.alignButton : text.align}
+        direction={tools.direction}
+        value={align}
+        onChange={(align) => tools.change({ ...block, align })}
+      />
+    </>
+  )
+  const empty = textOf(block).length ? undefined : text.writeHere[type]
+  const side = { start: 'text-start', center: 'text-center', end: 'text-end' }[align]
+  return (
+    <Frame
+      block={block}
+      label={label}
+      tools={tools}
+      extra={type === 'text' && <TextButtons editor={editor} />}
+      settings={settings}
+      onEnter={() => editor.commands.focus('end')}
+    >
+      {/* The sizes are those of server/src/email-render.ts. */}
+      <div className={cx('px-[25px] py-2.5', side)}>
+        {type === 'button' ? (
+          <EditText
+            editor={editor}
+            empty={empty}
+            className="inline-block max-w-full min-w-[min(8rem,100%)] rounded-[3px] bg-[#1f1f1f] px-6 py-3.5 text-center text-[16px] leading-[19px] font-bold text-white [&>span]:top-3.5! [&>span]:text-[#d0d0d0]!"
+          />
+        ) : (
+          <EditText
+            editor={editor}
+            empty={empty}
+            className={
+              type === 'heading'
+                ? 'text-[28px] leading-[36px] font-bold'
+                : 'text-[16px] leading-[25px] [&_.tiptap>*+*]:mt-4 [&_a]:underline'
+            }
+          />
+        )}
+      </div>
+    </Frame>
+  )
+}
+
+export function AnyBlock({ block, tools }: { block: Block; tools: Tools }) {
+  const text = useWords(emailWords)
+  const { number } = useLanguage()
+  const place = tools.blocks.findIndex(({ id }) => id === block.id) + 1
+  const label = text.blockAt(text.kinds[block.type], number(place))
+  if (block.type !== 'line') {
+    return <WrittenBlock block={block} label={label} tools={tools} />
+  }
+  return (
+    <Frame block={block} label={label} tools={tools}>
+      <div className="px-[25px] py-2.5">
+        <div className="h-px bg-[#d9d9d9]" />
+      </div>
+    </Frame>
+  )
+}
