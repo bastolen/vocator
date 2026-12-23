@@ -17,7 +17,7 @@
     "vocator": "node server/src/cli.ts",
     "storybook": "pnpm --filter @vocator/ui-kit storybook",
     "typecheck": "tsc",
-    "test": "vitest run"
+    "test": "pnpm --filter @vocator/emails build && vitest run"
   },
   "devDependencies": {
     "@commitlint/cli": "^21.3.0",
