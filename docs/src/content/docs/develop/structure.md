@@ -1,0 +1,37 @@
+---
+title: Where the code is
+description: The folders of the repository and how a request goes through them.
+sidebar:
+  order: 2
+---
+
+| Folder | What is in it |
+| --- | --- |
+| `server` | The API, the command line and the plugin loader. Node.js runs the TypeScript as it is |
+| `web` | The screens, in React |
+| `ui-kit` | The [components](components.mdx), colours and type that Vocator and every plugin use |
+| `plugin-kit` | What connects a plugin to Vocator: the build, the server part and calls to the API |
+| `emails` | The emails that Vocator itself sends, such as invitations, made with React Email |
+| `docs` | [This site](documentation.md) |
+| `examples` | Example plugins |
+
+## The server
+
+`server/src/app.ts` puts everything together, and is the best place to start reading.
+
+- **Database.** PostgreSQL, through [Kysely](https://kysely.dev). Names are `role_id` in the database
+  and `roleId` in the code. Changes to the tables are in `server/src/migrations`. Never change one that
+  has been released, but add a new one.
+- **Login.** [Better Auth](https://www.better-auth.com), set up in `auth.ts`.
+- **Permissions.** A feature adds its permissions to `corePermissions` in `permissions.ts`, and uses
+  `allow` and `reach` in its routes, just like [a plugin](../plugins/permissions.md).
+- **Addresses.** Everything for users is under `/auth`, with its data under `/auth/api`. `/api` is for
+  the public API that comes later. `redirects.ts` decides what a visitor sees first.
+
+## The screens
+
+- **Words** are in `words.ts`, in English and Dutch, and never in a component.
+- **Data** comes in through `useApi` and `Content`, which show loading, empty, failed and no access in
+  the same way everywhere.
+- **Everything** works with the keyboard and a screen reader, from right to left, in light and dark,
+  and on a phone.

@@ -41,8 +41,9 @@ jobs:
       - name: Build
         run: pnpm build
 
-      - name: Build Storybook
-        run: pnpm build:storybook
+      # With Storybook in it. Also fails on a broken link between pages.
+      - name: Build the documentation
+        run: pnpm build:docs
 
   tests:
     name: Tests

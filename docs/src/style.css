@@ -1,0 +1,93 @@
+@layer base, starlight, utilities;
+/* Tailwind only reads the values of the UI kit when it has a layer for classes, even an empty one. */
+@import 'tailwindcss/utilities.css' layer(utilities) source(none);
+@import '@fontsource-variable/ysabeau-office';
+@import '@fontsource-variable/hanken-grotesk';
+@import '../../ui-kit/src/theme.css';
+
+/*
+ * Starlight in the colours and type of the UI kit. The kit's colours follow light and dark by
+ * themselves, so each value is here once.
+ */
+:root,
+::backdrop {
+  --sl-font: var(--font-sans);
+  /* From the text to the page. Starlight counts from white to black, in the dark. */
+  --sl-color-white: var(--color-text);
+  --sl-color-gray-1: var(--color-text);
+  --sl-color-gray-2: var(--color-text);
+  --sl-color-gray-3: var(--color-text-muted);
+  --sl-color-gray-4: var(--color-control-border);
+  --sl-color-gray-5: var(--color-line);
+  --sl-color-gray-6: var(--color-surface-strong);
+  --sl-color-gray-7: var(--color-surface-tint);
+  --sl-color-black: var(--color-surface);
+  --sl-color-text: var(--color-text);
+  --sl-color-bg: var(--color-surface);
+  --sl-color-bg-nav: var(--color-surface);
+  --sl-color-bg-sidebar: var(--color-surface-tint);
+  --sl-color-bg-inline-code: var(--color-surface-strong);
+  --sl-color-hairline-light: var(--color-line);
+  --sl-color-hairline: var(--color-line);
+  --sl-color-hairline-shade: var(--color-line);
+  --sl-color-backdrop-overlay: light-dark(rgb(42 7 24 / 0.62), rgb(0 0 0 / 0.62));
+  --sl-color-accent-low: var(--color-selected);
+  --sl-color-accent: var(--color-action);
+  --sl-color-accent-high: var(--color-link);
+  --sl-color-text-accent: var(--color-link);
+  --sl-color-text-invert: var(--color-on-action);
+  --sl-color-bg-accent: var(--color-action);
+  /* Notes, tips, warnings and dangers. */
+  --sl-color-blue-low: var(--color-selected);
+  --sl-color-blue: var(--color-link);
+  --sl-color-blue-high: var(--color-link);
+  --sl-color-purple-low: var(--color-success-tint);
+  --sl-color-purple: var(--color-success);
+  --sl-color-purple-high: var(--color-on-success-tint);
+  --sl-color-orange-low: var(--color-warning-tint);
+  --sl-color-orange: var(--color-warning);
+  --sl-color-orange-high: var(--color-on-warning-tint);
+  --sl-color-red-low: var(--color-danger-tint);
+  --sl-color-red: var(--color-danger);
+  --sl-color-red-high: var(--color-on-danger-tint);
+  --sl-shadow-sm: none;
+  --sl-shadow-md: none;
+  --sl-shadow-lg: var(--shadow-float);
+}
+
+/* The same ring as in Vocator, also in the search. */
+:focus-visible {
+  outline: 2px solid var(--color-action);
+  outline-offset: 2px;
+}
+
+h1,
+.sl-markdown-content :is(h2, h3) {
+  font-family: var(--font-display);
+}
+
+/* The bar at the top is wine by day and by night, like the menu of Vocator. */
+header.header {
+  color-scheme: dark;
+  --sl-color-bg-nav: var(--color-wine);
+  --sl-color-black: var(--color-wine-deep);
+  --sl-color-gray-5: #8d5a6f;
+  --sl-color-hairline-shade: var(--color-wine);
+}
+/* What opens from the bar stands on the page again. */
+[data-theme='light'] header.header dialog {
+  color-scheme: light;
+}
+header.header dialog {
+  --sl-color-black: var(--color-float);
+  --sl-color-gray-5: var(--color-line);
+}
+
+.site-title img {
+  height: 26px;
+}
+
+/* A long name in a table breaks on a phone, so the table never has to scroll sideways. */
+.sl-markdown-content td code {
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,35 @@
+---
+title: Quick start
+description: Install Vocator with Docker and make the first account.
+sidebar:
+  order: 1
+---
+
+You need [Docker](https://docs.docker.com/get-started/get-docker/) with Compose, and Git.
+
+1. Get Vocator and make the file with your settings:
+
+   ```bash
+   git clone https://github.com/bastolen/vocator.git
+   cd vocator
+   ./setup.sh
+   ```
+
+2. Start it. The first time takes a few minutes.
+
+   ```bash
+   docker compose up --detach --build
+   ```
+
+3. Open http://localhost:4000 and make your own account. You are the first administrator.
+
+:::caution
+Make your account right away. Until there is one, anyone who can open the address can become the
+administrator. After that, the setup is closed.
+:::
+
+## What is next
+
+- [Open it to other people](domain.md), with your own domain and https.
+- [Set up email](settings.md#email), so Vocator can send invitations.
+- [Invite people](../use/users.md).
