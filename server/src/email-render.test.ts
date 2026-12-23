@@ -272,6 +272,41 @@ test('a heading holds no links', () => {
   expect(blocks).toEqual([{ id: 'a', type: 'heading', text: [text('Clay')] }])
 })
 
+test('the whole email has colors and a width', async () => {
+  const blocks: Content['blocks'] = [
+    { id: 'a', type: 'text', lines: [line(text('Clay'))] },
+    {
+      id: 'b',
+      type: 'columns',
+      columns: [1, 1].map((width) => ({ width, blocks: [] })),
+    },
+  ]
+  const plain = await render(email(blocks))
+  expect(await render({ ...email(blocks), style: {} })).toEqual(plain)
+  const { html } = await render({
+    ...email(blocks),
+    style: { background: '#f1e7ea', contentBackground: '#fffaf5', width: 480 },
+  })
+  const made = fillHtml(html, {})
+  expect(made).toContain('background-color:#f1e7ea')
+  // Every section has the color of the content.
+  expect(made.match(/max-width:480px/g)!.length).toBeGreaterThanOrEqual(2)
+  expect(made.match(/background-color:#fffaf5;margin/g)).toHaveLength(2)
+  expect(made).not.toContain('600px')
+  // Only the background: the content stays white.
+  const around = await render({ ...email(blocks), style: { background: '#f1e7ea' } })
+  expect(fillHtml(around.html, {})).toContain('background-color:#ffffff;margin')
+})
+
+test('a color or a width that is not one is refused', () => {
+  const good = (style: object) => Content.safeParse({ ...email([]), style }).success
+  expect(good({ background: '#7a1f45', width: 320 })).toBe(true)
+  for (const background of ['red', '#fff', '#7a1f45;x', '#7a1f45"', 'url(x)']) {
+    expect(good({ background })).toBe(false)
+  }
+  for (const width of [319, 901, 600.5, '600']) expect(good({ width })).toBe(false)
+})
+
 test('a button is only as wide as the email when someone chooses it', async () => {
   const button = (style?: { width: 'full' }): Content =>
     email([{ id: 'a', type: 'button', text: [text('Join')], link: 'https://example.com', style }])

@@ -140,7 +140,7 @@ function plainList(list: List, put: Put) {
 }
 
 /** The whole email as MJML. */
-function toTree({ subject, preview, blocks }: Content, put: Put): Node {
+function toTree({ subject, preview, blocks, style = {} }: Content, put: Put): Node {
   const leaves = leavesOf(blocks)
   const direction = readsRightToLeft([...subject, ...leaves.flatMap(textOf)]) ? 'rtl' : 'ltr'
   const toNode = (block: Leaf) => draw(block, put, direction)
@@ -171,6 +171,7 @@ function toTree({ subject, preview, blocks }: Content, put: Put): Node {
     )
   }
   if (!sections.length) sections.push([column([])])
+  const { background = '#ffffff', contentBackground = '#ffffff', width } = style
 
   return {
     tagName: 'mjml',
@@ -195,11 +196,12 @@ function toTree({ subject, preview, blocks }: Content, put: Put): Node {
       },
       {
         tagName: 'mj-body',
-        attributes: { 'background-color': '#ffffff' },
+        attributes: { 'background-color': background, ...(width && { width: `${width}px` }) },
         children: sections.map((children, index) => ({
           tagName: 'mj-section',
           attributes: {
             direction,
+            ...(contentBackground !== background && { 'background-color': contentBackground }),
             padding: `${index ? 0 : 20}px 0 ${index === sections.length - 1 ? 20 : 0}px`,
           },
           children,

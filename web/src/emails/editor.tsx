@@ -1,8 +1,11 @@
 import {
   ArrowClockwiseIcon,
   ArrowCounterClockwiseIcon,
+  CaretRightIcon,
   DotsSixVerticalIcon,
+  EnvelopeSimpleIcon,
   PlusIcon,
+  SlidersHorizontalIcon,
 } from '@phosphor-icons/react'
 import {
   Button,
@@ -12,14 +15,23 @@ import {
   IconButton,
   IconTile,
   Menu,
+  Segmented,
   SidePanel,
   toast,
   useLanguage,
   useWords,
 } from '@vocator/ui-kit'
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { leavesOf, textOf, type Block, type Content } from '../../../server/src/email-content.ts'
+import {
+  emailWidth,
+  leavesOf,
+  textOf,
+  type Block,
+  type Content,
+  type EmailStyle,
+} from '../../../server/src/email-content.ts'
+import { words } from '../words.ts'
 import { usePhone } from '../use-phone.ts'
 import { useRoom } from '../use-room.ts'
 import { AnyBlock, blockIcons, type Tools, type Way } from './block.tsx'
@@ -42,25 +54,41 @@ import {
 } from './blocks.ts'
 import type { Around } from './bar-place.ts'
 import { newId, type Problem } from './draft.ts'
+import { EmailSettings } from './email-settings.tsx'
 import { useDrag, type Dragged, type Target } from './use-drag.ts'
 import { emailWords } from './words.ts'
 
 const kinds = ['heading', 'text', 'list', 'button', 'columns', 'line'] as const
 
+/** What Undo can change. */
+type Made = Pick<Content, 'blocks' | 'style'>
+
 /** The steps that Undo goes back. Typing in one block is one step, until someone waits a moment. */
-function useHistory(blocks: Block[], onChange: (blocks: Block[]) => void) {
-  const steps = useRef({ past: [] as Block[][], future: [] as Block[][], typing: '', at: 0 })
+function useHistory({ blocks, style }: Made, onChange: (made: Made) => void) {
+  const steps = useRef({ past: [] as Made[], future: [] as Made[], typing: '', at: 0 })
   const now = useRef(blocks)
   now.current = blocks
-  function put(next: Block[]) {
-    now.current = next
+  const look = useRef(style)
+  look.current = style
+  const made = (): Made => ({ blocks: now.current, style: look.current })
+  function put(next: Made) {
+    now.current = next.blocks
+    look.current = next.style
     onChange(next)
+  }
+  function save(change: Partial<Made>, typing: string) {
+    const { current } = steps
+    if (!typing || typing !== current.typing || Date.now() - current.at > 1000) {
+      current.past = [...current.past, made()].slice(-100)
+    }
+    Object.assign(current, { future: [], typing, at: Date.now() })
+    put({ ...made(), ...change })
   }
   function go(from: 'past' | 'future', to: 'past' | 'future') {
     const { current } = steps
     const next = current[from].pop()
     if (!next) return false
-    current[to].push(now.current)
+    current[to].push(made())
     current.typing = ''
     put(next)
     return true
@@ -69,13 +97,16 @@ function useHistory(blocks: Block[], onChange: (blocks: Block[]) => void) {
     /** The newest blocks, also between two draws. */
     now,
     set(next: Block[], typing = '') {
-      if (next === now.current) return
-      const { current } = steps
-      if (!typing || typing !== current.typing || Date.now() - current.at > 1000) {
-        current.past = [...current.past, now.current].slice(-100)
-      }
-      Object.assign(current, { future: [], typing, at: Date.now() })
-      put(next)
+      if (next !== now.current) save({ blocks: next }, typing)
+    },
+    setStyle(change: EmailStyle) {
+      const next = Object.entries({ ...look.current, ...change }).filter(
+        ([, value]) => value !== undefined,
+      )
+      save(
+        { style: next.length ? Object.fromEntries(next) : undefined },
+        `style ${Object.keys(change)}`,
+      )
     },
     undo: () => go('past', 'future'),
     redo: () => go('future', 'past'),
@@ -101,16 +132,24 @@ export function Editor({
   say,
 }: {
   content: Content
-  onChange: (blocks: Block[]) => void
+  onChange: (made: Made) => void
   /** What to show at the blocks. */
   problems: Problem[]
   say: (problem: Problem) => string
 }) {
   const text = useWords(emailWords)
+  const own = useWords(words)
   const { number } = useLanguage()
-  const { blocks } = content
+  const { blocks, style = {} } = content
   const canvas = useRef<HTMLOListElement>(null)
+  const paper = useRef<HTMLDivElement>(null)
+  /** Nothing is the whole email. */
   const [selected, setSelected] = useState<Step>()
+  /** Whether someone chose the whole email. Nobody did when it just opened. */
+  const [whole, setWhole] = useState(false)
+  /** The block that the switch in the panel goes back to. */
+  const [last, setLast] = useState<Step>()
+  const [sheet, setSheet] = useState(false)
   const [news, setNews] = useState('')
   const [side, setSide] = useState<HTMLElement | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -118,7 +157,7 @@ export function Editor({
   const free = useRef<HTMLSpanElement>(null)
   // The space below it is that of `Page`.
   const { element: desk, room } = useRoom({ least: 380, below: 28 })
-  const history = useHistory(blocks, onChange)
+  const history = useHistory(content, onChange)
   const { now } = history
   const kindOf = (block: Block) => text.kinds[block.type]
   const all = inOrder(blocks)
@@ -137,13 +176,33 @@ export function Editor({
     return { view, middle: middle.current!.getBoundingClientRect(), row: box }
   }
 
-  function focus(id: string, column?: number) {
+  function select(next?: Step) {
+    if (selected) setLast(selected)
+    setWhole(!next)
+    setSelected(next)
+  }
+
+  function focus(id?: string, column?: number) {
+    if (id === undefined) return paper.current?.focus({ preventScroll: true })
     const element = canvas.current?.querySelector<HTMLElement>(
       column === undefined ? `[data-block="${id}"]` : `[data-row="${id}"][data-column="${column}"]`,
     )
     element?.focus()
     // The browser does not scroll to something that had the focus already.
     element?.scrollIntoView({ block: 'nearest' })
+  }
+
+  /** The email itself is everywhere where no block is. */
+  function press(event: MouseEvent) {
+    const target = event.target as HTMLElement
+    // The settings of a block are somewhere else on the page, but their clicks come here too.
+    if (!middle.current?.contains(target)) return
+    if (event.button || target.closest('[data-block], button, input, [popover], nav')) return
+    const { offsetX } = event.nativeEvent
+    // The scrollbar.
+    if (target === scroller.current && (offsetX < 0 || offsetX >= target.clientWidth)) return
+    event.preventDefault()
+    focus()
   }
 
   /** Says where a block is now, for someone who does not see it. */
@@ -232,8 +291,8 @@ export function Editor({
     around,
     direction,
     dragged: shown && 'id' in shown.drag.what ? shown.drag.what.id : undefined,
-    select: setSelected,
-    focus: () => selected && focus(selected.id, selected.column),
+    select,
+    focus: () => focus(selected?.id, selected?.column),
     errorOf: (id) =>
       problems.filter(({ at }) => at === id || at === `${id}-link`).map((problem) => say(problem)),
     change: (block) => history.set(replace(now.current, block), block.id),
@@ -343,12 +402,12 @@ export function Editor({
       return takeStep(way)
     }
     const { block: id, row, column } = target.dataset
-    if (!(id || row) || event.altKey) return
-    if (event.key === 'Escape') {
-      const up = path.at(-2)
-      if (!up) return
+    const whole = target === paper.current
+    if (!(id || row || whole) || event.altKey) return
+    if (event.key === 'Escape' && !whole) {
       event.preventDefault()
-      return focus(up.id, up.column)
+      const up = path.at(-2)
+      return focus(up?.id, up?.column)
     }
     if (event.key === 'Enter' && !id) {
       event.preventDefault()
@@ -361,6 +420,7 @@ export function Editor({
     const at = all.findIndex((block) => block.id === (id ?? row))
     const next = event.key === 'ArrowDown' ? all[at + 1] : all[at - (column ? 0 : 1)]
     if (next) focus(next.id)
+    else if (event.key === 'ArrowUp' && !whole) focus()
   }
 
   return (
@@ -409,6 +469,7 @@ export function Editor({
         </SidePanel>
         <div
           ref={middle}
+          onMouseDown={press}
           className="@container/email relative flex min-w-0 grow flex-col self-stretch"
         >
           <div className="flex h-11 shrink-0 items-center gap-1">
@@ -417,6 +478,12 @@ export function Editor({
             </span>
             {/* The bar of the first block can be here. */}
             <span ref={free} className="grow" />
+            <IconButton
+              icon={SlidersHorizontalIcon}
+              label={text.emailSettings}
+              onClick={() => setSheet(true)}
+              className="@4xl/desk:hidden"
+            />
             <IconButton
               icon={ArrowCounterClockwiseIcon}
               mirror
@@ -435,15 +502,27 @@ export function Editor({
           <div
             ref={scroller}
             className={cx(
-              '-mx-1 mt-3 rounded-tag bg-white px-1 pt-5 @max-lg/email:mt-10',
+              '-mx-1 mt-3 rounded-tag px-1 pt-5 @max-lg/email:mt-10',
               // The room at the sides is for the frame around the chosen block.
               !!room && 'min-h-0 grow scroll-py-6 overflow-y-auto',
+              // Around all of it, so it is in view wherever someone scrolled to.
+              whole && !chosen && 'outline-2 outline-offset-2 outline-action',
             )}
+            style={{ background: style.background ?? '#ffffff' }}
           >
             <div
+              ref={paper}
               data-canvas
+              role="group"
+              tabIndex={0}
+              aria-label={text.email}
+              onFocus={(event) => event.target === event.currentTarget && select()}
               dir={direction}
-              className="mx-auto max-w-[600px] rounded-tag py-5 font-[Arial,Helvetica,sans-serif] text-[#1f1f1f] [color-scheme:light]"
+              className="mx-auto rounded-tag py-5 font-[Arial,Helvetica,sans-serif] text-[#1f1f1f] outline-none [color-scheme:light]"
+              style={{
+                maxWidth: style.width ?? emailWidth.standard,
+                background: style.contentBackground ?? '#ffffff',
+              }}
             >
               <ol ref={canvas} aria-label={text.blocks} className="min-h-10">
                 {blocks.map((block) => (
@@ -461,29 +540,66 @@ export function Editor({
               ref={adder}
               data-end
               // While someone drags, only the line matters.
-              className={cx('mx-auto max-w-[600px] py-3', shown && '[&_button]:invisible')}
+              className={cx('mx-auto py-3', shown && '[&_button]:invisible')}
+              style={{ maxWidth: style.width ?? emailWidth.standard }}
             >
               <Adder place="end" onAdd={(type) => add(type, { index: blocks.length })} />
             </div>
           </div>
+          <Path path={path} blocks={blocks} onSelect={(step) => focus(step?.id, step?.column)} />
         </div>
         <SidePanel
           label={text.settings}
           title={
             !chosen
-              ? text.settings
+              ? text.email
               : column === undefined
                 ? nameOf(chosen)
                 : text.columnAt(number(column + 1))
           }
-          icon={chosen && blockIcons[chosen.type]}
+          icon={chosen ? blockIcons[chosen.type] : EnvelopeSimpleIcon}
+          above={
+            blocks.length > 0 && (
+              <Segmented
+                label={text.settingsFor}
+                value={chosen ? 'block' : 'email'}
+                onChange={(value) =>
+                  select(
+                    value === 'email'
+                      ? undefined
+                      : (selected ?? pathTo(blocks, last).at(-1) ?? { id: blocks[0]!.id }),
+                  )
+                }
+                options={[
+                  { value: 'email', label: text.email },
+                  { value: 'block', label: text.block },
+                ]}
+              />
+            )
+          }
           width={248}
           className={cx('hidden @4xl/desk:flex', room ? filled : beside)}
         >
           <div ref={setSide} className="empty:hidden" />
-          {!chosen && <p className="text-text-muted">{text.chooseBlock}</p>}
+          {!chosen && (
+            <div onKeyDown={(event) => event.key === 'Escape' && focus()}>
+              <EmailSettings style={style} onChange={history.setStyle} />
+            </div>
+          )}
         </SidePanel>
       </div>
+      <Dialog
+        open={sheet}
+        onClose={() => setSheet(false)}
+        title={text.emailSettings}
+        actions={
+          <Button type="button" onClick={() => setSheet(false)}>
+            {own.done}
+          </Button>
+        }
+      >
+        {sheet && <EmailSettings style={style} onChange={history.setStyle} />}
+      </Dialog>
       {shown && (
         <div aria-hidden className="pointer-events-none fixed inset-0 z-50 cursor-grabbing">
           {shown.drop && (
@@ -499,6 +615,47 @@ export function Editor({
         </div>
       )}
     </section>
+  )
+}
+
+/** Shows where someone is in the email. Every step selects what is around it. */
+function Path({
+  path,
+  blocks,
+  onSelect,
+}: {
+  path: Step[]
+  blocks: Block[]
+  onSelect: (step?: Step) => void
+}) {
+  const text = useWords(emailWords)
+  const { number } = useLanguage()
+  const steps = [undefined, ...path]
+  const nameOf = (step?: Step) => {
+    if (!step) return text.email
+    if (step.column !== undefined) return text.columnAt(number(step.column + 1))
+    return text.kinds[find(blocks, step.id)!.block.type]
+  }
+  return (
+    <nav aria-label={text.path} className="shrink-0 pt-2">
+      <ol className="flex flex-wrap items-center text-small">
+        {steps.map((step, index) => (
+          <li key={index} className="flex items-center">
+            {index > 0 && (
+              <Glyph icon={CaretRightIcon} size={12} mirror className="text-text-muted" />
+            )}
+            <button
+              type="button"
+              aria-current={index === steps.length - 1 || undefined}
+              onClick={() => onSelect(step)}
+              className="h-7 rounded-tag px-2 text-text-muted hover:bg-quiet-hover hover:text-text aria-current:font-semibold aria-current:text-text max-sm:h-11"
+            >
+              {nameOf(step)}
+            </button>
+          </li>
+        ))}
+      </ol>
+    </nav>
   )
 }
 

@@ -242,7 +242,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
         {tab === 'editor' && (
           <Editor
             content={content}
-            onChange={(blocks) => draft.change({ content: { ...draft.get().content, blocks } })}
+            onChange={(change) => draft.change({ content: { ...draft.get().content, ...change } })}
             problems={shown}
             say={say}
           />

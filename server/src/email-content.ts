@@ -124,11 +124,25 @@ const Columns = z.object({
 })
 const Block = z.discriminatedUnion('type', [...leaves, Columns])
 
+/** The width of an email in pixels. */
+export const emailWidth = { least: 320, most: 900, standard: 600 }
+
+const Colour = z.string().regex(/^#[0-9a-f]{6}$/)
+/** The look of the whole email. What nobody chose is not in here. */
+const EmailStyle = z.object({
+  /** Around the email. */
+  background: Colour.optional(),
+  /** Behind the blocks. */
+  contentBackground: Colour.optional(),
+  width: z.int().min(emailWidth.least).max(emailWidth.most).optional(),
+})
+
 export const Content = z.object({
   format: z.literal(3),
   subject: PlainParts,
   /** What the inbox shows after the subject. */
   preview: PlainParts,
+  style: EmailStyle.optional(),
   blocks: z.array(Block).max(1000),
 })
 
@@ -141,6 +155,7 @@ export type Leaf = z.infer<typeof Leaf>
 export type Columns = z.infer<typeof Columns>
 export type Block = Leaf | Columns
 export type Content = z.infer<typeof Content>
+export type EmailStyle = z.infer<typeof EmailStyle>
 
 export const newContent = (): Content => ({
   format: 3,
