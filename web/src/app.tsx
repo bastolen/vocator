@@ -21,6 +21,7 @@ import { PhoneMenu } from './phone-menu.tsx'
 import { PluginScreen } from './plugin-screen.tsx'
 import { ActivityPage } from './settings/activity-page.tsx'
 import { AccountPage } from './settings/account-page.tsx'
+import { AddressesPage } from './settings/addresses-page.tsx'
 import { Leave, loginAddress, WithSession } from './session.tsx'
 import { PluginsPage } from './settings/plugins-page.tsx'
 import { RolePage, RolesPage } from './settings/roles-page.tsx'
@@ -142,6 +143,7 @@ function Workspace({
                 <>
                   <Route path="/settings/roles" element={phone ? <RolesPage /> : <RolePage />} />
                   <Route path="/settings/roles/:id" element={<RolePage />} />
+                  <Route path="/settings/ip-addresses" element={<AddressesPage />} />
                 </>
               )}
               {user.may('plugins.view') && (

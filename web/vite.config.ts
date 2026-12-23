@@ -11,13 +11,20 @@ const redirects: Plugin = {
   name: 'vocator-redirects',
   configureServer({ middlewares }) {
     middlewares.use(async (request, response, next) => {
-      const { accept, cookie = '' } = request.headers
+      const { accept, cookie = '', 'accept-language': language = '' } = request.headers
       if (request.method !== 'GET' || !accept?.includes('text/html')) return next()
-      const answer = await fetch(server + request.url, {
-        method: 'HEAD',
-        headers: { accept, cookie },
-        redirect: 'manual',
-      }).catch(() => undefined)
+      const ask = (method: string) =>
+        fetch(server + request.url, {
+          method,
+          headers: { accept, cookie, 'accept-language': language },
+          redirect: 'manual',
+        })
+      const answer = await ask('HEAD').catch(() => undefined)
+      // The page for an IP address that may not open Vocator.
+      if (answer?.status === 403) {
+        response.writeHead(403, { 'content-type': 'text/html' })
+        return response.end(await (await ask('GET')).text())
+      }
       if (answer?.status === 404) return response.writeHead(404).end('There is nothing here.')
       if (answer?.status !== 302) return next()
       const location = answer.headers.get('location')!

@@ -56,6 +56,8 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   const code = body.code ?? (response.status === 429 ? 'too-many' : undefined)
   // The session ended, for example because someone logged out in another tab.
   if (code === 'log-in') location.reload()
+  // The address of this device may not open Vocator any more, and the page at /auth explains that.
+  if (code === 'address-refused') location.replace('/auth')
   if (code === 'confirm-password') {
     if (await askPassword(reason)) return api(path, options)
     throw new ApiError('Cancelled', 403, 'cancelled')

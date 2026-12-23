@@ -28,6 +28,9 @@ sidebar:
 - **Addresses.** Everything for users is under `/auth`, with its data under `/auth/api`. `/api` is for
   the public API that comes later. `redirects.ts` decides what a visitor sees first.
 
+- **The address of a visitor.** Always use `request.ip`. `app.ts` fills it in for `/auth` and
+  `/api`, from the header that an administrator chose. A new part outside those has to be added there.
+
 ## The screens
 
 - **Words** are in `words.ts`, in English and Dutch, and never in a component.

@@ -32,14 +32,17 @@ only when the web server is on the same computer or in a private network. A visi
 rest.
 
 With one more service in front of your web server, such as Cloudflare, the last address is the one of
-that service. Visitors then share the limit, unless your web server passes on their own address as
-the last one.
+that service, and visitors then share the limit. Choose the header of that service in **Settings**,
+under **IP addresses**. See
+[where Vocator reads the address](ip-addresses.md#where-vocator-reads-the-address).
+
+On the same page you can let only [some IP addresses](ip-addresses.md) open Vocator.
 
 ## Addresses that Vocator uses
 
 | Address | What is there | Who can open it |
 | --- | --- | --- |
-| `/auth` | The login, all screens and their data | The login is open, the rest is for users |
+| `/auth` | The login, all screens and their data | The login is open, the rest is for users. You can close it for [other IP addresses](ip-addresses.md) |
 | `/setup` | The first account | Everyone, until there is a user. After that the address is free |
 | `/assets` | The logo, fonts, styles and scripts | Everyone |
 | `/api/health` | Tells a monitor whether Vocator works | Everyone |
