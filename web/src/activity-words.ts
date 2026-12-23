@@ -202,6 +202,10 @@ const en = {
       label: 'Email published',
       sentence: (who, what) => `${who} published a new version of the email ${what}`,
     },
+    'email.restored': {
+      label: 'Old version put back',
+      sentence: (who, what) => `${who} put back an old version of the email ${what}`,
+    },
     'email.deleted': {
       label: 'Email deleted',
       sentence: (who, what) => `${who} deleted the email ${what}`,
@@ -432,6 +436,10 @@ const nl: typeof en = {
     'email.published': {
       label: 'E-mail gepubliceerd',
       sentence: (who, what) => `${who} heeft een nieuwe versie van de e-mail ${what} gepubliceerd`,
+    },
+    'email.restored': {
+      label: 'Oude versie teruggezet',
+      sentence: (who, what) => `${who} heeft een oude versie van de e-mail ${what} teruggezet`,
     },
     'email.deleted': {
       label: 'E-mail verwijderd',

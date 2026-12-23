@@ -59,6 +59,7 @@ export const kinds = [
   'email.made',
   'email.copied',
   'email.published',
+  'email.restored',
   'email.deleted',
   'mail.changed',
   'plugin.added',

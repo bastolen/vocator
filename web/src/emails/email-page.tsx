@@ -18,7 +18,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useExplain, useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { Details } from './details.tsx'
-import { useDraft, type Draft, type Email, type Problem } from './draft.ts'
+import { useDraft, type Draft, type Email, type Problem, type Version } from './draft.ts'
 import { Editor } from './editor.tsx'
 import { EmailMenu } from './email-menu.tsx'
 import { State } from './emails-page.tsx'
@@ -85,7 +85,11 @@ function ReadEmail({ email }: Props) {
         ]}
       >
         {tab === 'versions' ? (
-          <Versions email={email} onOpen={(version) => go('preview', version)} />
+          <Versions
+            email={email}
+            onOpen={(version) => go('preview', version)}
+            onPutBack={async () => {}}
+          />
         ) : (
           <Preview
             email={email}
@@ -161,6 +165,16 @@ function EditEmail({ email, reload }: Props) {
     if (aim && goTo(aim)) setAim(undefined)
   }, [aim, tab])
 
+  async function putBack(version: Version) {
+    if (!(await draft.flush())) return
+    const json = { revision: draft.get().revision, version: version.id }
+    await api(`/emails/${id}/put-back`, { json })
+    draft.reset(await api<Email>(`/emails/${id}`))
+    setWanted(undefined)
+    reload()
+    toast({ title: text.putBackDone(number(version.number)) })
+  }
+
   return (
     <Page
       title={state.name.trim() || email.name}
@@ -234,7 +248,11 @@ function EditEmail({ email, reload }: Props) {
           />
         )}
         {tab === 'versions' && (
-          <Versions email={email} onOpen={(version) => go('preview', version)} />
+          <Versions
+            email={email}
+            onOpen={(version) => go('preview', version)}
+            onPutBack={putBack}
+          />
         )}
       </Tabs>
       {publishing && (

@@ -23,7 +23,7 @@ import { emailWords } from './words.ts'
 const isDraft = (which: string) => which === 'draft'
 
 /** What someone can choose from to look at. */
-function useVersions({ versions }: Email) {
+export function useVersions({ versions }: Email) {
   const text = useWords(emailWords)
   const { number } = useLanguage()
   return [
@@ -45,7 +45,7 @@ type Width = 'computer' | 'phone'
  * The email in a frame, as the server makes it. It has its own address and headers. Nothing in it
  * can do anything: no scripts, no forms, and no links that open.
  */
-function Frame({
+export function Frame({
   email,
   which,
   revision,
@@ -83,7 +83,7 @@ function Frame({
 }
 
 /** What someone sees before they open the email. */
-function Inbox({
+export function Inbox({
   subject,
   preview,
   person,

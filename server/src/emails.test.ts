@@ -90,7 +90,7 @@ const count = async (table: 'emails' | 'emailVersions' | 'activity') =>
   )
 
 test('every route needs its permission', async () => {
-  const { id } = await published('One')
+  const { id, versions } = await published('One')
   const { revision } = await read(id)
   const save = { name: 'X', content: content('X'), from: [revision], to: newRevision() }
   const routes: [string, string, Parameters<Send>[1]?][] = [
@@ -102,6 +102,7 @@ test('every route needs its permission', async () => {
     ['emails.edit', `${path}/${id}`, put(save)],
     ['emails.edit', `${path}/${id}/copy`, { json: { name: 'X' } }],
     ['emails.edit', `${path}/${id}/publish`, { json: { revision } }],
+    ['emails.edit', `${path}/${id}/put-back`, { json: { revision, version: versions[0]!.id } }],
     ['emails.delete', `${path}/${id}`, remove],
   ]
   const before = [await count('emails'), await count('emailVersions'), await read(id)]
@@ -254,6 +255,36 @@ test('a version never changes, also not in the database', async () => {
   // The whole email can go, with its versions.
   expect((await send(`${path}/${id}`, remove)).status).toBe(200)
   expect(await row()).toBeUndefined()
+})
+
+test('an old version becomes the draft again', async () => {
+  const { id, versions } = await published('One', 'Two')
+  const [two, one] = versions.map((version) => version.id)
+  const putBack = (version: string, revision: string) =>
+    send(`${path}/${id}/put-back`, { json: { version, revision } })
+  const { revision } = await read(id)
+  expect((await putBack(one!, revision)).status).toBe(200)
+  await expectRefused(putBack(one!, revision), 409, 'draft-changed')
+  let email = await read(id)
+  expect(email.draft).toEqual(content('One'))
+  expect((await (await publish(id, email.revision)).json()).number).toBe(3)
+
+  // The newest one is what is published already.
+  await save(id, content('Changed'))
+  email = await read(id)
+  await putBack(email.versions[0].id, email.revision)
+  email = await read(id)
+  expect(email.draft).toEqual(content('One'))
+  expect(email.publishedRevision).toBe(email.revision)
+
+  const other = await published('Other')
+  await expectRefused(putBack(other.versions[0]!.id, email.revision), 404, 'no-version')
+  await expectRefused(
+    send(`${path}/${id}/preview?version=${other.versions[0]!.id}`),
+    404,
+    'no-version',
+  )
+  expect(two).toBeDefined()
 })
 
 test('the preview has headers of its own', async () => {

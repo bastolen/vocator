@@ -16,6 +16,7 @@ import {
 import { useEffect, useRef } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { ConfirmPassword } from './confirm-password.tsx'
+import { ComparePage } from './emails/compare-page.tsx'
 import { EmailPage } from './emails/email-page.tsx'
 import { EmailsPage } from './emails/emails-page.tsx'
 import { Mark } from './mark.tsx'
@@ -140,6 +141,7 @@ function Workspace({
                 <>
                   <Route path="/emails" element={<EmailsPage />} />
                   <Route path="/emails/:id" element={<EmailPage />} />
+                  <Route path="/emails/:id/compare" element={<ComparePage />} />
                 </>
               )}
               {user.may('users.view') && (

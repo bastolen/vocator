@@ -117,6 +117,16 @@ const en = {
   noVersions: 'No versions yet',
   noVersionsText: 'Publish the draft to make the first one.',
   open: 'Open',
+  compare: 'Compare',
+  compareTitle: 'Compare versions',
+  compareWithDraft: 'Compare with the draft',
+  one: 'One version',
+  other: 'The other version',
+  putBack: 'Put back as the draft',
+  putBackTitle: (number: string) => `Put back version ${number}?`,
+  putBackText: (number: string) =>
+    `The draft becomes the same as version ${number}. What you changed in the draft since the last version is lost. All versions stay.`,
+  putBackDone: (number: string) => `The draft is now the same as version ${number}`,
 
   // The preview
   shown: 'Which one',
@@ -242,6 +252,16 @@ const nl: typeof en = {
   noVersions: 'Nog geen versies',
   noVersionsText: 'Publiceer het concept om de eerste te maken.',
   open: 'Openen',
+  compare: 'Vergelijken',
+  compareTitle: 'Versies vergelijken',
+  compareWithDraft: 'Vergelijken met het concept',
+  one: 'De ene versie',
+  other: 'De andere versie',
+  putBack: 'Terugzetten als concept',
+  putBackTitle: (number) => `Versie ${number} terugzetten?`,
+  putBackText: (number) =>
+    `Het concept wordt hetzelfde als versie ${number}. Wat je sinds de laatste versie in het concept hebt gewijzigd, ben je kwijt. Alle versies blijven.`,
+  putBackDone: (number) => `Het concept is nu hetzelfde als versie ${number}`,
 
   shown: 'Welke',
   width: 'Breedte',

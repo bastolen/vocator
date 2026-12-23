@@ -61,6 +61,7 @@ const Draft = Named.extend({
   to: Revision,
 })
 const Publish = z.object({ revision: Revision, note: Words(200).default('') })
+const PutBack = z.object({ revision: Revision, version: z.uuid() })
 /** Which version. Without one, it is the draft. */
 const Which = z.object({ version: z.uuid().optional() })
 const Preview = Which.extend({ person: z.enum(['sample', 'nobody']).default('sample') })
@@ -225,6 +226,39 @@ export function emailsRouter({ db, allow }: Options) {
     response.status(201).json(version)
   })
 
+  router.post('/:id/put-back', allow('emails.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { revision, version } = PutBack.parse(request.body)
+    await db.transaction().execute(async (transaction) => {
+      const email = await lock(transaction, id, revision)
+      const old = await transaction
+        .selectFrom('emailVersions')
+        .select(['number', 'content'])
+        .where('id', '=', version)
+        .where('emailId', '=', id)
+        .executeTakeFirst()
+      if (!old) throw noVersion()
+      const next = newRevision()
+      const isNewest = old.number === (await newestNumber(transaction, id))
+      await transaction
+        .updateTable('emails')
+        .set({ draft: old.content, revision: next })
+        .set({ changedBy: request.user.id, changedAt: sql`now()` })
+        // Then the draft is the same as what was published last, so there is nothing to publish.
+        .set(isNewest ? { publishedRevision: next } : {})
+        .where('id', '=', id)
+        .execute()
+      await record(transaction, {
+        kind: 'email.restored',
+        userId: request.user.id,
+        subject: { id, name: email.name },
+        details: { version: old.number },
+        address: request.ip,
+      })
+    })
+    response.json({ id })
+  })
+
   router.delete('/:id', allow('emails.delete'), async (request, response) => {
     const { id } = Id.parse(request.params)
     await db.transaction().execute(async (transaction) => {
@@ -304,7 +338,7 @@ async function lock(transaction: Kysely<Database>, id: string, revision: string)
     .forUpdate()
     .executeTakeFirst()
   if (!email) throw noEmail()
-  // Someone publishes only what they saw.
+  // Someone publishes or replaces only what they saw.
   if (email.revision !== revision) throw draftChanged()
   return email
 }
