@@ -30,6 +30,7 @@ import {
   TextOutdentIcon,
   TextTIcon,
   TrashIcon,
+  UserIcon,
 } from '@phosphor-icons/react'
 import type { Editor } from '@tiptap/core'
 import { useEditorState } from '@tiptap/react'
@@ -81,6 +82,7 @@ import {
   partsOf,
   fromPieces,
   leaveList,
+  setFallback,
   setWidths,
   startList,
   step,
@@ -430,17 +432,26 @@ function Toolbar({
   )
 }
 
-/** Bold, italic, links and the levels of a list. */
-function TextButtons({ editor, list }: { editor: Editor; list: boolean }) {
+/** Bold, italic, links, personal fields and the levels of a list. */
+function TextButtons({
+  editor,
+  rich,
+  list,
+}: {
+  editor: Editor
+  /** Whether it can have bold, italic and links. */
+  rich: boolean
+  list: boolean
+}) {
   const text = useWords(emailWords)
   const on = useEditorState({
     editor,
     selector: ({ editor }) => ({
-      bold: editor.isActive('bold'),
-      italic: editor.isActive('italic'),
+      bold: rich && editor.isActive('bold'),
+      italic: rich && editor.isActive('italic'),
       in: list && canMove(editor, 'in'),
       out: list && canMove(editor, 'out'),
-      link: editor.getAttributes('link').href as string | undefined,
+      link: rich ? (editor.getAttributes('link').href as string | undefined) : undefined,
       empty: editor.state.selection.empty,
     }),
   })
@@ -455,36 +466,55 @@ function TextButtons({ editor, list }: { editor: Editor; list: boolean }) {
       className={active ? 'bg-surface-strong text-link' : undefined}
     />
   )
+  function add(field: string) {
+    // The menu gives the focus back to its button first.
+    requestAnimationFrame(() =>
+      chain()
+        .insertContent({ type: 'field', attrs: { field, fallback: '' } })
+        .run(),
+    )
+  }
   return (
     <>
-      {button(text.bold, TextBIcon, on.bold, () => chain().toggleBold().run())}
-      {button(text.italic, TextItalicIcon, on.italic, () => chain().toggleItalic().run())}
-      {list &&
-        (['out', 'in'] as const).map((way) => (
-          <IconButton
-            key={way}
-            icon={way === 'in' ? TextIndentIcon : TextOutdentIcon}
-            mirror
-            label={way === 'in' ? text.indent : text.outdent}
-            disabled={!on[way]}
-            onMouseDown={keepFocus}
-            onClick={() => moveItem(editor, way)}
-          />
-        ))}
-      <Popover
-        label={text.linkInText}
-        trigger={(open) => (
-          <IconButton
-            {...open}
-            icon={LinkIcon}
+      {rich && (
+        <>
+          {button(text.bold, TextBIcon, on.bold, () => chain().toggleBold().run())}
+          {button(text.italic, TextItalicIcon, on.italic, () => chain().toggleItalic().run())}
+          {list &&
+            (['out', 'in'] as const).map((way) => (
+              <IconButton
+                key={way}
+                icon={way === 'in' ? TextIndentIcon : TextOutdentIcon}
+                mirror
+                label={way === 'in' ? text.indent : text.outdent}
+                disabled={!on[way]}
+                onMouseDown={keepFocus}
+                onClick={() => moveItem(editor, way)}
+              />
+            ))}
+          <Popover
             label={text.linkInText}
-            aria-pressed={on.link !== undefined}
-            className={on.link !== undefined ? 'bg-surface-strong text-link' : undefined}
-          />
-        )}
-      >
-        <LinkForm key={`${on.link}`} editor={editor} link={on.link} empty={on.empty} />
-      </Popover>
+            trigger={(open) => (
+              <IconButton
+                {...open}
+                icon={LinkIcon}
+                label={text.linkInText}
+                aria-pressed={on.link !== undefined}
+                className={on.link !== undefined ? 'bg-surface-strong text-link' : undefined}
+              />
+            )}
+          >
+            <LinkForm key={`${on.link}`} editor={editor} link={on.link} empty={on.empty} />
+          </Popover>
+        </>
+      )}
+      <Menu
+        items={Object.entries(text.fields).map(([field, label]) => ({
+          label,
+          onSelect: () => add(field),
+        }))}
+        trigger={(open) => <IconButton {...open} icon={UserIcon} label={text.addField} />}
+      />
     </>
   )
 }
@@ -735,6 +765,7 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
     written: wordsOf(block),
     label,
     hintId: type === 'list' ? `${block.id}-keys` : undefined,
+    fields: text.fields,
     onLines(lines) {
       const block = now.current
       if (block.type === 'text') tools.change({ ...block, lines })
@@ -761,6 +792,9 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
   const align = (block.type !== 'list' && block.align) || 'start'
   const [size, height] = headingSizes[(type === 'heading' && block.level) || 1]
   const parts = partsOf(block)
+  const used = new Map(
+    parts.flatMap((part) => (part.type === 'field' ? [[part.field, part.fallback]] : [])),
+  )
   const wide = block.type === 'button' && block.style?.width === 'full'
   const settings = (
     <>
@@ -810,6 +844,16 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
           onChange={(align) => tools.change({ ...block, align })}
         />
       )}
+      {[...used].map(([field, fallback]) => (
+        <Field
+          key={field}
+          label={text.whenEmpty(text.fields[field]!)}
+          autoComplete="off"
+          maxLength={200}
+          value={fallback}
+          onChange={({ target }) => tools.change(setFallback(block, field, target.value))}
+        />
+      ))}
     </>
   )
   const empty = parts.length ? undefined : text.writeHere[type]
@@ -823,9 +867,11 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
         <>
           {block.type !== 'button' && <TurnInto block={block} tools={tools} />}
           {block.type === 'list' && <ListKind list={block} tools={tools} />}
-          {(type === 'text' || type === 'list') && (
-            <TextButtons editor={editor} list={type === 'list'} />
-          )}
+          <TextButtons
+            editor={editor}
+            rich={type === 'text' || type === 'list'}
+            list={type === 'list'}
+          />
         </>
       }
       settings={settings}

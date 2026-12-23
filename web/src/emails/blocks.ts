@@ -232,8 +232,25 @@ export const inOrder = (blocks: Block[]): Block[] =>
     isColumns(block) ? [block, ...block.columns.flatMap(({ blocks }) => blocks)] : [block],
   )
 
-/** What someone wrote in a block. */
+/** The fields for a person in a block, with what to write when one is empty. */
 export const partsOf = (block: Block): Part[] => (isColumns(block) ? [] : textOf(block))
+
+/** Changes the fallback of one field everywhere in the block. */
+export function setFallback(block: Leaf, field: string, fallback: string): Leaf {
+  const change = <T extends Part>(parts: T[]) =>
+    parts.map((part) =>
+      part.type === 'field' && part.field === field ? { ...part, fallback } : part,
+    )
+  if (block.type === 'line') return block
+  if (block.type === 'text') {
+    const lines = block.lines.map((line): Line => ({ ...line, text: change(line.text) }))
+    return { ...block, lines }
+  }
+  if (block.type === 'list') {
+    return { ...block, items: block.items.map((item) => ({ ...item, text: change(item.text) })) }
+  }
+  return { ...block, text: change(block.text) }
+}
 
 /** The steps to what someone selected, from the outside in. Empty for the whole email. */
 export function pathTo(blocks: Block[], selected?: Step): Step[] {

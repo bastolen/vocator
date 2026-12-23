@@ -125,13 +125,26 @@ export function Preview({
   const text = useWords(emailWords)
   const phone = usePhone()
   const versions = useVersions(email)
+  const [person, setPerson] = useState<'sample' | 'nobody'>('sample')
   const [width, setWidth] = useState<Width>(phone ? 'phone' : 'computer')
+  const { sample } = email.people
   const shown = email.versions.find(({ id }) => id === which) ?? content
   return (
     <Stack>
       <div className="flex flex-wrap items-end gap-4 *:min-w-0">
         <div className="w-52 max-sm:w-full">
           <SelectField label={text.shown} options={versions} value={which} onChange={onWhich} />
+        </div>
+        <div className="w-72 max-sm:w-full">
+          <SelectField
+            label={text.shownFor}
+            value={person}
+            onChange={(person) => setPerson(person as 'sample')}
+            options={[
+              { value: 'sample', label: text.sample(`${sample.firstName} ${sample.lastName}`) },
+              { value: 'nobody', label: text.nobody },
+            ]}
+          />
         </div>
         <Segmented
           label={text.width}
@@ -144,8 +157,8 @@ export function Preview({
         />
         <CopyHtml id={email.id} which={which} />
       </div>
-      <Inbox {...shown} person={email.people.sample} />
-      <Frame {...{ email, which, revision, width }} person="sample" />
+      <Inbox {...shown} person={email.people[person]} />
+      <Frame {...{ email, which, revision, person, width }} />
     </Stack>
   )
 }
@@ -160,7 +173,7 @@ function CopyHtml({ id, which }: { id: string; which: string }) {
       const { html } = await api<{ html: string }>(addressOf(id, 'html', which))
       try {
         await navigator.clipboard.writeText(html)
-        toast({ title: text.htmlCopied })
+        toast({ title: text.htmlCopied, detail: text.htmlCopiedText })
       } catch {
         // Not every browser allows it.
         setShown(html)
@@ -175,6 +188,7 @@ function CopyHtml({ id, which }: { id: string; which: string }) {
         open={shown !== undefined}
         onClose={() => setShown(undefined)}
         title={text.htmlOf}
+        intro={text.htmlCopiedText}
         width={720}
         actions={<Button onClick={() => setShown(undefined)}>{done}</Button>}
       >

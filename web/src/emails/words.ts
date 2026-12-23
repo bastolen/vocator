@@ -1,4 +1,4 @@
-import type { Problem } from '../../../server/src/email-content.ts'
+import type { FieldName, Problem } from '../../../server/src/email-content.ts'
 
 const en = {
   intro: 'Write an email once, and publish a new version when something changes.',
@@ -102,6 +102,8 @@ const en = {
   badLink: 'Give a full address, such as https://example.com',
   saveLink: 'Save link',
   removeLink: 'Remove link',
+  addField: 'Add a personal field',
+  whenEmpty: (field: string) => `When ${field.toLowerCase()} is empty`,
   align: 'Text align',
   alignButton: 'Align',
   aligns: { left: 'Align left', center: 'Align center', right: 'Align right' },
@@ -122,6 +124,11 @@ const en = {
   redo: 'Redo',
   undone: 'The last change is undone',
   redone: 'The change is back',
+  fields: {
+    firstName: 'First name',
+    lastName: 'Last name',
+    email: 'Email address',
+  } satisfies Record<FieldName, string> as Record<FieldName, string>,
 
   // What has to change before publishing
   problem: ({ at, problem }: Problem, block?: string) =>
@@ -161,17 +168,22 @@ const en = {
 
   // The preview
   shown: 'Which one',
+  shownFor: 'Filled in for',
+  sample: (name: string) => `${name}, an example`,
+  nobody: 'Someone you know nothing about',
   width: 'Width',
   computer: 'Computer',
   phone: 'Phone',
   previewOf: (what: string) => `Preview of ${what.toLowerCase()}`,
   copyHtml: 'Copy the HTML',
   htmlCopied: 'The HTML is copied',
+  htmlCopiedText: 'Personal fields have the words for when they are empty.',
   htmlOf: 'The finished HTML',
 
   // A test
   sendTest: 'Send a test',
-  testText: 'The subject starts with [Test].',
+  testText: (name: string) =>
+    `The email is filled in for ${name}, who is not a real person. The subject starts with [Test].`,
   sendTo: 'Send it to',
   sendIt: 'Send',
   testSent: (email: string) => `The test is sent to ${email}`,
@@ -280,6 +292,8 @@ const nl: typeof en = {
   badLink: 'Geef een volledig adres, zoals https://example.com',
   saveLink: 'Link opslaan',
   removeLink: 'Link verwijderen',
+  addField: 'Persoonlijk veld toevoegen',
+  whenEmpty: (field) => `Als ${field.toLowerCase()} leeg is`,
   align: 'Tekst uitlijnen',
   alignButton: 'Uitlijnen',
   aligns: { left: 'Links uitlijnen', center: 'Centreren', right: 'Rechts uitlijnen' },
@@ -299,6 +313,7 @@ const nl: typeof en = {
   redo: 'Opnieuw doen',
   undone: 'De laatste wijziging is ongedaan gemaakt',
   redone: 'De wijziging is terug',
+  fields: { firstName: 'Voornaam', lastName: 'Achternaam', email: 'E-mailadres' },
 
   problem: ({ at, problem }, block) =>
     at === 'subject'
@@ -334,16 +349,21 @@ const nl: typeof en = {
   putBackDone: (number) => `Het concept is nu hetzelfde als versie ${number}`,
 
   shown: 'Welke',
+  shownFor: 'Ingevuld voor',
+  sample: (name) => `${name}, een voorbeeld`,
+  nobody: 'Iemand van wie je niets weet',
   width: 'Breedte',
   computer: 'Computer',
   phone: 'Telefoon',
   previewOf: (what) => `Voorbeeld van ${what.toLowerCase()}`,
   copyHtml: 'HTML kopiëren',
   htmlCopied: 'De HTML is gekopieerd',
+  htmlCopiedText: 'In de persoonlijke velden staat de tekst voor als ze leeg zijn.',
   htmlOf: 'De HTML van deze e-mail',
 
   sendTest: 'Test sturen',
-  testText: 'Het onderwerp begint met [Test].',
+  testText: (name) =>
+    `De e-mail is ingevuld voor ${name}, een verzonnen persoon. Het onderwerp begint met [Test].`,
   sendTo: 'Sturen naar',
   sendIt: 'Sturen',
   testSent: (email) => `De test is naar ${email} gestuurd`,

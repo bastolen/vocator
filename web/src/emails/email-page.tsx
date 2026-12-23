@@ -433,6 +433,7 @@ function SendTest({
     const json = { to, ...(!isDraft(which) && { version: which }) }
     if (await run(() => api(`/emails/${email.id}/test`, { json }))) onSent(to)
   }
+  const { sample } = email.people
   return (
     <Dialog
       large
@@ -440,7 +441,7 @@ function SendTest({
       onClose={onClose}
       onSubmit={send}
       title={text.sendTest}
-      intro={text.testText}
+      intro={text.testText(`${sample.firstName} ${sample.lastName}`)}
       actions={
         <>
           <Button type="button" kind="second" onClick={onClose}>

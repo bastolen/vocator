@@ -14,6 +14,7 @@ import {
   pathTo,
   putBeside,
   remove,
+  setFallback,
   setWidths,
   startList,
   step,
@@ -107,6 +108,11 @@ test('add, find, copy and remove', () => {
   const first = newBlock('heading', 'a')
   expect(first).toMatchObject({ level: 1 })
   expect(newBlock('heading', 'b', [first])).toMatchObject({ level: 2 })
+  const name = { type: 'field', field: 'firstName', fallback: '' } as const
+  const text: Leaf = { id: 'a', type: 'text', lines: [{ text: [name, name] }] }
+  expect(setFallback(text, 'firstName', 'you')).toMatchObject({
+    lines: [{ text: [{ fallback: 'you' }, { fallback: 'you' }] }],
+  })
 })
 
 test('the path goes from the outside to what someone selected', () => {

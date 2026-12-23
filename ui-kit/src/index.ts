@@ -57,6 +57,11 @@ export {
   type QuickChoiceProps,
   type TriggerProps,
 } from './components/menus.tsx'
+export {
+  MergeTextField,
+  type MergeTextFieldProps,
+  type TextPart,
+} from './components/merge-text.tsx'
 export * from './components/mode.tsx'
 export * from './components/navigation.tsx'
 export { QrCode, type QrCodeProps } from './components/qr-code.tsx'

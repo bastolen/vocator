@@ -1,5 +1,5 @@
-import { Field, Stack, useWords } from '@vocator/ui-kit'
-import type { Content, Draft, Part } from './draft.ts'
+import { Field, MergeTextField, Stack, useWords, type TextPart } from '@vocator/ui-kit'
+import type { Content, Draft } from './draft.ts'
 import { emailWords } from './words.ts'
 
 /** Everything about the email that is not in the email itself. */
@@ -15,6 +15,7 @@ export function Details({
   errorOf: (at: string) => string | undefined
 }) {
   const text = useWords(emailWords)
+  const fields = Object.entries(text.fields).map(([id, label]) => ({ id, label }))
   // Two fields can change before the page is drawn again, so this starts from the newest.
   const set = (change: Partial<Content>) =>
     draft.change({ content: { ...draft.get().content, ...change } })
@@ -31,27 +32,24 @@ export function Details({
         value={name}
         onChange={({ target }) => draft.change({ name: target.value })}
       />
-      <Field
+      <MergeTextField
         name="subject"
         label={text.subject}
         error={errorOf('subject')}
-        autoComplete="off"
-        maxLength={1000}
-        value={textOf(subject)}
-        onChange={({ target }) => set({ subject: partsOf(target.value) })}
+        fields={fields}
+        value={subject}
+        onChange={(subject) => set({ subject: known(subject) })}
       />
-      <Field
+      <MergeTextField
         label={text.previewLine}
         hint={text.previewLineHint}
-        autoComplete="off"
-        maxLength={1000}
-        value={textOf(preview)}
-        onChange={({ target }) => set({ preview: partsOf(target.value) })}
+        fields={fields}
+        value={preview}
+        onChange={(preview) => set({ preview: known(preview) })}
       />
     </Stack>
   )
 }
 
-const textOf = (parts: Part[]) =>
-  parts.map((part) => (part.type === 'text' ? part.text : '')).join('')
-const partsOf = (text: string): Content['subject'] => (text ? [{ type: 'text', text }] : [])
+/** The field only offers the ones that an email knows. */
+const known = (parts: TextPart[]) => parts as Content['subject']

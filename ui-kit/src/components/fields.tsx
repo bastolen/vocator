@@ -982,6 +982,9 @@ export function TagField({
   )
 }
 
+export const mergeLook =
+  'inline-flex items-center gap-1 rounded-tag bg-[#fae1ea] px-1.5 font-semibold text-mulberry'
+
 /** A part of an email that is filled in for each person, such as "First name". */
 export function MergeField({
   children,
@@ -992,8 +995,6 @@ export function MergeField({
   icon?: Icon
   onClick?: () => void
 }) {
-  const look =
-    'inline-flex items-center gap-1 rounded-tag bg-[#fae1ea] px-1.5 font-semibold text-mulberry'
   const inside = (
     <>
       {icon && <Glyph icon={icon} size={13} />}
@@ -1001,10 +1002,14 @@ export function MergeField({
     </>
   )
   return onClick ? (
-    <button type="button" onClick={onClick} className={cx(look, 'h-7 px-2.5 hover:bg-[#f5cddb]')}>
+    <button
+      type="button"
+      onClick={onClick}
+      className={cx(mergeLook, 'h-7 px-2.5 hover:bg-[#f5cddb]')}
+    >
       {inside}
     </button>
   ) : (
-    <span className={look}>{inside}</span>
+    <span className={mergeLook}>{inside}</span>
   )
 }

@@ -1,4 +1,11 @@
-import { Extension, InputRule, Node, type Editor, type JSONContent } from '@tiptap/core'
+import {
+  Extension,
+  InputRule,
+  mergeAttributes,
+  Node,
+  type Editor,
+  type JSONContent,
+} from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { cx } from '@vocator/ui-kit'
@@ -13,6 +20,43 @@ import {
 import type { Piece } from './blocks.ts'
 
 /** The text of a block, right in the email. Tiptap does the typing, and this turns it into lines. */
+
+type Labels = Record<string, string>
+
+/** A first name and so on, as one thing that you cannot type in. */
+const FieldNode = Node.create<{ labels: () => Labels }>({
+  name: 'field',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  addOptions: () => ({ labels: () => ({}) }),
+  addAttributes: () => ({
+    field: {
+      default: 'firstName',
+      parseHTML: (element) => element.dataset.field,
+      renderHTML: ({ field }) => ({ 'data-field': field }),
+    },
+    fallback: {
+      default: '',
+      parseHTML: (element) => element.dataset.fallback ?? '',
+      renderHTML: ({ fallback }) => ({ 'data-fallback': fallback }),
+    },
+  }),
+  parseHTML() {
+    // Text from another page can have something that looks like it.
+    const known = (element: HTMLElement) =>
+      Object.hasOwn(this.options.labels(), element.dataset.field ?? '') && null
+    return [{ tag: 'span[data-field]', getAttrs: known }]
+  },
+  renderHTML({ node, HTMLAttributes }) {
+    const look = 'rounded-[5px] bg-[#fae1ea] px-1 font-semibold text-[#7a1f45]'
+    return [
+      'span',
+      mergeAttributes(HTMLAttributes, { class: look }),
+      this.options.labels()[node.attrs.field] ?? node.attrs.field,
+    ]
+  },
+})
 
 const OneParagraph = Node.create({ name: 'doc', topNode: true, content: 'paragraph' })
 
@@ -148,13 +192,15 @@ type Kind = 'text' | 'heading' | 'button' | 'list'
 
 function extensions(
   kind: Kind,
+  labels: () => Labels,
   onStart: (index: number, list: { ordered?: true; start?: number }) => void,
   onLeave: (index: number) => void,
 ) {
+  const field = FieldNode.configure({ labels })
   const link = { openOnClick: false, autolink: false, protocols: ['mailto', 'tel'] }
   if (kind === 'text') {
     // It knows lists for when someone pastes one, and then it becomes a block of its own.
-    return [StarterKit.configure({ ...off, link }), StartList.configure({ onStart })]
+    return [StarterKit.configure({ ...off, link }), StartList.configure({ onStart }), field]
   }
   if (kind === 'list') {
     const own = {
@@ -168,6 +214,7 @@ function extensions(
       OneList,
       ListNode,
       ItemNode.configure({ onLeave }),
+      field,
     ]
   }
   const plain = { bold: false, italic: false, link: false, bulletList: false } as const
@@ -176,17 +223,20 @@ function extensions(
     StarterKit.configure({ ...off, ...plain, ...lists, document: false }),
     OneParagraph,
     Enter.configure({ breaks: kind === 'heading' }),
+    field,
   ]
 }
 
 const toInline = (parts: Part[]): JSONContent[] =>
   parts.flatMap((part): JSONContent[] => {
-    if (part.type === 'field') return []
     const marks = [
       ...(part.bold ? [{ type: 'bold' }] : []),
       ...(part.italic ? [{ type: 'italic' }] : []),
       ...(part.link !== undefined ? [{ type: 'link', attrs: { href: part.link } }] : []),
     ]
+    if (part.type === 'field') {
+      return [{ type: 'field', attrs: { field: part.field, fallback: part.fallback }, marks }]
+    }
     return part.text
       .split(/\r?\n/)
       .flatMap((text, index) => [
@@ -228,6 +278,11 @@ function fromInline(nodes: JSONContent[] = []): Part[] {
       ...(has('bold') && { bold: true as const }),
       ...(has('italic') && { italic: true as const }),
       ...(link !== undefined && { link }),
+    }
+    if (node.type === 'field') {
+      const { field, fallback } = node.attrs as { field: 'firstName'; fallback: string }
+      parts.push({ type: 'field', field, fallback, ...look })
+      continue
     }
     const text = node.type === 'hardBreak' ? '\n' : (node.text ?? '')
     const last = parts.at(-1)
@@ -280,6 +335,7 @@ export function useTextEditor({
   written,
   label,
   hintId,
+  fields,
   onLines,
   onPieces,
   onStart,
@@ -291,6 +347,7 @@ export function useTextEditor({
   label: string
   /** The id of a text that says how the keys work. */
   hintId?: string
+  fields: Labels
   onLines: (lines: Item[]) => void
   /** Someone pasted a list between paragraphs. */
   onPieces: (pieces: Piece[]) => void
@@ -299,8 +356,8 @@ export function useTextEditor({
   /** Someone wants to go on without a list at this item. */
   onLeave: (index: number) => void
 }): Editor {
-  const now = useRef({ written, onLines, onPieces, onStart, onLeave })
-  now.current = { written, onLines, onPieces, onStart, onLeave }
+  const now = useRef({ fields, written, onLines, onPieces, onStart, onLeave })
+  now.current = { fields, written, onLines, onPieces, onStart, onLeave }
   /** What the editor shows, to notice a change from outside, such as Undo. */
   const shown = useRef(JSON.stringify(written))
   const attributes = {
@@ -313,6 +370,7 @@ export function useTextEditor({
   const editor = useEditor({
     extensions: extensions(
       kind,
+      () => now.current.fields,
       (index, list) => now.current.onStart(index, list),
       (index) => now.current.onLeave(index),
     ),

@@ -57,6 +57,8 @@ const en = {
   dropFile: 'Drop a file here, or',
   chooseFile: 'choose one',
   pickColour: (label: string) => `${label}, pick a colour`,
+  addMergeField: 'Add a personal field',
+  whenEmpty: (field: string) => `When “${field}” is empty`,
 
   // Forms
   thingsToChange: (count: number, shown: string) =>
@@ -156,6 +158,8 @@ const nl: Words = {
   dropFile: 'Sleep een bestand hierheen, of',
   chooseFile: 'kies er een',
   pickColour: (label) => `${label}, kies een kleur`,
+  addMergeField: 'Persoonlijk veld toevoegen',
+  whenEmpty: (field) => `Als “${field}” leeg is`,
 
   thingsToChange: (count, shown) =>
     plural('nl', count, { one: 'Pas nog één ding aan', other: `Pas nog ${shown} dingen aan` }),
