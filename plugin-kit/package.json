@@ -3,5 +3,19 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "license": "GPL-3.0-or-later"
+  "license": "GPL-3.0-or-later",
+  "exports": {
+    "./server": "./src/server.ts",
+    "./screen": "./src/screen.tsx",
+    "./shared": "./src/shared.ts",
+    "./vite": "./src/vite.ts"
+  },
+  "dependencies": {
+    "@types/express": "^5.0.6",
+    "kysely": "^0.29.10",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.5",
+    "vite": "^8.4.4"
+  }
 }

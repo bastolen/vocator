@@ -3,3 +3,10 @@ Vocator brand assets
 The GNU General Public License (see LICENSE) covers Vocator's source code only. The Vocator name,
 logo and other brand assets are not covered by it. Running or forking Vocator may show them as they
 are, but other products and projects may not use them to represent themselves without permission.
+
+The brand files are:
+
+- web/public/favicon.svg
+- web/public/logo.svg
+
+The fonts Vocator ships are licensed separately (see LICENSES/).

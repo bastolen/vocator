@@ -1,0 +1,39 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/ysabeau';
+@import '@fontsource-variable/hanken-grotesk';
+@source '../../plugin-kit/src';
+
+/* Colours, type and corners from the Vocator brand guide. */
+@theme {
+  --font-display: 'Ysabeau Variable', 'Gill Sans', 'Trebuchet MS', sans-serif;
+  --font-sans: 'Hanken Grotesk Variable', system-ui, 'Helvetica Neue', Arial, sans-serif;
+
+  --color-wine: #4a0d2b;
+  --color-plaster: #fbefec;
+  --color-petal: #f8cfc6;
+
+  --color-surface: light-dark(#ffffff, #1f0712);
+  --color-surface-tint: light-dark(#fbefec, #32101f);
+  --color-text: light-dark(#2a0718, #fbefec);
+  --color-text-muted: light-dark(#6f4a5a, #cdaab5);
+  --color-control-border: light-dark(#94717f, #9c7585);
+  --color-action: light-dark(#8e1b4f, #f5a9c2);
+  --color-on-action: light-dark(#ffffff, #2a0718);
+  --color-danger: light-dark(#b93a0e, #ff9a6b);
+
+  --radius-sharp: 2px;
+  --radius-card: 6px;
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+  body {
+    @apply bg-surface font-sans text-base text-text;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-action);
+    outline-offset: 2px;
+  }
+}
