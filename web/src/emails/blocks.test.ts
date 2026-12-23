@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { Content, type Block } from '../../../server/src/email-content.ts'
-import { duplicate, find, insert, newBlock, remove } from './blocks.ts'
+import { duplicate, find, insert, moveTo, newBlock, remove, step } from './blocks.ts'
 
 const line = (id: string): Block => ({ id, type: 'line' })
 /** Short to compare: `a b c`. */
@@ -10,6 +10,24 @@ const show = (blocks: Block[]) => {
   return blocks.map(({ id }) => id).join(' ')
 }
 const email = [line('a'), line('b'), line('c')]
+
+test('blocks move up and down', () => {
+  expect(show(moveTo(email, 'a', 3))).toBe('b c a')
+  expect(show(moveTo(email, 'c', 0))).toBe('c a b')
+  expect(moveTo(email, 'a', 1)).toBe(email)
+  expect(moveTo(email, 'x', 0)).toBe(email)
+})
+
+test('the keyboard gets everywhere', () => {
+  const go = (id: string, way: Parameters<typeof step>[2]) => {
+    const to = step(email, id, way)
+    return to === undefined ? undefined : show(moveTo(email, id, to))
+  }
+  expect(go('a', 'up')).toBeUndefined()
+  expect(go('a', 'down')).toBe('b a c')
+  expect(go('c', 'up')).toBe('a c b')
+  expect(go('c', 'down')).toBeUndefined()
+})
 
 test('add, find, copy and remove', () => {
   const copy = duplicate(email[1]!, () => 'n')

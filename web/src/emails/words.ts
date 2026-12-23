@@ -53,6 +53,7 @@ const en = {
     button: 'Button',
     line: 'Divider',
   },
+  howToMove: 'Drag a block to move it. With the keyboard, use Alt and the arrow keys.',
   writeHere: {
     heading: 'Write a heading',
     text: 'Write your text',
@@ -62,6 +63,9 @@ const en = {
   settings: 'Settings',
   chooseBlock: 'Choose a block to see its settings here.',
   noSettings: 'This block has no settings.',
+  move: 'Move',
+  up: 'Move up',
+  down: 'Move down',
   copyBlock: 'Duplicate',
   remove: 'Delete',
   bold: 'Bold',
@@ -138,6 +142,8 @@ const nl: typeof en = {
     button: 'Knop',
     line: 'Scheidingslijn',
   },
+  howToMove:
+    'Sleep een blok om het te verplaatsen. Met het toetsenbord gebruik je Alt en de pijltjestoetsen.',
   writeHere: {
     heading: 'Schrijf een kop',
     text: 'Schrijf je tekst',
@@ -147,6 +153,9 @@ const nl: typeof en = {
   settings: 'Instellingen',
   chooseBlock: 'Kies een blok om de instellingen hier te zien.',
   noSettings: 'Dit blok heeft geen instellingen.',
+  move: 'Verplaatsen',
+  up: 'Omhoog verplaatsen',
+  down: 'Omlaag verplaatsen',
   copyBlock: 'Dupliceren',
   remove: 'Verwijderen',
   bold: 'Vet',

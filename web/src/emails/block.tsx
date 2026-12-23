@@ -1,6 +1,9 @@
 import {
+  ArrowDownIcon,
+  ArrowUpIcon,
   CopyIcon,
   CursorClickIcon,
+  DotsSixVerticalIcon,
   LinkIcon,
   MinusIcon,
   SlidersHorizontalIcon,
@@ -21,11 +24,13 @@ import {
   Dialog,
   Field,
   IconButton,
+  Menu,
   Popover,
   Segmented,
   Stack,
   useLanguage,
   useWords,
+  type MenuItem,
 } from '@vocator/ui-kit'
 import {
   useEffect,
@@ -33,12 +38,14 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
+  type PointerEvent,
   type ReactNode,
 } from 'react'
 import { isGoodLink, textOf, type Block } from '../../../server/src/email-content.ts'
 import { createPortal } from 'react-dom'
 import { words } from '../words.ts'
 import { placeBar, type Around } from './bar-place.ts'
+import { step } from './blocks.ts'
 import { EditText, useTextEditor } from './rich-text.tsx'
 import { emailWords } from './words.ts'
 
@@ -49,16 +56,22 @@ export const blockIcons = {
   line: MinusIcon,
 }
 
+export type Way = Parameters<typeof step>[2]
+
 /** What every block can do, from the editor around it. */
 export interface Tools {
   blocks: Block[]
   selected?: string
+  /** The block that someone drags now. */
+  dragged?: string
   select: (id: string) => void
   /** Puts the keyboard at what is selected. */
   focus: () => void
   change: (block: Block) => void
+  move: (id: string, way: Way) => void
   copy: (id: string) => void
   remove: (id: string) => void
+  grab: (event: PointerEvent, id: string) => void
   /** The side of the editor that shows the settings of the selected block. */
   side: HTMLElement | null
   /** What the bar of a block has to stay in. */
@@ -109,10 +122,28 @@ function Frame({
     tools.side.querySelector<HTMLElement>('input, button')?.focus()
   }
 
+  const ways: [Way, string, typeof ArrowUpIcon][] = [
+    ['up', text.up, ArrowUpIcon],
+    ['down', text.down, ArrowDownIcon],
+  ]
+  const moves = ways.map(([way, label, icon]): MenuItem => ({
+    label,
+    icon,
+    disabled: step(tools.blocks, id, way) === undefined,
+    onSelect: () => tools.move(id, way),
+  }))
+
   function keys(event: KeyboardEvent<HTMLElement>) {
     const here = event.target === event.currentTarget
     const inText = (event.target as HTMLElement).isContentEditable
     if (!here && !inText) return
+    if (event.altKey && !event.metaKey && !event.ctrlKey) {
+      const way = { ArrowUp: 'up', ArrowDown: 'down' }[event.key] as Way | undefined
+      if (!way) return
+      event.preventDefault()
+      event.stopPropagation()
+      return tools.move(id, way)
+    }
     if (inText && event.key === 'Escape') {
       event.preventDefault()
       event.stopPropagation()
@@ -141,13 +172,38 @@ function Frame({
         if (!selected) tools.select(id)
       }}
       onKeyDown={keys}
+      onPointerDown={(event) => {
+        // With a mouse, anywhere that is not text. A finger scrolls the page there.
+        const inside = (event.target as HTMLElement).closest(
+          '[contenteditable], button, input, [popover]',
+        )
+        if (event.pointerType === 'mouse' && !inside) tools.grab(event, id)
+      }}
       className={cx(
         'scroll-my-2 rounded-[4px] outline-offset-0 hover:shadow-[0_0_0_1px_#b9a3ad]',
         selected && 'shadow-[0_0_0_2px_#7a1f45]!',
+        tools.dragged === id && 'opacity-40',
       )}
     >
       {selected && (
-        <Toolbar bar={bar} label={text.toolsOf(label)} around={tools.around}>
+        <Toolbar
+          bar={bar}
+          label={text.toolsOf(label)}
+          around={tools.around}
+          hidden={tools.dragged === id}
+        >
+          <Menu
+            items={moves}
+            trigger={(open) => (
+              <IconButton
+                {...open}
+                icon={DotsSixVerticalIcon}
+                label={text.move}
+                className="cursor-grab touch-none"
+                onPointerDown={(event) => tools.grab(event, id)}
+              />
+            )}
+          />
           {extra}
           {settings && (
             <IconButton
@@ -166,6 +222,7 @@ function Frame({
         tools.side &&
         createPortal(
           <div
+            onPointerDown={(event) => event.stopPropagation()}
             onKeyDown={(event) => {
               // The first Escape closes a list that is open.
               if (event.key !== 'Escape' || tools.side?.querySelector(':popover-open')) return
@@ -206,11 +263,13 @@ function Toolbar({
   bar,
   label,
   around,
+  hidden,
   children,
 }: {
   bar: { current: HTMLDivElement | null }
   label: string
   around: () => Around
+  hidden: boolean
   children: ReactNode
 }) {
   const at = useRef(0)
@@ -284,7 +343,11 @@ function Toolbar({
         event.stopPropagation()
         all.at(next % all.length)?.focus()
       }}
-      className="absolute z-4 flex w-max max-w-full flex-wrap rounded-control border border-control-border bg-float p-0.5 text-start font-sans text-body text-text shadow-panel"
+      // A finger that holds the button to move with needs the bar to stay.
+      className={cx(
+        'absolute z-4 flex w-max max-w-full flex-wrap rounded-control border border-control-border bg-float p-0.5 text-start font-sans text-body text-text shadow-panel',
+        hidden && 'opacity-0',
+      )}
     >
       {children}
     </div>

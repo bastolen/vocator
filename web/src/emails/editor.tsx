@@ -1,4 +1,9 @@
-import { ArrowClockwiseIcon, ArrowCounterClockwiseIcon, PlusIcon } from '@phosphor-icons/react'
+import {
+  ArrowClockwiseIcon,
+  ArrowCounterClockwiseIcon,
+  DotsSixVerticalIcon,
+  PlusIcon,
+} from '@phosphor-icons/react'
 import {
   Button,
   cx,
@@ -17,10 +22,11 @@ import { createPortal, flushSync } from 'react-dom'
 import { textOf, type Block, type Content } from '../../../server/src/email-content.ts'
 import { usePhone } from '../use-phone.ts'
 import { useRoom } from '../use-room.ts'
-import { AnyBlock, blockIcons, type Tools } from './block.tsx'
-import { duplicate, find, insert, newBlock, remove, replace } from './blocks.ts'
+import { AnyBlock, blockIcons, type Tools, type Way } from './block.tsx'
+import { duplicate, find, insert, moveTo, newBlock, remove, replace, step } from './blocks.ts'
 import type { Around } from './bar-place.ts'
 import { newId } from './draft.ts'
+import { useDrag, type Dragged } from './use-drag.ts'
 import { emailWords } from './words.ts'
 
 const kinds = ['heading', 'text', 'button', 'line'] as const
@@ -71,7 +77,7 @@ function stepOf(event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'shif
 
 const rightToLeft = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}]/u
 
-/** The email itself, where someone writes and adds blocks. */
+/** The email itself, where someone writes, adds and moves blocks. */
 export function Editor({
   content,
   onChange,
@@ -147,6 +153,13 @@ export function Editor({
     })
   }
 
+  function drop(what: Dragged, index: number) {
+    const { current } = now
+    if ('id' in what) return show(moveTo(current, what.id, index), what.id)
+    const block = newBlock(what.type, newId())
+    show(insert(current, block, index), block.id)
+  }
+
   /** Goes on typing in a block. Says whether that has a text. */
   function write(id: string) {
     const element = canvas.current?.querySelector<HTMLElement>(
@@ -160,6 +173,8 @@ export function Editor({
     return true
   }
 
+  const { grab, shown } = useDrag({ canvas, scroller, blocks, onDrop: drop })
+
   const written = [...content.subject, ...blocks.flatMap(textOf)].map((part) =>
     part.type === 'text' ? part.text : '',
   )
@@ -171,9 +186,15 @@ export function Editor({
     side,
     around,
     direction,
+    dragged: shown && 'id' in shown.drag.what ? shown.drag.what.id : undefined,
     select: setSelected,
     focus: () => selected && focus(selected),
     change: (block) => history.set(replace(now.current, block), block.id),
+    move(id: string, way: Way) {
+      const to = step(now.current, id, way)
+      // The menu gives the focus back to its button first.
+      if (to !== undefined) requestAnimationFrame(() => show(moveTo(now.current, id, to), id))
+    },
     copy(id) {
       const found = find(now.current, id)
       if (!found) return
@@ -196,6 +217,10 @@ export function Editor({
         title: text.blockRemoved(kindOf(found.block)),
         action: { label: text.undo, onClick: () => putBack.current(found.block, found.index) },
       })
+    },
+    grab: (event, id) => {
+      const block = find(now.current, id)?.block
+      if (block) grab(event, { id }, kindOf(block))
     },
   }
 
@@ -281,13 +306,24 @@ export function Editor({
                 key={type}
                 type="button"
                 onClick={() => add(type)}
-                className="flex h-11 items-center gap-3 rounded-control px-2 font-medium select-none hover:bg-quiet-hover active:bg-quiet-pressed"
+                onPointerDown={(event) =>
+                  event.pointerType === 'mouse' && grab(event, { type }, text.kinds[type])
+                }
+                className="group flex h-11 cursor-grab items-center gap-3 rounded-control px-2 font-medium select-none hover:bg-quiet-hover active:bg-quiet-pressed"
               >
                 <IconTile icon={blockIcons[type]} size={30} />
                 <span className="grow text-start">{text.kinds[type]}</span>
+                <Glyph
+                  icon={DotsSixVerticalIcon}
+                  size={16}
+                  className="text-text-muted opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+                />
               </button>
             ))}
           </div>
+          <p className="mt-auto border-t border-line pt-4 text-small text-text-muted">
+            {text.howToMove}
+          </p>
         </SidePanel>
         <div
           ref={middle}
@@ -339,7 +375,12 @@ export function Editor({
               )}
             </div>
             {/* Follows the last block, but is not on the paper: it is a part of the editor. */}
-            <div ref={adder} className="mx-auto max-w-[600px] py-3">
+            <div
+              ref={adder}
+              data-end
+              // While someone drags, only the line matters.
+              className={cx('mx-auto max-w-[600px] py-3', shown && '[&_button]:invisible')}
+            >
               <Adder end onAdd={(type) => add(type, blocks.length)} />
             </div>
           </div>
@@ -359,6 +400,19 @@ export function Editor({
           {!chosen && <p className="text-text-muted">{text.chooseBlock}</p>}
         </SidePanel>
       </div>
+      {shown && (
+        <div aria-hidden className="pointer-events-none fixed inset-0 z-50 cursor-grabbing">
+          {shown.drop && (
+            <span className="absolute rounded-full bg-[#7a1f45]" style={shown.drop.line} />
+          )}
+          <span
+            className="absolute rounded-control bg-toast px-2.5 py-1.5 text-small font-medium text-white"
+            style={{ left: shown.x + 14, top: shown.y + 10 }}
+          >
+            {shown.drag.label}
+          </span>
+        </div>
+      )}
     </section>
   )
 }

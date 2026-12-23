@@ -1,6 +1,6 @@
 import type { Block } from '../../../server/src/email-content.ts'
 
-/** What changes when someone adds or removes blocks. It knows nothing of the screen. */
+/** What changes when someone moves, adds or removes blocks. It knows nothing of the screen. */
 
 export function newBlock(type: Block['type'], id: string): Block {
   switch (type) {
@@ -28,5 +28,20 @@ export const insert = (blocks: Block[], block: Block, index: number) =>
 
 export const remove = (blocks: Block[], id: string) => blocks.filter((block) => block.id !== id)
 
+export function moveTo(blocks: Block[], id: string, to: number) {
+  const found = find(blocks, id)
+  if (!found) return blocks
+  // Without the block itself, everything after it is one place earlier.
+  const index = found.index < to ? to - 1 : to
+  return index === found.index ? blocks : insert(remove(blocks, id), found.block, index)
+}
+
 /** The same block, with an id of its own. */
 export const duplicate = (block: Block, newId: () => string): Block => ({ ...block, id: newId() })
+
+/** Where a block goes with the keyboard. Nothing when it cannot go there. */
+export function step(blocks: Block[], id: string, way: 'up' | 'down') {
+  const index = blocks.findIndex((block) => block.id === id)
+  if (way === 'up') return index > 0 ? index - 1 : undefined
+  return index >= 0 && index < blocks.length - 1 ? index + 2 : undefined
+}
