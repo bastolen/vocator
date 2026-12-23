@@ -32,6 +32,16 @@ For someone who lost their phone, passkeys and backup codes. It signs them out e
 that their password is enough to sign in. An administrator then first adds a new
 [second step](../use/security.md).
 
+## Let every IP address in
+
+```bash
+docker compose exec vocator vocator allow:all-addresses
+```
+
+For when nobody on [the list of IP addresses](ip-addresses.md) can open Vocator any more. It switches the
+list off and works within a few seconds, without a restart. People still have to sign in. The list
+itself stays, so you can correct it and switch it on again.
+
 ## Plugins
 
 ```bash

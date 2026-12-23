@@ -5,6 +5,7 @@ import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { sql, type Kysely } from 'kysely'
 import { record, recordPlugins } from './activity.ts'
 import { activityRouter } from './activity-routes.ts'
+import { addressesRouter, createAddresses } from './addresses.ts'
 import { createAuth } from './auth.ts'
 import { createRedirects, isPage } from './redirects.ts'
 import { migrate } from './database.ts'
@@ -69,6 +70,12 @@ export async function createApp({
   app.set('trust proxy', trustProxy)
   if (log) app.use(log)
   app.use(securityHeaders(publicUrl, webDir))
+
+  // Something new outside these that needs the address of the visitor has to be added here.
+  const addresses = createAddresses(db)
+  app.use(['/auth', '/api'], addresses.findVisitor)
+  // Before everything under /auth, so there is no way around it.
+  app.use('/auth', addresses.keepOut)
 
   // Browsers say which site a change comes from. Refuse other sites, which could abuse a login.
   const { origin } = new URL(publicUrl)
@@ -138,6 +145,7 @@ export async function createApp({
   api.put('/account/mode', allow('signed-in'), auth.changeMode)
   api.use('/users', usersRouter({ db, auth, allow, organisation, sendMail }))
   api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups))
+  api.use('/addresses', adminOnly, auth.confirmChanges, addressesRouter(db, addresses))
   api.use(
     '/activity',
     activityRouter({ db, allow, groups, plugins: installed, days: activityDays }),

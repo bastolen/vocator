@@ -1,6 +1,7 @@
 import {
   ClockCounterClockwiseIcon,
   KeyIcon,
+  NetworkIcon,
   PuzzlePieceIcon,
   ShieldCheckIcon,
   UsersIcon,
@@ -35,6 +36,7 @@ export function useSettings() {
           title: text.plugins,
           icon: PuzzlePieceIcon,
         },
+        admin && { to: '/settings/ip-addresses', title: text.addresses, icon: NetworkIcon },
         may('activity.view') && {
           to: '/settings/activity',
           title: text.activity,

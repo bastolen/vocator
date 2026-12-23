@@ -60,6 +60,17 @@ const en = {
     CHALLENGE_NOT_FOUND: 'This took too long. Try again.',
     INVALID_TOKEN: 'This link no longer works.',
     'already-set-up': 'This Vocator has just been set up. If that was you, sign in.',
+    'address-refused': 'Your IP address may not open this Vocator. Ask an administrator.',
+    'bad-address': 'This is not an IP address or a range, such as 192.0.2.7 or 192.0.2.0/24.',
+    'range-start':
+      'A range begins with its first address. For example 192.0.2.0/24, and not 192.0.2.7/24.',
+    'address-twice': 'This address is already on the list.',
+    'own-address':
+      'Your own IP address would not be on the list, so you could not open Vocator any more. Add it first.',
+    'own-address-source':
+      'With this choice, Vocator would see you at an address that is not on the list, so you could not open it any more.',
+    'changed-meanwhile':
+      'Someone else changed this in the meantime. Look at what is there now and try again.',
     PASSWORD_TOO_SHORT: 'Use at least 12 characters.',
     PASSWORD_TOO_LONG: 'Use at most 128 characters.',
   } as Record<string, string>,
@@ -243,6 +254,10 @@ const en = {
   reasonRenamePasskey: 'rename this passkey',
   reasonRemovePasskey: 'remove this passkey',
   reasonResetStep: (name: string) => `reset the second step of ${name}`,
+  reasonAddresses: 'change which IP addresses may open Vocator',
+  reasonAddressesOn: 'let only the IP addresses on the list open Vocator',
+  reasonAddressesOff: 'let every IP address open Vocator',
+  reasonSource: 'change where Vocator reads the IP address of visitors',
 
   // Users
   users: 'Users',
@@ -326,6 +341,59 @@ const en = {
 
   activity: 'Activity',
 
+  // IP addresses
+  addresses: 'IP addresses',
+  addressesIntro:
+    'Choose from which places people can open Vocator, such as only from your office.',
+  onlyListed: 'Only let in addresses on the list',
+  onlyListedText:
+    'For the login and all screens. Someone at another address is refused, also when they are signed in.',
+  yourAddress: (address: string) => `Your IP address is ${address}.`,
+  addressListed: 'It is on the list.',
+  addressNotListed: 'It is not on the list.',
+  addYours: 'Add yours',
+  wideTitle: 'This list lets in about everyone.',
+  wideText: (ranges: string) => `Choose something smaller than ${ranges}.`,
+  allowedAddresses: 'The list',
+  allowedAddressesText: 'These IP addresses can open Vocator when the list is on.',
+  addAddress: 'Add an address',
+  changeAddress: 'Change the address',
+  addressOrRange: 'IP address or range',
+  addressHint: 'Such as 192.0.2.7, or 192.0.2.0/24 for a whole network.',
+  addressHintLong:
+    'Devices often change the second half of an address like this. A range that ends in /64 keeps working, such as 2001:db8:1:2::/64.',
+  addressName: 'Name (optional)',
+  addressNameHint: 'So you recognise it later, such as Office.',
+  noAddresses: 'No addresses yet',
+  noAddressesText: 'Add your own first. After that you can switch the list on.',
+  removeAddressText: 'While the list is on, people at this address can no longer open Vocator.',
+  source: 'How Vocator finds an IP address',
+  sourceText:
+    'With a web server or another service in front of Vocator, that one passes on the address of the visitor in a header. The limits on signing in and the activity log use the same address.',
+  sourceLabel: 'Read the address from',
+  sources: {
+    connection: 'The connection itself',
+    cloudflare: 'CF-Connecting-IP',
+    other: 'Another header',
+  },
+  sourceDetails: {
+    connection: 'When nothing is in front of Vocator.',
+    forwarded: 'Most web servers use this one, such as Caddy.',
+    cloudflare: 'When Cloudflare is in front of your web server.',
+    other: 'When your service uses another name.',
+  },
+  seesNow: (address: string) => `Your address would be ${address}.`,
+  notSent: (connection: string) =>
+    `You do not have this header now, so your address would be the one of the connection, ${connection}.`,
+  headerName: 'Name of the header',
+  headerHint: 'Such as X-Real-IP.',
+  safeHeader: 'Only choose a header that your own web server or service always fills in.',
+  safeHeaderText:
+    'Visitors can send any header themselves. If yours lets one through, someone can pretend to be at an address on the list. With a service such as Cloudflare, also make sure that nobody can reach your server without it.',
+  saveSource: 'Save this choice',
+  nobodyGetsIn: 'When nobody can get in any more',
+  nobodyGetsInText: 'Run this on your server. It switches the list off, and keeps what is on it.',
+
   // Plugins
   plugins: 'Plugins',
   pluginsIntro: 'Plugins add screens and features to Vocator.',
@@ -400,6 +468,17 @@ const nl: typeof en = {
     CHALLENGE_NOT_FOUND: 'Dit duurde te lang. Probeer het opnieuw.',
     INVALID_TOKEN: 'Deze link werkt niet meer.',
     'already-set-up': 'Deze Vocator is net ingesteld. Was jij dat? Log dan in.',
+    'address-refused': 'Je kunt deze Vocator niet openen vanaf je IP-adres. Vraag een beheerder.',
+    'bad-address': 'Dit is geen IP-adres of bereik, zoals 192.0.2.7 of 192.0.2.0/24.',
+    'range-start':
+      'Een bereik begint met het eerste adres. Bijvoorbeeld 192.0.2.0/24, en niet 192.0.2.7/24.',
+    'address-twice': 'Dit adres staat al op de lijst.',
+    'own-address':
+      'Je eigen IP-adres zou niet op de lijst staan, en dan kun je Vocator niet meer openen. Voeg het eerst toe.',
+    'own-address-source':
+      'Met deze keuze ziet Vocator je op een adres dat niet op de lijst staat. Dan kun je Vocator niet meer openen.',
+    'changed-meanwhile':
+      'Iemand anders heeft dit intussen gewijzigd. Bekijk wat er nu staat en probeer het opnieuw.',
     PASSWORD_TOO_SHORT: 'Gebruik minstens 12 tekens.',
     PASSWORD_TOO_LONG: 'Gebruik hoogstens 128 tekens.',
   },
@@ -577,6 +656,10 @@ const nl: typeof en = {
   reasonRenamePasskey: 'deze passkey te hernoemen',
   reasonRemovePasskey: 'deze passkey te verwijderen',
   reasonResetStep: (name) => `de tweede stap van ${name} te resetten`,
+  reasonAddresses: 'te wijzigen welke IP-adressen Vocator kunnen openen',
+  reasonAddressesOn: 'alleen IP-adressen op de lijst toe te laten',
+  reasonAddressesOff: 'elk IP-adres toe te laten',
+  reasonSource: 'te wijzigen waar Vocator het IP-adres van bezoekers leest',
 
   users: 'Gebruikers',
   usersIntro: 'Deze mensen kunnen inloggen bij deze Vocator. Een rol bepaalt wat ieder mag doen.',
@@ -656,6 +739,59 @@ const nl: typeof en = {
   yes: 'Ja',
 
   activity: 'Activiteit',
+
+  addresses: 'IP-adressen',
+  addressesIntro: 'Kies vanaf welke plekken mensen Vocator kunnen openen, zoals alleen op kantoor.',
+  onlyListed: 'Alleen adressen op de lijst toelaten',
+  onlyListedText:
+    'Voor het inloggen en alle schermen. Iemand op een ander adres wordt geweigerd, ook als die al is ingelogd.',
+  yourAddress: (address) => `Je IP-adres is ${address}.`,
+  addressListed: 'Het staat op de lijst.',
+  addressNotListed: 'Het staat niet op de lijst.',
+  addYours: 'Toevoegen',
+  wideTitle: 'Deze lijst laat bijna iedereen toe.',
+  wideText: (ranges) => `Kies iets kleiners dan ${ranges}.`,
+  allowedAddresses: 'De lijst',
+  allowedAddressesText: 'Deze IP-adressen kunnen Vocator openen als de lijst aan staat.',
+  addAddress: 'Adres toevoegen',
+  changeAddress: 'Adres wijzigen',
+  addressOrRange: 'IP-adres of bereik',
+  addressHint: 'Zoals 192.0.2.7, of 192.0.2.0/24 voor een heel netwerk.',
+  addressHintLong:
+    'Apparaten wijzigen vaak de tweede helft van zo’n adres. Een bereik dat eindigt op /64 blijft werken, zoals 2001:db8:1:2::/64.',
+  addressName: 'Naam (niet verplicht)',
+  addressNameHint: 'Zo herken je het later, zoals Kantoor.',
+  noAddresses: 'Nog geen adressen',
+  noAddressesText: 'Voeg eerst je eigen adres toe. Daarna kun je de lijst inschakelen.',
+  removeAddressText:
+    'Zolang de lijst aan staat, kunnen mensen op dit adres Vocator dan niet meer openen.',
+  source: 'Hoe Vocator een IP-adres vindt',
+  sourceText:
+    'Staat er een webserver of een andere dienst voor Vocator? Dan geeft die het adres van de bezoeker door in een header. De limieten bij het inloggen en de activiteit gebruiken hetzelfde adres.',
+  sourceLabel: 'Lees het adres uit',
+  sources: {
+    connection: 'De verbinding zelf',
+    cloudflare: 'CF-Connecting-IP',
+    other: 'Een andere header',
+  },
+  sourceDetails: {
+    connection: 'Als er niets voor Vocator staat.',
+    forwarded: 'De meeste webservers gebruiken deze, zoals Caddy.',
+    cloudflare: 'Als Cloudflare voor je webserver staat.',
+    other: 'Als je dienst een andere naam gebruikt.',
+  },
+  seesNow: (address) => `Je adres zou ${address} zijn.`,
+  notSent: (connection) =>
+    `Je hebt deze header nu niet, dus je adres zou dat van de verbinding zijn, ${connection}.`,
+  headerName: 'Naam van de header',
+  headerHint: 'Zoals X-Real-IP.',
+  safeHeader: 'Kies alleen een header die je eigen webserver of dienst altijd zelf invult.',
+  safeHeaderText:
+    'Bezoekers kunnen elke header zelf meesturen. Laat je webserver die door, dan kan iemand doen alsof die op een adres van de lijst zit. Zorg bij een dienst zoals Cloudflare ook dat niemand je server zonder die dienst kan bereiken.',
+  saveSource: 'Deze keuze opslaan',
+  nobodyGetsIn: 'Als niemand er meer in kan',
+  nobodyGetsInText:
+    'Voer dit uit op je server. Het schakelt de lijst uit, en bewaart wat erop staat.',
 
   plugins: 'Plugins',
   pluginsIntro: 'Plugins voegen schermen en functies toe aan Vocator.',

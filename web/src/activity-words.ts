@@ -54,6 +54,9 @@ const en = {
     step: 'Second step',
     passkey: 'Passkey',
     sessions: 'Devices',
+    added: 'Added',
+    removed: 'Removed',
+    source: 'Read from',
   } as Record<string, string>,
   /** What someone used besides their password. */
   steps: { app: 'authenticator app', email: 'code by email', backup: 'backup code' } as Record<
@@ -67,6 +70,7 @@ const en = {
     passkey: 'Passkeys',
     user: 'Users',
     role: 'Roles',
+    access: 'IP addresses',
     plugin: 'Plugins',
   } as Record<string, string>,
   kinds: {
@@ -169,6 +173,22 @@ const en = {
       label: 'Role deleted',
       sentence: (who, what) => `${who} deleted the role ${what}`,
     },
+    'access.on': {
+      label: 'List of IP addresses switched on',
+      sentence: (who) => `${who} switched the list of IP addresses on`,
+    },
+    'access.off': {
+      label: 'List of IP addresses switched off',
+      sentence: (who) => `${who} switched the list of IP addresses off`,
+    },
+    'access.list': {
+      label: 'List of IP addresses changed',
+      sentence: (who) => `${who} changed which IP addresses can open Vocator`,
+    },
+    'access.source': {
+      label: 'Source of IP addresses changed',
+      sentence: (who) => `${who} changed where Vocator reads the IP address of visitors`,
+    },
     'plugin.added': {
       label: 'Plugin added',
       sentence: (_who, what) => `The plugin ${what} was added`,
@@ -228,6 +248,9 @@ const nl: typeof en = {
     step: 'Tweede stap',
     passkey: 'Passkey',
     sessions: 'Apparaten',
+    added: 'Toegevoegd',
+    removed: 'Verwijderd',
+    source: 'Gelezen uit',
   },
   steps: { app: 'authenticator-app', email: 'code per e-mail', backup: 'back-upcode' },
   groups: {
@@ -237,6 +260,7 @@ const nl: typeof en = {
     passkey: 'Passkeys',
     user: 'Gebruikers',
     role: 'Rollen',
+    access: 'IP-adressen',
     plugin: 'Plugins',
   },
   kinds: {
@@ -355,6 +379,22 @@ const nl: typeof en = {
     'role.deleted': {
       label: 'Rol verwijderd',
       sentence: (who, what) => `${who} heeft de rol ${what} verwijderd`,
+    },
+    'access.on': {
+      label: 'Lijst met IP-adressen ingeschakeld',
+      sentence: (who) => `${who} heeft de lijst met IP-adressen ingeschakeld`,
+    },
+    'access.off': {
+      label: 'Lijst met IP-adressen uitgeschakeld',
+      sentence: (who) => `${who} heeft de lijst met IP-adressen uitgeschakeld`,
+    },
+    'access.list': {
+      label: 'Lijst met IP-adressen gewijzigd',
+      sentence: (who) => `${who} heeft gewijzigd welke IP-adressen Vocator kunnen openen`,
+    },
+    'access.source': {
+      label: 'Bron van IP-adressen gewijzigd',
+      sentence: (who) => `${who} heeft gewijzigd waar Vocator het IP-adres van bezoekers leest`,
     },
     'plugin.added': {
       label: 'Plugin toegevoegd',

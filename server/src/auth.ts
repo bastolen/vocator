@@ -30,6 +30,7 @@ import { createUser } from './permissions.ts'
 import { claimCode, findSteps, isStrong, type Step } from './second-step.ts'
 import { readSecrets } from './secrets.ts'
 import { createNotify } from './security-emails.ts'
+import { addressHeader } from './visitor.ts'
 
 const hour = 60 * 60
 const day = 24 * hour
@@ -256,7 +257,9 @@ export function createAuth({ db, publicUrl, organisation, secret, sendMail }: Op
             // Changing a password makes a new session for someone who is signed in already.
             const before = context?.path === '/change-password' && context.context.session
             const secondStep = step ?? (before ? before.session.secondStep : null)
-            return { data: { ...session, secondStep } }
+            // Better Auth itself only keeps the first half of an IPv6 address.
+            const ipAddress = addressOf(context ?? undefined) ?? ''
+            return { data: { ...session, secondStep, ipAddress } }
           },
         },
       },
@@ -273,7 +276,7 @@ export function createAuth({ db, publicUrl, organisation, secret, sendMail }: Op
     advanced: {
       cookiePrefix: 'vocator',
       database: { generateId: 'uuid' },
-      ipAddress: { ipAddressHeaders: ['x-client-ip'] },
+      ipAddress: { ipAddressHeaders: [addressHeader] },
     },
     logger: { level: 'error' },
     telemetry: { enabled: false },
@@ -328,11 +331,7 @@ export function createAuth({ db, publicUrl, organisation, secret, sendMail }: Op
   }
 
   /** Lets Better Auth answer a request. */
-  const handler: RequestHandler = (request, response) => {
-    // Express knows which proxies to trust, so it decides what the visitor's address is.
-    request.headers['x-client-ip'] = request.ip
-    return handle(request, response)
-  }
+  const handler: RequestHandler = (request, response) => handle(request, response)
 
   /** For someone who changes their own password. */
   const changePassword: RequestHandler = (request, response, next) =>
@@ -381,7 +380,6 @@ export function createAuth({ db, publicUrl, organisation, secret, sendMail }: Op
   /** Answers a request with a password in it, so the next changes are allowed. */
   const confirmPassword: RequestHandler = async (request, response) => {
     const { password } = z.object({ password: z.string().max(128) }).parse(request.body)
-    request.headers['x-client-ip'] = request.ip
     await auth.api
       .verifyPassword({ body: { password }, headers: fromNodeHeaders(request.headers) })
       .catch(explain)
@@ -529,7 +527,6 @@ export function createAuth({ db, publicUrl, organisation, secret, sendMail }: Op
         await record(transaction, { kind: 'user.changed', ...about, details })
       })
     }
-    request.headers['x-client-ip'] = request.ip
     const { headers, response: answer } = await auth.api
       .signInEmail({
         body: { email, password },
@@ -676,8 +673,8 @@ const activityTable = {
 /** What Better Auth says when the password was wrong, or right for an account that is off. */
 const wrongPassword = ['INVALID_EMAIL_OR_PASSWORD', 'INVALID_PASSWORD', 'switched-off']
 
-/** The visitor's address, as `handler` found it. */
-const addressOf = (from?: { headers?: Headers }) => from?.headers?.get('x-client-ip') ?? undefined
+/** The visitor's address, as `addresses.ts` found it. */
+const addressOf = (from?: { headers?: Headers }) => from?.headers?.get(addressHeader) ?? undefined
 
 /** Turns an error of Better Auth into one of Vocator. */
 function explain(error: unknown): never {
