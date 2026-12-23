@@ -3,6 +3,7 @@ import { createInterface } from 'node:readline/promises'
 import { parseArgs } from 'node:util'
 import { emails } from '@vocator/emails'
 import type { z } from 'zod'
+import { record } from './activity.ts'
 import { createAuth, Email, Name, Password } from './auth.ts'
 import { config } from './config.ts'
 import { createMailer } from './mail.ts'
@@ -61,9 +62,10 @@ export async function createAdmin(args: string[]) {
     const auth = createAuth({ ...config, db })
     const id = await makeAdmin(db, email, name)
     if (password) {
-      await auth.setPassword(id, password)
+      await auth.setPassword({ id, name }, password)
       return console.log(`\n${name} is an administrator and can sign in at ${config.publicUrl}`)
     }
+    await record(db, { kind: 'password.link', subject: { id, name } })
     const link = await auth.createPasswordLink(id)
     console.log(
       `\n${name} is an administrator. This link to choose a password works once, within 48 hours:\n\n${link}\n`,

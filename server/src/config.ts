@@ -21,6 +21,9 @@ export const config = {
   // Where to send emails, such as smtp://name:password@smtp.example.com:587
   smtpUrl: process.env.SMTP_URL,
   mailFrom: process.env.MAIL_FROM,
+  // After how many days an entry of the activity log is deleted. Only a setting here, because an
+  // administrator could otherwise use it to hide something.
+  activityDays: Number(process.env.ACTIVITY_DAYS || 31),
   // Docker Compose sets this. Without Docker it has to be in the file.
   databaseUrl: process.env.DATABASE_URL,
   pluginsDir: resolve(process.env.PLUGINS_DIR ?? `${root}/plugins`),

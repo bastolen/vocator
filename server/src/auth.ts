@@ -1,14 +1,17 @@
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { randomBytes } from 'node:crypto'
 import { emails } from '@vocator/emails'
 import type { Database } from '@vocator/plugin-kit/server'
-import { betterAuth } from 'better-auth'
+import { betterAuth, getCurrentAdapter, type BetterAuthPlugin } from 'better-auth'
 import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from 'better-auth/api'
 import { fromNodeHeaders, toNodeHandler } from 'better-auth/node'
 import type { Request, RequestHandler, Response } from 'express'
 import { sql, type Kysely } from 'kysely'
 import { z } from 'zod'
+import { changes, record, toRow, type Entry } from './activity.ts'
 import { countAttempt, forgetAttempts, secondsToWait } from './attempts.ts'
 import { emailTaken, fail, isTaken } from './errors.ts'
+import { countFailure } from './failures.ts'
 import type { SendMail } from './mail.ts'
 import { hashPassword, createVerifyPassword } from './passwords.ts'
 import { createUser } from './permissions.ts'
@@ -43,6 +46,17 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
   }
   const passwordUrl = (token: string) => `${publicUrl}/auth/choose-password#${token}`
 
+  /** The entry for the activity log that belongs to the password being saved. */
+  const newPassword = new AsyncLocalStorage<Entry>()
+
+  /** Better Auth saves a password in a transaction of its own, so the entry goes along with it. */
+  async function recordPassword(_change: unknown, context: AuthContext | null) {
+    const entry = newPassword.getStore()
+    if (!entry || !context) return
+    const adapter = await getCurrentAdapter(context.context.adapter)
+    await adapter.create({ model: 'activity', data: await toRow(db, entry) })
+  }
+
   const auth = betterAuth({
     baseURL: publicUrl,
     basePath: '/auth/api/auth',
@@ -57,6 +71,7 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
     session: { modelName: 'userSessions', expiresIn: 7 * day },
     account: { modelName: 'userLogins' },
     verification: { modelName: 'userLinks', storeIdentifier: 'hashed' },
+    plugins: [activityTable],
     emailAndPassword: {
       enabled: true,
       disableSignUp: true,
@@ -71,7 +86,10 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
       sendResetPassword:
         sendMail &&
         (async ({ user, token }, request) => {
-          // Not waiting for the mail server, because that would give away which users exist.
+          // Not waiting for the log or the mail server, because that would give away which users exist.
+          record(db, { kind: 'password.asked', subject: user, address: addressOf(request) }).catch(
+            (error) => console.error('Could not write in the activity log.', error),
+          )
           emails(request?.headers.get('accept-language'))
             .newPassword({ name: user.name, link: passwordUrl(token), hours: 1 })
             .then((mail) => sendMail({ to: user.email, ...mail }))
@@ -87,14 +105,33 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
         const email = await findGuessedAccount(context)
         if (!email) return
         const { returned } = context.context
-        if (!isAPIError(returned)) return forgetAttempts(db, email)
+        const address = addressOf(context)
+        const signedIn = context.path !== '/sign-in/email'
+        if (!isAPIError(returned)) {
+          const userId = context.context.newSession?.user.id
+          if (!signedIn && userId) await record(db, { kind: 'login.in', userId, address })
+          return forgetAttempts(db, email)
+        }
+        // Not waiting for this, because it takes longer for an account that exists.
+        if (wrongPassword.includes(returned.body?.code ?? '')) {
+          countFailure(db, { email, signedIn, address }).catch((error) =>
+            console.error('Could not count a wrong password.', error),
+          )
+        }
         // Says after a wrong password how long the next try has to wait.
         const wait = returned.status !== 'TOO_MANY_REQUESTS' && (await secondsToWait(db, email))
         if (wait) throw new APIError(returned.status, { ...returned.body, wait })
       }),
     },
     databaseHooks: {
+      account: { create: { before: recordPassword }, update: { before: recordPassword } },
       session: {
+        delete: {
+          async after({ userId }, context) {
+            if (context?.path !== '/sign-out') return
+            await record(db, { kind: 'login.out', userId, address: addressOf(context) })
+          },
+        },
         create: {
           async before({ userId }) {
             const user = await db
@@ -139,6 +176,13 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
     return handle(request, response)
   }
 
+  /** For someone who changes their own password. */
+  const changePassword: RequestHandler = (request, response, next) =>
+    newPassword.run(
+      { kind: 'password.changed', userId: request.user.id, address: request.ip },
+      () => handler(request, response, next),
+    )
+
   /** Puts the logged-in user on `request.user`, and refuses everyone else. */
   const requireLogin: RequestHandler = async (request, response, next) => {
     const { user, sessionId } = await findUser(request, response)
@@ -167,6 +211,7 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
   /** Answers a request with a password in it, so the next changes are allowed. */
   const confirmPassword: RequestHandler = async (request, response) => {
     const { password } = z.object({ password: z.string().max(128) }).parse(request.body)
+    request.headers['x-client-ip'] = request.ip
     await auth.api
       .verifyPassword({ body: { password }, headers: fromNodeHeaders(request.headers) })
       .catch(explain)
@@ -233,10 +278,12 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
     return passwordUrl(token)
   }
 
-  /** Changes someone's password, and logs them out everywhere. */
-  async function setPassword(userId: string, password: string) {
-    const token = new URL(await createPasswordLink(userId)).hash.slice(1)
-    await auth.api.resetPassword({ body: { token, newPassword: password } })
+  /** Changes someone's password from the command line, and logs them out everywhere. */
+  async function setPassword(subject: { id: string; name: string }, password: string) {
+    const token = new URL(await createPasswordLink(subject.id)).hash.slice(1)
+    await newPassword.run({ kind: 'password.changed', subject }, () =>
+      auth.api.resetPassword({ body: { token, newPassword: password } }),
+    )
   }
 
   /** Whose link this is, so the screen can greet them. */
@@ -266,9 +313,20 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
   /** Saves the password someone chose with their link, and logs them in with it. */
   const usePasswordLink: RequestHandler = async (request, response) => {
     const { token, password, name } = UsedLink.parse(request.body)
-    const { id, email, invited } = await findLink(token)
-    await auth.api.resetPassword({ body: { token, newPassword: password } }).catch(explain)
-    if (invited && name) await db.updateTable('users').set({ name }).where('id', '=', id).execute()
+    const { id, name: before, email, invited } = await findLink(token)
+    const about = { userId: id, address: request.ip }
+    await newPassword
+      .run({ kind: invited ? 'user.joined' : 'password.reset', ...about }, () =>
+        auth.api.resetPassword({ body: { token, newPassword: password } }),
+      )
+      .catch(explain)
+    if (invited && name && name !== before) {
+      await db.transaction().execute(async (transaction) => {
+        await transaction.updateTable('users').set({ name }).where('id', '=', id).execute()
+        const details = changes({ name: before }, { name })
+        await record(transaction, { kind: 'user.changed', ...about, details })
+      })
+    }
     request.headers['x-client-ip'] = request.ip
     const { headers } = await auth.api
       .signInEmail({
@@ -310,6 +368,7 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
         .insertInto('userLogins')
         .values({ userId: id, accountId: id, providerId: 'credential', password: hash })
         .execute()
+      await record(transaction, { kind: 'user.first', userId: id, address: request.ip })
     })
     response.status(201).json({ email })
   }
@@ -322,14 +381,20 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
       await requireRecentPassword(response)
       await deleteLinks(request.user.id)
     }
-    await db
-      .updateTable('users')
-      .set({ name, email })
-      .where('id', '=', request.user.id)
-      .execute()
-      .catch((error) => {
-        throw isTaken(error) ? emailTaken() : error
-      })
+    const { id, name: oldName, email: oldEmail } = request.user
+    await db.transaction().execute(async (transaction) => {
+      await transaction
+        .updateTable('users')
+        .set({ name, email })
+        .where('id', '=', id)
+        .execute()
+        .catch((error) => {
+          throw isTaken(error) ? emailTaken() : error
+        })
+      const details = changes({ name: oldName, email: oldEmail }, { name, email })
+      if (!Object.keys(details).length) return
+      await record(transaction, { kind: 'user.changed', userId: id, details, address: request.ip })
+    })
     response.json({ name, email })
   }
 
@@ -342,6 +407,7 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
 
   return {
     handler,
+    changePassword,
     requireLogin,
     confirmChanges,
     confirmPassword,
@@ -362,6 +428,33 @@ export function createAuth({ db, publicUrl, secret, sendMail }: Options) {
 export const hasNoPassword = sql<boolean>`
   not exists (select from user_logins where user_logins.user_id = users.id)`
 
+type AuthContext = Parameters<typeof getSessionFromCtx>[0]
+
+/** Tells Better Auth about the table, so an entry can go in its own transactions. */
+const activityTable = {
+  id: 'activity',
+  schema: {
+    activity: {
+      disableMigration: true,
+      fields: {
+        kind: { type: 'string' },
+        userId: { type: 'string', required: false },
+        userName: { type: 'string', required: false },
+        subjectId: { type: 'string', required: false },
+        subjectName: { type: 'string', required: false },
+        details: { type: 'json' },
+        address: { type: 'string', required: false },
+      },
+    },
+  },
+} satisfies BetterAuthPlugin
+
+/** What Better Auth says when the password was wrong, or right for an account that is off. */
+const wrongPassword = ['INVALID_EMAIL_OR_PASSWORD', 'INVALID_PASSWORD', 'switched-off']
+
+/** The visitor's address, as `handler` found it. */
+const addressOf = (from?: { headers?: Headers }) => from?.headers?.get('x-client-ip') ?? undefined
+
 /** Turns an error of Better Auth into one of Vocator. */
 function explain(error: unknown): never {
   if (!isAPIError(error)) throw error
@@ -374,7 +467,7 @@ function explain(error: unknown): never {
 }
 
 /** The email address of the account whose password a request tries, if it tries one. */
-async function findGuessedAccount(context: Parameters<typeof getSessionFromCtx>[0]) {
+async function findGuessedAccount(context: AuthContext) {
   if (context.path === '/sign-in/email')
     return z.email().safeParse(context.body?.email).data?.toLowerCase()
   if (context.path === '/change-password' || context.path === '/verify-password') {

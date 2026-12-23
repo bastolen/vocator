@@ -28,6 +28,19 @@
           "nl": "Hallo zeggen"
         }
       }
+    ],
+    "activity": [
+      {
+        "key": "greeted",
+        "label": "Greeting",
+        "labels": {
+          "nl": "Begroeting"
+        },
+        "sentence": "{who} greeted {what}",
+        "sentences": {
+          "nl": "{who} heeft {what} begroet"
+        }
+      }
     ]
   },
   "scripts": {

@@ -1,0 +1,35 @@
+---
+title: Activity
+description: See who signed in and who changed what.
+sidebar:
+  order: 5
+---
+
+Administrators find it in **Settings**, under **Activity**. The newest entries are at the top, and you
+can filter on a person, a kind of entry and a period.
+
+![The page Activity, with filters and entries of today](../../../assets/activity-light.png)
+
+## What is in it
+
+- Signing in and out
+- New, forgotten and changed passwords, but never the password itself
+- Changes to users and roles, with the old and the new value
+- Plugins that were added, updated or removed
+- What [plugins](../plugins/activity.md) write down themselves
+
+Each entry shows who did it and from which IP address, if that is known. Vocator only notices a change
+of plugins when it starts, so that entry has the time of the restart and nobody's name.
+
+## Wrong passwords
+
+One or two wrong passwords are not in the list, because that is often a typo. After three in a row
+within 15 minutes there is one entry. Its number goes up when it continues.
+
+## How long entries stay
+
+Vocator deletes entries after 31 days. You can only change that with `ACTIVITY_DAYS` in the
+[settings of the server](../install/settings.md), so nobody can use Vocator itself to remove their
+traces.
+
+Names, email addresses and IP addresses stay in the entries until then, also after someone is deleted.

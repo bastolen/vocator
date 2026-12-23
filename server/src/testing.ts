@@ -36,6 +36,7 @@ interface Options {
   sendMail?: SendMail
   webDir?: string
   organisation?: string
+  activityDays?: number
 }
 
 export type Send = (path: string, init?: RequestInit & { json?: unknown }) => Promise<Response>
@@ -51,10 +52,20 @@ export async function startVocator({
   sendMail,
   webDir = '/nowhere',
   organisation,
+  activityDays = 31,
 }: Options) {
   const port = await freePort()
   const publicUrl = `http://127.0.0.1:${port}`
-  const app = await createApp({ db, publicUrl, organisation, secret, sendMail, pluginsDir, webDir })
+  const app = await createApp({
+    db,
+    publicUrl,
+    organisation,
+    secret,
+    sendMail,
+    pluginsDir,
+    webDir,
+    activityDays,
+  })
   const server = app.listen(port, '127.0.0.1')
   await once(server, 'listening')
   const auth = createAuth({ db, publicUrl, secret })

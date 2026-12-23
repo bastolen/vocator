@@ -79,6 +79,43 @@ test('a plugin is only for people who are logged in and have its permission', as
   expect(list).toEqual([{ id: expect.any(String), name: 'Mine' }])
 })
 
+test('a plugin writes in the activity log, together with its own change', async () => {
+  const send = await startApp()
+  const greet = (name: string) => send('/auth/api/plugins/hello/greetings', { json: { name } })
+  await greet('Zoe')
+  const { entries } = await (await send('/auth/api/activity?kind=hello:greeted')).json()
+  expect(entries[0]).toMatchObject({ kind: 'hello:greeted', userName: 'Admin', subjectName: 'Zoe' })
+  const { plugins } = await (await send('/auth/api/activity/about')).json()
+  expect(plugins).toEqual([
+    {
+      title: 'Hello',
+      titles: { nl: 'Hallo' },
+      kinds: [
+        {
+          kind: 'hello:greeted',
+          label: 'Greeting',
+          labels: { nl: 'Begroeting' },
+          sentence: '{who} greeted {what}',
+          sentences: { nl: '{who} heeft {what} begroet' },
+        },
+      ],
+    },
+  ])
+})
+
+test('a plugin can only write the kinds in its package.json', async () => {
+  const server = `export default ({ db, record }) => record(db, { kind: 'typo' })`
+  const activity = [{ key: 'made', label: 'Made' }]
+  const vocator = { id: 'log-typo', title: 'Typo', activity }
+  addPlugin(pluginsDir, makePackage('log-typo', { vocator }, server))
+  const get = await startApp()
+  const plugins = await (await get('/auth/api/plugins')).json()
+  expect(plugins).toContainEqual(
+    expect.objectContaining({ id: 'log-typo', error: expect.stringContaining('"typo"') }),
+  )
+  removePlugin(pluginsDir, 'log-typo')
+})
+
 test('a plugin adds a screen that uses the React of Vocator', async () => {
   const get = await startApp()
   const [plugin] = await (await get('/auth/api/plugins')).json()

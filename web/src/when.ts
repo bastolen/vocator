@@ -31,6 +31,20 @@ export function useWhen() {
       const thisYear = then.getFullYear() === new Date().getFullYear()
       return date(then, { day: 'numeric', month: 'long', ...(!thisYear && { year: 'numeric' }) })
     },
+    /** The heading above everything of one day: "Today" or "Friday 8 January". */
+    heading(then: Date) {
+      const days = daysAgo(then)
+      if (days < 2) return capital(relative.format(-days, 'day'))
+      const thisYear = then.getFullYear() === new Date().getFullYear()
+      return capital(
+        date(then, {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          ...(!thisYear && { year: 'numeric' }),
+        }),
+      )
+    },
     /** Only the day: "yesterday" or "3 days ago". */
     day: (value: string) => relative.format(-daysAgo(new Date(value)), 'day'),
   }

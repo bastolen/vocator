@@ -10,7 +10,7 @@ A plugin is an npm package. Copy
 
 | File | What it does |
 | --- | --- |
-| `package.json` | `"vocator"` holds the id of the plugin, its title in the menu, and its [permissions](permissions.md) |
+| `package.json` | `"vocator"` holds the id of the plugin, its title in the menu, its [permissions](permissions.md) and its [activity](activity.md) |
 | `src/server.ts` | Exports a function that adds routes to an [Express](https://expressjs.com) router, at `/auth/api/plugins/<id>` |
 | `src/screen.tsx` | Exports a React component, shown at `/auth/plugins/<id>` |
 
@@ -25,6 +25,7 @@ Your function in `server.ts` gets:
 | `router` | Only lets in people who are signed in. `request.user` is the one who asks |
 | `allow('hello.greet')` | Says who may use a route, here people whose role has [that permission](permissions.md) |
 | `db` | The database, through [Kysely](https://kysely.dev). `user_id` in the database is `userId` in the code |
+| `record(…)` | Writes down in the [activity log](activity.md) what someone did |
 | `migrate({ … })` | Creates and changes [your own tables](tables.md) |
 
 Check input with [Zod](https://zod.dev). Vocator answers with status 400 when it does not match.

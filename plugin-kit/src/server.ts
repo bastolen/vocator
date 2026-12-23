@@ -58,6 +58,23 @@ declare global {
 /** Changes to the database tables. They run once each, in the order of their names. */
 export type Migrations = Record<string, (db: Kysely<any>) => Promise<void>>
 
+/** One line in the activity log, which administrators read under Activity in the settings. */
+export interface ActivityEntry {
+  /** One of the keys under `activity` in the package.json of the plugin. */
+  kind: string
+  /** Who did it: `request.user.id`. Leave it out for something that happens by itself. */
+  userId?: string
+  /** To whom or what. Give the id too when it is a user, so the filter on a person finds it. */
+  subject?: { id?: string; name: string }
+  /**
+   * What else to know. A value that changed is `[old, new]`: `{ name: ['Spring', 'Summer'] }`.
+   * Never put a password, link or code in it.
+   */
+  details?: Record<string, unknown>
+  /** The address of the visitor: `request.ip`. */
+  address?: string
+}
+
 /** What Vocator gives to the server part of a plugin. */
 export interface PluginContext {
   /** An Express router. Its routes live under `/auth/api/plugins/<id>`, only for logged-in users. */
@@ -74,6 +91,11 @@ export interface PluginContext {
    *   `{ reach: false }` is for an answer without items of others, such as after making a new one.
    */
   allow(permission: string, options?: { reach?: boolean }): RequestHandler
+  /**
+   * Writes down what someone did, in the activity log. Give it the transaction of the change, so
+   * there is never one without the other. Without a transaction, give it `db`.
+   */
+  record(db: Kysely<Database>, entry: ActivityEntry): Promise<void>
 }
 
 /** The default export of a plugin's `src/server.ts`. */

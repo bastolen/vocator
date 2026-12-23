@@ -19,6 +19,7 @@ import { ConfirmPassword } from './confirm-password.tsx'
 import { Mark } from './mark.tsx'
 import { PhoneMenu } from './phone-menu.tsx'
 import { PluginScreen } from './plugin-screen.tsx'
+import { ActivityPage } from './settings/activity-page.tsx'
 import { AccountPage, useLogOut } from './settings/account-page.tsx'
 import { Leave, loginAddress, WithSession } from './session.tsx'
 import { PluginsPage } from './settings/plugins-page.tsx'
@@ -137,6 +138,7 @@ function Workspace({
                   <Route path="/settings/roles" element={phone ? <RolesPage /> : <RolePage />} />
                   <Route path="/settings/roles/:id" element={<RolePage />} />
                   <Route path="/settings/plugins" element={<PluginsPage plugins={plugins} />} />
+                  <Route path="/settings/activity" element={<ActivityPage />} />
                 </>
               )}
               {withScreen.map((plugin) => (

@@ -20,6 +20,7 @@ docker compose up --detach
 | `PORT` | The port on the server | `4000` |
 | `SMTP_URL` | The mail server | No email |
 | `MAIL_FROM` | The sender of the emails | No email |
+| `ACTIVITY_DAYS` | After how many days an entry of the [activity log](../use/activity.md) is deleted. 1 or more | `31` |
 
 Put single quotes around a value with a `$`, a `#` or a space in it.
 

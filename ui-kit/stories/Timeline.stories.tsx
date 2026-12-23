@@ -1,11 +1,12 @@
 import { CursorClickIcon, EnvelopeOpenIcon } from '@phosphor-icons/react'
-import { Timeline } from '@vocator/ui-kit'
+import { Page, Timeline } from '@vocator/ui-kit'
 import preview from '../.storybook/preview.tsx'
 
 /**
  * What happened, newest first, with a heading per day.
  *
  * - Start each line with what someone did: "Opened Autumn open evening".
+ * - Right under the title of a screen, set `heading` to `h2`. Inside a `Section`, leave it out.
  * - Use `person` when it matters who did it, and `icon` when it matters what it was.
  */
 const meta = preview.meta({
@@ -44,5 +45,35 @@ export const Examples = meta.story(function Example() {
         },
       ]}
     />
+  )
+})
+
+/** Everything on a screen, with more than one line about what changed. */
+export const OnAScreen = meta.story(function Example() {
+  return (
+    <Page title="Activity">
+      <Timeline
+        heading="h2"
+        days={[
+          {
+            title: 'Today',
+            events: [
+              {
+                id: '1',
+                time: '09:42',
+                person: 'Noor Visser',
+                title: 'Noor Visser changed the role of Lotte Smit',
+                detail: (
+                  <>
+                    <span className="block">Role: from Editor to Marketer</span>
+                    <span className="block">IP address 203.0.113.5</span>
+                  </>
+                ),
+              },
+            ],
+          },
+        ]}
+      />
+    </Page>
   )
 })

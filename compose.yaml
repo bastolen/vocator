@@ -15,6 +15,7 @@ services:
       ORGANISATION: ${ORGANISATION:-}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}
+      ACTIVITY_DAYS: ${ACTIVITY_DAYS:-31}
     # Only reachable from this computer. For visitors from elsewhere, see
     # docs/src/content/docs/install/domain.md.
     ports: ['127.0.0.1:${PORT:-4000}:4000']
