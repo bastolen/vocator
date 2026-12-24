@@ -28,6 +28,8 @@ declare module '@vocator/plugin-kit/server' {
     patterns: {
       id: Generated<string>
       name: string
+      /** Empty for one without a category. */
+      category: Generated<string>
       /** Emails point to a synced pattern. Of a normal one, they get the blocks themselves. */
       synced: ColumnType<boolean, boolean, never>
       draft: PatternContent
@@ -46,7 +48,10 @@ declare module '@vocator/plugin-kit/server' {
 }
 
 const Id = z.object({ id: z.uuid() })
-const Named = z.object({ name: Words(200).pipe(z.string().trim().min(1)) })
+const Named = z.object({
+  name: Words(200).pipe(z.string().trim().min(1)),
+  category: Words(60).pipe(z.string().trim()).optional(),
+})
 const Revision = z.string().regex(/^[0-9a-f]{32}$/)
 const NewPattern = Named.extend({
   synced: z.boolean(),
@@ -71,6 +76,20 @@ const reader = guard(({ user }) => {
   if (!user.may('emails.view') && !user.may('patterns.view')) throw notAllowed()
 })
 
+/** The category as another pattern has it, so "Headers" and "headers" are not two of them. */
+async function sameCategory(db: Kysely<Database>, category: string, except?: string) {
+  if (!category) return ''
+  const same = await db
+    .selectFrom('patterns')
+    .select('category')
+    .where((row) => row(row.fn('lower', ['category']), '=', row.fn('lower', [row.val(category)])))
+    .where('deletedAt', 'is', null)
+    .$if(except !== undefined, (query) => query.where('id', '!=', except!))
+    .orderBy('id')
+    .executeTakeFirst()
+  return same?.category ?? category
+}
+
 /** The routes of patterns, at `/auth/api/patterns`. */
 export function patternsRouter({ db, allow, publicUrl }: Options) {
   const router = Router()
@@ -79,7 +98,8 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
     const patterns = await db
       .selectFrom('patterns')
       .leftJoin('users', 'users.id', 'patterns.changedBy')
-      .select(['patterns.id', 'patterns.name', 'synced', 'changedAt', 'users.name as changedBy'])
+      .select(['patterns.id', 'patterns.name', 'category', 'synced', 'changedAt'])
+      .select('users.name as changedBy')
       .select(sql<boolean>`published_revision is distinct from revision`.as('changed'))
       .select(sql<boolean>`published is not null`.as('published'))
       .select(
@@ -97,7 +117,7 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
   })
 
   router.post('/', allow('patterns.edit'), async (request, response) => {
-    const { name, synced, content } = NewPattern.parse(request.body)
+    const { name, category = '', synced, content } = NewPattern.parse(request.body)
     if (synced && !request.user.may('emails.edit')) throw notAllowed()
     // Made of blocks in an email, it is live right away. That email shows a synced one now.
     const published = content ?? null
@@ -107,6 +127,7 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
       const { id } = await transaction
         .insertInto('patterns')
         .values({
+          category: await sameCategory(transaction, category),
           ...{ name, synced, draft: content ?? emptyPattern(), revision },
           ...{ published, publishedRevision: published && revision },
           ...{ createdBy: request.user.id, changedBy: request.user.id },
@@ -125,7 +146,8 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
     const pattern = await db
       .selectFrom('patterns')
       .leftJoin('users', 'users.id', 'patterns.changedBy')
-      .select(['patterns.id', 'patterns.name', 'synced', 'draft', 'revision', 'publishedRevision'])
+      .select(['patterns.id', 'patterns.name', 'category', 'synced', 'draft'])
+      .select(['revision', 'publishedRevision'])
       .select(['changedAt', 'changedBy as changedById', 'users.name as changedBy'])
       .where('patterns.id', '=', id)
       .where('deletedAt', 'is', null)
@@ -216,22 +238,25 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
 
   router.put('/:id/name', allow('patterns.edit'), async (request, response) => {
     const { id } = Id.parse(request.params)
-    const { name } = Named.parse(request.body)
+    const { name, category: wanted } = Named.parse(request.body)
     await db.transaction().execute(async (transaction) => {
       const old = await transaction
         .selectFrom('patterns')
-        .select('name')
+        .select(['name', 'category'])
         .where('id', '=', id)
         .where('deletedAt', 'is', null)
         .forUpdate()
         .executeTakeFirst()
       if (!old) throw noPattern()
-      if (old.name === name) return
+      const category =
+        wanted === undefined ? old.category : await sameCategory(transaction, wanted, id)
+      if (old.name === name && old.category === category) return
       await transaction
         .updateTable('patterns')
-        .set({ name, changedBy: request.user.id, changedAt: sql`now()` })
+        .set({ name, category, changedBy: request.user.id, changedAt: sql`now()` })
         .where('id', '=', id)
         .execute()
+      if (old.name === name) return
       await write(transaction, request, 'pattern.renamed', { id, name }, { name: [old.name, name] })
     })
     response.json({ id })

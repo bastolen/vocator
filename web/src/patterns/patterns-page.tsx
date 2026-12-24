@@ -70,6 +70,7 @@ export function PatternsPage() {
                   detail={
                     <>
                       <Kind {...pattern} />
+                      {pattern.category && <bdi className="block">{pattern.category}</bdi>}
                       {pattern.synced && <span className="block">{usedIn(pattern)}</span>}
                     </>
                   }
@@ -85,7 +86,7 @@ export function PatternsPage() {
                 {
                   id: 'name',
                   title: text.name,
-                  width: '32%',
+                  width: '27%',
                   cell: ({ id, name }) => (
                     <TextLink alone to={`/patterns/${id}`} className="text-[15px] text-text">
                       <bdi>{name}</bdi>
@@ -93,21 +94,29 @@ export function PatternsPage() {
                   ),
                 },
                 {
+                  id: 'category',
+                  title: text.category,
+                  width: '16%',
+                  cell: ({ category }) => (
+                    <bdi className="text-text-muted wrap-anywhere">{category}</bdi>
+                  ),
+                },
+                {
                   id: 'kind',
                   title: text.kind,
-                  width: '20%',
+                  width: '18%',
                   cell: (pattern) => <Kind {...pattern} />,
                 },
                 {
                   id: 'used',
                   title: text.usedIn,
-                  width: '16%',
+                  width: '12%',
                   cell: (pattern) => <span className="text-text-muted">{usedIn(pattern)}</span>,
                 },
                 {
                   id: 'changed',
                   title: text.lastChanged,
-                  width: '25%',
+                  width: '20%',
                   cell: (pattern) => <span className="text-text-muted">{lastChange(pattern)}</span>,
                 },
                 {

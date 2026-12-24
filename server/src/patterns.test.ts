@@ -243,6 +243,36 @@ test('a draft can be looked at next to the live version, and discarded', async (
   await expectRefused(send(`${path}/${fresh}/preview?version=live`), 404, 'no-pattern')
 })
 
+test('patterns have a category, spelled the same everywhere', async () => {
+  const add = async (name: string, category?: string) => {
+    const json = { name, synced: false, ...(category !== undefined && { category }) }
+    return (await answer(send(path, { json }), 201)).id
+  }
+  const [one, two, none] = [
+    await add('One', ' Headers '),
+    await add('Two', 'HEADERS'),
+    await add('X'),
+  ]
+  const categories = async () => {
+    const list: { id: string; category: string }[] = await answer(send(path))
+    return [one, two, none].map((id) => list.find((row) => row.id === id)!.category)
+  }
+  expect(await categories()).toEqual(['Headers', 'Headers', ''])
+
+  await db.deleteFrom('activity').execute()
+  const change = (id: string, json: object) => answer(send(`${path}/${id}/name`, put(json)))
+  await change(one, { name: 'One', category: 'headers' })
+  await change(two, { name: 'Two', category: '' })
+  await change(none, { name: 'X', category: 'Footers' })
+  // Only a new name leaves the category as it is.
+  await change(none, { name: 'Y' })
+  expect(await categories()).toEqual(['Headers', '', 'Footers'])
+  expect(await read(none)).toMatchObject({ name: 'Y', category: 'Footers' })
+  expect(await entries()).toEqual([['pattern.renamed', 'Y', { name: ['X', 'Y'] }]])
+  const long = { name: 'X', category: 'x'.repeat(61) }
+  await expectRefused(send(`${path}/${one}/name`, put(long)), 400, 'check-input')
+})
+
 test('someone inserts the live version of a normal pattern, and nothing else changes', async () => {
   const id = await make([text('Live')], false)
   const synced = await make(footer('Clay'))

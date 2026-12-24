@@ -15,6 +15,7 @@ import {
 import { useState } from 'react'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
+import { CategoryField } from './category-field.tsx'
 import { patternWords } from './words.ts'
 
 interface Named {
@@ -31,12 +32,12 @@ export interface Uses {
 }
 
 interface Props {
-  pattern: Named & { synced: boolean }
+  pattern: Named & { category: string; synced: boolean }
   onRenamed: () => void
   onDeleted: () => void
 }
 
-/** Renaming and deleting, for whoever may do that. */
+/** The name, the category and deleting, for whoever may do that. */
 export function PatternMenu({ pattern, onRenamed, onDeleted }: Props) {
   const text = useWords(patternWords)
   const own = useWords(words)
@@ -84,18 +85,20 @@ function Rename({
   onClose,
   onDone,
 }: {
-  pattern: Named
+  pattern: Props['pattern']
   onClose: () => void
   onDone: () => void
 }) {
   const text = useWords(patternWords)
   const own = useWords(words)
   const [name, setName] = useState(pattern.name)
+  const [category, setCategory] = useState(pattern.category)
   const { busy, run, problem } = useTask()
   const save = () =>
     run(async () => {
-      await api(`/patterns/${pattern.id}/name`, { method: 'PUT', json: { name } })
-      toast({ title: text.renamed(name.trim()) })
+      await api(`/patterns/${pattern.id}/name`, { method: 'PUT', json: { name, category } })
+      const isRenamed = name.trim() !== pattern.name
+      toast({ title: isRenamed ? text.renamed(name.trim()) : text.saved })
       onDone()
     })
   return (
@@ -125,6 +128,7 @@ function Rename({
         value={name}
         onChange={(event) => setName(event.target.value)}
       />
+      <CategoryField value={category} onChange={setCategory} />
     </Dialog>
   )
 }

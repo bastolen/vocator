@@ -6,6 +6,8 @@ import { expand, patternsIn, type Block } from '../../../server/src/email-conten
 export interface PatternRow {
   id: string
   name: string
+  /** Empty for one without a category. */
+  category: string
   synced: boolean
   /** Whether it was ever published. Until then, nobody can insert it. */
   published: boolean

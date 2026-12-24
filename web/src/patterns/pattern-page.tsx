@@ -27,6 +27,7 @@ import { patternWords, type PatternWords } from './words.ts'
 interface Pattern {
   id: string
   name: string
+  category: string
   synced: boolean
   draft: PatternContent
   /** That of a new email, to show the pattern in. */

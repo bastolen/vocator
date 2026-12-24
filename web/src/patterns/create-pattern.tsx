@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { patternsIn, type Block } from '../../../server/src/email-content.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
+import { CategoryField } from './category-field.tsx'
 import type { Inside } from './use-patterns.ts'
 import { patternWords } from './words.ts'
 
@@ -27,6 +28,7 @@ export function CreatePattern({
   const own = useWords(words)
   const { may } = useUser()
   const [name, setName] = useState('')
+  const [category, setCategory] = useState('')
   const [synced, setSynced] = useState(false)
   const { busy, run, problem } = useTask()
   const cannot = !may('emails.edit')
@@ -40,7 +42,7 @@ export function CreatePattern({
           : undefined
   const create = () =>
     run(async () => {
-      const json = { name, synced, ...(blocks && { content: { format: 3, blocks } }) }
+      const json = { name, category, synced, ...(blocks && { content: { format: 3, blocks } }) }
       const { id } = await api<{ id: string }>('/patterns', { json })
       onMade({ id, name: name.trim(), synced })
     })
@@ -72,6 +74,7 @@ export function CreatePattern({
         value={name}
         onChange={(event) => setName(event.target.value)}
       />
+      <CategoryField value={category} onChange={setCategory} />
       <Switch
         label={text.synced}
         hint={cannot ?? text.syncedHint}
