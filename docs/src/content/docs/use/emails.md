@@ -40,6 +40,10 @@ name.
 The new email gets everything that is in the template, also its theme. After that, the two have nothing to
 do with each other: a change to one never reaches the other.
 
+To make a template of an email, open the menu with the three dots and choose **Save as template**. It gets the
+draft as you see it. Two saved templates cannot have the same name. To change a template, make an email from
+it, save that as a new template and delete the old one.
+
 An email in MJML can be a template too. The new email then starts in MJML.
 
 The bin on a template deletes it. You can delete the ones you saved, and all of them when your role may

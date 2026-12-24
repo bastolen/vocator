@@ -57,6 +57,7 @@ const en = {
     'theme-exists':
       'There is already a theme with this name. Replace that one, or change the name in theme.json.',
     'no-template': 'This template does not exist any more.',
+    'template-exists': 'There is already a template with this name. Choose another name.',
     'draft-changed': 'Someone else changed this in the meantime. Reload the page to see it.',
     'nothing-new': 'Nothing has changed since the last version.',
     'not-finished': 'This email is not finished yet.',
@@ -563,6 +564,7 @@ const nl: typeof en = {
     'theme-exists':
       'Er is al een thema met deze naam. Vervang dat thema, of wijzig de naam in theme.json.',
     'no-template': 'Deze template bestaat niet meer.',
+    'template-exists': 'Er is al een template met deze naam. Kies een andere naam.',
     'draft-changed':
       'Iemand anders heeft dit intussen gewijzigd. Herlaad de pagina om het te zien.',
     'nothing-new': 'Er is niets gewijzigd sinds de laatste versie.',

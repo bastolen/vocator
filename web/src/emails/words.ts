@@ -21,6 +21,11 @@ const en = {
   copy: 'Make a copy',
   copyOf: (name: string) => `Copy of ${name}`,
   copied: (name: string) => `${name} is ready to change`,
+  saveTemplate: 'Save as template',
+  saveTemplateText:
+    'A new email can start with everything that is in this one now. What you change here later does not reach the template.',
+  templateNameHint: 'Everyone who makes an email sees it.',
+  templateSaved: (name: string) => `${name} is saved as a template`,
   deleteEmail: 'Delete email',
   deleteText: 'The draft and every version go away. This cannot be undone.',
 
@@ -344,6 +349,11 @@ const nl: typeof en = {
   copy: 'Kopie maken',
   copyOf: (name) => `Kopie van ${name}`,
   copied: (name) => `Je kunt ${name} nu wijzigen`,
+  saveTemplate: 'Opslaan als template',
+  saveTemplateText:
+    'Een nieuwe e-mail kan beginnen met alles wat nu in deze staat. Wat je hier later wijzigt, komt niet in de template.',
+  templateNameHint: 'Iedereen die een e-mail maakt, ziet deze naam.',
+  templateSaved: (name) => `${name} is opgeslagen als template`,
   deleteEmail: 'E-mail verwijderen',
   deleteText: 'Het concept en alle versies verdwijnen. Je kunt dit niet ongedaan maken.',
 

@@ -50,6 +50,8 @@ const Default = z.object({ id: z.uuid().nullable() })
 const NewTemplate = z.object({
   email: z.uuid(),
   name: Words(200).pipe(z.string().trim().min(1)),
+  /** What someone has on their screen, so nobody saves what they did not see. */
+  revision: z.string().max(32).optional(),
 })
 
 interface Options {
@@ -285,19 +287,25 @@ export function templatesRouter({ db, allow, publicUrl }: Options & { publicUrl:
 
   /** Saves the draft of an email to start others from. */
   router.post('/', allow('emails.edit'), async (request, response) => {
-    const { email: emailId, name } = NewTemplate.parse(request.body)
+    const { email: emailId, name, revision } = NewTemplate.parse(request.body)
     const id = await db.transaction().execute(async (transaction) => {
       const email = await transaction
         .selectFrom('emails')
-        .select(['name', 'draft'])
+        .select(['name', 'draft', 'revision'])
         .where('id', '=', emailId)
         .executeTakeFirst()
       if (!email) throw fail(404, 'This email does not exist.', 'no-email')
+      if (revision && revision !== email.revision)
+        throw fail(409, 'Someone else changed this draft.', 'draft-changed')
       const { id } = await transaction
         .insertInto('emailTemplates')
         .values({ name, content: email.draft, createdBy: request.user.id })
         .returning('id')
         .executeTakeFirstOrThrow()
+        .catch((error) => {
+          if (!isTaken(error)) throw error
+          throw fail(409, 'There is already a template with this name.', 'template-exists')
+        })
       await write(transaction, request, 'template.made', { id, name }, { copyOf: email.name })
       return id
     })

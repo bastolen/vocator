@@ -200,7 +200,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
           <EmailMenu
             id={id}
             name={state.name.trim() || email.name}
-            beforeCopy={draft.flush}
+            draft={draft}
             onDeleted={() => {
               draft.forget()
               navigate('/emails')

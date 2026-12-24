@@ -332,6 +332,35 @@ test('save an own email as a template, start from it and delete it', async () =>
   ])
 })
 
+test('two saved templates cannot have the same name', async () => {
+  const theme = await upload('Meadow')
+  const email = await makeEmail()
+  const save = (name: string) => send(templates, { json: { email, name } })
+  const answers = await Promise.all(['Monthly', 'monthly', ' MONTHLY '].map(save))
+  expect(answers.map(({ status }) => status).toSorted()).toEqual([201, 409, 409])
+  const { code } = await answer(save('Monthly'), 409)
+  expect(code).toBe('template-exists')
+  const { saved, themes: all } = await list()
+  expect(saved).toHaveLength(1)
+  // A theme has its own list, so the same name is no problem there.
+  await answer(save(all[1].templates[0].name), 201)
+  await answer(send(`${themes}/${theme}`, zip(zipOf('Meadow'), 'PUT')))
+  await answer(send(`${templates}/${saved[0].id}`, remove))
+  await answer(save('Monthly'), 201)
+})
+
+test('a template is what someone saw, and not what someone else saved since', async () => {
+  const email = await makeEmail()
+  const { draft, revision } = await read(email)
+  const next = await save(email, { ...draft, subject: [{ type: 'text', text: 'Newer' }] })
+  const json = { email, name: 'Monthly', revision }
+  expect((await answer(send(templates, { json }), 409)).code).toBe('draft-changed')
+  expect((await list()).saved).toEqual([])
+  const { id } = await answer(send(templates, { json: { ...json, revision: next } }), 201)
+  const started = await read(await makeEmail({ template: id }))
+  expect(started.draft.subject).toEqual([{ type: 'text', text: 'Newer' }])
+})
+
 test('a preview has the look of the theme, and nothing in it can do anything', async () => {
   await upload('Meadow', '#123456')
   const [{ id }] = (await list()).themes[1].templates
@@ -345,6 +374,24 @@ test('a preview has the look of the theme, and nothing in it can do anything', a
   expect(html).toContain('Thank you')
   expect(html).toContain('#123456')
   await answer(preview(crypto.randomUUID()), 404)
+})
+
+test('an email in MJML can be a template too, also with a mistake in it', async () => {
+  const email = await makeEmail()
+  const { draft } = await read(email)
+  const code = (inside: string) => `<mjml><mj-body>${inside}</mj-body></mjml>`
+  const start = async (name: string, mjml: string) => {
+    const revision = await save(email, { ...draft, mjml })
+    const { id } = await answer(send(templates, { json: { email, name, revision } }), 201)
+    expect((await read(await makeEmail({ template: id }))).draft.mjml).toBe(mjml)
+    const response = await send(`${templates}/${id}/preview`)
+    expect(response.status).toBe(200)
+    return response.text()
+  }
+  const text = '<mj-section><mj-column><mj-text>Hi {{firstName|friend}}</mj-text></mj-column>'
+  expect(await start('Code', code(`${text}</mj-section>`))).toContain('Hi friend')
+  await start('Mistake', code(text))
+  await start('Nothing', '')
 })
 
 test('blocks in columns get a new id too', async () => {
