@@ -60,6 +60,9 @@ async function addField(name: string, more: object = {}): Promise<string> {
   expect(response.status).toBe(201)
   return (await response.json()).id
 }
+const deleteField = (id: string) =>
+  admin(`/auth/api/contact-fields/${id}`, { method: 'DELETE' })
+
 test('the editor gets every contact field, and the label and value of a choice', async () => {
   const [contact] = await json('/merge-sources')
   expect(contact).toMatchObject({ id: 'contact', title: 'Contact' })
@@ -142,6 +145,57 @@ test('a field without a source, or with a wrong name, cannot be saved', async ()
     })
     expect(response.status).toBe(400)
   }
+})
+
+test('a field that an email or a pattern uses cannot be deleted', async () => {
+  const course = await addField('course')
+  await addField('course_level')
+  const uses = (send = admin) => json(`/contact-fields/${course}/use`, send)
+  // Another field with the same start, and normal text, do not count.
+  const text: Part = { type: 'text', text: 'contact:course' }
+  await email(content([paragraph(field('contact:course_level'), text)]))
+  expect(await uses()).toEqual({ contacts: 0, emails: [], patterns: [], total: 0 })
+
+  const inText = await email(content([paragraph(field('contact:course'))]), 'A text')
+  const inLink = await email(
+    content([button('https://example.com/?c={{contact:course|none}}')]),
+    'B link',
+  )
+  const inCode = await email(content([], { mjml: '<mjml>{{ contact:course }}</mjml>' }), 'C code')
+  const pattern = await (
+    await admin('/auth/api/patterns', {
+      json: {
+        ...{ name: 'Header', synced: false },
+        content: { format: 3, blocks: [paragraph(field('contact:course'))] },
+      },
+    })
+  ).json()
+  expect(await uses()).toEqual({
+    contacts: 0,
+    emails: [
+      { id: inText.id, name: 'A text' },
+      { id: inLink.id, name: 'B link' },
+      { id: inCode.id, name: 'C code' },
+    ],
+    patterns: [{ id: pattern.id, name: 'Header' }],
+    total: 4,
+  })
+  // The names are only for people who may see them.
+  const other = await vocator.logInWithRole({ 'fields.view': 'all' })
+  expect(await uses(other)).toEqual({ contacts: 0, emails: [], patterns: [], total: 4 })
+  const refused = await deleteField(course)
+  expect([refused.status, (await refused.json()).code]).toEqual([409, 'field-in-use'])
+
+  // What people get now counts as well, but not the versions before it.
+  expect((await publish(inText.id, inText.revision)).status).toBe(201)
+  await admin(`/auth/api/emails/${inLink.id}`, { method: 'DELETE' })
+  await admin(`/auth/api/emails/${inCode.id}`, { method: 'DELETE' })
+  await admin(`/auth/api/patterns/${pattern.id}`, { method: 'DELETE' })
+  const { revision } = await save(inText.id, content([button('https://example.com')]))
+  expect((await uses()).total).toBe(1)
+  expect((await publish(inText.id, revision)).status).toBe(201)
+  expect((await uses()).total).toBe(0)
+  expect((await deleteField(course)).status).toBe(200)
 })
 
 test('a version from before still fills in its fields, also after putting it back', async () => {

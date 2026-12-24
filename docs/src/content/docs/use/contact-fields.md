@@ -56,6 +56,10 @@ such as `{{contact:favorite_course}}`.
 
 ## Delete a field
 
+You cannot delete a field while an email or a [pattern](patterns.md) uses it. Vocator shows which ones, with a link to
+each. The draft and the newest version of an email both count, so take the field out and publish the email again. Older
+versions do not count.
+
 You first see how many contacts have the field filled in. After you delete it, nobody sees it any more. For 30 days
 you can **Restore** it with all its values, under **Deleted fields**. After that, Vocator erases the values. With
 **Erase now** that happens at once, and you cannot undo it.
