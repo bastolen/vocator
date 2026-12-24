@@ -237,7 +237,7 @@ test('a quote has its line at the start, and a pull quote is large with the name
   const pull = await render(email([{ ...quote, by: ' ', look: 'pull' as const }]))
   const large = fillHtml(pull.html, {})
   expect(large).toContain('<td align="center" style="border-top:3px')
-  expect(large).toContain('margin:0;font-size:22px')
+  expect(large).toMatch(/<div\s+style="[^"]*font-size:22px;line-height:32px;text-align:center/)
   expect(large).not.toMatch(/<\/blockquote><p/)
   const arabic = await render(email([{ ...quote, lines: [line(text('مرحبا'))] }], [text('مرحبا')]))
   expect(fillHtml(arabic.html, {})).toContain('border-right:3px')
@@ -509,7 +509,7 @@ test('the whole email has colors and a width', async () => {
 test('a color or a width that is not one is refused', () => {
   const good = (style: object) => Content.safeParse({ ...email([]), style }).success
   expect(good({ background: '#7a1f45', width: 320 })).toBe(true)
-  for (const background of ['red', '#fff', '#7a1f45;x', '#7a1f45"', 'url(x)']) {
+  for (const background of ['Red', '#fff', '#7a1f45;x', '#7a1f45"', 'url(x)']) {
     expect(good({ background })).toBe(false)
   }
   for (const width of [319, 901, 600.5, '600']) expect(good({ width })).toBe(false)

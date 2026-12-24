@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { EmailStyle, Style } from './email-style.ts'
 
 /**
  * What an email is made of: a subject, a line for the inbox and a list of blocks. It is stored as
@@ -43,20 +44,11 @@ const PlainParts = z
   )
   .max(500)
 
-/** The size and the line height in pixels of H1 to H6. The editor and the emails use the same ones. */
-export const headingSizes = {
-  1: [28, 36],
-  2: [24, 32],
-  3: [20, 28],
-  4: [18, 26],
-  5: [16, 24],
-  6: [14, 22],
-} as const
-
-export type HeadingLevel = keyof typeof headingSizes
+export { emailWidth, headingSizes, type HeadingLevel, type Style } from './email-style.ts'
 
 const id = z.string().regex(/^[\w-]{1,40}$/)
 const align = z.enum(['start', 'center', 'end']).optional()
+const style = Style.optional()
 const Line = z.object({ text: Parts })
 /** How far in an item can be. 0 is the list itself. */
 export const deepest = 4
@@ -71,8 +63,9 @@ const leaves = [
     align,
     /** H1 to H6. A heading without it is an H1. */
     level: z.literal([1, 2, 3, 4, 5, 6]).optional(),
+    style,
   }),
-  z.object({ id, type: z.literal('text'), lines: z.array(Line).max(500), align }),
+  z.object({ id, type: z.literal('text'), lines: z.array(Line).max(500), align, style }),
   z.object({
     id,
     type: z.literal('quote'),
@@ -82,6 +75,7 @@ const leaves = [
     by: Words(200).optional(),
     /** Large and in the middle, to draw attention. Without it, there is a line next to the quote. */
     look: z.literal('pull').optional(),
+    style,
   }),
   z.object({
     id,
@@ -92,17 +86,10 @@ const leaves = [
     start: z.int().min(firstNumber.least).max(firstNumber.most).optional(),
     /** Counts down. */
     reversed: z.literal(true).optional(),
+    style,
   }),
-  z.object({
-    id,
-    type: z.literal('button'),
-    text: PlainParts,
-    link: Words(2000),
-    align,
-    /** What nobody chose is not in here. Without a width, a button is as wide as its text. */
-    style: z.object({ width: z.literal('full').optional() }).optional(),
-  }),
-  z.object({ id, type: z.literal('line') }),
+  z.object({ id, type: z.literal('button'), text: PlainParts, link: Words(2000), align, style }),
+  z.object({ id, type: z.literal('line'), align, style }),
 ] as const
 const Leaf = z.discriminatedUnion('type', leaves)
 
@@ -124,8 +111,9 @@ export const layouts: Record<number, number[][]> = {
 const Columns = z.object({
   id,
   type: z.literal('columns'),
+  style,
   columns: z
-    .array(z.object({ width: z.number(), blocks: z.array(Leaf).max(500) }))
+    .array(z.object({ width: z.number(), style, blocks: z.array(Leaf).max(500) }))
     .refine((columns) =>
       layouts[columns.length]?.some((widths) =>
         widths.every((width, index) => width === columns[index]!.width),
@@ -133,19 +121,6 @@ const Columns = z.object({
     ),
 })
 const Block = z.discriminatedUnion('type', [...leaves, Columns])
-
-/** The width of an email in pixels. */
-export const emailWidth = { least: 320, most: 900, standard: 600 }
-
-const Colour = z.string().regex(/^#[0-9a-f]{6}$/)
-/** The look of the whole email. What nobody chose is not in here. */
-const EmailStyle = z.object({
-  /** Around the email. */
-  background: Colour.optional(),
-  /** Behind the blocks. */
-  contentBackground: Colour.optional(),
-  width: z.int().min(emailWidth.least).max(emailWidth.most).optional(),
-})
 
 /** What comes behind the web links of an email, so a website can count where visitors come from. */
 export const utmTags = ['source', 'medium', 'campaign', 'term', 'content'] as const
@@ -175,7 +150,7 @@ export type Columns = z.infer<typeof Columns>
 export type Block = Leaf | Columns
 export type Content = z.infer<typeof Content>
 export type Utm = z.infer<typeof Utm>
-export type EmailStyle = z.infer<typeof EmailStyle>
+export type { EmailStyle }
 
 export const newContent = (): Content => ({
   format: 3,
@@ -206,7 +181,7 @@ export interface Problem {
 const isEmpty = (parts: Part[]) =>
   parts.every((part) => part.type === 'text' && part.text.trim() === '')
 
-/** Every block, also those in columns. */
+/** Every block with something to show, also those in columns. */
 export const leavesOf = (blocks: Block[]): Leaf[] =>
   blocks.flatMap((block) =>
     block.type === 'columns' ? block.columns.flatMap(({ blocks }) => blocks) : [block],

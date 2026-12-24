@@ -62,7 +62,7 @@ export function newBlock(type: Kind, id: string, blocks: Block[] = []): Block {
       return {
         id,
         type,
-        level: leavesOf(blocks).some((leaf) => leaf.type === type) ? 2 : 1,
+        level: leavesOf(blocks).some(({ type }) => type === 'heading') ? 2 : 1,
         text: [],
       }
     case 'columns':
@@ -127,7 +127,8 @@ export const remove = (blocks: Block[], id: string): Block[] =>
         : block,
     )
 
-const equal = (columns: { blocks: Leaf[] }[]) => columns.map(({ blocks }) => ({ width: 1, blocks }))
+const equal = (columns: Omit<Columns['columns'][number], 'width'>[]) =>
+  columns.map((column) => ({ ...column, width: 1 }))
 
 /** Takes away a column that became empty. A row with one column left becomes normal blocks. */
 const tidy = (blocks: Block[], from: Place): Block[] =>
@@ -184,7 +185,10 @@ export function setWidths(row: Columns, widths: number[]): Columns {
     ...row,
     columns: widths.map((width, index) => {
       const blocks = kept[index]?.blocks ?? []
-      return { width, blocks: index === widths.length - 1 ? [...blocks, ...rest] : blocks }
+      return {
+        ...kept[index],
+        ...{ width, blocks: index === widths.length - 1 ? [...blocks, ...rest] : blocks },
+      }
     }),
   }
 }
@@ -206,9 +210,9 @@ export function duplicate(block: Block, newId: () => string): Block {
   return {
     ...block,
     id: newId(),
-    columns: block.columns.map(({ width, blocks }) => ({
-      width,
-      blocks: blocks.map((leaf) => ({ ...leaf, id: newId() })),
+    columns: block.columns.map((column) => ({
+      ...column,
+      blocks: column.blocks.map((leaf) => ({ ...leaf, id: newId() })),
     })),
   }
 }
@@ -400,9 +404,10 @@ export function turnInto(
   const { id } = block
   const align = block.type === 'list' ? undefined : block.align
   const lines = linesOf(block)
-  const own = { id, ...(align && { align }) }
+  const { style } = block
+  const own = { id, ...(align && { align }), ...(style && { style }) }
   if (type === 'text' || type === 'quote') return { ...own, type, lines }
-  if (type === 'list') return { id, type, items: lines }
+  if (type === 'list') return { id, ...(style && { style }), type, items: lines }
   const text = lines
     .filter((line) => !isEmpty(line.text))
     .flatMap((line, index) => [

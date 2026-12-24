@@ -2,13 +2,14 @@ import { createRequire } from 'node:module'
 import {
   fields,
   isGoodLink,
-  headingSizes,
   leavesOf,
   nest,
   startOf,
   textOf,
+  emailWidth,
   utmTags,
   type Content,
+  type EmailStyle,
   type FieldName,
   type FieldPart,
   type Leaf,
@@ -20,6 +21,17 @@ import {
   type Quote,
   type Line,
 } from './email-content.ts'
+import {
+  colourOf,
+  ownLook,
+  resolve,
+  resolveEmail,
+  type Final,
+  type FinalBorder,
+  type Group,
+  type Style,
+  type Theme,
+} from './email-style.ts'
 
 /** A part of an email in MJML. */
 interface Node {
@@ -56,7 +68,7 @@ export interface WebLink {
   utm: Utm
 }
 
-type Put = (part: Pick<FieldPart, 'field' | 'fallback'>) => string
+export type Put = (part: Pick<FieldPart, 'field' | 'fallback'>) => string
 /** Gives a link to a website its place. Another link stays as it is. */
 type PutLink = (link: string) => string
 
@@ -69,7 +81,7 @@ const options = {
 }
 
 /** Makes the HTML and the plain text. What is unfinished in a draft is left out. */
-export async function render(content: Content) {
+export async function render(content: Content, theme: Theme = ownLook) {
   // Nobody can write this in an email, because it is different every time.
   const mark = crypto.randomUUID()
   const places: Pieces = []
@@ -97,7 +109,7 @@ export async function render(content: Content) {
     return { html: cut(html), plain: cut(toPlain(html)) }
   }
   // MJML gets a tree and no text to read, so nothing that someone writes can become a tag of MJML.
-  const { html: made } = await mjml(withDefaults(toTree(content, put, escape)), {
+  const { html: made } = await mjml(withDefaults(toTree(content, theme, put, escape)), {
     ...options,
     validationLevel: 'strict',
   })
@@ -127,10 +139,7 @@ export async function render(content: Content) {
 }
 
 /** The blocks as MJML, for someone who goes on in code. A field is `{{firstName|friend}}` there. */
-export function toMjml(content: Content) {
-  // Braces that someone wrote themselves are not a field.
-  const inCode = (text: string) =>
-    escape(text).replace(/[{}|]/g, (character) => `&#${character.charCodeAt(0)};`)
+export function toMjml(content: Content, theme: Theme = ownLook) {
   const put: Put = ({ field, fallback }) =>
     `{{${field}${fallback.trim() && `|${inCode(fallback)}`}}}`
   const draw = ({ tagName, attributes = {}, children, content }: Node, space: string): string => {
@@ -141,7 +150,7 @@ export function toMjml(content: Content) {
       return `${start}>\n${children.map((child) => draw(child, `${space}  `)).join('\n')}\n${space}</${tagName}>`
     return content ? `${start}>${content}</${tagName}>` : `${start} />`
   }
-  return `${draw(toTree(content, put, inCode), '')}\n`
+  return `${draw(toTree(content, theme, put, inCode), '')}\n`
 }
 
 /** What is wrong in the MJML that someone wrote. */
@@ -166,7 +175,7 @@ async function compile(code: string, put: Put) {
   }
 }
 
-const write = (parts: Part[], put: Put, change = (text: string) => text) =>
+export const write = (parts: Part[], put: Put, change = (text: string) => text) =>
   parts
     .map((part) => (part.type === 'text' ? change(part.text) : put(part)))
     .join('')
@@ -186,7 +195,7 @@ function byLink(parts: Part[]) {
 }
 
 /** Text with bold, italic and links, as HTML. */
-const writeRich = (parts: Part[], put: Put, safe: (text: string) => string) =>
+const writeRich = (parts: Part[], put: Put, safe: (text: string) => string, color = 'inherit') =>
   byLink(parts)
     .map(({ link, parts }) => {
       const html = parts
@@ -197,7 +206,7 @@ const writeRich = (parts: Part[], put: Put, safe: (text: string) => string) =>
           return part.bold ? `<strong>${html}</strong>` : html
         })
         .join('')
-      return link ? `<a href="${safe(link)}" style="color:inherit">${html}</a>` : html
+      return link ? `<a href="${safe(link)}" style="color:${color}">${html}</a>` : html
     })
     .join('')
 
@@ -228,6 +237,32 @@ function plainList(list: List, put: Put, putLink: PutLink) {
   return write(nest(list.items), '', startOf(list)).join('\n')
 }
 
+export const px = (size: number) => `${Math.round(size * 100) / 100}px`
+const writeBorder = ({ width, style, color }: FinalBorder) =>
+  width ? `${px(width)} ${style} ${color}` : 'none'
+const writeSides = (sides: NonNullable<Final['padding']>, rightToLeft: boolean) => {
+  const { top, end, bottom, start } = sides
+  const all = [top, rightToLeft ? start : end, bottom, rightToLeft ? end : start]
+  return (top === bottom && start === end ? [top, end] : all).map(px).join(' ')
+}
+
+/** Attributes of MJML. What is not chosen is left out. */
+export const only = (attributes: Record<string, string | false | undefined>) =>
+  Object.fromEntries(
+    Object.entries(attributes).filter((entry): entry is [string, string] => Boolean(entry[1])),
+  )
+
+const writeBox = (
+  { background, border, borderRadius, padding }: Partial<Final>,
+  rightToLeft: boolean,
+) =>
+  only({
+    'background-color': background,
+    border: border && writeBorder(border),
+    'border-radius': borderRadius !== undefined && px(borderRadius),
+    padding: padding && writeSides(padding, rightToLeft),
+  })
+
 function plainQuote({ lines, by }: Quote, put: Put, putLink: PutLink) {
   const words = lines.map(({ text }) => plainRich(text, put, putLink)).filter(Boolean)
   const quote = words.join('\n\n').replace(/^/gm, '> ').replace(/ +$/gm, '')
@@ -236,42 +271,99 @@ function plainQuote({ lines, by }: Quote, put: Put, putLink: PutLink) {
 
 /** The whole email as MJML. `safe` makes text fit to put in HTML. */
 function toTree(
-  { subject, preview, blocks, style = {} }: Content,
+  { subject, preview, blocks, style }: Content,
+  theme: Theme,
   put: Put,
   safe: (text: string) => string,
 ): Node {
   const leaves = leavesOf(blocks)
   const direction = readsRightToLeft([...subject, ...leaves.flatMap(textOf)]) ? 'rtl' : 'ltr'
-  const toNode = (block: Leaf) => draw(block, { put, safe, direction })
-  const column = (blocks: Leaf[], width?: string): Node => ({
+  const rightToLeft = direction === 'rtl'
+  // What puts styles into the elements reads braces as code, and would skip what is in between.
+  const text = leaves.some(isWide) ? inCode : safe
+  const tools: Tools = { put, safe: text, rightToLeft, theme, email: style }
+
+  /** The look of a group, and of that only what someone chose. */
+  const lookOf = (groups: Group[], kind: 'columns' | 'column', own?: Style) => {
+    const final = resolve(theme, style, groups, { type: kind, style: own })
+    return { final, box: writeBox(final, rightToLeft) }
+  }
+  const column = (blocks: Leaf[], width?: string, more = {}, groups: Group[] = []): Node => ({
     tagName: 'mj-column',
-    attributes: { direction, ...(width && { width }) },
-    children: blocks.map(toNode),
+    attributes: { direction, ...(width && { width }), ...more },
+    children: blocks.map((block) => draw(block, groups, tools)),
   })
 
+  const email = resolveEmail(theme, style)
+  const { background, contentBackground, width, padding, border, borderRadius } = email
+
   // Blocks under each other share a section, and every row with columns has its own.
-  const sections: Node[][] = []
-  let open: Leaf[] | undefined
+  const sections: { children: Node[]; attributes?: Record<string, string> }[] = []
+  let open: Node | undefined
   for (const block of blocks) {
     if (block.type !== 'columns') {
-      if (open) open.push(block)
-      else sections.push([])
-      open ??= [block]
-      sections[sections.length - 1] = [column(open)]
+      if (open) open.children!.push(draw(block, [], tools))
+      else sections.push({ children: [(open = column([block]))] })
       continue
     }
     open = undefined
+    const { final, box } = lookOf([], 'columns', block.style)
     const whole = block.columns.reduce((sum, { width }) => sum + width, 0)
     const equal = block.columns.every(({ width }) => width === block.columns[0]!.width)
-    sections.push(
-      block.columns.map(({ width, blocks }) =>
-        column(blocks, equal ? undefined : `${(width / whole) * 100}%`),
-      ),
-    )
+    const row: Group = { kind: 'columns', style: block.style }
+    sections.push({
+      attributes: {
+        ...box,
+        ...(final.gap && { gutter: px(final.gap) }),
+        ...(final.reverse && { direction: rightToLeft ? 'ltr' : 'rtl' }),
+      },
+      children: block.columns.map(({ width, style: own, blocks }) => {
+        const { final: look, box } = lookOf([row], 'column', own)
+        const { inner } = look
+        const more = {
+          ...box,
+          // MJML only has a second box in a column with padding.
+          ...(inner && { padding: box.padding ?? '0px' }),
+          ...(inner &&
+            Object.fromEntries(
+              Object.entries(writeBox(inner, rightToLeft)).map(([name, value]) => [
+                `inner-${name}`,
+                value,
+              ]),
+            )),
+          ...(final.verticalAlign && { 'vertical-align': final.verticalAlign }),
+        }
+        return column(blocks, equal ? undefined : `${(width / whole) * 100}%`, more, [
+          row,
+          { kind: 'column', style: own },
+        ])
+      }),
+    })
   }
-  if (!sections.length) sections.push([column([])])
-  const { background = '#ffffff', contentBackground = '#ffffff', width } = style
+  if (!sections.length) sections.push({ children: [column([])] })
 
+  // One box around everything, for when the space around the blocks is not only above and below.
+  const boxed =
+    border ||
+    borderRadius ||
+    padding.start ||
+    padding.end ||
+    sections.some(({ attributes = {} }) =>
+      ['background-color', 'padding', 'border', 'border-radius'].some((name) => name in attributes),
+    )
+  const behind = contentBackground !== background && { 'background-color': contentBackground }
+  const made = sections.map(({ children, attributes }, index): Node => {
+    const [top, bottom] = [
+      index ? 0 : padding.top,
+      index < sections.length - 1 ? 0 : padding.bottom,
+    ]
+    const around = boxed ? '0' : `${px(top)} 0 ${px(bottom)}`
+    return {
+      tagName: 'mj-section',
+      attributes: { direction, ...(!boxed && behind), padding: around, ...attributes },
+      children,
+    }
+  })
   return {
     tagName: 'mjml',
     attributes: { dir: direction },
@@ -279,15 +371,15 @@ function toTree(
       {
         tagName: 'mj-head',
         children: [
-          { tagName: 'mj-title', content: write(subject, put, safe) },
-          { tagName: 'mj-preview', content: write(preview, put, safe) },
+          { tagName: 'mj-title', content: write(subject, put, text) },
+          { tagName: 'mj-preview', content: write(preview, put, text) },
           // Without this, only the text of a wide button is a link.
           ...(leaves.some(isWide)
             ? [
                 {
                   tagName: 'mj-style',
                   attributes: { inline: 'inline' },
-                  content: '.full-width a { display: block !important }',
+                  content: '.v-full a { display: block !important }\n',
                 },
               ]
             : []),
@@ -295,16 +387,23 @@ function toTree(
       },
       {
         tagName: 'mj-body',
-        attributes: { 'background-color': background, ...(width && { width: `${width}px` }) },
-        children: sections.map((children, index) => ({
-          tagName: 'mj-section',
-          attributes: {
-            direction,
-            ...(contentBackground !== background && { 'background-color': contentBackground }),
-            padding: `${index ? 0 : 20}px 0 ${index === sections.length - 1 ? 20 : 0}px`,
-          },
-          children,
-        })),
+        attributes: {
+          'background-color': background,
+          ...(width !== emailWidth.standard && { width: px(width) }),
+        },
+        children: boxed
+          ? [
+              {
+                tagName: 'mj-wrapper',
+                attributes: {
+                  direction,
+                  ...writeBox({ padding, border, borderRadius }, rightToLeft),
+                  ...behind,
+                },
+                children: made,
+              },
+            ]
+          : made,
       },
     ],
   }
@@ -376,6 +475,10 @@ const decode = (text: string) =>
     return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : all
   })
 
+/** Braces that someone wrote themselves are not a field. */
+const inCode = (text: string) =>
+  escape(text).replace(/[{}|]/g, (character) => `&#${character.charCodeAt(0)};`)
+
 const goodLink = ({ link }: { link: string }) => (isGoodLink(link.trim()) ? link.trim() : undefined)
 
 const isWebLink = (link: string) => /^https?:/i.test(link)
@@ -408,67 +511,117 @@ function readsRightToLeft(parts: Part[]) {
 
 const isWide = (block: Leaf) => block.type === 'button' && block.style?.width === 'full'
 
-const font = { 'font-family': 'Arial, Helvetica, sans-serif', color: '#1f1f1f' }
+export interface Tools {
+  put: Put
+  safe: (text: string) => string
+  rightToLeft: boolean
+  theme: Theme
+  email?: EmailStyle
+}
 
-function draw(
-  block: Leaf,
-  tools: { put: Put; safe: (text: string) => string; direction: string },
-): Node {
-  const { put, safe, direction } = tools
-  const [start, end] = direction === 'rtl' ? ['right', 'left'] : ['left', 'right']
-  const align = { start, end, center: 'center' }[('align' in block && block.align) || 'start']
+function draw(block: Leaf, groups: Group[], tools: Tools): Node {
+  const { put, safe, rightToLeft, theme, email } = tools
+  const final = resolve(theme, email, groups, block)
+  const { color, linkColor, fontSize, lineHeight, letterSpacing, bold, italic } = final
+  const [start, end] = rightToLeft ? ['right', 'left'] : ['left', 'right']
+  const align = { start, end, center: 'center' }[final.align]!
+  /** Its `background` is of what is inside. */
+  const isFilled = block.type === 'button'
+
+  const padding = writeSides(final.padding!, rightToLeft)
+  const behind = isFilled ? final.containerBackground : final.background
+  const box = only({
+    // MJML has this one itself.
+    padding: padding !== '10px 25px' && padding,
+    'container-background-color': behind,
+  })
+  const words = only({
+    'font-family': final.font,
+    'font-size': px(fontSize),
+    'font-style': italic && 'italic',
+    'letter-spacing': letterSpacing !== undefined && px(letterSpacing),
+    'text-decoration': final.underline && 'underline',
+    'text-transform': final.uppercase && 'uppercase',
+  })
+  const pixelsHigh = px(Math.round(fontSize * lineHeight))
+
   switch (block.type) {
     case 'heading': {
       const level = block.level ?? 1
-      const [size, height] = headingSizes[level]
+      const weight = bold ? '' : ';font-weight:400'
       return {
         tagName: 'mj-text',
-        attributes: { ...font, align, 'font-size': `${size}px`, 'line-height': `${height}px` },
-        content: `<h${level} style="margin:0;font-size:inherit;line-height:inherit">${breaks(write(block.text, put, safe))}</h${level}>`,
+        attributes: {
+          ...{ ...words, color, align, 'line-height': pixelsHigh, ...box },
+          ...(!bold && { 'font-weight': '400' }),
+        },
+        content: `<h${level} style="margin:0;font-size:inherit;line-height:inherit${weight}">${breaks(write(block.text, put, safe))}</h${level}>`,
       }
     }
     case 'text':
+    case 'list': {
+      const html = (parts: Part[]) => writeRich(parts, put, safe, linkColor)
+      const isList = block.type === 'list'
       return {
         tagName: 'mj-text',
-        attributes: { ...font, align, 'font-size': '16px', 'line-height': '25px' },
-        content: paragraphs(block.lines, put, safe),
-      }
-    case 'quote': {
-      const pull = block.look === 'pull'
-      const side = block.align ? align : pull ? 'center' : start!
-      return {
-        tagName: 'mj-text',
-        attributes: { ...font, align: side, 'font-size': '16px', 'line-height': '25px' },
-        content: drawQuote(block, paragraphs(block.lines, put, safe), safe, {
-          start: start!,
-          side,
-        }),
+        attributes: {
+          ...{ ...words, color, align, 'line-height': pixelsHigh, ...box },
+          ...(bold && { 'font-weight': '700' }),
+        },
+        content: isList ? drawList(block, html, start!) : paragraphs(block.lines, html),
       }
     }
-    case 'list':
+    case 'quote': {
+      const inside = paragraphs(block.lines, (parts) => writeRich(parts, put, safe, linkColor))
       return {
         tagName: 'mj-text',
-        attributes: { ...font, align: start!, 'font-size': '16px', 'line-height': '25px' },
-        content: drawList(block, (parts) => writeRich(parts, put, safe), start!),
+        attributes: {
+          ...{ ...words, color, align, 'line-height': pixelsHigh, ...box },
+          ...(bold && { 'font-weight': '700' }),
+        },
+        content: drawQuote(block, inside, safe, { start: start!, side: align, color }),
       }
+    }
     case 'button': {
       const link = goodLink(block)
+      const { background, border, borderRadius, height } = final
+      const inside = final.innerPadding!
+      const wide = isWide(block)
+      // The width of the text is what stays, and that cannot be less than nothing.
+      const least = inside.start + inside.end + 2 * (border?.width ?? 0) + 1
+      const width = wide
+        ? '100%'
+        : typeof final.width === 'number' && px(Math.max(final.width, least))
       return {
         tagName: 'mj-button',
         attributes: {
-          ...{ 'font-family': font['font-family'], 'font-size': '16px', 'font-weight': '700' },
-          ...{ align, 'background-color': font.color, 'inner-padding': '14px 24px' },
-          ...(isWide(block) && { width: '100%', 'css-class': 'full-width' }),
+          ...{ ...words, 'font-weight': bold ? '700' : '400', align },
+          ...{ color, 'background-color': background!, ...box },
+          ...{
+            'inner-padding': writeSides(inside, rightToLeft),
+            'border-radius': px(borderRadius!),
+          },
+          ...{ 'line-height': `${Math.round(lineHeight * 100)}%` },
+          ...only({ width, height: height !== undefined && px(height) }),
+          ...(border && { border: writeBorder(border) }),
+          ...(wide && { 'css-class': 'v-full' }),
           ...(link && { href: safe(link) }),
         },
         content: write(block.text, put, safe),
       }
     }
-    case 'line':
+    case 'line': {
+      const { width: thick, style, color } = final.border!
+      const width = final.width === 'full' ? '100%' : final.width && px(final.width)
       return {
         tagName: 'mj-divider',
-        attributes: { 'border-width': '1px', 'border-color': '#d9d9d9' },
+        attributes: {
+          ...{ 'border-width': px(thick), 'border-color': color, 'border-style': style, align },
+          ...only({ width: width || undefined }),
+          ...box,
+        },
       }
+    }
   }
 }
 
@@ -477,12 +630,9 @@ function draw(
  * space at the side from `margin`. Gmail and Outlook do not know `reversed`, so a list that counts
  * down has the number at every item.
  */
-const paragraphs = (lines: Line[], put: Put, safe: (text: string) => string) =>
+const paragraphs = (lines: Line[], html: (parts: Part[]) => string) =>
   lines
-    .map(
-      ({ text }, index) =>
-        `<p style="margin:${index ? 16 : 0}px 0 0">${writeRich(text, put, safe)}</p>`,
-    )
+    .map(({ text }, index) => `<p style="margin:${index ? 16 : 0}px 0 0">${html(text)}</p>`)
     .join('')
 
 /** In a table, because Outlook only draws the line and the space around it at a cell. */
@@ -490,20 +640,21 @@ function drawQuote(
   { look, by }: Quote,
   words: string,
   safe: (text: string) => string,
-  { start, side }: { start: string; side: string },
+  { start, side, color }: { start: string; side: string; color: string },
 ) {
-  const line = `3px solid ${font.color}`
+  const line = `3px solid ${color}`
+  // The softer colour is only sure to be readable next to the usual one.
+  const soft = color === colourOf(ownLook, ownLook.style!.color) ? '#595959' : color
   const cell =
     look === 'pull'
       ? `border-top:${line};border-bottom:${line};padding:16px 0`
       : `border-${start}:${line};padding-${start}:16px`
-  const size = look === 'pull' ? ';font-size:22px;line-height:32px' : ''
   const name = by?.trim()
   return (
     `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>` +
-    `<td align="${side}" style="${cell}"><blockquote style="margin:0${size}">${words}</blockquote>` +
+    `<td align="${side}" style="${cell}"><blockquote style="margin:0">${words}</blockquote>` +
     (name
-      ? `<p style="margin:8px 0 0;font-size:14px;line-height:22px;color:#595959">${safe(name)}</p>`
+      ? `<p style="margin:8px 0 0;font-size:14px;line-height:22px;color:${soft}">${safe(name)}</p>`
       : '') +
     '</td></tr></table>'
   )
@@ -524,7 +675,7 @@ function drawList(list: List, html: (parts: Part[]) => string, side: string) {
   return write(nest(list.items), false)
 }
 
-const breaks = (html: string) => html.replaceAll('\n', '<br>')
+export const breaks = (html: string) => html.replaceAll('\n', '<br>')
 
 /** MJML expects every part to be there. */
 const withDefaults = ({ attributes = {}, children = [], ...node }: Node): Node => ({
