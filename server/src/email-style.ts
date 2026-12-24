@@ -224,6 +224,8 @@ const defaults: Record<string, Style> = {
     fontSize: 's',
     lineHeight: 1.5,
   },
+  // `background` is the circle of an icon.
+  social: { padding: { top: 10, end: 25, bottom: 10, start: 25 }, background: 'main' },
   ...{ section: {}, columns: {}, column: {} },
 }
 
@@ -246,6 +248,7 @@ const follows: Record<string, readonly (typeof passedOn)[number][]> = {
   list: ['color', 'linkColor', 'font', 'fontSize', 'lineHeight'],
   // Another font would not keep the letters under each other.
   preformatted: ['color'],
+  social: ['color', 'font', 'fontSize', 'lineHeight', 'align'],
 }
 
 export type Origin = 'theme' | 'email' | Group['kind'] | 'block'

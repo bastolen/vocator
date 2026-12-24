@@ -12,3 +12,7 @@ The brand files are:
 - docs/src/assets/logo-dark.svg
 
 The fonts Vocator ships are licensed separately (see LICENSES/).
+
+The icons in server/src/social-icons/ are made from Phosphor Icons, under the MIT license (see
+LICENSES/MIT-Phosphor-Icons.txt). The logos in them are trademarks of their owners. They only say which
+network a link goes to.

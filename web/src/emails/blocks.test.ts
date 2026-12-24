@@ -411,7 +411,7 @@ test('the fallback of a field changes in every text of a table and details', () 
 })
 
 test('every new block is one that the server takes', () => {
-  for (const type of ['table', 'preformatted', 'details'] as const) {
+  for (const type of ['table', 'preformatted', 'details', 'social'] as const) {
     expect(show([newBlock(type, 'n')])).toBe('n')
   }
 })

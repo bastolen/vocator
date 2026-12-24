@@ -242,7 +242,7 @@ export function TableBlock({ block, label, tools }: { block: Table; label: strin
   const final = finalOf(block, tools)
   const { border, innerPadding } = final
   const groups = groupsOf(tools.blocks, { id: block.id })
-  const surface = behindOf(tools.look, tools.email, groups, final)
+  const surface = behindOf(tools.look, tools.email, groups, block, final)
   const line = border?.width ? `${border.style} ${border.color}` : undefined
 
   const draw = (cells: Part[][], at: number) => (

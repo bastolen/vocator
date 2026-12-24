@@ -71,7 +71,7 @@ const kinds = [
   ...(['heading', 'text', 'list', 'quote', 'pullQuote', 'button'] as const),
   ...(['image', 'gallery', 'cover', 'video'] as const),
   ...(['columns', 'section', 'line', 'spacer'] as const),
-  ...(['table', 'details', 'preformatted'] as const),
+  ...(['table', 'details', 'preformatted', 'social'] as const),
 ]
 
 /** What Undo can change. */

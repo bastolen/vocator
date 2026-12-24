@@ -24,6 +24,7 @@ import {
   PanoramaIcon,
   QuotesIcon,
   SelectionSlashIcon,
+  ShareNetworkIcon,
   SlidersHorizontalIcon,
   SwapIcon,
   TableIcon,
@@ -127,6 +128,7 @@ import { hasStyle, StylePanel } from './style-panel.tsx'
 import { VideoBlock } from './video.tsx'
 import { DetailsBlock } from './details-block.tsx'
 import { PreformattedBlock } from './preformatted.tsx'
+import { SocialBlock } from './social.tsx'
 import { TableBlock } from './table.tsx'
 import { emailWords } from './words.ts'
 
@@ -140,6 +142,7 @@ export const blockIcons = {
   table: TableIcon,
   details: CaretCircleDownIcon,
   preformatted: CodeSimpleIcon,
+  social: ShareNetworkIcon,
   columns: ColumnsIcon,
   line: MinusIcon,
   spacer: ArrowsVerticalIcon,
@@ -1307,6 +1310,7 @@ export function AnyBlock({ block, tools }: { block: Block; tools: Tools }) {
   if (block.type === 'video') return <VideoBlock block={block} label={label} tools={tools} />
   if (block.type === 'table') return <TableBlock block={block} label={label} tools={tools} />
   if (block.type === 'details') return <DetailsBlock block={block} label={label} tools={tools} />
+  if (block.type === 'social') return <SocialBlock block={block} label={label} tools={tools} />
   if (block.type === 'preformatted') {
     return <PreformattedBlock block={block} label={label} tools={tools} />
   }

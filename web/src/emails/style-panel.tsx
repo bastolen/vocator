@@ -123,6 +123,13 @@ const optionsOf: Record<string, Options> = {
   },
   details: words,
   preformatted: { ...words, color: { color: 'first', background: 'first' } },
+  // Its background is the circle of every icon.
+  social: {
+    layout: { align: 'first' },
+    color: { background: 'first', color: 'menu', containerBackground: 'advanced' },
+    typography: { font: 'menu', fontSize: 'menu', bold: 'menu', lineHeight: 'advanced', ...rare },
+    spacing: { padding: 'menu' },
+  },
   spacer: { color: { background: 'menu' }, border: { border: 'advanced' } },
   columns: {
     layout: { verticalAlign: 'first', gap: 'first', reverse: 'advanced' },
@@ -192,7 +199,7 @@ export function StylePanel({
   // Text align is next to the style, for the blocks that had it before there was a style.
   const chosen: Style = { ...style, ...(styled.align && { align: styled.align }) }
   const now = resolve(look, email, groups, styled)
-  const behind = behindOf(look, email, groups, now)
+  const behind = behindOf(look, email, groups, styled, now)
 
   const from = (key: Key) => {
     if (chosen[key] !== undefined) return undefined
@@ -344,11 +351,15 @@ export function StylePanel({
   const isPicture = styled.type === 'image' || styled.type === 'video'
   const labelOf = (key: Key): string => {
     if (key === 'background' && isButton) return text.buttonColor
+    if (styled.type === 'social') {
+      if (key === 'background') return text.iconColor
+      if (key === 'containerBackground') return text.options.background
+    }
     if (styled.type === 'table') {
       if (key === 'border') return text.cellBorder
       if (key === 'innerPadding') return text.cellPadding
     }
-    if (key === 'align' && !['button', 'line', 'image', 'video'].includes(styled.type))
+    if (key === 'align' && !['button', 'line', 'image', 'video', 'social'].includes(styled.type))
       return text.options.align
     if (key === 'align') return text.alignSelf
     if (key === 'border' && styled.type === 'line') return text.line
@@ -406,8 +417,15 @@ export function StylePanel({
 }
 
 /** What the text is on. Nothing when that is not a colour. */
-export function behindOf(look: Look, email: EmailStyle | undefined, groups: Group[], now: Final) {
-  if (now.background) return now.background
+export function behindOf(
+  look: Look,
+  email: EmailStyle | undefined,
+  groups: Group[],
+  { type }: Styled,
+  now: Final,
+) {
+  if (type === 'social' && now.containerBackground) return now.containerBackground
+  if (now.background && type !== 'social') return now.background
   const around = groups.findLast(({ style }) => style?.background)?.style?.background
   return colourOf(look, around) ?? resolveEmail(look, email).contentBackground
 }

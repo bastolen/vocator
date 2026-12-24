@@ -6,6 +6,7 @@ import { changes, record } from './activity.ts'
 import { leavesOf, picturesIn, Words, type Content, type Problem } from './email-content.ts'
 import { fail, isLinked } from './errors.ts'
 import { mediaHeaders } from './headers.ts'
+import { sendSocialIcon } from './social-icons.ts'
 import { addPlayButton, pictureTypes, remakeInTurn, type PictureType } from './picture-file.ts'
 import { pictureLimits, picturesPerPage } from './picture-limits.ts'
 
@@ -191,6 +192,7 @@ export function picturesRouter({ db, allow }: Options) {
 /** The pictures themselves, at `/media/<id>.<type>`, for everyone and without a login. */
 export function mediaRouter(db: Kysely<Database>) {
   const router = Router()
+  router.get('/icons/:file', sendSocialIcon)
   router.get('/:file', async (request, response, next) => {
     const [, id, play, type] = request.params.file.match(fileName) ?? []
     if (!id || !type) return next()

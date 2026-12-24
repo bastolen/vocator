@@ -1,4 +1,4 @@
-import type { FieldName, Problem, utmTags } from '../../../server/src/email-content.ts'
+import type { FieldName, Network, Problem, utmTags } from '../../../server/src/email-content.ts'
 
 type UtmTag = (typeof utmTags)[number]
 
@@ -77,6 +77,7 @@ const en = {
     table: 'Table',
     details: 'Details',
     preformatted: 'Preformatted',
+    social: 'Social icons',
     columns: 'Columns',
     line: 'Divider',
     spacer: 'Spacer',
@@ -132,6 +133,34 @@ const en = {
   openAtStart: 'Open at the start',
   detailsLimit:
     'Only some email programs, such as Apple Mail, can fold the text. In all others, such as Gmail and Outlook, people always see all of it.',
+  networks: {
+    facebook: 'Facebook',
+    instagram: 'Instagram',
+    linkedin: 'LinkedIn',
+    x: 'X',
+    youtube: 'YouTube',
+    tiktok: 'TikTok',
+    threads: 'Threads',
+    whatsapp: 'WhatsApp',
+    pinterest: 'Pinterest',
+    snapchat: 'Snapchat',
+    telegram: 'Telegram',
+    mastodon: 'Mastodon',
+    discord: 'Discord',
+    reddit: 'Reddit',
+    github: 'GitHub',
+    website: 'Website',
+    email: 'Email',
+  } satisfies Record<Network, string> as Record<Network, string>,
+  addNetwork: 'Add a network',
+  noNetworks: 'There are no icons yet.',
+  networkName: 'Name',
+  networkNameHint: 'A screen reader says it, and it shows when pictures are off.',
+  nameMissing: 'Write a name.',
+  showNames: 'Show names',
+  iconSize: 'Icon size',
+  iconGap: 'Space between',
+  badPixels: (least: string, most: string) => `Choose from ${least} to ${most} px.`,
   toolsOf: (block: string) => `Tools: ${block}`,
   settings: 'Settings',
   email: 'Email',
@@ -233,9 +262,13 @@ const en = {
                     ? `${block}: write a text for the button, or take its link away.`
                     : problem === 'summary'
                       ? `${block}: write both the summary and the text.`
-                      : problem === 'link'
-                        ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
-                        : `${block}: write something, or delete it.`,
+                      : problem === 'network'
+                        ? `${block}: add a network, or delete the block.`
+                        : problem === 'name'
+                          ? `${block}: give every icon a name.`
+                          : problem === 'link'
+                            ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
+                            : `${block}: write something, or delete it.`,
 
   nothingInside: (block: string) => `${block}: add a block to it, or delete it.`,
 
@@ -361,6 +394,7 @@ const nl: typeof en = {
     table: 'Tabel',
     details: 'Details',
     preformatted: 'Voorgeformatteerd',
+    social: 'Socialmedia-iconen',
     columns: 'Kolommen',
     line: 'Scheidingslijn',
     spacer: 'Witruimte',
@@ -416,6 +450,16 @@ const nl: typeof en = {
   openAtStart: 'Open aan het begin',
   detailsLimit:
     'Alleen sommige e-mailprogramma’s, zoals Apple Mail, kunnen de tekst inklappen. In alle andere, zoals Gmail en Outlook, zien mensen altijd alles.',
+  networks: { ...en.networks, email: 'E-mail' },
+  addNetwork: 'Netwerk toevoegen',
+  noNetworks: 'Er zijn nog geen iconen.',
+  networkName: 'Naam',
+  networkNameHint: 'Een schermlezer leest de naam voor, en je ziet hem als afbeeldingen uit staan.',
+  nameMissing: 'Schrijf een naam.',
+  showNames: 'Namen tonen',
+  iconSize: 'Grootte van de iconen',
+  iconGap: 'Ruimte ertussen',
+  badPixels: (least, most) => `Kies van ${least} tot en met ${most} px.`,
   toolsOf: (block) => `Gereedschap: ${block}`,
   settings: 'Instellingen',
   email: 'E-mail',
@@ -511,9 +555,13 @@ const nl: typeof en = {
                     ? `${block}: schrijf een tekst voor de knop, of haal de link weg.`
                     : problem === 'summary'
                       ? `${block}: schrijf de samenvatting en de tekst.`
-                      : problem === 'link'
-                        ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
-                        : `${block}: schrijf iets, of verwijder dit blok.`,
+                      : problem === 'network'
+                        ? `${block}: voeg een netwerk toe, of verwijder dit blok.`
+                        : problem === 'name'
+                          ? `${block}: geef elk icoon een naam.`
+                          : problem === 'link'
+                            ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
+                            : `${block}: schrijf iets, of verwijder dit blok.`,
 
   nothingInside: (block) => `${block}: voeg er een blok aan toe, of verwijder dit blok.`,
 

@@ -68,6 +68,14 @@ export const perRow = [2, 3, 4] as const
 export const standardOverlay = 60
 /** How large a table can be. */
 export const tableLimits = { rows: 100, columns: 10 }
+/** The networks with an icon in `social-icons/`. */
+export const networks = [
+  ...['facebook', 'instagram', 'linkedin', 'x', 'youtube', 'tiktok', 'threads', 'whatsapp'],
+  ...['pinterest', 'snapchat', 'telegram', 'mastodon', 'discord', 'reddit', 'github'],
+  ...['website', 'email'],
+] as const
+/** In pixels. */
+export const socialLimits = { size: { least: 24, most: 64 }, gap: { least: 0, most: 40 } }
 const leaves = [
   z.object({
     id,
@@ -157,6 +165,19 @@ const leaves = [
     lines: z.array(Line).max(500),
     /** Open at the start. */
     open: z.literal(true).optional(),
+    style,
+  }),
+  z.object({
+    id,
+    type: z.literal('social'),
+    links: z
+      .array(z.object({ network: z.enum(networks), link: Words(2000), name: Words(100) }))
+      .max(30),
+    /** Shows the names next to the icons. */
+    named: z.literal(true).optional(),
+    size: z.int().min(socialLimits.size.least).max(socialLimits.size.most).optional(),
+    gap: z.int().min(socialLimits.gap.least).max(socialLimits.gap.most).optional(),
+    align,
     style,
   }),
 ] as const
@@ -263,7 +284,18 @@ export const isGoodAddress = (address: string) =>
 export interface Problem {
   /** `subject`, `replyTo`, `blocks`, `mjml`, the id of a block, or that id with `-link`. */
   at: string
-  problem: 'empty' | 'link' | 'address' | 'code' | 'picture' | 'gone' | 'alt' | 'button' | 'summary'
+  problem:
+    | 'empty'
+    | 'link'
+    | 'address'
+    | 'code'
+    | 'picture'
+    | 'gone'
+    | 'alt'
+    | 'button'
+    | 'summary'
+    | 'network'
+    | 'name'
   /** Which picture of a gallery, from 1. */
   place?: number
   /** What MJML says about it, in English. */
@@ -322,7 +354,7 @@ export const picturesIn = (block: Leaf): { picture: string; alt?: string; link?:
 
 /** What someone wrote in a block. */
 export const textOf = (block: Leaf): Part[] =>
-  block.type === 'line' || block.type === 'spacer' || isPicture(block)
+  block.type === 'line' || block.type === 'spacer' || block.type === 'social' || isPicture(block)
     ? []
     : block.type === 'cover'
       ? [...block.heading, ...block.text, ...block.button]
@@ -340,6 +372,8 @@ export type List = Extract<Leaf, { type: 'list' }>
 export type Quote = Extract<Leaf, { type: 'quote' }>
 export type Table = Extract<Leaf, { type: 'table' }>
 export type Details = Extract<Leaf, { type: 'details' }>
+export type Social = Extract<Leaf, { type: 'social' }>
+export type Network = (typeof networks)[number]
 
 /** An item with the items below it. */
 export interface Branch {
@@ -409,6 +443,14 @@ export function findProblems({ subject, replyTo, blocks, mjml }: Content): Probl
       if (leaf.type === 'line' || leaf.type === 'spacer') continue
       if (isPicture(leaf) || leaf.type === 'cover') problems.push(...pictureProblems(leaf))
       if (isPicture(leaf)) continue
+      if (leaf.type === 'social') {
+        if (!leaf.links.length) problems.push({ at: leaf.id, problem: 'network' })
+        if (leaf.links.some(({ name }) => !name.trim()))
+          problems.push({ at: leaf.id, problem: 'name' })
+        if (leaf.links.some(({ link }) => !isGoodLink(link.trim())))
+          problems.push({ at: `${leaf.id}-link`, problem: 'link' })
+        continue
+      }
       const text = textOf(leaf)
       if (isEmpty(text)) problems.push({ at: leaf.id, problem: 'empty' })
       else if (

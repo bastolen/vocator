@@ -451,3 +451,20 @@ test('the reply-to address is in a test and stays in the version', async () => {
   expect(await test()).not.toHaveProperty('replyTo')
   expect(await test({ version })).toMatchObject({ replyTo: 'noor@example.com' })
 })
+
+test('the icons in an email have the full address of this Vocator', async () => {
+  const id = await make()
+  const links = [
+    { network: 'mastodon' as const, link: 'https://example.com/@clay', name: 'Mastodon' },
+  ]
+  const draft: Content = { ...content('Hello'), blocks: [{ id: 's', type: 'social', links }] }
+  const revision = await save(id, draft)
+  const src = `src="${vocator.publicUrl}/media/icons/mastodon-1f1f1f.png"`
+  expect(await (await send(`${path}/${id}/preview`)).text()).toContain(src)
+  expect((await (await send(`${path}/${id}/mjml`)).json()).mjml).toContain(src)
+  const published = await send(`${path}/${id}/publish`, { json: { revision } })
+  expect(published.status).toBe(201)
+  const { id: version } = await published.json()
+  const { html } = await (await send(`${path}/${id}/html?version=${version}`)).json()
+  expect(html).toContain(src)
+})

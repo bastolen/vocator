@@ -2,7 +2,7 @@ import { crc32, deflateSync } from 'node:zlib'
 import { sql } from 'kysely'
 import sharp from 'sharp'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
-import type { Content } from './email-content.ts'
+import { networks, type Content } from './email-content.ts'
 import { pictureLimits } from './picture-limits.ts'
 import { createTestDatabase, startVocator, type Send } from './testing.ts'
 
@@ -649,4 +649,33 @@ test('one person uploads three pictures at a time, and others can go on', async 
   const statuses = (await Promise.all(four)).map(({ status }) => status)
   expect(statuses.sort()).toEqual([201, 201, 201, 429])
   expect((await send(path, file(picture))).status).toBe(201)
+})
+
+test('everyone can load the icon of a network, in any colour', async () => {
+  const pixel = async (colour: string, x: number, y: number) => {
+    const icon = sharp(await load(`/media/icons/linkedin-${colour}.png`))
+    const { width, height } = await icon.metadata()
+    expect([width, height]).toEqual([128, 128])
+    const area = { left: x, top: y, width: 1, height: 1 }
+    return [...(await icon.extract(area).raw().toBuffer())]
+  }
+  // The circle, a part of the icon, and outside the circle.
+  expect(await pixel('7a1f45', 64, 8)).toEqual([0x7a, 0x1f, 0x45, 255])
+  expect(await pixel('7a1f45', 64, 34)).toEqual([255, 255, 255, 255])
+  expect(await pixel('ffcc00', 64, 34)).toEqual([0x1f, 0x1f, 0x1f, 255])
+  expect((await pixel('7a1f45', 0, 0))[3]).toBe(0)
+
+  for (const network of networks) await load(`/media/icons/${network}-1f1f1f.png`)
+  const response = await fetch(`${vocator.publicUrl}/media/icons/x-1f1f1f.png`)
+  expect(response.headers.get('content-type')).toBe('image/png')
+  expect(response.headers.get('cross-origin-resource-policy')).toBe('cross-origin')
+  for (const name of [
+    'x.png',
+    'x-1F1F1F.png',
+    'x-fff.png',
+    'nothing-1f1f1f.png',
+    '..%2fx-1f1f1f.png',
+  ]) {
+    expect((await fetch(`${vocator.publicUrl}/media/icons/${name}`)).status).toBe(404)
+  }
 })

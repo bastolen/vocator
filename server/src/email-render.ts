@@ -30,6 +30,7 @@ import { drawGallery, plainGallery } from './email-blocks/gallery.ts'
 import { drawImage, plainImage, withHeights } from './email-blocks/image.ts'
 import { drawDetails, plainDetails } from './email-blocks/details.ts'
 import { drawPreformatted, plainPreformatted } from './email-blocks/preformatted.ts'
+import { drawSocial, plainSocial } from './email-blocks/social.ts'
 import { drawTable, plainTable } from './email-blocks/table.ts'
 import { scopeCss, type Home } from './email-css.ts'
 import {
@@ -177,6 +178,7 @@ export async function render(content: Content, theme: Theme = ownLook, media = n
       if (block.type === 'table') return plainTable(block, rich)
       if (block.type === 'details') return plainDetails(block, rich)
       if (block.type === 'preformatted') return plainPreformatted(block, put)
+      if (block.type === 'social') return plainSocial(block, sameLink)
       const text = write(block.text, put)
       if (block.type !== 'button') return text
       return [text, sameLink(goodLink(block) ?? '')].filter(Boolean).join(': ')
@@ -300,6 +302,7 @@ const homes: Home[] = [
       ['table', ' > table'],
       ['preformatted', ' > div'],
       ['details', ' > div'],
+      ['social', ' a'],
     ],
   },
   {
@@ -689,8 +692,8 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
   const { color, linkColor, fontSize, lineHeight, letterSpacing, bold, italic } = final
   const [start, end] = rightToLeft ? ['right', 'left'] : ['left', 'right']
   const align = { start, end, center: 'center' }[final.align]!
-  /** Its `background` is of what is inside. */
-  const isFilled = block.type === 'button'
+  /** Their `background` is of what is inside. */
+  const isFilled = block.type === 'button' || block.type === 'social'
 
   const padding = writeSides(final.padding!, rightToLeft)
   const behind = isFilled ? final.containerBackground : final.background
@@ -741,6 +744,8 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
       return drawPreformatted(block, own())
     case 'details':
       return drawDetails(block, own())
+    case 'social':
+      return drawSocial(block, own())
     case 'heading': {
       const level = block.level ?? 1
       const weight = bold ? '' : ';font-weight:400'

@@ -129,6 +129,8 @@ export function newBlock(type: Kind, id: string, blocks: Block[] = []): Block {
       return { id, type, text: [] }
     case 'details':
       return { id, type, summary: [], lines: [{ text: [] }] }
+    case 'social':
+      return { id, type, links: [] }
     case 'columns':
       return { id, type, columns: [1, 1].map((width) => ({ width, blocks: [] })) }
     case 'spacer':
@@ -334,7 +336,7 @@ export function setFallback(block: Leaf, field: string, fallback: string): Leaf 
     parts.map((part) =>
       part.type === 'field' && part.field === field ? { ...part, fallback } : part,
     )
-  if (block.type === 'line' || block.type === 'spacer') return block
+  if (block.type === 'line' || block.type === 'spacer' || block.type === 'social') return block
   if (block.type === 'cover') {
     const { heading, text, button } = block
     return { ...block, heading: change(heading), text: change(text), button: change(button) }

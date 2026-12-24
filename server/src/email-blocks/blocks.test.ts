@@ -9,7 +9,8 @@ import {
   type Media,
   type Pieces,
 } from '../email-render.ts'
-import { mix } from '../email-style.ts'
+import { contrast, mix, ownLook } from '../email-style.ts'
+import { iconColour } from '../social-icons.ts'
 
 const text = (text: string, look = {}): Part => ({ type: 'text', text, ...look })
 const firstName: Part = { type: 'field', field: 'firstName', fallback: 'friend' }
@@ -137,8 +138,67 @@ test('details fold, and show everything where the tags are taken away', async ()
   expect(accepts({ ...block, open: false })).toBe(false)
 })
 
-test('two colours mix', () => {
+const social: Block = {
+  id: 's',
+  type: 'social',
+  links: [
+    { network: 'instagram', link: 'https://instagram.com/clay', name: 'Clay "on" Instagram' },
+    { network: 'email', link: 'mailto:clay@example.com', name: 'Email' },
+  ],
+}
+
+test('social icons come from this Vocator only', async () => {
+  const publicUrl = 'https://vocator.example.com'
+  const { page, plain } = await show(Content.parse({ ...email(social), utm: { source: 'news' } }), {
+    ...{ publicUrl, pictures: new Map() },
+  })
+  expect([...page.matchAll(/<img[^>]*\ssrc="([^"]*)"/g)].map(([, src]) => src)).toEqual([
+    `${publicUrl}/media/icons/instagram-1f1f1f.png`,
+    `${publicUrl}/media/icons/email-1f1f1f.png`,
+  ])
+  expect(page).not.toContain('mailjet')
+  expect(page).toContain('alt="Clay &#34;on&#34; Instagram"')
+  expect(page).toContain('href="https://instagram.com/clay?utm_source=news"')
+  expect(page).not.toMatch(/>\s*Email\s*</)
+  expect(plain).toBe(
+    'Clay "on" Instagram: https://instagram.com/clay?utm_source=news\nEmail: mailto:clay@example.com',
+  )
+  const named = await show(email({ ...social, named: true, size: 48 } as Block), {
+    publicUrl,
+    pictures: new Map(),
+  })
+  expect(named.page).toMatch(/>\s*Email\s*</)
+  expect(named.page).toContain('width="48"')
+  expect(await viaCode(email(social), { publicUrl, pictures: new Map() })).toContain(
+    `src="${publicUrl}/media/icons/email-1f1f1f.png"`,
+  )
+})
+
+test('social icons follow the theme', async () => {
+  const theme = {
+    ...ownLook,
+    colors: ownLook.colors.map((colour) =>
+      colour.key === 'main' ? { ...colour, value: '#ffcc00' } : colour,
+    ),
+  }
+  const { html } = await render(email(social), theme)
+  expect(fillHtml(html, {})).toContain('/media/icons/email-ffcc00.png')
+})
+
+test('icons and stripes are clear on every colour', () => {
+  for (let step = 0; step < 4096; step++) {
+    const colour = `#${[...step.toString(16).padStart(3, '0')].map((one) => one + one).join('')}`
+    expect(contrast(iconColour(colour), colour)).toBeGreaterThanOrEqual(3)
+  }
   expect(mix('#ffffff', '#000000', 0.5)).toBe('#808080')
+})
+
+test('other networks and sizes are refused', () => {
+  const link = { link: '', name: '' }
+  expect(accepts({ ...social, links: [{ network: 'myspace', ...link }] })).toBe(false)
+  expect(accepts({ ...social, size: 23 })).toBe(false)
+  expect(accepts({ ...social, gap: 41 })).toBe(false)
+  expect(accepts({ ...social, links: Array(31).fill({ network: 'x', ...link }) })).toBe(false)
 })
 
 test('each block says what is missing', () => {
@@ -151,6 +211,10 @@ test('each block says what is missing', () => {
   expect(problems({ type: 'details', summary: [], lines })).toEqual(['a summary'])
   expect(problems({ type: 'details', summary: [], lines: [] })).toEqual(['a empty'])
   expect(problems({ type: 'details', summary: [text('b')], lines })).toEqual([])
+  expect(problems({ type: 'social', links: [] })).toEqual(['a network'])
+  expect(problems({ type: 'social', links: [{ network: 'x', link: 'x.com', name: ' ' }] })).toEqual(
+    ['a name', 'a-link link'],
+  )
 })
 
 test('nothing that someone writes becomes a tag', async () => {
@@ -160,6 +224,7 @@ test('nothing that someone writes becomes a tag', async () => {
       { id: 'a', type: 'table', rows: [[[text(bad)]]], caption: [text(bad)] as never },
       { id: 'b', type: 'preformatted', text: [text(bad)] as never },
       { id: 'c', type: 'details', summary: [text(bad)] as never, lines: [{ text: [text(bad)] }] },
+      { id: 'd', type: 'social', named: true, links: [{ network: 'x', link: bad, name: bad }] },
     ),
   )
   expect(page).not.toMatch(/<script/)
@@ -167,7 +232,7 @@ test('nothing that someone writes becomes a tag', async () => {
 })
 
 test('the blocks work in a column, and with CSS', async () => {
-  const blocks = [table, { ...table, id: 'u', style: { css: '& th { color: #ff0000 }' } }]
+  const blocks = [table, social, { ...table, id: 'u', style: { css: '& th { color: #ff0000 }' } }]
   const { page } = await show(
     email({
       id: 'r',
@@ -191,6 +256,7 @@ test('links in these blocks have their own place, the same in the HTML and the p
         ...{ id: 'b', type: 'details', summary: [text('More')] as never },
         lines: [{ text: [text('Three', { link: 'https://example.com/b' })] }],
       },
+      social,
     ),
   )
   const linksIn = (pieces: Pieces) =>
@@ -201,6 +267,7 @@ test('links in these blocks have their own place, the same in the HTML and the p
     [1, link],
     [2, link],
     [3, 'https://example.com/b'],
+    [4, 'https://instagram.com/clay'],
   ])
   expect(linksIn(plain)).toEqual(linksIn(html))
 })

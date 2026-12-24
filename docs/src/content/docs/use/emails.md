@@ -15,7 +15,7 @@ HTML and use it somewhere else.
 2. Under **Details**, write the subject and the preview text. The inbox shows the preview text after the
    subject.
 3. Under **Editor**, add blocks: a heading, a text, a list, a quote, a button, a table, details,
-   preformatted text, columns, a group, a divider, a spacer, or one of the
+   preformatted text, social icons, columns, a group, a divider, a spacer, or one of the
    [blocks with pictures](#pictures). Choose one at the side, or drag it to its place.
 
 Click a block to change it. The toolbar above the email then has what you can do with it: move, duplicate or
@@ -95,6 +95,15 @@ choose whether it is open at the start.
 Only some email programs, such as Apple Mail, can fold the text. In all others, such as Gmail and Outlook,
 people always see all of it. So never write something like “click here to read more”.
 :::
+
+## Social icons
+
+**Social icons** is a row of links to social networks, your website or your email address. Choose **Add a
+network** and write the address of your page there. The name is what a screen reader says and what people
+see when their inbox does not show pictures. You can also show the names next to the icons.
+
+You choose the size of the icons, the space between them and where they stand. They have the main color.
+The icons come from your own Vocator, so no other website sees who opens your email.
 
 ## The whole email
 

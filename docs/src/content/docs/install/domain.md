@@ -45,7 +45,7 @@ On the same page you can let only [some IP addresses](ip-addresses.md) open Voca
 | `/auth` | The login, all screens and their data | The login is open, the rest is for users. You can close it for [other IP addresses](ip-addresses.md) |
 | `/setup` | The first account | Everyone, until there is a user. After that the address is free |
 | `/assets` | The logo, fonts, styles and scripts | Everyone |
-| `/media` | The pictures in emails | Everyone who has the address of a picture. There is no list of them |
+| `/media` | The pictures and icons in emails | Everyone who has the address of a picture. There is no list of them |
 | `/api/health` | Tells a monitor whether Vocator works | Everyone |
 
 All other addresses are free for later, such as landing pages.
