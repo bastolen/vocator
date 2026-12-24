@@ -78,7 +78,8 @@ The number next to the title counts the people in the list, so it follows this c
 
 ## Change a contact
 
-Choose a contact to open its page. **Edit** changes the details. Tags and the owner are saved as soon as you
+Choose a contact to open its page. The details are in tabs when your team made
+[groups of contact fields](contact-fields.md#groups). **Edit** changes the details. Tags and the owner are saved as soon as you
 change them.
 
 - **Tags** are short words to group people, such as Student. While you type, you see the tags that you

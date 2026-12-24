@@ -1,18 +1,35 @@
 import { CaretDownIcon, CaretRightIcon, CheckIcon, ListIcon } from '@phosphor-icons/react'
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react'
 import { Link, NavLink } from 'react-router'
 import { cx, Glyph, type Icon } from './base.tsx'
 import { Count } from './labels.tsx'
-import { readsRightToLeft, useText } from './language.tsx'
-import { floating } from './menus.tsx'
+import { readsRightToLeft, useLanguage, useText } from './language.tsx'
+import { floating, Menu } from './menus.tsx'
 
 export interface TabsProps<T extends string> {
   label: string
-  tabs: { id: T; title: string; count?: number; icon?: Icon }[]
+  tabs: {
+    id: T
+    title: string
+    count?: number
+    icon?: Icon
+    /** How many things in it need a change, so someone finds them when another tab is open. */
+    errors?: number
+  }[]
   value: T
   onChange: (id: T) => void
   /** The top edge of a panel, with tabs of the same width. `SidePanel` does this for its own tabs. */
   edge?: boolean
+  /** For tabs that people make themselves: the ones that do not fit go into a menu at the end. */
+  more?: boolean
   /** What belongs to the chosen tab. */
   children?: ReactNode
 }
@@ -24,69 +41,136 @@ export function Tabs<T extends string>({
   value,
   onChange,
   edge,
+  more,
   children,
 }: TabsProps<T>) {
   const id = useId()
+  const text = useText()
+  const { shown, hidden, row, ruler } = useRoom(tabs, value, more)
+  const hiddenErrors = hidden.reduce((total, { errors = 0 }) => total + errors, 0)
+  const focus = (tab: T) => document.getElementById(`${id}-${tab}`)?.focus()
 
   function pressed(event: KeyboardEvent<HTMLElement>) {
     const forward = readsRightToLeft(event.currentTarget) ? -1 : 1
-    const now = tabs.findIndex((tab) => tab.id === value)
+    const now = shown.findIndex((tab) => tab.id === value)
     const next = {
-      ArrowRight: (now + forward) % tabs.length,
-      ArrowLeft: (now - forward) % tabs.length,
+      ArrowRight: (now + forward) % shown.length,
+      ArrowLeft: (now - forward) % shown.length,
       Home: 0,
       End: -1,
     }[event.key]
     if (next === undefined) return
     event.preventDefault()
-    const tab = tabs.at(next)!
+    const tab = shown.at(next)!
     onChange(tab.id)
-    document.getElementById(`${id}-${tab.id}`)?.focus()
+    focus(tab.id)
   }
 
+  const sizes = edge
+    ? 'min-h-12 px-2.5 outline-offset-[-5px]'
+    : 'min-h-10 px-0.5 outline-offset-[-2px] max-sm:min-h-11'
+  const inside = (tab: (typeof tabs)[number]) => (
+    <>
+      {tab.icon && (
+        <Glyph
+          icon={tab.icon}
+          size={17}
+          className={cx('shrink-0', tab.id === value && 'text-link')}
+        />
+      )}
+      {edge ? <span className="truncate">{tab.title}</span> : tab.title}
+      {tab.count !== undefined && <Count on={tab.id === value}>{tab.count}</Count>}
+      {Boolean(tab.errors) && <Errors count={tab.errors!} />}
+    </>
+  )
   return (
-    <div className={edge ? 'flex min-h-0 grow flex-col' : undefined}>
-      <div
-        role="tablist"
-        aria-label={label}
-        onKeyDown={pressed}
-        className={cx(
-          'flex border-b border-line',
-          edge ? 'shrink-0' : 'gap-6 overflow-x-auto',
+    <div className={edge ? 'flex min-h-0 flex-col' : undefined}>
+      <div ref={row} className={cx('flex border-b border-line', more && 'relative')}>
+        <div
+          role="tablist"
+          aria-label={label}
+          onKeyDown={pressed}
+          className={cx('flex min-w-0 grow', edge ? 'shrink-0' : 'gap-6 overflow-x-auto')}
+        >
+          {shown.map((tab) => {
+            const on = tab.id === value
+            return (
+              <button
+                key={tab.id}
+                id={`${id}-${tab.id}`}
+                type="button"
+                role="tab"
+                aria-selected={on}
+                aria-controls={children ? `${id}-panel` : undefined}
+                tabIndex={on ? 0 : -1}
+                // A long name does not always fit there.
+                title={edge ? tab.title : undefined}
+                onClick={() => onChange(tab.id)}
+                className={cx(
+                  'flex items-center gap-2 font-semibold whitespace-nowrap',
+                  sizes,
+                  // Names of different lengths get the room that they need.
+                  edge && ['min-w-0 justify-center', more ? 'flex-auto' : 'flex-1'].join(' '),
+                  on
+                    ? 'shadow-[inset_0_-2px_0_var(--color-link)]'
+                    : 'text-text-muted hover:text-text',
+                )}
+              >
+                {inside(tab)}
+              </button>
+            )
+          })}
+        </div>
+        {hidden.length > 0 && (
+          <Menu
+            align="end"
+            items={hidden.map((tab) => ({
+              label: tab.errors
+                ? `${tab.title} (${text.thingsToChange(tab.errors, String(tab.errors))})`
+                : tab.title,
+              onSelect: () => {
+                onChange(tab.id)
+                // It gets a place between the others first.
+                requestAnimationFrame(() => focus(tab.id))
+              },
+            }))}
+            trigger={(open) => (
+              <button
+                {...open}
+                type="button"
+                className={cx(
+                  'flex shrink-0 items-center gap-1.5 font-semibold whitespace-nowrap text-text-muted hover:text-text',
+                  sizes,
+                  !edge && 'ms-6',
+                )}
+              >
+                {text.more}
+                {hiddenErrors > 0 && <Errors count={hiddenErrors} />}
+                <Glyph icon={CaretDownIcon} size={14} />
+              </button>
+            )}
+          />
         )}
-      >
-        {tabs.map((tab) => {
-          const on = tab.id === value
-          return (
-            <button
-              key={tab.id}
-              id={`${id}-${tab.id}`}
-              type="button"
-              role="tab"
-              aria-selected={on}
-              aria-controls={on && children ? `${id}-panel` : undefined}
-              tabIndex={on ? 0 : -1}
-              // A long name does not always fit there.
-              title={edge ? tab.title : undefined}
-              onClick={() => onChange(tab.id)}
-              className={cx(
-                'flex items-center gap-2 font-semibold whitespace-nowrap',
-                edge
-                  ? 'min-h-12 min-w-0 flex-1 justify-center px-2.5 outline-offset-[-5px]'
-                  : 'min-h-10 px-0.5 outline-offset-[-2px] max-sm:min-h-11',
-                on
-                  ? 'shadow-[inset_0_-2px_0_var(--color-link)]'
-                  : 'text-text-muted hover:text-text',
-              )}
-            >
-              {tab.icon && (
-                <Glyph icon={tab.icon} size={17} className={cx('shrink-0', on && 'text-link')} />
-              )}
-              {edge ? <span className="truncate">{tab.title}</span> : tab.title}
-              {tab.count !== undefined && <Count on={on}>{tab.count}</Count>}
-            </button>
-          )
-        })}
+        {more && (
+          // How wide every tab wants to be, with the button for the menu at the end.
+          <div aria-hidden className="invisible absolute inset-x-0 top-0 h-0 overflow-hidden">
+            <div ref={ruler} className={cx('flex w-max', !edge && 'gap-6')}>
+              {tabs.map((tab) => (
+                <span
+                  key={tab.id}
+                  className={cx('flex items-center gap-2 font-semibold whitespace-nowrap', sizes)}
+                >
+                  {inside(tab)}
+                </span>
+              ))}
+              <span className={cx('flex items-center gap-1.5 font-semibold', sizes)}>
+                {text.more}
+                {tabs.some(({ errors }) => errors) && <Errors count={1} />}
+                <Glyph icon={CaretDownIcon} size={14} />
+              </span>
+            </div>
+          </div>
+        )}
       </div>
       {children && (
         <div
@@ -105,6 +189,63 @@ export function Tabs<T extends string>({
         </div>
       )}
     </div>
+  )
+}
+
+/** Which tabs fit. The chosen one always does: it takes the last place when it was in the menu. */
+function useRoom<Tab extends { id: string }>(tabs: Tab[], value: string, more?: boolean) {
+  const row = useRef<HTMLDivElement>(null)
+  const ruler = useRef<HTMLDivElement>(null)
+  const [fits, setFits] = useState<string[]>()
+  const ids = tabs.map(({ id }) => id)
+  const key = JSON.stringify(ids)
+
+  useLayoutEffect(() => {
+    if (!more) return
+    const measure = () => {
+      const spans = [...ruler.current!.children].map(
+        (child) => child.getBoundingClientRect().width,
+      )
+      const gap = parseFloat(getComputedStyle(ruler.current!).columnGap) || 0
+      const button = spans.pop()!
+      const width = row.current!.clientWidth
+      const ofAll = (some: string[]) =>
+        some.reduce((total, id) => total + spans[ids.indexOf(id)]! + gap, 0)
+      let next = ids
+      if (ofAll(ids) - gap > width) {
+        const others = ids.filter((id) => id !== value)
+        const room = width - button - ofAll([value])
+        let count = others.length
+        while (count && ofAll(others.slice(0, count)) > room) count--
+        const kept = others.slice(0, count)
+        next = ids.filter((id) => id === value || kept.includes(id))
+      }
+      setFits((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next))
+    }
+    measure()
+    // Another font or language makes the names wider too.
+    const watcher = new ResizeObserver(measure)
+    watcher.observe(row.current!)
+    watcher.observe(ruler.current!)
+    return () => watcher.disconnect()
+  }, [key, value, more])
+
+  const isShown = ({ id }: Tab) => !more || !fits || id === value || fits.includes(id)
+  return {
+    ...{ row, ruler },
+    shown: tabs.filter(isShown),
+    hidden: tabs.filter((tab) => !isShown(tab)),
+  }
+}
+
+function Errors({ count }: { count: number }) {
+  const text = useText()
+  const { number } = useLanguage()
+  return (
+    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-tag bg-danger-tint px-1.5 text-[12.5px] font-semibold text-on-danger-tint">
+      <span aria-hidden>{number(count)}</span>
+      <span className="sr-only">{text.thingsToChange(count, number(count))}</span>
+    </span>
   )
 }
 

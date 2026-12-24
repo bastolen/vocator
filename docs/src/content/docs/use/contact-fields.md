@@ -19,7 +19,7 @@ Choose **New field**.
 | **Name** | For emails, imports and other systems, such as `favorite_course`. Vocator suggests one |
 | **Type** | What you can fill in, such as a text, a number, a date or a choice. [Plugins](../plugins/contacts.md#add-a-type-of-field) can add more |
 | **Description** | Shows below the field when someone fills it in |
-| **Group** | A heading on the page of a contact. Fields with the same group are together |
+| **Group** | The tab with this field on the page of a contact. You see it when there is more than one [group](#groups) |
 
 You cannot change the name and the type after saving. For another type, make a new field.
 
@@ -47,10 +47,23 @@ change the label.
 - **Sensitive** is for something like health, religion or origin. Only people whose [role](roles.md) has **See sensitive
   fields** see the value. Others see that the field exists. A sensitive field is never searchable.
 
-## Change the order
+## Groups
 
-Choose **Move up** or **Move down** in the menu with the three dots. The form and the page of a contact have the same
-order.
+Each group is a tab on the page of a contact and in its form. For example, put everything about courses in **Course
+details** and everything about invoices in **Billing**. The groups are the same for everyone. With one group there are
+no tabs, and a group without fields does not show there.
+
+- To add one, choose **New group** and fill in a name.
+- To give a group another name or to delete it, open the menu with the three dots next to its name. When you delete a
+  group, its fields move to the first group and keep their values. You cannot delete the only group.
+
+## Move fields and groups
+
+Drag a field or a group by the six dots in front of it. A field can also go to another group. This works for the
+fields that every contact has too, such as **First name** and **Email**. You cannot change or delete those.
+
+With the keyboard, go to the six dots and press Enter. Move with the arrow keys, and press Enter to save or Escape to
+cancel. You can also choose **Move up**, **Move down** or **Move to group** in the menu with the three dots.
 
 ## Use a field in an email
 

@@ -5,6 +5,7 @@ import { z } from 'zod'
 import { changes, record } from './activity.ts'
 import { Email } from './auth.ts'
 import { addEvent, type Change as Changed, type ContactChanges } from './contact-events.ts'
+import { readGroups } from './contact-field-groups.ts'
 import {
   maySeeSensitive,
   readFields,
@@ -163,6 +164,7 @@ export function contactsRouter({ db, allow, fieldTypes, ways }: Options) {
       owners,
       tags: tags.map(({ name }) => name),
       fields: await readFields(db),
+      groups: await readGroups(db),
       maySeeSensitive: user.may('contacts.sensitive'),
       /** Nothing until someone chooses. */
       columns: chosen?.columns ?? null,

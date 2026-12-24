@@ -2,17 +2,28 @@ import { api, type Contact } from '@vocator/plugin-kit/screen'
 import {
   Button,
   Columns,
+  Content,
   Field,
   FormErrors,
+  goTo,
   Notice,
+  Tabs,
   TextLink,
   useLanguage,
   useWords,
 } from '@vocator/ui-kit'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { FieldValue } from '../../../server/src/field-types.ts'
 import { ValueField } from '../fields/field-value.tsx'
-import { bySection } from '../fields/use-fields.ts'
+import {
+  fillGroups,
+  standardFields,
+  useGroupTitle,
+  useStandardTitle,
+  type ShownField,
+  type StandardName,
+} from '../fields/groups.ts'
 import { fieldWords } from '../fields/words.ts'
 import { FormScreen, useKeepTyped } from '../form-screen.tsx'
 import { useTask } from '../use-task.ts'
@@ -50,12 +61,15 @@ export function ContactForm({
   onSaved: (id: string, values: Values) => void
 }) {
   const text = useWords(contactWords)
+  const standardTitle = useStandardTitle()
+  const groupTitle = useGroupTitle()
   const own = useWords(words)
   const fields = useWords(fieldWords)
   const [values, setValues] = useState(
     () => Object.fromEntries(names.map((name) => [name, contact?.[name] ?? ''])) as Values,
   )
-  const about = useAboutContacts().data
+  const loading = useAboutContacts()
+  const about = loading.data
   const custom = about?.fields.filter(({ sensitive }) => !sensitive || about.maySeeSensitive) ?? []
   const [filled, setFilled] = useState<Record<string, FieldValue | null>>({})
   const [wrong, setWrong] = useState<{ round: number; errors: Record<string, string> }>()
@@ -129,8 +143,74 @@ export function ContactForm({
     onChange: (event: { target: { value: string } }) =>
       setValues((before) => ({ ...before, [name]: event.target.value })),
   })
+  const groups = fillGroups(about?.groups ?? [], custom).filter(({ fields }) => fields.length)
+  const [open, setOpen] = useState<string>()
+  const group = groups.find(({ id }) => id === open) ?? groups[0]
+  const errorName = ({ name, custom }: ShownField) =>
+    custom ? `field:${name}` : standardFields[name].key
+  const groupOf = (error: string) =>
+    groups.find(({ fields }) => fields.some((field) => errorName(field) === error))?.id
   const errors = Object.entries(wrong?.errors ?? {}).map(([field, text]) => ({ field, text }))
   if (problem) errors.push({ field: taken ?? 'email', text: problem })
+  const first = groups.find(({ id }) => errors.some(({ field }) => groupOf(field) === id))?.id
+  // After every attempt to save, and not while someone goes through the tabs.
+  useEffect(() => {
+    if (first) setOpen(first)
+  }, [wrong, problem])
+
+  const standard = (name: StandardName) => {
+    const { key } = standardFields[name]
+    const label = standardTitle(name)
+    if (key === 'firstName' || key === 'lastName') {
+      return <Field key={key} {...field(key, label)} maxLength={200} autoFocus={key === 'firstName'} />
+    }
+    if (key === 'phone') return <Field key={key} {...field(key, label)} type="tel" maxLength={50} />
+    return key === 'email' ? (
+      <Field
+        key={key}
+        {...field(key, label)}
+        dir="ltr"
+        inputMode="email"
+        autoCapitalize="off"
+        spellCheck={false}
+        maxLength={254}
+      />
+    ) : (
+      <Field
+        key={key}
+        {...field(key, label)}
+        hint={text.externalIdHint}
+        dir="ltr"
+        maxLength={200}
+      />
+    )
+  }
+  const inGroup = (fields: ShownField[]) =>
+    fields.map(({ name, custom }, index) => {
+      if (custom) {
+        return (
+          <ValueField
+            key={custom.id}
+            field={custom}
+            value={valueOf(name)}
+            error={wrong?.errors[`field:${name}`]}
+            onChange={(value) => setFilled((before) => ({ ...before, [name]: value }))}
+          />
+        )
+      }
+      const isNext = (place: number, other: string) => fields[place]?.name === other
+      // Next to each other, as long as nobody put them apart.
+      if (name === 'last_name' && isNext(index - 1, 'first_name')) return null
+      if (name === 'first_name' && isNext(index + 1, 'last_name')) {
+        return (
+          <Columns key={name} min={200} className="gap-5!">
+            {standard('first_name')}
+            {standard('last_name')}
+          </Columns>
+        )
+      }
+      return standard(name as StandardName)
+    })
   return (
     <FormScreen
       asPage={asPage}
@@ -149,40 +229,34 @@ export function ContactForm({
         </>
       }
     >
-      <FormErrors key={`${wrong?.round} ${problem}`} errors={errors} />
-      <Columns min={200} className="gap-5!">
-        <Field {...field('firstName', text.firstName)} maxLength={200} autoFocus />
-        <Field {...field('lastName', text.lastName)} maxLength={200} />
-      </Columns>
-      <Field
-        {...field('email', own.email)}
-        dir="ltr"
-        inputMode="email"
-        autoCapitalize="off"
-        spellCheck={false}
-        maxLength={254}
+      <FormErrors
+        key={`${wrong?.round} ${problem}`}
+        errors={errors}
+        onGo={(field) => {
+          flushSync(() => setOpen(groupOf(field)))
+          goTo(field)
+        }}
       />
-      <Field {...field('phone', text.phone)} type="tel" maxLength={50} />
-      <Field
-        {...field('externalId', text.externalId)}
-        hint={text.externalIdHint}
-        dir="ltr"
-        maxLength={200}
-      />
-      {bySection(custom).map(([section, inSection]) => (
-        <fieldset key={section} className="flex min-w-0 flex-col gap-5">
-          {section && <legend className="mb-3 text-base font-semibold">{section}</legend>}
-          {inSection.map((one) => (
-            <ValueField
-              key={one.id}
-              field={one}
-              value={valueOf(one.name)}
-              error={wrong?.errors[`field:${one.name}`]}
-              onChange={(value) => setFilled((before) => ({ ...before, [one.name]: value }))}
-            />
-          ))}
-        </fieldset>
-      ))}
+      <Content {...loading} kind="form">
+        {() =>
+          groups.length > 1 ? (
+            <Tabs
+              more
+              label={text.details}
+              value={group!.id}
+              onChange={setOpen}
+              tabs={groups.map(({ id, ...group }) => ({
+                ...{ id, title: groupTitle(group) },
+                errors: errors.filter(({ field }) => groupOf(field) === id).length,
+              }))}
+            >
+              <div className="flex flex-col gap-5">{inGroup(group!.fields)}</div>
+            </Tabs>
+          ) : (
+            <div className="flex flex-col gap-5">{inGroup(group?.fields ?? [])}</div>
+          )
+        }
+      </Content>
       <div role="alert" ref={(box) => void (isWarned && box?.scrollIntoView({ block: 'center' }))}>
         {isWarned && (
           <SimilarNotice

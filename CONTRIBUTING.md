@@ -33,6 +33,10 @@ screens and API.
 runs them on every pull request, along with the builds and a check for known security problems in the
 packages Vocator uses.
 
+A pull request that only changes the documentation skips the tests, and one that can't affect the UI
+kit skips the tests of its stories. `main` always runs everything. The rules are in
+`.github/tests-to-run.sh`: add a new folder there if it can skip tests too.
+
 ## Commit messages
 
 ```text

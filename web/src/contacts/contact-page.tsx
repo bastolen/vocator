@@ -26,11 +26,18 @@ import {
   useWords,
   type Icon,
 } from '@vocator/ui-kit'
-import { useState, type ComponentType, type ReactNode } from 'react'
+import { useState, type ComponentType } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router'
 import { ContactDuplicates } from '../duplicates/contact-duplicates.tsx'
 import { ShownValue } from '../fields/field-value.tsx'
-import { bySection, type ContactField } from '../fields/use-fields.ts'
+import {
+  fillGroups,
+  standardFields,
+  useGroupTitle,
+  useStandardTitle,
+  type StandardName,
+} from '../fields/groups.ts'
+import type { ContactField } from '../fields/use-fields.ts'
 import { fieldWords } from '../fields/words.ts'
 import { lastAddress } from '../list-address.ts'
 import { PartFrame, usePluginParts } from '../plugin-parts.tsx'
@@ -157,15 +164,7 @@ function Person({ contact, reload }: { contact: OneContact; reload: () => void }
           screen reader follow the same order. */}
       {isWide && timeline}
       <Stack key="details" gap="large">
-        <ContactDetails contact={contact} about={about.data} onEdit={() => setOpen('edit')} />
-        <ContactDuplicates contact={contact} about={about.data} />
-        {bySection(about.data?.fields.filter(({ section }) => section) ?? []).map(
-          ([section, fields]) => (
-            <Section key={section} title={section}>
-              <Details items={fields.map((field) => customLine(field, contact, about.data!))} />
-            </Section>
-          ),
-        )}
+        <FieldTabs contact={contact} about={about.data} />
         {ownCards.map(({ id, Part }) => (
           <Section key={id} title={text[id]}>
             <Part {...parts} about={about.data} change={change} />
@@ -194,15 +193,22 @@ function Person({ contact, reload }: { contact: OneContact; reload: () => void }
       back={lastAddress('/contacts')}
       before={<Avatar name={name} size={64} />}
       actions={
-        items.length > 0 && (
-          <Menu
-            align="end"
-            items={items}
-            trigger={(open) => (
-              <IconButton {...open} icon={DotsThreeIcon} label={own.moreFor(isolated)} />
-            )}
-          />
-        )
+        <>
+          {contact.mayEdit && (
+            <Button kind="second" onClick={() => setOpen('edit')}>
+              {text.edit}
+            </Button>
+          )}
+          {items.length > 0 && (
+            <Menu
+              align="end"
+              items={items}
+              trigger={(open) => (
+                <IconButton {...open} icon={DotsThreeIcon} label={own.moreFor(isolated)} />
+              )}
+            />
+          )}
+        </>
       }
     >
       {tabs.length ? (
@@ -285,55 +291,69 @@ function CustomValue({
   return <ShownValue field={field} value={value} />
 }
 
-function ContactDetails({
-  contact,
-  about,
-  onEdit,
-}: {
-  contact: OneContact
-  about?: AboutContacts
-  onEdit: () => void
-}) {
+/** The fields in a tab for each group. With one group there is nothing to choose. */
+function FieldTabs({ contact, about }: { contact: OneContact; about?: AboutContacts }) {
   const text = useWords(contactWords)
-  const own = useWords(words)
   const { date } = useLanguage()
-  const value = (value: string | null, dir?: 'ltr'): ReactNode =>
-    value ? <bdi dir={dir}>{value}</bdi> : <span className="text-text-muted">{text.empty}</span>
+  const standardTitle = useStandardTitle()
+  const groupTitle = useGroupTitle()
+  const [open, setOpen] = useState<string>()
+  const facts = [
+    {
+      name: text.lastActivity,
+      value: contact.activeAt
+        ? date(contact.activeAt, { dateStyle: 'long', timeStyle: 'short' })
+        : text.noActivity,
+    },
+    { name: text.contactSince, value: date(contact.createdAt, { dateStyle: 'long' }) },
+    ...(contact.createdBy
+      ? [{ name: text.addedBy, value: <bdi>{contact.createdBy}</bdi> }]
+      : []),
+  ]
+  const standardLine = (name: StandardName) => {
+    const { key } = standardFields[name]
+    const value = contact[key]
+    const dir = key === 'firstName' || key === 'lastName' ? undefined : 'ltr'
+    return {
+      name: standardTitle(name),
+      value: value ? (
+        <bdi dir={dir}>{value}</bdi>
+      ) : (
+        <span className="text-text-muted">{text.empty}</span>
+      ),
+    }
+  }
+  const groups = fillGroups(about?.groups ?? [], about?.fields ?? []).filter(
+    ({ fields }) => fields.length,
+  )
+  const group = groups.find(({ id }) => id === open) ?? groups[0]
+  const details = (
+    <Details
+      items={[
+        ...(group?.fields ?? []).map(({ name, custom }) =>
+          custom ? customLine(custom, contact, about!) : standardLine(name),
+        ),
+        ...(group === groups[0] ? facts : []),
+      ]}
+    />
+  )
+  if (groups.length < 2) {
+    return <Section title={group ? groupTitle(group) : text.details}>{details}</Section>
+  }
   return (
-    <Section
-      title={text.details}
-      actions={
-        contact.mayEdit && (
-          // The heading stays level with the one beside it.
-          <Button kind="second" onClick={onEdit} className="-my-1.5">
-            {text.edit}
-          </Button>
-        )
-      }
-    >
-      <Details
-        items={[
-          { name: text.firstName, value: value(contact.firstName) },
-          { name: text.lastName, value: value(contact.lastName) },
-          { name: own.email, value: value(contact.email, 'ltr') },
-          { name: text.phone, value: value(contact.phone, 'ltr') },
-          { name: text.externalId, value: value(contact.externalId, 'ltr') },
-          ...(about?.fields ?? [])
-            .filter(({ section }) => !section)
-            .map((field) => customLine(field, contact, about!)),
-          {
-            name: text.lastActivity,
-            value: contact.activeAt
-              ? date(contact.activeAt, { dateStyle: 'long', timeStyle: 'short' })
-              : text.noActivity,
-          },
-          { name: text.contactSince, value: date(contact.createdAt, { dateStyle: 'long' }) },
-          ...(contact.createdBy
-            ? [{ name: text.addedBy, value: <bdi>{contact.createdBy}</bdi> }]
-            : []),
-        ]}
-      />
-    </Section>
+    <div className="overflow-hidden rounded-card shadow-[0_0_0_1px_var(--color-line)] forced-colors:border">
+      <Tabs
+        edge
+        more
+        label={text.details}
+        value={group!.id}
+        onChange={setOpen}
+        tabs={groups.map((group) => ({ id: group.id, title: groupTitle(group) }))}
+      >
+        {/* The lines have their own room above and below. */}
+        <div className="-my-2.5">{details}</div>
+      </Tabs>
+    </div>
   )
 }
 

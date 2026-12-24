@@ -66,9 +66,9 @@ async function withRequest(permissions: Permissions = {}) {
   return { send, id, userId: userId as string, before: before as string, after, change }
 }
 
-/** Waits for the emails to administrators, so they are not counted for what comes next. */
-async function forgetMails() {
-  await vi.waitFor(() => expect(mails.length).toBeGreaterThan(0))
+/** From here on, counts only the emails to these people. Those to administrators can still arrive. */
+function onlyMailsTo(...people: string[]) {
+  sendMail = async (mail) => people.includes(mail.to) && mails.push(mail)
   mails.length = 0
 }
 
@@ -165,7 +165,7 @@ test('someone withdraws their own request, and can make three in a day', async (
 
 test('approving changes the address, tells both and ends password links', async () => {
   const { send, id, userId, before, after } = await withRequest()
-  await forgetMails()
+  onlyMailsTo(before, after)
   const { link } = await (
     await admin(`/auth/api/users/${userId}/link`, { json: { send: false } })
   ).json()
@@ -176,6 +176,11 @@ test('approving changes the address, tells both and ends password links', async 
   expect(await currentRequest(send)).toBe(null)
   await vi.waitFor(() => expect(mails).toHaveLength(2))
   expect(mails.map(({ to }) => to).sort()).toEqual([before, after].sort())
+  const { address } = await db.selectFrom('activity').select('address').executeTakeFirstOrThrow()
+  for (const { text } of mails) {
+    expect(text).toContain('by Admin.')
+    expect(text).not.toContain(address)
+  }
   const token = new URL(link).hash.slice(1)
   expect((await vocator.visitor('/auth/api/link', { json: { token } })).status).toBe(400)
   const [entry] = await db.selectFrom('activity').selectAll().execute()
@@ -187,7 +192,7 @@ test('approving changes the address, tells both and ends password links', async 
 
 test('declining tells who asked, and changes nothing', async () => {
   const { send, id, before, after } = await withRequest()
-  await forgetMails()
+  onlyMailsTo(before)
   expect((await decide(admin, id, 'decline')).status).toBe(200)
   expect((await me(send)).email).toBe(before)
   expect(await openRequests()).toEqual([])

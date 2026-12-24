@@ -37,6 +37,9 @@ await db.transaction().execute(async (transaction) => {
 
 `details` holds what else to know, such as `{ name: ['Spring', 'Summer'] }` for a value that changed.
 
+The activity log may show the IP address. When your plugin sends an email about what someone else did, use their
+name and never an IP address.
+
 :::caution
 Never put a password, a link or a code in an entry.
 :::
