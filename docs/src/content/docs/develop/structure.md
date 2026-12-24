@@ -50,6 +50,8 @@ sidebar:
   every transaction that adds or deletes some, so publishing an email and a pattern at the same time works.
 - **The address of a visitor.** Always use `request.ip`. `app.ts` fills it in for `/auth` and
   `/api`, from the header that an administrator chose. A new part outside those has to be added there.
+- **IP addresses.** An email about what someone else did has their name, and never an IP address. Screens behind the
+  permission for **Activity** may show one.
 
 ## The screens
 

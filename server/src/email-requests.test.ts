@@ -176,6 +176,11 @@ test('approving changes the address, tells both and ends password links', async 
   expect(await currentRequest(send)).toBe(null)
   await vi.waitFor(() => expect(mails).toHaveLength(2))
   expect(mails.map(({ to }) => to).sort()).toEqual([before, after].sort())
+  const { address } = await db.selectFrom('activity').select('address').executeTakeFirstOrThrow()
+  for (const { text } of mails) {
+    expect(text).toContain('by Admin.')
+    expect(text).not.toContain(address)
+  }
   const token = new URL(link).hash.slice(1)
   expect((await vocator.visitor('/auth/api/link', { json: { token } })).status).toBe(400)
   const [entry] = await db.selectFrom('activity').selectAll().execute()

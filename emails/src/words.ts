@@ -5,7 +5,8 @@ export type SecurityEvent =
   /** `by` is the administrator who did it. Without one it was done on the server. */
   | { kind: 'reset'; by?: string }
   | { kind: 'passwordChanged' | 'wrongCodes' }
-  | { kind: 'emailChanged'; before: string; after: string }
+  /** `by` is who changed it, or who approved the request. */
+  | { kind: 'emailChanged'; by: string; before: string; after: string }
   /** `by` is who declined the request. */
   | { kind: 'emailDeclined'; by: string; before: string; after: string }
 
@@ -155,8 +156,8 @@ const en: Words = {
       },
       emailChanged: {
         subject: 'Your email address was changed',
-        text: ({ before, after }) =>
-          `The email address of your Vocator account was changed from ${before} to ${after}. You sign in with the new one.`,
+        text: ({ by, before, after }) =>
+          `The email address of your Vocator account was changed from ${before} to ${after} by ${by}. You sign in with the new one.`,
       },
       emailDeclined: {
         subject: 'Your email change was declined',
@@ -265,8 +266,8 @@ const nl: Words = {
       },
       emailChanged: {
         subject: 'Je e-mailadres is gewijzigd',
-        text: ({ before, after }) =>
-          `Het e-mailadres van je account bij Vocator is gewijzigd van ${before} naar ${after}. Je logt in met het nieuwe adres.`,
+        text: ({ by, before, after }) =>
+          `Het e-mailadres van je account bij Vocator is door ${by} gewijzigd van ${before} naar ${after}. Je logt in met het nieuwe adres.`,
       },
       emailDeclined: {
         subject: 'Je aanvraag voor een ander e-mailadres is afgewezen',
