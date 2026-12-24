@@ -67,7 +67,7 @@ export function ContactsPage() {
   }
   const about = useAboutContacts()
   const found = useSearch(search)
-  const all = found.data?.all
+  const total = found.data?.total
   const columns = useColumns(
     about.data?.fields.filter(({ sensitive }) => !sensitive || about.data!.maySeeSensitive),
   )
@@ -95,11 +95,13 @@ export function ContactsPage() {
   }, [found.current, lastPage, search.page])
 
   const add = () => openOver('/contacts/new')
-  const nothingYet = all === 0 && !search.query.trim() && !search.anonymous
+  const nothingYet = total === 0 && !search.query.trim() && !search.anonymous
   return (
     <Page
       title={own.contacts}
-      count={all ? text.count(all, number(all)) : undefined}
+      count={
+        total === undefined || nothingYet ? undefined : text.count(total, number(total))
+      }
       actions={
         mayEdit &&
         !nothingYet &&
@@ -136,11 +138,14 @@ export function ContactsPage() {
               />
             </div>
           )}
-          <span role="status" className="ms-auto text-text-muted">
-            {search.query.trim() &&
-              found.current &&
-              found.data &&
-              text.found(found.data.total, number(found.data.total))}
+          <span role="status" className="ms-auto">
+            {/* Everyone else sees the number next to the title change. */}
+            <span className="sr-only">
+              {search.query.trim() &&
+                found.current &&
+                found.data &&
+                text.found(found.data.total, number(found.data.total))}
+            </span>
           </span>
           {!phone && (
             <Menu
