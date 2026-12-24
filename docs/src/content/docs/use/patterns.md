@@ -22,7 +22,8 @@ In the menu under **Content**, choose **Patterns** and then **New pattern**. Giv
 **Synced** if it has to stay the same everywhere. You then fill it in with the same editor as an email. You can insert it in emails after
 you [publish](#publish-a-pattern) it for the first time.
 
-A pattern can have a category, such as Headers or Footers. Choose one that you have already, or **New category**.
+A pattern can have a category, such as Headers or Footers. In the editor, patterns with the same category are
+together. Choose one that you have already, or **New category**.
 
 You can also make one of blocks that are in an email already:
 
@@ -48,9 +49,9 @@ You can also delete the selected blocks together.
 
 ## Insert a pattern
 
-You find your patterns below the blocks at the side of the editor. Drag one to its place, or choose it to add it
-after the selected block. In every menu that adds a block, you can also choose **Insert a pattern**. From six
-patterns on, you can search for a name.
+You find your patterns at the side of the editor, under **Patterns**. Drag one to its place, or choose it to add
+it after the selected block. **Search** finds blocks and patterns by their name or category while you type. In
+every menu that adds a block, you can also choose **Insert a pattern**.
 
 All blocks of a pattern stay together. If one of them cannot be in the group or column where you are, they all
 come after it. A synced pattern is never in a group or in columns.

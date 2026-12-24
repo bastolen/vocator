@@ -3,6 +3,9 @@ const en = {
   search: 'Search patterns',
   insert: 'Insert a pattern',
   notFound: 'No pattern has this name',
+  found: (count: number, shown: string): string => (count === 1 ? '1 result' : `${shown} results`),
+  noneToInsert:
+    'There are no patterns to insert yet. Select one or more blocks in the email and choose Create pattern.',
   category: 'Category',
   noCategory: 'Uncategorized',
   newCategory: 'New category',
@@ -118,6 +121,9 @@ const nl: PatternWords = {
   search: 'Patronen zoeken',
   insert: 'Een patroon invoegen',
   notFound: 'Geen patroon heeft deze naam',
+  found: (count, shown) => (count === 1 ? '1 resultaat' : `${shown} resultaten`),
+  noneToInsert:
+    'Er zijn nog geen patronen om in te voegen. Selecteer een of meer blokken in de e-mail en kies Patroon maken.',
   category: 'Categorie',
   noCategory: 'Zonder categorie',
   newCategory: 'Nieuwe categorie',

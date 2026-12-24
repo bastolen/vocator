@@ -17,7 +17,7 @@ HTML and use it somewhere else.
    subject.
 3. Under **Editor**, add blocks: a heading, a text, a list, a quote, a button, a table, details,
    preformatted text, social icons, columns, a group, a divider, a spacer, or one of the
-   [blocks with pictures](#pictures). Or insert a [pattern](patterns.md) that you made before. Choose one at the side, or drag it to its place.
+   [blocks with pictures](#pictures). Or insert a [pattern](patterns.md) that you made before. Choose one at the side, or drag it to its place. **Search** finds blocks and patterns by their name.
 
 Click a block to change it. The toolbar above the email then has what you can do with it: move, duplicate or
 delete it, make text bold or italic, or add a link. **Turn into** makes a text, a heading, a list or a quote

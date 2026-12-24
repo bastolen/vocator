@@ -3,7 +3,6 @@ import {
   ArrowCounterClockwiseIcon,
   CaretRightIcon,
   CodeIcon,
-  DotsSixVerticalIcon,
   EnvelopeSimpleIcon,
   PlusIcon,
   SlidersHorizontalIcon,
@@ -15,7 +14,6 @@ import {
   Dialog,
   Glyph,
   IconButton,
-  IconTile,
   Menu,
   Segmented,
   SidePanel,
@@ -25,7 +23,6 @@ import {
 } from '@vocator/ui-kit'
 import {
   useEffect,
-  useId,
   useMemo,
   useRef,
   useState,
@@ -43,7 +40,7 @@ import {
   type EmailStyle,
 } from '../../../server/src/email-content.ts'
 import { CreatePattern } from '../patterns/create-pattern.tsx'
-import { ChoosePattern, PatternList } from '../patterns/choose-pattern.tsx'
+import { ChoosePattern } from '../patterns/choose-pattern.tsx'
 import { usePatterns, type PatternRow } from '../patterns/use-patterns.ts'
 import { patternWords } from '../patterns/words.ts'
 import { words } from '../words.ts'
@@ -79,19 +76,13 @@ import {
   type Place,
   type Step,
 } from './blocks.ts'
+import { AddPanel, kinds } from './add-panel.tsx'
 import type { Around } from './bar-place.ts'
 import { newId, type Problem } from './draft.ts'
 import { EmailSettings } from './email-settings.tsx'
 import { boxCss, canvasCss, mergeStyle, useEmailLook, useLook } from './look.ts'
 import { useDrag, type Dragged, type Target } from './use-drag.ts'
 import { emailWords } from './words.ts'
-
-const kinds = [
-  ...(['heading', 'text', 'list', 'quote', 'pullQuote', 'button'] as const),
-  ...(['image', 'gallery', 'cover', 'video'] as const),
-  ...(['columns', 'section', 'line', 'spacer'] as const),
-  ...(['table', 'details', 'preformatted', 'social'] as const),
-]
 
 /** What Undo can change. */
 type Made = Pick<Content, 'blocks' | 'style' | 'theme'>
@@ -212,7 +203,6 @@ export function Editor({
   const [choosing, setChoosing] = useState<{ place: Place }>()
   /** The blocks that someone makes a pattern of now. */
   const [creating, setCreating] = useState<Block[]>()
-  const patternsTitle = useId()
   const [side, setSide] = useState<HTMLElement | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const middle = useRef<HTMLDivElement>(null)
@@ -614,58 +604,20 @@ export function Editor({
           !room && 'items-start',
         )}
       >
-        <SidePanel
-          title={text.addBlock}
-          width={196}
-          className={cx('hidden @2xl/desk:flex', room ? filled : sticky)}
-        >
-          <div role="group" aria-label={text.addBlock} className="-mx-2 flex flex-col gap-0.5">
-            {kinds.map((type) => (
-              <button
-                key={type}
-                type="button"
-                onClick={() => add(type)}
-                onPointerDown={(event) =>
-                  event.pointerType === 'mouse' && grab(event, { type }, text.kinds[type])
-                }
-                className="group flex h-11 cursor-grab items-center gap-3 rounded-control px-2 font-medium select-none hover:bg-quiet-hover active:bg-quiet-pressed"
-              >
-                <IconTile icon={blockIcons[type]} size={30} />
-                <span className="grow text-start">{text.kinds[type]}</span>
-                <Glyph
-                  icon={DotsSixVerticalIcon}
-                  size={16}
-                  className="text-text-muted opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
-                />
-              </button>
-            ))}
-          </div>
-          {patterns.list.length > 0 && (
-            <section aria-labelledby={patternsTitle} className="flex flex-col gap-3">
-              <h3 id={patternsTitle} className="font-semibold">
-                {ofPattern.patterns}
-              </h3>
-              <PatternList
-                patterns={patterns.list}
-                onChoose={(pattern) => addPattern(pattern)}
-                onGrab={(event, { id, name, synced, types }) =>
-                  event.pointerType === 'mouse' &&
-                  grab(event, { pattern: id, types: synced ? ['pattern'] : (types ?? []) }, name)
-                }
-              />
-            </section>
-          )}
-          <p className="mt-auto border-t border-line pt-4 text-small text-text-muted">
-            {text.howToMove}
-          </p>
-        </SidePanel>
+        <AddPanel
+          patterns={patterns.list}
+          onAdd={(type) => add(type)}
+          onPattern={(pattern) => addPattern(pattern)}
+          onGrab={grab}
+          className={cx('hidden @3xl/desk:flex', room ? 'shrink-0' : stickyAdder)}
+        />
         <div
           ref={middle}
           onMouseDown={press}
           className="@container/email relative flex min-w-0 grow flex-col self-stretch"
         >
           <div className="flex h-11 shrink-0 items-center gap-1">
-            <span className="@2xl/desk:hidden">
+            <span className="@3xl/desk:hidden">
               <Adder onAdd={(type) => add(type)} onPattern={patternAt()} />
             </span>
             {/* The bar of the first block can be here. */}
@@ -911,6 +863,8 @@ function Path({
 
 /** A panel is as high as the editor. When the whole page scrolls, it stays in view. */
 const filled = 'shrink-0 overflow-y-auto'
+/** This one scrolls inside. */
+const stickyAdder = 'sticky top-20 h-[calc(100dvh-6rem)] shrink-0'
 const sticky = 'sticky top-20 max-h-[calc(100dvh-6rem)] shrink-0 overflow-y-auto'
 
 function Adder({

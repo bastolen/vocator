@@ -12,13 +12,14 @@ import {
   useWords,
   type PreviewCard,
 } from '@vocator/ui-kit'
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import type { Theme } from '../../../server/src/email-style.ts'
 import { themeWords } from '../settings/theme-words.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { DeleteTemplate, savedDetail, type Saved } from './templates.tsx'
+import { SmallPreview } from './small-preview.tsx'
 import { emailWords } from './words.ts'
 
 interface Templates {
@@ -45,7 +46,7 @@ export function NewEmail({ onClose }: { onClose: () => void }) {
 
   const card = ({ id, name }: { id: string; name: string }) => ({
     ...{ value: id, title: name },
-    preview: <TemplatePreview id={id} name={name} />,
+    preview: <SmallPreview name={name} src={`/auth/api/templates/${id}/preview`} />,
   })
   const groups: { title: string; options: PreviewCard<string>[] }[] = [
     {
@@ -175,38 +176,5 @@ export function NewEmail({ onClose }: { onClose: () => void }) {
         />
       )}
     </>
-  )
-}
-
-/**
- * The template as the server makes it, but small. Like the preview of an email, nothing in it can do
- * anything. It loads when it comes into view. The browser can wait for that too, but it already
- * starts far away, so with 30 templates it would load all of them.
- */
-function TemplatePreview({ id, name }: { id: string; name: string }) {
-  const place = useRef<HTMLSpanElement>(null)
-  const [seen, setSeen] = useState(false)
-  useEffect(() => {
-    const observer = new IntersectionObserver((entries) => {
-      if (!entries.some(({ isIntersecting }) => isIntersecting)) return
-      setSeen(true)
-      observer.disconnect()
-    })
-    observer.observe(place.current!)
-    return () => observer.disconnect()
-  }, [])
-  return (
-    <span ref={place} className="absolute inset-0">
-      {seen && (
-        <iframe
-          title={name}
-          src={`/auth/api/templates/${id}/preview`}
-          sandbox=""
-          tabIndex={-1}
-          // Wide enough for the layout of a computer, also on a phone.
-          className="absolute start-0 top-0 size-[400%] origin-top-left scale-25 bg-white rtl:origin-top-right"
-        />
-      )}
-    </span>
   )
 }
