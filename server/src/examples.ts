@@ -2,6 +2,7 @@
 import './development-database.ts'
 import type { Permissions } from '@vocator/plugin-kit/server'
 import { sql } from 'kysely'
+import { addEvent } from './contact-events.ts'
 import { hashPassword } from './passwords.ts'
 import { openDatabase } from './start.ts'
 
@@ -52,6 +53,12 @@ const lastNames = [
   ...['Peeters', 'Vermeulen', 'Nguyen'],
 ]
 const tagNames = ['Student', 'Evening course', 'Ceramics', 'Life drawing', 'Teacher', 'Newsletter']
+
+const notes = [
+  'Called about parking. Would like to bring their own wood.',
+  'Prefers to be called after 17:00.',
+  'Asked if a friend can join the evening course.',
+]
 
 /** Everyone is made up. There are enough of them for a second and a third page. */
 const contacts = Array.from({ length: 128 }, (_, n) => {
@@ -126,7 +133,7 @@ if (await db.selectFrom('users').select('id').limit(1).executeTakeFirst()) {
       values (${user.id}, 'credential', ${user.id}, ${password})`.execute(db)
   }
 
-  const owners = await db.selectFrom('users').select('id').where('active', '=', true).execute()
+  const owners = await db.selectFrom('users').select(['id', 'name']).where('active', '=', true).execute()
   const tags = await db
     .insertInto('tags')
     .values(tagNames.map((name) => ({ name })))
@@ -150,6 +157,25 @@ if (await db.selectFrom('users').select('id').limit(1).executeTakeFirst()) {
         .insertInto('contactTags')
         .values(its.map(({ id: tagId }) => ({ contactId, tagId })))
         .execute()
+    }
+    if (!contact.email && !contact.externalId) continue
+    // Everyone has a small timeline.
+    const by = owners[owner ?? 0]!
+    const event = { contactId, userId: by.id }
+    await addEvent(db, { ...event, kind: 'contact.added', at: ago(daysAgo) })
+    if (its.length) {
+      const details = { addedTags: its.map(({ name }) => name) }
+      await addEvent(db, { ...event, kind: 'contact.changed', at: ago(daysAgo * 0.9), details })
+    }
+    if (owner !== undefined) {
+      const details = { owner: [null, by.name] }
+      await addEvent(db, { ...event, kind: 'contact.changed', at: ago(daysAgo * 0.8), details })
+    }
+    if (contact.phone) {
+      const details = { main: { phone: [null, contact.phone] } }
+      await addEvent(db, { ...event, kind: 'contact.changed', at: ago(daysAgo * 0.5), details })
+      const note = notes[daysAgo % notes.length]!
+      await addEvent(db, { ...event, kind: 'note', at: ago(daysAgo * 0.3), note })
     }
   }
   console.log(`Sign in as noor@ateliernoord.example with the password: ${examplePassword}`)

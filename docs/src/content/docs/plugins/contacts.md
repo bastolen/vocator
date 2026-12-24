@@ -1,6 +1,6 @@
 ---
 title: Contacts
-description: Add columns, cards, tabs, actions and fields to the contacts of Vocator.
+description: Add columns, cards, tabs, actions, events and fields to the contacts of Vocator.
 sidebar:
   order: 6
 ---
@@ -70,6 +70,47 @@ something in a part goes wrong, only that part shows a message.
 
 The `contact` that a part gets has the values of [contact fields](../use/contact-fields.md) in `contact.fields`, by
 the name of the field. Sensitive fields are never in it.
+
+## Add to the timeline
+
+Describe what can happen with a contact in `package.json`:
+
+```json title="package.json"
+"vocator": {
+  "id": "webshop",
+  "title": "Webshop",
+  "contactEvents": [
+    { "key": "ordered", "title": "Ordered {what}", "titles": { "nl": "Heeft {what} besteld" } }
+  ]
+}
+```
+
+In the title, `{who}` becomes the colleague who did it, and `{what}` what you give. Then call `addContactEvent` in
+the same transaction as the change, so both are saved or neither is:
+
+```ts title="src/server.ts"
+await db.transaction().execute(async (transaction) => {
+  await transaction.insertInto('webshopOrders').values(order).execute()
+  await addContactEvent(transaction, {
+    contactId,
+    kind: 'ordered',
+    what: order.number,
+    detail: 'Two mugs and a bowl',
+    at: order.createdAt,
+  })
+})
+```
+
+| Setting | What it is for |
+| --- | --- |
+| `kind` | The key in `package.json` |
+| `userId` | The colleague who did it, such as `request.user.id`. Leave it out for what the contact did |
+| `what` | Comes in the place of `{what}` |
+| `detail` | The text under the title |
+| `at` | When it was. Without it, it is now |
+
+Everyone who can see the contact can read the event. The timeline goes away with the contact. When the contact did it
+themselves, [report the activity](#contacts-on-the-server) too.
 
 ## Add a field
 

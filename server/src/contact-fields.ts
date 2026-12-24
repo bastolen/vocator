@@ -9,6 +9,7 @@ import { Router, type Request } from 'express'
 import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { record, type Kind } from './activity.ts'
+import { forgetValues } from './contact-events.ts'
 import { Words } from './email-content.ts'
 import { fail, isTaken } from './errors.ts'
 import { FieldName, FieldType, type FieldValue, type Option } from './field-types.ts'
@@ -180,6 +181,7 @@ export function contactFieldsRouter({ db, allow, fieldTypes }: RouterOptions) {
         .where('id', '=', id)
         .execute()
       if (options) await replaceOptions(transaction, old, options, replace)
+      if (field.sensitive && !old.sensitive) await forgetValues(transaction, old.name)
       const searchChanged =
         old.searchable !== field.searchable ||
         old.sensitive !== field.sensitive ||
@@ -392,6 +394,7 @@ async function erase(db: Kysely<Database>, ids: string[]) {
   for (const { name } of erased) {
     await sql`
       update contacts set fields = fields - ${name}::text where fields ? ${name}`.execute(db)
+    await forgetValues(db, name)
   }
   return erased.map(({ title }) => title)
 }

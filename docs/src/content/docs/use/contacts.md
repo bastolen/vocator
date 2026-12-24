@@ -1,6 +1,6 @@
 ---
 title: Contacts
-description: Keep the people you know in one place, with their details, tags and owner.
+description: Keep the people you know in one place, with their details, notes and timeline.
 sidebar:
   order: 3
 ---
@@ -78,8 +78,35 @@ change them.
 - **Owner** is the colleague who looks after the contact. A role can be limited to someone's own contacts, and
   then the owner decides who sees it.
 
+## Timeline and notes
+
+The page of a contact has a timeline, with the newest first. It shows:
+
+- who added the contact
+- who changed it and when, with what it was and what it became
+- the notes of you and your colleagues
+- what [plugins](../plugins/contacts.md#add-to-the-timeline) add
+
+With the button above it you choose what you see, such as only the notes.
+
+The timeline of a contact from before Vocator had one starts with who added it. Earlier changes are not in it.
+When someone replaces an option of a [contact field](contact-fields.md), all contacts with that option change at
+once. That is not in their timelines.
+
+Of a sensitive field, the timeline only says that it changed. That counts for everyone, also with the permission
+to see sensitive fields. When you make a field sensitive, or erase the values of a deleted field, Vocator erases
+the earlier values in every timeline too.
+
+### Write a note
+
+Choose **Write a note**. Everyone who can see the contact can read it, so do not put anything in it that belongs in
+a sensitive field.
+
+You can write a note when your [role](roles.md) lets you edit the contact. Only you can edit your notes. You and
+administrators can delete them, and then they are gone for good.
+
 ## Delete a contact
 
-Choose **Delete contact** in the menu with the three dots. Vocator deletes everything about the person, and you
-cannot undo it. The [activity log](activity.md) only says that you deleted a contact, not who it was.
+Choose **Delete contact** in the menu with the three dots. Vocator deletes everything about the person, also the
+timeline and the notes, and you cannot undo it. The [activity log](activity.md) only says that you deleted a contact, not who it was.
 A [backup](../install/upgrade.md) that you made before still has the person in it.

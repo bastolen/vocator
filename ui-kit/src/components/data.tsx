@@ -256,6 +256,8 @@ export interface TimelineEvent {
   icon?: Icon
   /** Who did it. Shows their letters instead of an icon. */
   person?: string
+  /** Next to the time, such as an `IconButton` with a menu. */
+  actions?: ReactNode
 }
 
 /** What happened, newest first, under a heading per day. */
@@ -283,9 +285,11 @@ export function Timeline({
                 <div className="min-w-0 grow">
                   <p className="font-semibold break-words">{event.title}</p>
                   {event.detail && (
-                    <p className="text-small break-words text-text-muted">{event.detail}</p>
+                    <div className="text-small break-words text-text-muted">{event.detail}</div>
                   )}
                 </div>
+                {/* As high as the first line, and before the time, so all times stay in one line. */}
+                {event.actions && <div className="-my-2 -me-2 shrink-0">{event.actions}</div>}
                 <time className="shrink-0 text-small text-text-muted">{event.time}</time>
               </li>
             ))}

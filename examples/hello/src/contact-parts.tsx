@@ -23,7 +23,7 @@ const load = (ids: string[]) =>
   api<Record<string, number>>('/plugins/hello/contacts', { json: { ids } })
 
 /** A card on the page of a contact. */
-function GreetCard({ contact }: ContactPartProps) {
+function GreetCard({ contact, reload }: ContactPartProps) {
   const text = useWords(words)
   const [count, setCount] = useState<number>()
   useEffect(() => {
@@ -34,6 +34,8 @@ function GreetCard({ contact }: ContactPartProps) {
     const path = `/plugins/hello/contacts/${contact.id}/greet`
     const { greetings } = await api<{ greetings: number }>(path, { method: 'POST' })
     setCount(greetings)
+    // Also shows the greeting in the timeline.
+    reload()
   }
 
   return (
