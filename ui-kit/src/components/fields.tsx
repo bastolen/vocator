@@ -577,9 +577,11 @@ export function Checkbox({
 
 export interface RadiosProps<T extends string> {
   label: string
-  options: { value: T; label: string; detail?: string }[]
+  options: { value: T; label: ReactNode; detail?: ReactNode }[]
   value: T
   onChange: (value: T) => void
+  /** Puts the choices next to each other on a wide screen, to compare two of them. */
+  beside?: boolean
   /** Puts the details in a column next to the choices. For short ones, on a wide screen. */
   detailBeside?: boolean
 }
@@ -590,17 +592,26 @@ export function Radios<T extends string>({
   options,
   value,
   onChange,
+  beside,
   detailBeside,
 }: RadiosProps<T>) {
   const name = useId()
   return (
     <fieldset className="w-full min-w-0">
       <legend className="mb-1.5 text-[13.5px] leading-[18px] font-semibold">{label}</legend>
-      <div className="overflow-hidden rounded-[9px] border border-line">
+      <div
+        className={cx(
+          'overflow-hidden rounded-[9px] border border-line',
+          beside && 'sm:grid sm:grid-cols-2',
+        )}
+      >
         {options.map((option) => (
           <label
             key={option.value}
-            className="flex cursor-pointer items-start gap-3 px-4 py-[11px] not-first:border-t not-first:border-line has-checked:bg-selected max-sm:py-3"
+            className={cx(
+              'flex cursor-pointer items-start gap-3 px-4 py-[11px] not-first:border-t not-first:border-line has-checked:bg-selected max-sm:py-3',
+              beside && 'sm:not-first:border-s sm:not-first:border-t-0',
+            )}
           >
             <input
               type="radio"
@@ -612,7 +623,7 @@ export function Radios<T extends string>({
                 'mt-px rounded-full checked:border-[5.5px] checked:border-action',
               )}
             />
-            <span className={cx('min-w-0', detailBeside && 'sm:flex sm:gap-3')}>
+            <span className={cx('min-w-0 wrap-anywhere', detailBeside && 'sm:flex sm:gap-3')}>
               <span className={cx('font-semibold', detailBeside && 'sm:w-[110px] sm:shrink-0')}>
                 <bdi>{option.label}</bdi>
               </span>

@@ -20,7 +20,14 @@ declare module '@vocator/plugin-kit/server' {
 /** What changed is `[old, new]`, and `null` is empty. */
 export type Change<Value = unknown> = [Value | null, Value | null]
 
-/** What is in `contact.changed`. Only what is different is in it. */
+/** Why the details of another system changed this contact, or why someone may be this person too. */
+export interface Match {
+  by: 'externalId' | 'oldExternalId' | 'email' | 'unique' | 'rule'
+  /** The fields of the rule, or the unique ones, such as `last_name`. */
+  fields?: string[]
+}
+
+/** What is in `contact.changed`, and in `contact.merged`. Only what is different is in it. */
 export interface ContactChanges {
   /** The main fields, such as `email`. */
   main?: Record<string, Change<string>>
@@ -30,12 +37,22 @@ export interface ContactChanges {
   removedTags?: string[]
   /** The custom fields by name. `null` says that one changed, without what it was or became. */
   fields?: Record<string, Change | null>
+  match?: Match
+  /** The title of the plugin that did it. */
+  plugin?: string
+  /** Who was merged into this contact. */
+  merged?: string
+  /** What that contact had, and what did not stay. */
+  notKept?: { main?: Record<string, string>; fields?: Record<string, unknown>; owner?: string }
+  /** Whether someone said that `otherId` is another person, or took that back. */
+  different?: boolean
+  otherId?: string
 }
 
 interface NewEvent {
   contactId: string
   /** One of a plugin looks like `hello:greeted`. */
-  kind: 'contact.added' | 'contact.changed' | 'note' | `${string}:${string}`
+  kind: `contact.${'added' | 'changed' | 'merged' | 'different'}` | 'note' | `${string}:${string}`
   /** The colleague who did it. */
   userId?: string
   /** Without it, it is now. */
@@ -68,7 +85,10 @@ export async function addEvent(
 }
 
 /** Erases the values of a field from every timeline. That it changed stays. */
-export const forgetValues = (db: Kysely<Database>, field: string) =>
-  sql`
-    update contact_events set details = jsonb_set(details, array['fields', ${field}::text], 'null')
-    where details -> 'fields' ? ${field}`.execute(db)
+export async function forgetValues(db: Kysely<Database>, field: string) {
+  for (const path of [['fields'], ['notKept', 'fields']]) {
+    await sql`
+      update contact_events set details = jsonb_set(details, ${[...path, field]}::text[], 'null')
+      where details #> ${path}::text[] ? ${field}`.execute(db)
+  }
+}

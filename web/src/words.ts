@@ -74,6 +74,10 @@ const en = {
     'contact-email-taken':
       'Another contact has this email address. Two contacts can only share one if each has its own external ID.',
     'external-id-taken': 'Another contact has this external ID.',
+    'merge-changed': 'Someone changed one of these contacts in the meantime. Look at them again.',
+    'merge-choice': 'Someone changed one of these contacts in the meantime. Look at them again.',
+    'merge-sensitive':
+      'Both contacts have another value in a sensitive field, which you cannot see. Ask a colleague who can see it to merge them.',
     'no-owner': 'This person cannot be the owner. Choose someone who can see contacts.',
     'no-email': 'This email does not exist any more.',
     'no-version': 'This version does not exist.',
@@ -623,6 +627,11 @@ const nl: typeof en = {
     'contact-email-taken':
       'Een ander contact heeft dit e-mailadres. Twee contacten kunnen er alleen een delen als ze elk een eigen extern ID hebben.',
     'external-id-taken': 'Een ander contact heeft dit externe ID.',
+    'merge-changed':
+      'Iemand heeft een van deze contacten intussen gewijzigd. Bekijk ze opnieuw.',
+    'merge-choice': 'Iemand heeft een van deze contacten intussen gewijzigd. Bekijk ze opnieuw.',
+    'merge-sensitive':
+      'Beide contacten hebben een andere waarde in een gevoelig veld, dat je niet kunt zien. Vraag een collega die het wel ziet om ze samen te voegen.',
     'no-owner': 'Deze persoon kan geen eigenaar zijn. Kies iemand die contacten kan zien.',
     'no-email': 'Deze e-mail bestaat niet meer.',
     'no-version': 'Deze versie bestaat niet.',

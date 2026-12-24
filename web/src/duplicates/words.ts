@@ -91,6 +91,28 @@ const en = {
   leftList: 'They left the list',
   undo: 'Undo',
   compare: 'Compare',
+
+  // Merging
+  merge: 'Merge',
+  mergeFor: (one: string, other: string) => `Merge ${one} and ${other}`,
+  mergeTitle: 'Merge contacts',
+  mergeIntro: 'Choose what stays. The details of who changed last are chosen already.',
+  choose: 'Choose what stays',
+  chooseAll: 'Choose all',
+  chooseAllOf: (name: string) => `Choose all details of ${name}`,
+  staysAnyway: 'Stays anyway',
+  timeline: 'Timeline',
+  timelineStays: 'Everything that happened with both, with the notes',
+  mergeButton: 'Merge contacts',
+  mergeQuestion: (one: string, other: string) => `Merge ${one} and ${other}?`,
+  mergeText:
+    'They become one contact. This cannot be undone. Links to both keep working, and the timeline shows which details did not stay.',
+  merged: 'The contacts are merged',
+  mayNotMerge: 'To merge these contacts, your role has to let you edit and delete both.',
+  mergeGone: 'These contacts cannot be merged',
+  mergeGoneText:
+    'One of them is gone, they are merged already, or your role does not let you see both.',
+  lookAgain: 'Look again',
 }
 
 const nl: typeof en = {
@@ -178,6 +200,28 @@ const nl: typeof en = {
   leftList: 'Ze staan niet meer in de lijst',
   undo: 'Ongedaan maken',
   compare: 'Vergelijken',
+
+  merge: 'Samenvoegen',
+  mergeFor: (one, other) => `${one} en ${other} samenvoegen`,
+  mergeTitle: 'Contacten samenvoegen',
+  mergeIntro: 'Kies wat blijft. De gegevens van wie het laatst is gewijzigd, zijn al gekozen.',
+  choose: 'Kies wat blijft',
+  chooseAll: 'Alles kiezen',
+  chooseAllOf: (name) => `Alle gegevens van ${name} kiezen`,
+  staysAnyway: 'Blijft altijd',
+  timeline: 'Tijdlijn',
+  timelineStays: 'Alles wat er met beide is gebeurd, met de notities',
+  mergeButton: 'Contacten samenvoegen',
+  mergeQuestion: (one, other) => `${one} en ${other} samenvoegen?`,
+  mergeText:
+    'Ze worden één contact. Je kunt dit niet ongedaan maken. Links naar beide blijven werken, en de tijdlijn toont welke gegevens niet zijn gebleven.',
+  merged: 'De contacten zijn samengevoegd',
+  mayNotMerge:
+    'Om deze contacten samen te voegen, moet je ze met je rol allebei mogen bewerken en verwijderen.',
+  mergeGone: 'Deze contacten kunnen niet worden samengevoegd',
+  mergeGoneText:
+    'Een van de twee is weg, ze zijn al samengevoegd, of je mag ze met je rol niet allebei zien.',
+  lookAgain: 'Opnieuw bekijken',
 }
 
 export const duplicateWords = { en, nl }

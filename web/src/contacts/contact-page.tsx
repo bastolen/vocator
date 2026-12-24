@@ -21,7 +21,7 @@ import {
   type Icon,
 } from '@vocator/ui-kit'
 import { useState, type ComponentType, type ReactNode } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { Navigate, useNavigate, useParams } from 'react-router'
 import { ContactDuplicates } from '../duplicates/contact-duplicates.tsx'
 import { ShownValue } from '../fields/field-value.tsx'
 import { bySection, type ContactField } from '../fields/use-fields.ts'
@@ -54,6 +54,10 @@ function LoadedContact({ id }: { id: string }) {
   const own = useWords(words)
   const navigate = useNavigate()
   const { error, ...contact } = useApi<OneContact>(`/contacts/${id}`)
+  // It was merged into another one, and old links still have this id.
+  if (contact.data && contact.data.id !== id) {
+    return <Navigate replace to={`/contacts/${contact.data.id}`} />
+  }
   if (contact.data) return <Person contact={contact.data} reload={contact.reload} />
   // An address that is not one of a contact is refused as wrong input.
   const isGone = error instanceof ApiError && [400, 404].includes(error.status)

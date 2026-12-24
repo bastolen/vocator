@@ -290,6 +290,10 @@ const en = {
       sentence: (who, _what, { contacts }) =>
         `${who} deleted ${plural('en', Number(contacts), { one: '1 contact', other: `${contacts} contacts` })}`,
     },
+    'contact.merged': {
+      label: 'Contacts merged',
+      sentence: (who) => `${who} merged two contacts`,
+    },
     'field.made': {
       label: 'Contact field added',
       sentence: (who, what) => `${who} added the contact field ${what}`,
@@ -633,6 +637,10 @@ const nl: typeof en = {
       label: 'Contacten verwijderd',
       sentence: (who, _what, { contacts }) =>
         `${who} heeft ${plural('nl', Number(contacts), { one: '1 contact', other: `${contacts} contacten` })} verwijderd`,
+    },
+    'contact.merged': {
+      label: 'Contacten samengevoegd',
+      sentence: (who) => `${who} heeft twee contacten samengevoegd`,
     },
     'field.made': {
       label: 'Contactveld toegevoegd',

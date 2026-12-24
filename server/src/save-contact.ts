@@ -12,7 +12,7 @@ import {
   withoutEmpty,
   withoutMissing,
 } from './contacts.ts'
-import { addEvent } from './contact-events.ts'
+import { addEvent, type Match } from './contact-events.ts'
 import { readValues, type FieldTypes } from './contact-fields.ts'
 import {
   checkChanged,
@@ -38,6 +38,8 @@ const software = { may: () => false } satisfies Pick<User, 'may'>
 interface Tools {
   fieldTypes: FieldTypes
   ways: PluginWays
+  /** The title of the plugin that has the details, for the timeline. */
+  plugin?: string
 }
 
 /** A contact as it is saved now. */
@@ -62,7 +64,7 @@ export function saveContact(
 async function save(
   db: Kysely<Database>,
   given: NewContactDetails,
-  { fieldTypes, ways }: Tools,
+  { fieldTypes, ways, plugin }: Tools,
 ): Promise<SavedContact> {
   const parsed = Details.safeParse(given)
   if (!parsed.success) {
@@ -80,7 +82,9 @@ async function save(
   try {
     const filled = read(false)
     const details: Comparable = { ...nobody, ...values, fields: withoutEmpty(filled) }
-    const { contact, candidates } = await findOne(db, details, ways)
+    const { contact, candidates, match } = await findOne(db, details, ways)
+    // The ID that stayed after merging is the right one.
+    if (match?.by === 'oldExternalId') values.externalId = contact!.externalId
 
     if (!contact) {
       read(true)
@@ -98,7 +102,7 @@ async function save(
         .returning('id')
         .executeTakeFirstOrThrow()
       await addTagsTo(db, id, addTags)
-      await addEvent(db, { contactId: id, kind: 'contact.added' })
+      await addEvent(db, { contactId: id, kind: 'contact.added', details: { match, plugin } })
       return finish(id, 'added')
     }
 
@@ -130,10 +134,11 @@ async function save(
       .execute()
     const removedTags = await removeTagsFrom(db, contact.id, removeTags)
     const addedTags = await addTagsTo(db, contact.id, addTags)
-    await addChange(db, contact.id, {
+    const changed = {
       ...changedDetails(fields, contact, values, filled),
       ...{ addedTags, removedTags },
-    })
+    }
+    await addChange(db, contact.id, changed, undefined, { match, plugin })
     return finish(contact.id, 'updated')
   } catch (error) {
     const { status, code, field } = error as { status?: number; code?: string; field?: string }
@@ -155,15 +160,16 @@ const refused = (problem: string, field?: string): SavedContact => ({
 /**
  * The one contact that these details are about. First the external ID decides, then the unique fields,
  * the email address, and the rules that people made. The first that finds someone counts. Without a
- * contact, `candidates` are all who can be meant.
+ * contact, `candidates` are all who can be meant. `match` says what they have in common.
  */
 async function findOne(
   db: Kysely<Database>,
   details: Comparable,
   ways: PluginWays,
-): Promise<{ contact?: Known; candidates: string[] }> {
+): Promise<{ contact?: Known; candidates: string[]; match?: Match }> {
   const { externalId, email } = details
-  const one = async ({ id }: Comparable) => ({
+  const one = async ({ id }: { id: string }, match: Match) => ({
+    match,
     contact: (await db
       .selectFrom('contacts')
       .select([...comparable, 'sharesEmail'])
@@ -171,7 +177,9 @@ async function findOne(
       .executeTakeFirstOrThrow()) as Known,
     candidates: [],
   })
-  const several = (found: Comparable[]) => ({ candidates: found.map(({ id }) => id) })
+  const several = (found: Comparable[], match: Match) => ({
+    ...{ match, candidates: found.map(({ id }) => id) },
+  })
   const readBy = (column: 'externalId' | 'email', value: string) =>
     db
       .selectFrom('contacts')
@@ -182,35 +190,46 @@ async function findOne(
 
   if (externalId) {
     const [found] = await readBy('externalId', externalId)
-    if (found) return one(found)
+    if (found) return one(found, { by: 'externalId' })
+    const merged = await db
+      .selectFrom('oldExternalIds')
+      .select('contactId as id')
+      .where('externalId', '=', externalId)
+      .executeTakeFirst()
+    if (merged) return one(merged, { by: 'oldExternalId' })
   }
 
   const { rules, unique } = await readRules(db, ways)
   const byUnique = new Map<string, Comparable>()
+  const names = new Set<string>()
   for (const { name } of unique) {
     const value = details.fields[name] as FieldValue | undefined
     if (value === undefined) continue
     for (const found of await findByUnique(db, name, value)) {
-      if (!haveOtherIds(details, found)) byUnique.set(found.id, found)
+      if (haveOtherIds(details, found)) continue
+      byUnique.set(found.id, found)
+      names.add(name)
     }
   }
   if (byUnique.size) {
     const found = [...byUnique.values()]
+    const match: Match = { by: 'unique', fields: [...names] }
     // When the email address points to one of them too, it is clear who is meant.
     const both = found.filter((contact) => email && contact.email === email)
-    if (found.length === 1 || both.length === 1)
-      return one(both.length === 1 ? both[0]! : found[0]!)
-    return several(found)
+    if (found.length === 1 || both.length === 1) {
+      return one(both.length === 1 ? both[0]! : found[0]!, match)
+    }
+    return several(found, match)
   }
 
   if (email) {
     const all = await readBy('email', email)
     const found = all.filter((contact) => !haveOtherIds(details, contact))
-    if (found.length === 1) return one(found[0]!)
+    if (found.length === 1) return one(found[0]!, { by: 'email' })
     if (found.length > 1) {
       // The newest one without an external ID was added for this address before.
       const before = externalId ? undefined : found.find((contact) => !contact.externalId)
-      return before ? one(before) : several(found)
+      return before ? one(before, { by: 'email' }) : several(found, { by: 'email' })
     }
   }
 
@@ -219,7 +238,8 @@ async function findOne(
     if (!found.length) continue
     const [first] = found
     const isClear = found.length === 1 && !haveOtherIds(details, first!)
-    return rule.action === 'update' && isClear ? one(first!) : several(found)
+    const match: Match = { by: 'rule', fields: rule.parts.map(({ name }) => name) }
+    return rule.action === 'update' && isClear ? one(first!, match) : several(found, match)
   }
   return { candidates: [] }
 }

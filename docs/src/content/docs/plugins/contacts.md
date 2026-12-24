@@ -265,6 +265,21 @@ If you keep something about a contact in [a table of your own](tables.md), let i
 contact_id uuid primary key references contacts on delete cascade
 ```
 
+When someone merges two contacts, the old one goes away, and so do the rows of your table with it. Move them to the
+contact that stays:
+
+```ts title="src/server.ts"
+whenContactsMerge(async (db, { oldId, contactId }) => {
+  await db.updateTable('shopOrders').set({ contactId }).where('contactId', '=', oldId).execute()
+})
+```
+
+Use the `db` that you get, so both happen or neither. When your code throws an error, the contacts are not merged. This
+only works while your plugin runs: what it keeps about the old contact is lost when someone merges without it.
+
+Other systems can still have the old id. `await currentContactId(db, id)` gives the id of the contact that stayed, and
+the same id when nothing was merged. `contactWasActive` and `addContactEvent` do this themselves.
+
 When a contact does something themselves, such as placing an order, report it. Then their **Last activity** is
 right, and they are first in the list:
 

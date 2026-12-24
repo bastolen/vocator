@@ -26,6 +26,8 @@ const plugin: ServerPlugin = async ({
   addEmailPattern,
   checkFieldType,
   addComparison,
+  currentContactId,
+  whenContactsMerge,
 }) => {
   addEmailBlock('greeting', greetingBlock)
   addEmailPattern('welcome', welcomePattern)
@@ -59,6 +61,15 @@ const plugin: ServerPlugin = async ({
           greetings int not null
         )`.execute(db)
     },
+  })
+
+  // Two contacts become one, so the greetings of both count for the one that stays.
+  whenContactsMerge(async (db, { oldId, contactId }) => {
+    await sql`
+      insert into hello_contacts (contact_id, greetings)
+      select ${contactId}, greetings from hello_contacts where contact_id = ${oldId}
+      on conflict (contact_id) do update
+        set greetings = hello_contacts.greetings + excluded.greetings`.execute(db)
   })
 
   // GET /auth/api/plugins/hello/greetings
@@ -109,7 +120,8 @@ const plugin: ServerPlugin = async ({
 
   // POST /auth/api/plugins/hello/contacts/:id/greet
   router.post('/contacts/:id/greet', allow('hello.greet'), async (request, response) => {
-    const { id } = Contact.parse(request.params)
+    // Someone can still have the page open of a contact that was merged into another one.
+    const id = await currentContactId(db, Contact.parse(request.params).id)
     const greeted = await db.transaction().execute(async (transaction) => {
       const greeted = await transaction
         .insertInto('helloContacts')

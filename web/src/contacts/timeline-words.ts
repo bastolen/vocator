@@ -25,8 +25,38 @@ const en = {
   changedOwner: (who: string) => (who ? `${who} changed the owner` : 'Owner changed'),
   wroteNote: (who: string) => (who ? `${who} wrote a note` : 'Note'),
   /** Around two values that can be more than text. */
-  change: (field: string, from: ReactNode, to: ReactNode): ReactNode[] =>
-    [`${field}: from `, from, ' to ', to],
+  change: (field: string, from: ReactNode, to: ReactNode): ReactNode[] => [
+    `${field}: from `,
+    from,
+    ' to ',
+    to,
+  ],
+  merged: (who: string, other: string) =>
+    who ? `${who} merged ${other} into this contact` : `${other} was merged into this contact`,
+  different: (who: string, other: string) =>
+    who ? `${who} said that this is not ${other}` : `Not the same person as ${other}`,
+  sameAfterAll: (who: string, other: string) =>
+    who
+      ? `${who} said that this may be ${other} after all`
+      : `Maybe the same person as ${other} after all`,
+  anotherContact: 'another contact',
+  /** What the merged contact had, and what did not stay. */
+  notKept: (field: string, value: ReactNode): ReactNode[] => [`Did not stay: ${field} `, value],
+  notKeptHidden: (field: string) => `Did not stay: ${field}`,
+  /** Why details from elsewhere changed this contact, or why it is a possible duplicate. */
+  matched: {
+    externalId: 'Matched by the external ID',
+    oldExternalId: 'Matched by the external ID of a contact that was merged into this one',
+    email: 'Matched by the email address',
+    unique: (fields: string) => `Matched by the unique field ${fields}`,
+    rule: (fields: string) => `Matched by the duplicate rule ${fields}`,
+  },
+  looksLike: {
+    email: 'Several contacts have this email address, so this one was added',
+    unique: (fields: string) =>
+      `Several contacts match by the unique field ${fields}, so this one was added`,
+    rule: (fields: string) => `Possible duplicate by the rule ${fields}`,
+  },
   onlyChanged: (field: string) => `${field}: changed`,
   empty: 'nothing',
   deletedField: 'A deleted field',
@@ -71,6 +101,30 @@ const nl: typeof en = {
   changedOwner: (who) => (who ? `${who} heeft de eigenaar gewijzigd` : 'Eigenaar gewijzigd'),
   wroteNote: (who) => (who ? `${who} heeft een notitie geschreven` : 'Notitie'),
   change: (field, from, to) => [`${field}: van `, from, ' naar ', to],
+  merged: (who, other) =>
+    who ? `${who} heeft ${other} hiermee samengevoegd` : `${other} is hiermee samengevoegd`,
+  different: (who, other) =>
+    who ? `${who} heeft aangegeven dat dit niet ${other} is` : `Niet dezelfde persoon als ${other}`,
+  sameAfterAll: (who, other) =>
+    who
+      ? `${who} heeft aangegeven dat dit toch ${other} kan zijn`
+      : `Misschien toch dezelfde persoon als ${other}`,
+  anotherContact: 'een ander contact',
+  notKept: (field, value) => [`Niet gebleven: ${field} `, value],
+  notKeptHidden: (field) => `Niet gebleven: ${field}`,
+  matched: {
+    externalId: 'Herkend aan het externe ID',
+    oldExternalId: 'Herkend aan het externe ID van een contact dat hiermee is samengevoegd',
+    email: 'Herkend aan het e-mailadres',
+    unique: (fields) => `Herkend aan het unieke veld ${fields}`,
+    rule: (fields) => `Herkend door de regel ${fields}`,
+  },
+  looksLike: {
+    email: 'Meerdere contacten hebben dit e-mailadres, daarom is dit contact toegevoegd',
+    unique: (fields) =>
+      `Meerdere contacten passen bij het unieke veld ${fields}, daarom is dit contact toegevoegd`,
+    rule: (fields) => `Mogelijk dubbel door de regel ${fields}`,
+  },
   onlyChanged: (field) => `${field}: gewijzigd`,
   empty: 'niets',
   deletedField: 'Een verwijderd veld',

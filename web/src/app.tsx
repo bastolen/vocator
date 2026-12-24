@@ -28,6 +28,7 @@ import { ContactPage } from './contacts/contact-page.tsx'
 import { ContactsPage } from './contacts/contacts-page.tsx'
 import { NewContact } from './contacts/new-contact.tsx'
 import { DuplicatesPage } from './duplicates/duplicates-page.tsx'
+import { MergePage } from './duplicates/merge-page.tsx'
 import { DuplicateRulesPage } from './duplicates/rules-page.tsx'
 import { ComparePage } from './emails/compare-page.tsx'
 import { EmailPage } from './emails/email-page.tsx'
@@ -173,6 +174,7 @@ function Workspace({
                         <Route path="/contacts" element={<ContactsPage />} />
                         <Route path="/contacts/new" element={<NewContact asPage />} />
                         <Route path="/contacts/duplicates" element={<DuplicatesPage />} />
+                        <Route path="/contacts/merge/:one/:other" element={<MergePage />} />
                         <Route path="/contacts/:id" element={<ContactPage />} />
                       </>
                     )}

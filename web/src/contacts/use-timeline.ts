@@ -9,6 +9,8 @@ export interface ContactEvent {
   /** One of a plugin looks like `hello:greeted`. */
   kind: string
   userName: string | null
+  /** The name of another contact that it is about, when this person may see it. */
+  other?: string | null
   details: ContactChanges & { what?: string; detail?: string }
   note: string | null
   changedAt: string | null

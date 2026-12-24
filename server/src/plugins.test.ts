@@ -722,6 +722,54 @@ test('a plugin adds events to the timeline of a contact', async () => {
   await send(`/auth/api/contacts/${id}`, { method: 'DELETE' })
 })
 
+test('what a plugin has about two contacts comes together when someone merges them', async () => {
+  const send = await startApp()
+  const make = async (json: object) =>
+    (await (await send('/auth/api/contacts', { json })).json()).id as string
+  const one = await make({ email: 'one@example.com' })
+  const two = await make({ externalId: 'merge-2' })
+  const greet = async (id: string) =>
+    (await send(`/auth/api/plugins/hello/contacts/${id}/greet`, { method: 'POST' })).json()
+  await greet(one)
+  await greet(two)
+  expect(await greet(two)).toEqual({ greetings: 2 })
+  const merge = async () => {
+    const seen = await Promise.all(
+      [one, two].map(async (id) => (await send(`/auth/api/contacts/${id}`)).json()),
+    )
+    const contacts = seen.map(({ id, changedAt }) => ({ id, changedAt }))
+    return send('/auth/api/contacts/merge', { json: { contacts } })
+  }
+  expect((await merge()).status).toBe(200)
+  // Also with the old id.
+  expect(await greet(two)).toEqual({ greetings: 4 })
+  const { events } = await (await send(`/auth/api/contacts/${one}/events?only=plugins`)).json()
+  expect(events).toHaveLength(4)
+  await send(`/auth/api/contacts/${one}`, { method: 'DELETE' })
+})
+
+test('two contacts stay as they are when a plugin cannot move what it has', async () => {
+  const server = `export default ({ whenContactsMerge }) =>
+    whenContactsMerge(async () => { throw new Error('Not now') })`
+  const vocator = { id: 'merge-fails', title: 'Fails' }
+  addPlugin(pluginsDir, makePackage('merge-fails', { vocator }, server))
+  onTestFinished(() => removePlugin(pluginsDir, 'merge-fails'))
+  const send = await startApp()
+  const ids: string[] = []
+  for (const externalId of ['fails-1', 'fails-2']) {
+    const answer = await send('/auth/api/contacts', { json: { externalId } })
+    ids.push((await answer.json()).id)
+  }
+  const read = async (id: string) => (await send(`/auth/api/contacts/${id}`)).json()
+  const contacts = (await Promise.all(ids.map(read))).map(({ id, changedAt }) => ({ id, changedAt }))
+  const json = { contacts, main: { externalId: ids[0] } }
+  expect((await send('/auth/api/contacts/merge', { json })).status).toBe(500)
+  for (const id of ids) {
+    expect(await read(id)).toMatchObject({ id })
+    await send(`/auth/api/contacts/${id}`, { method: 'DELETE' })
+  }
+})
+
 test('a plugin can only add the contact events in its package.json', async () => {
   const contactId = crypto.randomUUID()
   const server = `export default ({ db, addContactEvent }) =>

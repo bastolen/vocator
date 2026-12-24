@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type {
   Comparison,
+  ContactsMerged,
   Database,
   EmailBlock,
   FieldCheck,
@@ -15,12 +16,13 @@ import { addressesRouter, createAddresses } from './addresses.ts'
 import { createAuth } from './auth.ts'
 import { addPluginField, contactFieldsRouter, type FieldTypes } from './contact-fields.ts'
 import { addEvent } from './contact-events.ts'
-import { contactsRouter, contactWasActive } from './contacts.ts'
+import { contactsRouter, contactWasActive, currentId } from './contacts.ts'
 import { openCountry } from './default-country.ts'
 import { checkSomeContacts, type PluginWays, type Way } from './duplicates.ts'
 import { duplicatesRouter } from './duplicates-routes.ts'
 import { saveContact } from './save-contact.ts'
 import { emailsRouter } from './emails.ts'
+import { mergeRouter, type Movers } from './merge-contacts.ts'
 import { mergeSourcesRouter } from './merge-sources.ts'
 import { createRedirects, isPage } from './redirects.ts'
 import { migrate } from './database.ts'
@@ -212,6 +214,8 @@ export async function createApp({
   api.use('/contacts', contactsRouter({ db, allow, fieldTypes, ways }))
   api.use('/duplicates', duplicatesRouter({ db, allow, ways, country: country.current }))
   api.use('/contacts', timelineRouter({ db, allow }))
+  const movers: Movers = new Map()
+  api.use('/contacts', mergeRouter({ db, allow, ways, movers }))
   api.use('/contact-fields', contactFieldsRouter({ db, allow, fieldTypes }))
   // Plugins start later, and add their blocks then.
   const maker = { publicUrl, plugins: createPluginBlocks() }
@@ -268,6 +272,7 @@ export async function createApp({
         const start = await importServerPart(serverFile)
         const router = express.Router()
         let provider: MailProvider | undefined
+        let mover: ContactsMerged | undefined
         const own = new Map<string, EmailBlock<any>>()
         const patterns = new Map<string, ReadyPattern>()
         await start({
@@ -275,7 +280,12 @@ export async function createApp({
           db,
           allow,
           contactWasActive,
-          saveContact: (db, details) => saveContact(db, details, { fieldTypes, ways }),
+          currentContactId: currentId,
+          whenContactsMerge(move) {
+            if (mover) throw new Error('A plugin can use whenContactsMerge once.')
+            mover = move
+          },
+          saveContact: (db, details) => saveContact(db, details, { fieldTypes, ways, plugin: title }),
           addComparison(key, comparison) {
             if (!comparisons.some((known) => known.key === key)) {
               throw new Error(`"${key}" is not under "comparisons" in the package.json.`)
@@ -287,7 +297,8 @@ export async function createApp({
               throw new Error(`"${kind}" is not under "contactEvents" in the package.json.`)
             }
             const details = { what, detail }
-            await addEvent(db, { contactId, kind: `${id}:${kind}`, userId, at, details })
+            const now = await currentId(db, contactId)
+            await addEvent(db, { contactId: now, kind: `${id}:${kind}`, userId, at, details })
           },
           addContactField: (field) => addPluginField(db, { id, title, types: ownTypes }, field),
           checkFieldType(key, check) {
@@ -326,6 +337,7 @@ export async function createApp({
         if (missing) throw new Error(`server.ts does not add the block "${missing.key}".`)
         for (const [key, block] of own) maker.plugins.add(id, key, block)
         maker.plugins.patterns.push(...patterns.values())
+        if (mover) movers.set(id, mover)
         if (provider) mailSettings.add(pluginProvider(id, provider))
         api.use(`/plugins/${id}`, router)
       } catch (cause) {
