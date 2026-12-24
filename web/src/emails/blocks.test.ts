@@ -139,8 +139,13 @@ test('add, find, copy and remove', () => {
   expect(newBlock('heading', 'b', [first])).toMatchObject({ level: 2 })
   const name = { type: 'field', field: 'firstName', fallback: '' } as const
   const text: Leaf = { id: 'a', type: 'text', lines: [{ text: [name, name] }] }
-  expect(setFallback(text, 'firstName', 'you')).toMatchObject({
+  expect(setFallback(text, 'firstName', 'you', '')).toMatchObject({
     lines: [{ text: [{ fallback: 'you' }, { fallback: 'you' }] }],
+  })
+  // Another sentence can have other words.
+  const both: Leaf = { ...text, lines: [{ text: [name, { ...name, fallback: 'friend' }] }] }
+  expect(setFallback(both, 'firstName', 'you', '')).toMatchObject({
+    lines: [{ text: [{ fallback: 'you' }, { fallback: 'friend' }] }],
   })
 })
 
@@ -391,10 +396,10 @@ test('the pictures of a gallery change places', () => {
 test('the fallback of a field changes in every part of a cover', () => {
   const name: Part = { type: 'field', field: 'firstName', fallback: '' }
   const cover = { ...newBlock('cover', 'c'), heading: [name], button: [name] } as Leaf
-  const after = setFallback(cover, 'firstName', 'you')
+  const after = setFallback(cover, 'firstName', 'you', '')
   expect(after).toMatchObject({ heading: [{ fallback: 'you' }], button: [{ fallback: 'you' }] })
   const image = newBlock('image', 'i') as Leaf
-  expect(setFallback(image, 'firstName', 'you')).toBe(image)
+  expect(setFallback(image, 'firstName', 'you', '')).toBe(image)
 })
 
 test('the fallback of a field changes in every text of a table and details', () => {
@@ -407,12 +412,12 @@ test('the fallback of a field changes in every text of a table and details', () 
     ...{ id: 'a', type: 'table', caption: [name(fallback)] },
     rows: [[[words('Hi')], [name(fallback)]]],
   })
-  expect(setFallback(table('you'), 'firstName', 'friend')).toEqual(table('friend'))
+  expect(setFallback(table('you'), 'firstName', 'friend', 'you')).toEqual(table('friend'))
   const details = (fallback: string): Leaf => ({
     ...{ id: 'b', type: 'details', summary: [name(fallback)] },
     lines: [{ text: [name(fallback)] }],
   })
-  expect(setFallback(details('you'), 'firstName', 'friend')).toEqual(details('friend'))
+  expect(setFallback(details('you'), 'firstName', 'friend', 'you')).toEqual(details('friend'))
 })
 
 test('every new block is one that the server takes', () => {

@@ -8,7 +8,7 @@ import {
 } from '@tiptap/core'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { cx } from '@vocator/ui-kit'
+import { cx, mergeTip, TypedChoices, useWords } from '@vocator/ui-kit'
 import { useEffect, useRef, type CSSProperties } from 'react'
 import {
   deepest,
@@ -18,18 +18,19 @@ import {
   type Part,
 } from '../../../server/src/email-content.ts'
 import type { Piece } from './blocks.ts'
+import { emailWords } from './words.ts'
 
 /** The text of a block, right in the email. Tiptap does the typing, and this turns it into lines. */
 
 type Labels = Record<string, string>
 
 /** A first name and so on, as one thing that you cannot type in. */
-const FieldNode = Node.create<{ labels: () => Labels }>({
+const FieldNode = Node.create<{ labels: () => Labels; whenEmpty: (fallback: string) => string }>({
   name: 'field',
   group: 'inline',
   inline: true,
   atom: true,
-  addOptions: () => ({ labels: () => ({}) }),
+  addOptions: () => ({ labels: () => ({}), whenEmpty: String }),
   addAttributes: () => ({
     field: {
       default: 'firstName',
@@ -49,11 +50,13 @@ const FieldNode = Node.create<{ labels: () => Labels }>({
     return [{ tag: 'span[data-field]', getAttrs: known }]
   },
   renderHTML({ node, HTMLAttributes }) {
-    const look = 'rounded-[5px] bg-[#fae1ea] px-1 font-semibold text-[#7a1f45]'
+    const look = 'group/merge relative rounded-[5px] bg-[#fae1ea] px-1 font-semibold text-[#7a1f45]'
+    const fallback = node.attrs.fallback.trim()
     return [
       'span',
       mergeAttributes(HTMLAttributes, { class: look }),
       this.options.labels()[node.attrs.field] ?? node.attrs.field,
+      ...(fallback ? [['span', { class: mergeTip }, ` ${this.options.whenEmpty(fallback)}`]] : []),
     ]
   },
 })
@@ -217,10 +220,11 @@ export type Kind =
 function extensions(
   kind: Kind,
   labels: () => Labels,
+  whenEmpty: (fallback: string) => string,
   onStart: (index: number, list: { ordered?: true; start?: number }) => void,
   onLeave: (index: number) => void,
 ) {
-  const field = FieldNode.configure({ labels })
+  const field = FieldNode.configure({ labels, whenEmpty })
   const link = { openOnClick: false, autolink: false, protocols: ['mailto', 'tel'] }
   const lists = {
     bulletList: false,
@@ -398,8 +402,10 @@ export function useTextEditor({
   /** Says whether it did something with what someone pastes. */
   onPaste?: (data: DataTransfer) => boolean
 }): Editor {
-  const now = useRef({ fields, written, onLines, onPieces, onStart, onLeave, onPaste })
-  now.current = { fields, written, onLines, onPieces, onStart, onLeave, onPaste }
+  const { isWhenEmpty } = useWords(emailWords)
+  const latest = { fields, isWhenEmpty, written, onLines, onPieces, onStart, onLeave, onPaste }
+  const now = useRef(latest)
+  now.current = latest
   /** What the editor shows, to notice a change from outside, such as Undo. */
   const shown = useRef(JSON.stringify(written))
   const attributes = {
@@ -421,6 +427,7 @@ export function useTextEditor({
     extensions: extensions(
       kind,
       () => now.current.fields,
+      (fallback) => now.current.isWhenEmpty(fallback),
       (index, list) => now.current.onStart?.(index, list),
       (index) => now.current.onLeave?.(index),
     ),
@@ -458,6 +465,28 @@ export function useTextEditor({
   return editor
 }
 
+/**
+ * Adds a personal field. Without words for when it is empty, it gets those of the same field in this
+ * text.
+ */
+export function insertField(
+  editor: Editor,
+  field: string,
+  at?: { from: number; to: number },
+  given?: string,
+) {
+  let fallback = given ?? ''
+  editor.state.doc.descendants(({ type, attrs }) => {
+    if (type.name === 'field' && attrs.field === field) fallback ||= attrs.fallback
+  })
+  const { from, to } = at ?? editor.state.selection
+  editor
+    .chain()
+    .focus()
+    .insertContentAt({ from, to }, { type: 'field', attrs: { field, fallback } })
+    .run()
+}
+
 /** Where someone types. While it is empty, it says what belongs there. */
 export function EditText({
   editor,
@@ -473,6 +502,7 @@ export function EditText({
   className?: string
   style?: CSSProperties
 }) {
+  const text = useWords(emailWords)
   return (
     <div className={cx('relative', className)} style={style}>
       {empty && (
@@ -487,6 +517,17 @@ export function EditText({
         </span>
       )}
       <EditorContent editor={editor} />
+      <TypedChoices
+        editor={() => editor.view.dom}
+        label={text.personalFields}
+        choices={Object.entries(text.fields).map(([id, label]) => ({ id, label }))}
+        onChoose={(field, typed, fallback) => {
+          const { view } = editor
+          const from = view.posAtDOM(typed.startContainer, typed.startOffset)
+          const to = view.posAtDOM(typed.endContainer, typed.endOffset)
+          insertField(editor, field, { from, to }, fallback)
+        }}
+      />
     </div>
   )
 }

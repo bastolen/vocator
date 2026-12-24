@@ -2,9 +2,10 @@ import { PlusIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react'
 import { Button } from './actions.tsx'
 import { cx } from './base.tsx'
-import { box, edge, Field, FieldFrame, mergeLook, type FieldProps } from './fields.tsx'
+import { box, edge, Field, FieldFrame, mergeLook, mergeTip, type FieldProps } from './fields.tsx'
 import { Menu } from './menus.tsx'
 import { useText } from './language.tsx'
+import { TypedChoices } from './typed-choices.tsx'
 
 /** A piece of text, or a place that is filled in for each person. */
 export type TextPart =
@@ -44,10 +45,21 @@ export function MergeTextField({
   function chip(field: string, fallback: string) {
     const element = document.createElement('span')
     element.contentEditable = 'false'
-    element.className = mergeLook
-    Object.assign(element.dataset, { field, fallback })
-    element.textContent = labelOf(field)
+    element.className = cx(mergeLook, 'group/merge relative')
+    element.dataset.field = field
+    describe(element, fallback)
     return element
+  }
+
+  /** The name of the field, and what comes there when it is empty. */
+  function describe(element: HTMLElement, fallback = element.dataset.fallback!) {
+    element.dataset.fallback = fallback
+    element.textContent = labelOf(element.dataset.field!)
+    if (!fallback.trim()) return
+    const tip = document.createElement('span')
+    tip.className = mergeTip
+    tip.textContent = ` ${text.isWhenEmpty(fallback.trim())}`
+    element.append(tip)
   }
 
   // The browser changes the text itself while someone types, so React stays out of it.
@@ -66,7 +78,7 @@ export function MergeTextField({
   const labels = fields.map(({ label }) => label).join()
   useEffect(() => {
     for (const element of chipsIn(editor.current!)) {
-      element.textContent = labelOf(element.dataset.field!)
+      describe(element)
     }
   }, [labels])
 
@@ -86,26 +98,29 @@ export function MergeTextField({
     onChange(shown.current)
   }
 
-  function add(field: string) {
-    const place = caret.current ?? document.createRange()
-    if (!caret.current) {
+  /** Where someone typed {{, or else where they were last. */
+  function add(field: string, typed?: Range, fallback?: string) {
+    const place = typed ?? caret.current ?? document.createRange()
+    if (!typed && !caret.current) {
       place.selectNodeContents(editor.current!)
       place.collapse(false)
     }
     const same = value.find((part) => part.type === 'field' && part.field === field)
-    const element = chip(field, same?.type === 'field' ? same.fallback : '')
+    const element = chip(field, fallback ?? (same?.type === 'field' ? same.fallback : ''))
     place.deleteContents()
     place.insertNode(element)
     changed()
     setNews(text.added(labelOf(field)))
-    // The menu gives the focus back to its button first.
-    requestAnimationFrame(() => {
+    const goOn = () => {
       editor.current?.focus()
       getSelection()?.collapse(
         element.parentNode,
         [...element.parentNode!.childNodes].indexOf(element) + 1,
       )
-    })
+    }
+    if (typed) goOn()
+    // The menu gives the focus back to its button first.
+    else requestAnimationFrame(goOn)
   }
 
   function paste(event: ClipboardEvent) {
@@ -170,6 +185,12 @@ export function MergeTextField({
           />
         )}
       </FieldFrame>
+      <TypedChoices
+        editor={() => editor.current}
+        label={text.mergeFields}
+        choices={fields}
+        onChoose={add}
+      />
       <span role="status" className="sr-only">
         {news}
       </span>
@@ -185,7 +206,7 @@ export function MergeTextField({
                 maxLength={200}
                 value={fallback}
                 onChange={({ target }) => {
-                  chipsIn(editor.current!)[index]!.dataset.fallback = target.value
+                  describe(chipsIn(editor.current!)[index]!, target.value)
                   changed()
                 }}
               />

@@ -34,10 +34,10 @@ function OptionName({ option }: { option: Option }) {
   )
 }
 
-const optionId = (list: string, index: number) => `${list}-${index}`
+export const optionId = (list: string, index: number) => `${list}-${index}`
 
 /** The choices themselves. The focus stays on the field, which says which one is active. */
-function Options({
+export function Options({
   id,
   options,
   value,

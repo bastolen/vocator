@@ -96,7 +96,7 @@ export function FieldFrame({
       className={cx('flex flex-col gap-1.5', hideLabel ? 'min-w-0' : 'w-full')}
     >
       {aside ? (
-        <span className="flex items-center justify-between gap-3">
+        <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           {name}
           {aside}
         </span>
@@ -1091,6 +1091,13 @@ export function TagField({
 
 export const mergeLook =
   'inline-flex items-center gap-1 rounded-tag bg-[#fae1ea] px-1.5 font-semibold text-mulberry'
+
+/**
+ * What a personal field in a text says when someone points at it or selects it. Screen readers always
+ * read it. It goes in the element with `mergeLook` and `group/merge relative`.
+ */
+export const mergeTip =
+  'sr-only select-none group-hover/merge:not-sr-only group-hover/merge:absolute group-[.ProseMirror-selectednode]/merge:not-sr-only group-[.ProseMirror-selectednode]/merge:absolute start-0 top-full z-20 mt-1! rounded-control bg-[#2b0a1a] px-2! py-1! font-sans text-[13px] leading-[18px] font-medium whitespace-nowrap! text-white not-italic'
 
 /** A part of an email that is filled in for each person, such as "First name". */
 export function MergeField({

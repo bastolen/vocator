@@ -1,7 +1,7 @@
 import type { Editor } from '@tiptap/core'
-import { Field, useWords } from '@vocator/ui-kit'
+import { Field, useLanguage, useWords } from '@vocator/ui-kit'
 import { useState } from 'react'
-import type { Item, Leaf } from '../../../server/src/email-content.ts'
+import type { FieldName, Item, Leaf } from '../../../server/src/email-content.ts'
 import { TextButtons } from './block.tsx'
 import { partsOf, setFallback } from './blocks.ts'
 import { EditText, useTextEditor, type Kind } from './rich-text.tsx'
@@ -70,17 +70,27 @@ export function Fallbacks<T extends Leaf>({
   onChange: (block: Leaf) => void
 }) {
   const text = useWords(emailWords)
-  const used = new Map(
-    partsOf(block).flatMap((part) => (part.type === 'field' ? [[part.field, part.fallback]] : [])),
+  const { number } = useLanguage()
+  // The same field can have other words in another sentence. Those get a line of their own.
+  const used = new Map<FieldName, string[]>()
+  for (const part of partsOf(block)) {
+    if (part.type !== 'field') continue
+    const fallbacks = used.get(part.field) ?? []
+    if (!fallbacks.includes(part.fallback)) used.set(part.field, [...fallbacks, part.fallback])
+  }
+  return [...used].flatMap(([field, fallbacks]) =>
+    fallbacks.map((fallback, index) => (
+      <Field
+        key={`${field} ${index}`}
+        label={text.whenEmpty(
+          text.fields[field]!,
+          fallbacks.length > 1 ? number(index + 1) : undefined,
+        )}
+        autoComplete="off"
+        maxLength={200}
+        value={fallback}
+        onChange={({ target }) => onChange(setFallback(block, field, target.value, fallback))}
+      />
+    )),
   )
-  return [...used].map(([field, fallback]) => (
-    <Field
-      key={field}
-      label={text.whenEmpty(text.fields[field]!)}
-      autoComplete="off"
-      maxLength={200}
-      value={fallback}
-      onChange={({ target }) => onChange(setFallback(block, field!, target.value))}
-    />
-  ))
 }

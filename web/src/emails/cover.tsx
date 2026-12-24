@@ -1,5 +1,5 @@
 import { useApi } from '@vocator/plugin-kit/screen'
-import { ColorField, cx, Field, Segmented, useLanguage, useWords } from '@vocator/ui-kit'
+import { ColorField, cx, Segmented, useLanguage, useWords } from '@vocator/ui-kit'
 import { useRef, useState, type CSSProperties } from 'react'
 import {
   standardOverlay,
@@ -11,12 +11,13 @@ import { contrast, resolve, type Group } from '../../../server/src/email-style.t
 import { PictureField } from '../pictures/picture-field.tsx'
 import type { Picture } from '../pictures/use-upload.ts'
 import { Buttons, finalOf, Frame, headingIcons, TextButtons, type Tools } from './block.tsx'
-import { partsOf, setFallback } from './blocks.ts'
+import { partsOf } from './blocks.ts'
 import { boxCss, classesOf, groupsOf, mergeStyle, textCss } from './look.ts'
 import { mediaWords } from './media-words.ts'
 import { Amount, LinkField, NoPicture } from './media.tsx'
 import { EditText, useTextEditor } from './rich-text.tsx'
 import { useThemeColors } from './style-panel.tsx'
+import { Fallbacks } from './text-part.tsx'
 import { emailWords } from './words.ts'
 
 type Part = 'heading' | 'text' | 'button'
@@ -55,9 +56,6 @@ export function CoverBlock({ block, label, tools }: { block: Cover; label: strin
     text: usePart('text', block, nameOf('text'), tools),
     button: usePart('button', block, nameOf('button'), tools),
   }
-  const used = new Map(
-    partsOf(block).flatMap((part) => (part.type === 'field' ? [[part.field, part.fallback]] : [])),
-  )
   /** An empty part is not in the email, so it only shows for whoever works on this block. */
   const working = tools.selected?.id === block.id || !partsOf(block).length
   const show = (part: Part) => working || block[part].length > 0
@@ -141,16 +139,7 @@ export function CoverBlock({ block, label, tools }: { block: Cover; label: strin
             value={link}
             onChange={(link) => tools.change({ ...block, link })}
           />
-          {[...used].map(([field, fallback]) => (
-            <Field
-              key={field}
-              label={own.whenEmpty(own.fields[field]!)}
-              autoComplete="off"
-              maxLength={200}
-              value={fallback}
-              onChange={({ target }) => tools.change(setFallback(block, field, target.value))}
-            />
-          ))}
+          <Fallbacks block={block} onChange={tools.change} />
         </>
       }
     >

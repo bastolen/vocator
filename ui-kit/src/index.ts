@@ -16,6 +16,7 @@ export {
   FieldFrame,
   FileField,
   MergeField,
+  mergeTip,
   NewPasswordField,
   NumberField,
   PasswordField,
@@ -89,3 +90,4 @@ export {
   type Size,
   type SizeFieldProps,
 } from './components/styling.tsx'
+export { TypedChoices, type TypedChoicesProps } from './components/typed-choices.tsx'

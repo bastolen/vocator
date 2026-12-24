@@ -386,11 +386,13 @@ export const inOrder = (blocks: Block[]): Block[] =>
 export const partsOf = (block: Block): Part[] =>
   isColumns(block) || isGroup(block) || block.type === 'pattern' ? [] : textOf(block)
 
-/** Changes the fallback of one field everywhere in the block. */
-export function setFallback(block: Leaf, field: string, fallback: string): Leaf {
+/** Changes the fallback of one field in the block, everywhere that it has the `old` one. */
+export function setFallback(block: Leaf, field: string, fallback: string, old: string): Leaf {
   const change = <T extends Part>(parts: T[]) =>
     parts.map((part) =>
-      part.type === 'field' && part.field === field ? { ...part, fallback } : part,
+      part.type === 'field' && part.field === field && part.fallback === old
+        ? { ...part, fallback }
+        : part,
     )
   if (block.type === 'line' || block.type === 'spacer' || block.type === 'social') return block
   if (block.type === 'cover') {

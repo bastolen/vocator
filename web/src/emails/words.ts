@@ -106,7 +106,7 @@ const en = {
   },
   addHere: 'Add',
   howToMove:
-    'Drag a block to move it, also next to another block. With the keyboard, use Alt and the arrow keys.',
+    'Drag a block to move it, also next to another block. With the keyboard, use Alt and the arrow keys. Type {{ in a text to add a personal field.',
   newColumn: 'new column',
   writeHere: {
     heading: 'Write a heading',
@@ -225,7 +225,10 @@ const en = {
   saveLink: 'Save link',
   removeLink: 'Remove link',
   addField: 'Add a personal field',
-  whenEmpty: (field: string) => `When ${field.toLowerCase()} is empty`,
+  personalFields: 'Personal fields',
+  isWhenEmpty: (fallback: string) => `When empty: ${fallback}`,
+  whenEmpty: (field: string, place = ''): string =>
+    `When ${field.toLowerCase()} is empty${place && ` (${place})`}`,
   headingLevel: 'Heading level',
   heading: (level: number) => `Heading ${level}`,
   howMany: 'Number of columns',
@@ -443,7 +446,7 @@ const nl: typeof en = {
   },
   addHere: 'Toevoegen',
   howToMove:
-    'Sleep een blok om het te verplaatsen, ook naast een ander blok. Met het toetsenbord gebruik je Alt en de pijltjestoetsen.',
+    'Sleep een blok om het te verplaatsen, ook naast een ander blok. Met het toetsenbord gebruik je Alt en de pijltjestoetsen. Typ {{ in een tekst om een persoonlijk veld toe te voegen.',
   newColumn: 'nieuwe kolom',
   writeHere: {
     heading: 'Schrijf een kop',
@@ -544,7 +547,9 @@ const nl: typeof en = {
   saveLink: 'Link opslaan',
   removeLink: 'Link verwijderen',
   addField: 'Persoonlijk veld toevoegen',
-  whenEmpty: (field) => `Als ${field.toLowerCase()} leeg is`,
+  personalFields: 'Persoonlijke velden',
+  isWhenEmpty: (fallback) => `Als het leeg is: ${fallback}`,
+  whenEmpty: (field, place = '') => `Als ${field.toLowerCase()} leeg is${place && ` (${place})`}`,
   headingLevel: 'Kopniveau',
   heading: (level) => `Kop ${level}`,
   howMany: 'Aantal kolommen',

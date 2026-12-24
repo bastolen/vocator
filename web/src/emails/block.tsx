@@ -112,7 +112,6 @@ import {
   kindOf,
   leaveList,
   leaveQuote,
-  setFallback,
   setWidths,
   startList,
   step,
@@ -127,7 +126,15 @@ import { GalleryBlock } from './gallery.tsx'
 import { GroupBlock } from './group.tsx'
 import { ImageBlock } from './image.tsx'
 import { boxCss, classesOf, groupsOf, mergeStyle, textCss, type Look } from './look.ts'
-import { canMove, EditText, moveItem, useTextEditor, type Written as Words } from './rich-text.tsx'
+import { Fallbacks } from './text-part.tsx'
+import {
+  canMove,
+  EditText,
+  insertField,
+  moveItem,
+  useTextEditor,
+  type Written as Words,
+} from './rich-text.tsx'
 import { SpacerBlock } from './spacer.tsx'
 import { hasStyle, StylePanel } from './style-panel.tsx'
 import { VideoBlock } from './video.tsx'
@@ -638,11 +645,7 @@ export function TextButtons({
   )
   function add(field: string) {
     // The menu gives the focus back to its button first.
-    requestAnimationFrame(() =>
-      chain()
-        .insertContent({ type: 'field', attrs: { field, fallback: '' } })
-        .run(),
-    )
+    requestAnimationFrame(() => insertField(editor, field))
   }
   return (
     <>
@@ -933,9 +936,6 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
   const pull = kindOf(block) === 'pullQuote'
   const final = finalOf(block, tools)
   const parts = partsOf(block)
-  const used = new Map(
-    parts.flatMap((part) => (part.type === 'field' ? [[part.field, part.fallback]] : [])),
-  )
   const settings = (
     <>
       {type === 'button' && (
@@ -993,16 +993,7 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
           />
         </>
       )}
-      {[...used].map(([field, fallback]) => (
-        <Field
-          key={field}
-          label={text.whenEmpty(text.fields[field]!)}
-          autoComplete="off"
-          maxLength={200}
-          value={fallback}
-          onChange={({ target }) => tools.change(setFallback(block, field, target.value))}
-        />
-      ))}
+      <Fallbacks block={block} onChange={tools.change} />
     </>
   )
   const empty = parts.length ? undefined : text.writeHere[type]
