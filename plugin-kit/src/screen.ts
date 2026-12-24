@@ -9,12 +9,15 @@ export class ApiError extends Error {
   readonly code?: string
   /** After how many seconds a new try is possible. */
   readonly wait?: number
+  /** What exactly was not right, when the server says more than one thing about it. */
+  readonly issues?: unknown[]
 
-  constructor(message: string, status: number, code?: string, wait?: number) {
+  constructor(message: string, status: number, code?: string, wait?: number, issues?: unknown[]) {
     super(message)
     this.status = status
     this.code = code
     this.wait = wait
+    this.issues = issues
   }
 }
 
@@ -62,7 +65,8 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
     if (await askPassword(reason)) return api(path, options)
     throw new ApiError('Cancelled', 403, 'cancelled')
   }
-  throw new ApiError(body.message ?? response.statusText, response.status, code, wait)
+  const message = body.message ?? response.statusText
+  throw new ApiError(message, response.status, code, wait, body.issues)
 }
 
 /** Who is using this screen. */

@@ -127,6 +127,11 @@ font in the whole email, choose it once in the settings of the email.
 - For columns, choose the space between them and whether they align at the top, the middle or the bottom. Click a column to give it its own
   background.
 
+### Theme
+
+Choose a [theme](themes.md) in the settings of the email. All colors that come from the theme change with it. When you
+picked colors yourself, Vocator asks for each one if you want to keep it or use a color of the new theme.
+
 ### Custom CSS
 
 Under **Advanced** you can give a block, a group or the whole email **CSS classes** and **Custom CSS**. It is for that

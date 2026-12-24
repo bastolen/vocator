@@ -31,6 +31,7 @@ import { PluginsPage } from './settings/plugins-page.tsx'
 import { RolePage, RolesPage } from './settings/roles-page.tsx'
 import { SecurityPage } from './settings/security-page.tsx'
 import { SettingsMenu } from './settings/settings-menu.tsx'
+import { ThemesPage } from './settings/themes-page.tsx'
 import { UsersPage } from './settings/users-page.tsx'
 import { useLogOut } from './use-log-out.ts'
 import { usePhone } from './use-phone.ts'
@@ -156,6 +157,9 @@ function Workspace({
                   <Route path="/settings/roles/:id" element={<RolePage />} />
                   <Route path="/settings/ip-addresses" element={<AddressesPage />} />
                 </>
+              )}
+              {user.may('themes.manage') && (
+                <Route path="/settings/themes" element={<ThemesPage />} />
               )}
               {user.may('mail.view') && (
                 <Route path="/settings/email" element={<MailPage reloadSession={reload} />} />

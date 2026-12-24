@@ -38,6 +38,9 @@ Whoever may edit or delete can also view.
 | **Plugins** | See which plugins there are, and what went wrong with one | | |
 | **Activity** | See what everyone did, and from which IP address | | |
 
+**Themes** has one choice of its own, **Manage**: upload, replace and delete [themes](themes.md), choose the
+one for new emails, and delete templates.
+
 You install and remove plugins [on the server](../plugins/add.md). [Plugins](../plugins/add.md) can add
 their own part here or a choice in one of these parts, which then has the title of the plugin behind it.
 
