@@ -34,7 +34,7 @@ import { styleWords } from './style-words.ts'
 
 /** What someone can choose. */
 type Key = keyof typeof styleWords.en.options
-type Title = 'color' | 'typography' | 'spacing' | 'border'
+type Title = 'color' | 'typography' | 'spacing' | 'border' | 'layout'
 /** Where an option is: always there, in the menu with three dots, or under Advanced. */
 type Where = 'first' | 'menu' | 'advanced'
 type Options = Partial<Record<Title, Partial<Record<Key, Where>>>>
@@ -66,6 +66,7 @@ const optionsOf: Record<string, Options> = {
   },
   button: {
     color: { color: 'first', background: 'first', containerBackground: 'advanced' },
+    layout: { align: 'first', width: 'first', height: 'advanced' },
     typography: {
       ...{ font: 'menu', fontSize: 'menu', bold: 'menu', italic: 'advanced' },
       ...{ lineHeight: 'advanced', ...rare },
@@ -75,6 +76,7 @@ const optionsOf: Record<string, Options> = {
   },
   line: {
     border: { border: 'first' },
+    layout: { width: 'menu', align: 'menu' },
     spacing: { padding: 'menu' },
     color: { background: 'advanced' },
   },
@@ -90,7 +92,7 @@ const optionsOf: Record<string, Options> = {
   },
 }
 
-const titles: Title[] = ['color', 'typography', 'spacing', 'border']
+const titles: Title[] = ['color', 'layout', 'typography', 'spacing', 'border']
 
 /** The colours of a theme, in the language of the screen. */
 function useThemeColors(look: Look) {
@@ -228,23 +230,46 @@ export function StylePanel({
             onChange={set}
           />
         )
-      case 'borderRadius':
+      case 'width':
+        return (
+          <Stack>
+            <Switch
+              label={text.fullWidth}
+              on={now.width === 'full' || (styled.type === 'line' && now.width === undefined)}
+              onChange={(on) => set(on ? 'full' : styled.type === 'line' ? 200 : undefined)}
+            />
+            {now.width !== 'full' && (styled.type !== 'line' || now.width !== undefined) && (
+              <Amount
+                label={label}
+                unit="px"
+                value={chosen.width as number}
+                {...{ min: 1, max: 900 }}
+                onChange={set}
+              />
+            )}
+          </Stack>
+        )
+      default: {
+        const most = { borderRadius: 100, height: 900 }[key]
         return (
           <Amount
             {...{ label, hint }}
             unit="px"
-            value={chosen.borderRadius}
-            now={now.borderRadius}
-            {...{ min: 0, max: 100 }}
+            value={chosen[key]}
+            now={now[key]}
+            {...{ min: key === 'height' ? 1 : 0, max: most }}
             onChange={set}
           />
         )
+      }
     }
   }
 
   const isButton = styled.type === 'button'
   const labelOf = (key: Key): string => {
     if (key === 'background' && isButton) return text.buttonColor
+    if (key === 'align' && !['button', 'line'].includes(styled.type)) return text.options.align
+    if (key === 'align') return text.alignSelf
     if (key === 'border' && styled.type === 'line') return text.line
     return text.options[key]
   }

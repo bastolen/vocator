@@ -105,7 +105,7 @@ import {
 import { newId } from './draft.ts'
 import { boxCss, groupsOf, mergeStyle, textCss, type Look } from './look.ts'
 import { canMove, EditText, moveItem, useTextEditor, type Written as Words } from './rich-text.tsx'
-import { Align, hasStyle, StylePanel } from './style-panel.tsx'
+import { hasStyle, StylePanel } from './style-panel.tsx'
 import { emailWords } from './words.ts'
 
 export const blockIcons = {
@@ -830,7 +830,6 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
   const used = new Map(
     parts.flatMap((part) => (part.type === 'field' ? [[part.field, part.fallback]] : [])),
   )
-  const wide = block.type === 'button' && final.width === 'full'
   const settings = (
     <>
       {type === 'button' && (
@@ -863,18 +862,6 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
           />
         </Buttons>
       )}
-      {block.type === 'button' && (
-        <Switch
-          label={text.fullWidth}
-          on={wide}
-          onChange={(on) =>
-            tools.change({
-              ...block,
-              style: mergeStyle(block.style, { width: on ? 'full' : undefined }),
-            })
-          }
-        />
-      )}
       {block.type === 'list' && <ListSettings list={block} onChange={tools.change} />}
       {block.type === 'quote' && (
         <>
@@ -899,14 +886,6 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
             onChange={({ target }) => tools.change({ ...block, by: target.value || undefined })}
           />
         </>
-      )}
-      {block.type === 'button' && !wide && (
-        <Align
-          label={text.alignButton}
-          direction={tools.direction}
-          value={final.align}
-          onChange={(align) => tools.change({ ...block, align })}
-        />
       )}
       {[...used].map(([field, fallback]) => (
         <Field

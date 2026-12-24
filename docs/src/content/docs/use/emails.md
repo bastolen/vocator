@@ -25,8 +25,6 @@ opens them.
 A heading has a level from H1 to H6. Use H1 for the title of the email and the next levels for what is below
 it, so people with a screen reader can find their way.
 
-A button is as wide as its text. Turn on **Full width** to make it as wide as the email.
-
 A button and a link need a full address: a page (`https://`), an email address (`mailto:`) or a phone
 number (`tel:`).
 
@@ -70,7 +68,7 @@ comes from, such as **From the columns**.
 
 - **Colors** come from a short list, or you pick your own. Vocator warns you when text is hard to read on its
   background.
-- A divider has a color, a thickness and a style.
+- **Full width** makes a button as wide as the email. A divider has a color, a thickness, a style and a width too.
 - Click a column to give it its own background.
 
 ## Reply-to address
