@@ -6,6 +6,8 @@ export type SecurityEvent =
   | { kind: 'reset'; by?: string }
   | { kind: 'passwordChanged' | 'wrongCodes' }
   | { kind: 'emailChanged'; before: string; after: string }
+  /** `by` is who declined the request. */
+  | { kind: 'emailDeclined'; by: string; before: string; after: string }
 
 type SecurityWords = {
   [Kind in SecurityEvent['kind']]: {
@@ -39,6 +41,14 @@ export interface Words {
     surprise: string
   }
   test: { subject: string; text: string; next: string; surprise: string }
+  emailRequest: {
+    subject: (name: string) => string
+    title: string
+    text: (name: string, before: string, after: string) => string
+    next: string
+    button: string
+    surprise: (name: string) => string
+  }
   security: {
     from: (address: string) => string
     button: string
@@ -80,6 +90,16 @@ const en: Words = {
     text: 'These settings work: Vocator can send email with them.',
     next: 'These settings are saved, and Vocator now uses them.',
     surprise: 'Did you not ask for this? Then tell an administrator of your Vocator.',
+  },
+  emailRequest: {
+    subject: (name) => `${name} requests an email change`,
+    title: 'Request for an email change',
+    text: (name, before, after) =>
+      `${name} wants to change the email address of their Vocator account from ${before} to ${after}.`,
+    next: 'Open the request to approve or decline it. Until then nothing changes.',
+    button: 'View the request',
+    surprise: (name) =>
+      `Not sure that this request is from ${name}? Ask them first, because they will sign in with the new address.`,
   },
   security: {
     from: (address) => `It was done from the IP address ${address}.`,
@@ -138,6 +158,11 @@ const en: Words = {
         text: ({ before, after }) =>
           `The email address of your Vocator account was changed from ${before} to ${after}. You sign in with the new one.`,
       },
+      emailDeclined: {
+        subject: 'Your email change was declined',
+        text: ({ by, before, after }) =>
+          `${by} declined your request to change the email address of your Vocator account to ${after}. You still sign in with ${before}.`,
+      },
     },
   },
 }
@@ -175,6 +200,16 @@ const nl: Words = {
     text: 'Deze instellingen werken: Vocator kan er e-mail mee versturen.',
     next: 'Deze instellingen zijn opgeslagen, en Vocator gebruikt ze nu.',
     surprise: 'Heb je hier niet om gevraagd? Vertel het dan een beheerder van je Vocator.',
+  },
+  emailRequest: {
+    subject: (name) => `${name} vraagt een ander e-mailadres aan`,
+    title: 'Aanvraag voor een ander e-mailadres',
+    text: (name, before, after) =>
+      `${name} wil het e-mailadres van het eigen account bij Vocator wijzigen van ${before} naar ${after}.`,
+    next: 'Open de aanvraag om die goed te keuren of af te wijzen. Tot die tijd verandert er niets.',
+    button: 'Aanvraag bekijken',
+    surprise: (name) =>
+      `Weet je niet zeker of deze aanvraag van ${name} komt? Vraag het eerst na, want met het nieuwe adres kan iemand inloggen.`,
   },
   security: {
     from: (address) => `Dit gebeurde vanaf het IP-adres ${address}.`,
@@ -232,6 +267,11 @@ const nl: Words = {
         subject: 'Je e-mailadres is gewijzigd',
         text: ({ before, after }) =>
           `Het e-mailadres van je account bij Vocator is gewijzigd van ${before} naar ${after}. Je logt in met het nieuwe adres.`,
+      },
+      emailDeclined: {
+        subject: 'Je aanvraag voor een ander e-mailadres is afgewezen',
+        text: ({ by, before, after }) =>
+          `${by} heeft je aanvraag afgewezen om het e-mailadres van je account bij Vocator te wijzigen naar ${after}. Je logt nog steeds in met ${before}.`,
       },
     },
   },

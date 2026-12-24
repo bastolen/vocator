@@ -18,6 +18,7 @@ import { useLogOut } from '../use-log-out.ts'
 import { useRoleName } from '../use-role-name.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
+import { EmailRequest, RequestDialog, useOwnRequest } from './email-request.tsx'
 
 export function AccountPage({ reload }: { reload: () => void }) {
   const text = useWords(words)
@@ -56,46 +57,64 @@ function DetailsForm({ reload }: { reload: () => void }) {
   const [name, setName] = useState(user.name)
   const [email, setEmail] = useState(user.email)
   const { busy, run, error, problem } = useTask()
+  // Others ask for a new address, see `EmailRequest`.
+  const mayChangeEmail = user.may('users.edit')
+  const ownRequest = useOwnRequest()
+  const [asking, setAsking] = useState(false)
 
   async function save() {
     const reason = { text: text.reasonEmail, action: text.save }
-    const change = () => api('/account', { method: 'PUT', json: { name, email }, reason })
+    const json = mayChangeEmail ? { name, email } : { name }
+    const change = () => api('/account', { method: 'PUT', json, reason })
     if (!(await run(change))) return
     reload()
     toast({ title: text.saved })
   }
 
   return (
-    <Form
-      className="max-w-none"
-      onSubmit={(event) => {
-        event.preventDefault()
-        void save()
-      }}
-    >
-      <Field
-        label={text.name}
-        autoComplete="name"
-        height={44}
-        maxLength={200}
-        required
-        value={name}
-        error={error?.code !== 'email-taken' ? problem : undefined}
-        onChange={(event) => setName(event.target.value)}
-      />
-      <Field
-        label={text.email}
-        type="email"
-        autoComplete="email"
-        height={44}
-        hint={text.emailHint}
-        required
-        value={email}
-        error={error?.code === 'email-taken' ? problem : undefined}
-        onChange={(event) => setEmail(event.target.value)}
-      />
-      <Button busy={busy}>{text.save}</Button>
-    </Form>
+    <div>
+      <Form
+        className="max-w-none"
+        onSubmit={(event) => {
+          event.preventDefault()
+          void save()
+        }}
+      >
+        <Field
+          label={text.name}
+          autoComplete="name"
+          height={44}
+          maxLength={200}
+          required
+          value={name}
+          error={error?.code !== 'email-taken' ? problem : undefined}
+          onChange={(event) => setName(event.target.value)}
+        />
+        <Field
+          label={text.email}
+          type="email"
+          autoComplete="email"
+          height={44}
+          hint={mayChangeEmail ? text.emailHint : text.emailHintRequest}
+          required
+          readOnly={!mayChangeEmail}
+          value={mayChangeEmail ? email : user.email}
+          error={error?.code === 'email-taken' ? problem : undefined}
+          onChange={(event) => setEmail(event.target.value)}
+        />
+        <EmailRequest own={ownRequest} onAsk={() => setAsking(true)} />
+        <Button busy={busy}>{text.save}</Button>
+      </Form>
+      {asking && (
+        <RequestDialog
+          onClose={() => setAsking(false)}
+          onSent={() => {
+            setAsking(false)
+            ownRequest.reload()
+          }}
+        />
+      )}
+    </div>
   )
 }
 

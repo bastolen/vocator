@@ -29,3 +29,18 @@ The link works once, for 48 hours. You can make a new one in the menu behind the
 
 Switching someone off signs them out at once. Their work stays. You cannot change your own role,
 switch yourself off or delete yourself, so there is always an administrator.
+
+## Email change requests
+
+People without **Edit** for users cannot change their own email address. They
+[request it](account.md#request-another-email-address), and all administrators get an email with a link to
+the request. Opening the link changes nothing.
+
+Open requests are at the top of **Users**. Choose **Approve** or **Decline**. Whoever may change the
+address of that person can do this, so it does not have to be an administrator. When Vocator cannot send
+email, the requests are still there.
+
+When someone else already has the new address, you can only decline. Vocator does not tell this to the
+person who asked.
+
+A request ends by itself when the person is switched off or deleted, or gets another address.

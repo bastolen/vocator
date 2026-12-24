@@ -604,7 +604,8 @@ test('becoming an administrator signs someone out', async () => {
 })
 
 test('a new email address is told to both addresses', async () => {
-  const { email, send } = await newUser()
+  const mayEdit = { name: 'Manager', permissions: { 'users.edit': 'all' } }
+  const { email, send } = await newUser((await post(admin, '/roles', mayEdit)).body.id)
   await post(send, '/account', { name: 'Bo', email: `new-${email}` }, 'PUT')
   await vi.waitFor(() => expect(mails).toHaveLength(2))
   expect(mails.map(({ to }) => to).sort()).toEqual([`new-${email}`, email].sort())

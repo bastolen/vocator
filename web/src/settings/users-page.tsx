@@ -40,6 +40,7 @@ import { useRoleName } from '../use-role-name.ts'
 import { useQuickTask, useTask } from '../use-task.ts'
 import { useWhen } from '../when.ts'
 import { words } from '../words.ts'
+import { EmailRequests } from './email-requests.tsx'
 import type { Role } from './roles-page.tsx'
 
 /** A role that this person may give to others. */
@@ -218,6 +219,14 @@ export function UsersPage({
         )
       }
     >
+      {me.may('users.edit') && (
+        <EmailRequests
+          onApproved={() => {
+            users.reload()
+            reloadSession()
+          }}
+        />
+      )}
       <Content {...users}>
         {(users) =>
           phone ? (

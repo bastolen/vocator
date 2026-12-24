@@ -5,6 +5,8 @@ import { sql, type Kysely } from 'kysely'
 const limits = {
   password: { most: 5, minutes: 60 },
   code: { most: 5, minutes: 15 },
+  // To every administrator, about one request for another address.
+  request: { most: 3, minutes: 24 * 60 },
   // Counts for who sends it, because a test can go to any address.
   test: { most: 20, minutes: 60 },
 }

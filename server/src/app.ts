@@ -21,6 +21,7 @@ import { openCountry } from './default-country.ts'
 import { checkSomeContacts, type PluginWays, type Way } from './duplicates.ts'
 import { duplicatesRouter } from './duplicates-routes.ts'
 import { saveContact } from './save-contact.ts'
+import { emailRequestsRouter, ownEmailRequestRouter } from './email-requests.ts'
 import { emailsRouter } from './emails.ts'
 import { mergeRouter, type Movers } from './merge-contacts.ts'
 import { mergeSourcesRouter } from './merge-sources.ts'
@@ -207,6 +208,8 @@ export async function createApp({
   const allow = createAllow(groups)
   api.put('/account', allow('signed-in'), auth.changeAccount)
   api.put('/account/mode', allow('signed-in'), auth.changeMode)
+  api.use('/account/email-request', ownEmailRequestRouter({ db, auth, allow, mail, publicUrl }))
+  api.use('/users/email-requests', emailRequestsRouter({ db, auth, allow }))
   api.use('/users', usersRouter({ db, auth, allow, mail }))
   // Plugins start later, and add their types of fields then.
   const fieldTypes: FieldTypes = new Map()

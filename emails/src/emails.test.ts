@@ -37,6 +37,7 @@ const events: SecurityEvent[] = [
   { kind: 'passwordChanged' },
   { kind: 'wrongCodes' },
   { kind: 'emailChanged', before: 'ada@example.com', after: 'ada.lane@example.com' },
+  { kind: 'emailDeclined', by: 'Bo', before: 'ada@example.com', after: 'ada.lane@example.com' },
 ]
 
 test.each(Object.keys(words))(
@@ -77,6 +78,21 @@ test.each(Object.keys(words))(
     expect(text).toContain('Ada')
     expect(text).toContain(words[language]!.test.next)
     expect(html).not.toContain('<a')
+  },
+)
+
+test.each(Object.keys(words))(
+  'an administrator reads who wants which address, with a link to the request, in %s',
+  async (language) => {
+    const request = 'https://vocator.example.com/auth/settings/users?request=1'
+    const change = { name: 'Ada', before: 'ada@example.com', after: 'ada.lane@example.com' }
+    const make = emails(language)
+    const { subject, text, html } = await make.emailRequest({ to: 'Bo', ...change, link: request })
+    expect(subject).toContain('Ada')
+    for (const part of ['Bo', ...Object.values(change), request]) expect(text).toContain(part)
+    // The only link, so nobody approves something by opening an email.
+    const links = [...html.matchAll(/href="([^"]+)"/g)].map(([, link]) => link)
+    expect(new Set(links)).toEqual(new Set([request]))
   },
 )
 

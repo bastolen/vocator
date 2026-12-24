@@ -49,6 +49,10 @@ const en = {
     'no-user': 'This person does not exist any more.',
     'own-account': 'You cannot change your own role, switch yourself off or delete yourself.',
     'email-taken': 'There is already someone with this email address.',
+    'same-email': 'You already have this email address.',
+    'request-open': 'You already have an open request. Withdraw it first.',
+    'too-many-requests': 'You can make 3 requests in 24 hours. Try again later.',
+    'no-request': 'This request is not open any more.',
     'role-too-high':
       'This role can do more than yours, so you cannot give it or change this person.',
     'still-linked': 'Something still belongs to this person. Switch them off instead.',
@@ -255,6 +259,19 @@ const en = {
   // Your account
   yourAccount: 'Your account',
   emailHint: 'You sign in with this address.',
+  emailHintRequest: 'You sign in with this address. An administrator has to approve a change.',
+  requestEmail: 'Request email change',
+  requestEmailText:
+    'An administrator has to approve it. Until then you sign in with your current address.',
+  newEmail: 'New email address',
+  sendRequest: 'Send request',
+  requestSent: 'Your request is sent',
+  requestOpen: 'You requested an email change',
+  requestedFor: 'New address:',
+  requestWaits: (day: string) => `Requested ${day}. An administrator has to approve it.`,
+  withdraw: 'Withdraw',
+  withdrawRequest: 'Withdraw your request',
+  requestWithdrawn: 'Your request is withdrawn',
   passwordIntro: 'Use at least 12 characters. Changing it signs you out everywhere else.',
   currentPassword: 'Current password',
   changePassword: 'Change password',
@@ -331,6 +348,9 @@ const en = {
   goOn: 'Go on',
   goOnWithThis: 'go on',
   reasonEmail: 'change your email address',
+  reasonRequestEmail: 'request another email address',
+  reasonApprove: (name: string) => `approve the new email address of ${name}`,
+  reasonDecline: (name: string) => `decline the new email address of ${name}`,
   reasonRole: (name: string, role: string) => `give ${name} the role ${role}`,
   reasonSwitchOff: (name: string) => `switch ${name} off`,
   reasonSwitchOn: (name: string) => `switch ${name} on`,
@@ -385,6 +405,22 @@ const en = {
   deleteUser: 'Delete user',
   deleteUserText: (name: string) =>
     `${name} can no longer sign in. This cannot be undone. To keep the account, switch it off instead.`,
+
+  // Requests for another email address
+  emailRequests: 'Email change requests',
+  emailRequestsIntro:
+    'After you approve one, they sign in with the new address. Both addresses get an email about it.',
+  requestedOn: (day: string) => `Requested ${day}`,
+  currentEmail: 'Current email address',
+  requestTaken: 'Someone else already has this email address, so you can only decline this.',
+  approve: 'Approve',
+  approveFor: (name: string) => `Approve the request of ${name}`,
+  decline: 'Decline',
+  declineFor: (name: string) => `Decline the request of ${name}`,
+  requestApproved: (name: string) => `The email address of ${name} is changed`,
+  requestDeclined: (name: string) => `The request of ${name} is declined`,
+  requestGone: 'This request is not open any more',
+  requestGoneText: 'It was approved, declined or withdrawn, or the account changed.',
 
   // Invitations
   inviteSomeone: 'Invite someone',
@@ -601,6 +637,10 @@ const nl: typeof en = {
     'no-user': 'Deze persoon bestaat niet meer.',
     'own-account': 'Je kunt je eigen rol niet wijzigen en jezelf niet uitschakelen of verwijderen.',
     'email-taken': 'Er is al iemand met dit e-mailadres.',
+    'same-email': 'Je hebt dit e-mailadres al.',
+    'request-open': 'Je hebt al een openstaande aanvraag. Trek die eerst in.',
+    'too-many-requests': 'Je kunt 3 aanvragen doen in 24 uur. Probeer het later opnieuw.',
+    'no-request': 'Deze aanvraag staat niet meer open.',
     'role-too-high':
       'Deze rol mag meer dan de jouwe. Je kunt de rol niet geven en deze persoon niet wijzigen.',
     'still-linked':
@@ -813,6 +853,20 @@ const nl: typeof en = {
 
   yourAccount: 'Je account',
   emailHint: 'Met dit adres log je in.',
+  emailHintRequest: 'Met dit adres log je in. Een beheerder moet een wijziging goedkeuren.',
+  requestEmail: 'Ander e-mailadres aanvragen',
+  requestEmailText:
+    'Een beheerder moet dit goedkeuren. Tot die tijd log je in met je huidige adres.',
+  newEmail: 'Nieuw e-mailadres',
+  sendRequest: 'Aanvraag versturen',
+  requestSent: 'Je aanvraag is verstuurd',
+  requestOpen: 'Je hebt een ander e-mailadres aangevraagd',
+  requestedFor: 'Nieuw adres:',
+  requestWaits: (day) =>
+    `${day[0]!.toUpperCase()}${day.slice(1)} aangevraagd. Een beheerder moet dit goedkeuren.`,
+  withdraw: 'Intrekken',
+  withdrawRequest: 'Je aanvraag intrekken',
+  requestWithdrawn: 'Je aanvraag is ingetrokken',
   passwordIntro: 'Gebruik minstens 12 tekens. Na een wijziging ben je overal elders uitgelogd.',
   currentPassword: 'Huidig wachtwoord',
   changePassword: 'Wachtwoord wijzigen',
@@ -888,6 +942,9 @@ const nl: typeof en = {
   goOn: 'Doorgaan',
   goOnWithThis: 'door te gaan',
   reasonEmail: 'je e-mailadres te wijzigen',
+  reasonRequestEmail: 'een ander e-mailadres aan te vragen',
+  reasonApprove: (name) => `het nieuwe e-mailadres van ${name} goed te keuren`,
+  reasonDecline: (name) => `het nieuwe e-mailadres van ${name} af te wijzen`,
   reasonRole: (name, role) => `${name} de rol ${role} te geven`,
   reasonSwitchOff: (name) => `${name} uit te schakelen`,
   reasonSwitchOn: (name) => `${name} in te schakelen`,
@@ -941,6 +998,21 @@ const nl: typeof en = {
   deleteUser: 'Gebruiker verwijderen',
   deleteUserText: (name) =>
     `${name} kan niet meer inloggen. Je kunt dit niet ongedaan maken. Schakel het account uit om het te bewaren.`,
+
+  emailRequests: 'Aanvragen voor een ander e-mailadres',
+  emailRequestsIntro:
+    'Na je goedkeuring logt iemand in met het nieuwe adres. Beide adressen krijgen hier een e-mail over.',
+  requestedOn: (day) => `${day[0]!.toUpperCase()}${day.slice(1)} aangevraagd`,
+  currentEmail: 'Huidig e-mailadres',
+  requestTaken: 'Iemand anders heeft dit e-mailadres al. Je kunt dit daarom alleen afwijzen.',
+  approve: 'Goedkeuren',
+  approveFor: (name) => `Aanvraag van ${name} goedkeuren`,
+  decline: 'Afwijzen',
+  declineFor: (name) => `Aanvraag van ${name} afwijzen`,
+  requestApproved: (name) => `Het e-mailadres van ${name} is gewijzigd`,
+  requestDeclined: (name) => `De aanvraag van ${name} is afgewezen`,
+  requestGone: 'Deze aanvraag staat niet meer open',
+  requestGoneText: 'De aanvraag is goedgekeurd, afgewezen of ingetrokken, of het account is gewijzigd.',
 
   inviteSomeone: 'Iemand uitnodigen',
   inviteNote:
