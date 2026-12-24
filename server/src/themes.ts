@@ -12,6 +12,7 @@ import { previewHeaders } from './headers.ts'
 import { readContent, withPatterns } from './patterns.ts'
 import { notAllowed } from './permissions.ts'
 import { picturesOf } from './pictures.ts'
+import type { Maker } from './plugin-blocks.ts'
 import { mostBytes, prepare, readTheme, type ReadTheme } from './theme-file.ts'
 import { writeZip } from './zip.ts'
 
@@ -273,7 +274,7 @@ export function themesRouter({ db, allow }: Options) {
 }
 
 /** The routes of templates, at `/auth/api/templates`. The list is with the themes. */
-export function templatesRouter({ db, allow, publicUrl }: Options & { publicUrl: string }) {
+export function templatesRouter({ db, allow, maker }: Options & { maker: Maker }) {
   const router = Router()
 
   // A page of its own, for in a frame. It is for nobody yet, so fields have their fallbacks.
@@ -282,7 +283,7 @@ export function templatesRouter({ db, allow, publicUrl }: Options & { publicUrl:
     const content = await withPatterns(db, (await startContent(db, id)).content)
     const { theme, css } = await themeOf(db, content)
     const pictures = await picturesOf(db, content)
-    const { html } = await render(content, { ...theme, css }, { publicUrl, pictures })
+    const { html } = await render(content, { ...theme, css }, { ...maker, pictures })
     response.set(previewHeaders).type('html').send(fillHtml(html, {}))
   })
 

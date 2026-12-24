@@ -122,6 +122,7 @@ const optionsOf: Record<string, Options> = {
     spacing: { innerPadding: 'menu', padding: 'menu' },
   },
   details: words,
+  plugin: words,
   preformatted: { ...words, color: { color: 'first', background: 'first' } },
   // Its background is the circle of every icon.
   social: {

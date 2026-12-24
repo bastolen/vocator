@@ -34,7 +34,7 @@ const Part = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: Words(50_000), ...look }),
   z.object({ ...field, ...look }),
 ])
-const Parts = z.array(Part).max(500)
+export const Parts = z.array(Part).max(500)
 /** The same without bold, italic and links, for where an email program shows only letters. */
 const PlainParts = z
   .array(
@@ -76,6 +76,20 @@ export const networks = [
 ] as const
 /** In pixels. */
 export const socialLimits = { size: { least: 24, most: 64 }, gap: { least: 0, most: 40 } }
+const PluginName = z.string().regex(/^[a-z][\w-]{0,99}$/i)
+/** How long the settings of a block from a plugin can be, as JSON. */
+const mostSettings = 50_000
+
+/** The same as `Words`, for everything in a value. */
+const storable = (value: unknown): unknown => {
+  if (typeof value === 'string') return value.toWellFormed().replaceAll('\0', '')
+  if (Array.isArray(value)) return value.map(storable)
+  if (typeof value !== 'object' || value === null) return value
+  return Object.fromEntries(
+    Object.entries(value).map(([key, one]) => [storable(key), storable(one)]),
+  )
+}
+
 const leaves = [
   z.object({
     id,
@@ -179,6 +193,18 @@ const leaves = [
     gap: z.int().min(socialLimits.gap.least).max(socialLimits.gap.most).optional(),
     align,
     style,
+  }),
+  z.object({
+    ...{ id, type: z.literal('plugin'), align, style },
+    /** Which block of which plugin. */
+    ...{ plugin: PluginName, block: PluginName },
+    /** What they are called, for when the plugin is not there any more. */
+    ...{ name: Words(200), pluginName: Words(200) },
+    /** What someone chose. Only the plugin knows what this has to be. */
+    settings: z
+      .record(z.string(), z.json())
+      .refine((settings) => JSON.stringify(settings).length <= mostSettings)
+      .transform((settings) => storable(settings) as typeof settings),
   }),
 ] as const
 const Leaf = z.discriminatedUnion('type', leaves)
@@ -287,6 +313,7 @@ export type Leaf = z.infer<typeof Leaf>
 export type Columns = z.infer<typeof Columns>
 export type Section = z.infer<typeof Section>
 export type PatternBlock = z.infer<typeof PatternBlock>
+export type PluginBlock = Extract<Leaf, { type: 'plugin' }>
 export type Block = Leaf | Columns | Section | PatternBlock
 export type PatternContent = z.infer<typeof PatternContent>
 export type Content = z.infer<typeof Content>
@@ -354,10 +381,16 @@ export interface Problem {
     | 'summary'
     | 'network'
     | 'name'
+    /** The plugin is not there, something in its block is wrong, or it says so itself. */
+    | 'plugin'
+    | 'broken'
+    | 'own'
   /** Which picture of a gallery, from 1. */
   place?: number
-  /** What MJML says about it, in English. */
+  /** What MJML or a plugin says about it, in English. */
   detail?: string
+  /** The same in other languages. */
+  details?: Record<string, string>
 }
 
 /** What is wrong with the first link that is not good. */
@@ -462,7 +495,11 @@ export const picturesIn = (block: Leaf): { picture: string; alt?: string; link?:
 
 /** What someone wrote in a block. */
 export const textOf = (block: Leaf): Part[] =>
-  block.type === 'line' || block.type === 'spacer' || block.type === 'social' || isPicture(block)
+  block.type === 'line' ||
+  block.type === 'spacer' ||
+  block.type === 'social' ||
+  block.type === 'plugin' ||
+  isPicture(block)
     ? []
     : block.type === 'cover'
       ? [...block.heading, ...block.text, ...block.button]
@@ -558,7 +595,8 @@ export function findBlockProblems(blocks: Block[]): Problem[] {
       continue
     }
     for (const leaf of leavesOf([block])) {
-      if (leaf.type === 'line' || leaf.type === 'spacer') continue
+      // What is wrong with a block of a plugin is in plugin-blocks.ts.
+      if (leaf.type === 'line' || leaf.type === 'spacer' || leaf.type === 'plugin') continue
       if (isPicture(leaf) || leaf.type === 'cover') problems.push(...pictureProblems(leaf))
       if (isPicture(leaf)) continue
       if (leaf.type === 'social') {

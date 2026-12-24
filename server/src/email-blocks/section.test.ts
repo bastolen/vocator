@@ -101,7 +101,7 @@ test('a group reads from right to left', async () => {
 
 test('a group goes on as MJML with the same result', async () => {
   const content = email(full)
-  const code = { ...content, mjml: toMjml(content) }
+  const code = { ...content, mjml: await toMjml(content) }
   expect(await findMistake(code)).toBeUndefined()
   const letters = (html: string) =>
     html.replace(/&#(\d+);|\s+/g, (_, n) => (n ? String.fromCharCode(n) : ''))

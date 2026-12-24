@@ -1,6 +1,32 @@
-import { createContext, useCallback, useContext, useEffect, useState } from 'react'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ComponentType,
+} from 'react'
+import type { BlockLook } from './email.ts'
 
 export { Link } from 'react-router'
+export type { BlockLook }
+
+/**
+ * How a block for the email editor looks and what its settings are. Export yours from `screen.tsx`
+ * as `emailBlocks`, with the keys under `blocks` in the package.json:
+ *
+ *   export const emailBlocks = { course: { icon, start, Look, Settings } }
+ */
+export interface EmailBlockScreen<Settings = unknown> {
+  /** An icon of Phosphor, for the list of blocks. */
+  icon: ComponentType<any>
+  /** The settings of a new block. */
+  start: Settings
+  /** The block in the email. It only shows how it looks, so without buttons and fields. */
+  Look: ComponentType<{ settings: Settings; look: BlockLook }>
+  /** The fields next to the email. `onChange` takes only what is different. */
+  Settings?: ComponentType<{ settings: Settings; onChange(change: Partial<Settings>): void }>
+}
 
 export class ApiError extends Error {
   /** Such as 403, when someone may not see this. */

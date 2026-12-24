@@ -21,7 +21,7 @@ test('a spacer is only space, and a screen reader does not hear it', async () =>
   // An empty paragraph around it has to stay a whole one.
   const empty = { id: 't', type: 'text', lines: [{ text: [] }] }
   const content = email(line, { id: 'a', type: 'spacer', height: 42 }, empty, line)
-  for (const one of [content, { ...content, mjml: toMjml(content) }]) {
+  for (const one of [content, { ...content, mjml: await toMjml(content) }]) {
     const { html, plain } = await render(one)
     const page = fillHtml(html, {})
     expect(page).toMatch(/<div\s[^>]*height:42px;line-height:42px;"\s*aria-hidden="true">&#8202;</)

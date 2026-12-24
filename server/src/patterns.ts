@@ -13,7 +13,7 @@ import {
   type Block,
   type Problem,
 } from './email-content.ts'
-import { fillHtml } from './email-render.ts'
+import { fillHtml, findPluginProblems } from './email-render.ts'
 import { ownLook } from './email-style.ts'
 import { fail } from './errors.ts'
 import { finish, keepHtml, lockHtml } from './finished-html.ts'
@@ -21,6 +21,7 @@ import { guard } from './guards.ts'
 import { previewHeaders } from './headers.ts'
 import { notAllowed } from './permissions.ts'
 import { findGone, keepPatternPictures, keepPictures } from './pictures.ts'
+import type { Maker } from './plugin-blocks.ts'
 import { startContent, themeOf, type UsedTheme } from './themes.ts'
 
 declare module '@vocator/plugin-kit/server' {
@@ -68,7 +69,7 @@ const Draft = z.object({
 interface Options {
   db: Kysely<Database>
   allow: PluginContext['allow']
-  publicUrl: string
+  maker: Maker
 }
 
 /** Whoever sees an email needs what is in its synced patterns. */
@@ -91,7 +92,7 @@ async function sameCategory(db: Kysely<Database>, category: string, except?: str
 }
 
 /** The routes of patterns, at `/auth/api/patterns`. */
-export function patternsRouter({ db, allow, publicUrl }: Options) {
+export function patternsRouter({ db, allow, maker }: Options) {
   const router = Router()
 
   router.get('/', allow('patterns.view'), async (_request, response) => {
@@ -121,7 +122,7 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
     if (synced && !request.user.may('emails.edit')) throw notAllowed()
     // Made of blocks in an email, it is live right away. That email shows a synced one now.
     const published = content ?? null
-    if (synced && published) checkSynced(published)
+    if (synced && published) await checkSynced(published, maker)
     const revision = crypto.randomUUID().replaceAll('-', '')
     const id = await db.transaction().execute(async (transaction) => {
       const { id } = await transaction
@@ -188,7 +189,7 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
     if (!shown) throw noPattern()
     const { blocks } = await readContent(db, shown)
     const content = { ...(await startContent(db)).content, blocks }
-    const { html } = await finish(db, content, await themeOf(db, content), publicUrl)
+    const { html } = await finish(db, content, await themeOf(db, content), maker)
     response.set(previewHeaders).type('html').send(fillHtml(html, {}))
   })
 
@@ -288,7 +289,7 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
         throw fail(409, 'Nothing changed since you published it.', 'nothing-new')
       }
       const content = pattern.draft
-      if (synced) checkSynced(content)
+      if (synced) await checkSynced(content, maker)
       // Someone can fill in the rest of a normal one in each email.
       else if (!content.blocks.length) throw notFinished()
       await transaction
@@ -297,7 +298,7 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
         .where('id', '=', id)
         .execute()
       await keepPatternPictures(transaction, id, content)
-      const count = synced ? await renew(transaction, id, publicUrl) : 0
+      const count = synced ? await renew(transaction, id, maker) : 0
       const details = count ? { emails: count } : {}
       await write(transaction, request, 'pattern.published', { id, name: pattern.name }, details)
       return count
@@ -370,7 +371,8 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
 
   const problemsOf = async ({ blocks }: PatternContent) => [
     ...findBlockProblems(blocks),
-    ...(await findNoPattern(db, { blocks })),
+    ...(await findPluginProblems({ blocks }, maker.plugins)),
+    ...(await findPatternProblems(db, { blocks }, maker)),
     ...(await findGone(db, { blocks })),
   ]
 
@@ -378,7 +380,7 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
 }
 
 /** Makes the published emails with this pattern again. Gives how many have other HTML now. */
-async function renew(transaction: Kysely<Database>, id: string, publicUrl: string) {
+async function renew(transaction: Kysely<Database>, id: string, maker: Maker) {
   const place = JSON.stringify([{ type: 'pattern', pattern: id }])
   const { rows: drafts } = await sql<{ content: Content }>`
     select draft as content from emails
@@ -395,7 +397,9 @@ async function renew(transaction: Kysely<Database>, id: string, publicUrl: strin
   let count = 0
   for (const version of versions) {
     const theme = version.theme ?? { theme: ownLook, css: '' }
-    const made = await finish(transaction, version.content, theme, publicUrl)
+    const made = await finish(transaction, version.content, theme, maker)
+    // Its live version still has the block, so the new one would lose it.
+    if (made.leftOut.length) throw pluginGone()
     checkLimits(made.content)
     if (!(await keepHtml(transaction, version.id, made))) continue
     await keepPictures(transaction, version.id, made)
@@ -482,19 +486,29 @@ export async function readContent<Any extends { blocks: Block[] }>(
   return { ...content, blocks: expand(content.blocks, deleted) }
 }
 
-/** The places of synced patterns that are not there any more, not even as a deleted one. */
-export async function findNoPattern(
+/**
+ * The places of synced patterns that are not there any more, not even as a deleted one, and of those
+ * with a block of a plugin that does not work.
+ */
+export async function findPatternProblems(
   db: Kysely<Database>,
   { blocks, mjml }: { blocks: Block[]; mjml?: string },
+  { plugins }: Maker,
 ): Promise<Problem[]> {
   // The blocks behind code are not in the email.
   if (mjml !== undefined) return []
   const known = await findBlocks(db, blocks)
-  return blocks.flatMap((block): Problem[] =>
-    block.type === 'pattern' && !known.has(block.pattern)
-      ? [{ at: block.id, problem: 'pattern' }]
-      : [],
-  )
+  const problems: Problem[] = []
+  for (const block of blocks) {
+    if (block.type !== 'pattern') continue
+    const inside = known.get(block.pattern)
+    if (!inside) problems.push({ at: block.id, problem: 'pattern' })
+    else {
+      const [first] = await findPluginProblems({ blocks: inside }, plugins, 'drawing')
+      if (first) problems.push({ ...first, at: block.id })
+    }
+  }
+  return problems
 }
 
 const emptyPattern = (): PatternContent => ({
@@ -505,9 +519,10 @@ const emptyPattern = (): PatternContent => ({
 const hasInside = ({ blocks }: PatternContent) => patternsIn(blocks).length > 0
 
 /** What everyone can get has to be finished, and never has another synced pattern in it. */
-function checkSynced(content: PatternContent) {
+async function checkSynced(content: PatternContent, { plugins }: Maker) {
   if (hasInside(content)) throw patternInside()
   if (findBlockProblems(content.blocks).length) throw notFinished()
+  if ((await findPluginProblems(content, plugins)).length) throw notFinished()
 }
 
 const write = (
@@ -521,5 +536,11 @@ const write = (
 const noPattern = () => fail(404, 'This pattern does not exist.', 'no-pattern')
 const draftChanged = () => fail(409, 'Someone else changed this draft.', 'draft-changed')
 const notFinished = () => fail(400, 'This pattern is not finished.', 'pattern-not-finished')
+const pluginGone = () =>
+  fail(
+    409,
+    'An email with this pattern has a block of a plugin that does not work now.',
+    'pattern-plugin-gone',
+  )
 const patternInside = () =>
   fail(400, 'A synced pattern cannot have another synced pattern in it.', 'pattern-in-pattern')

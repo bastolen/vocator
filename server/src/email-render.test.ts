@@ -76,7 +76,7 @@ test('a personal field in the address of a link is encoded, and never changes th
   expect(html.filter((piece) => typeof piece === 'object' && 'address' in piece)).toHaveLength(2)
 
   // The same as code.
-  const mjml = toMjml(content)
+  const mjml = await toMjml(content)
   expect(mjml).toContain('?name={{firstName|dear friend}}&#38;b=2#{{email|none}}"')
   const coded = await render({ ...content, mjml })
   expect(fill(coded.plain, person)).toContain(filled)
@@ -298,7 +298,11 @@ test('a quote has its line at the start, and a pull quote is large with the name
 test('blocks go on as MJML with the same result', async () => {
   const content = email(rich, [text('Hello')], [text('Look')])
   // The blocks are still there for when someone goes back, and do not count.
-  const code = { ...content, blocks: [{ id: 'old', type: 'line' as const }], mjml: toMjml(content) }
+  const code = {
+    ...content,
+    blocks: [{ id: 'old', type: 'line' as const }],
+    mjml: await toMjml(content),
+  }
   expect(findProblems(code)).toEqual([])
   expect(await findMistake(code)).toBeUndefined()
   const letters = (html: string) =>
@@ -415,7 +419,7 @@ test('UTM tags come behind every web link, also in code', async () => {
     `Join: ${expected[0]}\n\n${expected[1]}\n\nMine (${expected[2]})\n\n${expected[3]}`,
   )
   // The code itself has the links as someone wrote them.
-  const mjml = toMjml(content)
+  const mjml = await toMjml(content)
   expect(mjml).not.toContain('utm_campaign')
   expect(linksOf(fillHtml((await render({ ...content, mjml })).html, {}))).toEqual(expected)
 })
@@ -574,6 +578,6 @@ test('a button is only as wide as the email when someone chooses it', async () =
   // The whole button is the link, and not only its text.
   expect(wide).toMatch(/<a\s+href="https:\/\/example\.com"[^>]*display:\s*block/)
   // The code has it too.
-  const mjml = toMjml(button({ width: 'full' }))
+  const mjml = await toMjml(button({ width: 'full' }))
   expect(await htmlOf({ ...button(), mjml })).toMatch(/<a\s+href[^>]*display:\s*block/)
 })

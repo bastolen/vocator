@@ -7,14 +7,15 @@ import {
   isGroup,
   type Beside,
   type Kind,
-  type NewKind,
+  typeOf,
+  type Added,
   type Place,
 } from './blocks.ts'
 
 /** Moving a block with a mouse, a pen or a finger. The keyboard has its own way, see editor.tsx. */
 
 /** A block that is in the email, a kind of block to add, or a pattern with these blocks. */
-export type Dragged = { id: string } | { type: NewKind } | { pattern: string; types: Kind[] }
+export type Dragged = { id: string } | { type: Added } | { pattern: string; types: Kind[] }
 export type Target = Place | Beside
 
 interface Drop {
@@ -47,7 +48,7 @@ function look(canvas: HTMLElement, blocks: Block[], { what, x: from }: Drag, x: 
   const around = canvas.getBoundingClientRect()
   if (x < around.left - 40 || x > around.right + 40) return
   const own = 'id' in what ? find(blocks, what.id) : undefined
-  const types: Kind[] = 'types' in what ? what.types : 'type' in what ? [what.type] : []
+  const types: Kind[] = 'types' in what ? what.types : 'type' in what ? [typeOf(what.type)] : []
   if (own) types.push(own.block.type)
   const allFit = (spot: Parameters<typeof fits>[1]) => types.every((type) => fits(type, spot))
   // Whether it can be in a column.

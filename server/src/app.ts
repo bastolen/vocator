@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Database, MailProvider } from '@vocator/plugin-kit/server'
+import type { Database, EmailBlock, MailProvider } from '@vocator/plugin-kit/server'
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { sql, type Kysely } from 'kysely'
 import { record, recordPlugins } from './activity.ts'
@@ -19,7 +19,8 @@ import { mailRouter } from './mail-routes.ts'
 import { adminOnly, createAllow, listPermissions } from './permissions.ts'
 import { patternsRouter } from './patterns.ts'
 import { mediaRouter, picturesRouter } from './pictures.ts'
-import { importServerPart, listPlugins, type PluginMenu } from './plugins.ts'
+import { createPluginBlocks } from './plugin-blocks.ts'
+import { importServerPart, listPlugins, type PluginBlockInfo, type PluginMenu } from './plugins.ts'
 import { rolesRouter } from './roles.ts'
 import { createVault, useNewestSecret } from './secrets.ts'
 import { securityRouter } from './security.ts'
@@ -56,6 +57,7 @@ interface PluginInfo {
   description: string
   permissions: string[]
   menu: PluginMenu
+  blocks: PluginBlockInfo[]
   error: string | null
   screen: string | null
   style: string | null
@@ -171,11 +173,13 @@ export async function createApp({
   api.put('/account', allow('signed-in'), auth.changeAccount)
   api.put('/account/mode', allow('signed-in'), auth.changeMode)
   api.use('/users', usersRouter({ db, auth, allow, mail }))
-  api.use('/emails', emailsRouter({ db, allow, publicUrl, mail }))
-  api.use('/patterns', patternsRouter({ db, allow, publicUrl }))
+  // Plugins start later, and add their blocks then.
+  const maker = { publicUrl, plugins: createPluginBlocks() }
+  api.use('/emails', emailsRouter({ db, allow, maker, mail }))
+  api.use('/patterns', patternsRouter({ db, allow, maker }))
   api.use('/pictures', picturesRouter({ db, allow }))
   api.use('/themes', themesRouter({ db, allow }))
-  api.use('/templates', templatesRouter({ db, allow, publicUrl }))
+  api.use('/templates', templatesRouter({ db, allow, maker }))
   api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups))
   api.use('/addresses', adminOnly, auth.confirmChanges, addressesRouter(db, addresses))
   api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings }))
@@ -204,6 +208,7 @@ export async function createApp({
     permissions,
     activity,
     menu,
+    blocks,
     problem = null,
     serverFile,
     screenDir,
@@ -215,6 +220,7 @@ export async function createApp({
         const start = await importServerPart(serverFile)
         const router = express.Router()
         let provider: MailProvider | undefined
+        const own = new Map<string, EmailBlock<any>>()
         await start({
           router,
           db,
@@ -228,12 +234,21 @@ export async function createApp({
           },
           migrate: (migrations) =>
             migrate(db, `plugin_${id.replaceAll('-', '_')}_migrations`, migrations),
-          addMailProvider(own) {
+          addMailProvider(added) {
             if (provider) throw new Error('A plugin can add one mail provider.')
-            provider = own
+            provider = added
+          },
+          addEmailBlock(key, block) {
+            if (!blocks.some((known) => known.key === key)) {
+              throw new Error(`"${key}" is not under "blocks" in the package.json.`)
+            }
+            own.set(key, block)
           },
         })
         refuseOpenRoutes(router)
+        const missing = blocks.find(({ key }) => !own.has(key))
+        if (missing) throw new Error(`server.ts does not add the block "${missing.key}".`)
+        for (const [key, block] of own) maker.plugins.add(id, key, block)
         if (provider) mailSettings.add(pluginProvider(id, provider))
         api.use(`/plugins/${id}`, router)
       } catch (cause) {
@@ -253,6 +268,7 @@ export async function createApp({
       description,
       permissions: permissions.map(({ key }) => key),
       menu,
+      blocks,
       error,
       screen: screenDir ? `${files}/index.js` : null,
       style: screenDir && existsSync(join(screenDir, 'style.css')) ? `${files}/style.css` : null,

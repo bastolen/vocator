@@ -61,6 +61,8 @@ const en = {
     'no-pattern': 'This pattern does not exist any more.',
     'pattern-not-finished': 'This pattern is not finished yet.',
     'pattern-in-pattern': 'A synced pattern cannot have another synced pattern in it.',
+    'pattern-plugin-gone':
+      'A published email with this pattern has a block of a plugin that does not work now. Install that plugin again first.',
     'pattern-too-large':
       'With this change, an email that has this pattern gets too long. Make the pattern shorter.',
     'draft-changed': 'Someone else changed this in the meantime. Reload the page to see it.',
@@ -577,6 +579,8 @@ const nl: typeof en = {
     'pattern-not-finished': 'Dit patroon is nog niet klaar.',
     'pattern-in-pattern':
       'In een gesynchroniseerd patroon kan geen ander gesynchroniseerd patroon.',
+    'pattern-plugin-gone':
+      'Een gepubliceerde e-mail met dit patroon heeft een blok van een plugin die nu niet werkt. Installeer die plugin eerst opnieuw.',
     'pattern-too-large':
       'Met deze wijziging wordt een e-mail met dit patroon te lang. Maak het patroon korter.',
     'draft-changed':

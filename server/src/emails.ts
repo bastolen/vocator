@@ -16,13 +16,21 @@ import {
   type Problem,
 } from './email-content.ts'
 import { mayEmail } from './email-limits.ts'
-import { fill, fillHtml, fillSubject, findMistake, toMjml } from './email-render.ts'
+import {
+  fill,
+  fillHtml,
+  fillSubject,
+  findMistake,
+  findPluginProblems,
+  toMjml,
+} from './email-render.ts'
 import { fail } from './errors.ts'
 import { dropHtml, findHtml, finish, keepHtml, listHtml, lockHtml } from './finished-html.ts'
 import { previewHeaders } from './headers.ts'
 import type { Mail } from './mail.ts'
-import { findNoPattern, readContent, withPatterns } from './patterns.ts'
+import { findPatternProblems, readContent, withPatterns } from './patterns.ts'
 import { findGone, keepPictures, picturesOf } from './pictures.ts'
+import type { Maker } from './plugin-blocks.ts'
 import { startContent, themeOf, type UsedTheme } from './themes.ts'
 
 declare module '@vocator/plugin-kit/server' {
@@ -85,12 +93,12 @@ interface Options {
   db: Kysely<Database>
   allow: PluginContext['allow']
   /** The address of this Vocator, for the pictures in an email. */
-  publicUrl: string
+  maker: Maker
   mail: Mail
 }
 
 /** The routes to write emails, at `/auth/api/emails`. The emails of Vocator itself are in `emails/`. */
-export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
+export function emailsRouter({ db, allow, maker, mail }: Options) {
   const router = Router()
 
   router.get('/', allow('emails.view'), async (_request, response) => {
@@ -208,12 +216,12 @@ export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
         throw fail(409, 'Nothing changed since the last version.', 'nothing-new')
       }
       const problems = [
-        ...(await problemsOf(email.draft)),
-        ...(await findNoPattern(transaction, email.draft)),
+        ...(await problemsOf(email.draft, maker)),
+        ...(await findPatternProblems(transaction, email.draft, maker)),
       ]
       if (problems.length) throw fail(400, 'This email is not finished.', 'not-finished')
       const used = await themeOf(transaction, email.draft)
-      const { content, html, plain } = await finish(transaction, email.draft, used, publicUrl)
+      const { content, html, plain } = await finish(transaction, email.draft, used, maker)
       const version = await transaction
         .insertInto('emailVersions')
         .values({
@@ -333,7 +341,8 @@ export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
     // Code cannot follow a pattern, so this has what is in it now.
     const all = await withPatterns(db, draft)
     const pictures = await picturesOf(db, all)
-    response.json({ mjml: toMjml(all, { ...theme, css }, { publicUrl, pictures }) })
+    const mjml = await toMjml(all, { ...theme, css }, { ...maker, pictures })
+    response.json({ mjml })
   })
 
   router.post('/:id/test', allow('emails.edit'), async (request, response) => {
@@ -392,7 +401,7 @@ export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
     const { name } = email
     const draft = await readContent(db, email.draft)
     const { subject, replyTo } = draft
-    const { html, plain } = await finish(db, draft, await themeOf(db, draft), publicUrl)
+    const { html, plain } = await finish(db, draft, await themeOf(db, draft), maker)
     return { name, number: undefined, subject, replyTo, html, plain }
   }
 
@@ -404,8 +413,8 @@ export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
     // What is about the whole email has no block, so it comes first.
     const placeOf = ({ at }: Problem) => order.findIndex((id) => at === id || at === `${id}-link`)
     const problems = [
-      ...(await problemsOf(content)),
-      ...(await findNoPattern(db, content)),
+      ...(await problemsOf(content, maker)),
+      ...(await findPatternProblems(db, content, maker)),
       ...(await findGone(db, content)),
     ]
     return problems.sort((one, other) => placeOf(one) - placeOf(other))
@@ -415,9 +424,9 @@ export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
 }
 
 /** Also what MJML says about code that someone wrote. */
-async function problemsOf(content: Content): Promise<Problem[]> {
-  const problems = findProblems(content)
-  const detail = await findMistake(content)
+async function problemsOf(content: Content, { plugins }: Maker): Promise<Problem[]> {
+  const problems = [...findProblems(content), ...(await findPluginProblems(content, plugins))]
+  const detail = await findMistake(content, plugins)
   return detail ? [...problems, { at: 'mjml', problem: 'code', detail }] : problems
 }
 

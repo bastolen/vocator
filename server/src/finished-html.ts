@@ -4,6 +4,7 @@ import type { Content } from './email-content.ts'
 import { render, type Pieces } from './email-render.ts'
 import { withPatterns } from './patterns.ts'
 import { picturesOf } from './pictures.ts'
+import type { Maker } from './plugin-blocks.ts'
 import type { UsedTheme } from './themes.ts'
 
 // pg would turn a list into a list of PostgreSQL, so it has to be written as text.
@@ -39,11 +40,11 @@ export async function finish(
   db: Kysely<Database>,
   content: Content,
   { theme, css }: UsedTheme,
-  publicUrl: string,
+  maker: Maker,
 ) {
   const all = await withPatterns(db, content)
   const pictures = await picturesOf(db, all)
-  return { content: all, ...(await render(all, { ...theme, css }, { publicUrl, pictures })) }
+  return { content: all, ...(await render(all, { ...theme, css }, { ...maker, pictures })) }
 }
 
 /**

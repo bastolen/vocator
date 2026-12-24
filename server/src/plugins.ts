@@ -19,6 +19,15 @@ export interface PluginMenu {
   }[]
 }
 
+/** A block for the email editor. What it does is in the code of the plugin. */
+export interface PluginBlockInfo {
+  key: string
+  title: string
+  titles: Record<string, string>
+  /** Only people with this permission can add it, such as `hello.greet`. */
+  permission?: string
+}
+
 export interface ActivityKind {
   /** For example `hello:greeted`. */
   kind: string
@@ -71,6 +80,10 @@ export interface ActivityKind {
  *     ]
  *   }
  *
+ * It can add blocks to the email editor. It then needs both files, which say what the blocks do:
+ *
+ *   "blocks": [{ "key": "course", "title": "Course", "titles": { "nl": "Cursus" } }]
+ *
  * It has one or both of these files:
  *
  *   dist/server.js         adds API routes, loaded when Vocator starts
@@ -85,6 +98,7 @@ export interface Plugin extends PluginPermissions {
   description: string
   activity: ActivityKind[]
   menu: PluginMenu
+  blocks: PluginBlockInfo[]
   /** What is wrong in its package.json. It does not start then, and adds no permissions. */
   problem?: string
   serverFile?: string
@@ -150,7 +164,12 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
 
   const serverFile = join(dir, 'dist/server.js')
   const screenDir = join(dir, 'dist/screen')
-  const problem = findMistake(vocator)
+  const hasBoth = existsSync(serverFile) && existsSync(join(screenDir, 'index.js'))
+  const problem =
+    findMistake(vocator) ??
+    (vocator.blocks?.length && !hasBoth
+      ? 'A plugin with blocks needs both server.ts and screen.tsx.'
+      : undefined)
   return {
     packageName,
     version,
@@ -169,6 +188,12 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
       }),
     ),
     menu: problem ? { category: 'plugins', items: [] } : readMenu(vocator),
+    blocks: (problem ? [] : ((vocator as Manifest).blocks ?? [])).map(
+      ({ key, title, titles = {}, permission }) => ({
+        ...{ key, title, titles },
+        ...(permission && { permission: `${vocator.id}.${permission}` }),
+      }),
+    ),
     serverFile: existsSync(serverFile) ? serverFile : undefined,
     screenDir: existsSync(join(screenDir, 'index.js')) ? screenDir : undefined,
   }
@@ -182,6 +207,7 @@ interface Manifest {
     category?: string | { title: string; titles?: Record<string, string> }
     items?: { path?: string; title: string; titles?: Record<string, string>; permission?: string }[]
   }
+  blocks?: { key: string; title: string; titles?: Record<string, string>; permission?: string }[]
   categories?: { id: string; title: string; titles?: Record<string, string> }[]
   permissions?: {
     key: string
@@ -249,6 +275,21 @@ function findMenuMistake({ menu = {}, permissions = [] }: Manifest) {
   }
 }
 
+function findBlockMistake({ blocks = [], permissions = [] }: Manifest) {
+  const keys = new Set<string>()
+  for (const { key, title, permission } of blocks) {
+    if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
+      return `"${key}" cannot be the key of a block.`
+    }
+    if (keys.has(key)) return `The block "${key}" is there twice.`
+    if (!title) return `The block "${key}" has no title.`
+    if (permission && !permissions.some((known) => known.key === permission)) {
+      return `There is no permission "${permission}" for the block "${key}".`
+    }
+    keys.add(key)
+  }
+}
+
 /** Says what is wrong in a package.json, for the one who makes the plugin. */
 function findMistake(manifest: Manifest) {
   const { id, categories = [], permissions = [] } = manifest
@@ -269,7 +310,7 @@ function findMistake(manifest: Manifest) {
     if (category && !known.includes(category)) return `There is no category "${category}".`
     keys.add(key)
   }
-  return findMenuMistake(manifest)
+  return findMenuMistake(manifest) ?? findBlockMistake(manifest)
 }
 
 const lastPart = (key: string) => key.slice(key.lastIndexOf('.') + 1)

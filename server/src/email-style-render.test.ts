@@ -366,7 +366,7 @@ test('someone who goes on in code gets the same email', async () => {
     ],
     { ...style, borderRadius: 5, background: '#eeeeee', width: 500 },
   )
-  const code = { ...content, mjml: toMjml(content, look) }
+  const code = { ...content, mjml: await toMjml(content, look) }
   expect(await findMistake(code)).toBeUndefined()
   // Lines and the names of signs may differ.
   const same = (html: string) =>
@@ -399,13 +399,13 @@ test('CSS that would keep the server busy for minutes is refused', () => {
   expect(good(1, 301)).toBe(false)
 })
 
-test('blocks with the same options share the CSS that wins from the theme', () => {
+test('blocks with the same options share the CSS that wins from the theme', async () => {
   const look: Look = { ...ownLook, css: 'p { color: #000001 }' }
-  const rules = (blocks: Leaf[], style?: EmailStyle) =>
-    new Set(toMjml(email(blocks, style), look).match(/\.v-o\d+(?=\[class\])/g)).size
-  expect(rules([leaf.text(), leaf.text()])).toBe(0)
-  expect(rules(Array(50).fill(leaf.text()), { color: '#aa0000' })).toBe(1)
-  expect(rules([leaf.text({ color: '#aa0000' }), leaf.text({ color: '#00aa00' })])).toBe(2)
+  const rules = async (blocks: Leaf[], style?: EmailStyle) =>
+    new Set((await toMjml(email(blocks, style), look)).match(/\.v-o\d+(?=\[class\])/g)).size
+  expect(await rules([leaf.text(), leaf.text()])).toBe(0)
+  expect(await rules(Array(50).fill(leaf.text()), { color: '#aa0000' })).toBe(1)
+  expect(await rules([leaf.text({ color: '#aa0000' }), leaf.text({ color: '#00aa00' })])).toBe(2)
   const many = Array.from({ length: 200 }, (_, index) => leaf.text({ lineHeight: 1 + index / 100 }))
-  expect(rules(many)).toBe(100)
+  expect(await rules(many)).toBe(100)
 })

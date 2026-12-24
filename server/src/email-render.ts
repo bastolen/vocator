@@ -19,6 +19,8 @@ import {
   type Branch,
   type Part,
   type Person,
+  type PluginBlock,
+  type Problem,
   type Section,
   type Utm,
   type Quote,
@@ -30,6 +32,7 @@ import { drawCover, plainCover } from './email-blocks/cover.ts'
 import { drawGallery, plainGallery } from './email-blocks/gallery.ts'
 import { drawImage, plainImage, withHeights } from './email-blocks/image.ts'
 import { drawDetails, plainDetails } from './email-blocks/details.ts'
+import { drawPlugin, plainPlugin } from './email-blocks/plugin.ts'
 import { drawPreformatted, plainPreformatted } from './email-blocks/preformatted.ts'
 import { drawSocial, plainSocial } from './email-blocks/social.ts'
 import { drawTable, plainTable } from './email-blocks/table.ts'
@@ -46,6 +49,7 @@ import {
   type Style,
   type Theme,
 } from './email-style.ts'
+import { findOwnProblems, pluginBlocksIn, reasonOf, type PluginBlocks } from './plugin-blocks.ts'
 
 /** A part of an email in MJML. */
 export interface Node {
@@ -86,7 +90,7 @@ export type Put = (part: Pick<FieldPart, 'field' | 'fallback'>) => string
 /** Gives a link to a website its place. Another link stays as it is. */
 export type PutLink = (link: string) => string
 
-const options = {
+const baseOptions = {
   // A wrapper in a wrapper gives good HTML, but MJML only allows it when that is asked for. It is
   // there for a group in the box around everything.
   presets: [preset, { components: [], dependencies: { 'mj-wrapper': ['mj-wrapper'] } }],
@@ -94,6 +98,14 @@ const options = {
   ignoreIncludes: true,
   // Without this, MJML can load fonts from another company.
   fonts: {},
+}
+/** With the components of plugins, which can be in a column. */
+function optionsFor(plugins?: PluginBlocks) {
+  const components = (plugins?.components() ?? []) as { componentName?: string }[]
+  if (!components.length) return baseOptions
+  const names = components.flatMap(({ componentName }) => componentName ?? [])
+  const own = { components, dependencies: { 'mj-column': names } }
+  return { ...baseOptions, presets: [...baseOptions.presets, own] }
 }
 
 /** A theme with what is in its theme.css. */
@@ -104,6 +116,8 @@ export interface Media {
   /** The address of this Vocator, for in front of the path of a picture. */
   publicUrl: string
   pictures: Map<string, { path: string; width: number; height: number }>
+  /** The blocks of plugins. One that is not in here is left out. */
+  plugins?: PluginBlocks
 }
 const noMedia: Media = { publicUrl: '', pictures: new Map() }
 
@@ -154,14 +168,23 @@ export async function render(content: Content, theme: Look = ownLook, media = no
   }
 
   if (content.mjml !== undefined) {
-    const html = placeLinks(hideSpacers((await compile(content.mjml, put)).html), putLink)
-    return { html: cut(html), plain: cut(toPlain(html)), warnings: findWarnings(html) }
+    const { html: made } = await compile(content.mjml, put, media.plugins)
+    const html = placeLinks(hideSpacers(made), putLink)
+    const warnings = findWarnings(html)
+    return { html: cut(html), plain: cut(toPlain(html)), warnings, leftOut: [] as string[] }
   }
+  // One mistake in a block of a plugin would leave no email at all, so such a block is left out.
+  const leftOut = new Set(
+    (await findPluginProblems(content, media.plugins, 'drawing')).map(({ at }) => at),
+  )
   // MJML gets a tree and no text to read, so nothing that someone writes can become a tag of MJML.
-  const { html: made } = await mjml(withDefaults(toTree(content, theme, put, escape, media)), {
-    ...options,
-    validationLevel: 'strict',
-  })
+  const { html: made } = await mjml(
+    withDefaults(toTree(content, theme, put, escape, media, leftOut)),
+    {
+      ...optionsFor(media.plugins),
+      validationLevel: 'strict',
+    },
+  )
   const html = placeLinks(hideSpacers(withHeights(made, media)), putLink)
   // The links come in the same order as in the HTML.
   const left = [...links]
@@ -170,6 +193,7 @@ export async function render(content: Content, theme: Look = ownLook, media = no
     return at < 0 ? putLink(link) : left.splice(at, 1)[0]!.place
   }
   const plain = leavesOf(content.blocks)
+    .filter(({ id }) => !leftOut.has(id))
     .map((block) => {
       if (block.type === 'line') return '---'
       if (block.type === 'spacer') return ''
@@ -187,17 +211,64 @@ export async function render(content: Content, theme: Look = ownLook, media = no
       if (block.type === 'details') return plainDetails(block, rich)
       if (block.type === 'preformatted') return plainPreformatted(block, put)
       if (block.type === 'social') return plainSocial(block, sameLink)
+      if (block.type === 'plugin') return plainPlugin(block, media.plugins!, rich, sameLink)
       const text = write(block.text, put)
       if (block.type !== 'button') return text
       return [text, sameLink(goodLink(block) ?? '')].filter(Boolean).join(': ')
     })
     .filter(Boolean)
     .join('\n\n')
-  return { html: cut(html), plain: cut(plain), warnings: findWarnings(html) }
+  return {
+    ...{ html: cut(html), plain: cut(plain), warnings: findWarnings(html) },
+    /** The ids of blocks that a plugin could not draw. */
+    leftOut: [...leftOut],
+  }
+}
+
+/**
+ * What is wrong with the blocks of plugins. With `drawing`, only what keeps a block out of the email,
+ * so not what someone still has to fill in.
+ */
+export async function findPluginProblems(
+  { blocks, mjml: code }: Pick<Content, 'blocks' | 'mjml'>,
+  plugins?: PluginBlocks,
+  only?: 'drawing',
+): Promise<Problem[]> {
+  // The blocks behind code are not in the email.
+  if (code !== undefined) return []
+  const found = pluginBlocksIn(blocks).map(async (block) => {
+    const problems = findOwnProblems(block, plugins)
+    const serious = problems.filter(({ problem }) => problem !== 'own')
+    if (serious.length) return serious
+    const detail = await tryPlugin(block, plugins!)
+    if (detail) return [{ at: block.id, problem: 'broken' as const, detail }]
+    return only ? [] : problems
+  })
+  return (await Promise.all(found)).flat()
+}
+
+/** Makes an email of only this block, and says what went wrong. */
+async function tryPlugin(block: PluginBlock, plugins: PluginBlocks) {
+  const tools: Tools = {
+    ...{ put: () => 'x', safe: escape, rightToLeft: false, theme: ownLook },
+    ...{ css: collectCss(ownLook, []), media: { ...noMedia, plugins } },
+  }
+  try {
+    const children = [{ tagName: 'mj-column', children: [draw(block, [], tools)].flat() }]
+    const body = { tagName: 'mj-body', children: [{ tagName: 'mj-section', children }] }
+    const options = { ...optionsFor(plugins), validationLevel: 'strict' }
+    await mjml(withDefaults({ tagName: 'mjml', children: [body] }), options)
+    plainPlugin(block, plugins, String, (link) => link)
+  } catch (error) {
+    console.error(`The block ${block.plugin}/${block.block} of a plugin has a mistake.`, error)
+    return reasonOf(error)
+  }
 }
 
 /** The blocks as MJML, for someone who goes on in code. A field is `{{firstName|friend}}` there. */
-export function toMjml(content: Content, theme: Look = ownLook, media = noMedia) {
+export async function toMjml(content: Content, theme: Look = ownLook, media = noMedia) {
+  const problems = await findPluginProblems(content, media.plugins, 'drawing')
+  const leftOut = new Set(problems.map(({ at }) => at))
   const put: Put = ({ field, fallback }) =>
     `{{${field}${fallback.trim() && `|${inCode(fallback)}`}}}`
   const draw = ({ tagName, attributes = {}, children, content }: Node, space: string): string => {
@@ -208,7 +279,7 @@ export function toMjml(content: Content, theme: Look = ownLook, media = noMedia)
       return `${start}>\n${children.map((child) => draw(child, `${space}  `)).join('\n')}\n${space}</${tagName}>`
     return content ? `${start}>${content}</${tagName}>` : `${start} />`
   }
-  const code = draw(toTree(content, theme, put, inCode, media), '')
+  const code = draw(toTree(content, theme, put, inCode, media, leftOut), '')
   // `inCode` makes braces safe, but in an address they are a field.
   return `${code.replace(/ href="[^"]*"/g, (link) => link.replace(safeField, '{{$1$2}}').replace(/(\{\{\w+)&#124;/g, '$1|'))}\n`
 }
@@ -220,19 +291,25 @@ const safeField = new RegExp(
 )
 
 /** What is wrong in the MJML that someone wrote. */
-export async function findMistake({ mjml }: Content): Promise<string | undefined> {
+export async function findMistake(
+  { mjml }: Content,
+  plugins?: PluginBlocks,
+): Promise<string | undefined> {
   if (!mjml?.trim()) return
-  const { errors } = await compile(mjml, () => 'x')
+  const { errors } = await compile(mjml, () => 'x', plugins)
   return errors[0]
 }
 
 /** Code can be unfinished at any moment, so a mistake is an answer and not an error. */
-async function compile(code: string, put: Put) {
+async function compile(code: string, put: Put, plugins?: PluginBlocks) {
   const marked = code.replace(fieldInText, (_, field: FieldName, fallback = '') =>
     put({ field, fallback: decode(fallback).trim() }),
   )
   try {
-    const { html, errors } = await mjml(marked, { ...options, validationLevel: 'soft' })
+    const { html, errors } = await mjml(marked, {
+      ...optionsFor(plugins),
+      validationLevel: 'soft',
+    })
     return { html, errors: errors.map(({ line, message }) => `Line ${line}: ${message}`) }
   } catch (error) {
     return { html: '', errors: [error instanceof Error ? error.message : String(error)] }
@@ -317,6 +394,8 @@ const homes: Home[] = [
       ['preformatted', ' > div'],
       ['details', ' > div'],
       ['social', ' a'],
+      ['plugin', ' > div'],
+      ['plugin', ' > table'],
     ],
   },
   {
@@ -442,6 +521,8 @@ function toTree(
   put: Put,
   safe: (text: string) => string,
   media: Media,
+  /** The blocks of plugins that do not work. */
+  leftOut: ReadonlySet<string> = new Set(),
 ): Node {
   const leaves = leavesOf(blocks)
   const direction = readsRightToLeft([...subject, ...leaves.flatMap(textOf)]) ? 'rtl' : 'ltr'
@@ -463,7 +544,7 @@ function toTree(
   const column = (blocks: Leaf[], width?: string, more = {}, groups: Group[] = []): Node => ({
     tagName: 'mj-column',
     attributes: { direction, ...(width && { width }), ...more },
-    children: blocks.map((block) => draw(block, groups, tools)),
+    children: blocks.flatMap((block) => (leftOut.has(block.id) ? [] : draw(block, groups, tools))),
   })
 
   const email = resolveEmail(theme, style)
@@ -481,7 +562,8 @@ function toTree(
     if (group !== last) open = undefined
     last = group
     if (block.type !== 'columns') {
-      if (open) open.children!.push(draw(block, around, tools))
+      if (leftOut.has(block.id)) continue
+      if (open) open.children!.push(...[draw(block, around, tools)].flat())
       else rows.push({ group, children: [(open = column([block], undefined, {}, around))] })
       continue
     }
@@ -731,7 +813,7 @@ export interface Drawing extends Tools {
   around: string
 }
 
-function draw(block: Leaf, groups: Group[], tools: Tools): Node {
+function draw(block: Leaf, groups: Group[], tools: Tools): Node | Node[] {
   const { put, safe, rightToLeft, theme, email, css } = tools
   const final = resolve(theme, email, groups, block)
   const { color, linkColor, fontSize, lineHeight, letterSpacing, bold, italic } = final
@@ -815,6 +897,8 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
       return drawDetails(block, own())
     case 'social':
       return drawSocial(block, own())
+    case 'plugin':
+      return tools.media.plugins ? drawPlugin(block, tools.media.plugins, own()) : []
     case 'heading': {
       const level = block.level ?? 1
       const chosen = choose({ ...font, align: { 'text-align': align } })

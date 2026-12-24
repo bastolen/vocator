@@ -7,15 +7,17 @@ import {
   SidePanel,
   useLanguage,
   useWords,
+  type Icon,
 } from '@vocator/ui-kit'
 import { useId, useState, type PointerEvent, type ReactNode } from 'react'
 import { findPatterns, PatternCards, PatternList } from '../patterns/choose-pattern.tsx'
 import type { PatternRow } from '../patterns/use-patterns.ts'
 import { patternWords } from '../patterns/words.ts'
 import { blockIcons } from './block.tsx'
-import type { NewKind } from './blocks.ts'
+import type { Added, NewKind, PluginKind } from './blocks.ts'
 import { matches } from './find.ts'
 import type { Dragged } from './use-drag.ts'
+import { usePluginBlocks } from './plugin-blocks.tsx'
 import { emailWords } from './words.ts'
 
 /** The kinds of blocks that someone can add, with what belongs together in one group. */
@@ -30,16 +32,25 @@ const kindGroups = [
 
 export const kinds: NewKind[] = kindGroups.flatMap(({ kinds }) => [...kinds])
 
+interface Tile {
+  type: Added
+  name: string
+  icon: Icon
+}
+
 /** Everything someone can add to an email, next to it. */
 export function AddPanel({
   patterns,
+  pluginKinds,
   onAdd,
   onPattern,
   onGrab,
   className,
 }: {
   patterns: PatternRow[]
-  onAdd: (type: NewKind) => void
+  /** The blocks that plugins add. */
+  pluginKinds: PluginKind[]
+  onAdd: (type: Added) => void
   onPattern: (pattern: PatternRow) => void
   onGrab: (event: PointerEvent, what: Dragged, label: string) => void
   className?: string
@@ -51,31 +62,42 @@ export function AddPanel({
   const [shown, setShown] = useState<'blocks' | 'patterns'>('blocks')
   const [typed, setTyped] = useState('')
   const wanted = typed.trim()
+  const { iconOf } = usePluginBlocks()
 
-  const groups = kindGroups
-    .map(({ group, kinds }) => ({
-      title: text.kindGroups[group],
-      kinds: kinds.filter((type) => matches(wanted, text.kinds[type], text.kindGroups[group])),
+  const groups: { id: string; title: string; kinds: Tile[] }[] = [
+    ...kindGroups.map(({ group, kinds }) => ({
+      ...{ id: group, title: text.kindGroups[group] },
+      kinds: kinds.map((type) => ({ type, name: text.kinds[type], icon: blockIcons[type] })),
+    })),
+    // Those of each plugin together, after the ones of Vocator.
+    ...[...Map.groupBy(pluginKinds, ({ plugin }) => plugin)].map(([id, kinds]) => ({
+      ...{ id: `plugin ${id}`, title: kinds[0]!.pluginName },
+      kinds: kinds.map((type) => ({ type, name: type.name, icon: iconOf(type) })),
+    })),
+  ]
+    .map((group) => ({
+      ...group,
+      kinds: group.kinds.filter(({ name }) => matches(wanted, name, group.title)),
     }))
     .filter(({ kinds }) => kinds.length)
   const found = wanted ? findPatterns(patterns, wanted) : []
   const count = groups.reduce((sum, { kinds }) => sum + kinds.length, found.length)
 
-  const tiles = groups.map(({ title, kinds }) => (
-    <Group key={title} title={title}>
+  const tiles = groups.map(({ id, title, kinds }) => (
+    <Group key={id} title={title}>
       <div className="grid grid-cols-2 gap-2">
-        {kinds.map((type) => (
+        {kinds.map(({ type, name, icon }) => (
           <button
-            key={type}
+            key={typeof type === 'string' ? type : type.block}
             type="button"
             onClick={() => onAdd(type)}
             onPointerDown={(event) =>
-              event.pointerType === 'mouse' && onGrab(event, { type }, text.kinds[type])
+              event.pointerType === 'mouse' && onGrab(event, { type }, name)
             }
             className="flex min-h-[74px] min-w-0 cursor-grab flex-col items-center justify-center gap-2 rounded-control px-1 py-2 text-center text-small font-medium shadow-[0_0_0_1px_var(--color-line)] select-none hover:bg-quiet-hover active:bg-quiet-pressed"
           >
-            <Glyph icon={blockIcons[type]} size={22} className="text-link" />
-            <span className="max-w-full wrap-anywhere">{text.kinds[type]}</span>
+            <Glyph icon={icon} size={22} className="text-link" />
+            <span className="max-w-full wrap-anywhere">{name}</span>
           </button>
         ))}
       </div>

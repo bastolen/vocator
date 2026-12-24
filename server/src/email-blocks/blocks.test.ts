@@ -24,7 +24,7 @@ async function show(content: Content, options?: Media) {
 }
 /** What someone wrote in code has to give the same email. */
 async function viaCode(content: Content, options?: Media) {
-  const mjml = toMjml(content, undefined, options)
+  const mjml = await toMjml(content, undefined, options)
   const code = Content.parse({ ...content, mjml })
   expect(await findMistake(code)).toBeUndefined()
   return (await show(code)).page

@@ -103,7 +103,12 @@ const en = {
     cover: 'Cover',
     video: 'Video',
     pattern: 'Synced pattern',
+    plugin: 'Block of a plugin',
   },
+  pluginGone: (plugin: string) =>
+    `This block is from the plugin ${plugin}, which is not installed or did not start.`,
+  pluginLoading: 'Loading…',
+  pluginFailed: (plugin: string) => `The plugin ${plugin} cannot show this block.`,
   addHere: 'Add',
   howToMove:
     'Drag a block to move it, also next to another block. With the keyboard, use Alt and the arrow keys. Type {{ in a text to add a personal field.',
@@ -279,27 +284,33 @@ const en = {
             ? 'Give a full reply-to address, such as name@example.com'
             : at === 'blocks'
               ? 'Add at least one block.'
-              : problem === 'pattern'
-                ? `${block}: this pattern was deleted. Delete the block too.`
-                : problem === 'picture'
-                  ? `${block}: choose a picture, or delete it.`
-                  : problem === 'gone'
-                    ? `${block}: ${place ? `picture ${place}` : 'the picture'} was deleted. Choose another one.`
-                    : problem === 'alt'
-                      ? `${block}: write an alt text${place ? ` for picture ${place}` : ''}. Without a link, you can also turn on Decorative.`
-                      : problem === 'button'
-                        ? `${block}: write a text for the button, or take its link away.`
-                        : problem === 'summary'
-                          ? `${block}: write both the summary and the text.`
-                          : problem === 'network'
-                            ? `${block}: add a network, or delete the block.`
-                            : problem === 'name'
-                              ? `${block}: give every icon a name.`
-                              : problem === 'link'
-                                ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
-                                : problem === 'link-field'
-                                  ? `${block}${place ? `, picture ${place}` : ''}: a personal field in a link can only come after the domain, as in https://example.com/?name=`
-                                  : `${block}: write something, or delete it.`,
+              : problem === 'plugin'
+                ? `${block}: the plugin ${detail} is not installed or did not start. Install it again, or delete the block.`
+                : problem === 'broken'
+                  ? `${block}: the plugin made a mistake. ${detail}`
+                  : problem === 'own'
+                    ? `${block}: ${detail}`
+                    : problem === 'pattern'
+                      ? `${block}: this pattern was deleted. Delete the block too.`
+                      : problem === 'picture'
+                        ? `${block}: choose a picture, or delete it.`
+                        : problem === 'gone'
+                          ? `${block}: ${place ? `picture ${place}` : 'the picture'} was deleted. Choose another one.`
+                          : problem === 'alt'
+                            ? `${block}: write an alt text${place ? ` for picture ${place}` : ''}. Without a link, you can also turn on Decorative.`
+                            : problem === 'button'
+                              ? `${block}: write a text for the button, or take its link away.`
+                              : problem === 'summary'
+                                ? `${block}: write both the summary and the text.`
+                                : problem === 'network'
+                                  ? `${block}: add a network, or delete the block.`
+                                  : problem === 'name'
+                                    ? `${block}: give every icon a name.`
+                                    : problem === 'link'
+                                      ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
+                                      : problem === 'link-field'
+                                        ? `${block}${place ? `, picture ${place}` : ''}: a personal field in a link can only come after the domain, as in https://example.com/?name=`
+                                        : `${block}: write something, or delete it.`,
 
   nothingInside: (block: string) => `${block}: add a block to it, or delete it.`,
 
@@ -451,7 +462,12 @@ const nl: typeof en = {
     cover: 'Omslag',
     video: 'Video',
     pattern: 'Gesynchroniseerd patroon',
+    plugin: 'Blok van een plugin',
   },
+  pluginGone: (plugin) =>
+    `Dit blok komt van de plugin ${plugin}, die niet geïnstalleerd is of niet gestart is.`,
+  pluginLoading: 'Laden…',
+  pluginFailed: (plugin) => `De plugin ${plugin} kan dit blok niet laten zien.`,
   addHere: 'Toevoegen',
   howToMove:
     'Sleep een blok om het te verplaatsen, ook naast een ander blok. Met het toetsenbord gebruik je Alt en de pijltjestoetsen. Typ {{ in een tekst om een persoonlijk veld toe te voegen.',
@@ -603,27 +619,33 @@ const nl: typeof en = {
             ? 'Geef een volledig antwoordadres, zoals naam@example.com'
             : at === 'blocks'
               ? 'Voeg minstens één blok toe.'
-              : problem === 'pattern'
-                ? `${block}: dit patroon is verwijderd. Verwijder het blok ook.`
-                : problem === 'picture'
-                  ? `${block}: kies een afbeelding, of verwijder dit blok.`
-                  : problem === 'gone'
-                    ? `${block}: ${place ? `afbeelding ${place}` : 'de afbeelding'} is verwijderd. Kies een andere.`
-                    : problem === 'alt'
-                      ? `${block}: schrijf een alt-tekst${place ? ` voor afbeelding ${place}` : ''}. Zonder link kun je ook Decoratief aanzetten.`
-                      : problem === 'button'
-                        ? `${block}: schrijf een tekst voor de knop, of haal de link weg.`
-                        : problem === 'summary'
-                          ? `${block}: schrijf de samenvatting en de tekst.`
-                          : problem === 'network'
-                            ? `${block}: voeg een netwerk toe, of verwijder dit blok.`
-                            : problem === 'name'
-                              ? `${block}: geef elk icoon een naam.`
-                              : problem === 'link'
-                                ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
-                                : problem === 'link-field'
-                                  ? `${block}${place ? `, afbeelding ${place}` : ''}: een persoonlijk veld in een link kan alleen na het domein komen, zoals in https://example.com/?naam=`
-                                  : `${block}: schrijf iets, of verwijder dit blok.`,
+              : problem === 'plugin'
+                ? `${block}: de plugin ${detail} is niet geïnstalleerd of niet gestart. Installeer hem opnieuw, of verwijder het blok.`
+                : problem === 'broken'
+                  ? `${block}: de plugin heeft een fout gemaakt. ${detail}`
+                  : problem === 'own'
+                    ? `${block}: ${detail}`
+                    : problem === 'pattern'
+                      ? `${block}: dit patroon is verwijderd. Verwijder het blok ook.`
+                      : problem === 'picture'
+                        ? `${block}: kies een afbeelding, of verwijder dit blok.`
+                        : problem === 'gone'
+                          ? `${block}: ${place ? `afbeelding ${place}` : 'de afbeelding'} is verwijderd. Kies een andere.`
+                          : problem === 'alt'
+                            ? `${block}: schrijf een alt-tekst${place ? ` voor afbeelding ${place}` : ''}. Zonder link kun je ook Decoratief aanzetten.`
+                            : problem === 'button'
+                              ? `${block}: schrijf een tekst voor de knop, of haal de link weg.`
+                              : problem === 'summary'
+                                ? `${block}: schrijf de samenvatting en de tekst.`
+                                : problem === 'network'
+                                  ? `${block}: voeg een netwerk toe, of verwijder dit blok.`
+                                  : problem === 'name'
+                                    ? `${block}: geef elk icoon een naam.`
+                                    : problem === 'link'
+                                      ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
+                                      : problem === 'link-field'
+                                        ? `${block}${place ? `, afbeelding ${place}` : ''}: een persoonlijk veld in een link kan alleen na het domein komen, zoals in https://example.com/?naam=`
+                                        : `${block}: schrijf iets, of verwijder dit blok.`,
 
   nothingInside: (block) => `${block}: voeg er een blok aan toe, of verwijder dit blok.`,
 

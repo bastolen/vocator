@@ -256,7 +256,7 @@ test('a picture that is gone or not chosen is left out of a draft', async () => 
 
 test('the code of these blocks gives the same pictures', async () => {
   const content = email({ ...image, link }, gallery, cover, video)
-  const mjml = toMjml(content, ownLook, media)
+  const mjml = await toMjml(content, ownLook, media)
   const code = await draw({ ...content, mjml })
   const sources = (html: string) => html.match(/(src="|url\()[^")]*/g)
   expect(sources(code.html)).toEqual(sources((await draw(content)).html))

@@ -3,8 +3,9 @@ import { Button, Notice, toast, useLanguage, useWords } from '@vocator/ui-kit'
 import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router'
 import { useExplain, useTask } from '../use-task.ts'
-import { inOrder, isColumns, isGroup, kindOf } from './blocks.ts'
+import { inOrder, isColumns, isGroup } from './blocks.ts'
 import type { Block, Draft, Problem } from './draft.ts'
+import { useNameOfKind } from './plugin-blocks.tsx'
 import { emailWords } from './words.ts'
 
 /** Says what could not be saved when someone goes to another page. It is kept until they come back. */
@@ -27,14 +28,16 @@ export function useLeave(draft: Draft) {
 /** Says what is wrong with one of these blocks. */
 export function useSay(blocks: Block[]) {
   const text = useWords(emailWords)
-  const { number } = useLanguage()
+  const { number, language } = useLanguage()
+  const nameOfKind = useNameOfKind()
   return (problem: Problem) => {
     const all = inOrder(blocks)
     const index = all.findIndex(({ id }) => problem.at === id || problem.at === `${id}-link`)
     const block = all[index]
-    const name = block && text.blockAt(text.kinds[kindOf(block)], number(index + 1))
+    const name = block && text.blockAt(nameOfKind(block), number(index + 1))
     if (name && (isColumns(block) || isGroup(block))) return text.nothingInside(name)
-    return text.problem(problem, name)
+    const detail = problem.details?.[language] ?? problem.detail
+    return text.problem({ ...problem, detail }, name)
   }
 }
 

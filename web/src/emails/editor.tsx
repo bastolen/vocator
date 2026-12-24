@@ -20,6 +20,7 @@ import {
   toast,
   useLanguage,
   useWords,
+  type Icon,
 } from '@vocator/ui-kit'
 import {
   useEffect,
@@ -72,6 +73,8 @@ import {
   step,
   swap,
   ungroup,
+  typeOf,
+  type Added,
   type NewKind,
   type Place,
   type Step,
@@ -80,6 +83,7 @@ import { AddPanel, kinds } from './add-panel.tsx'
 import type { Around } from './bar-place.ts'
 import { newId, type Problem } from './draft.ts'
 import { EmailSettings } from './email-settings.tsx'
+import { useNameOfKind, usePluginBlocks } from './plugin-blocks.tsx'
 import { boxCss, canvasCss, mergeStyle, useEmailLook, useLook } from './look.ts'
 import { useDrag, type Dragged, type Target } from './use-drag.ts'
 import { emailWords } from './words.ts'
@@ -212,7 +216,8 @@ export function Editor({
   const history = useHistory(content, onChange)
   const rootName = inPattern ? ofPattern.pattern : text.email
   const { now } = history
-  const nameOfKind = (block: Block) => text.kinds[kindOf(block)]
+  const nameOfKind = useNameOfKind()
+  const pluginBlocks = usePluginBlocks()
   const all = inOrder(blocks)
   const path = pathTo(blocks, selected)
   const chosen = path.length ? all.find(({ id }) => id === path.at(-1)!.id) : undefined
@@ -328,9 +333,9 @@ export function Editor({
     return { ...found.place, index: found.place.index + 1 }
   }
 
-  function add(type: NewKind, place = placeAfter()) {
+  function add(type: Added, place = placeAfter()) {
     const block = newBlock(type, newId(), now.current)
-    show(insert(now.current, block, closestPlace(now.current, type, place)), block.id)
+    show(insert(now.current, block, closestPlace(now.current, typeOf(type), place)), block.id)
     // Someone who adds text wants to type. The menu gives the focus back to its button first.
     requestAnimationFrame(() => {
       const element = canvas.current?.querySelector<HTMLElement>(`[data-block="${block.id}"]`)
@@ -604,6 +609,7 @@ export function Editor({
       >
         <AddPanel
           patterns={patterns.list}
+          pluginKinds={pluginBlocks.kinds}
           onAdd={(type) => add(type)}
           onPattern={(pattern) => addPattern(pattern)}
           onGrab={grab}
@@ -723,7 +729,9 @@ export function Editor({
           }
           icon={
             chosen
-              ? blockIcons[kindOf(chosen)]
+              ? chosen.type === 'plugin'
+                ? pluginBlocks.iconOf(chosen)
+                : blockIcons[kindOf(chosen)]
               : inPattern
                 ? blockIcons.pattern
                 : EnvelopeSimpleIcon
@@ -830,11 +838,12 @@ function Path({
 }) {
   const text = useWords(emailWords)
   const { number } = useLanguage()
+  const nameOfKind = useNameOfKind()
   const steps = [undefined, ...path]
   const nameOf = (step?: Step) => {
     if (!step) return root
     if (step.column !== undefined) return text.columnAt(number(step.column + 1))
-    return text.kinds[kindOf(find(blocks, step.id)!.block)]
+    return nameOfKind(find(blocks, step.id)!.block)
   }
   return (
     <nav aria-label={text.path} className="shrink-0 pt-2">
@@ -871,7 +880,7 @@ function Adder({
   place,
   choices: types = kinds,
 }: {
-  onAdd: (type: NewKind) => void
+  onAdd: (type: Added) => void
   onPattern?: () => void
   /** Where the block comes: at the end of the email, or in an empty column or group. */
   place?: 'end' | 'inside'
@@ -881,15 +890,22 @@ function Adder({
   const phone = usePhone()
   const [open, setOpen] = useState(false)
   const { insert } = useWords(patternWords)
-  const choices = types.map((type) => ({
-    label: text.kinds[type],
-    icon: blockIcons[type],
-    onSelect: () => onAdd(type),
-  }))
+  const pluginBlocks = usePluginBlocks()
+  const choices = [
+    ...types.map((type) => ({
+      ...{ key: type as string, label: text.kinds[type], icon: blockIcons[type] as Icon },
+      onSelect: () => onAdd(type),
+    })),
+    // They fit everywhere.
+    ...pluginBlocks.kinds.map((kind) => ({
+      ...{ key: `${kind.plugin}/${kind.block}`, label: kind.name, icon: pluginBlocks.iconOf(kind) },
+      onSelect: () => onAdd(kind),
+    })),
+  ]
   // First, because the list of kinds is long. The menu gives the focus back before the dialog.
   if (onPattern) {
     const onSelect = () => requestAnimationFrame(onPattern)
-    choices.unshift({ label: insert, icon: blockIcons.pattern, onSelect })
+    choices.unshift({ key: 'pattern', label: insert, icon: blockIcons.pattern, onSelect })
   }
   const line = <span aria-hidden className="grow border-t-[1.5px] border-dashed border-rose/50" />
   const button = (props: object) =>
@@ -922,8 +938,8 @@ function Adder({
         <Dialog open={open} onClose={() => setOpen(false)} title={text.addBlock}>
           {open && (
             <ul className="divide-y divide-line">
-              {choices.map(({ label, icon, onSelect }) => (
-                <li key={label}>
+              {choices.map(({ key, label, icon, onSelect }) => (
+                <li key={key}>
                   <button
                     type="button"
                     onClick={() => {

@@ -1,6 +1,7 @@
 import { Loading, Notice, useWords } from '@vocator/ui-kit'
-import { Component, lazy, Suspense, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import type { Plugin } from './app.tsx'
+import { ErrorBoundary } from './error-boundary.tsx'
 import { words } from './words.ts'
 
 /** Fetches a plugin's screen from the server and shows it. */
@@ -29,17 +30,4 @@ export function PluginScreen({ plugin }: { plugin: Plugin }) {
       </Suspense>
     </ErrorBoundary>
   )
-}
-
-/** Keeps the rest of Vocator working when a plugin's screen crashes. */
-class ErrorBoundary extends Component<{ instead: ReactNode; children: ReactNode }> {
-  override state = { failed: false }
-
-  static getDerivedStateFromError() {
-    return { failed: true }
-  }
-
-  override render() {
-    return this.state.failed ? this.props.instead : this.props.children
-  }
 }

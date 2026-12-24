@@ -13,6 +13,7 @@ import {
   type Line,
   type List,
   type Part,
+  type PluginBlock,
   type Quote,
   type Section,
 } from '../../../server/src/email-content.ts'
@@ -43,7 +44,12 @@ export interface Step {
 /** A pull quote is a quote with another look. */
 export type Kind = Block['type'] | 'pullQuote'
 /** What someone can add without a pattern. */
-export type NewKind = Exclude<Kind, 'pattern'>
+export type NewKind = Exclude<Kind, 'pattern' | 'plugin'>
+/** A block that a plugin can add, with the settings it starts with. */
+export type PluginKind = Pick<PluginBlock, 'plugin' | 'block' | 'name' | 'pluginName' | 'settings'>
+/** Everything that someone can add without a pattern. */
+export type Added = NewKind | PluginKind
+export const typeOf = (added: Added): Kind => (typeof added === 'string' ? added : 'plugin')
 export const kindOf = (block: Block): Kind =>
   block.type === 'quote' && block.look === 'pull' ? 'pullQuote' : block.type
 export const isColumns = (block: Block): block is Columns => block.type === 'columns'
@@ -93,7 +99,10 @@ const nextLevel = (blocks: Block[]) =>
   leavesOf(blocks).some(({ type }) => type === 'heading' || type === 'cover') ? 2 : 1
 
 /** The first heading in an email is its title, and the ones after it are below that. */
-export function newBlock(type: NewKind, id: string, blocks: Block[] = []): Block {
+export function newBlock(type: Added, id: string, blocks: Block[] = []): Block {
+  if (typeof type !== 'string') {
+    return { ...type, id, type: 'plugin', settings: structuredClone(type.settings) }
+  }
   switch (type) {
     case 'line':
       return { id, type }

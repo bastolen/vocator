@@ -22,6 +22,7 @@ import {
   MinusIcon,
   MonitorPlayIcon,
   PanoramaIcon,
+  PuzzlePieceIcon,
   QuotesIcon,
   SelectionPlusIcon,
   SelectionSlashIcon,
@@ -134,6 +135,8 @@ import type { Written as Words } from './text-doc.ts'
 import { hasStyle, StylePanel } from './style-panel.tsx'
 import { VideoBlock } from './video.tsx'
 import { DetailsBlock } from './details-block.tsx'
+import { PluginBlock } from './plugin-block.tsx'
+import { useNameOfKind } from './plugin-blocks.tsx'
 import { PreformattedBlock } from './preformatted.tsx'
 import { SocialBlock } from './social.tsx'
 import { TableBlock } from './table.tsx'
@@ -159,6 +162,7 @@ export const blockIcons = {
   gallery: ImagesIcon,
   cover: PanoramaIcon,
   video: MonitorPlayIcon,
+  plugin: PuzzlePieceIcon,
 }
 
 export type Way = Parameters<typeof step>[2]
@@ -1326,9 +1330,10 @@ function Edge({
 export function AnyBlock({ block, tools }: { block: Block; tools: Tools }) {
   const text = useWords(emailWords)
   const { number } = useLanguage()
+  const nameOfKind = useNameOfKind()
   // One count for the whole email, also in columns, so every block has a name of its own.
   const place = inOrder(tools.blocks).findIndex(({ id }) => id === block.id) + 1
-  const label = text.blockAt(text.kinds[kindOf(block)], number(place))
+  const label = text.blockAt(nameOfKind(block), number(place))
   if (block.type === 'columns') return <ColumnsBlock block={block} label={label} tools={tools} />
   if (block.type === 'section') return <GroupBlock block={block} label={label} tools={tools} />
   if (block.type === 'spacer') return <SpacerBlock block={block} label={label} tools={tools} />
@@ -1342,6 +1347,7 @@ export function AnyBlock({ block, tools }: { block: Block; tools: Tools }) {
   if (block.type === 'preformatted') {
     return <PreformattedBlock block={block} label={label} tools={tools} />
   }
+  if (block.type === 'plugin') return <PluginBlock block={block} label={label} tools={tools} />
   if (block.type === 'pattern') {
     return <PatternBlock block={block} label={label} tools={tools} />
   }

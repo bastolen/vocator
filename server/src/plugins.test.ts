@@ -243,6 +243,7 @@ test('a plugin adds permissions in its own categories and in those of Vocator', 
   expect((await someone('/auth/api/users')).status).toBe(403)
 })
 
+const card = { key: 'card', title: 'Card' }
 const greet = { key: 'greet', title: 'Greet', description: 'Greet someone.' }
 test.each([
   ['a key twice', { permissions: [greet, greet] }, '"greet" is there twice'],
@@ -259,6 +260,14 @@ test.each([
     'an item for no permission',
     { permissions: [greet], menu: { items: [{ title: 'X', permission: 'view' }] } },
     'no permission "view" for the menu',
+  ],
+  ['a block without a title', { blocks: [{ key: 'card' }] }, 'The block "card" has no title'],
+  ['a block twice', { blocks: [card, card] }, 'The block "card" is there twice'],
+  ['a strange block', { blocks: [{ ...card, key: '../x' }] }, 'cannot be the key of a block'],
+  [
+    'a block for no permission',
+    { blocks: [{ ...card, permission: 'view' }] },
+    'no permission "view" for the block "card"',
   ],
   ['a category of Vocator', { categories: [{ id: 'users', title: 'Mine' }] }, 'already a category'],
 ])(
@@ -324,6 +333,29 @@ test('a plugin chooses where its screens are in the menu', async () => {
     category: 'plugins',
     items: [{ path: '', title: 'Hello', titles: { nl: 'Hallo' } }],
   })
+})
+
+test('a plugin with a block needs the code for it', async () => {
+  const blocks = [{ key: 'card', title: 'Card' }]
+  const add = (id: string, server: string) => {
+    const source = makePackage(id, { vocator: { id, title: 'Cards', blocks } }, server)
+    mkdirSync(join(source, 'dist/screen'), { recursive: true })
+    writeFileSync(join(source, 'dist/screen/index.js'), '')
+    addPlugin(pluginsDir, source)
+    onTestFinished(() => removePlugin(pluginsDir, id))
+  }
+  add('no-block', 'export default () => {}')
+  add('other-block', 'export default ({ addEmailBlock }) => addEmailBlock("typo", {})')
+  const noScreen = makePackage('no-screen', { vocator: { id: 'no-screen', title: 'X', blocks } })
+  expect(() => addPlugin(pluginsDir, noScreen)).toThrow('needs both server.ts and screen.tsx')
+  const plugins: { id: string; error: string }[] = await (
+    await (
+      await startApp()
+    )('/auth/api/plugins')
+  ).json()
+  const errorOf = (id: string) => plugins.find((plugin) => plugin.id === id)!.error
+  expect(errorOf('no-block')).toContain('does not add the block "card"')
+  expect(errorOf('other-block')).toContain('"typo" is not under "blocks"')
 })
 
 test('refuses packages that are not plugins and ids that are taken', () => {
