@@ -11,3 +11,7 @@
 **/node_modules
 **/dist
 **/.env*
+# Only for working on Vocator: they sign people in without a password and add example data.
+server/src/dev.ts
+server/src/dev-tools
+web/src/dev-tools

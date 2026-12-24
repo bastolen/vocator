@@ -55,6 +55,8 @@ interface Options {
   secret: string
   /** Without it nobody gets an email. */
   mail?: Mail
+  /** What the names of the cookies start with. */
+  cookiePrefix?: string
 }
 
 interface Visitor {
@@ -66,7 +68,13 @@ interface Visitor {
 }
 
 /** Everything about logging in. Better Auth does the passwords, sessions and cookies. */
-export function createAuth({ db, publicUrl, secret, mail }: Options) {
+export function createAuth({
+  db,
+  publicUrl,
+  secret,
+  mail,
+  cookiePrefix = 'vocator',
+}: Options) {
   const secrets = readSecrets(secret)
   const vault = createVault(secret)
   const notify = createNotify({ publicUrl, mail })
@@ -275,7 +283,7 @@ export function createAuth({ db, publicUrl, secret, mail }: Options) {
       },
     },
     advanced: {
-      cookiePrefix: 'vocator',
+      cookiePrefix,
       database: { generateId: 'uuid' },
       ipAddress: { ipAddressHeaders: [addressHeader] },
     },

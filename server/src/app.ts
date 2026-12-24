@@ -46,6 +46,8 @@ interface Options {
   publicUrl: string
   /** Signs the login cookies. */
   secret: string
+  /** What the names of the cookies start with. */
+  cookiePrefix?: string
   /** What is in .env. It wins from what administrators set in Vocator. */
   env?: Env
   /** For when no mail server is set, in .env or in Vocator. */
@@ -80,6 +82,7 @@ export async function createApp({
   db,
   publicUrl,
   secret,
+  cookiePrefix,
   env = {},
   sendMail,
   log,
@@ -91,7 +94,7 @@ export async function createApp({
   const settings = createSettings(db, vault, env)
   const mailSettings = openMailSettings(settings)
   const mail = createMail(mailSettings, sendMail)
-  const auth = createAuth({ db, publicUrl, secret, mail })
+  const auth = createAuth({ db, publicUrl, secret, mail, cookiePrefix })
   await useNewestSecret(db, vault)
   const app = express()
   app.disable('x-powered-by')

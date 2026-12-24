@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { LanguageProvider, Toasts } from '@vocator/ui-kit'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -36,3 +37,6 @@ createRoot(document.getElementById('root')!).render(
     </LanguageProvider>
   </StrictMode>,
 )
+
+// Only for `pnpm dev`, see vite.config.ts. A build leaves this out, with everything that it imports.
+if (import.meta.env.VITE_DEV_TOOLS) void import('./dev-tools/main.tsx')

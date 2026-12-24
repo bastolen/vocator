@@ -24,6 +24,8 @@ if (!Number.isInteger(port) || port < 1024 || port > 65_534) {
 /** The screens are at `port`, and the server that they ask is at the next one. */
 export const place = {
   ...{ database, port, serverPort: port + 1 },
+  /** Browsers share cookies between ports, so without this the folders would sign each other out. */
+  cookiePrefix: `vocator-${port}`,
   /** For who has something real in this database. */
   secret: saved.SECRET,
 }
