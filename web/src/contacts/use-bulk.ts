@@ -1,7 +1,7 @@
 import { api } from '@vocator/plugin-kit/screen'
 import { toast, useLanguage, useWords } from '@vocator/ui-kit'
 import { useEffect, useRef, useState } from 'react'
-import { useQuickTask } from '../use-task.ts'
+import { useExplain, useQuickTask } from '../use-task.ts'
 import { bulkWords } from './bulk-words.ts'
 import type { Search } from './use-contacts.ts'
 
@@ -35,6 +35,7 @@ export function useSelection(search: Search, onPage: string[]) {
     all,
     any: all || ids.length > 0,
     target: (all ? list : { ids }) as Target,
+    everyone: list as Target,
     /** What is ticked on this page now. */
     select(next: string[]) {
       const others = all ? [] : ids.filter((id) => !onPage.includes(id))
@@ -46,7 +47,7 @@ export function useSelection(search: Search, onPage: string[]) {
 }
 
 /** Counts with how many contacts someone may do this. */
-export function useBulkCount(target: Target, kind: BulkKind) {
+function useBulkCount(target: Target, kind: BulkKind | 'export') {
   const wanted = JSON.stringify({ target, kind })
   const [round, setRound] = useState(0)
   const [answer, setAnswer] = useState<{ total?: number; failed?: unknown }>({})
@@ -63,6 +64,28 @@ export function useBulkCount(target: Target, kind: BulkKind) {
     return () => stop.abort()
   }, [wanted, round])
   return { ...answer, again: () => setRound((round) => round + 1) }
+}
+
+/** Says how many contacts it is for, which can be fewer than someone selected. */
+export function useAbout(
+  { target, selected }: { target: Target; selected: number },
+  kind: BulkKind | 'export',
+) {
+  const text = useWords(bulkWords)
+  const { number } = useLanguage()
+  const explain = useExplain()
+  const { total, failed, again } = useBulkCount(target, kind)
+  const missing = total === undefined ? 0 : selected - total
+  const intro = failed
+    ? explain(failed)
+    : total === undefined
+      ? text.counting
+      : total === 0
+        ? text.nobody
+        : [text.about(total, number(total)), missing > 0 && text.notAll(missing, number(missing))]
+            .filter(Boolean)
+            .join(' ')
+  return { total, intro, missing, again }
 }
 
 /** The changes that are still going on, also after opening the page again. */

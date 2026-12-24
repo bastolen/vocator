@@ -16,7 +16,7 @@ const roles: { name: string; description: string; permissions: Permissions }[] =
     permissions: {
       ...{ 'contacts.view': 'all', 'contacts.edit': 'all', 'contacts.delete': 'all' },
       ...{ 'fields.view': 'all', 'fields.edit': 'all', 'fields.delete': 'all' },
-      'contacts.sensitive': 'all',
+      ...{ 'contacts.sensitive': 'all', 'contacts.export': 'all' },
       ...{ 'duplicates.view': 'all', 'duplicates.edit': 'all', 'duplicates.delete': 'all' },
       ...{ 'segments.view': 'all', 'segments.edit': 'all', 'segments.delete': 'all' },
       ...{ 'emails.view': 'all', 'emails.edit': 'all', 'emails.delete': 'all' },

@@ -1,4 +1,4 @@
-import { PlusIcon, UsersIcon } from '@phosphor-icons/react'
+import { FileArrowDownIcon, PlusIcon, UsersIcon } from '@phosphor-icons/react'
 import { api, useUser } from '@vocator/plugin-kit/screen'
 import {
   Avatar,
@@ -20,6 +20,8 @@ import {
 } from '@vocator/ui-kit'
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router'
+import { ExportDialog } from '../contacts/export.tsx'
+import { exportWords } from '../contacts/export-words.ts'
 import { useNameOf, useSearch } from '../contacts/use-contacts.ts'
 import { readPage } from '../list-address.ts'
 import { usePhone } from '../use-phone.ts'
@@ -103,7 +105,10 @@ export function SegmentPeople({ segment, onChanged }: { segment: Segment; onChan
   const nameOf = useNameOf()
   const when = useWhen()
   const phone = usePhone()
-  const mayEdit = useUser().may('segments.edit')
+  const file = useWords(exportWords)
+  const { may } = useUser()
+  const mayEdit = may('segments.edit')
+  const [exports, setExports] = useState(false)
   const { values, page, change, onPage } = useAddress()
   const show = shows.find((show) => show === values.get('show')) ?? 'in'
   const found = usePage<{ people: Member[]; total: number; pageSize: number }>(
@@ -147,7 +152,14 @@ export function SegmentPeople({ segment, onChanged }: { segment: Segment; onChan
             { value: 'removed', label: text.removedByHand },
           ]}
         />
-        {add}
+        <Row>
+          {may('contacts.export') && show === 'in' && found.data && found.data.total > 0 && (
+            <Button kind="second" icon={FileArrowDownIcon} onClick={() => setExports(true)}>
+              {file.export}
+            </Button>
+          )}
+          {add}
+        </Row>
       </Row>
       <Content state={found.state} data={found.data} onRetry={found.reload}>
         {({ people, total, pageSize }) =>
@@ -211,6 +223,17 @@ export function SegmentPeople({ segment, onChanged }: { segment: Segment; onChan
           )
         }
       </Content>
+      {exports && (
+        <ExportDialog
+          target={{
+            ...{ query: '', anonymous: false },
+            rules: { match: 'all', rules: [{ on: 'segment', is: 'any', value: [segment.id] }] },
+          }}
+          selected={found.data?.total ?? 0}
+          name={segment.name}
+          onClose={() => setExports(false)}
+        />
+      )}
       {adding && (
         <AddSomeone segment={segment} onClose={() => setAdding(false)} onAdded={reload} />
       )}

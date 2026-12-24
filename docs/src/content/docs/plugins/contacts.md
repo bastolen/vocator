@@ -337,6 +337,43 @@ addContactAction('gift', async (db, { contactIds, userId }) => {
   stops.
 - Add an event to the [timeline](#add-to-the-timeline) of every contact that is different after it.
 
+## Add an export format
+
+People [export contacts](../use/export.md) to a CSV file. Your plugin can add another kind of file:
+
+```json title="package.json"
+"vocator": {
+  "id": "files",
+  "title": "Files",
+  "exportFormats": [{ "key": "json", "title": "JSON", "extension": "json" }]
+}
+```
+
+The name of the file ends with `extension`. With `permission`, only people with that permission of your plugin can choose
+it. They always need **Export** for contacts too. Then make the file:
+
+```ts title="src/server.ts"
+addExportFormat('json', async function* ({ columns, rows }) {
+  let before = '['
+  for await (const row of rows) {
+    const contact = Object.fromEntries(columns.map(({ title }, index) => [title, row[index]]))
+    yield before + JSON.stringify(contact)
+    before = ',\n'
+  }
+  yield before === '[' ? '[]' : ']'
+})
+```
+
+- `columns` has what someone chose. Each has an `id`, such as `email` or `field:city`, a `title` in their language, and
+  the `type` of the field.
+- Each row is one contact, with the values in the order of the columns. What is empty is `null`, several options are a
+  list, and a moment is written as `2026-12-31T19:00:00Z`.
+- Give each part with `yield` as soon as you have it. The browser gets it at once, so a large file needs little memory.
+- Values of sensitive fields never go to a plugin.
+- When your function throws an error, the download stops and nobody gets half a file.
+
+Vocator asks for the password, and writes in the timelines and the activity log who exported the contacts.
+
 ## Contacts on the server
 
 Your plugin can read `contacts`, `tags` and `contactTags` through `db`. Always use `reach`, because a role can be

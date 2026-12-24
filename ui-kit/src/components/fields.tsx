@@ -486,7 +486,7 @@ export function ChoicesField({
               />
             </div>
             {query && <FoundCount count={found.length} />}
-            <div className="max-h-64 overflow-y-auto px-3 pt-1 pb-2">
+            <div className="flex max-h-64 flex-col items-start overflow-y-auto px-3 pt-1 pb-2">
               {found.length === 0 && <p className="py-2 text-text-muted">{text.nothingFound}</p>}
               {found.map((option) => (
                 <Checkbox

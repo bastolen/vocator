@@ -7,6 +7,7 @@ import type {
   ContactRuleValue,
   Database,
   EmailBlock,
+  ExportFormat,
   FieldCheck,
   MailProvider,
 } from '@vocator/plugin-kit/server'
@@ -26,6 +27,7 @@ import { duplicatesRouter } from './duplicates-routes.ts'
 import { saveContact } from './save-contact.ts'
 import { emailRequestsRouter, ownEmailRequestRouter } from './email-requests.ts'
 import { emailsRouter } from './emails.ts'
+import { exportRouter, type ExportFormats } from './export-contacts.ts'
 import { mergeRouter, type Movers } from './merge-contacts.ts'
 import { generalRouter } from './general.ts'
 import { mergeSourcesRouter } from './merge-sources.ts'
@@ -48,6 +50,7 @@ import {
   type PluginComparison,
   type PluginContactAction,
   type PluginContactEvent,
+  type PluginExportFormat,
   type PluginFieldType,
   type PluginMenu,
   type PluginPart,
@@ -104,6 +107,7 @@ interface PluginInfo {
   contactEvents: PluginContactEvent[]
   /** What someone can do with many contacts at once. */
   contactActions: PluginContactAction[]
+  exportFormats: PluginExportFormat[]
   error: string | null
   screen: string | null
   style: string | null
@@ -230,11 +234,14 @@ export async function createApp({
   const ways: PluginWays = new Map()
   const zone = timeZone.current
   const actions: ContactActions = new Map()
-  const bulk = createBulkChanges({
-    ...{ db, allow, rules, timeZone: zone, actions },
-    confirmChanges: auth.confirmChanges,
-  })
+  const { confirmChanges } = auth
+  const bulk = createBulkChanges({ db, allow, confirmChanges, rules, timeZone: zone, actions })
   api.use('/contacts/bulk', bulk.router)
+  const formats: ExportFormats = new Map()
+  api.use(
+    '/contacts/export',
+    exportRouter({ db, allow, confirmChanges, rules, timeZone: zone, formats }),
+  )
   api.use('/contacts', contactsRouter({ db, allow, fieldTypes, ways, rules, timeZone: zone }))
   api.use('/duplicates', duplicatesRouter({ db, allow, ways, country: country.current }))
   api.use('/contacts', timelineRouter({ db, allow, rules }))
@@ -284,6 +291,7 @@ export async function createApp({
     fieldTypes: ownTypes,
     contactEvents,
     contactActions,
+    exportFormats,
     mergeSources,
     comparisons,
     rules: ownRules,
@@ -294,6 +302,7 @@ export async function createApp({
     let error: string | null = problem
     const checks = new Map<string, FieldCheck>()
     const runs = new Map<string, ContactAction>()
+    const writers = new Map<string, ExportFormat>()
     const ownWays = new Map<string, Comparison>()
     const values = new Map<string, ContactRuleValue>()
     if (problem) console.error(`Plugin ${packageName} did not start. ${problem}`)
@@ -349,6 +358,12 @@ export async function createApp({
             }
             runs.set(key, run)
           },
+          addExportFormat(key, write) {
+            if (!exportFormats.some((known) => known.key === key)) {
+              throw new Error(`"${key}" is not under "exportFormats" in the package.json.`)
+            }
+            writers.set(key, write)
+          },
           async record(db, entry) {
             const kind = `${id}:${entry.kind}` as const
             if (!activity.some((known) => known.kind === kind)) {
@@ -381,6 +396,10 @@ export async function createApp({
         if (noRule) throw new Error(`server.ts does not add the rule "${noRule.title}".`)
         const noAction = contactActions.find(({ key }) => !runs.has(key))
         if (noAction) throw new Error(`server.ts does not add the action "${noAction.title}".`)
+        const noWriter = exportFormats.find(({ key }) => !writers.has(key))
+        if (noWriter) {
+          throw new Error(`server.ts does not add the export format "${noWriter.title}".`)
+        }
         for (const [key, block] of own) maker.plugins.add(id, key, block)
         maker.plugins.patterns.push(...patterns.values())
         if (mover) movers.set(id, mover)
@@ -400,6 +419,9 @@ export async function createApp({
       }
       for (const { key, permission } of contactActions) {
         actions.set(`${id}:${key}`, { permission, run: runs.get(key)! })
+      }
+      for (const { key, permission } of exportFormats) {
+        formats.set(`${id}:${key}`, { permission, format: writers.get(key)! })
       }
       for (const { key, base } of ownTypes) {
         fieldTypes.set(`${id}:${key}`, { base, check: checks.get(key) })
@@ -425,6 +447,7 @@ export async function createApp({
       comparisons,
       contactEvents,
       contactActions,
+      exportFormats,
       error,
       screen: screenDir ? `${files}/index.js` : null,
       style: screenDir && existsSync(join(screenDir, 'style.css')) ? `${files}/style.css` : null,

@@ -86,6 +86,17 @@ export interface PluginContactAction {
   permission?: string
 }
 
+/** A kind of file to export contacts to, next to CSV. What is in it comes from the code of the plugin. */
+export interface PluginExportFormat {
+  key: string
+  title: string
+  titles: Record<string, string>
+  /** What the name of the file ends with, such as `json`. */
+  extension: string
+  /** Only people with this permission can choose it, such as `hello.greet`. */
+  permission?: string
+}
+
 /** Something of a plugin that a rule can be about. The value comes from the code of the plugin. */
 export type PluginRule = Omit<Subject, 'sensitive' | 'plugin'>
 
@@ -165,6 +176,10 @@ export interface ActivityKind {
  *
  *   "contactActions": [{ "key": "greet", "title": "Say hello", "permission": "greet" }]
  *
+ * It can add kinds of files to export contacts to. The code of each is in server.ts:
+ *
+ *   "exportFormats": [{ "key": "json", "title": "JSON", "extension": "json" }]
+ *
  * It can add a source of merge tags, for what emails can fill in. This one is `{{event:title}}`:
  *
  *   "mergeSources": [{
@@ -195,6 +210,7 @@ export interface Plugin extends PluginPermissions {
   fieldTypes: PluginFieldType[]
   contactEvents: PluginContactEvent[]
   contactActions: PluginContactAction[]
+  exportFormats: PluginExportFormat[]
   mergeSources: MergeSource[]
   comparisons: PluginComparison[]
   rules: PluginRule[]
@@ -287,7 +303,9 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
               ? 'A plugin with rules needs server.ts.'
               : vocator.contactActions?.length && !existsSync(serverFile)
                 ? 'A plugin with contact actions needs server.ts.'
-                : undefined)
+                : vocator.exportFormats?.length && !existsSync(serverFile)
+                  ? 'A plugin with export formats needs server.ts.'
+                  : undefined)
   return {
     packageName,
     version,
@@ -327,6 +345,12 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
     contactActions: (problem ? [] : ((vocator as Manifest).contactActions ?? [])).map(
       ({ key, title, titles = {}, permission }) => ({
         ...{ key, title, titles },
+        ...(permission && { permission: `${vocator.id}.${permission}` }),
+      }),
+    ),
+    exportFormats: (problem ? [] : ((vocator as Manifest).exportFormats ?? [])).map(
+      ({ key, title, titles = {}, extension, permission }) => ({
+        ...{ key, title, titles, extension },
         ...(permission && { permission: `${vocator.id}.${permission}` }),
       }),
     ),
@@ -374,6 +398,13 @@ interface Manifest {
     key: string
     title: string
     titles?: Record<string, string>
+    permission?: string
+  }[]
+  exportFormats?: {
+    key: string
+    title: string
+    titles?: Record<string, string>
+    extension: string
     permission?: string
   }[]
   mergeSources?: {
@@ -549,6 +580,24 @@ function findContactActionMistake({ contactActions = [], permissions = [] }: Man
   }
 }
 
+function findExportFormatMistake({ exportFormats = [], permissions = [] }: Manifest) {
+  const keys = new Set<string>()
+  for (const { key, title, extension, permission } of exportFormats) {
+    if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
+      return `"${key}" cannot be the key of an export format.`
+    }
+    if (keys.has(key)) return `The export format "${key}" is there twice.`
+    if (!title) return `The export format "${key}" has no title.`
+    if (typeof extension !== 'string' || !/^[a-z0-9]{1,10}$/.test(extension)) {
+      return `The export format "${key}" needs an extension, such as "json".`
+    }
+    if (permission && !permissions.some((known) => known.key === permission)) {
+      return `There is no permission "${permission}" for the export format "${key}".`
+    }
+    keys.add(key)
+  }
+}
+
 function findSourceMistake({ mergeSources = [] }: Manifest) {
   const keys = new Set(['contact'])
   for (const { key, title, fields } of mergeSources) {
@@ -620,6 +669,7 @@ function findMistake(manifest: Manifest) {
     findFieldTypeMistake(manifest) ??
     findContactEventMistake(manifest) ??
     findContactActionMistake(manifest) ??
+    findExportFormatMistake(manifest) ??
     findSourceMistake(manifest) ??
     findComparisonMistake(manifest) ??
     findRuleMistake(manifest)

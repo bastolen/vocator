@@ -18,6 +18,7 @@ import type {
   PluginBlockInfo,
   PluginComparison,
   PluginContactAction,
+  PluginExportFormat,
   PluginContactEvent,
   PluginFieldType,
   PluginMenu,
@@ -80,6 +81,7 @@ export interface Plugin {
   comparisons: PluginComparison[]
   contactEvents: PluginContactEvent[]
   contactActions: PluginContactAction[]
+  exportFormats: PluginExportFormat[]
   error: string | null
   screen: string | null
   style: string | null

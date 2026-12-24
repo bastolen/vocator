@@ -334,6 +334,11 @@ const en = {
       label: 'Contacts merged',
       sentence: (who) => `${who} merged two contacts`,
     },
+    'contact.exported': {
+      label: 'Contacts exported',
+      sentence: (who, _what, { contacts }) =>
+        `${who} exported ${plural('en', Number(contacts), { one: '1 contact', other: `${Number(contacts).toLocaleString('en')} contacts` })}`,
+    },
     'field.made': {
       label: 'Contact field added',
       sentence: (who, what) => `${who} added the contact field ${what}`,
@@ -752,6 +757,11 @@ const nl: typeof en = {
     'contact.merged': {
       label: 'Contacten samengevoegd',
       sentence: (who) => `${who} heeft twee contacten samengevoegd`,
+    },
+    'contact.exported': {
+      label: 'Contacten geëxporteerd',
+      sentence: (who, _what, { contacts }) =>
+        `${who} heeft ${plural('nl', Number(contacts), { one: '1 contact', other: `${Number(contacts).toLocaleString('nl')} contacten` })} geëxporteerd`,
     },
     'field.made': {
       label: 'Contactveld toegevoegd',

@@ -3,6 +3,7 @@ import {
   ArrowsSplitIcon,
   CaretDownIcon,
   DotsThreeIcon,
+  FileArrowDownIcon,
   FunnelSimpleIcon,
   NoteIcon,
   PencilSimpleIcon,
@@ -189,7 +190,7 @@ function useEvent(
 ) {
   const text = useWords(timelineWords)
   const own = useWords(words)
-  const { date } = useLanguage()
+  const { date, number } = useLanguage()
   const linesOf = useLines(fields)
   const plugins = useContactEventTypes()
   const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short' })
@@ -226,6 +227,13 @@ function useEvent(
       return details.different
         ? { title: text.different(who, other), icon: ArrowsSplitIcon }
         : { title: text.sameAfterAll(who, other), icon: ArrowsMergeIcon }
+    }
+    if (kind === 'contact.exported') {
+      const { exported = 1 } = details
+      return {
+        ...{ title: text.exported(who), icon: FileArrowDownIcon },
+        detail: text.inFile(exported, number(exported)),
+      }
     }
     if (kind === 'contact.changed') {
       const detail = <Long>{linesOf(event)}</Long>

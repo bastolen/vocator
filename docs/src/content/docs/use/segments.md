@@ -96,6 +96,10 @@ When one was added and the other removed, the contact stays out of the segment.
 The [timeline](contacts.md#timeline-and-notes) of a contact says when they joined or left a segment, and what caused it:
 the rules, or the name of the colleague who did it by hand. Vocator does not keep a list of who was in a segment before.
 
+## Export a segment
+
+On the tab **People**, choose **Export** to [download the people in the segment](export.md).
+
 ## Copy or delete a segment
 
 Both are in the menu with the three dots. A copy has the same rules and the same

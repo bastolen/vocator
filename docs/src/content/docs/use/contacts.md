@@ -112,6 +112,7 @@ At the bottom you then see what you can do, depending on your role:
 
 - **Tags** adds and removes tags.
 - **Owner** gives the contacts another owner, or none.
+- **Export** [downloads them as a file](export.md).
 - **Delete** deletes the contacts for good. Vocator asks for your password when you did not give it in the last 15
   minutes. With more than 50 contacts, you also type how many there are.
 - [Plugins](../plugins/contacts.md#add-an-action-for-many-contacts) can add more.
@@ -139,6 +140,7 @@ The page of a contact has a timeline, with the newest first. It shows:
 - who said that a possible duplicate is another person
 - the notes of you and your colleagues
 - which [segments](segments.md) the contact joined and left and what caused it, if your role lets you see segments
+- who [exported](export.md) the contact
 - what [plugins](../plugins/contacts.md#add-to-the-timeline) add
 
 With the button above it you choose what you see, such as only the notes.
