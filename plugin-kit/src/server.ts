@@ -258,8 +258,8 @@ export interface NewContactField {
   fieldType?: string
   /** Shows below the field when someone fills it in. */
   description?: string
-  /** A heading on the contact page. */
-  section?: string
+  /** The title of a group, which is a tab on the contact page. Vocator adds one that is not there. */
+  group?: string
   /** For one choice and several choices. People read the label. */
   options?: { label: string; value: string }[]
   /** Helps to find duplicates, for example for the number of a customer in another system. */

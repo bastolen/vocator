@@ -119,11 +119,15 @@ await vocator.addContactField({
   name: 'webshop_last_order',
   title: 'Last order',
   type: 'date',
+  group: 'Webshop',
 })
 ```
 
 The name has to start with the id of your plugin, with `_` in the place of `-`. People see which plugin the field is
 from.
+
+`group` is the name of a [group](../use/contact-fields.md#groups). Vocator adds the group when it is not there yet.
+Without it, the field goes to the first group.
 
 Vocator adds the field the first time that your plugin starts. After that it belongs to the people who use it: they
 can change or delete it, and your plugin does not bring it back. The field and its values stay when someone removes

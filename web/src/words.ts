@@ -28,6 +28,9 @@ const en = {
     'switched-off': 'Your account is switched off. Ask an administrator.',
     'not-allowed': 'Your role does not allow this.',
     'no-field': 'This field does not exist any more.',
+    'no-field-group': 'This group does not exist any more.',
+    'field-group-taken': 'There is already a group with this name.',
+    'last-field-group': 'There has to be at least one group.',
     'field-name-taken': 'There is already a field with this name.',
     'field-in-use':
       'An email, a pattern or a duplicate rule uses this field, so you cannot delete it.',
@@ -613,6 +616,9 @@ const nl: typeof en = {
     'switched-off': 'Je account is uitgeschakeld. Vraag een beheerder om hulp.',
     'not-allowed': 'Dit mag niet met jouw rol.',
     'no-field': 'Dit veld bestaat niet meer.',
+    'no-field-group': 'Deze groep bestaat niet meer.',
+    'field-group-taken': 'Er is al een groep met deze naam.',
+    'last-field-group': 'Er moet minstens één groep zijn.',
     'field-in-use':
       'Een e-mail, patroon of regel voor dubbele contacten gebruikt dit veld, dus je kunt het niet verwijderen.',
     'duplicate-field':

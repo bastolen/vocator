@@ -17,7 +17,7 @@ const types: Record<FieldType, string> = {
 
 const en = {
   title: 'Contact fields',
-  intro: 'What you want to know about contacts, besides their name, email, phone and external ID.',
+  intro: 'What you want to know about contacts. Each group is a tab on the page of a contact.',
   types,
   yes: 'Yes',
   no: 'No',
@@ -29,9 +29,34 @@ const en = {
   edit: 'Edit',
   editField: (title: string) => `Edit ${title}`,
   addField: 'Add field',
-  none: 'No contact fields yet',
-  noneText: 'Add a field for everything else that you want to know, such as a favorite course.',
-  noSection: 'Details',
+
+  /** The name of the first group, until someone changes it. */
+  firstGroup: 'Details',
+  group: 'Group',
+  groupHint: 'The tab with this field on the page of a contact.',
+  newGroup: 'New group',
+  addGroup: 'Add group',
+  groupName: 'Name',
+  groupNameHint: 'Such as “Course details”.',
+  noGroupName: 'Fill in a name.',
+  groupAdded: (title: string) => `The group ${title} is added`,
+  renameGroup: 'Rename',
+  renameTitle: (title: string) => `Rename ${title}`,
+  emptyGroup: 'No fields yet. Drag a field here, or choose “Move to group” in the menu of a field.',
+  deleteGroup: 'Delete group',
+  deleteGroupText: (count: number, shown: string, first: string) =>
+    plural('en', count, {
+      one: `Its field moves to ${first}. The field and its values stay.`,
+      other: `Its ${shown} fields move to ${first}. The fields and their values stay.`,
+    }),
+  standard: 'Built in',
+  move: (title: string) => `Move ${title}`,
+  moveToGroup: 'Move to group',
+  picked: (title: string) =>
+    `${title} picked up. Move it with the arrow keys, press Enter to save or Escape to cancel.`,
+  putBack: (title: string) => `${title} is back in its place`,
+  groupMoved: (title: string, place: string) => `The group ${title} is now number ${place}`,
+
   fieldTitle: 'Title',
   fieldTitleHint: 'What people see. You can always change it.',
   name: 'Name',
@@ -41,8 +66,6 @@ const en = {
   typeHint: 'You cannot change the type after saving.',
   description: 'Description',
   descriptionHint: 'Shows below the field when someone fills it in.',
-  section: 'Group',
-  sectionHint: 'A heading on the contact page, such as “Course details”.',
   least: 'Lowest number',
   most: 'Highest number',
   maxLength: 'Maximum length',
@@ -76,7 +99,8 @@ const en = {
   typeFrom: (type: string, plugin: string) => `${type} (${plugin})`,
   moveUp: 'Move up',
   moveDown: 'Move down',
-  moved: (title: string, place: string) => `${title} is now number ${place}`,
+  moved: (title: string, place: string, group: string) =>
+    `${title} is now number ${place} in ${group}`,
   delete: 'Delete field',
   filled: (count: number, shown: string) =>
     count
@@ -112,7 +136,7 @@ const en = {
 
 const nl: typeof en = {
   title: 'Contactvelden',
-  intro: 'Wat je wilt weten over contacten, naast hun naam, e-mail, telefoon en extern ID.',
+  intro: 'Wat je wilt weten over contacten. Elke groep is een tabblad bij een contact.',
   types: {
     text: 'Tekst',
     'long-text': 'Lange tekst',
@@ -136,9 +160,34 @@ const nl: typeof en = {
   edit: 'Bewerken',
   editField: (title) => `${title} bewerken`,
   addField: 'Veld toevoegen',
-  none: 'Nog geen contactvelden',
-  noneText: 'Voeg een veld toe voor alles wat je nog meer wilt weten, zoals een favoriete cursus.',
-  noSection: 'Gegevens',
+
+  firstGroup: 'Gegevens',
+  group: 'Groep',
+  groupHint: 'Het tabblad met dit veld op de pagina van een contact.',
+  newGroup: 'Nieuwe groep',
+  addGroup: 'Groep toevoegen',
+  groupName: 'Naam',
+  groupNameHint: 'Zoals “Cursusgegevens”.',
+  noGroupName: 'Vul een naam in.',
+  groupAdded: (title) => `De groep ${title} is toegevoegd`,
+  renameGroup: 'Naam wijzigen',
+  renameTitle: (title) => `Naam van ${title} wijzigen`,
+  emptyGroup:
+    'Nog geen velden. Sleep een veld hierheen, of kies “Verplaatsen naar groep” in het menu van een veld.',
+  deleteGroup: 'Groep verwijderen',
+  deleteGroupText: (count, shown, first) =>
+    plural('nl', count, {
+      one: `Het veld gaat naar ${first}. Het veld en de waarden blijven bestaan.`,
+      other: `De ${shown} velden gaan naar ${first}. De velden en hun waarden blijven bestaan.`,
+    }),
+  standard: 'Ingebouwd',
+  move: (title) => `${title} verplaatsen`,
+  moveToGroup: 'Verplaatsen naar groep',
+  picked: (title) =>
+    `${title} opgepakt. Verplaats met de pijltoetsen, druk op Enter om op te slaan of op Escape om te annuleren.`,
+  putBack: (title) => `${title} staat weer op de oude plek`,
+  groupMoved: (title, place) => `De groep ${title} is nu nummer ${place}`,
+
   fieldTitle: 'Titel',
   fieldTitleHint: 'Wat mensen zien. Je kunt dit altijd wijzigen.',
   name: 'Naam',
@@ -148,8 +197,6 @@ const nl: typeof en = {
   typeHint: 'Na het opslaan kun je het type niet wijzigen.',
   description: 'Omschrijving',
   descriptionHint: 'Staat onder het veld als iemand het invult.',
-  section: 'Groep',
-  sectionHint: 'Een kop op de contactpagina, zoals “Cursusgegevens”.',
   least: 'Laagste getal',
   most: 'Hoogste getal',
   maxLength: 'Maximale lengte',
@@ -183,7 +230,7 @@ const nl: typeof en = {
   typeFrom: (type, plugin) => `${type} (${plugin})`,
   moveUp: 'Omhoog',
   moveDown: 'Omlaag',
-  moved: (title, place) => `${title} is nu nummer ${place}`,
+  moved: (title, place, group) => `${title} is nu nummer ${place} in ${group}`,
   delete: 'Veld verwijderen',
   filled: (count, shown) =>
     count

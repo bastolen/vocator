@@ -1,6 +1,7 @@
 import { api, useApi, type Contact } from '@vocator/plugin-kit/screen'
 import { useWords } from '@vocator/ui-kit'
 import { useCallback, useEffect, useState } from 'react'
+import type { FieldGroup } from '../../../server/src/contact-field-groups.ts'
 import { useTranslated, type ContactField } from '../fields/use-fields.ts'
 import { contactWords } from './words.ts'
 
@@ -21,6 +22,8 @@ export interface AboutContacts {
   hasAnonymous: boolean
   /** The fields that people added themselves. */
   fields: ContactField[]
+  /** The tabs with fields on the contact page. */
+  groups: FieldGroup[]
   maySeeSensitive: boolean
 }
 

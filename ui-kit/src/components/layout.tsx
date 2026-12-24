@@ -305,7 +305,7 @@ export function List({ children }: { children: ReactNode }) {
   return <ul className="flex flex-col divide-y divide-line">{children}</ul>
 }
 
-export interface ListItemProps {
+export interface ListItemProps extends Omit<ComponentProps<'li'>, 'title'> {
   title: ReactNode
   detail?: ReactNode
   /** An `IconTile` or an `Avatar`. */
@@ -315,7 +315,15 @@ export interface ListItemProps {
   to?: string
 }
 
-export function ListItem({ title, detail, before, after, to }: ListItemProps) {
+export function ListItem({
+  title,
+  detail,
+  before,
+  after,
+  to,
+  className,
+  ...props
+}: ListItemProps) {
   const inside = (
     <>
       {before}
@@ -335,7 +343,7 @@ export function ListItem({ title, detail, before, after, to }: ListItemProps) {
   )
   const look = 'flex min-h-[62px] items-center gap-3.5 py-2'
   return (
-    <li>
+    <li {...props} className={className}>
       {to ? (
         <Link
           to={to}
