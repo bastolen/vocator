@@ -43,7 +43,6 @@ group.
 
 - **Mouse**: click the first block, and then the last one while you hold Shift.
 - **Keyboard**: go to a block and press Shift with up or down. Escape stops it.
-- **Touch**: choose **Also select the next block** under **Move**.
 
 You can also delete the selected blocks together.
 

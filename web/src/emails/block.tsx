@@ -24,7 +24,6 @@ import {
   PanoramaIcon,
   PuzzlePieceIcon,
   QuotesIcon,
-  SelectionPlusIcon,
   SelectionSlashIcon,
   ShareNetworkIcon,
   SlidersHorizontalIcon,
@@ -197,8 +196,6 @@ export interface Tools {
   detach: (id: string) => void
   /** The blocks that someone selected together. Empty for one block. */
   several: ReadonlySet<string>
-  /** Selects the next block too. */
-  extend?: () => void
   /** Makes a pattern of what is selected, for whoever may do that. */
   createPattern?: () => void
   copy: (id: string) => void
@@ -327,11 +324,8 @@ export function Frame({
     moves.push({ label: text.putInGroup, icon: BoundingBoxIcon, onSelect })
   }
 
-  if (tools.extend || tools.createPattern) moves.push('divider')
-  if (tools.extend) {
-    moves.push({ label: ofPattern.selectNext, icon: SelectionPlusIcon, onSelect: tools.extend })
-  }
   if (tools.createPattern) {
+    moves.push('divider')
     moves.push({ label: ofPattern.create, icon: SquaresFourIcon, onSelect: tools.createPattern })
   }
 
@@ -412,13 +406,6 @@ export function Frame({
               <span className="self-center px-2 text-small font-semibold">
                 {ofPattern.several(number(tools.several.size))}
               </span>
-              {tools.extend && (
-                <IconButton
-                  icon={SelectionPlusIcon}
-                  label={ofPattern.selectNext}
-                  onClick={tools.extend}
-                />
-              )}
               {tools.createPattern && (
                 <IconButton
                   icon={SquaresFourIcon}

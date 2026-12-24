@@ -20,7 +20,6 @@ const en = {
   several: (count: string) => `${count} blocks selected`,
   severalText: 'You can delete them together, or create a pattern of them.',
   isSelected: (block: string) => `${block}, selected`,
-  selectNext: 'Also select the next block',
   create: 'Create pattern',
   newPattern: 'New pattern',
   createText: (count: number): string =>
@@ -140,7 +139,6 @@ const nl: PatternWords = {
   several: (count) => `${count} blokken geselecteerd`,
   severalText: 'Je kunt ze samen verwijderen, of er een patroon van maken.',
   isSelected: (block) => `${block}, geselecteerd`,
-  selectNext: 'Ook het volgende blok selecteren',
   create: 'Patroon maken',
   newPattern: 'Nieuw patroon',
   createText: (count) =>

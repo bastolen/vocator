@@ -224,7 +224,6 @@ export function Editor({
   const column = path.at(-1)?.column
   const range = start && selected ? rangeOf(blocks, start, selected.id) : undefined
   const several = range && range.blocks.length > 1 ? range.blocks : undefined
-  const after = selected && column === undefined ? beside(blocks, selected.id, 1) : undefined
   const nameOf = (block: Block) => text.blockAt(nameOfKind(block), number(all.indexOf(block) + 1))
 
   function barRoom(): Around {
@@ -457,7 +456,6 @@ export function Editor({
     },
     several: new Set(several?.map(({ id }) => id)),
     // The menu gives the focus back to its button first.
-    extend: after ? () => requestAnimationFrame(() => selectTo(after)) : undefined,
     createPattern: may('patterns.edit')
       ? () => requestAnimationFrame(() => setCreating(several ?? (chosen && [chosen])))
       : undefined,
