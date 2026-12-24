@@ -27,6 +27,7 @@ Your function in `server.ts` gets:
 | `db` | The database, through [Kysely](https://kysely.dev). `user_id` in the database is `userId` in the code |
 | `record(…)` | Writes down in the [activity log](activity.md) what someone did |
 | `addMailProvider({ … })` | Adds [a service to send email with](email.md) |
+| `addEmailBlock('course', { … })` | Adds [a block to the email editor](email-blocks.md) |
 | `migrate({ … })` | Creates and changes [your own tables](tables.md) |
 
 Check input with [Zod](https://zod.dev). Vocator answers with status 400 when it does not match.

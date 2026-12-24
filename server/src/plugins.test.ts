@@ -121,7 +121,7 @@ test('a plugin adds a screen that uses the React of Vocator', async () => {
   const [plugin] = await (await get('/auth/api/plugins')).json()
   const body = await (await get(plugin.screen)).text()
   const imports = [...body.matchAll(/from\s*"([^"]+)"/g)].map((match) => match[1])
-  expect(imports.sort()).toEqual([
+  expect([...new Set(imports)].sort()).toEqual([
     '@vocator/plugin-kit/screen',
     '@vocator/ui-kit',
     'react',
@@ -333,6 +333,85 @@ test('a plugin chooses where its screens are in the menu', async () => {
     category: 'plugins',
     items: [{ path: '', title: 'Hello', titles: { nl: 'Hallo' } }],
   })
+})
+
+/** An email with the block of the example plugin, that nobody finished yet. */
+const greeting = (text: object[] = []) => ({
+  ...{ format: 3, preview: [], subject: [{ type: 'text', text: 'Hi' }] },
+  blocks: [
+    {
+      ...{ id: 'greeting', type: 'plugin', plugin: 'hello', block: 'greeting' },
+      ...{ name: 'Greeting', pluginName: 'Hello', settings: { text } },
+    },
+  ],
+})
+const written = greeting([{ type: 'text', text: 'Good day' }])
+
+test('a plugin adds a block to the email editor', async () => {
+  const send = await startApp()
+  const [plugin] = await (await send('/auth/api/plugins')).json()
+  expect(plugin.blocks).toEqual([
+    { key: 'greeting', title: 'Greeting', titles: { nl: 'Begroeting' } },
+  ])
+  const { id } = await (await send('/auth/api/emails', { json: { name: 'Mail' } })).json()
+  const path = `/auth/api/emails/${id}`
+  const revisions = [(await (await send(path)).json()).revision]
+  const save = async (content: object, send: Awaited<ReturnType<typeof startApp>>) => {
+    const to = crypto.randomUUID().replaceAll('-', '')
+    const json = { name: 'Mail', content, from: revisions, to }
+    const answer = await (await send(path, { method: 'PUT', json })).json()
+    revisions.push(to)
+    return answer.problems
+  }
+  const publish = (send: Awaited<ReturnType<typeof startApp>>) =>
+    send(`${path}/publish`, { json: { revision: revisions.at(-1), note: '' } })
+
+  expect(await save(greeting(), send)).toEqual([
+    {
+      ...{ at: 'greeting', problem: 'own', detail: 'write the greeting.' },
+      details: { nl: 'schrijf de begroeting.' },
+    },
+  ])
+  expect((await publish(send)).status).toBe(400)
+  expect(await save(written, send)).toEqual([])
+  const { id: version } = await (await publish(send)).json()
+  const show = async (send: Awaited<ReturnType<typeof startApp>>, query = '') =>
+    (await send(`${path}/preview${query}`)).text()
+  const live = await show(send, `?version=${version}`)
+  expect(live).toContain('<strong>Good day</strong>')
+
+  // Also in a synced pattern.
+  const { blocks } = written
+  const pattern = { name: 'P', synced: true, content: { format: 3, blocks } }
+  const made = await send('/auth/api/patterns', { json: pattern })
+  const { id: patternId } = await made.json()
+  const inPattern = { ...written, blocks: [{ id: 'p', type: 'pattern', pattern: patternId }] }
+  expect(await save(inPattern, send)).toEqual([])
+  await publish(send)
+
+  // Without the plugin the block stays, and what is published too.
+  removePlugin(pluginsDir, 'vocator-plugin-hello')
+  onTestFinished(() => addPlugin(pluginsDir, `./${relative('.', helloDir)}`))
+  const after = await startApp()
+  const gone = { problem: 'plugin', detail: 'Hello' }
+  expect(await save(inPattern, after)).toEqual([{ at: 'p', ...gone }])
+  expect(await save(written, after)).toEqual([{ at: 'greeting', ...gone }])
+  expect((await (await after(path)).json()).draft.blocks).toEqual(written.blocks)
+  expect(await show(after)).not.toContain('Good day')
+  expect((await publish(after)).status).toBe(400)
+  expect(await show(after, `?version=${version}`)).toBe(live)
+
+  // Another live version of the pattern would make the published email again, without the block.
+  const other = [
+    ...blocks,
+    { id: 't', type: 'text', lines: [{ text: [{ type: 'text', text: 'x' }] }] },
+  ]
+  const at = `/auth/api/patterns/${patternId}`
+  const from = [(await (await after(at)).json()).revision]
+  const json = { content: { format: 3, blocks: other.slice(1) }, from, to: 'a'.repeat(32) }
+  await after(at, { method: 'PUT', json })
+  const answer = await after(`${at}/publish`, { json: { revision: 'a'.repeat(32) } })
+  expect(answer.status).toBe(200)
 })
 
 test('a plugin with a block needs the code for it', async () => {

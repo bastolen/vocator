@@ -12,6 +12,8 @@ import {
 } from '@vocator/ui-kit'
 import { useState } from 'react'
 
+export { emailBlocks } from './greeting-look.tsx'
+
 const words = {
   en: {
     title: 'Hello',

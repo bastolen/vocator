@@ -45,12 +45,22 @@
           "nl": "{who} heeft {what} begroet"
         }
       }
+    ],
+    "blocks": [
+      {
+        "key": "greeting",
+        "title": "Greeting",
+        "titles": {
+          "nl": "Begroeting"
+        }
+      }
     ]
   },
   "scripts": {
     "build": "vite build"
   },
   "devDependencies": {
+    "@phosphor-icons/react": "2.1.10",
     "@vocator/plugin-kit": "workspace:*",
     "@vocator/ui-kit": "workspace:*",
     "react": "^19.3.1",
