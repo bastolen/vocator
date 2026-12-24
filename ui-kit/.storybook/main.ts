@@ -48,5 +48,10 @@ export default defineMain({
       ],
     },
   ],
-  viteFinal: (config) => ({ ...config, plugins: [...(config.plugins ?? []), tailwindcss()] }),
+  viteFinal: (config) => ({
+    ...config,
+    plugins: [...(config.plugins ?? []), tailwindcss()],
+    // For older browsers, `light-dark()` would be rewritten in a way that breaks the colours on wine.
+    build: { ...config.build, cssTarget: ['chrome123', 'firefox120', 'safari17.5'] },
+  }),
 })

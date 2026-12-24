@@ -214,7 +214,7 @@ function Row({ label, options, value, onChange }: MenuRow) {
             className={cx(
               'grid h-8 min-w-9 grow place-items-center rounded-[7px] max-sm:h-11 max-sm:min-w-11',
               option.value === value
-                ? 'bg-[light-dark(#fff,#fbefec)] text-ink shadow-[0_0_0_1px_var(--color-control-border)] forced-colors:border'
+                ? 'bg-[light-dark(#fff,#fbefec)] text-ink shadow-[0_0_0_1px_light-dark(var(--color-control-border),transparent),0_1px_3px_rgb(42_7_24/0.22)] forced-colors:border'
                 : 'hover:bg-quiet-pressed',
             )}
           >

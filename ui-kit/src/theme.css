@@ -250,6 +250,10 @@
       animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
+    /* How long a toast stays is news, so it keeps its time and moves in steps. */
+    [data-time-left] {
+      animation-duration: var(--stays) !important;
+    }
   }
 }
 
@@ -288,6 +292,11 @@
   }
 }
 
+@keyframes drain {
+  to {
+    scale: 0 1;
+  }
+}
 @keyframes appear {
   from {
     opacity: 0;

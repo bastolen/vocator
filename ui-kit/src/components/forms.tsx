@@ -65,7 +65,7 @@ export function FormErrors({ errors }: FormErrorsProps) {
       <Glyph icon={WarningOctagonIcon} size={19} />
       <div>
         <p className="font-semibold">{text.thingsToChange(count, number(count))}</p>
-        <ul className="mt-1 flex flex-col gap-1">
+        <ul className="mt-0.5 -mb-0.5">
           {errors.map(({ field, text: problem }) => (
             <li key={field}>
               <button
@@ -73,7 +73,7 @@ export function FormErrors({ errors }: FormErrorsProps) {
                 onClick={() =>
                   document.querySelector<HTMLElement>(`[name="${CSS.escape(field)}"]`)?.focus()
                 }
-                className="min-h-6 text-start underline underline-offset-3 outline-on-danger-tint max-sm:min-h-11"
+                className="block min-h-6 text-start underline underline-offset-3 outline-on-danger-tint max-sm:min-h-11"
               >
                 {problem}
               </button>

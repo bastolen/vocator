@@ -203,6 +203,7 @@ export function Segmented<T extends string>({
     >
       {options.map((option) => {
         const on = option.value === value
+        // By day, only the line makes it stand out enough from the choices next to it.
         return (
           <button
             key={option.value}
@@ -212,7 +213,7 @@ export function Segmented<T extends string>({
             className={cx(
               'flex h-8 items-center gap-2 rounded-[7px] px-4 whitespace-nowrap max-sm:h-10',
               on
-                ? 'bg-[light-dark(#fff,#fbefec)] font-semibold text-ink shadow-[0_0_0_1px_var(--color-control-border)] forced-colors:border'
+                ? 'bg-[light-dark(#fff,#fbefec)] font-semibold text-ink shadow-[0_0_0_1px_light-dark(var(--color-control-border),transparent),0_1px_3px_rgb(42_7_24/0.22)] forced-colors:border'
                 : 'font-medium',
             )}
           >
