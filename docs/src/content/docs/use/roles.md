@@ -35,9 +35,11 @@ Whoever may edit or delete can also view.
 | **Contacts** | See [contacts](contacts.md) with their details, tags, owner, notes and timeline | Add and change contacts, and write notes | Delete a contact for good |
 | **Contact fields** | See the settings of [contact fields](contact-fields.md) | Add, change and move fields, and everything with groups | Delete, restore and erase fields |
 | **Duplicate rules** | See the [rules](duplicates.md#rules) that find duplicates | Add, change and order rules | Delete a rule |
+| **Segments** | See the rules of [segments](segments.md) and how many people are in them. To see who, someone also needs **View** for contacts | Make, change and copy segments, and add or remove people by hand | Delete a segment |
 | **Emails** | See every email with its versions, copy the HTML, and see every picture | Make, change, copy and publish emails, send tests, and add pictures | Delete an email with all its versions, and pictures |
 | **Patterns** | See every pattern and where it is used, and insert them in emails | Make, change and rename patterns. To make or publish a synced one, someone also needs **Edit** for emails | Delete a pattern |
 | **Users** | See who can sign in, and with which role | Invite and change people, also the email address of others and their own, decide about [email change requests](users.md#email-change-requests), switch people off, and send a link for a new password | Delete anyone, except administrators |
+| **General settings** | See the [time zone](segments.md#time-zone) and the [default country](duplicates.md#exact-or-fuzzy) | Choose them | |
 | **Email** | See which [service and sender](email.md) Vocator uses for email | Change them. Whoever manages that service can read the links to sign in | |
 | **Plugins** | See which plugins there are, and what went wrong with one | | |
 | **Activity** | See what everyone did, and from which IP address | | |
@@ -72,4 +74,4 @@ without an owner.
 ## Sensitive fields
 
 For contacts there is also **See sensitive fields**. Without it, someone does not see the values of
-[contact fields](contact-fields.md) that are sensitive.
+[contact fields](contact-fields.md) that are sensitive, and cannot open a [segment](segments.md) with a rule about one.

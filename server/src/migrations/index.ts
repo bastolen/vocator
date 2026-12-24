@@ -23,6 +23,7 @@ import { duplicateRules } from './0022-duplicate-rules.ts'
 import { mergedContacts } from './0024-merged-contacts.ts'
 import { emailChangeRequests } from './0025-email-change-requests.ts'
 import { contactFieldGroups } from './0026-contact-field-groups.ts'
+import { segments } from './0027-segments.ts'
 
 /**
  * Every change to the database tables, in order. Vocator runs the new ones when it starts, so
@@ -53,4 +54,5 @@ export const migrations: Migrations = {
   '0024-merged-contacts': mergedContacts,
   '0025-email-change-requests': emailChangeRequests,
   '0026-contact-field-groups': contactFieldGroups,
+  '0027-segments': segments,
 }

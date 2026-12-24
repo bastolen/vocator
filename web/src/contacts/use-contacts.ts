@@ -92,7 +92,12 @@ export const forPlugins = <One extends Contact>(contact: One, fields: ContactFie
 /** The name of a contact, or what else is known. */
 export function useNameOf() {
   const { anonymous } = useWords(contactWords)
-  return ({ firstName, lastName, email, externalId }: Contact) =>
+  return ({
+    firstName,
+    lastName,
+    email,
+    externalId,
+  }: Pick<Contact, 'firstName' | 'lastName' | 'email' | 'externalId'>) =>
     [firstName, lastName].filter(Boolean).join(' ') || email || externalId || anonymous
 }
 

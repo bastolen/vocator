@@ -24,6 +24,7 @@ import { readValue } from './field-values.ts'
 import { guard } from './guards.ts'
 import { notAllowed } from './permissions.ts'
 import type { PluginFieldType } from './plugins.ts'
+import { segmentsWithField } from './segment-uses.ts'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -216,11 +217,12 @@ export function contactFieldsRouter({ db, allow, fieldTypes }: RouterOptions) {
     const uses = await findUses(db, field.name)
     response.json({
       contacts: await countFilled(db, field.name),
-      // Someone who may not see emails only hears how many there are.
+      // Someone who may not see emails, for example, only hears how many there are.
       emails: user.may('emails.view') ? uses.emails : [],
       patterns: user.may('patterns.view') ? uses.patterns : [],
       rules: uses.rules,
-      total: uses.emails.length + uses.patterns.length + uses.rules,
+      segments: user.may('segments.view') ? uses.segments : [],
+      total: countUses(uses),
     })
   })
 
@@ -235,9 +237,8 @@ export function contactFieldsRouter({ db, allow, fieldTypes }: RouterOptions) {
         .returning(['name', 'title', 'searchable'])
         .executeTakeFirst()
       if (!field) throw noField()
-      const { emails, patterns, rules } = await findUses(transaction, field.name)
-      if (emails.length + patterns.length + rules) {
-        throw fail(409, 'An email, pattern or duplicate rule uses this field.', 'field-in-use')
+      if (countUses(await findUses(transaction, field.name))) {
+        throw fail(409, 'Something still uses this field.', 'field-in-use')
       }
       if (field.searchable) await refreshSearch(transaction, field.name)
       await write(transaction, request, 'field.deleted', { id, name: field.title })
@@ -450,6 +451,10 @@ async function replaceOptions(
 ) {
   const gone = before.filter(({ value }) => !after.some((option) => option.value === value))
   for (const { value } of gone) {
+    // A rule never changes by itself, because then other people would be in the segment.
+    if ((await segmentsWithField(db, name, value)).length) {
+      throw fail(409, `A segment uses the option "${value}".`, 'option-in-segment')
+    }
     const holds = type === 'choices' ? [value] : value
     const used = sql<boolean>`fields @> ${JSON.stringify({ [name]: holds })}::jsonb`
     const next = replace[value]
@@ -503,8 +508,8 @@ async function countFilled(db: Kysely<Database>, name: string) {
 }
 
 /**
- * The emails and patterns with a merge tag of this field: in the draft, or in what people get now.
- * Older versions do not count, because putting one back gives a warning.
+ * The segments with a rule about this field, and the emails and patterns with a merge tag of it: in the
+ * draft, or in what people get now. Older versions do not count, because putting one back gives a warning.
  */
 async function findUses(db: Kysely<Database>, name: string) {
   // As a field in a text, and as a tag in a link or in code.
@@ -526,8 +531,12 @@ async function findUses(db: Kysely<Database>, name: string) {
     .select('id')
     .where(sql<boolean>`fields @> ${JSON.stringify([{ name }])}::jsonb`)
     .execute()
-  return { emails, patterns, rules: rules.length }
+  const segments = await segmentsWithField(db, name)
+  return { emails, patterns, segments, rules: rules.length }
 }
+
+const countUses = ({ emails, patterns, segments, rules }: Awaited<ReturnType<typeof findUses>>) =>
+  emails.length + patterns.length + segments.length + rules
 
 const write = (
   db: Kysely<Database>,

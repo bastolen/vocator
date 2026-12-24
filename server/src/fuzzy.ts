@@ -1,4 +1,8 @@
-import parsePhoneNumber, { isSupportedCountry, type CountryCode } from 'libphonenumber-js/max'
+import parsePhoneNumber, {
+  getCountries,
+  isSupportedCountry,
+  type CountryCode,
+} from 'libphonenumber-js/max'
 import type { FuzzyKind } from './match-kinds.ts'
 
 /** Letters that Unicode does not see as another letter with an accent. */
@@ -45,6 +49,9 @@ export function internationalPhone(phone: string, country?: string) {
   }
   return `=${phone}`
 }
+
+/** The codes of the countries with phone numbers. */
+export const countries: string[] = getCountries()
 
 /** Whether this is the code of a country with phone numbers, such as NL. */
 export const isCountry = (country?: string): country is CountryCode =>

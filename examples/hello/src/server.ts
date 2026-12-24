@@ -28,6 +28,7 @@ const plugin: ServerPlugin = async ({
   addComparison,
   currentContactId,
   whenContactsMerge,
+  addContactRule,
 }) => {
   addEmailBlock('greeting', greetingBlock)
   addEmailPattern('welcome', welcomePattern)
@@ -43,6 +44,14 @@ const plugin: ServerPlugin = async ({
     keys: (text) => [inOrder(text)],
     same: (one, other) => inOrder(one) === inOrder(other),
   })
+
+  // For segments. Without a line in the table, someone was never greeted.
+  addContactRule(
+    'greetings',
+    (contact) => sql`coalesce(
+      (select greetings from hello_contacts where contact_id = ${contact}), 0
+    )`,
+  )
 
   await migrate({
     async '0001-greetings'(db) {

@@ -150,11 +150,12 @@ test('a field without a source, or with a wrong name, cannot be saved', async ()
 test('a field that an email or a pattern uses cannot be deleted', async () => {
   const course = await addField('course')
   await addField('course_level')
+  const nothing = { contacts: 0, emails: [], patterns: [], segments: [], rules: 0 }
   const uses = (send = admin) => json(`/contact-fields/${course}/use`, send)
   // Another field with the same start, and normal text, do not count.
   const text: Part = { type: 'text', text: 'contact:course' }
   await email(content([paragraph(field('contact:course_level'), text)]))
-  expect(await uses()).toEqual({ contacts: 0, emails: [], patterns: [], rules: 0, total: 0 })
+  expect(await uses()).toEqual({ ...nothing, total: 0 })
 
   const inText = await email(content([paragraph(field('contact:course'))]), 'A text')
   const inLink = await email(
@@ -179,11 +180,12 @@ test('a field that an email or a pattern uses cannot be deleted', async () => {
     ],
     patterns: [{ id: pattern.id, name: 'Header' }],
     rules: 0,
+    segments: [],
     total: 4,
   })
   // The names are only for people who may see them.
   const other = await vocator.logInWithRole({ 'fields.view': 'all' })
-  expect(await uses(other)).toEqual({ contacts: 0, emails: [], patterns: [], rules: 0, total: 4 })
+  expect(await uses(other)).toEqual({ ...nothing, total: 4 })
   const refused = await deleteField(course)
   expect([refused.status, (await refused.json()).code]).toEqual([409, 'field-in-use'])
 

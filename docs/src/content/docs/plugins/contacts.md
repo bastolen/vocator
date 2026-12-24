@@ -73,6 +73,10 @@ the name of the field. Sensitive fields are never in it.
 
 ## Add to the timeline
 
+People look at the timeline to see what happened with a contact, and what caused it. So when your plugin changes a contact, or
+something happens to one, always add it. Say what caused it in a few words
+in `detail` when that is not clear by itself, such as `Added by the campaign Spring`.
+
 Describe what can happen with a contact in `package.json`:
 
 ```json title="package.json"
@@ -251,6 +255,40 @@ To add a field with your own type, give `addContactField` the base as `type`, an
 
 When a field is sensitive, your plugin does not get its values. It then looks like its base, and `checkFieldType`
 does not check it.
+
+## Add a rule for segments
+
+People choose what the rules of a [segment](../use/segments.md) are about. Your plugin can add something to that list,
+such as the number of orders:
+
+```json title="package.json"
+"vocator": {
+  "id": "webshop",
+  "title": "Webshop",
+  "rules": [
+    { "key": "orders", "title": "Orders", "titles": { "nl": "Bestellingen" }, "type": "number" }
+  ]
+}
+```
+
+The `type` is one of those of a field: `text`, `long-text`, `number`, `date`, `date-time`, `yes-no`, `choice`, `email`,
+`phone` or `url`. Vocator knows what people can choose for each type, such as **is more than**. A `choice` also needs
+`options`, each with a `value` and a `label`.
+
+Then say in SQL what the value is for one contact:
+
+```ts title="src/server.ts"
+import { sql } from 'kysely'
+
+addContactRule(
+  'orders',
+  (contact) => sql`(select count(*) from webshop_orders where contact_id = ${contact})`,
+)
+```
+
+It runs for every contact, so put an index on the column that it looks in. No value (`null`) counts as not filled in.
+
+While your plugin is off, nobody joins or leaves the segments that use its rules.
 
 ## Contacts on the server
 

@@ -141,6 +141,9 @@
   /* Charts */
   /* Bars that are not the one to look at. */
   --color-bar: light-dark(#c07898, #b8487b);
+  /* Lines next to the most important one, which has the color of a link. */
+  --color-line-second: light-dark(#2a78c8, #4a90d9);
+  --color-line-third: light-dark(#b87514, #b98432);
 
   /* Corners. rounded-full is only for people. */
   /* Tags, status labels and checkboxes. */

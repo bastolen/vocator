@@ -1,0 +1,353 @@
+import { plural } from '@vocator/ui-kit'
+import type { Kind, Operator } from '../../../server/src/rules.ts'
+
+type Says = Partial<Record<Operator, string>>
+
+/** What a rule says after the thing it is about. Some kinds say it in another way. */
+export interface OperatorWords {
+  usual: Record<Operator, string>
+  of: Partial<Record<Kind, Says>>
+}
+
+const operators: OperatorWords = {
+  usual: {
+    ...{ is: 'is', 'is-not': 'is not', contains: 'contains', 'contains-not': 'does not contain' },
+    ...{ starts: 'starts with', ends: 'ends with' },
+    ...{ more: 'is more than', less: 'is less than', between: 'is between' },
+    ...{ today: 'is today', last: 'was in the last', next: 'is in the next' },
+    ...{ 'longer-ago': 'was more than', on: 'is on', before: 'is before', after: 'is after' },
+    ...{ 'yearly-today': 'is today, in any year', 'yearly-next': 'is, in any year, in the next' },
+    ...{ any: 'is one of', all: 'is all of', none: 'is none of' },
+    ...{ filled: 'is filled in', empty: 'is not filled in' },
+  },
+  of: {
+    choices: { any: 'includes one of', all: 'includes all of', none: 'includes none of' },
+    tags: {
+      ...{ any: 'include one of', all: 'include all of', none: 'include none of' },
+      ...{ filled: 'are filled in', empty: 'are not filled in' },
+    },
+    owner: { filled: 'is someone', empty: 'is nobody' },
+  },
+}
+
+const en = {
+  // The list
+  newSegment: 'New segment',
+  none: 'No segments yet',
+  noneText:
+    'A segment is a group of people that you choose with rules, by hand, or both. For example everyone in the Netherlands who is not a student.',
+  name: 'Name',
+  people: 'People',
+  updated: 'Last updated',
+  notYet: 'Not yet',
+  peopleCount: (count: number, shown: string) =>
+    plural('en', count, { one: '1 person', other: `${shown} people` }),
+
+  // A new one
+  description: 'Description',
+  descriptionHint: 'What it is for, so your colleagues know it too.',
+  make: 'Make segment',
+  made: (name: string) => `${name} is made`,
+
+  // A segment
+  gone: 'This segment is not here',
+  goneText: 'Someone deleted it.',
+  toSegments: 'Go to segments',
+  partsOf: 'Parts of this segment',
+  overview: 'Overview',
+  rules: 'Rules',
+  overTime: 'People over time',
+  lineLabel: (people: string) => `How many people were in this segment over time. Now: ${people}.`,
+  weekOf: (day: string) => `Week of ${day}`,
+  noLineYet: 'No line yet',
+  noLineYetText: 'It starts when the segment is updated for the first time.',
+  noRulesYet: 'Nobody is in it yet',
+  toRules: 'Go to the rules',
+  edit: 'Edit segment',
+  copy: 'Copy',
+  copyOf: (name: string) => `${name} (copy)`,
+  copied: (name: string) => `${name} is copied`,
+  delete: 'Delete segment',
+  deleteText:
+    'The rules are gone for good, and so is who was in it and when. The contacts themselves stay.',
+  inUseTitle: (name: string) => `${name} is in use`,
+  inUse: 'You cannot delete it while these segments have a rule about it:',
+  close: 'Close',
+  closedTitle: 'You cannot look into this segment',
+  closedText:
+    'One of its rules is about a sensitive field. Your role does not let you see those, and who is in the segment would give the value away.',
+  save: 'Save',
+  undo: 'Undo changes',
+
+  // Next to the rules
+  inIt: (count: number) =>
+    plural('en', count, { one: 'person is in this segment.', other: 'people are in this segment.' }),
+  oneDot: (count: string) => `One dot is ${count} contacts.`,
+  withEmail: 'With email address',
+  withPhone: 'With phone number',
+  haveEmail: (count: number) =>
+    plural('en', count, { one: 'has an email address', other: 'have an email address' }),
+  havePhone: (count: number) =>
+    plural('en', count, { one: 'has a phone number', other: 'have a phone number' }),
+  dots: (people: string, all: string) => `${people} of ${all} contacts are in this segment`,
+  neverTitle: 'Nobody is added by the rules yet',
+  neverText: 'That happens when this command runs on the server:',
+  lastUpdate: (when: string) => `Last updated: ${when}`,
+  lastMoves: (joined: string, left: string) => `${joined} joined and ${left} left with that update.`,
+  changedSince:
+    'The rules changed after that. Who is in the segment follows with the next update.',
+  newest: 'Newest in this segment',
+
+  // Rules
+  everyone: 'Everyone who fits this',
+  noRules: 'There are no rules yet, so only people that you add by hand are in this segment.',
+  noRulesText: 'Add a rule to choose people by what you know about them.',
+  addRule: 'Add a rule',
+  addGroup: 'Add a group',
+  rule: 'Rule',
+  group: 'Group',
+  ruleAbout: (what: string) => `the rule about ${what}`,
+  newRule: 'the new rule',
+  groupLabel: 'Rules that belong together',
+  not: 'not',
+  about: 'What the rule is about',
+  chooseAbout: 'Choose what it is about',
+  operator: 'What it says',
+  value: 'Value',
+  from: 'From',
+  until: 'Until',
+  and: 'and',
+  days: 'days',
+  daysAgo: 'days ago',
+  number: 'Number of days',
+  yes: 'Yes',
+  no: 'No',
+  unknown: 'Not there any more',
+  unknownRule: 'Something that is not there now',
+  unknownRuleText:
+    'This rule is of a plugin that is off, or of a field that is gone. The people stay as they are until you remove the rule, or the plugin is back.',
+  notFinished: 'Fill this in, or remove the rule.',
+  notRight: 'This does not fit.',
+  notFinishedTitle: 'Some rules are not finished.',
+  groupPerson: 'Contact',
+  groupFields: 'Contact fields',
+  groupMore: 'More',
+  tags: 'Tags',
+  owner: 'Owner',
+  segment: 'Segment',
+  added: 'Added',
+  activity: 'Last activity',
+  operators,
+
+  // People
+  show: 'Which people',
+  in: 'In the segment',
+  addedByHand: 'Added by hand',
+  removedByHand: 'Removed by hand',
+  contact: 'Contact',
+  since: 'In it since',
+  how: 'How',
+  byRules: 'By the rules',
+  byHand: 'By hand',
+  joined: 'Joined',
+  left: 'Left',
+  nobody: 'Nobody is in this segment',
+  nobodyText: 'People come in with the next update, or when you add them by hand.',
+  nobodyAdded: 'You added nobody by hand',
+  nobodyRemoved: 'You removed nobody by hand',
+  byHandText: 'What you choose by hand stays that way, whatever the rules say.',
+  addSomeone: 'Add someone',
+  addSomeoneText: 'They stay in the segment, whatever the rules say.',
+  search: 'Name, email, phone or external ID',
+  add: 'Add',
+  addPerson: (name: string) => `Add ${name}`,
+  isAdded: 'Added',
+  nobodyFound: 'No contacts found',
+  remove: 'Remove from the segment',
+  addAgain: 'Add to the segment',
+  followRules: 'Leave it to the rules',
+  personAdded: (name: string, segment: string) => `${name} is added to ${segment}`,
+  personRemoved: (name: string, segment: string) => `${name} is removed from ${segment}`,
+  personFollows: (name: string) => `The next update decides if ${name} is in it`,
+
+  // On the page of a contact
+  noSegments: 'Not in a segment',
+  rulesAdded: (when: string) => `Added by the rules. ${when}`,
+  handAdded: (who: string | null, when: string) =>
+    `Added by ${who ?? 'someone who is not here any more'}. ${when}`,
+  handRemoved: (who: string | null, when: string) =>
+    `Removed by ${who ?? 'someone who is not here any more'}. ${when}`,
+  toSegment: 'Go to this segment',
+  showAll: (count: string) => `Show all ${count}`,
+  showFewer: 'Show fewer',
+  addTo: 'Add to a segment',
+}
+
+const nl: typeof en = {
+  newSegment: 'Nieuw segment',
+  none: 'Nog geen segmenten',
+  noneText:
+    'Een segment is een groep mensen die je kiest met regels, met de hand, of allebei. Bijvoorbeeld iedereen in Nederland die geen student is.',
+  name: 'Naam',
+  people: 'Mensen',
+  updated: 'Laatst bijgewerkt',
+  notYet: 'Nog niet',
+  peopleCount: (count, shown) =>
+    plural('nl', count, { one: '1 persoon', other: `${shown} mensen` }),
+
+  description: 'Omschrijving',
+  descriptionHint: 'Waar het voor is, zodat je collega’s dat ook weten.',
+  make: 'Segment maken',
+  made: (name) => `${name} is gemaakt`,
+
+  gone: 'Dit segment is hier niet',
+  goneText: 'Iemand heeft het verwijderd.',
+  toSegments: 'Naar segmenten',
+  partsOf: 'Onderdelen van dit segment',
+  overview: 'Overzicht',
+  rules: 'Regels',
+  overTime: 'Mensen door de tijd',
+  lineLabel: (people) => `Hoeveel mensen er in dit segment zaten door de tijd. Nu: ${people}.`,
+  weekOf: (day) => `Week van ${day}`,
+  noLineYet: 'Nog geen lijn',
+  noLineYetText: 'Die begint als het segment voor het eerst wordt bijgewerkt.',
+  noRulesYet: 'Er zit nog niemand in',
+  toRules: 'Naar de regels',
+  edit: 'Segment bewerken',
+  copy: 'Kopiëren',
+  copyOf: (name) => `${name} (kopie)`,
+  copied: (name) => `${name} is gekopieerd`,
+  delete: 'Segment verwijderen',
+  deleteText:
+    'De regels zijn dan definitief weg, en ook wie er wanneer in zat. De contacten zelf blijven.',
+  inUseTitle: (name) => `${name} is in gebruik`,
+  inUse: 'Je kunt het niet verwijderen zolang deze segmenten er een regel over hebben:',
+  close: 'Sluiten',
+  closedTitle: 'Je kunt niet in dit segment kijken',
+  closedText:
+    'Een van de regels gaat over een gevoelig veld. Je rol laat je die niet zien, en wie er in het segment zit zou de waarde verraden.',
+  save: 'Opslaan',
+  undo: 'Wijzigingen terugdraaien',
+
+  inIt: (count) =>
+    plural('nl', count, {
+      ...{ one: 'persoon zit in dit segment.', other: 'mensen zitten in dit segment.' },
+    }),
+  oneDot: (count) => `Eén stip is ${count} contacten.`,
+  withEmail: 'Met e-mailadres',
+  withPhone: 'Met telefoonnummer',
+  haveEmail: (count) =>
+    plural('nl', count, { one: 'heeft een e-mailadres', other: 'hebben een e-mailadres' }),
+  havePhone: (count) =>
+    plural('nl', count, { one: 'heeft een telefoonnummer', other: 'hebben een telefoonnummer' }),
+  dots: (people, all) => `${people} van de ${all} contacten zitten in dit segment`,
+  neverTitle: 'De regels hebben nog niemand toegevoegd',
+  neverText: 'Dat gebeurt als dit commando op de server draait:',
+  lastUpdate: (when) => `Laatst bijgewerkt: ${when}`,
+  lastMoves: (joined, left) => `Bij die update kwamen er ${joined} bij en gingen er ${left} uit.`,
+  changedSince:
+    'Daarna zijn de regels gewijzigd. Wie er in het segment zit, volgt bij de volgende update.',
+  newest: 'Nieuwste in dit segment',
+
+  everyone: 'Iedereen die hierbij past',
+  noRules:
+    'Er zijn nog geen regels, dus alleen mensen die je met de hand toevoegt zitten in dit segment.',
+  noRulesText: 'Voeg een regel toe om mensen te kiezen op wat je van ze weet.',
+  addRule: 'Regel toevoegen',
+  addGroup: 'Groep toevoegen',
+  rule: 'Regel',
+  group: 'Groep',
+  ruleAbout: (what) => `de regel over ${what}`,
+  newRule: 'de nieuwe regel',
+  groupLabel: 'Regels die bij elkaar horen',
+  not: 'niet',
+  about: 'Waar de regel over gaat',
+  chooseAbout: 'Kies waar het over gaat',
+  operator: 'Wat de regel zegt',
+  value: 'Waarde',
+  from: 'Van',
+  until: 'Tot en met',
+  and: 'en',
+  days: 'dagen',
+  daysAgo: 'dagen geleden',
+  number: 'Aantal dagen',
+  yes: 'Ja',
+  no: 'Nee',
+  unknown: 'Bestaat niet meer',
+  unknownRule: 'Iets wat er nu niet is',
+  unknownRuleText:
+    'Deze regel hoort bij een plugin die uit staat, of bij een veld dat weg is. De mensen blijven zoals ze zijn, tot je de regel verwijdert of de plugin terug is.',
+  notFinished: 'Vul dit in, of verwijder de regel.',
+  notRight: 'Dit past niet.',
+  notFinishedTitle: 'Sommige regels zijn niet af.',
+  groupPerson: 'Contact',
+  groupFields: 'Contactvelden',
+  groupMore: 'Meer',
+  tags: 'Tags',
+  owner: 'Eigenaar',
+  segment: 'Segment',
+  added: 'Toegevoegd',
+  activity: 'Laatste activiteit',
+  operators: {
+    usual: {
+      ...{ is: 'is', 'is-not': 'is niet', contains: 'bevat', 'contains-not': 'bevat niet' },
+      ...{ starts: 'begint met', ends: 'eindigt op' },
+      ...{ more: 'is meer dan', less: 'is minder dan', between: 'is tussen' },
+      ...{ today: 'is vandaag', last: 'was in de afgelopen', next: 'is in de komende' },
+      ...{ 'longer-ago': 'was meer dan', on: 'is op', before: 'is voor', after: 'is na' },
+      'yearly-today': 'is vandaag, in elk jaar',
+      'yearly-next': 'is, in elk jaar, in de komende',
+      ...{ any: 'is een van', all: 'is alle van', none: 'is geen van' },
+      ...{ filled: 'is ingevuld', empty: 'is niet ingevuld' },
+    },
+    of: {
+      choices: { any: 'bevat een van', all: 'bevat alle van', none: 'bevat geen van' },
+      tags: {
+        ...{ any: 'bevatten een van', all: 'bevatten alle van', none: 'bevatten geen van' },
+        ...{ filled: 'zijn ingevuld', empty: 'zijn niet ingevuld' },
+      },
+      owner: { filled: 'is iemand', empty: 'is niemand' },
+    },
+  },
+
+  show: 'Welke mensen',
+  in: 'In het segment',
+  addedByHand: 'Met de hand toegevoegd',
+  removedByHand: 'Met de hand verwijderd',
+  contact: 'Contact',
+  since: 'Zit erin sinds',
+  how: 'Hoe',
+  byRules: 'Door de regels',
+  byHand: 'Met de hand',
+  joined: 'Erbij gekomen',
+  left: 'Eruit gegaan',
+  nobody: 'Er zit niemand in dit segment',
+  nobodyText: 'Mensen komen erin bij de volgende update, of als je ze met de hand toevoegt.',
+  nobodyAdded: 'Je hebt niemand met de hand toegevoegd',
+  nobodyRemoved: 'Je hebt niemand met de hand verwijderd',
+  byHandText: 'Wat je met de hand kiest, blijft zo, wat de regels ook zeggen.',
+  addSomeone: 'Iemand toevoegen',
+  addSomeoneText: 'Die blijft in het segment, wat de regels ook zeggen.',
+  search: 'Naam, e-mail, telefoon of extern ID',
+  add: 'Toevoegen',
+  addPerson: (name) => `${name} toevoegen`,
+  isAdded: 'Toegevoegd',
+  nobodyFound: 'Geen contacten gevonden',
+  remove: 'Uit het segment verwijderen',
+  addAgain: 'Aan het segment toevoegen',
+  followRules: 'Aan de regels overlaten',
+  personAdded: (name, segment) => `${name} is toegevoegd aan ${segment}`,
+  personRemoved: (name, segment) => `${name} is verwijderd uit ${segment}`,
+  personFollows: (name) => `De volgende update bepaalt of ${name} erin zit`,
+
+  noSegments: 'Zit niet in een segment',
+  rulesAdded: (when) => `Toegevoegd door de regels. ${when}`,
+  handAdded: (who, when) => `Toegevoegd door ${who ?? 'iemand die er niet meer is'}. ${when}`,
+  handRemoved: (who, when) => `Verwijderd door ${who ?? 'iemand die er niet meer is'}. ${when}`,
+  toSegment: 'Naar dit segment',
+  showAll: (count) => `Toon alle ${count}`,
+  showFewer: 'Toon minder',
+  addTo: 'Aan een segment toevoegen',
+}
+
+export const segmentWords = { en, nl }

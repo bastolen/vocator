@@ -26,9 +26,8 @@ const choices = (...labels: string[]) => labels.map((label) => ({ value: label, 
  * Rules for a segment, a filter or a split, written as a sentence.
  *
  * - A rule reads aloud as a sentence: "opened any email in the last 30 days". Give its fields `hideLabel`.
- * - `RuleGroup` holds rules that belong together. Put a group in a group for "this, or that and that". Do not go deeper than two.
- * - `RuleJoin` stands between two rules or groups and says how they go together. Inside one group, all of them say the same word.
- * - Show next to it how many people match, and update that while someone changes a rule.
+ * - `RuleGroup` holds rules that belong together. Put a group in a group for "this, or that and that". Segments go up to five deep.
+ * - `RuleJoin` stands between two rules or groups and says how they go together. Inside one group it is "or" everywhere, or a mix of "and" and "and not".
  */
 const meta = preview.meta({
   title: 'Forms/Rule',

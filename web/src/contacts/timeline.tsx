@@ -3,6 +3,7 @@ import {
   ArrowsSplitIcon,
   CaretDownIcon,
   DotsThreeIcon,
+  FunnelSimpleIcon,
   NoteIcon,
   PencilSimpleIcon,
   PuzzlePieceIcon,
@@ -11,6 +12,7 @@ import {
   UserCircleIcon,
   UserPlusIcon,
 } from '@phosphor-icons/react'
+import { useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
   Content,
@@ -51,6 +53,7 @@ export function ContactTimeline({
   const { number } = useLanguage()
   const when = useWhen()
   const plugins = useContactEventTypes()
+  const { may } = useUser()
   const [only, setOnly] = useState<Only>('')
   const [open, setOpen] = useState<{ kind: 'write' | 'edit' | 'delete'; event?: ContactEvent }>()
   const timeline = useTimeline(contact, only)
@@ -67,7 +70,11 @@ export function ContactTimeline({
     if (!data?.more) end.current?.focus()
   }, [waiting, data])
 
-  const choices: Only[] = ['', 'notes', 'changes', ...(plugins.length ? ['plugins' as const] : [])]
+  const choices: Only[] = [
+    ...(['', 'notes', 'changes'] as const),
+    ...(may('segments.view') ? ['segments' as const] : []),
+    ...(plugins.length ? ['plugins' as const] : []),
+  ]
   const close = () => setOpen(undefined)
   const dialog = { contactId: contact.id, onClose: close }
   return (
@@ -229,6 +236,14 @@ function useEvent(
       return owner
         ? { title: text.changedOwner(who), detail, icon: UserCircleIcon }
         : { title: text.changedTags(who), detail, icon: TagIcon }
+    }
+    if (kind === 'segment.joined' || kind === 'segment.left') {
+      const { segment = '', cause } = details
+      const move = kind === 'segment.joined' ? 'joined' : 'left'
+      return {
+        ...{ title: text[move](isolate(segment)), icon: FunnelSimpleIcon },
+        detail: cause && <bdi>{text.causes[cause][move](who)}</bdi>,
+      }
     }
     const { what = '', detail } = details
     const plugin = plugins.find(({ id }) => id === kind)

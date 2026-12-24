@@ -31,6 +31,7 @@ import { Words } from './email-content.ts'
 import { fail, isTaken } from './errors.ts'
 import type { FieldValue } from './field-types.ts'
 import { mostAlike } from './match-kinds.ts'
+import { recount } from './segment-uses.ts'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -360,6 +361,7 @@ export function contactsRouter({ db, allow, fieldTypes, ways }: Options) {
     const { id } = Id.parse(request.params)
     const { user } = request
     await db.transaction().execute(async (transaction) => {
+      await recount(transaction, id, -1)
       const deleted = await transaction
         .deleteFrom('contacts')
         .where('id', '=', id)

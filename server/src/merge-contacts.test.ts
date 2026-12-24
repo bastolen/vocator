@@ -20,6 +20,7 @@ afterAll(async () => {
 
 beforeEach(async () => {
   await db.deleteFrom('contacts').execute()
+  await db.deleteFrom('segments').execute()
   await db.deleteFrom('contactFields').where('name', '<>', 'city').execute()
 })
 
@@ -321,4 +322,93 @@ test('two people who merge the same contacts at the same time do it once', async
   const two = await made({ externalId: '2' })
   const answers = await Promise.all([merge(one, two), merge(two, one)])
   expect(answers.map(({ status }) => status).toSorted()).toEqual([200, 404])
+})
+
+const segments = '/auth/api/segments'
+const addSegment = async (name: string, rules: object[] = []) => {
+  const response = await admin(segments, { json: { name, rules: { match: 'all', rules } } })
+  expect(response.status, await response.clone().text()).toBe(201)
+  return (await response.json()).id as string
+}
+const byHand = async (segment: string, contactId: string, choice: 'in' | 'out') =>
+  expect((await admin(`${segments}/${segment}/by-hand`, { json: { contactId, choice } })).status).toBe(
+    200,
+  )
+const membersOf = async (segmentId: string) =>
+  (
+    await db
+      .selectFrom('segmentMembers')
+      .select('contactId')
+      .where('segmentId', '=', segmentId)
+      .execute()
+  ).map(({ contactId }) => contactId)
+const choicesOf = (segmentId: string) =>
+  db
+    .selectFrom('segmentChoices')
+    .select(['contactId', 'included'])
+    .where('segmentId', '=', segmentId)
+    .execute()
+const peopleOf = async (id: string) =>
+  (await db.selectFrom('segments').select('people').where('id', '=', id).executeTakeFirstOrThrow())
+    .people
+
+/** What the merge itself said about segments, so not what happened before it. */
+const movesOf = async (id: string) =>
+  (await eventsOf(id))
+    .filter(({ details }) => details.cause === 'merge')
+    .map(({ kind, details, userName }) => [kind, details.segment, Boolean(userName)])
+
+test('who someone added or removed by hand stays that way for the contact that stays', async () => {
+  const one = await made({ email: 'ada@example.com', phone: '1' })
+  const other = await made({ externalId: '7' })
+  const [added, removed, both] = [
+    await addSegment('Added'),
+    await addSegment('Removed'),
+    await addSegment('Both added'),
+  ]
+  await byHand(added, other, 'in')
+  await byHand(removed, other, 'out')
+  await byHand(both, one, 'in')
+  await byHand(both, other, 'in')
+  expect(await peopleOf(both)).toBe(2)
+  expect(await merged(one, other)).toBe(one)
+  expect(await choicesOf(added)).toEqual([{ contactId: one, included: true }])
+  expect(await choicesOf(removed)).toEqual([{ contactId: one, included: false }])
+  expect(await choicesOf(both)).toEqual([{ contactId: one, included: true }])
+  expect(await Promise.all([added, removed, both].map(membersOf))).toEqual([[one], [], [one]])
+  expect(await Promise.all([added, removed, both].map(peopleOf))).toEqual([1, 0, 1])
+  expect(await movesOf(one)).toEqual([['segment.joined', 'Added', true]])
+})
+
+test('removed by hand counts more than added, whichever contact stays', async () => {
+  const one = await made({ email: 'ada@example.com' })
+  const other = await made({ externalId: '7' })
+  const [first, second] = [await addSegment('First'), await addSegment('Second')]
+  await byHand(first, one, 'in')
+  await byHand(first, other, 'out')
+  await byHand(second, one, 'out')
+  await byHand(second, other, 'in')
+  expect(await merged(one, other)).toBe(one)
+  for (const id of [first, second]) {
+    expect(await choicesOf(id)).toEqual([{ contactId: one, included: false }])
+    expect(await membersOf(id)).toEqual([])
+    expect(await peopleOf(id)).toBe(0)
+  }
+  expect((await movesOf(one)).sort()).toEqual([
+    ['segment.left', 'First', true],
+    ['segment.left', 'Second', true],
+  ])
+})
+
+test('without a choice by hand, the contact is in the segments of both until the next update', async () => {
+  const one = await made({ email: 'ada@example.com' })
+  const other = await made({ externalId: '7', fields: { city: 'Delft' } })
+  const id = await addSegment('Delft', [{ on: 'contact:city', is: 'is', value: 'Delft' }])
+  await db.insertInto('segmentMembers').values({ segmentId: id, contactId: other }).execute()
+  await db.updateTable('segments').set({ people: 1 }).where('id', '=', id).execute()
+  expect(await merged(one, other)).toBe(one)
+  expect(await membersOf(id)).toEqual([one])
+  expect(await choicesOf(id)).toEqual([])
+  expect(await peopleOf(id)).toBe(1)
+  expect(await movesOf(one)).toEqual([['segment.joined', 'Delft', true]])
 })

@@ -54,6 +54,7 @@ interface Use {
   contacts: number
   emails: { id: string; name: string }[]
   patterns: { id: string; name: string }[]
+  segments: { id: string; name: string }[]
   /** How many duplicate rules. */
   rules: number
   total: number
@@ -721,8 +722,9 @@ function InUse({ title, use, onClose }: { title: string; use: Use; onClose: () =
   const text = useWords(fieldWords)
   const own = useWords(words)
   const { number } = useLanguage()
-  const { emails, patterns, rules, total } = use
-  const hidden = total - emails.length - patterns.length - rules
+  const { emails, patterns, segments, rules, total } = use
+  const shown = emails.length + patterns.length + segments.length + rules
+  const hidden = total - shown
   return (
     <Dialog
       width="medium"
@@ -745,6 +747,9 @@ function InUse({ title, use, onClose }: { title: string; use: Use; onClose: () =
             to={may('duplicates.view') ? '/settings/duplicate-rules' : undefined}
           />
         )}
+        {segments.map(({ id, name }) => (
+          <ListItem key={id} title={name} detail={text.usesSegment} to={`/segments/${id}`} />
+        ))}
         {hidden > 0 && <ListItem title={text.inUseHidden(hidden, number(hidden))} />}
       </List>
     </Dialog>

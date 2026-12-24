@@ -380,7 +380,7 @@ export function TimeField({
 
 export interface RuleProps {
   icon: Icon
-  /** What the rule is about, for the button that takes it away. */
+  /** What the rule is about, such as "the rule about the city". Also for the button that removes it. */
   label: string
   /** Words and fields that read as a sentence. Give the fields `hideLabel`. */
   children: ReactNode
@@ -389,11 +389,15 @@ export interface RuleProps {
 
 /** One rule in a filter or a segment, written as a sentence. */
 export function Rule({ icon, label, children, onRemove }: RuleProps) {
+  const text = useText()
   return (
     <div role="group" aria-label={label} className="flex items-start gap-2 py-1.5">
       <IconTile icon={icon} />
-      <div className="flex min-h-[38px] min-w-0 grow flex-wrap items-center gap-2">{children}</div>
-      <IconButton icon={XIcon} label={`Remove ${label}`} onClick={onRemove} />
+      {/* On one line of text, so a message under one of the fields does not move the others. */}
+      <div className="flex min-h-[38px] min-w-0 grow flex-wrap content-center items-baseline gap-2">
+        {children}
+      </div>
+      <IconButton icon={XIcon} label={text.remove(label)} onClick={onRemove} />
     </div>
   )
 }

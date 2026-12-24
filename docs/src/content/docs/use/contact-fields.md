@@ -34,6 +34,9 @@ When you remove an option, you choose what comes in its place for the contacts t
 remove one and replace it with the other. When you change a value, the contacts get the new one. Other systems may
 still use the old one.
 
+You cannot remove an option, or change its value, while a [segment](segments.md) has a rule about it. You can always
+change the label.
+
 ### Required, unique, searchable and sensitive
 
 - **Required** counts for new contacts, and when someone changes this field. Existing contacts without a value stay
@@ -67,10 +70,14 @@ cancel. You can also choose **Move up**, **Move down** or **Move to group** in t
 Each field is in the list of [personal fields](emails.md#personal-fields) in the editor. In the text it has its name,
 such as `{{contact:favorite_course}}`.
 
+## Use a field in a segment
+
+Every field can be in the rules of a [segment](segments.md).
+
 ## Delete a field
 
-You cannot delete a field while an email or a [pattern](patterns.md) uses it. Vocator shows which ones, with a link to
-each. The draft and the newest version of an email both count, so take the field out and publish the email again. Older
+You cannot delete a field while an email, a [pattern](patterns.md) or a [segment](segments.md) uses it. Vocator shows
+which ones, with a link to each. The draft and the newest version of an email both count, so take the field out and publish the email again. Older
 versions do not count.
 
 You first see how many contacts have the field filled in. After you delete it, nobody sees it any more. For 30 days

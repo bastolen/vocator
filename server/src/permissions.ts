@@ -123,6 +123,31 @@ export const corePermissions: PermissionGroup[] = [
     ],
   },
   {
+    ...{ id: 'segments', title: 'Segments', titles: { nl: 'Segmenten' }, plugin: false },
+    permissions: [
+      {
+        ...{ key: 'segments.view', ...usualTitles.view!, owned: false },
+        description:
+          'See segments with their rules and how many people are in them. Seeing who they are also needs View for contacts.',
+        descriptions: {
+          nl: 'Segmenten zien, met hun regels en hoeveel mensen erin zitten. Om te zien wie dat zijn, is ook Bekijken voor contacten nodig.',
+        },
+      },
+      {
+        ...{ key: 'segments.edit', ...usualTitles.edit!, owned: false, needs: 'segments.view' },
+        description: 'Make, change and copy segments, and add or remove people by hand.',
+        descriptions: {
+          nl: 'Segmenten maken, wijzigen en kopiëren, en mensen met de hand toevoegen of verwijderen.',
+        },
+      },
+      {
+        ...{ key: 'segments.delete', ...usualTitles.delete!, owned: false, needs: 'segments.view' },
+        description: 'Delete segments for good. The contacts stay.',
+        descriptions: { nl: 'Segmenten definitief verwijderen. De contacten blijven.' },
+      },
+    ],
+  },
+  {
     ...{ id: 'emails', title: 'Emails', titles: { nl: 'E-mails' }, plugin: false },
     permissions: [
       {
@@ -205,6 +230,22 @@ export const corePermissions: PermissionGroup[] = [
         ...{ key: 'users.delete', ...usualTitles.delete!, owned: false, needs: 'users.view' },
         description: 'Delete anyone for good, except administrators.',
         descriptions: { nl: 'Iedereen definitief verwijderen, behalve beheerders.' },
+      },
+    ],
+  },
+  {
+    ...{ id: 'general', title: 'General settings', titles: { nl: 'Algemene instellingen' } },
+    plugin: false,
+    permissions: [
+      {
+        ...{ key: 'general.view', ...usualTitles.view!, owned: false },
+        description: 'See the time zone and the default country for phone numbers.',
+        descriptions: { nl: 'De tijdzone en het standaardland voor telefoonnummers zien.' },
+      },
+      {
+        ...{ key: 'general.edit', ...usualTitles.edit!, owned: false, needs: 'general.view' },
+        description: 'Choose the time zone and the default country for phone numbers.',
+        descriptions: { nl: 'De tijdzone en het standaardland voor telefoonnummers kiezen.' },
       },
     ],
   },

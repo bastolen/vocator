@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { cx } from './base.tsx'
 import { useLanguage, useText } from './language.tsx'
 
@@ -81,6 +81,253 @@ export function Bars({ label, bars, limit, highlight = bars.length - 1, height =
             ))}
           </tbody>
         </table>
+      </details>
+    </figure>
+  )
+}
+
+export interface LineNumbers {
+  /** What the numbers are, such as "People". */
+  title: string
+  /** One for each period. */
+  values: number[]
+}
+
+export interface LineProps {
+  /** Says what the chart shows, in one sentence. */
+  label: string
+  /** Every hour, day, week or month, from old to new, the way people read it. */
+  periods: string[]
+  /** One to three lines on the same scale. The first is the one to look at. */
+  lines: LineNumbers[]
+  height?: number
+}
+
+/** A few round numbers from zero to this one. */
+function roundNumbers(most: number) {
+  const rough = Math.max(1, most / 4)
+  const ten = 10 ** Math.floor(Math.log10(rough))
+  const step = ten * [1, 2, 5, 10].find((size) => size * ten >= rough)!
+  const count = Math.max(1, Math.ceil(most / step))
+  return Array.from({ length: count + 1 }, (_, index) => index * step)
+}
+
+/** Each line has its own pattern too, for whoever cannot tell the colors apart. */
+const looks = [
+  { line: 'stroke-link', dot: 'bg-link', width: 3 },
+  { line: 'stroke-line-second', dot: 'bg-line-second', width: 2, dashes: '7 4' },
+  { line: 'stroke-line-third', dot: 'bg-line-third', width: 2.5, dashes: '0.1 5' },
+]
+type Look = (typeof looks)[number]
+
+const Stroke = ({ look, path }: { look: Look; path: string }) => (
+  <path
+    d={path}
+    fill="none"
+    className={look.line}
+    strokeWidth={look.width}
+    strokeDasharray={look.dashes}
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    vectorEffect="non-scaling-stroke"
+  />
+)
+
+const Sample = ({ look }: { look: Look }) => (
+  <svg width="26" height="8" className="shrink-0">
+    <Stroke look={look} path="M2 4H24" />
+  </svg>
+)
+
+/** How a number changes, with up to two other numbers that explain why. */
+export function Line({ label, periods, lines, height = 240 }: LineProps) {
+  const text = useText()
+  const { number } = useLanguage()
+  const [here, setHere] = useState<number>()
+  const last = periods.length - 1
+  if (last < 0) return null
+  const x = (index: number) => (last ? (100 * index) / last : 100)
+  const marks = roundNumbers(Math.max(...lines.flatMap(({ values }) => values)))
+  const high = marks.at(-1)!
+  const y = (value: number) => 100 - (100 * value) / high
+  const shown = here ?? last
+
+  function point(event: PointerEvent<HTMLElement>) {
+    const { left, right, width } = event.currentTarget.getBoundingClientRect()
+    const isMirrored = getComputedStyle(event.currentTarget).direction === 'rtl'
+    const part = (isMirrored ? right - event.clientX : event.clientX - left) / width
+    setHere(Math.round(Math.min(1, Math.max(0, part)) * last))
+  }
+  function onKeyDown(event: KeyboardEvent<HTMLElement>) {
+    const isMirrored = getComputedStyle(event.currentTarget).direction === 'rtl'
+    const later = isMirrored ? 'ArrowLeft' : 'ArrowRight'
+    const earlier = isMirrored ? 'ArrowRight' : 'ArrowLeft'
+    const { key } = event
+    if (key === 'Escape') return setHere(undefined)
+    let next
+    if (key === later || key === 'ArrowUp') next = Math.min(last, shown + 1)
+    else if (key === earlier || key === 'ArrowDown') next = Math.max(0, shown - 1)
+    else if (key === 'Home') next = 0
+    else if (key === 'End') next = last
+    else return
+    event.preventDefault()
+    setHere(next)
+  }
+
+  return (
+    <figure aria-label={label} className="m-0">
+      <div
+        role="slider"
+        tabIndex={0}
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={last}
+        aria-valuenow={shown}
+        aria-valuetext={[
+          periods[shown],
+          ...lines.map(({ title, values }) => `${title}: ${number(values[shown] ?? 0)}`),
+        ].join(', ')}
+        onKeyDown={onKeyDown}
+        onFocus={() => setHere((here) => here ?? last)}
+        onBlur={() => setHere(undefined)}
+        className="grid touch-pan-y grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 rounded-control text-small text-text-muted"
+      >
+        <div className="col-start-2 flex flex-wrap gap-x-5 pb-3">
+          {lines.map(({ title }, index) => (
+            <span key={title} className="flex items-center gap-2 text-text">
+              <Sample look={looks[index]!} />
+              {title}
+            </span>
+          ))}
+        </div>
+        <div className="relative col-start-1 text-end tabular-nums" style={{ height }}>
+          {/* Makes room for the longest one. */}
+          <span className="invisible">{number(high)}</span>
+          {marks.map((mark) => (
+            <span
+              key={mark}
+              className="absolute end-0 -translate-y-1/2"
+              style={{ top: `${y(mark)}%` }}
+            >
+              {number(mark)}
+            </span>
+          ))}
+        </div>
+        <div
+          className="relative"
+          style={{ height }}
+          onPointerMove={point}
+          onPointerDown={point}
+          onPointerLeave={({ pointerType }) => pointerType === 'mouse' && setHere(undefined)}
+        >
+          {marks.map((mark) => (
+            <span
+              key={mark}
+              className="absolute inset-x-0 border-t border-line"
+              style={{ top: `${y(mark)}%` }}
+            />
+          ))}
+          {here !== undefined && (
+            <span
+              className="absolute inset-y-0 border-s border-text-muted"
+              style={{ insetInlineStart: `${x(here)}%` }}
+            />
+          )}
+          <svg
+            width="100%"
+            height="100%"
+            viewBox="0 0 100 100"
+            preserveAspectRatio="none"
+            className="absolute inset-0 overflow-visible rtl:-scale-x-100"
+          >
+            {lines.map(({ values }, index) => (
+              <Stroke
+                key={index}
+                look={looks[index]!}
+                path={values.map((one, at) => `${at ? 'L' : 'M'}${x(at)} ${y(one)}`).join('')}
+              />
+            ))}
+          </svg>
+          {lines.map(({ values }, index) => {
+            // The first line shows where it is now. The others only when there is no line yet.
+            if (here === undefined && index > 0 && last > 0) return null
+            return (
+              <span
+                key={index}
+                className={cx(
+                  'absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full ring-2 ring-surface rtl:translate-x-1/2',
+                  looks[index]!.dot,
+                )}
+                style={{ insetInlineStart: `${x(shown)}%`, top: `${y(values[shown] ?? 0)}%` }}
+              />
+            )
+          })}
+          {here !== undefined && (
+            <span
+              className="pointer-events-none absolute top-0 z-10 w-max max-w-56 rounded-control bg-float px-3 py-2 text-text shadow-float"
+              style={
+                x(here) > 50
+                  ? { insetInlineEnd: `${102 - x(here)}%` }
+                  : { insetInlineStart: `${x(here) + 2}%` }
+              }
+            >
+              <span className="block pb-1 text-text-muted">{periods[here]}</span>
+              {lines.map(({ title, values }, index) => (
+                <span key={title} className="flex items-center gap-2">
+                  <Sample look={looks[index]!} />
+                  <span className="grow pe-3">{title}</span>
+                  <b className="font-semibold tabular-nums">{number(values[here] ?? 0)}</b>
+                </span>
+              ))}
+            </span>
+          )}
+        </div>
+        <div className="col-start-2 flex justify-between gap-4 pt-2">
+          <span>{last > 0 && periods[0]}</span>
+          <span className="text-end">{periods[last]}</span>
+        </div>
+      </div>
+      <details className="mt-1 text-small">
+        <summary className="w-max rounded-tag py-1 text-link">{text.showNumbers}</summary>
+        <div tabIndex={0} role="region" aria-label={label} className="max-h-72 overflow-y-auto">
+          <table className="mt-1 w-full max-w-lg text-start">
+            <thead>
+              <tr className="text-text-muted">
+                <th scope="col" className="py-1 text-start font-normal">
+                  {text.moment}
+                </th>
+                {lines.map(({ title }) => (
+                  <th key={title} scope="col" className="py-1 ps-4 text-end font-normal">
+                    {title}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {/* The newest first. */}
+              {periods
+                .map((period, at) => (
+                  <tr key={at} className="border-t border-line">
+                    <th scope="row" className="py-1 text-start font-normal">
+                      {period}
+                    </th>
+                    {lines.map(({ title, values }, index) => (
+                      <td
+                        key={title}
+                        className={cx(
+                          'py-1 ps-4 text-end tabular-nums',
+                          index === 0 && 'font-semibold',
+                        )}
+                      >
+                        {number(values[at] ?? 0)}
+                      </td>
+                    ))}
+                  </tr>
+                ))
+                .toReversed()}
+            </tbody>
+          </table>
+        </div>
       </details>
     </figure>
   )

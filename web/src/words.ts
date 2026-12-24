@@ -33,12 +33,20 @@ const en = {
     'last-field-group': 'There has to be at least one group.',
     'field-name-taken': 'There is already a field with this name.',
     'field-in-use':
-      'An email, a pattern or a duplicate rule uses this field, so you cannot delete it.',
+      'An email, a pattern, a segment or a duplicate rule uses this field, so you cannot delete it.',
     'duplicate-field': 'A field cannot be compared in this way. Reload the page and try again.',
     'duplicate-all-empty': 'At least one field has to be filled in.',
     'duplicate-fuzzy-update': 'A rule with a fuzzy field can only show possible duplicates.',
     'no-duplicate-rule': 'This rule does not exist any more.',
     'no-duplicate-pair': 'These contacts are not in the list any more.',
+    'option-in-segment':
+      'A segment has a rule about an option that you remove. Change that segment first.',
+    'no-segment': 'This segment does not exist any more.',
+    'segment-name-taken': 'There is already a segment with this name.',
+    'segment-in-use': 'Another segment has a rule about this one, so you cannot delete it.',
+    'segment-circle':
+      'This segment is in the rules of a segment that you chose, so they would wait for each other.',
+    'segment-rules': 'One of the rules is not finished.',
     'field-value': 'This value does not fit in the field.',
     'field-required': 'This field is required.',
     'field-range': 'The lowest number is higher than the highest.',
@@ -246,6 +254,7 @@ const en = {
   home: 'Vocator, go to the start',
   menu: 'Menu',
   contacts: 'Contacts',
+  segments: 'Segments',
   loseTitle: 'Discard what you typed?',
   loseText: 'It is not saved yet.',
   lose: 'Discard',
@@ -257,6 +266,14 @@ const en = {
   themes: 'Themes',
   people: 'People',
   thisVocator: 'This Vocator',
+  general: 'General',
+  timeZone: 'Time zone',
+  timeZoneHint:
+    'Decides when a day starts, for example for "is today" in the rules of segments. It counts from the next update.',
+  defaultCountry: 'Default country for phone numbers',
+  defaultCountryHint:
+    'For a number without a country code, when the contact has no country. Vocator uses it to find duplicates.',
+  noCountry: 'No default country',
   accountMenu: (name: string) => `${name}, your account`,
 
   // Your account
@@ -620,7 +637,7 @@ const nl: typeof en = {
     'field-group-taken': 'Er is al een groep met deze naam.',
     'last-field-group': 'Er moet minstens één groep zijn.',
     'field-in-use':
-      'Een e-mail, patroon of regel voor dubbele contacten gebruikt dit veld, dus je kunt het niet verwijderen.',
+      'Een e-mail, patroon, segment of regel voor dubbele contacten gebruikt dit veld, dus je kunt het niet verwijderen.',
     'duplicate-field':
       'Een veld kan niet op deze manier worden vergeleken. Laad de pagina opnieuw en probeer het nog eens.',
     'duplicate-all-empty': 'Minstens één veld moet ingevuld zijn.',
@@ -628,6 +645,15 @@ const nl: typeof en = {
       'Een regel met een fuzzy veld kan alleen mogelijk dubbele contacten tonen.',
     'no-duplicate-rule': 'Deze regel bestaat niet meer.',
     'no-duplicate-pair': 'Deze contacten staan niet meer in de lijst.',
+    'option-in-segment':
+      'Een segment heeft een regel over een optie die je verwijdert. Wijzig eerst dat segment.',
+    'no-segment': 'Dit segment bestaat niet meer.',
+    'segment-name-taken': 'Er is al een segment met deze naam.',
+    'segment-in-use':
+      'Een ander segment heeft een regel over dit segment, dus je kunt het niet verwijderen.',
+    'segment-circle':
+      'Dit segment zit in de regels van een segment dat je koos, dus ze zouden op elkaar wachten.',
+    'segment-rules': 'Een van de regels is niet af.',
     'field-name-taken': 'Er is al een veld met deze naam.',
     'field-value': 'Deze waarde past niet in het veld.',
     'field-required': 'Dit veld is verplicht.',
@@ -844,6 +870,7 @@ const nl: typeof en = {
   home: 'Vocator, naar het begin',
   menu: 'Menu',
   contacts: 'Contacten',
+  segments: 'Segmenten',
   loseTitle: 'Weggooien wat je hebt getypt?',
   loseText: 'Het is nog niet opgeslagen.',
   lose: 'Weggooien',
@@ -855,6 +882,14 @@ const nl: typeof en = {
   themes: 'Thema’s',
   people: 'Mensen',
   thisVocator: 'Deze Vocator',
+  general: 'Algemeen',
+  timeZone: 'Tijdzone',
+  timeZoneHint:
+    'Bepaalt wanneer een dag begint, bijvoorbeeld voor "is vandaag" in de regels van segmenten. Dit telt vanaf de volgende update.',
+  defaultCountry: 'Standaardland voor telefoonnummers',
+  defaultCountryHint:
+    'Voor een nummer zonder landcode, als het contact geen land heeft. Vocator gebruikt het om dubbele contacten te vinden.',
+  noCountry: 'Geen standaardland',
   accountMenu: (name) => `${name}, je account`,
 
   yourAccount: 'Je account',

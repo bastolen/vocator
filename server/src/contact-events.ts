@@ -52,7 +52,11 @@ export interface ContactChanges {
 interface NewEvent {
   contactId: string
   /** One of a plugin looks like `hello:greeted`. */
-  kind: `contact.${'added' | 'changed' | 'merged' | 'different'}` | 'note' | `${string}:${string}`
+  kind:
+    | `contact.${'added' | 'changed' | 'merged' | 'different'}`
+    | `segment.${'joined' | 'left'}`
+    | 'note'
+    | `${string}:${string}`
   /** The colleague who did it. */
   userId?: string
   /** Without it, it is now. */
@@ -63,8 +67,8 @@ interface NewEvent {
 
 /**
  * Adds something to the timeline of a contact. Everything that adds or changes a contact goes through
- * here. Give it the transaction of the change, so there is never one without the other. Never put the
- * value of a sensitive field in it.
+ * here, except an update of a segment, which adds many at once. Give it the transaction of the change,
+ * so there is never one without the other. Never put the value of a sensitive field in it.
  */
 export async function addEvent(
   db: Kysely<Database>,
@@ -76,8 +80,9 @@ export async function addEvent(
       ...{ contactId, kind, note, userId },
       details: { ...details },
       userName: userId && sql<string>`(select name from users where id = ${userId})`,
-      // A clock that is wrong would otherwise keep something at the top.
-      ...(at && { at: sql<Date>`least(${at}::timestamptz, now())` }),
+      // Not when the transaction began, because it can wait for another change. A clock that is wrong
+      // would otherwise keep something at the top.
+      at: sql<Date>`least(${at ?? null}::timestamptz, clock_timestamp())`,
     })
     .returning('id')
     .executeTakeFirstOrThrow()

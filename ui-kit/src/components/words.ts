@@ -137,6 +137,7 @@ const en = {
   copy: 'Copy',
   copied: 'Copied',
   showNumbers: 'Show the numbers',
+  moment: 'When',
   activeWeeks: (active: number, weeks: number) => `Active in ${active} of the last ${weeks} weeks`,
   waiting: (count: string) => `${count} waiting`,
 
@@ -264,6 +265,7 @@ const nl: Words = {
   copy: 'Kopiëren',
   copied: 'Gekopieerd',
   showNumbers: 'Toon de getallen',
+  moment: 'Wanneer',
   activeWeeks: (active, weeks) => `Actief in ${active} van de laatste ${weeks} weken`,
   waiting: (count) => `${count} wachten`,
 

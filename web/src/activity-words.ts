@@ -9,6 +9,9 @@ interface KindWords {
 }
 
 /** The words of the activity log. Every kind of the server needs them. */
+const countryIn = (language: string, code: string) =>
+  new Intl.DisplayNames(language, { type: 'region' }).of(code)
+
 const en = {
   intro: (days: number) =>
     `Who signed in and who changed what. Vocator deletes this after ${plural('en', days, { one: '1 day', other: `${days} days` })}.`,
@@ -84,9 +87,12 @@ const en = {
     theme: 'Themes',
     template: 'Templates',
     mail: 'Email',
+    general: 'General settings',
     pattern: 'Patterns',
     contact: 'Contacts',
     duplicates: 'Duplicate rules',
+    field: 'Contact fields',
+    segment: 'Segments',
     plugin: 'Plugins',
   } as Record<string, string>,
   kinds: {
@@ -284,6 +290,17 @@ const en = {
       label: 'Template deleted',
       sentence: (who, what) => `${who} deleted the template ${what}`,
     },
+    'general.time-zone': {
+      label: 'Time zone changed',
+      sentence: (who, _, { from, to }) => `${who} changed the time zone from ${from} to ${to}`,
+    },
+    'general.country': {
+      label: 'Default country changed',
+      sentence: (who, _, { to }) =>
+        to
+          ? `${who} changed the default country for phone numbers to ${countryIn('en', String(to))}`
+          : `${who} removed the default country for phone numbers`,
+    },
     'mail.changed': {
       label: 'Email settings changed',
       sentence: (who) => `${who} changed how Vocator sends email`,
@@ -365,6 +382,22 @@ const en = {
     'duplicates.deleted': {
       label: 'Duplicate rule deleted',
       sentence: (who, what) => `${who} deleted the duplicate rule ${what}`,
+    },
+    'segment.made': {
+      label: 'Segment made',
+      sentence: (who, what) => `${who} made the segment ${what}`,
+    },
+    'segment.changed': {
+      label: 'Segment changed',
+      sentence: (who, what) => `${who} changed the segment ${what}`,
+    },
+    'segment.copied': {
+      label: 'Segment copied',
+      sentence: (who, what, { copyOf }) => `${who} made the segment ${what} as a copy of ${copyOf}`,
+    },
+    'segment.deleted': {
+      label: 'Segment deleted',
+      sentence: (who, what) => `${who} deleted the segment ${what}`,
     },
     'plugin.added': {
       label: 'Plugin added',
@@ -451,9 +484,12 @@ const nl: typeof en = {
     theme: 'Thema’s',
     template: 'Templates',
     mail: 'E-mail',
+    general: 'Algemene instellingen',
     pattern: 'Patronen',
     contact: 'Contacten',
     duplicates: 'Dubbele contacten',
+    field: 'Contactvelden',
+    segment: 'Segmenten',
     plugin: 'Plugins',
   },
   kinds: {
@@ -672,6 +708,18 @@ const nl: typeof en = {
       label: 'Template verwijderd',
       sentence: (who, what) => `${who} heeft de template ${what} verwijderd`,
     },
+    'general.time-zone': {
+      label: 'Tijdzone gewijzigd',
+      sentence: (who, _, { from, to }) =>
+        `${who} heeft de tijdzone gewijzigd van ${from} naar ${to}`,
+    },
+    'general.country': {
+      label: 'Standaardland gewijzigd',
+      sentence: (who, _, { to }) =>
+        to
+          ? `${who} heeft het standaardland voor telefoonnummers gewijzigd naar ${countryIn('nl', String(to))}`
+          : `${who} heeft het standaardland voor telefoonnummers verwijderd`,
+    },
     'mail.changed': {
       label: 'E-mailinstellingen gewijzigd',
       sentence: (who) => `${who} heeft gewijzigd hoe Vocator e-mail verstuurt`,
@@ -753,6 +801,23 @@ const nl: typeof en = {
     'duplicates.deleted': {
       label: 'Regel voor dubbele contacten verwijderd',
       sentence: (who, what) => `${who} heeft de regel voor dubbele contacten ${what} verwijderd`,
+    },
+    'segment.made': {
+      label: 'Segment gemaakt',
+      sentence: (who, what) => `${who} heeft het segment ${what} gemaakt`,
+    },
+    'segment.changed': {
+      label: 'Segment gewijzigd',
+      sentence: (who, what) => `${who} heeft het segment ${what} gewijzigd`,
+    },
+    'segment.copied': {
+      label: 'Segment gekopieerd',
+      sentence: (who, what, { copyOf }) =>
+        `${who} heeft het segment ${what} gemaakt als kopie van ${copyOf}`,
+    },
+    'segment.deleted': {
+      label: 'Segment verwijderd',
+      sentence: (who, what) => `${who} heeft het segment ${what} verwijderd`,
     },
     'plugin.added': {
       label: 'Plugin toegevoegd',

@@ -1,6 +1,7 @@
 import { api } from '@vocator/plugin-kit/screen'
 import { useCallback, useEffect, useState } from 'react'
 import type { ContactChanges } from '../../../server/src/contact-events.ts'
+import type { SegmentMove } from '../../../server/src/segment-uses.ts'
 
 /** Something that happened with a contact. */
 export interface ContactEvent {
@@ -11,14 +12,14 @@ export interface ContactEvent {
   userName: string | null
   /** The name of another contact that it is about, when this person may see it. */
   other?: string | null
-  details: ContactChanges & { what?: string; detail?: string }
+  details: ContactChanges & Partial<SegmentMove> & { what?: string; detail?: string }
   note: string | null
   changedAt: string | null
   mayEdit: boolean
   mayDelete: boolean
 }
 
-export type Only = '' | 'notes' | 'changes' | 'plugins'
+export type Only = '' | 'notes' | 'changes' | 'segments' | 'plugins'
 
 interface Answer {
   events: ContactEvent[]

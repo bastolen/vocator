@@ -58,6 +58,9 @@ export interface Database {
   contactTags: { contactId: string; tagId: string }
 }
 
+/** Makes SQL for the value of one contact. Empty is `null`. */
+export type ContactRuleValue = (contactId: Expression<string>) => Expression<unknown>
+
 /** Whose items a permission covers: your own, those of everyone with your role, or all. */
 export type Reach = 'own' | 'role' | 'all'
 
@@ -382,6 +385,16 @@ export interface PluginContext {
    * package.json. Values of sensitive fields do not come here.
    */
   checkFieldType(key: string, check: FieldCheck): void
+  /**
+   * Adds something that segments can have a rule about, by its key under `rules` in the package.json.
+   * Give the value of one contact as SQL. Vocator makes the operators and the fields for its type:
+   *
+   *   addContactRule('orders', (contact) => sql`
+   *     select count(*) from shop_orders where contact_id = ${contact}`)
+   *
+   * It runs for every contact, so put an index on what it looks for.
+   */
+  addContactRule(key: string, value: ContactRuleValue): void
   /**
    * Adds a way to send email to the page about email, next to those of Vocator. One for each plugin.
    * It is used once an administrator chooses it.

@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import type {
   Comparison,
   ContactsMerged,
+  ContactRuleValue,
   Database,
   EmailBlock,
   FieldCheck,
@@ -24,6 +25,7 @@ import { saveContact } from './save-contact.ts'
 import { emailRequestsRouter, ownEmailRequestRouter } from './email-requests.ts'
 import { emailsRouter } from './emails.ts'
 import { mergeRouter, type Movers } from './merge-contacts.ts'
+import { generalRouter } from './general.ts'
 import { mergeSourcesRouter } from './merge-sources.ts'
 import { createRedirects, isPage } from './redirects.ts'
 import { migrate } from './database.ts'
@@ -49,11 +51,14 @@ import {
 } from './plugins.ts'
 import { readPluginPattern, type ReadyPattern } from './ready-patterns.ts'
 import { rolesRouter } from './roles.ts'
+import type { PluginRules } from './rule-query.ts'
 import { createVault, useNewestSecret } from './secrets.ts'
 import { securityRouter } from './security.ts'
+import { segmentsRouter } from './segments.ts'
 import { templatesRouter, themesRouter } from './themes.ts'
 import { createSettings, type Env } from './settings.ts'
 import { timelineRouter } from './timeline.ts'
+import { openTimeZone } from './time-zone.ts'
 import { usersRouter } from './users.ts'
 import { trustProxy } from './visitor.ts'
 
@@ -75,6 +80,8 @@ interface Options {
   webDir: string
   /** After how many days an entry of the activity log is deleted. */
   activityDays: number
+  /** Gets the rules for segments of every plugin that starts. */
+  rules?: PluginRules
 }
 
 /** What the browser gets to know about a plugin. */
@@ -108,11 +115,13 @@ export async function createApp({
   pluginsDir,
   webDir,
   activityDays,
+  rules = new Map(),
 }: Options) {
   const vault = createVault(secret)
   const settings = createSettings(db, vault, env)
   const country = openCountry(settings)
   const mailSettings = openMailSettings(settings)
+  const timeZone = openTimeZone(settings)
   const mail = createMail(mailSettings, sendMail)
   const auth = createAuth({ db, publicUrl, secret, mail, cookiePrefix })
   await useNewestSecret(db, vault)
@@ -216,10 +225,11 @@ export async function createApp({
   const ways: PluginWays = new Map()
   api.use('/contacts', contactsRouter({ db, allow, fieldTypes, ways }))
   api.use('/duplicates', duplicatesRouter({ db, allow, ways, country: country.current }))
-  api.use('/contacts', timelineRouter({ db, allow }))
+  api.use('/contacts', timelineRouter({ db, allow, rules }))
   const movers: Movers = new Map()
-  api.use('/contacts', mergeRouter({ db, allow, ways, movers }))
+  api.use('/contacts', mergeRouter({ db, allow, ways, movers, rules }))
   api.use('/contact-fields', contactFieldsRouter({ db, allow, fieldTypes }))
+  api.use('/segments', segmentsRouter({ db, allow, rules, timeZone: timeZone.current }))
   // Plugins start later, and add their blocks then.
   const maker = { publicUrl, plugins: createPluginBlocks() }
   api.use('/emails', emailsRouter({ db, allow, maker, mail }))
@@ -230,6 +240,7 @@ export async function createApp({
   api.use('/templates', templatesRouter({ db, allow, maker }))
   api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups))
   api.use('/addresses', adminOnly, auth.confirmChanges, addressesRouter(db, addresses))
+  api.use('/general', generalRouter({ db, allow, timeZone, country }))
   api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings }))
   api.use(
     '/activity',
@@ -262,6 +273,7 @@ export async function createApp({
     contactEvents,
     mergeSources,
     comparisons,
+    rules: ownRules,
     problem = null,
     serverFile,
     screenDir,
@@ -269,6 +281,7 @@ export async function createApp({
     let error: string | null = problem
     const checks = new Map<string, FieldCheck>()
     const ownWays = new Map<string, Comparison>()
+    const values = new Map<string, ContactRuleValue>()
     if (problem) console.error(`Plugin ${packageName} did not start. ${problem}`)
     else if (serverFile) {
       try {
@@ -310,6 +323,12 @@ export async function createApp({
             }
             checks.set(key, check)
           },
+          addContactRule(key, value) {
+            if (!ownRules.some(({ on }) => on === `${id}:${key}`)) {
+              throw new Error(`"${key}" is not under "rules" in the package.json.`)
+            }
+            values.set(`${id}:${key}`, value)
+          },
           async record(db, entry) {
             const kind = `${id}:${entry.kind}` as const
             if (!activity.some((known) => known.kind === kind)) {
@@ -338,6 +357,8 @@ export async function createApp({
         if (noWay) throw new Error(`server.ts does not add the comparison "${noWay.key}".`)
         const missing = blocks.find(({ key }) => !own.has(key))
         if (missing) throw new Error(`server.ts does not add the block "${missing.key}".`)
+        const noRule = ownRules.find(({ on }) => !values.has(on))
+        if (noRule) throw new Error(`server.ts does not add the rule "${noRule.title}".`)
         for (const [key, block] of own) maker.plugins.add(id, key, block)
         maker.plugins.patterns.push(...patterns.values())
         if (mover) movers.set(id, mover)
@@ -351,6 +372,10 @@ export async function createApp({
     }
     if (!error) {
       maker.plugins.sources.push(...mergeSources)
+      for (const rule of ownRules) {
+        const subject = { ...rule, sensitive: false, plugin: { title, titles } }
+        rules.set(rule.on, { subject, value: values.get(rule.on)! })
+      }
       for (const { key, base } of ownTypes) {
         fieldTypes.set(`${id}:${key}`, { base, check: checks.get(key) })
       }

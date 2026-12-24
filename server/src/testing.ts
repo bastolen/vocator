@@ -8,6 +8,7 @@ import { connect, migrate } from './database.ts'
 import { server as postgres } from './development.ts'
 import type { SendMail } from './mail.ts'
 import { migrations } from './migrations/index.ts'
+import type { PluginRules } from './rule-query.ts'
 import type { Env } from './settings.ts'
 import { makeAdmin } from './users.ts'
 
@@ -48,6 +49,8 @@ interface Options {
   secret?: string
   /** To start again at the same address, so browsers keep their cookies. */
   port?: number
+  /** To get the rules that plugins add for segments. */
+  rules?: PluginRules
 }
 
 export type Send = (path: string, init?: RequestInit & { json?: unknown }) => Promise<Response>
@@ -66,6 +69,7 @@ export async function startVocator({
   activityDays = 31,
   secret = testSecret,
   port,
+  rules,
 }: Options) {
   port ??= await freePort()
   const publicUrl = `http://127.0.0.1:${port}`
@@ -78,6 +82,7 @@ export async function startVocator({
     pluginsDir,
     webDir,
     activityDays,
+    rules,
   })
   const server = app.listen(port, '127.0.0.1')
   await once(server, 'listening')

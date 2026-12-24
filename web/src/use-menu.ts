@@ -1,6 +1,7 @@
 import {
   CopyIcon,
   EnvelopeSimpleIcon,
+  FunnelSimpleIcon,
   PuzzlePieceIcon,
   SquaresFourIcon,
   UsersIcon,
@@ -71,6 +72,12 @@ export function useMenu(plugins: Plugin[]): MenuCategory[] {
             ...addedTo('contacts'),
           ]
         : addedTo('contacts'),
+    },
+    {
+      title: text.segments,
+      items: may('segments.view')
+        ? [{ to: '/segments', title: text.segments, icon: FunnelSimpleIcon }]
+        : [],
     },
     {
       title: text.content,
