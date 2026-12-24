@@ -23,6 +23,7 @@ export function SpacerBlock({
   /** Where the edge is while someone drags it. The email only changes at the end, as one step. */
   const [dragged, setDragged] = useState<number>()
   const start = useRef({ y: 0, height: 0 })
+  const edge = useRef<HTMLSpanElement>(null)
   const height = dragged ?? block.height
   const isWrong = (typed: string) => !/^\d+$/.test(typed) || within(Number(typed)) !== Number(typed)
   const isChosen = tools.selected?.id === block.id
@@ -50,6 +51,8 @@ export function SpacerBlock({
       block={block}
       label={label}
       tools={tools}
+      enterTo="height"
+      onEnter={() => edge.current?.focus()}
       settings={
         <div onBlur={() => setTyped(undefined)}>
           <NumberField
@@ -77,9 +80,10 @@ export function SpacerBlock({
         )}
         {isChosen && (
           <span
+            ref={edge}
             data-edge
             role="separator"
-            tabIndex={0}
+            tabIndex={-1}
             aria-orientation="horizontal"
             aria-label={text.height}
             aria-valuemin={least}

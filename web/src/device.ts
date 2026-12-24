@@ -25,3 +25,12 @@ export function readDevice(userAgent: string | null) {
   const system = find(systems)
   return { browser: find(browsers), system, phone: /iPhone|Android/.test(system ?? '') }
 }
+
+/** For the names of keys. */
+export const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent)
+export const altKey = isMac ? '⌥' : 'Alt'
+/** Cmd or Ctrl with a letter: what to show, and what a screen reader gets. */
+export const withMod = (letter: string, shift = false) => ({
+  keys: isMac ? `${shift ? '⇧' : ''}⌘${letter}` : `Ctrl+${shift ? 'Shift+' : ''}${letter}`,
+  'aria-keyshortcuts': `${isMac ? 'Meta' : 'Control'}+${shift ? 'Shift+' : ''}${letter}`,
+})

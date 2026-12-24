@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { mostSelectors, scopeCss } from './email-css.ts'
-import { EmailStyle, Style } from './email-style.ts'
+import { Colour, EmailStyle, Style } from './email-style.ts'
 
 /**
  * What an email is made of: a subject, a line for the inbox and a list of blocks. It is stored as
@@ -24,6 +24,9 @@ export const Words = (most: number) =>
 const look = {
   bold: z.literal(true).optional(),
   italic: z.literal(true).optional(),
+  underline: z.literal(true).optional(),
+  strike: z.literal(true).optional(),
+  color: Colour.optional(),
   link: Words(2000).optional(),
 }
 // `fallback` is for people of whom Vocator does not know this.
@@ -35,7 +38,7 @@ const Part = z.discriminatedUnion('type', [
   z.object({ ...field, ...look }),
 ])
 export const Parts = z.array(Part).max(500)
-/** The same without bold, italic and links, for where an email program shows only letters. */
+/** The same without formatting and links, for where an email program shows only letters. */
 const PlainParts = z
   .array(
     z.discriminatedUnion('type', [

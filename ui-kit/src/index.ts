@@ -2,7 +2,13 @@ export * from './components/actions.tsx'
 export { cx, Glyph, IconTile, type Icon, type Tone } from './components/base.tsx'
 export * from './components/campaign.tsx'
 export * from './components/charts.tsx'
-export { ColorField, type ColorFieldProps, type ThemeColor } from './components/color.tsx'
+export {
+  ColorChoices,
+  ColorField,
+  type ColorChoicesProps,
+  type ColorFieldProps,
+  type ThemeColor,
+} from './components/color.tsx'
 export * from './components/data.tsx'
 export * from './components/dialogs.tsx'
 export * from './components/feedback.tsx'
@@ -90,3 +96,4 @@ export {
   type SizeFieldProps,
 } from './components/styling.tsx'
 export { TypedChoices, type TypedChoicesProps } from './components/typed-choices.tsx'
+export { TypedList, type TypedListProps } from './components/typed-list.tsx'

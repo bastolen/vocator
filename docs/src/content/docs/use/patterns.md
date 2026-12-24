@@ -43,15 +43,15 @@ group.
 
 - **Mouse**: click the first block, and then the last one while you hold Shift.
 - **Keyboard**: go to a block and press Shift with up or down. Escape stops it.
-- **Touch**: choose **Also select the next block** under **Move**.
 
 You can also delete the selected blocks together.
 
 ## Insert a pattern
 
 You find your patterns at the side of the editor, under **Patterns**. Drag one to its place, or choose it to add
-it after the selected block. **Search** finds blocks and patterns by their name or category while you type. In
-every menu that adds a block, you can also choose **Insert a pattern**.
+it after the selected block. **Search** finds blocks and patterns by their name or category while you type, and
+the tabs show how many there are of each. In every menu that adds a block, you can also choose **Insert a
+pattern**.
 
 All blocks of a pattern stay together. If one of them cannot be in the group or column where you are, they all
 come after it. A synced pattern is never in a group or in columns.

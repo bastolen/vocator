@@ -4,6 +4,7 @@ import { useRef } from 'react'
 import type { Details } from '../../../server/src/email-content.ts'
 import { finalOf, Frame, type Tools } from './block.tsx'
 import { boxCss, classesOf, textCss } from './look.ts'
+import { typeAtEnd } from './rich-text.tsx'
 import { TextPart, useTextButtons } from './text-part.tsx'
 import { emailWords } from './words.ts'
 
@@ -19,13 +20,13 @@ export function DetailsBlock({
 }) {
   const text = useWords(emailWords)
   const inside = useRef<HTMLDivElement>(null)
-  const { onActive, buttons } = useTextButtons()
+  const { onActive, buttons } = useTextButtons(block, tools)
   // Tiptap can call this after a change from elsewhere, so it needs the newest block.
   const now = useRef(block)
   now.current = block
   const final = finalOf(block, tools)
   const go = (index: number) =>
-    inside.current?.querySelectorAll<HTMLElement>('[role=textbox]')[index]?.focus()
+    typeAtEnd(inside.current?.querySelectorAll<HTMLElement>('[role=textbox]')[index])
   return (
     <Frame
       block={block}

@@ -1,5 +1,7 @@
 import { ClockIcon, EnvelopeSimpleIcon, SlidersHorizontalIcon } from '@phosphor-icons/react'
 import { Button, IconTile, List, ListItem, NumberField, SidePanel, Switch } from '@vocator/ui-kit'
+import { useState } from 'react'
+import { expect } from 'storybook/test'
 import preview from '../.storybook/preview.tsx'
 
 /**
@@ -9,6 +11,7 @@ import preview from '../.storybook/preview.tsx'
  * - Changes are saved as you go, so the panel needs no save button.
  * - Put deleting at the bottom, on the left.
  * - With a panel on both sides, what you can add is at the start and what you selected at the end.
+ * - With `tabs`, the panel has no title of its own. Use two, with short names. A long one is cut off.
  * - Put them on `bg-surface-strong`, so they stand out in light and dark mode.
  * - On a phone, use a `Dialog` instead, which comes up from the bottom.
  */
@@ -48,4 +51,45 @@ export const BothSides = meta.story(function Example() {
       </SidePanel>
     </div>
   )
+})
+
+/** What is in the panel belongs to the open tab. */
+export const WithTabs = meta.story(function Example() {
+  const [tab, setTab] = useState('campaign')
+  return (
+    <div className="flex h-72 rounded-float bg-surface-strong p-5">
+      <SidePanel
+        title="Settings"
+        width={248}
+        tabs={{
+          label: 'Settings for',
+          tabs: [
+            { id: 'campaign', title: 'Campaign', icon: SlidersHorizontalIcon },
+            { id: 'step', title: 'Wait until someone opens it', icon: ClockIcon },
+          ],
+          value: tab,
+          onChange: setTab,
+        }}
+      >
+        {tab === 'step' ? (
+          <NumberField label="How long" defaultValue={3} unit="days" />
+        ) : (
+          <Switch label="Only on working days" on onChange={() => {}} />
+        )}
+      </SidePanel>
+    </div>
+  )
+})
+
+export const TabsWithKeyboard = WithTabs.extend({
+  tags: ['!autodocs'],
+  play: async ({ canvas, userEvent }) => {
+    const [first, second] = canvas.getAllByRole('tab')
+    await userEvent.click(first!)
+    await userEvent.keyboard(document.dir === 'rtl' ? '{ArrowLeft}' : '{ArrowRight}')
+    await expect(second).toHaveFocus()
+    await expect(second).toHaveAttribute('aria-selected', 'true')
+    await userEvent.tab()
+    await expect(canvas.getByRole('spinbutton')).toHaveFocus()
+  },
 })

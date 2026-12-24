@@ -1,3 +1,4 @@
+import { isColor } from './look.ts'
 import {
   isGoodLink,
   tableLimits,
@@ -131,7 +132,7 @@ export function readHtml(html: string): Part[][][] | undefined {
 
 function readParts(cell: Element): Part[] {
   const parts: Extract<Part, { type: 'text' }>[] = []
-  type Look = Pick<Part, 'bold' | 'italic' | 'link'>
+  type Look = Omit<Extract<Part, { type: 'text' }>, 'type' | 'text'>
   function add(text: string, look: Look) {
     const last = parts.at(-1)
     if (/^[ \n]/.test(text) && (!last || /[ \n]$/.test(last.text))) text = text.replace(/^ +/, '')
@@ -153,9 +154,17 @@ function readParts(cell: Element): Part[] {
       ? style.fontStyle === 'italic'
       : node.matches('i, em') || look.italic
     const link = node.matches('a[href]') ? node.getAttribute('href')!.trim() : look.link
+    const line = style?.textDecorationLine || style?.textDecoration || ''
+    const underline = line.includes('underline') || node.matches('u') || look.underline
+    const strike = line.includes('line-through') || node.matches('s, del, strike') || look.strike
+    const { color: own } = (node as HTMLElement).dataset
+    const color = isColor(own) ? own : look.color
     const next: Look = {
       ...(bold && { bold: true }),
       ...(italic && { italic: true }),
+      ...(underline && { underline: true }),
+      ...(strike && { strike: true }),
+      ...(color && { color }),
       ...(link !== undefined && isGoodLink(link) && { link }),
     }
     node.childNodes.forEach((child) => read(child, next))

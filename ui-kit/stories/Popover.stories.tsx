@@ -7,6 +7,7 @@ import preview from '../.storybook/preview.tsx'
  * A small panel next to a button, for one or two fields or an explanation.
  *
  * - It closes when you click elsewhere, so never put work in it that someone could lose. Use a `Dialog` for that.
+ * - With `toField`, it opens with the first field ready to type in. Use it when that field is what people come for.
  * - `Explain` is a question mark with an explanation behind it. Use it for a word people may not know.
  *
  * **With the keyboard and a screen reader**

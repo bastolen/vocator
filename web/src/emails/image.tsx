@@ -16,6 +16,7 @@ export function ImageBlock({ block, label, tools }: { block: Image; label: strin
       block={block}
       label={label}
       tools={tools}
+      enterTo="picture"
       onEnter={picture ? undefined : () => enter(block.id)}
       settings={
         <>

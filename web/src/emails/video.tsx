@@ -21,6 +21,7 @@ export function VideoBlock({ block, label, tools }: { block: Video; label: strin
       block={block}
       label={label}
       tools={tools}
+      enterTo="picture"
       onEnter={picture ? undefined : () => enter(block.id)}
       settings={
         <>

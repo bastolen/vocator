@@ -1,4 +1,5 @@
-import { ColorField, Stack } from '@vocator/ui-kit'
+import { TextAUnderlineIcon } from '@phosphor-icons/react'
+import { ColorChoices, ColorField, IconButton, Popover, Stack } from '@vocator/ui-kit'
 import { useState } from 'react'
 import { expect, fireEvent, waitFor } from 'storybook/test'
 import preview from '../.storybook/preview.tsx'
@@ -10,6 +11,7 @@ import { themeColors } from './theme-colors.ts'
  * - It stores the name of a theme colour, such as `main`, so the part follows when the theme changes. A custom colour is stored as `#1d6a5c` and stays the same.
  * - Leave `value` out while nothing is chosen. `inherited` is then the colour that applies, and the `hint` says where it comes from, such as "From column".
  * - Use `warning` for what someone may want to change, such as a low contrast. It does not stop anyone.
+ * - `ColorChoices` is what opens from it, for in a `Popover` behind a button of your own, such as in a toolbar.
  * - `onChange` runs for every step while someone drags. Make that one step for undo.
  *
  * **With the keyboard and a screen reader**
@@ -87,5 +89,34 @@ export const Open = Examples.extend({
     await userEvent.clear(code)
     await userEvent.type(code, '1D6{Enter}')
     await expect(canvas.getByRole('button', { name: 'Text color #11dd66 Custom' })).toBeVisible()
+  },
+})
+
+/** The same choices behind a button in a toolbar. */
+export const InToolbar = meta.story({
+  render: function Example() {
+    const [color, setColor] = useState<string>()
+    return (
+      <Popover
+        label="Text color"
+        trigger={(open) => (
+          <IconButton {...open} icon={TextAUnderlineIcon} label="Text color" outlined />
+        )}
+      >
+        <ColorChoices
+          colors={themeColors}
+          value={color}
+          color={themeColors.find(({ key }) => key === color)?.value ?? color}
+          onChange={setColor}
+          warning={color === 'main' ? 'Hard to read on this background.' : false}
+        />
+      </Popover>
+    )
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'Text color' }))
+    await userEvent.click(await canvas.findByRole('radio', { name: 'Main' }))
+    await expect(canvas.getByRole('radio', { name: 'Main' })).toBeChecked()
+    await expect(canvas.getByText('Hard to read on this background.')).toBeVisible()
   },
 })

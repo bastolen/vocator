@@ -16,7 +16,7 @@ import { boxCss, classesOf, groupsOf, mergeStyle, textCss } from './look.ts'
 import { mediaWords } from './media-words.ts'
 import { LinkField } from './link-field.tsx'
 import { Amount, NoPicture } from './media.tsx'
-import { EditText, useTextEditor } from './rich-text.tsx'
+import { EditText, typeAtEnd, useTextEditor } from './rich-text.tsx'
 import { useThemeColors } from './style-panel.tsx'
 import { emailWords } from './words.ts'
 
@@ -81,8 +81,16 @@ export function CoverBlock({ block, label, tools }: { block: Cover; label: strin
       block={block}
       label={label}
       tools={tools}
-      onEnter={() => editors.heading.commands.focus('end')}
-      extra={<TextButtons key={part} editor={editors[part]} rich={false} list={false} />}
+      onEnter={() => typeAtEnd(editors.heading.view.dom)}
+      extra={
+        <TextButtons
+          key={part}
+          {...{ block, tools }}
+          editor={editors[part]}
+          rich={false}
+          list={false}
+        />
+      }
       settings={
         <>
           <PictureField

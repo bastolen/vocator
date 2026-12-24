@@ -15,7 +15,6 @@ import {
   Glyph,
   IconButton,
   Menu,
-  Segmented,
   SidePanel,
   toast,
   useLanguage,
@@ -50,6 +49,7 @@ import { usePhone } from '../use-phone.ts'
 import { useRoom } from '../use-room.ts'
 import { AnyBlock, blockIcons, type Tools, type Way } from './block.tsx'
 import {
+  aroundLine,
   beside,
   closestPlace,
   find,
@@ -75,16 +75,19 @@ import {
   ungroup,
   typeOf,
   type Added,
+  type Kind,
   type NewKind,
   type Place,
   type Step,
 } from './blocks.ts'
-import { AddPanel, kinds } from './add-panel.tsx'
+import { AddPanel, kindGroups, kinds } from './add-panel.tsx'
 import type { Around } from './bar-place.ts'
 import { newId, type Problem } from './draft.ts'
 import { EmailSettings } from './email-settings.tsx'
+import type { Choice as SlashChoice } from './slash-list.tsx'
+import { typeAtEnd } from './rich-text.tsx'
 import { useNameOfKind, usePluginBlocks } from './plugin-blocks.tsx'
-import { boxCss, canvasCss, mergeStyle, useEmailLook, useLook } from './look.ts'
+import { boxCss, canvasCss, colorNames, mergeStyle, useEmailLook, useLook } from './look.ts'
 import { useDrag, type Dragged, type Target } from './use-drag.ts'
 import { emailWords } from './words.ts'
 
@@ -215,6 +218,7 @@ export function Editor({
   const { element: desk, room } = useRoom({ least: 200 })
   const history = useHistory(content, onChange)
   const rootName = inPattern ? ofPattern.pattern : text.email
+  const rootIcon = inPattern ? blockIcons.pattern : EnvelopeSimpleIcon
   const { now } = history
   const nameOfKind = useNameOfKind()
   const pluginBlocks = usePluginBlocks()
@@ -224,7 +228,6 @@ export function Editor({
   const column = path.at(-1)?.column
   const range = start && selected ? rangeOf(blocks, start, selected.id) : undefined
   const several = range && range.blocks.length > 1 ? range.blocks : undefined
-  const after = selected && column === undefined ? beside(blocks, selected.id, 1) : undefined
   const nameOf = (block: Block) => text.blockAt(nameOfKind(block), number(all.indexOf(block) + 1))
 
   function barRoom(): Around {
@@ -335,16 +338,24 @@ export function Editor({
 
   function add(type: Added, place = placeAfter()) {
     const block = newBlock(type, newId(), now.current)
-    show(insert(now.current, block, closestPlace(now.current, typeOf(type), place)), block.id)
+    showNew(insert(now.current, block, closestPlace(now.current, typeOf(type), place)), block.id)
+  }
+
+  /** Shows a new block, and goes to where someone types in it. */
+  function showNew(next: Block[], id: string) {
+    show(next, id)
     // Someone who adds text wants to type. The menu gives the focus back to its button first.
     requestAnimationFrame(() => {
-      const element = canvas.current?.querySelector<HTMLElement>(`[data-block="${block.id}"]`)
+      const element = canvas.current?.querySelector<HTMLElement>(`[data-block="${id}"]`)
       ;(element?.querySelector<HTMLElement>('.tiptap') ?? element)?.focus()
     })
   }
 
   /** A normal pattern gives blocks of its own. A synced one stays the same everywhere. */
-  const addPattern = ({ id, name }: Pick<Choice, 'id' | 'name'>, to: Target = placeAfter()) =>
+  const addPattern = (
+    { id, name }: Pick<Choice, 'id' | 'name'>,
+    to: Target | ((added: Block[]) => Block[]) = placeAfter(),
+  ) =>
     quickly(async () => {
       const pattern = await patterns.load(id)
       const added: Block[] = pattern.synced
@@ -353,7 +364,9 @@ export function Editor({
       if (!added.length) return void toast({ kind: 'info', title: ofPattern.empty })
       if (pattern.synced) patterns.keep(pattern)
       const next =
-        'beside' in to
+        typeof to === 'function'
+          ? to(added)
+          : 'beside' in to
           ? insertBeside(now.current, added, to, newId())
           : insertAll(now.current, added, to)
       // The email can be another one by now, or the pattern.
@@ -384,12 +397,9 @@ export function Editor({
   function write(id: string, caret?: 'end') {
     const element = canvas.current?.querySelector<HTMLElement>(`[data-block="${id}"] .tiptap`)
     if (!element) return false
-    element.focus()
+    if (caret) typeAtEnd(element)
+    else element.focus()
     element.scrollIntoView({ block: 'nearest' })
-    if (caret) {
-      getSelection()?.selectAllChildren(element)
-      getSelection()?.collapseToEnd()
-    }
     return true
   }
 
@@ -457,7 +467,6 @@ export function Editor({
     },
     several: new Set(several?.map(({ id }) => id)),
     // The menu gives the focus back to its button first.
-    extend: after ? () => requestAnimationFrame(() => selectTo(after)) : undefined,
     createPattern: may('patterns.edit')
       ? () => requestAnimationFrame(() => setCreating(several ?? (chosen && [chosen])))
       : undefined,
@@ -485,6 +494,68 @@ export function Editor({
             : text.blockRemoved(nameOfKind(found.block)),
         action: { label: text.undo, onClick: () => putBack.current(gone, found.place) },
       })
+    },
+    removeEmpty(id, go) {
+      const found = find(now.current, id)
+      const all = inOrder(now.current)
+      // Without any text, there is nothing to go on in.
+      if (!found || all.length === 1) return
+      const at = all.findIndex((block) => block.id === id)
+      const { row, column } = found.place
+      const isText = (block: Block) => !isColumns(block) && !isGroup(block)
+      const before = all.slice(0, at).findLast(isText)
+      const after = all.slice(at + 1).find(isText)
+      const near = go === 'before' ? (before ?? after) : (after ?? before)
+      const alone = row !== undefined && found.count === 1
+      flushSync(() => {
+        history.set(remove(now.current, id))
+        setSelected(alone ? { id: row, column } : near && { id: near.id })
+        setStart(undefined)
+        setNews(text.blockRemoved(nameOfKind(found.block)))
+      })
+      if (alone) return focus(row, column)
+      const types = ['heading', 'text', 'list', 'quote', 'button', 'preformatted']
+      if (near && types.includes(near.type)) write(near.id, near === before ? 'end' : undefined)
+      else focus(near?.id)
+    },
+    choices(id) {
+      const { row, column } = find(now.current, id)!.place
+      const here = (type: Kind) => fits(type, { row, column })
+      const icon = (Icon: Icon) => <Glyph icon={Icon} size={18} className="text-link" />
+      return [
+        ...kindGroups.flatMap(({ group, kinds }) =>
+          kinds.filter(here).map((type) => ({
+            ...{ value: type, label: text.kinds[type], group: text.kindGroups[group] },
+            before: icon(blockIcons[type]),
+          })),
+        ),
+        ...pluginBlocks.kinds.map((kind) => ({
+          ...{ value: `plugin ${kind.plugin}/${kind.block}`, label: kind.name },
+          ...{ group: kind.pluginName, before: icon(pluginBlocks.iconOf(kind)) },
+        })),
+        ...patterns.list
+          .filter(({ synced, types }) => (synced ? here('pattern') : (types ?? []).every(here)))
+          .map(({ id, name, category }) => ({
+            ...{ value: `pattern ${id}`, label: name, also: category, group: ofPattern.patterns },
+            before: icon(blockIcons.pattern),
+          })),
+      ]
+    },
+    putAt(id, index, value) {
+      const put = (added: Block[]) => {
+        const block = find(now.current, id)?.block
+        if (block?.type !== 'text' && block?.type !== 'heading') return now.current
+        const { before, after } = aroundLine(block, index, newId)
+        return replaceAll(now.current, [id], [...before, ...added, ...after])
+      }
+      const pattern = patterns.list.find(({ id }) => value === `pattern ${id}`)
+      if (pattern) return void addPattern(pattern, put)
+      const type =
+        kinds.find((type) => type === value) ??
+        pluginBlocks.kinds.find(({ plugin, block }) => value === `plugin ${plugin}/${block}`)
+      if (!type) return
+      const block = newBlock(type, newId(), remove(now.current, id))
+      showNew(put([block]), block.id)
     },
     grab: (event, id) => {
       const block = find(now.current, id)?.block
@@ -537,6 +608,24 @@ export function Editor({
       if (!way) return
       event.preventDefault()
       stepFromNowhere.current(way)
+    }
+    addEventListener('keydown', press)
+    return () => removeEventListener('keydown', press)
+  }, [])
+
+  // From anywhere, also when nothing in the email has the focus.
+  useEffect(() => {
+    function press(event: globalThis.KeyboardEvent) {
+      if (event.key !== '/' || !(event.metaKey || event.ctrlKey) || event.altKey) return
+      if (document.querySelector('dialog[open]')) return
+      event.preventDefault()
+      const search = desk.current?.querySelector<HTMLInputElement>('[data-search]')
+      if (search?.checkVisibility()) {
+        search.focus()
+        return search.select()
+      }
+      // Without room for the panel, the same blocks are in a menu.
+      middle.current?.querySelector<HTMLElement>('[data-add] button')?.click()
     }
     addEventListener('keydown', press)
     return () => removeEventListener('keydown', press)
@@ -613,6 +702,7 @@ export function Editor({
           onAdd={(type) => add(type)}
           onPattern={(pattern) => addPattern(pattern)}
           onGrab={grab}
+          onLeave={() => focus(selected?.id, selected?.column)}
           isLow={!!room && room < 400}
           className={cx('hidden @3xl/desk:flex', room ? 'shrink-0' : stickyAdder)}
         />
@@ -622,7 +712,7 @@ export function Editor({
           className="@container/email relative flex min-w-0 grow flex-col self-stretch"
         >
           <div className="flex h-11 shrink-0 items-center gap-1">
-            <span className="@3xl/desk:hidden">
+            <span data-add className="@3xl/desk:hidden">
               <Adder onAdd={(type) => add(type)} onPattern={patternAt()} />
             </span>
             {/* The bar of the first block can be here. */}
@@ -672,6 +762,7 @@ export function Editor({
               dir={direction}
               className="v-email mx-auto font-[Arial,Helvetica,sans-serif] text-[#1f1f1f] outline-none [color-scheme:light]"
               style={{
+                ...colorNames(look),
                 ...boxCss({ ...around, background: around.contentBackground }),
                 maxWidth: around.width,
               }}
@@ -719,42 +810,40 @@ export function Editor({
         </div>
         <SidePanel
           label={text.settings}
-          title={
-            several
-              ? ofPattern.several(number(several.length))
-              : !chosen
-                ? rootName
-                : column === undefined
-                  ? nameOf(chosen)
-                  : text.columnAt(number(column + 1))
-          }
-          icon={
-            chosen
-              ? chosen.type === 'plugin'
-                ? pluginBlocks.iconOf(chosen)
-                : blockIcons[kindOf(chosen)]
-              : inPattern
-                ? blockIcons.pattern
-                : EnvelopeSimpleIcon
-          }
-          above={
-            blocks.length > 0 && (
-              <Segmented
-                label={text.settingsFor}
-                value={chosen ? 'block' : 'email'}
-                onChange={(value) =>
-                  select(
-                    value === 'email'
-                      ? undefined
-                      : (selected ?? pathTo(blocks, last).at(-1) ?? { id: blocks[0]!.id }),
-                  )
+          title={rootName}
+          icon={rootIcon}
+          tabs={
+            blocks.length
+              ? {
+                  label: text.settingsFor,
+                  tabs: [
+                    { id: 'email', title: rootName, icon: rootIcon },
+                    {
+                      id: 'block',
+                      title: several
+                        ? ofPattern.several(number(several.length))
+                        : !chosen
+                          ? text.block
+                          : column === undefined
+                            ? nameOfKind(chosen)
+                            : text.columnAt(number(column + 1)),
+                      icon:
+                        chosen && !several
+                          ? chosen.type === 'plugin'
+                            ? pluginBlocks.iconOf(chosen)
+                            : blockIcons[kindOf(chosen)]
+                          : undefined,
+                    },
+                  ],
+                  value: chosen ? 'block' : 'email',
+                  onChange: (tab) =>
+                    select(
+                      tab === 'email'
+                        ? undefined
+                        : (selected ?? pathTo(blocks, last).at(-1) ?? { id: blocks[0]!.id }),
+                    ),
                 }
-                options={[
-                  { value: 'email', label: rootName },
-                  { value: 'block', label: text.block },
-                ]}
-              />
-            )
+              : undefined
           }
           width={248}
           className={cx('hidden @4xl/desk:flex', room ? filled : sticky)}

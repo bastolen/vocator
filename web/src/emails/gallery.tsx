@@ -117,6 +117,7 @@ export function GalleryBlock({
       block={block}
       label={label}
       tools={tools}
+      enterTo={count ? 'inside' : 'picture'}
       onEnter={() => enter(block.id)}
       extra={
         <IconButton
@@ -226,7 +227,9 @@ export function GalleryBlock({
                 <button
                   type="button"
                   data-tile={index}
-                  tabIndex={index === at ? 0 : -1}
+                  data-last={index === at || undefined}
+                  // Enter goes to it, and Tab goes on to the next block.
+                  tabIndex={-1}
                   aria-label={text.pictureAt(number(index + 1), number(count), alt)}
                   aria-current={(inside && index === at) || undefined}
                   aria-describedby={inside && count > 1 ? `${block.id}-order` : undefined}

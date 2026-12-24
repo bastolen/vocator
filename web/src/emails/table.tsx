@@ -93,7 +93,7 @@ export function TableBlock({ block, label, tools }: { block: Table; label: strin
   const text = useWords(emailWords)
   const { number } = useLanguage()
   const grid = useRef<HTMLTableElement>(null)
-  const { onActive, buttons } = useTextButtons()
+  const { onActive, buttons } = useTextButtons(block, tools)
   /** The cell where someone was last. The buttons for rows and columns are about this one. */
   const [spot, setSpot] = useState<Spot>({ row: 0, column: 0 })
   const { rows, aligns, headerRow, headerColumn, striped, caption } = block

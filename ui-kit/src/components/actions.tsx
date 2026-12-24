@@ -85,6 +85,8 @@ export interface IconButtonProps extends ComponentProps<'button'> {
   icon: Icon
   /** Says what the button does. Shown when you point at it, and read aloud. */
   label: string
+  /** The keys that do the same, as in `⌘B`. Shown after the label. Say them in `aria-keyshortcuts` too. */
+  keys?: string
   /** With a border, for a button that stands alone. */
   outlined?: boolean
   /** For an arrow: turns it around where people read from right to left. */
@@ -97,6 +99,7 @@ export function IconButton({
   to,
   icon,
   label,
+  keys,
   outlined,
   mirror,
   className,
@@ -115,7 +118,10 @@ export function IconButton({
   const inside = (
     <>
       <Glyph icon={icon} mirror={mirror} />
-      <TipText>{label}</TipText>
+      <TipText>
+        {label}
+        {keys && <bdi className="ms-2 opacity-75">{keys}</bdi>}
+      </TipText>
     </>
   )
   if (to) {

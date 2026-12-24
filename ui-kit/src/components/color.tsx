@@ -1,9 +1,9 @@
-import { CaretDownIcon } from '@phosphor-icons/react'
+import { CaretDownIcon, WarningIcon } from '@phosphor-icons/react'
 import { useId, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { cx, Glyph } from './base.tsx'
 import { box, edge, Field, FieldFrame, opens, type FieldProps } from './fields.tsx'
 import { useLanguage, useText } from './language.tsx'
-import { Floating } from './menus.tsx'
+import { Floating, keepInView } from './menus.tsx'
 
 export interface ThemeColor {
   /** What is stored, such as `main`. */
@@ -77,32 +77,66 @@ export function ColorField({
             onOpen={(panel) => panel.focus()}
             className="w-[280px] max-w-[calc(100vw-16px)] p-4"
           >
-            {colors.length > 0 && (
-              <fieldset className="mb-4 grid grid-cols-2 gap-1">
-                <legend className="mb-1.5 text-small font-semibold">{text.themeColors}</legend>
-                {colors.map((option) => (
-                  <label
-                    key={option.key}
-                    className="relative flex min-h-9 cursor-pointer items-center gap-2 rounded-control px-1.5 py-1 text-small hover:bg-surface-strong has-checked:bg-selected has-checked:font-semibold has-checked:shadow-[inset_0_0_0_2px_var(--color-action)] has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-action max-sm:min-h-11 forced-colors:has-checked:border-2 forced-colors:has-checked:border-[Highlight]"
-                  >
-                    <input
-                      type="radio"
-                      name={id}
-                      checked={value === option.key}
-                      onChange={() => onChange(option.key)}
-                      className="absolute inset-0 cursor-pointer opacity-0"
-                    />
-                    <Swatch color={option.value} />
-                    <bdi className="min-w-0 wrap-anywhere">{option.name}</bdi>
-                  </label>
-                ))}
-              </fieldset>
-            )}
-            <Picker color={color?.toLowerCase() ?? '#ffffff'} chosen={value} onPick={onChange} />
+            <ColorChoices {...{ colors, value, onChange }} color={color} />
           </Floating>
         </>
       )}
     </FieldFrame>
+  )
+}
+
+export interface ColorChoicesProps {
+  /** The colours of the theme, which come first. */
+  colors: ThemeColor[]
+  /** The key of a theme colour, or a colour of your own. Nothing chosen: leave it out. */
+  value?: string
+  onChange: (value: string) => void
+  /** The colour that applies now, as in `#8e1b4f`. Picking another one starts there. */
+  color?: string
+  /**
+   * What may go wrong with this colour, such as text that is hard to read. Give `false` while there
+   * is nothing. That keeps its place free, so nothing moves while someone drags.
+   */
+  warning?: string | false
+}
+
+/** What opens from a `ColorField`, for in a `Popover` of your own. */
+export function ColorChoices({ colors, value, onChange, color, warning }: ColorChoicesProps) {
+  const text = useText()
+  const name = useId()
+  return (
+    <div>
+      {colors.length > 0 && (
+        <fieldset className="mb-4 grid grid-cols-2 gap-1">
+          <legend className="mb-1.5 text-small font-semibold">{text.themeColors}</legend>
+          {colors.map((option) => (
+            <label
+              key={option.key}
+              className="relative flex min-h-9 cursor-pointer items-center gap-2 rounded-control px-1.5 py-1 text-small hover:bg-surface-strong has-checked:bg-selected has-checked:font-semibold has-checked:shadow-[inset_0_0_0_2px_var(--color-action)] has-focus-visible:outline-2 has-focus-visible:outline-offset-1 has-focus-visible:outline-action max-sm:min-h-11 forced-colors:has-checked:border-2 forced-colors:has-checked:border-[Highlight]"
+            >
+              <input
+                type="radio"
+                name={name}
+                checked={value === option.key}
+                onChange={() => onChange(option.key)}
+                className="absolute inset-0 cursor-pointer opacity-0"
+              />
+              <Swatch color={option.value} />
+              <bdi className="min-w-0 wrap-anywhere">{option.name}</bdi>
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <Picker color={color?.toLowerCase() ?? '#ffffff'} chosen={value} onPick={onChange} />
+      <div aria-live="polite" className={warning === undefined ? undefined : 'mt-3 min-h-9'}>
+        {warning && (
+          <p className="flex items-start gap-1.5 text-small text-warning">
+            <Glyph icon={WarningIcon} size={15} className="mt-px" />
+            {warning}
+          </p>
+        )}
+      </div>
+    </div>
   )
 }
 

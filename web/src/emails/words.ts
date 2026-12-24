@@ -79,7 +79,15 @@ const en = {
   search: 'Search',
   searchAll: 'Search blocks and patterns',
   searchBlocks: 'Search blocks',
-  nothingToAdd: 'No block or pattern found',
+  noBlockFound: 'No block has this name',
+  showFound: (kind: 'blocks' | 'patterns', count: number, shown: string): string =>
+    kind === 'blocks'
+      ? count === 1
+        ? 'Show 1 block'
+        : `Show ${shown} blocks`
+      : count === 1
+        ? 'Show 1 pattern'
+        : `Show ${shown} patterns`,
   whatToAdd: 'What to add',
   kindsOfBlocks: 'Blocks',
   kindGroups: { text: 'Text', media: 'Media', design: 'Design' },
@@ -194,6 +202,17 @@ const en = {
   widthHint: 'Most emails are 600 px wide.',
   badWidth: 'Choose a width from 320 to 900 px.',
   noSettings: 'This block has no settings.',
+  enterTo: {
+    type: 'to type',
+    inside: 'to go inside',
+    picture: 'to choose a picture',
+    height: 'to change the height',
+    network: 'to add a network',
+  },
+  toToolbar: 'for the toolbar',
+  pressEnter: (what: string) => `Press Enter ${what}.`,
+  pressForToolbar: 'Press Alt+F10 for the toolbar.',
+  typeSlash: 'or type / to add a block',
   move: 'Move',
   up: 'Move up',
   down: 'Move down',
@@ -211,6 +230,10 @@ const en = {
   remove: 'Delete',
   bold: 'Bold',
   italic: 'Italic',
+  underline: 'Underline',
+  strike: 'Strikethrough',
+  textColor: 'Text color',
+  removeColor: 'Remove color',
   listKind: 'List type',
   bullets: 'Bullets',
   numbers: 'Numbers',
@@ -438,7 +461,15 @@ const nl: typeof en = {
   search: 'Zoeken',
   searchAll: 'Blokken en patronen zoeken',
   searchBlocks: 'Blokken zoeken',
-  nothingToAdd: 'Geen blok of patroon gevonden',
+  noBlockFound: 'Geen blok heeft deze naam',
+  showFound: (kind, count, shown) =>
+    kind === 'blocks'
+      ? count === 1
+        ? '1 blok tonen'
+        : `${shown} blokken tonen`
+      : count === 1
+        ? '1 patroon tonen'
+        : `${shown} patronen tonen`,
   whatToAdd: 'Wat je toevoegt',
   kindsOfBlocks: 'Blokken',
   kindGroups: { text: 'Tekst', media: 'Media', design: 'Vormgeving' },
@@ -535,6 +566,17 @@ const nl: typeof en = {
   widthHint: 'De meeste e-mails zijn 600 px breed.',
   badWidth: 'Kies een breedte van 320 tot 900 px.',
   noSettings: 'Dit blok heeft geen instellingen.',
+  enterTo: {
+    type: 'om te typen',
+    inside: 'om erin te gaan',
+    picture: 'om een afbeelding te kiezen',
+    height: 'om de hoogte te veranderen',
+    network: 'om een netwerk toe te voegen',
+  },
+  toToolbar: 'voor de werkbalk',
+  pressEnter: (what) => `Druk op Enter ${what}.`,
+  pressForToolbar: 'Druk op Alt+F10 voor de werkbalk.',
+  typeSlash: 'of typ / om een blok toe te voegen',
   move: 'Verplaatsen',
   up: 'Omhoog verplaatsen',
   down: 'Omlaag verplaatsen',
@@ -552,6 +594,10 @@ const nl: typeof en = {
   remove: 'Verwijderen',
   bold: 'Vet',
   italic: 'Cursief',
+  underline: 'Onderstrepen',
+  strike: 'Doorhalen',
+  textColor: 'Tekstkleur',
+  removeColor: 'Kleur verwijderen',
   listKind: 'Soort lijst',
   bullets: 'Bullets',
   numbers: 'Nummers',

@@ -22,7 +22,7 @@ HTML and use it somewhere else.
 ![The editor, with the blocks on the left and the settings on the right](../../../assets/editor-light.png)
 
 Click a block to change it. The toolbar above the email then has what you can do with it: move, duplicate or
-delete it, make text bold or italic, or add a link. **Turn into** makes a text, a heading, a list or a quote
+delete it, [format text](#format-text), or add a link. **Turn into** makes a text, a heading, a list or a quote
 of what you wrote. The other settings of the block are on the right. On a small screen, **Settings** in the toolbar
 opens them.
 
@@ -54,6 +54,30 @@ manage themes. A template of a theme goes away with that theme.
 If someone deleted a picture or the theme of a template, the new email still opens. The block says that its
 picture was deleted, and the settings of the email say it about the theme. The email keeps the look of a
 deleted theme until you choose another one.
+
+## Format text
+
+Select words in a text, a list, a quote, a table or the text of **Details**, and choose what you want in the
+toolbar or press the keys. Without a selection, it is for what you type next.
+
+| Button            | Keys                                  |
+| ----------------- | ------------------------------------- |
+| **Bold**          | Ctrl+B, or Cmd+B on a Mac             |
+| **Italic**        | Ctrl+I, or Cmd+I on a Mac             |
+| **Underline**     | Ctrl+U, or Cmd+U on a Mac             |
+| **Strikethrough** | Ctrl+Shift+S, or Cmd+Shift+S on a Mac |
+| **Text color**    | None                                  |
+| **Link**          | Ctrl+K, or Cmd+K on a Mac             |
+
+People expect a link where words have a line under them, so use **Underline** only when nothing else fits.
+
+With **Text color** you choose a color of the theme, or any other below it. A color of the theme changes along
+when the email gets another theme. For a color of your own, Vocator asks what to do with it then. It also says
+when the words are hard to read on their background. **Remove color** gives the words the color of the block
+again. For all the text in a block, or for a heading, use **Text color** in the settings on the right.
+
+The plain text of an email has no formatting. So do not let a color or a line through a word be the only thing
+that says something, such as an old price.
 
 ## Lists
 
@@ -92,13 +116,13 @@ insert, move and delete them. In the settings you choose:
 - **Caption**: a line above the table that says what it is about.
 - **Text align** of the column that you are in. For numbers, right is the easiest to read.
 
-| Key | What it does |
-| --- | --- |
-| Tab | Goes to the next cell. In the last cell, it adds a row |
-| Shift+Tab | Goes to the previous cell |
-| Up and down | Go to the cell above or below |
-| Enter | Starts a new line in the cell |
-| Escape | Leaves the table |
+| Key         | What it does                                           |
+| ----------- | ------------------------------------------------------ |
+| Tab         | Goes to the next cell. In the last cell, it adds a row |
+| Shift+Tab   | Goes to the previous cell                              |
+| Up and down | Go to the cell above or below                          |
+| Enter       | Starts a new line in the cell                          |
+| Escape      | Leaves the table                                       |
 
 Copy cells in a spreadsheet and paste them in a cell. They fill the table from there, and it grows when it
 has to. A table has at most 100 rows and 10 columns.
@@ -324,17 +348,30 @@ cannot show a deleted picture any more, although an inbox can keep its own copy 
 | Keys                                       | What they do                                                                                                                   |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
 | Up and down                                | Go to another block                                                                                                            |
-| Enter                                      | Write in the block. Escape goes back to the block                                                                              |
-| Tab                                        | Go to the toolbar. The arrow keys go through its buttons. **Settings** goes to the settings of the block, and Escape goes back |
+| Tab                                        | Go to the next block, also from a text. With Shift, go back                                                                    |
+| Enter                                      | Write in the block, or go to what is in it. Escape goes back to the block                                                      |
+| Alt+F10                                    | Go to the toolbar. The arrow keys go through its buttons. **Settings** goes to the settings of the block, and Escape goes back |
 | Alt with up or down                        | Move the block                                                                                                                 |
 | Alt with left or right                     | Move the block to another column                                                                                               |
 | Up and down on the bottom edge of a spacer | Make it lower or higher. With Shift, 10 pixels at a time                                                                       |
 | Enter on a gallery                         | Go to its pictures. The arrow keys go to another one, with Alt they move it, and Delete takes it out                           |
 | Shift with up or down                      | Select several blocks, to create a [pattern](patterns.md) or delete them. Escape stops it                                      |
 | Delete                                     | Delete the block                                                                                                               |
+| Ctrl+/, or Cmd+/ on a Mac                  | Go to the search for blocks and patterns. Escape goes back                                                                     |
 | Ctrl+Z, or Cmd+Z on a Mac                  | Undo. With Shift, do it again                                                                                                  |
 
-On a Mac, Alt is the Option key.
+On a Mac, Alt is the Option key. On most Mac keyboards you also hold Fn for F10.
+
+In a list and a table, Tab does something else while you write. Press Escape first to go on to the next block.
+
+### While you write
+
+| Keys                                  | What they do                                                                                                                                                                    |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/` in an empty paragraph             | Opens a list of blocks and patterns, which gets shorter as you type. Enter adds one, and Escape keeps what you typed                                                            |
+| Enter in a heading                    | Starts a text below it. What is after the cursor goes along                                                                                                                     |
+| Shift+Enter                           | Starts a new line in the same heading or paragraph                                                                                                                              |
+| Backspace or Delete in an empty block | Deletes the block. Backspace goes to the end of the text before it, Delete to the start of the text after it. Also with the keys for a word or a line, such as Option+Backspace |
 
 **Move** in the toolbar also moves a block into the group above or below it, and out of a group or columns.
 

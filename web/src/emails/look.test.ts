@@ -75,3 +75,19 @@ test('custom CSS only reaches the email, and cannot be put over the editor', () 
   expect(css).not.toContain('position')
   expect(canvasCss({ blocks: [text('one', { css: '& {' })] as Block[] }, ownLook)).toBeFalsy()
 })
+
+test('words that someone gave a color also change with the theme', () => {
+  const part = (color: string) => ({ type: 'text' as const, text: 'One', color })
+  const line = { text: [part('#ff0000'), part('#00ff00'), part('main')] }
+  const content = {
+    blocks: [
+      { id: 'a', type: 'section' as const, blocks: [{ id: 'b', type: 'text' as const, lines: [line] }] },
+      { id: 'c', type: 'list' as const, items: [{ ...line, level: 1 }] },
+      { id: 'd', type: 'table' as const, rows: [[line.text]] },
+    ],
+  }
+  expect(customColors(content)).toEqual(['#ff0000', '#00ff00'])
+  const next = replaceColors(content, { '#ff0000': 'main' })
+  expect(customColors(next)).toEqual(['#00ff00'])
+  expect(JSON.stringify(next)).toBe(JSON.stringify(content).replaceAll('#ff0000', 'main'))
+})

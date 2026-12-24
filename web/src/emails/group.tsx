@@ -24,6 +24,7 @@ export function GroupBlock({
       block={block}
       label={label}
       tools={tools}
+      enterTo="inside"
       onEnter={() => list.current?.querySelector<HTMLElement>('[data-block], button')?.focus()}
     >
       <div

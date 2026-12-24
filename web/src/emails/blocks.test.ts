@@ -2,12 +2,14 @@ import { expect, test } from 'vitest'
 import {
   Content,
   duplicate,
+  textOf,
   type Block,
   type Leaf,
   type Part,
   type Section,
 } from '../../../server/src/email-content.ts'
 import {
+  aroundLine,
   beside,
   closest,
   closestPlace,
@@ -33,6 +35,7 @@ import {
   replace,
   replaceAll,
   setWidths,
+  splitHeading,
   startList,
   step,
   swap,
@@ -448,4 +451,34 @@ test('a selection is always of blocks next to each other', () => {
   const next = (by: 1 | -1) => ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => beside(blocks, id, by))
   expect(next(1)).toEqual(['g', 'r', 'd', undefined, undefined, undefined])
   expect(next(-1)).toEqual([undefined, undefined, undefined, 'c', undefined, 'g'])
+})
+
+test('Enter in a heading goes on as a text', () => {
+  const heading = { id: 'a', type: 'heading' as const, level: 2 as const, text: [words('One two')] }
+  const split = (before: Part[], after: Part[]) => {
+    const { blocks, at } = splitHeading(heading, before, after, ids())
+    return [...blocks.map((block) => `${block.type}(${textOf(block).map(tellPart).join('')})`), at]
+  }
+  const tellPart = (part: Part) => (part.type === 'text' ? part.text : part.field)
+  expect(split([words('One two')], [])).toEqual(['heading(One two)', 'text()', 'n1'])
+  expect(split([words('One')], [words('two')])).toEqual(['heading(One)', 'text(two)', 'n1'])
+  // At the start, the heading keeps its words and its place for the cursor.
+  expect(split([], [words('One two')])).toEqual(['text()', 'heading(One two)', 'a'])
+  expect(splitHeading(heading, [words('One')], [], ids()).blocks[0]).toMatchObject({ level: 2 })
+})
+
+test('what someone adds with / comes between the paragraphs around it', () => {
+  const style = { color: 'main' }
+  const text = {
+    ...{ id: 'a', type: 'text' as const, style },
+    lines: [item('One'), item('/quote'), item('Two')],
+  }
+  const { before, after } = aroundLine(text, 1, ids())
+  expect(tell([...before, ...after])).toEqual(['text(One)', 'text(Two)'])
+  expect([...before, ...after]).toMatchObject([
+    { id: 'a', style },
+    { id: 'n1', style },
+  ])
+  const alone = { ...text, lines: [item('/quote')] }
+  expect(aroundLine(alone, 0, ids())).toEqual({ before: [], after: [] })
 })

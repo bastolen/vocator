@@ -3,6 +3,7 @@ import { useRef } from 'react'
 import type { Leaf } from '../../../server/src/email-content.ts'
 import { finalOf, Frame, type Tools } from './block.tsx'
 import { boxCss, classesOf, textCss } from './look.ts'
+import { typeAtEnd } from './rich-text.tsx'
 import { TextPart, useTextButtons } from './text-part.tsx'
 import { emailWords } from './words.ts'
 
@@ -19,7 +20,7 @@ export function PreformattedBlock({
 }) {
   const text = useWords(emailWords)
   const inside = useRef<HTMLDivElement>(null)
-  const { onActive, buttons } = useTextButtons()
+  const { onActive, buttons } = useTextButtons(block, tools)
   const final = finalOf(block, tools)
   return (
     <Frame
@@ -27,7 +28,7 @@ export function PreformattedBlock({
       label={label}
       tools={tools}
       extra={buttons}
-      onEnter={() => inside.current?.querySelector<HTMLElement>('[role=textbox]')?.focus()}
+      onEnter={() => typeAtEnd(inside.current?.querySelector<HTMLElement>('[role=textbox]'))}
     >
       <div
         ref={inside}
@@ -42,6 +43,7 @@ export function PreformattedBlock({
           className="wrap-anywhere"
           onLines={([line]) => tools.change({ ...block, text: line?.text ?? [] })}
           onActive={onActive}
+          onEmpty={(go) => tools.removeEmpty(block.id, go)}
         />
       </div>
     </Frame>

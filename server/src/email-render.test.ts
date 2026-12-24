@@ -16,6 +16,7 @@ import {
   toMjml,
   type Pieces,
 } from './email-render.ts'
+import { ownLook } from './email-style.ts'
 
 const text = (text: string): Part => ({ type: 'text', text })
 const firstName = (fallback: string): Part => ({ type: 'field', field: 'firstName', fallback })
@@ -580,4 +581,32 @@ test('a button is only as wide as the email when someone chooses it', async () =
   // The code has it too.
   const mjml = await toMjml(button({ width: 'full' }))
   expect(await htmlOf({ ...button(), mjml })).toMatch(/<a\s+href[^>]*display:\s*block/)
+})
+
+test('words have a line under or through them, and a color of the theme or their own', async () => {
+  const link = 'https://example.com'
+  const blocks: Block[] = [
+    {
+      ...{ id: 'a', type: 'text' },
+      lines: [
+        line(
+          { ...text('one'), underline: true, bold: true, color: '#00aa00' },
+          { ...text('two'), strike: true },
+          { ...text('three'), color: 'line' },
+          { ...text('four'), color: 'gone' },
+          { ...text('five'), color: '#0000aa', link },
+        ),
+      ],
+    },
+  ]
+  const { html, plain } = await render(email(blocks))
+  const own = ownLook.colors.find(({ key }) => key === 'line')!.value
+  expect(fillHtml(html, {})).toContain(
+    [
+      '<span style="color:#00aa00"><strong><u>one</u></strong></span><s>two</s>',
+      `<span style="color:${own}">three</span>four`,
+      `<a href="${link}" style="color:inherit"><span style="color:#0000aa">five</span></a>`,
+    ].join(''),
+  )
+  expect(fill(plain, {})).toContain('onetwothreefourfive (https://example.com)')
 })

@@ -335,8 +335,12 @@ function byLink(parts: Part[]) {
   return groups
 }
 
-/** Text with bold, italic and links, as HTML. */
-const writeRich = (parts: Part[], put: Put, safe: (text: string) => string, color = 'inherit') =>
+/** Text with its formatting and links, as HTML. */
+const writeRich = (
+  parts: Part[],
+  { put, safe, theme }: Pick<Tools, 'put' | 'safe' | 'theme'>,
+  linkColor = 'inherit',
+) =>
   byLink(parts)
     .map(({ link, parts }) => {
       const html = parts
@@ -344,10 +348,15 @@ const writeRich = (parts: Part[], put: Put, safe: (text: string) => string, colo
           const text = part.type === 'text' ? part.text.replaceAll('\r\n', '\n') : ''
           let html = part.type === 'text' ? breaks(safe(text)) : put(part)
           if (part.italic) html = `<em>${html}</em>`
-          return part.bold ? `<strong>${html}</strong>` : html
+          if (part.strike) html = `<s>${html}</s>`
+          if (part.underline) html = `<u>${html}</u>`
+          if (part.bold) html = `<strong>${html}</strong>`
+          // Around the rest, so the lines get the colour as well.
+          const color = colourOf(theme, part.color)
+          return color ? `<span style="color:${color}">${html}</span>` : html
         })
         .join('')
-      return link ? `<a href="${safe(link)}" style="color:${color}">${html}</a>` : html
+      return link ? `<a href="${safe(link)}" style="color:${linkColor}">${html}</a>` : html
     })
     .join('')
 
@@ -806,7 +815,7 @@ export interface Drawing extends Tools {
   surface: string
   pixelsHigh: string
   html: (parts: Part[]) => string
-  /** Text without bold, italic and links. */
+  /** Text without formatting and links. */
   plain: (parts: Part[]) => string
   /** The typography and the space that someone chose, as CSS. */
   chosen: string
@@ -867,7 +876,7 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node | Node[] {
       final.background ??
       groups.map(({ style }) => colourOf(theme, style?.background)).findLast(Boolean) ??
       resolveEmail(theme, email).contentBackground,
-    html: (parts) => writeRich(parts, put, safe, linkColor),
+    html: (parts) => writeRich(parts, tools, linkColor),
     plain: (parts) => breaks(write(parts, put, safe)),
     chosen: choose({ ...font, align: { 'text-align': align } }),
   })
@@ -916,7 +925,7 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node | Node[] {
     case 'text':
     case 'list': {
       const chosen = choose({ ...font, align: { 'text-align': align } })
-      const html = (parts: Part[]) => writeRich(parts, put, safe, linkColor)
+      const html = (parts: Part[]) => writeRich(parts, tools, linkColor)
       const link = linkColor && choose({ linkColor: { color: linkColor } })
       const isList = block.type === 'list'
       const options = `&{${around}${chosen}}& p,& ul,& ol,& li{${chosen}}& a{${link ?? ''}}`
@@ -933,7 +942,7 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node | Node[] {
     case 'quote': {
       const chosen = choose({ ...font, align: { 'text-align': align } })
       const link = linkColor && choose({ linkColor: { color: linkColor } })
-      const inside = paragraphs(block.lines, (parts) => writeRich(parts, put, safe, linkColor))
+      const inside = paragraphs(block.lines, (parts) => writeRich(parts, tools, linkColor))
       return {
         tagName: 'mj-text',
         attributes: {
