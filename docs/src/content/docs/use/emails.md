@@ -282,10 +282,10 @@ sent before stop working when you change it.
 You cannot delete a picture that is in a published version, because a version never changes. Vocator
 shows which emails have it.
 
-Before you delete another picture, Vocator shows which drafts have it. A draft then says at the block that
-its picture was deleted, and you can only publish it after you choose another one. Emails that you sent or
-copied to somewhere else cannot show a deleted picture any more, although an inbox can keep its own copy
-for a long time.
+Before you delete another picture, Vocator shows which drafts and templates have it. A draft then says at
+the block that its picture was deleted, and you can only publish it after you choose another one. The same
+goes for a new email that starts from such a template. Emails that you sent or copied to somewhere else
+cannot show a deleted picture any more, although an inbox can keep its own copy for a long time.
 
 ## With the keyboard
 

@@ -61,6 +61,7 @@ const en = {
     copyOf: 'Copy of',
     to: 'To',
     alt: 'Alt text',
+    template: 'Template',
   } as Record<string, string>,
   /** What someone used besides their password. */
   steps: { app: 'authenticator app', email: 'code by email', backup: 'backup code' } as Record<
@@ -77,6 +78,8 @@ const en = {
     access: 'IP addresses',
     email: 'Emails',
     picture: 'Pictures',
+    theme: 'Themes',
+    template: 'Templates',
     mail: 'Email',
     plugin: 'Plugins',
   } as Record<string, string>,
@@ -229,6 +232,30 @@ const en = {
       label: 'Picture deleted',
       sentence: (who, what) => `${who} deleted the picture ${what}`,
     },
+    'theme.added': {
+      label: 'Theme uploaded',
+      sentence: (who, what) => `${who} uploaded the theme ${what}`,
+    },
+    'theme.replaced': {
+      label: 'Theme replaced',
+      sentence: (who, what) => `${who} replaced the theme ${what} with a newer file`,
+    },
+    'theme.default': {
+      label: 'Theme for new emails chosen',
+      sentence: (who, what) => `${who} chose the theme ${what} for new emails`,
+    },
+    'theme.deleted': {
+      label: 'Theme deleted',
+      sentence: (who, what) => `${who} deleted the theme ${what}`,
+    },
+    'template.made': {
+      label: 'Template saved',
+      sentence: (who, what) => `${who} saved the template ${what}`,
+    },
+    'template.deleted': {
+      label: 'Template deleted',
+      sentence: (who, what) => `${who} deleted the template ${what}`,
+    },
     'mail.changed': {
       label: 'Email settings changed',
       sentence: (who) => `${who} changed how Vocator sends email`,
@@ -299,6 +326,7 @@ const nl: typeof en = {
     copyOf: 'Kopie van',
     to: 'Aan',
     alt: 'Alt-tekst',
+    template: 'Template',
   },
   steps: { app: 'authenticator-app', email: 'code per e-mail', backup: 'back-upcode' },
   groups: {
@@ -311,6 +339,8 @@ const nl: typeof en = {
     access: 'IP-adressen',
     email: 'E-mails',
     picture: 'Afbeeldingen',
+    theme: 'Thema’s',
+    template: 'Templates',
     mail: 'E-mail',
     plugin: 'Plugins',
   },
@@ -483,6 +513,30 @@ const nl: typeof en = {
     'picture.deleted': {
       label: 'Afbeelding verwijderd',
       sentence: (who, what) => `${who} heeft de afbeelding ${what} verwijderd`,
+    },
+    'theme.added': {
+      label: 'Thema geüpload',
+      sentence: (who, what) => `${who} heeft het thema ${what} geüpload`,
+    },
+    'theme.replaced': {
+      label: 'Thema vervangen',
+      sentence: (who, what) => `${who} heeft het thema ${what} vervangen door een nieuwer bestand`,
+    },
+    'theme.default': {
+      label: 'Thema voor nieuwe e-mails gekozen',
+      sentence: (who, what) => `${who} heeft het thema ${what} gekozen voor nieuwe e-mails`,
+    },
+    'theme.deleted': {
+      label: 'Thema verwijderd',
+      sentence: (who, what) => `${who} heeft het thema ${what} verwijderd`,
+    },
+    'template.made': {
+      label: 'Template opgeslagen',
+      sentence: (who, what) => `${who} heeft de template ${what} opgeslagen`,
+    },
+    'template.deleted': {
+      label: 'Template verwijderd',
+      sentence: (who, what) => `${who} heeft de template ${what} verwijderd`,
     },
     'mail.changed': {
       label: 'E-mailinstellingen gewijzigd',

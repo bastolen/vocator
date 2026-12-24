@@ -24,10 +24,11 @@ import { words } from '../words.ts'
 import { accept, useUpload, type Picture } from './use-upload.ts'
 import { pictureWords } from './words.ts'
 
-/** Which emails have a picture. */
+/** Which emails and templates have a picture. */
 interface Uses {
   versions: { id: string; name: string; numbers: number[] }[]
   drafts: { id: string; name: string }[]
+  templates: { id: string; name: string }[]
 }
 
 /** Keeps a name from mixing up the direction of the sentence around it, as `<bdi>` does. */
@@ -388,6 +389,7 @@ function DeletePicture({
   if (uses.data && !uses.data.versions.length) {
     const namesOf = (uses: { name: string }[]) => list(uses.map(({ name }) => isolate(name)))
     const drafts = namesOf(uses.data.drafts)
+    const templates = namesOf(uses.data.templates)
     const remove = async () => {
       if (await run(() => api(`/pictures/${picture.id}`, { method: 'DELETE' }))) onDone()
     }
@@ -401,7 +403,14 @@ function DeletePicture({
         deleteLabel={text.deletePicture}
       >
         {problem ??
-          [drafts && text.inDrafts(drafts), text.deleteText, text.noUndo].filter(Boolean).join(' ')}
+          [
+            drafts && text.inDrafts(drafts),
+            templates && text.inTemplates(templates),
+            text.deleteText,
+            text.noUndo,
+          ]
+            .filter(Boolean)
+            .join(' ')}
       </DeleteDialog>
     )
   }

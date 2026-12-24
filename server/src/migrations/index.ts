@@ -8,6 +8,7 @@ import { secondStep } from './0006-second-step.ts'
 import { settings } from './0007-settings.ts'
 import { emails } from './0008-emails.ts'
 import { pictures } from './0009-pictures.ts'
+import { themes } from './0010-themes.ts'
 
 /**
  * Every change to the database tables, in order. Vocator runs the new ones when it starts, so
@@ -23,4 +24,5 @@ export const migrations: Migrations = {
   '0007-settings': settings,
   '0008-emails': emails,
   '0009-pictures': pictures,
+  '0010-themes': themes,
 }

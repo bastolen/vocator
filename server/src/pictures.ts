@@ -113,7 +113,7 @@ export function picturesRouter({ db, allow }: Options) {
     response.json(withPath(picture))
   })
 
-  /** The emails that have it, in a version or in the draft. */
+  /** The emails that have it, in a version or in the draft, and the templates. */
   router.get('/:id/uses', allow('emails.view'), async (request, response) => {
     const { id } = Id.parse(request.params)
     const versions = await db
@@ -133,7 +133,13 @@ export function picturesRouter({ db, allow }: Options) {
       .where(sql<boolean>`draft::text like ${`%${id}%`}`)
       .orderBy('name')
       .execute()
-    response.json({ versions, drafts })
+    const templates = await db
+      .selectFrom('emailTemplates')
+      .select(['id', 'name'])
+      .where(sql<boolean>`content::text like ${`%${id}%`}`)
+      .orderBy('name')
+      .execute()
+    response.json({ versions, drafts, templates })
   })
 
   router.put('/:id', allow('emails.edit'), async (request, response) => {
@@ -161,8 +167,8 @@ export function picturesRouter({ db, allow }: Options) {
     response.json({ id })
   })
 
-  // A draft does not keep a picture from being deleted. It cannot be published until someone
-  // chooses another one.
+  // A draft or a template does not keep a picture from being deleted. It cannot be published until
+  // someone chooses another one.
   router.delete('/:id', allow('emails.delete'), async (request, response) => {
     const { id } = Id.parse(request.params)
     await db.transaction().execute(async (transaction) => {

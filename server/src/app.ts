@@ -23,6 +23,7 @@ import { rolesRouter } from './roles.ts'
 import { createVault, useNewestSecret } from './secrets.ts'
 import { securityRouter } from './security.ts'
 import { createSettings, type Env } from './settings.ts'
+import { templatesRouter, themesRouter } from './themes.ts'
 import { usersRouter } from './users.ts'
 import { trustProxy } from './visitor.ts'
 
@@ -170,6 +171,8 @@ export async function createApp({
   api.use('/users', usersRouter({ db, auth, allow, mail }))
   api.use('/emails', emailsRouter({ db, allow, publicUrl, mail }))
   api.use('/pictures', picturesRouter({ db, allow }))
+  api.use('/themes', themesRouter({ db, allow }))
+  api.use('/templates', templatesRouter({ db, allow }))
   api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups))
   api.use('/addresses', adminOnly, auth.confirmChanges, addressesRouter(db, addresses))
   api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings }))
@@ -289,9 +292,8 @@ const handleError: ErrorRequestHandler = (error, _request, response, next) => {
       .json({ message: 'Check your input.', code: 'check-input', issues: error.issues })
   }
   if (error.status >= 400 && error.status < 500) {
-    return response
-      .status(error.status)
-      .json({ message: error.message, code: error.code ?? tooLarge(error), wait: error.wait })
+    const { message, code = tooLarge(error), wait, issues } = error
+    return response.status(error.status).json({ message, code, wait, issues })
   }
   console.error(error)
   response

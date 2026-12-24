@@ -459,7 +459,7 @@ test('a picture in a published version stays, and one in a draft can go', async 
   const { id, revision } = await email('Spring', content(kept.path, kept.path, elsewhere))
   const uses = async (picture: Picture) => (await send(`${path}/${picture.id}/uses`)).json()
   expect(await uses(kept)).toEqual({
-    versions: [],
+    ...{ versions: [], templates: [] },
     drafts: [{ id, name: 'Spring' }],
   })
   expect((await publish(id, revision)).status).toBe(201)
@@ -469,7 +469,7 @@ test('a picture in a published version stays, and one in a draft can go', async 
   await email('Summer', content(drafted.path))
   expect(await uses(kept)).toEqual({
     versions: [{ id, name: 'Spring', numbers: [1, 2] }],
-    drafts: [],
+    ...{ drafts: [], templates: [] },
   })
   await expectRefused(send(`${path}/${kept.id}`, remove), 409, 'picture-in-version')
   expect((await fetch(vocator.publicUrl + kept.path)).status).toBe(200)
@@ -483,7 +483,7 @@ test('a picture in a published version stays, and one in a draft can go', async 
 
   // Without the email, nothing needs the picture any more.
   expect((await send(`/auth/api/emails/${id}`, remove)).status).toBe(200)
-  expect(await uses(kept)).toEqual({ versions: [], drafts: [] })
+  expect(await uses(kept)).toEqual({ versions: [], drafts: [], templates: [] })
   expect((await send(`${path}/${kept.id}`, remove)).status).toBe(200)
 })
 
@@ -505,14 +505,16 @@ const withBlocks = (...[image, gallery, cover, video]: Picture[]): Content => {
   }
 }
 
-test('every block with a picture counts as a use, in drafts and versions', async () => {
+test('every block with a picture counts as a use, in drafts, versions and templates', async () => {
   const data = await blank().png().toBuffer()
   const pictures = [await upload(data), await upload(data), await upload(data), await upload(data)]
   const { id, revision } = await email('Blocks', withBlocks(...pictures))
+  const template = await send('/auth/api/templates', { json: { email: id, name: 'Start' } })
+  const templates = [{ id: (await template.json()).id, name: 'Start' }]
   const uses = async ({ id }: Picture) => (await send(`${path}/${id}/uses`)).json()
   for (const picture of pictures) {
     expect(await uses(picture)).toEqual({
-      versions: [],
+      ...{ versions: [], templates },
       drafts: [{ id, name: 'Blocks' }],
     })
   }
@@ -525,8 +527,13 @@ test('every block with a picture counts as a use, in drafts and versions', async
   }
   expect((await send(`/auth/api/emails/${id}`, remove)).status).toBe(200)
 
-  expect(await uses(pictures[0]!)).toEqual({ versions: [], drafts: [] })
+  // Only the template has them now, and that does not keep them.
+  expect(await uses(pictures[0]!)).toEqual({ versions: [], drafts: [], templates })
   expect((await send(`${path}/${pictures[1]!.id}`, remove)).status).toBe(200)
+  const json = { name: 'From the template', template: templates[0]!.id }
+  const made = await (await send('/auth/api/emails', { json })).json()
+  const { problems } = await (await send(`/auth/api/emails/${made.id}`)).json()
+  expect(problems).toEqual([{ at: expect.not.stringMatching(/^g$/), problem: 'gone', place: 1 }])
 })
 
 test('a draft says right away which block lost its picture', async () => {

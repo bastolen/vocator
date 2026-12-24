@@ -36,6 +36,8 @@ const en = {
   deletePicture: 'Delete picture',
   deleteText: 'Emails that you sent or copied to somewhere else cannot show it any more.',
   inDrafts: (names: string) => `These drafts then need another picture: ${names}.`,
+  inTemplates: (names: string) =>
+    `An email that starts from one of these templates then needs another picture: ${names}.`,
   noUndo: 'This cannot be undone.',
   cannotDelete: (name: string) => `${name} cannot be deleted`,
   inVersions:
@@ -82,6 +84,8 @@ const nl: typeof en = {
   deleteText:
     'E-mails die je hebt verstuurd of ergens anders hebt geplakt, kunnen de afbeelding dan niet meer tonen.',
   inDrafts: (names) => `Deze concepten hebben dan een andere afbeelding nodig: ${names}.`,
+  inTemplates: (names) =>
+    `Een e-mail die met een van deze templates begint, heeft dan een andere afbeelding nodig: ${names}.`,
   noUndo: 'Je kunt dit niet ongedaan maken.',
   cannotDelete: (name) => `${name} kan niet worden verwijderd`,
   inVersions:

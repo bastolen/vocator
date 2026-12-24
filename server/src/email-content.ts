@@ -232,6 +232,8 @@ export const Content = z
     /** Where answers go. Without it, that is the sender. */
     replyTo: Words(254).optional(),
     utm: Utm.optional(),
+    /** The id of a theme. Without it, an email has the look of Vocator itself. */
+    theme: z.uuid().optional(),
     style: EmailStyle.optional(),
     blocks: z.array(Block).max(1000),
     /** For someone who writes the email in MJML. The blocks only stay for when they go back. */

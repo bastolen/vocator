@@ -12,7 +12,7 @@ import { readZip, ZipError, type ZipMistake } from './zip.ts'
 
 const megabyte = 1024 * 1024
 /** The largest zip that someone can upload. */
-const mostBytes = 20 * megabyte
+export const mostBytes = 20 * megabyte
 const limits = { files: 200, each: 10 * megabyte, together: 40 * megabyte }
 /** For `theme.json`, `theme.css` and each template. */
 const mostText = megabyte
@@ -65,7 +65,7 @@ export class ThemeError extends Error {
   }
 }
 
-interface ReadTheme {
+export interface ReadTheme {
   theme: Theme
   css: string
   /** Ready to store, with the ids that are in the templates. */

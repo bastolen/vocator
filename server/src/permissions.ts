@@ -66,6 +66,19 @@ export const corePermissions: PermissionGroup[] = [
     ],
   },
   {
+    ...{ id: 'themes', title: 'Themes', titles: { nl: 'Thema’s' }, plugin: false },
+    permissions: [
+      {
+        ...{ key: 'themes.manage', title: 'Manage', titles: { nl: 'Beheren' }, owned: false },
+        description:
+          'Upload, replace and delete themes, choose the one for new emails, and delete templates.',
+        descriptions: {
+          nl: 'Thema’s uploaden, vervangen en verwijderen, het thema voor nieuwe e-mails kiezen, en templates verwijderen.',
+        },
+      },
+    ],
+  },
+  {
     ...{ id: 'users', title: 'Users', titles: { nl: 'Gebruikers' }, plugin: false },
     permissions: [
       {

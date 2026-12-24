@@ -9,7 +9,6 @@ import {
   findProblems,
   isGoodAddress,
   leavesOf,
-  newContent,
   Words,
   type Part,
   type Person,
@@ -29,6 +28,7 @@ import { fail } from './errors.ts'
 import { previewHeaders } from './headers.ts'
 import type { Mail } from './mail.ts'
 import { findGone, keepPictures, picturesOf } from './pictures.ts'
+import { startContent, themeOf, type UsedTheme } from './themes.ts'
 
 // pg would turn a list into a list of PostgreSQL, so it has to be written as text.
 type List<T> = ColumnType<T, string, never>
@@ -54,6 +54,8 @@ declare module '@vocator/plugin-kit/server' {
       content: ColumnType<Content, Content, never>
       html: List<Pieces>
       plain: List<Pieces>
+      /** As it was then. Empty without a theme. */
+      theme: UsedTheme | null
       note: string
       makerId: string | null
       makerName: string
@@ -64,6 +66,7 @@ declare module '@vocator/plugin-kit/server' {
 
 const Id = z.object({ id: z.uuid() })
 const Named = z.object({ name: Words(200).pipe(z.string().trim().min(1)) })
+const NewEmail = Named.extend({ template: z.uuid().optional() })
 const Revision = z.string().regex(/^[0-9a-f]{32}$/)
 const Draft = Named.extend({
   content: Content,
@@ -123,13 +126,15 @@ export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
   })
 
   router.post('/', allow('emails.edit'), async (request, response) => {
-    const { name } = Named.parse(request.body)
+    const { name, template } = NewEmail.parse(request.body)
     const id = await db.transaction().execute(async (transaction) => {
-      const id = await insert(transaction, name, newContent(), request.user)
+      const start = await startContent(transaction, template)
+      const id = await insert(transaction, name, start.content, request.user)
       await record(transaction, {
         kind: 'email.made',
         userId: request.user.id,
         subject: { id, name },
+        details: { ...(start.name && { template: start.name }) },
         address: request.ip,
       })
       return id
@@ -217,8 +222,9 @@ export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
       if ((await problemsOf(email.draft)).length) {
         throw fail(400, 'This email is not finished.', 'not-finished')
       }
+      const used = await themeOf(transaction, email.draft)
       const media = await mediaOf(transaction, email.draft)
-      const { html, plain } = await render(email.draft, undefined, media)
+      const { html, plain } = await render(email.draft, lookOf(used), media)
       const version = await transaction
         .insertInto('emailVersions')
         .values({
@@ -228,6 +234,7 @@ export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
           content: email.draft,
           html: JSON.stringify(html),
           plain: JSON.stringify(plain),
+          theme: email.draft.theme ? used : null,
           note: note.trim(),
           makerId: request.user.id,
           makerName: request.user.name,
@@ -331,7 +338,8 @@ export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
     if (!email) throw noEmail()
     const { draft } = email
     if (draft.mjml !== undefined) return void response.json({ mjml: draft.mjml })
-    response.json({ mjml: toMjml(draft, undefined, await mediaOf(db, draft)) })
+    const look = lookOf(await themeOf(db, draft))
+    response.json({ mjml: toMjml(draft, look, await mediaOf(db, draft)) })
   })
 
   router.post('/:id/test', allow('emails.edit'), async (request, response) => {
@@ -389,7 +397,8 @@ export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
     if (!email) throw noEmail()
     const { name, draft } = email
     const { subject, replyTo } = draft
-    const made = await render(draft, undefined, await mediaOf(db, draft))
+    const look = lookOf(await themeOf(db, draft))
+    const made = await render(draft, look, await mediaOf(db, draft))
     return { name, number: undefined, subject, replyTo, ...made }
   }
 
@@ -413,6 +422,8 @@ async function problemsOf(content: Content): Promise<Problem[]> {
   const detail = await findMistake(content)
   return detail ? [...problems, { at: 'mjml', problem: 'code', detail }] : problems
 }
+
+const lookOf = ({ theme, css }: UsedTheme) => ({ ...theme, css })
 
 const newRevision = () => crypto.randomUUID().replaceAll('-', '')
 
