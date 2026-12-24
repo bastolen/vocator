@@ -47,6 +47,10 @@ export interface Database {
     known: ColumnType<boolean, never, never>
     sortName: ColumnType<string | null, never, never>
     search: ColumnType<string, never, never>
+    /** The values of custom fields, by the name of the field, also of sensitive ones. */
+    fields: ColumnType<Record<string, unknown>, string | undefined, string>
+    /** What the search box finds in `fields`. */
+    fieldsSearch: ColumnType<string, never, never>
   }
   tags: { id: Generated<string>; name: string }
   contactTags: { contactId: string; tagId: string }

@@ -1,6 +1,7 @@
 import { api, useApi, type Contact } from '@vocator/plugin-kit/screen'
 import { useWords } from '@vocator/ui-kit'
 import { useCallback, useEffect, useState } from 'react'
+import { useTranslated, type ContactField } from '../fields/use-fields.ts'
 import { contactWords } from './words.ts'
 
 /** What the page of one contact gets. */
@@ -17,9 +18,16 @@ export interface AboutContacts {
   /** The ones that this person chose. */
   columns: string[] | null
   hasAnonymous: boolean
+  /** The fields that people added themselves. */
+  fields: ContactField[]
+  maySeeSensitive: boolean
 }
 
-export const useAboutContacts = () => useApi<AboutContacts>('/contacts/about')
+export function useAboutContacts() {
+  const { data, ...answer } = useApi<AboutContacts>('/contacts/about')
+  const fields = useTranslated(data?.fields)
+  return { ...answer, data: data && { ...data, fields: fields! } }
+}
 
 export interface Search {
   query: string

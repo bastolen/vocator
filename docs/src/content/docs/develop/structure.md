@@ -35,6 +35,8 @@ sidebar:
 - **Contacts.** `contacts.ts` has the routes, and the rules for a shared email address are in the database
   itself, in the migration, so an import cannot go around them. Searching is a `POST`, because names and email
   addresses do not belong in an address or a log.
+- **Contact fields.** `contact-fields.ts` has the routes, `field-values.ts` checks what someone fills in, and
+  `field-types.ts` is also for the screens. The values are in `contacts.fields`, as JSON by the name of the field.
 - **Pictures.** `pictures.ts` keeps them in PostgreSQL, so one copy of the database has everything. A
   file from outside always goes through `picture-file.ts` first, which makes a new picture of it.
 - **Patterns.** An email points to a synced pattern, and `withPatterns` in `patterns.ts` puts its blocks in

@@ -60,7 +60,9 @@ export function ContactsPage() {
   const about = useAboutContacts()
   const found = useSearch(search)
   const all = found.data?.all
-  const columns = useColumns()
+  const columns = useColumns(
+    about.data?.fields.filter(({ sensitive }) => !sensitive || about.data!.maySeeSensitive),
+  )
   // Of the address, then what this person chose, and else what everyone starts with.
   const [justChosen, setJustChosen] = useState<string[]>()
   const atFirst = columns.filter((column) => column.atFirst).map(({ id }) => id)

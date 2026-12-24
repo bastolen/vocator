@@ -1,0 +1,421 @@
+import type { Database, PluginContext, User } from '@vocator/plugin-kit/server'
+import { Router, type Request } from 'express'
+import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
+import { z } from 'zod'
+import { record, type Kind } from './activity.ts'
+import { Words } from './email-content.ts'
+import { fail, isTaken } from './errors.ts'
+import { FieldName, FieldType, type FieldValue, type Option } from './field-types.ts'
+import { readValue } from './field-values.ts'
+import { guard } from './guards.ts'
+import { notAllowed } from './permissions.ts'
+
+declare module '@vocator/plugin-kit/server' {
+  interface Database {
+    contactFields: {
+      id: Generated<string>
+      name: ColumnType<string, string, never>
+      title: string
+      type: ColumnType<FieldType, FieldType, never>
+      description: Generated<string>
+      section: Generated<string>
+      position: Generated<number>
+      required: Generated<boolean>
+      isUnique: Generated<boolean>
+      searchable: Generated<boolean>
+      sensitive: Generated<boolean>
+      least: number | null
+      most: number | null
+      maxLength: number | null
+      options: ColumnType<Option[], string | undefined, string>
+      createdAt: Generated<Date>
+      deletedAt: ColumnType<Date | null, never, Date | null>
+    }
+  }
+}
+
+/** For how many days someone can bring a deleted field back. */
+export const daysToRestore = 30
+
+/** The names that contacts already have, so a merge tag always means one thing. */
+const standardNames = ['email', 'external_id', 'first_name', 'last_name', 'phone', 'id', 'owner']
+
+const Line = (most: number) => Words(most).pipe(z.string().trim())
+const Filled = (most: number) => Line(most).pipe(z.string().min(1))
+const Options = z
+  .array(z.object({ label: Filled(200), value: Filled(200) }))
+  .max(1000)
+  .refine((options) => new Set(options.map(({ value }) => value)).size === options.length, {
+    message: 'Two options have the same value',
+    params: { problem: 'same-value' },
+  })
+const settings = {
+  title: Filled(100),
+  description: Line(500),
+  section: Line(100),
+  required: z.boolean(),
+  isUnique: z.boolean(),
+  searchable: z.boolean(),
+  sensitive: z.boolean(),
+  least: z.number().nullable(),
+  most: z.number().nullable(),
+  maxLength: z.int().min(1).max(10_000).nullable(),
+  options: Options,
+}
+const Changed = z.object(settings).partial().extend({
+  /** What comes in the place of an option that is gone: a value that stays, or nothing. */
+  replace: z.record(z.string(), z.string().nullable()).optional(),
+})
+const NewField = z
+  .object(settings)
+  .partial()
+  .extend({ title: settings.title, name: FieldName, type: FieldType })
+const atTheEnd = sql<number>`(select coalesce(max(position), 0) + 1 from contact_fields)`
+const Order = z.object({ ids: z.array(z.uuid()).max(1000) })
+const Id = z.object({ id: z.uuid() })
+
+interface RouterOptions {
+  db: Kysely<Database>
+  allow: PluginContext['allow']
+}
+
+/** Whoever works with contacts needs the fields too. */
+const reader = guard(({ user }) => {
+  if (!user.may('contacts.view') && !user.may('fields.view')) throw notAllowed()
+})
+
+/** The routes of custom fields, at `/auth/api/contact-fields`. */
+export function contactFieldsRouter({ db, allow }: RouterOptions) {
+  const router = Router()
+
+  router.get('/', reader, async ({ user }, response) => {
+    const fields = await readFields(db)
+    const deleted = user.may('fields.delete')
+      ? await db
+          .selectFrom('contactFields')
+          .select(['id', 'name', 'title', 'type', 'deletedAt'])
+          .where('deletedAt', 'is not', null)
+          .orderBy('deletedAt', 'desc')
+          .execute()
+      : []
+    response.json({ fields, deleted, daysToRestore })
+  })
+
+  router.post('/', allow('fields.edit'), async (request, response) => {
+    const field = NewField.parse(request.body)
+    if (standardNames.includes(field.name)) throw nameTaken()
+    checkSettings(field)
+    const { options = [], ...rest } = field
+    try {
+      const id = await db.transaction().execute(async (transaction) => {
+        const { id } = await transaction
+          .insertInto('contactFields')
+          .values({
+            ...rest,
+            searchable: rest.searchable ?? (rest.isUnique && !rest.sensitive) ?? false,
+            options: JSON.stringify(options),
+            position: atTheEnd,
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow()
+        await write(transaction, request, 'field.made', { id, name: field.title })
+        return id
+      })
+      response.status(201).json({ id })
+    } catch (error) {
+      if (isTaken(error)) throw nameTaken()
+      throw error
+    }
+  })
+
+  router.put('/order', allow('fields.edit'), async (request, response) => {
+    const { ids } = Order.parse(request.body)
+    await sql`
+      update contact_fields set position = wanted.position
+      from unnest(${ids}::uuid[]) with ordinality wanted(id, position)
+      where contact_fields.id = wanted.id`.execute(db)
+    response.json({ ids })
+  })
+
+  router.patch('/:id', allow('fields.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { replace = {}, options, ...values } = Changed.parse(request.body)
+    await db.transaction().execute(async (transaction) => {
+      const old = await transaction
+        .selectFrom('contactFields')
+        .selectAll()
+        .where('id', '=', id)
+        .where('deletedAt', 'is', null)
+        .forUpdate()
+        .executeTakeFirst()
+      if (!old) throw noField()
+      // Whoever may not see the values could otherwise open them for themselves.
+      if (old.sensitive && values.sensitive === false && !maySeeSensitive(request.user)) {
+        throw notAllowed()
+      }
+      const field = { ...old, ...values, options: options ?? old.options }
+      checkSettings(field)
+      await transaction
+        .updateTable('contactFields')
+        .set({ ...values, options: JSON.stringify(field.options) })
+        .where('id', '=', id)
+        .execute()
+      if (options) await replaceOptions(transaction, old, options, replace)
+      const searchChanged =
+        old.searchable !== field.searchable ||
+        old.sensitive !== field.sensitive ||
+        (field.searchable && options !== undefined)
+      if (searchChanged) await refreshSearch(transaction, old.name)
+      await write(transaction, request, 'field.changed', { id, name: field.title })
+    })
+    response.json({ id })
+  })
+
+  /** What someone has to know before they delete a field. */
+  router.get('/:id/use', allow('fields.view'), async ({ params }, response) => {
+    const { id } = Id.parse(params)
+    const field = await db
+      .selectFrom('contactFields')
+      .select('name')
+      .where('id', '=', id)
+      .executeTakeFirst()
+    if (!field) throw noField()
+    response.json({ contacts: await countFilled(db, field.name) })
+  })
+
+  router.delete('/:id', allow('fields.delete'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    await db.transaction().execute(async (transaction) => {
+      const field = await transaction
+        .updateTable('contactFields')
+        .set({ deletedAt: new Date() })
+        .where('id', '=', id)
+        .where('deletedAt', 'is', null)
+        .returning(['name', 'title', 'searchable'])
+        .executeTakeFirst()
+      if (!field) throw noField()
+      if (field.searchable) await refreshSearch(transaction, field.name)
+      await write(transaction, request, 'field.deleted', { id, name: field.title })
+    })
+    response.json({ id })
+  })
+
+  router.post('/:id/restore', allow('fields.delete'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    await db.transaction().execute(async (transaction) => {
+      const field = await transaction
+        .updateTable('contactFields')
+        .set({ deletedAt: null })
+        .where('id', '=', id)
+        .where('deletedAt', 'is not', null)
+        .returning(['name', 'title', 'searchable'])
+        .executeTakeFirst()
+      if (!field) throw noField()
+      if (field.searchable) await refreshSearch(transaction, field.name)
+      await write(transaction, request, 'field.restored', { id, name: field.title })
+    })
+    response.json({ id })
+  })
+
+  /** Only a deleted field, so nobody erases one by accident. */
+  router.delete('/:id/values', allow('fields.delete'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    await db.transaction().execute(async (transaction) => {
+      const [title] = await erase(transaction, [id])
+      if (title === undefined) throw noField()
+      await write(transaction, request, 'field.erased', { id, name: title })
+    })
+    response.json({ id })
+  })
+
+  return router
+}
+
+export const readFields = (db: Kysely<Database>) =>
+  db
+    .selectFrom('contactFields')
+    .select(['id', 'name', 'title', 'type', 'description', 'section', 'required', 'isUnique'])
+    .select(['searchable', 'sensitive', 'least', 'most', 'maxLength', 'options'])
+    .where('deletedAt', 'is', null)
+    .orderBy('position')
+    .orderBy('name')
+    .execute()
+
+export type ContactField = Awaited<ReturnType<typeof readFields>>[number]
+
+export const maySeeSensitive = (user: User) => user.may('contacts.sensitive')
+
+/** Leaves out what is deleted, and what this person may not see. The names of those are apart. */
+export function visibleValues(
+  fields: ContactField[],
+  values: Record<string, FieldValue>,
+  user: User,
+) {
+  const maySee = maySeeSensitive(user)
+  return Object.fromEntries(
+    fields.flatMap(({ name, sensitive }) =>
+      values[name] === undefined || (sensitive && !maySee) ? [] : [[name, values[name]]],
+    ),
+  )
+}
+
+/**
+ * Checks the values that someone filled in, and gives what to save. `null` empties a field. A field
+ * that has to be filled in only counts for a new contact, and for a field that someone changes.
+ */
+export function readValues(
+  fields: ContactField[],
+  given: Record<string, unknown>,
+  user: User,
+  isNew: boolean,
+) {
+  const values: Record<string, FieldValue | null> = {}
+  for (const [name, value] of Object.entries(given)) {
+    const field = fields.find((field) => field.name === name)
+    if (!field) throw fail(400, `There is no field "${name}".`, 'no-field')
+    if (field.sensitive && !maySeeSensitive(user)) throw notAllowed()
+    try {
+      values[name] = readValue(field, value)
+    } catch {
+      throw wrongValue(field, 'field-value')
+    }
+  }
+  for (const field of fields) {
+    // Someone who may not see a field cannot be asked to fill it in.
+    if (!field.required || (field.sensitive && !maySeeSensitive(user))) continue
+    const empty = isNew ? values[field.name] == null : values[field.name] === null
+    if (empty) throw wrongValue(field, 'field-required')
+  }
+  return values
+}
+
+const wrongValue = ({ name, title }: ContactField, code: string) =>
+  Object.assign(fail(400, `The value of "${title}" does not fit.`, code), { field: name })
+
+/** Erases what was deleted too long ago. */
+export async function eraseOldFields(db: Kysely<Database>) {
+  await db.transaction().execute(async (transaction) => {
+    const old = await transaction
+      .selectFrom('contactFields')
+      .select('id')
+      .where('deletedAt', '<', sql<Date>`now() - ${daysToRestore} * interval '1 day'`)
+      .execute()
+    if (old.length) {
+      await erase(
+        transaction,
+        old.map(({ id }) => id),
+      )
+    }
+  })
+}
+
+async function erase(db: Kysely<Database>, ids: string[]) {
+  const erased = await db
+    .deleteFrom('contactFields')
+    .where('id', 'in', ids)
+    .where('deletedAt', 'is not', null)
+    .returning(['name', 'title'])
+    .execute()
+  for (const { name } of erased) {
+    await sql`
+      update contacts set fields = fields - ${name}::text where fields ? ${name}`.execute(db)
+  }
+  return erased.map(({ title }) => title)
+}
+
+function checkSettings({
+  type,
+  least,
+  most,
+  options = [],
+  searchable,
+  sensitive,
+}: {
+  type: FieldType
+  least?: number | null
+  most?: number | null
+  options?: Option[]
+  searchable?: boolean
+  sensitive?: boolean
+}) {
+  if (least != null && most != null && least > most) {
+    throw fail(400, 'The lowest number is higher than the highest.', 'field-range')
+  }
+  if ((type === 'choice' || type === 'choices') !== options.length > 0) {
+    throw fail(400, 'Only a field with choices has options, at least one.', 'field-options')
+  }
+  if (searchable && sensitive) {
+    throw fail(400, 'A sensitive field cannot be searched.', 'field-sensitive-search')
+  }
+}
+
+/** Nobody keeps a value that is no option any more. */
+async function replaceOptions(
+  db: Kysely<Database>,
+  { name, type, options: before }: { name: string; type: FieldType; options: Option[] },
+  after: Option[],
+  replace: Record<string, string | null>,
+) {
+  const gone = before.filter(({ value }) => !after.some((option) => option.value === value))
+  for (const { value } of gone) {
+    const holds = type === 'choices' ? [value] : value
+    const used = sql<boolean>`fields @> ${JSON.stringify({ [name]: holds })}::jsonb`
+    const next = replace[value]
+    if (next === undefined) {
+      const user = await db.selectFrom('contacts').select('id').where(used).limit(1).execute()
+      if (user.length) throw fail(409, `The option "${value}" is in use.`, 'option-in-use')
+      continue
+    }
+    if (next !== null && !after.some((option) => option.value === next)) {
+      throw fail(400, `"${next}" is no option.`, 'no-option')
+    }
+    if (type === 'choice') {
+      await sql`
+        update contacts set fields = ${
+          next === null
+            ? sql`fields - ${name}::text`
+            : sql`jsonb_set(fields, array[${name}::text], to_jsonb(${next}::text))`
+        } where ${used}`.execute(db)
+      continue
+    }
+    // In the order that it had, and never the same one twice.
+    await sql`
+      update contacts set fields = case when kept.list is null then fields - ${name}::text
+        else jsonb_set(fields, array[${name}::text], kept.list) end
+      from (
+        select id as contact_id, (
+          select jsonb_agg(value order by place) from (
+            select value, min(place) as place from (
+              select case when value = ${value} then ${next}::text else value end as value, place
+              from jsonb_array_elements_text(fields -> ${name}::text)
+                with ordinality one(value, place)
+            ) changed where value is not null group by value
+          ) single
+        ) as list
+        from contacts where ${used}
+      ) kept where contacts.id = kept.contact_id`.execute(db)
+  }
+}
+
+/** The trigger on `fields` makes the text for the search box again. */
+const refreshSearch = (db: Kysely<Database>, name: string) =>
+  sql`update contacts set fields = fields where fields ? ${name}`.execute(db)
+
+async function countFilled(db: Kysely<Database>, name: string) {
+  const { total } = await db
+    .selectFrom('contacts')
+    .select((row) => row.fn.countAll<string>().as('total'))
+    .where(sql<boolean>`fields ? ${name}`)
+    .executeTakeFirstOrThrow()
+  return Number(total)
+}
+
+const write = (
+  db: Kysely<Database>,
+  { user, ip }: Request,
+  kind: Kind,
+  subject: { id: string; name: string },
+) => record(db, { kind, userId: user.id, subject, address: ip })
+
+const noField = () => fail(404, 'This field does not exist.', 'no-field')
+const nameTaken = () => fail(409, 'There is already a field with this name.', 'field-name-taken')

@@ -289,6 +289,26 @@ const en = {
       sentence: (who, _what, { contacts }) =>
         `${who} deleted ${plural('en', Number(contacts), { one: '1 contact', other: `${contacts} contacts` })}`,
     },
+    'field.made': {
+      label: 'Contact field added',
+      sentence: (who, what) => `${who} added the contact field ${what}`,
+    },
+    'field.changed': {
+      label: 'Contact field changed',
+      sentence: (who, what) => `${who} changed the contact field ${what}`,
+    },
+    'field.deleted': {
+      label: 'Contact field deleted',
+      sentence: (who, what) => `${who} deleted the contact field ${what}`,
+    },
+    'field.restored': {
+      label: 'Contact field restored',
+      sentence: (who, what) => `${who} restored the contact field ${what}`,
+    },
+    'field.erased': {
+      label: 'Contact field erased',
+      sentence: (who, what) => `${who} erased the values of the contact field ${what}`,
+    },
     'plugin.added': {
       label: 'Plugin added',
       sentence: (_who, what) => `The plugin ${what} was added`,
@@ -599,6 +619,26 @@ const nl: typeof en = {
       label: 'Contacten verwijderd',
       sentence: (who, _what, { contacts }) =>
         `${who} heeft ${plural('nl', Number(contacts), { one: '1 contact', other: `${contacts} contacten` })} verwijderd`,
+    },
+    'field.made': {
+      label: 'Contactveld toegevoegd',
+      sentence: (who, what) => `${who} heeft het contactveld ${what} toegevoegd`,
+    },
+    'field.changed': {
+      label: 'Contactveld gewijzigd',
+      sentence: (who, what) => `${who} heeft het contactveld ${what} gewijzigd`,
+    },
+    'field.deleted': {
+      label: 'Contactveld verwijderd',
+      sentence: (who, what) => `${who} heeft het contactveld ${what} verwijderd`,
+    },
+    'field.restored': {
+      label: 'Contactveld teruggezet',
+      sentence: (who, what) => `${who} heeft het contactveld ${what} teruggezet`,
+    },
+    'field.erased': {
+      label: 'Contactveld gewist',
+      sentence: (who, what) => `${who} heeft de waarden van het contactveld ${what} gewist`,
     },
     'plugin.added': {
       label: 'Plugin toegevoegd',

@@ -43,6 +43,8 @@ export interface Contact {
   createdAt: string
   /** When they last did something themselves. */
   activeAt: string | null
+  /** The values of custom fields, by the name of the field. Without the ones this person may not see. */
+  fields: Record<string, string | number | boolean | string[]>
 }
 
 export interface ContactPartProps {

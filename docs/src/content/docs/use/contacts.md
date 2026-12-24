@@ -22,6 +22,8 @@ close it, you are back in the list as it was. Vocator asks first when you typed 
 | **Phone** | You can write it as you like. Searching also works without the spaces |
 | **External ID** | The number or code of the person in another system, such as a customer number |
 
+Below these are the [contact fields](contact-fields.md) that your team added.
+
 ### Two people with one email address
 
 Two contacts can only have the same email address when each of them has its own external ID, such as a parent
@@ -29,7 +31,8 @@ and a child with one address between them. No two contacts can have the same ext
 
 ## Find a contact
 
-Type a part of a name, email address, phone number or external ID in the search field. With more words, a
+Type a part of a name, email address, phone number or external ID in the search field. It also looks in
+[contact fields](contact-fields.md) that are searchable. With more words, a
 contact needs all of them, in any order.
 
 - The contact who did something last is first. Contacts without any activity come after them, with the

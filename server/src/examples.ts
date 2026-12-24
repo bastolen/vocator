@@ -14,6 +14,8 @@ const roles: { name: string; description: string; permissions: Permissions }[] =
     description: 'Builds campaigns and sends them',
     permissions: {
       ...{ 'contacts.view': 'all', 'contacts.edit': 'all', 'contacts.delete': 'all' },
+      ...{ 'fields.view': 'all', 'fields.edit': 'all', 'fields.delete': 'all' },
+      'contacts.sensitive': 'all',
       ...{ 'emails.view': 'all', 'emails.edit': 'all', 'emails.delete': 'all' },
       ...{ 'patterns.view': 'all', 'patterns.edit': 'all', 'patterns.delete': 'all' },
       'hello.greet': 'all',
