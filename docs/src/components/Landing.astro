@@ -33,12 +33,13 @@ const plugin = `const plugin = async ({ router, allow }) => {
 export default plugin`
 
 const ready = [
+  'Contacts and segments',
   'Users, roles and permissions',
   'Email editor with themes and patterns',
   'Plugins',
   'English and Dutch',
 ]
-const coming = ['Contacts', 'Segments', 'Campaigns']
+const coming = ['Sending emails to contacts', 'Campaigns']
 
 const pages = await getCollection('docs')
 /** The pages of a folder in the order of the menu, so a new page appears here too. */
@@ -69,8 +70,8 @@ const sections = {
         <h1 id="_top">Marketing automation on your own server</h1>
         <p class="lead">
           Vocator is open source. You install it yourself, so your data stays with you. It is still
-          being built: you can invite people, write emails and add plugins today, and campaigns come
-          later.
+          being built: you can keep contacts, group them in segments and write emails today.
+          Sending those emails and campaigns come later.
         </p>
         <div class="buttons">
           <a class="button main" href="/install/quick-start/">Install Vocator</a>
@@ -564,11 +565,13 @@ const sections = {
     /* The path runs from the start of the page to its end. */
     .path .width {
       display: grid;
-      grid-template-columns: 1fr 1fr;
+      /* As many parts as each list has items. */
+      grid-template-columns: 5fr 2fr;
     }
     .path ul {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
       margin-block-start: 1.25rem;
     }
     .path li {

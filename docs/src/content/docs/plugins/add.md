@@ -8,7 +8,7 @@ sidebar:
 A plugin adds screens and features to Vocator. Add one on the server, and restart Vocator:
 
 ```bash
-docker compose exec vocator vocator plugin add <npm package or URL>
+docker compose exec vocator vocator plugin:add <npm package or URL>
 docker compose restart vocator
 ```
 
@@ -22,7 +22,7 @@ A plugin can do everything Vocator can, with all your data. Only install plugins
 ## Remove a plugin
 
 ```bash
-docker compose exec vocator vocator plugin remove <package name>
+docker compose exec vocator vocator plugin:remove <package name>
 docker compose restart vocator
 ```
 

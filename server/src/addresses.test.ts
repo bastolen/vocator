@@ -393,21 +393,30 @@ test('every change is in the activity log, and refused visitors are not', async 
   ])
 })
 
-const command = (...args: string[]) =>
+const run = (...args: string[]) =>
   new Promise<string>((resolve) =>
     execFile(
       process.execPath,
-      [join(import.meta.dirname, 'cli.ts'), 'allow:all-addresses', ...args],
+      [join(import.meta.dirname, 'cli.ts'), ...args],
       { env: { ...process.env, DATABASE_URL: url, PUBLIC_URL: vocator.publicUrl } },
       (_error, stdout, stderr) => resolve(stdout + stderr),
     ),
   )
 
+const command = (...args: string[]) => run('ip-list:disable', ...args)
+
+test('--help explains a command and does nothing else', async () => {
+  expect(await run('start', '--help')).toContain('Starts Vocator, and keeps running')
+  for (const name of ['--help', 'plugin:list', 'plugin:add', 'plugin:remove']) {
+    expect(await run(name, '--help')).toContain('vocator plugin:add <npm package')
+  }
+})
+
 test('a command on the server lets everyone in again, also in a copy that keeps running', async () => {
   await switchOn()
   const send = second.browser()
   await vi.waitFor(async () => expect((await send('/auth/api/session')).status).toBe(403), 4000)
-  expect(await command('--help')).toContain('allow:all-addresses')
+  expect(await command('--help')).toContain('ip-list:disable')
   expect((await read()).on).toBe(true)
   await db.deleteFrom('activity').execute()
 

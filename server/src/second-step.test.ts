@@ -1,12 +1,10 @@
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
-import { base32 } from '@better-auth/utils/base32'
-import { createOTP } from '@better-auth/utils/otp'
 import type { Email } from '@vocator/emails'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { makePasskey } from './testing-passkey.ts'
-import { createTestDatabase, password, startVocator, type Send } from './testing.ts'
+import { codeOf, createTestDatabase, password, startVocator, type Send } from './testing.ts'
 
 const { db, url, drop } = await createTestDatabase()
 const mails: (Email & { to: string })[] = []
@@ -45,10 +43,6 @@ const remove = (send: Send, path: string) => post(send, path, {}, 'DELETE')
 const signIn = (email: string, send = vocator.browser(), typed = password) =>
   post(send, '/auth/sign-in/email', { email, password: typed })
 const isIn = async (send: Send) => Boolean((await get(send, '/session')).user)
-
-/** A code of an authenticator app. `later` is for the one of 30 seconds after this one. */
-const codeOf = (secret: string, later = 0) =>
-  createOTP(base32.decode(secret)).hotp(Math.floor(Date.now() / 30_000) + later)
 
 const kinds = async () =>
   (
@@ -585,7 +579,7 @@ test('only administrators see who has a second step, and can reset it', async ()
 test('the server resets the second step of an administrator', async () => {
   const { email, send } = await withApp(adminRole)
   const run = (...args: string[]) =>
-    promisify(execFile)('node', ['server/src/cli.ts', 'reset:two-step', ...args], {
+    promisify(execFile)('node', ['server/src/cli.ts', 'user:two-step:reset', ...args], {
       env: { ...process.env, DATABASE_URL: url, SECRET: 'x'.repeat(32), SMTP_URL: '' },
     })
   await expect(run()).rejects.toThrow('--email')

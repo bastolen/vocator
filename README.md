@@ -9,8 +9,8 @@
 **Open source marketing automation that you install yourself.** Your contacts and campaigns stay on
 your own server.
 
-Vocator is still being built. It now has users, roles, a login, plugins and an editor for
-emails. Contacts, segments and campaigns come next.
+Vocator is still being built. It now has contacts, segments, an editor for emails, plugins, and
+users with roles. Sending emails to contacts and campaigns come next.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/users-dark.png" />
@@ -35,10 +35,12 @@ administrator.
 
 - **Install:** [quick start](docs/src/content/docs/install/quick-start.md),
   [settings](docs/src/content/docs/install/settings.md),
+  [commands](docs/src/content/docs/install/commands.md),
   [your own domain](docs/src/content/docs/install/domain.md) and
   [upgrading](docs/src/content/docs/install/upgrade.md)
-- **Use:** [users](docs/src/content/docs/use/users.md) and
-  [roles](docs/src/content/docs/use/roles.md)
+- **Use:** [contacts](docs/src/content/docs/use/contacts.md),
+  [segments](docs/src/content/docs/use/segments.md), [emails](docs/src/content/docs/use/emails.md),
+  [users](docs/src/content/docs/use/users.md) and [roles](docs/src/content/docs/use/roles.md)
 - **Plugins:** [add one](docs/src/content/docs/plugins/add.md) or
   [make your own](docs/src/content/docs/plugins/make.md)
 - **Develop:** [run the code](docs/src/content/docs/develop/start.md) and

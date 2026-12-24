@@ -146,10 +146,10 @@ test('the setup refuses a short password and another website', async () => {
   expect(await users()).toEqual([])
 })
 
-test('create:admin takes its answers as options, and never waits for one in a script', async () => {
+test('admin:create takes its answers as options, and never waits for one in a script', async () => {
   const run = (...args: string[]) =>
     new Promise<string>((resolve) => {
-      const command = ['server/src/cli.ts', 'create:admin', ...args]
+      const command = ['server/src/cli.ts', 'admin:create', ...args]
       const env = { ...process.env, DATABASE_URL: url, SECRET: 'x'.repeat(32), SMTP_URL: '' }
       execFile('node', command, { env }, (_, out, error) => resolve(out + error)).stdin!.end()
     })

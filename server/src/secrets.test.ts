@@ -1,8 +1,13 @@
-import { base32 } from '@better-auth/utils/base32'
-import { createOTP } from '@better-auth/utils/otp'
 import { afterAll, expect, test, vi } from 'vitest'
 import { readSecrets } from './secrets.ts'
-import { createTestDatabase, password, startVocator, testSecret, type Send } from './testing.ts'
+import {
+  codeOf,
+  createTestDatabase,
+  password,
+  startVocator,
+  testSecret,
+  type Send,
+} from './testing.ts'
 
 const { db, drop } = await createTestDatabase()
 afterAll(drop)
@@ -13,8 +18,6 @@ const post = async (send: Send, path: string, json: unknown = {}) => {
   const response = await send(`/auth/api${path}`, { json })
   return { status: response.status, body: await response.json() }
 }
-const codeOf = (secret: string, later: number) =>
-  createOTP(base32.decode(secret)).hotp(Math.floor(Date.now() / 30_000) + later)
 
 test('SECRET holds one secret, or several with a version', () => {
   const read = (text: string) => readSecrets(text).map(({ version, value }) => [version, value])

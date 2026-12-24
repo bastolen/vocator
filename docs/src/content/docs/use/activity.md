@@ -20,14 +20,20 @@ The newest entries are at the top, and you can filter on a person, a kind of ent
 - Changes to the list of [IP addresses](../install/ip-addresses.md)
 - Contacts that were deleted, but only how many and never who they were
 - Contacts that were [exported](export.md), but only how many and not who they were
+- Contacts that were merged, but not which ones
+- Contact fields and their groups that were made, changed, moved or deleted
+- Duplicate rules that were made, changed or deleted
 - Segments that were made, changed, copied or deleted, but not who was added or removed by hand
 - Emails that were made, copied, published, put back, tested or deleted, but not every change to a draft
 - Patterns that were made, renamed, published or deleted
+- Themes that were added, replaced, deleted or chosen for new emails, and templates that were made or deleted
 - Pictures that were added or deleted, or got another name or alt text
 - Changes to the [time zone](segments.md#time-zone) and the [default country](duplicates.md#exact-or-fuzzy)
 - Changes to how Vocator sends [email](email.md), but not to what
 - Plugins that were added, updated or removed
 - What [plugins](../plugins/activity.md) write down themselves
+
+Other changes to a contact are in its [timeline](contacts.md#timeline-and-notes).
 
 Each entry shows who did it and from which IP address, if that is known. Vocator only notices a change
 of plugins when it starts, so that entry has the time of the restart and nobody's name.

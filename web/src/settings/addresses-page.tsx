@@ -184,7 +184,7 @@ function Settings({ data, reload }: { data: Addresses; reload: () => void }) {
       <SourceForm data={data} save={save} />
 
       <Section title={text.nobodyGetsIn} intro={text.nobodyGetsInText}>
-        <Code>docker compose exec vocator vocator allow:all-addresses</Code>
+        <Code>docker compose exec vocator vocator ip-list:disable</Code>
       </Section>
 
       {task?.kind === 'edit' && (

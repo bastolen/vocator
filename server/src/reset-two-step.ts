@@ -17,16 +17,16 @@ Options:
   -h, --help         Show this text
 
 Example:
-  reset:two-step --email you@example.com`
+  user:two-step:reset --email you@example.com`
 
-/** The command `reset:two-step`. */
+/** The command `user:two-step:reset`. */
 export async function resetTwoStep(args: string[]) {
   const { values } = parseArgs({
     args,
     options: { email: { type: 'string' }, help: { type: 'boolean', short: 'h' } },
   })
   if (values.help) return console.log(help)
-  if (!values.email) throw new Error('Add --email. See reset:two-step --help.')
+  if (!values.email) throw new Error('Add --email. See user:two-step:reset --help.')
   const { data: email } = Email.safeParse(values.email)
   if (!email) throw new Error(`"${values.email}" does not work for --email.`)
   const db = await openDatabase()
