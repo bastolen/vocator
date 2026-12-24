@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ServerPlugin } from '@vocator/plugin-kit/server'
+import { FieldType } from './field-types.ts'
 import { corePermissions, usualTitles, type PluginPermissions } from './permissions.ts'
 
 /** Where the screens of a plugin are in the menu. */
@@ -45,6 +46,15 @@ export interface PluginPart {
   titles: Record<string, string>
   /** Only people with this permission see it, such as `hello.view`. */
   permission?: string
+}
+
+/** A type of contact field, on top of one of Vocator. What it shows is in the code of the plugin. */
+export interface PluginFieldType {
+  key: string
+  title: string
+  titles: Record<string, string>
+  /** How Vocator keeps the value, and shows it without the plugin. */
+  base: FieldType
 }
 
 export interface ActivityKind {
@@ -107,6 +117,10 @@ export interface ActivityKind {
  *
  *   "parts": [{ "place": "contact.card", "key": "orders", "title": "Orders", "permission": "view" }]
  *
+ * It can add types of contact fields. `base` is the type of Vocator that holds the value:
+ *
+ *   "fieldTypes": [{ "key": "stars", "title": "Stars", "base": "number" }]
+ *
  * It has one or both of these files:
  *
  *   dist/server.js         adds API routes, loaded when Vocator starts
@@ -123,6 +137,7 @@ export interface Plugin extends PluginPermissions {
   menu: PluginMenu
   blocks: PluginBlockInfo[]
   parts: PluginPart[]
+  fieldTypes: PluginFieldType[]
   /** What is wrong in its package.json. It does not start then, and adds no permissions. */
   problem?: string
   serverFile?: string
@@ -195,7 +210,9 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
       ? 'A plugin with blocks needs both server.ts and screen.tsx.'
       : vocator.parts?.length && !existsSync(join(screenDir, 'index.js'))
         ? 'A plugin with parts needs screen.tsx.'
-        : undefined)
+        : vocator.fieldTypes?.length && !existsSync(join(screenDir, 'index.js'))
+          ? 'A plugin with types of fields needs screen.tsx.'
+          : undefined)
   return {
     packageName,
     version,
@@ -226,6 +243,9 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
         ...(permission && { permission: `${vocator.id}.${permission}` }),
       }),
     ),
+    fieldTypes: (problem ? [] : ((vocator as Manifest).fieldTypes ?? [])).map(
+      ({ key, title, titles = {}, base }) => ({ key, title, titles, base: base as FieldType }),
+    ),
     serverFile: existsSync(serverFile) ? serverFile : undefined,
     screenDir: existsSync(join(screenDir, 'index.js')) ? screenDir : undefined,
   }
@@ -247,6 +267,7 @@ interface Manifest {
     titles?: Record<string, string>
     permission?: string
   }[]
+  fieldTypes?: { key: string; title: string; titles?: Record<string, string>; base: string }[]
   categories?: { id: string; title: string; titles?: Record<string, string> }[]
   permissions?: {
     key: string
@@ -347,6 +368,21 @@ function findPartMistake({ parts = [], permissions = [] }: Manifest) {
   }
 }
 
+function findFieldTypeMistake({ fieldTypes = [] }: Manifest) {
+  const keys = new Set<string>()
+  for (const { key, title, base } of fieldTypes) {
+    if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
+      return `"${key}" cannot be the key of a type of field.`
+    }
+    if (keys.has(key)) return `The type of field "${key}" is there twice.`
+    if (!title) return `The type of field "${key}" has no title.`
+    if (!FieldType.safeParse(base).success) {
+      return `There is no type "${base}" for the type of field "${key}".`
+    }
+    keys.add(key)
+  }
+}
+
 /** Says what is wrong in a package.json, for the one who makes the plugin. */
 function findMistake(manifest: Manifest) {
   const { id, categories = [], permissions = [] } = manifest
@@ -367,7 +403,12 @@ function findMistake(manifest: Manifest) {
     if (category && !known.includes(category)) return `There is no category "${category}".`
     keys.add(key)
   }
-  return findMenuMistake(manifest) ?? findBlockMistake(manifest) ?? findPartMistake(manifest)
+  return (
+    findMenuMistake(manifest) ??
+    findBlockMistake(manifest) ??
+    findPartMistake(manifest) ??
+    findFieldTypeMistake(manifest)
+  )
 }
 
 const lastPart = (key: string) => key.slice(key.lastIndexOf('.') + 1)

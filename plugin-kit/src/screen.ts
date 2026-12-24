@@ -80,6 +80,29 @@ export interface PartPlaces {
 
 export type Parts = Record<string, PartPlaces[keyof PartPlaces]>
 
+export interface FieldInputProps<Value = any> {
+  /** For the `name` of your input, so an error message can bring someone there. */
+  name: string
+  label: string
+  hint?: string
+  error?: string
+  required: boolean
+  /** `null` when it is empty. */
+  value: Value | null
+  onChange(value: Value | null): void
+}
+
+/**
+ * How a type of contact field looks. Export yours from `screen.tsx` as `fieldTypes`, with the keys
+ * under `fieldTypes` in the package.json. What you leave out looks like the base of the type:
+ *
+ *   export const fieldTypes: FieldTypes = { stars: { Value, Input } }
+ */
+export type FieldTypes = Record<
+  string,
+  { Value?: ComponentType<{ value: any }>; Input?: ComponentType<FieldInputProps> }
+>
+
 export class ApiError extends Error {
   /** Such as 403, when someone may not see this. */
   readonly status: number

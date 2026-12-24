@@ -29,6 +29,7 @@ import { useState } from 'react'
 import { FieldForm } from '../fields/field-form.tsx'
 import { bySection, useFields, type ContactField, type DeletedField } from '../fields/use-fields.ts'
 import { fieldWords } from '../fields/words.ts'
+import { useFieldTypes } from '../plugin-parts.tsx'
 import { useQuickTask, useTask } from '../use-task.ts'
 import { useWhen } from '../when.ts'
 import { words } from '../words.ts'
@@ -161,7 +162,9 @@ function FieldLine({
   const text = useWords(fieldWords)
   const own = useWords(words)
   const { may } = useUser()
+  const ofPlugin = useFieldTypes().find(({ id }) => id === field.pluginType)
   const marks = [
+    field.pluginTitle !== null && text.from(field.pluginTitle),
     field.required && text.required,
     field.isUnique && text.unique,
     field.sensitive && text.sensitive,
@@ -194,7 +197,7 @@ function FieldLine({
       title={field.title}
       detail={
         <>
-          {text.types[field.type]} · <span dir="ltr">{field.name}</span>
+          {ofPlugin?.title ?? text.types[field.type]} · <span dir="ltr">{field.name}</span>
         </>
       }
       after={

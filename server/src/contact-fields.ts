@@ -1,4 +1,10 @@
-import type { Database, PluginContext, User } from '@vocator/plugin-kit/server'
+import type {
+  Database,
+  FieldCheck,
+  NewContactField,
+  PluginContext,
+  User,
+} from '@vocator/plugin-kit/server'
 import { Router, type Request } from 'express'
 import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
@@ -9,6 +15,7 @@ import { FieldName, FieldType, type FieldValue, type Option } from './field-type
 import { readValue } from './field-values.ts'
 import { guard } from './guards.ts'
 import { notAllowed } from './permissions.ts'
+import type { PluginFieldType } from './plugins.ts'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -28,11 +35,18 @@ declare module '@vocator/plugin-kit/server' {
       most: number | null
       maxLength: number | null
       options: ColumnType<Option[], string | undefined, string>
+      pluginType: ColumnType<string | null, string | null | undefined, never>
+      plugin: string | null
+      pluginTitle: string | null
       createdAt: Generated<Date>
       deletedAt: ColumnType<Date | null, never, Date | null>
     }
+    pluginContactFields: { name: string }
   }
 }
+
+/** The types of fields of plugins that run now, by the plugin and its key: `hello:stars`. */
+export type FieldTypes = Map<string, { base: FieldType; check?: FieldCheck }>
 
 /** For how many days someone can bring a deleted field back. */
 export const daysToRestore = 30
@@ -70,6 +84,7 @@ const NewField = z
   .object(settings)
   .partial()
   .extend({ title: settings.title, name: FieldName, type: FieldType })
+const NewFieldOfPerson = NewField.extend({ pluginType: z.string().max(200).optional() })
 const atTheEnd = sql<number>`(select coalesce(max(position), 0) + 1 from contact_fields)`
 const Order = z.object({ ids: z.array(z.uuid()).max(1000) })
 const Id = z.object({ id: z.uuid() })
@@ -77,6 +92,7 @@ const Id = z.object({ id: z.uuid() })
 interface RouterOptions {
   db: Kysely<Database>
   allow: PluginContext['allow']
+  fieldTypes: FieldTypes
 }
 
 /** Whoever works with contacts needs the fields too. */
@@ -85,7 +101,7 @@ const reader = guard(({ user }) => {
 })
 
 /** The routes of custom fields, at `/auth/api/contact-fields`. */
-export function contactFieldsRouter({ db, allow }: RouterOptions) {
+export function contactFieldsRouter({ db, allow, fieldTypes }: RouterOptions) {
   const router = Router()
 
   router.get('/', reader, async ({ user }, response) => {
@@ -102,7 +118,10 @@ export function contactFieldsRouter({ db, allow }: RouterOptions) {
   })
 
   router.post('/', allow('fields.edit'), async (request, response) => {
-    const field = NewField.parse(request.body)
+    const field = NewFieldOfPerson.parse(request.body)
+    if (field.pluginType && fieldTypes.get(field.pluginType)?.base !== field.type) {
+      throw fail(400, `There is no type "${field.pluginType}".`, 'no-field-type')
+    }
     if (standardNames.includes(field.name)) throw nameTaken()
     checkSettings(field)
     const { options = [], ...rest } = field
@@ -236,6 +255,7 @@ export const readFields = (db: Kysely<Database>) =>
     .selectFrom('contactFields')
     .select(['id', 'name', 'title', 'type', 'description', 'section', 'required', 'isUnique'])
     .select(['searchable', 'sensitive', 'least', 'most', 'maxLength', 'options'])
+    .select(['pluginType', 'pluginTitle'])
     .where('deletedAt', 'is', null)
     .orderBy('position')
     .orderBy('name')
@@ -244,6 +264,43 @@ export const readFields = (db: Kysely<Database>) =>
 export type ContactField = Awaited<ReturnType<typeof readFields>>[number]
 
 export const maySeeSensitive = (user: User) => user.may('contacts.sensitive')
+
+/** What a plugin says about a field is checked in the same way as what a person fills in. */
+export async function addPluginField(
+  db: Kysely<Database>,
+  plugin: { id: string; title: string; types: PluginFieldType[] },
+  given: NewContactField,
+) {
+  const { fieldType } = given
+  const own = plugin.types.find(({ key }) => key === fieldType)
+  if (fieldType && own?.base !== given.type) {
+    throw new Error(`"${fieldType}" is not a type of field with the base "${given.type}".`)
+  }
+  const { options = [], ...field } = NewField.parse(given)
+  const start = `${plugin.id.replaceAll('-', '_')}_`
+  if (!field.name.startsWith(start)) {
+    throw new Error(`The name of the contact field "${field.name}" has to start with "${start}".`)
+  }
+  checkSettings({ ...field, options })
+  await db.transaction().execute(async (transaction) => {
+    // Only the first time. After that, it is up to the people who work with it.
+    const { numInsertedOrUpdatedRows: isNew } = await transaction
+      .insertInto('pluginContactFields')
+      .values({ name: field.name })
+      .onConflict((conflict) => conflict.doNothing())
+      .executeTakeFirstOrThrow()
+    if (!isNew) return
+    await transaction
+      .insertInto('contactFields')
+      .values({
+        ...field,
+        ...{ options: JSON.stringify(options), position: atTheEnd },
+        ...{ plugin: plugin.id, pluginTitle: plugin.title },
+        pluginType: own && `${plugin.id}:${own.key}`,
+      })
+      .execute()
+  })
+}
 
 /** Leaves out what is deleted, and what this person may not see. The names of those are apart. */
 export function visibleValues(
@@ -268,6 +325,7 @@ export function readValues(
   given: Record<string, unknown>,
   user: User,
   isNew: boolean,
+  types: FieldTypes,
 ) {
   const values: Record<string, FieldValue | null> = {}
   for (const [name, value] of Object.entries(given)) {
@@ -275,7 +333,11 @@ export function readValues(
     if (!field) throw fail(400, `There is no field "${name}".`, 'no-field')
     if (field.sensitive && !maySeeSensitive(user)) throw notAllowed()
     try {
-      values[name] = readValue(field, value)
+      const read = readValue(field, value)
+      // A sensitive value never goes to a plugin.
+      const type = field.sensitive ? undefined : types.get(field.pluginType ?? '')
+      // What the plugin makes of it still has to fit.
+      values[name] = read !== null && type?.check ? readValue(field, type.check(read)) : read
     } catch {
       throw wrongValue(field, 'field-value')
     }

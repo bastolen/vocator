@@ -77,6 +77,16 @@ export function useSearch(search: Search) {
   }
 }
 
+/** What a plugin gets. Sensitive fields are not for plugins, also when this person may see them. */
+export const forPlugins = <One extends Contact>(contact: One, fields: ContactField[] = []): One => ({
+  ...contact,
+  fields: Object.fromEntries(
+    Object.entries(contact.fields).filter(([name]) =>
+      fields.some((field) => field.name === name && !field.sensitive),
+    ),
+  ),
+})
+
 /** The name of a contact, or what else is known. */
 export function useNameOf() {
   const { anonymous } = useWords(contactWords)

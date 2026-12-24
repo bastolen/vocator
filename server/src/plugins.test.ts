@@ -605,3 +605,103 @@ test('a plugin adds a card and a column to contacts', async () => {
   expect(await greeted()).toEqual({})
   expect((await greet()).status).toBe(404)
 })
+
+test('a field of a plugin is only added once, and stays when the plugin is gone', async () => {
+  const add = (name: string) =>
+    `export default ({ addContactField }) =>
+      addContactField({ name: '${name}', title: 'Last order', type: 'date', searchable: true })`
+  const vocatorPart = { vocator: { id: 'web-shop', title: 'Webshop' } }
+  addPlugin(pluginsDir, makePackage('web-shop', vocatorPart, add('web_shop_last_order')))
+  onTestFinished(() => removePlugin(pluginsDir, 'web-shop'))
+  const read = async (send: Awaited<ReturnType<typeof startApp>>) => {
+    const { fields } = await (await send('/auth/api/contact-fields')).json()
+    return fields.filter(({ pluginTitle }: { pluginTitle: string | null }) => pluginTitle)
+  }
+  const send = await startApp()
+  const [field] = await read(send)
+  expect(field).toMatchObject({ name: 'web_shop_last_order', pluginTitle: 'Webshop' })
+
+  // What people change or delete is not undone at the next start.
+  await send(`/auth/api/contact-fields/${field.id}`, { method: 'PATCH', json: { title: 'Order' } })
+  expect(await read(await startApp())).toMatchObject([{ title: 'Order' }])
+  removePlugin(pluginsDir, 'web-shop')
+  // Signing in again ended the first session.
+  const later = await startApp()
+  expect(await read(later)).toHaveLength(1)
+  await later(`/auth/api/contact-fields/${field.id}`, { method: 'DELETE' })
+  const erased = await later(`/auth/api/contact-fields/${field.id}/values`, { method: 'DELETE' })
+  expect(erased.status).toBe(200)
+  addPlugin(pluginsDir, makePackage('web-shop', vocatorPart, add('web_shop_last_order')))
+  expect(await read(await startApp())).toEqual([])
+})
+
+test('the name of a field shows which plugin added it', async () => {
+  const error = vi.spyOn(console, 'error').mockImplementation(() => {})
+  onTestFinished(() => error.mockRestore())
+  const server = `export default ({ addContactField }) =>
+    addContactField({ name: 'country_code', title: 'Code', type: 'text' })`
+  addPlugin(pluginsDir, makePackage('atlas', { vocator: { id: 'atlas', title: 'Atlas' } }, server))
+  onTestFinished(() => removePlugin(pluginsDir, 'atlas'))
+  const plugins = await (await (await startApp())('/auth/api/plugins')).json()
+  expect(plugins.find(({ id }: { id: string }) => id === 'atlas').error).toContain('"atlas_"')
+})
+
+test('a type of field of a plugin checks its values, and stays readable without the plugin', async () => {
+  const fieldTypes = [{ key: 'stars', title: 'Stars', base: 'number' }]
+  const source = makePackage(
+    'rating',
+    { vocator: { id: 'rating', title: 'Rating', fieldTypes } },
+    `export default async ({ addContactField, checkFieldType }) => {
+      checkFieldType('stars', (stars) => {
+        if (stars > 5) throw new Error('Too many')
+        return Math.round(stars)
+      })
+      const field = { type: 'number', fieldType: 'stars' }
+      await addContactField({ ...field, name: 'rating_course', title: 'Course' })
+    }`,
+  )
+  mkdirSync(join(source, 'dist/screen'), { recursive: true })
+  writeFileSync(join(source, 'dist/screen/index.js'), '')
+  addPlugin(pluginsDir, source)
+  onTestFinished(() => {
+    if (existsSync(join(pluginsDir, 'node_modules/rating'))) removePlugin(pluginsDir, 'rating')
+  })
+
+  const send = await startApp()
+  const plugins = await (await send('/auth/api/plugins')).json()
+  expect(plugins.find(({ id }: { id: string }) => id === 'rating')).toMatchObject({
+    error: null,
+    fieldTypes: [{ key: 'stars', base: 'number' }],
+  })
+  const field = { type: 'number', pluginType: 'rating:stars' }
+  const make = (json: object) => send('/auth/api/contact-fields', { json: { ...field, ...json } })
+  expect((await make({ name: 'teacher', title: 'Teacher' })).status).toBe(201)
+  expect((await make({ name: 'secret', title: 'Secret', sensitive: true })).status).toBe(201)
+  // The base has to be the one of the type, and the type has to be there.
+  expect((await make({ name: 'wrong', title: 'Wrong', type: 'text' })).status).toBe(400)
+  const unknown = await make({ name: 'wrong', title: 'Wrong', pluginType: 'rating:moons' })
+  expect(await unknown.json()).toMatchObject({ code: 'no-field-type' })
+
+  const save = (fields: object, one = send) =>
+    one('/auth/api/contacts', { json: { externalId: crypto.randomUUID(), fields } })
+  expect((await save({ teacher: 9 })).status).toBe(400)
+  const { id } = await (await save({ teacher: 3.6, rating_course: 2 })).json()
+  const read = async (one = send) => (await (await one(`/auth/api/contacts/${id}`)).json()).fields
+  expect(await read()).toEqual({ teacher: 4, rating_course: 2 })
+  // The plugin never gets a sensitive value, so it cannot refuse one either.
+  expect((await save({ secret: 9 })).status).toBe(201)
+
+  removePlugin(pluginsDir, 'rating')
+  const without = await startApp()
+  expect(await read(without)).toEqual({ teacher: 4, rating_course: 2 })
+  expect((await save({ teacher: 9 }, without)).status).toBe(201)
+})
+
+test.each([
+  ['no title', { key: 'stars', base: 'number' }, 'has no title'],
+  ['an unknown base', { key: 'stars', title: 'Stars', base: 'moon' }, 'There is no type "moon"'],
+  ['no screen', { key: 'stars', title: 'Stars', base: 'number' }, 'needs screen.tsx'],
+])('a type of field with %s is not installed', (_name, type, message) => {
+  const vocator = { id: 'typo', title: 'Typo', fieldTypes: [type] }
+  expect(() => addPlugin(pluginsDir, makePackage('typo', { vocator }))).toThrow(message)
+})

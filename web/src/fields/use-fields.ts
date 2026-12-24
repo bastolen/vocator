@@ -17,6 +17,10 @@ export interface ContactField extends FieldRules {
   searchable: boolean
   sensitive: boolean
   options: Option[]
+  /** The type of a plugin on top of `type`, such as `hello:stars`. */
+  pluginType: string | null
+  /** The title of the plugin that added it. */
+  pluginTitle: string | null
 }
 
 export interface DeletedField {

@@ -25,6 +25,7 @@ import {
 import { useId, useState } from 'react'
 import { FieldName, FieldType, suggestName, type Option } from '../../../server/src/field-types.ts'
 import { FormScreen, useKeepTyped } from '../form-screen.tsx'
+import { useFieldTypes } from '../plugin-parts.tsx'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import type { ContactField } from './use-fields.ts'
@@ -69,6 +70,7 @@ export function FieldForm({
     /** Empty as long as it follows the title. */
     name: field?.name ?? '',
     type: field?.type ?? ('text' as FieldType),
+    pluginType: field?.pluginType ?? '',
     description: field?.description ?? '',
     section: field?.section ?? '',
     least: String(field?.least ?? ''),
@@ -86,11 +88,12 @@ export function FieldForm({
   const [replace, setReplace] = useState<Record<string, string>>({})
   const [wrong, setWrong] = useState<{ round: number; errors: Record<string, string> }>()
   const { busy, run, error, problem, clear } = useTask()
+  const ofPlugins = useFieldTypes()
   const typed = useKeepTyped(JSON.stringify(values) !== JSON.stringify(first))
   const close = () => typed.close(onClose)
   const change = (some: Partial<typeof values>) => setValues((before) => ({ ...before, ...some }))
 
-  const { type, rows } = values
+  const { type, pluginType, rows } = values
   const name = values.name || (values.title.trim() ? suggestName(values.title) : '')
   const hasOptions = type === 'choice' || type === 'choices'
   const isText = type === 'text' || type === 'long-text'
@@ -149,7 +152,9 @@ export function FieldForm({
               }),
             },
           })
-        : api('/contact-fields', { json: { ...json, name, type } })
+        : api('/contact-fields', {
+            json: { ...json, name, type, ...(pluginType && { pluginType }) },
+          })
     if (!(await run(work))) return
     typed.saved()
     onSaved()
@@ -216,10 +221,24 @@ export function FieldForm({
         label={text.type}
         hint={text.typeHint}
         height={44}
-        value={type}
+        // Without the plugin, it is a field of the type that it builds on.
+        value={ofPlugins.some(({ id }) => id === pluginType) ? pluginType : type}
         disabled={Boolean(field)}
-        options={FieldType.options.map((type) => ({ value: type, label: text.types[type] }))}
-        onChange={(type) => change({ type: type as FieldType })}
+        options={[
+          ...FieldType.options.map((type) => ({ value: type, label: text.types[type] })),
+          ...ofPlugins.map(({ id, title, pluginName }) => ({
+            value: id,
+            label: text.typeFrom(title, pluginName),
+          })),
+        ]}
+        onChange={(chosen) => {
+          const own = ofPlugins.find(({ id }) => id === chosen)
+          change(
+            own
+              ? { type: own.base, pluginType: own.id }
+              : { type: chosen as FieldType, pluginType: '' },
+          )
+        }}
       />
       {hasOptions && (
         <fieldset className="flex min-w-0 flex-col gap-2">

@@ -14,7 +14,12 @@ import {
   type Mode,
 } from '@vocator/ui-kit'
 import { useEffect, useRef } from 'react'
-import type { PluginBlockInfo, PluginMenu, PluginPart } from '../../server/src/plugins.ts'
+import type {
+  PluginBlockInfo,
+  PluginFieldType,
+  PluginMenu,
+  PluginPart,
+} from '../../server/src/plugins.ts'
 import { Link, Navigate, Route, Routes, useNavigate } from 'react-router'
 import { ConfirmPassword } from './confirm-password.tsx'
 import { ContactPage } from './contacts/contact-page.tsx'
@@ -61,6 +66,7 @@ export interface Plugin {
   menu: PluginMenu
   blocks: PluginBlockInfo[]
   parts: PluginPart[]
+  fieldTypes: PluginFieldType[]
   error: string | null
   screen: string | null
   style: string | null

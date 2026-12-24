@@ -3,12 +3,15 @@ import {
   ChoicesField,
   DateField,
   Field,
+  Loading,
   NumberField,
   TextArea,
   useLanguage,
   useWords,
 } from '@vocator/ui-kit'
 import type { FieldValue } from '../../../server/src/field-types.ts'
+import { ErrorBoundary } from '../error-boundary.tsx'
+import { useFieldType } from '../plugin-parts.tsx'
 import type { ContactField } from './use-fields.ts'
 import { fieldWords } from './words.ts'
 
@@ -17,8 +20,22 @@ interface Shown {
   value?: FieldValue
 }
 
+/** A sensitive value never goes to a plugin, so that looks like the base of the type. */
+const typeOf = ({ pluginType, sensitive }: ContactField) => (sensitive ? null : pluginType)
+
 /** The value of a field as people read it. */
 export function ShownValue({ field, value }: Shown) {
+  const { code } = useFieldType(typeOf(field))
+  const plain = <PlainValue field={field} value={value} />
+  if (value === undefined || !code?.Value) return plain
+  return (
+    <ErrorBoundary instead={plain} retryOn={value}>
+      <code.Value value={value} />
+    </ErrorBoundary>
+  )
+}
+
+function PlainValue({ field, value }: Shown) {
   const text = useWords(fieldWords)
   const { date, number, locale } = useLanguage()
   if (value === undefined) return null
@@ -70,7 +87,26 @@ interface Input {
 }
 
 /** The right input for the type of a field. Nothing in it is `null`. */
-export function ValueField({ field, value, error, onChange }: Input) {
+export function ValueField(props: Input) {
+  const { field, value, error, onChange } = props
+  const { loading, code } = useFieldType(typeOf(field))
+  const plain = <PlainField {...props} />
+  if (loading) return <Loading />
+  if (!code?.Input) return plain
+  return (
+    // What someone filled in stays, also when the code of the plugin crashes.
+    <ErrorBoundary instead={plain}>
+      <code.Input
+        name={`field:${field.name}`}
+        label={field.title}
+        hint={field.description || undefined}
+        {...{ error, value, onChange, required: field.required }}
+      />
+    </ErrorBoundary>
+  )
+}
+
+function PlainField({ field, value, error, onChange }: Input) {
   const text = useWords(fieldWords)
   const { type, title: label, description, name, required } = field
   const shared = { label, hint: description || undefined, error, height: 44 as const }

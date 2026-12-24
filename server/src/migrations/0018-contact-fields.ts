@@ -24,6 +24,11 @@ export async function contactFields(db: Kysely<unknown>) {
       max_length integer check (max_length > 0),
       -- A list of { label, value } for one choice and several choices.
       options jsonb not null default '[]',
+      -- The type of a plugin on top of this one, such as hello:stars.
+      plugin_type text,
+      -- The id and the title of the plugin that added it. It stays when the plugin is gone.
+      plugin text,
+      plugin_title text,
       created_at timestamptz not null default now(),
       -- For 30 days someone can bring it back. The name stays taken until the values are erased.
       deleted_at timestamptz
@@ -35,8 +40,14 @@ export async function contactFields(db: Kysely<unknown>) {
     end $$`.execute(db)
   await sql`
     create trigger keep_field_name_and_type before update on contact_fields
-    for each row when (old.name <> new.name or old.type <> new.type)
+    for each row when (
+      old.name <> new.name or old.type <> new.type
+      or old.plugin_type is distinct from new.plugin_type
+    )
     execute function keep_field_name_and_type()`.execute(db)
+
+  // Every field that a plugin ever added, so one that people erased does not come back.
+  await sql`create table plugin_contact_fields (name text primary key)`.execute(db)
 
   // The values by the name of the field. An empty field is not in it.
   await sql`

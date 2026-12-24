@@ -72,6 +72,8 @@ const en = {
   sameValue: 'Two options have the same value.',
   badRange: 'The lowest number is higher than the highest.',
 
+  from: (plugin: string) => `From ${plugin}`,
+  typeFrom: (type: string, plugin: string) => `${type} (${plugin})`,
   moveUp: 'Move up',
   moveDown: 'Move down',
   moved: (title: string, place: string) => `${title} is now number ${place}`,
@@ -165,6 +167,8 @@ const nl: typeof en = {
   sameValue: 'Twee opties hebben dezelfde waarde.',
   badRange: 'Het laagste getal is hoger dan het hoogste.',
 
+  from: (plugin) => `Van ${plugin}`,
+  typeFrom: (type, plugin) => `${type} (${plugin})`,
   moveUp: 'Omhoog',
   moveDown: 'Omlaag',
   moved: (title, place) => `${title} is nu nummer ${place}`,

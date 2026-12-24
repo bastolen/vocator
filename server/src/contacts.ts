@@ -4,7 +4,7 @@ import { sql, type Kysely, type SelectQueryBuilder, type SqlBool } from 'kysely'
 import { z } from 'zod'
 import { record } from './activity.ts'
 import { Email } from './auth.ts'
-import { readFields, readValues, visibleValues } from './contact-fields.ts'
+import { readFields, readValues, visibleValues, type FieldTypes } from './contact-fields.ts'
 import { Words } from './email-content.ts'
 import { fail, isTaken } from './errors.ts'
 import type { FieldValue } from './field-types.ts'
@@ -60,10 +60,11 @@ const Columns = z.object({ columns: z.array(z.string().max(200)).max(200) })
 interface Options {
   db: Kysely<Database>
   allow: PluginContext['allow']
+  fieldTypes: FieldTypes
 }
 
 /** The routes of contacts, at `/auth/api/contacts`. What someone types is never in an address. */
-export function contactsRouter({ db, allow }: Options) {
+export function contactsRouter({ db, allow, fieldTypes }: Options) {
   const router = Router()
 
   // Also the number of the page is in here, so this is a POST that changes nothing.
@@ -168,7 +169,7 @@ export function contactsRouter({ db, allow }: Options) {
     const id = await explain(() =>
       db.transaction().execute(async (transaction) => {
         await checkOwner(transaction, values.ownerId)
-        const filled = readValues(await lockFields(transaction), given, user, true)
+        const filled = readValues(await lockFields(transaction), given, user, true, fieldTypes)
         const { id } = await transaction
           .insertInto('contacts')
           .values({
@@ -194,7 +195,7 @@ export function contactsRouter({ db, allow }: Options) {
       const { id, fields: given } = Unique.parse(body)
       const unique = (await readFields(db)).filter(({ name, isUnique }) => isUnique && name in given)
       const wanted = Object.fromEntries(unique.map(({ name }) => [name, given[name]]))
-      const values = withoutEmpty(readValues(unique, wanted, user, false))
+      const values = withoutEmpty(readValues(unique, wanted, user, false, fieldTypes))
       const used: string[] = []
       for (const [name, value] of Object.entries(values)) {
         const other = await db
@@ -246,7 +247,7 @@ export function contactsRouter({ db, allow }: Options) {
         const { email, externalId } = { ...old, ...withoutMissing(values) }
         if (old.known && !email && !externalId) throw notKnown()
         await checkOwner(transaction, values.ownerId)
-        const filled = readValues(custom, given, user, false)
+        const filled = readValues(custom, given, user, false, fieldTypes)
         const emptied = Object.keys(filled).filter((name) => filled[name] === null)
         await transaction
           .updateTable('contacts')

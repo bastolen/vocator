@@ -33,6 +33,7 @@ const en = {
     'field-required': 'This field is required.',
     'field-range': 'The lowest number is higher than the highest.',
     'field-options': 'Add at least one option.',
+    'no-field-type': 'The plugin for this type does not run any more. Choose another type.',
     'field-sensitive-search': 'A sensitive field cannot be searchable.',
     'option-in-use': 'Some contacts got an option that you remove. Reload the page and try again.',
     'no-role': 'This role does not exist any more.',
@@ -569,6 +570,7 @@ const nl: typeof en = {
     'field-required': 'Dit veld is verplicht.',
     'field-range': 'Het laagste getal is hoger dan het hoogste.',
     'field-options': 'Voeg minstens één optie toe.',
+    'no-field-type': 'De plugin voor dit type werkt niet meer. Kies een ander type.',
     'field-sensitive-search': 'Een gevoelig veld kan niet doorzoekbaar zijn.',
     'option-in-use':
       'Een optie die je verwijdert, is net bij een contact ingevuld. Laad de pagina opnieuw en probeer het nog eens.',

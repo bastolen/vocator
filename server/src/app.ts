@@ -1,13 +1,13 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Database, EmailBlock, MailProvider } from '@vocator/plugin-kit/server'
+import type { Database, EmailBlock, FieldCheck, MailProvider } from '@vocator/plugin-kit/server'
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { sql, type Kysely } from 'kysely'
 import { record, recordPlugins } from './activity.ts'
 import { activityRouter } from './activity-routes.ts'
 import { addressesRouter, createAddresses } from './addresses.ts'
 import { createAuth } from './auth.ts'
-import { contactFieldsRouter } from './contact-fields.ts'
+import { addPluginField, contactFieldsRouter, type FieldTypes } from './contact-fields.ts'
 import { contactsRouter, contactWasActive } from './contacts.ts'
 import { emailsRouter } from './emails.ts'
 import { createRedirects, isPage } from './redirects.ts'
@@ -26,6 +26,7 @@ import {
   importServerPart,
   listPlugins,
   type PluginBlockInfo,
+  type PluginFieldType,
   type PluginMenu,
   type PluginPart,
 } from './plugins.ts'
@@ -68,6 +69,7 @@ interface PluginInfo {
   menu: PluginMenu
   blocks: PluginBlockInfo[]
   parts: PluginPart[]
+  fieldTypes: PluginFieldType[]
   error: string | null
   screen: string | null
   style: string | null
@@ -183,8 +185,10 @@ export async function createApp({
   api.put('/account', allow('signed-in'), auth.changeAccount)
   api.put('/account/mode', allow('signed-in'), auth.changeMode)
   api.use('/users', usersRouter({ db, auth, allow, mail }))
-  api.use('/contacts', contactsRouter({ db, allow }))
-  api.use('/contact-fields', contactFieldsRouter({ db, allow }))
+  // Plugins start later, and add their types of fields then.
+  const fieldTypes: FieldTypes = new Map()
+  api.use('/contacts', contactsRouter({ db, allow, fieldTypes }))
+  api.use('/contact-fields', contactFieldsRouter({ db, allow, fieldTypes }))
   // Plugins start later, and add their blocks then.
   const maker = { publicUrl, plugins: createPluginBlocks() }
   api.use('/emails', emailsRouter({ db, allow, maker, mail }))
@@ -222,11 +226,13 @@ export async function createApp({
     menu,
     blocks,
     parts,
+    fieldTypes: ownTypes,
     problem = null,
     serverFile,
     screenDir,
   } of installed) {
     let error: string | null = problem
+    const checks = new Map<string, FieldCheck>()
     if (problem) console.error(`Plugin ${packageName} did not start. ${problem}`)
     else if (serverFile) {
       try {
@@ -240,6 +246,13 @@ export async function createApp({
           db,
           allow,
           contactWasActive,
+          addContactField: (field) => addPluginField(db, { id, title, types: ownTypes }, field),
+          checkFieldType(key, check) {
+            if (!ownTypes.some((known) => known.key === key)) {
+              throw new Error(`"${key}" is not under "fieldTypes" in the package.json.`)
+            }
+            checks.set(key, check)
+          },
           async record(db, entry) {
             const kind = `${id}:${entry.kind}` as const
             if (!activity.some((known) => known.kind === kind)) {
@@ -276,6 +289,11 @@ export async function createApp({
         console.error(`Plugin ${packageName} did not start.`, cause)
       }
     }
+    if (!error) {
+      for (const { key, base } of ownTypes) {
+        fieldTypes.set(`${id}:${key}`, { base, check: checks.get(key) })
+      }
+    }
     const files = `/auth/plugin-files/${id}`
     if (screenDir) app.use(files, express.static(screenDir))
     plugins.push({
@@ -289,6 +307,7 @@ export async function createApp({
       menu,
       blocks,
       parts,
+      fieldTypes: ownTypes,
       error,
       screen: screenDir ? `${files}/index.js` : null,
       style: screenDir && existsSync(join(screenDir, 'style.css')) ? `${files}/style.css` : null,

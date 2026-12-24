@@ -17,7 +17,7 @@ Choose **New field**.
 | --- | --- |
 | **Title** | What people see. You can always change it |
 | **Name** | For emails, imports and other systems, such as `favorite_course`. Vocator suggests one |
-| **Type** | What you can fill in, such as a text, a number, a date or a choice |
+| **Type** | What you can fill in, such as a text, a number, a date or a choice. [Plugins](../plugins/contacts.md#add-a-type-of-field) can add more |
 | **Description** | Shows below the field when someone fills it in |
 | **Group** | A heading on the page of a contact. Fields with the same group are together |
 

@@ -32,6 +32,7 @@ import { words } from '../words.ts'
 import { Tags } from './columns.tsx'
 import { ContactForm } from './contact-form.tsx'
 import {
+  forPlugins,
   hasName,
   useAboutContacts,
   useNameOf,
@@ -131,6 +132,7 @@ function Person({ contact, reload }: { contact: OneContact; reload: () => void }
       : []),
   ]
   const parts = { contact, reload }
+  const forPlugin = { contact: forPlugins(contact, about.data?.fields), reload }
   const action = actions.find(({ id }) => id === open)
   const overview = (
     <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">
@@ -153,7 +155,7 @@ function Person({ contact, reload }: { contact: OneContact; reload: () => void }
         {cards.map((part) => (
           <Section key={part.id} title={part.title}>
             <PartFrame part={part} retryOn={contact}>
-              {part.code && <part.code.Part {...parts} />}
+              {part.code && <part.code.Part {...forPlugin} />}
             </PartFrame>
           </Section>
         ))}
@@ -191,7 +193,7 @@ function Person({ contact, reload }: { contact: OneContact; reload: () => void }
                 (part) =>
                   part.id === tab && (
                     <PartFrame key={part.id} part={part} retryOn={contact}>
-                      {part.code && <part.code.Part {...parts} />}
+                      {part.code && <part.code.Part {...forPlugin} />}
                     </PartFrame>
                   ),
               )}
@@ -223,7 +225,7 @@ function Person({ contact, reload }: { contact: OneContact; reload: () => void }
       )}
       {action?.code && (
         <PartFrame part={action} retryOn={contact}>
-          <action.code.Dialog {...parts} onClose={close} />
+          <action.code.Dialog {...forPlugin} onClose={close} />
         </PartFrame>
       )}
     </Page>

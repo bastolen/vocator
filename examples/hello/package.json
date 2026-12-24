@@ -55,6 +55,16 @@
         }
       }
     ],
+    "fieldTypes": [
+      {
+        "key": "stars",
+        "title": "Stars",
+        "titles": {
+          "nl": "Sterren"
+        },
+        "base": "number"
+      }
+    ],
     "parts": [
       {
         "place": "contact.card",
