@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Reads the names of the changed files, one per line, and says which tests a pull request needs:
+#
+#   tests=false    only the documentation changed, so no tests at all
+#   ui-kit=false   nothing changed that the UI kit is made of, so not the tests of its stories
+#
+# Only files that are named here can skip something. Any other file, such as a workflow, the
+# lockfile or a new folder, runs every test.
+set -euo pipefail
+
+tests=false
+ui_kit=false
+files=0
+
+while IFS= read -r file; do
+  files=$((files + 1))
+  case "$file" in
+    docs/* | README.md | CONTRIBUTING.md | CODE_OF_CONDUCT.md | SECURITY.md) ;;
+    server/* | web/* | emails/* | plugin-kit/* | examples/*) tests=true ;;
+    *)
+      tests=true
+      ui_kit=true
+      ;;
+  esac
+done
+
+# No files at all means that something went wrong with the list.
+if ((files == 0)); then
+  tests=true
+  ui_kit=true
+fi
+
+echo "tests=$tests"
+echo "ui-kit=$ui_kit"
