@@ -686,6 +686,10 @@ export interface DateFieldProps extends FieldProps {
   onChange: (value: string) => void
   /** The first day someone may choose, as in `2027-01-12`. */
   min?: string
+  /** For a day long ago, such as a birthdate: shows the year, and lets someone choose it at once. */
+  anyYear?: boolean
+  /** Adds a button that empties the field. */
+  canClear?: boolean
   /** Only for examples and tests. */
   today?: string
 }
@@ -699,6 +703,9 @@ const addDays = (day: string, count: number) => {
   return isoDay(date)
 }
 
+const small =
+  'min-h-9 rounded-control border border-control-border bg-field px-2 font-semibold text-text max-sm:min-h-11'
+
 export function DateField({
   label,
   hint,
@@ -707,6 +714,8 @@ export function DateField({
   value,
   onChange,
   min = '',
+  anyYear,
+  canClear,
   today = isoDay(new Date()),
 }: DateFieldProps) {
   const text = useText()
@@ -715,6 +724,8 @@ export function DateField({
   const firstDay = new Intl.Locale(locale).getWeekInfo?.().firstDay ?? 1
   const id = useId()
   const [focused, setFocused] = useState(value || today)
+  /** While someone types it. */
+  const [year, setYear] = useState<string>()
   const month = parseDay(`${focused.slice(0, 7)}-01`)
   const blanks = (month.getDay() - firstDay + 7) % 7
   const length = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate()
@@ -729,6 +740,13 @@ export function DateField({
     const date = new Date(month)
     date.setMonth(date.getMonth() + months)
     setFocused(isoDay(date))
+  }
+
+  /** The same day in another month or year, or the last one there is. */
+  function show(year: number, month: number) {
+    const last = new Date(year, month + 1, 0)
+    last.setDate(Math.min(last.getDate(), parseDay(focused).getDate()))
+    setFocused(isoDay(last))
   }
 
   function pressed(event: KeyboardEvent<HTMLElement>) {
@@ -761,11 +779,12 @@ export function DateField({
             <Glyph icon={CalendarBlankIcon} size={17} className="text-text-muted" />
             <span id={`${field.id}-value`} className={cx('grow', !value && 'text-text-muted')}>
               {value
-                ? date(value, {
-                    weekday: 'long',
-                    day: 'numeric',
-                    month: 'long',
-                  })
+                ? date(
+                    `${value}T12:00:00`,
+                    anyYear
+                      ? { dateStyle: 'long' }
+                      : { weekday: 'long', day: 'numeric', month: 'long' },
+                  )
                 : text.chooseDay}
             </span>
           </button>
@@ -783,9 +802,39 @@ export function DateField({
                 label={text.monthBefore}
                 onClick={() => turn(-1)}
               />
-              <span className="grow text-center text-[15px] font-semibold" aria-live="polite">
-                {date(month, { month: 'long', year: 'numeric' })}
-              </span>
+              {anyYear ? (
+                <span className="flex grow justify-center gap-1.5">
+                  <select
+                    aria-label={text.month}
+                    value={month.getMonth()}
+                    onChange={({ target }) => show(month.getFullYear(), Number(target.value))}
+                    className={cx(small, 'min-w-0')}
+                  >
+                    {Array.from({ length: 12 }, (_, index) => (
+                      <option key={index} value={index}>
+                        {date(new Date(2027, index, 1), { month: 'long' })}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    aria-label={text.year}
+                    inputMode="numeric"
+                    maxLength={4}
+                    value={year ?? month.getFullYear()}
+                    onChange={({ target }) => {
+                      setYear(target.value)
+                      const wanted = Number(target.value)
+                      if (wanted >= 1000) show(wanted, month.getMonth())
+                    }}
+                    onBlur={() => setYear(undefined)}
+                    className={cx(small, 'w-16')}
+                  />
+                </span>
+              ) : (
+                <span className="grow text-center text-[15px] font-semibold" aria-live="polite">
+                  {date(month, { month: 'long', year: 'numeric' })}
+                </span>
+              )}
               <IconButton
                 mirror
                 icon={CaretRightIcon}
@@ -851,6 +900,18 @@ export function DateField({
                 )
               })}
             </div>
+            {canClear && value && (
+              <button
+                type="button"
+                onClick={() => {
+                  onChange('')
+                  document.getElementById(id)?.hidePopover()
+                }}
+                className="mt-2 min-h-9 w-full rounded-control font-semibold text-link hover:bg-surface-strong max-sm:min-h-11"
+              >
+                {text.clearDay}
+              </button>
+            )}
           </Floating>
         </>
       )}
