@@ -27,6 +27,7 @@ const en = {
   // Menus and navigation
   skip: 'Go to the content',
   mainMenu: 'Main',
+  more: 'More',
   moreWays: 'More ways',
   whatDoesItMean: (word: string) => `What does “${word}” mean?`,
   findAnything: 'Find anything',
@@ -164,6 +165,7 @@ const nl: Words = {
 
   skip: 'Naar de inhoud',
   mainMenu: 'Hoofdmenu',
+  more: 'Meer',
   moreWays: 'Meer manieren',
   whatDoesItMean: (word) => `Wat betekent “${word}”?`,
   findAnything: 'Alles doorzoeken',

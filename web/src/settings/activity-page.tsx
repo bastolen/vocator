@@ -24,6 +24,7 @@ import {
 import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { activityWords } from '../activity-words.ts'
+import { isStandard, useGroupTitle, useStandardTitle } from '../fields/groups.ts'
 import { useRoleName } from '../use-role-name.ts'
 import { useTask } from '../use-task.ts'
 import { useWhen } from '../when.ts'
@@ -266,11 +267,21 @@ function useEvent(about: About) {
   const own = useWords(activityWords)
   const { date, language } = useLanguage()
   const lines = useLines(about)
+  const standardTitle = useStandardTitle()
+  const groupTitle = useGroupTitle()
   const plugins = about.plugins.flatMap(({ kinds }) => kinds)
 
   function sentenceOf({ kind, userName, subjectName, details }: Entry) {
     const who = isolate(userName ?? own.onServer)
-    const what = subjectName === null ? '' : isolate(subjectName)
+    const isBuiltIn = kind === 'field.moved' && subjectName !== null && isStandard(subjectName)
+    // The first group has no name of its own until someone gives it one.
+    const isFirstGroup = kind === 'field-group.deleted' && subjectName === ''
+    const name = isBuiltIn
+      ? standardTitle(subjectName)
+      : isFirstGroup
+        ? groupTitle({ title: '' })
+        : subjectName
+    const what = name === null ? '' : isolate(name)
     const known = own.kinds[kind]
     if (known) return known.sentence(who, what, details)
     const plugin = plugins.find((plugin) => plugin.kind === kind)
@@ -341,6 +352,7 @@ function useLines(about: About) {
       // The sentence says these already, or there is nothing to say.
       .filter(([key, value]) => !(kind === 'login.failed' && (key === 'attempts' || !value)))
       .filter(([key]) => !(kind === 'contact.deleted' && key === 'contacts'))
+      .filter(() => kind !== 'field.moved')
       .map(([key, value]) => {
         const field = own.fields[key] ?? permissions.get(key)?.name ?? key
         return Array.isArray(value) && value.length === 2

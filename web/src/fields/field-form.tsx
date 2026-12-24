@@ -8,6 +8,7 @@ import {
 import { api } from '@vocator/plugin-kit/screen'
 import {
   Button,
+  ChoiceField,
   Columns,
   cx,
   Field,
@@ -22,12 +23,14 @@ import {
   useLanguage,
   useWords,
 } from '@vocator/ui-kit'
-import { useId, useState } from 'react'
+import { useState } from 'react'
+import type { FieldGroup } from '../../../server/src/contact-field-groups.ts'
 import { FieldName, FieldType, suggestName, type Option } from '../../../server/src/field-types.ts'
 import { FormScreen, useKeepTyped } from '../form-screen.tsx'
 import { useFieldTypes } from '../plugin-parts.tsx'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
+import { useGroupTitle } from './groups.ts'
 import type { ContactField } from './use-fields.ts'
 import { fieldWords } from './words.ts'
 
@@ -51,20 +54,18 @@ const numberOf = (text: string) => (text.trim() ? Number(text) : null)
 /** For a new field, or to change one. The name and the type of a saved field stay as they are. */
 export function FieldForm({
   field,
-  sections,
+  groups,
   onClose,
   onSaved,
 }: {
   field?: ContactField
-  /** The groups that are there already. */
-  sections: string[]
+  groups: FieldGroup[]
   onClose: () => void
   onSaved: () => void
 }) {
   const text = useWords(fieldWords)
   const own = useWords(words)
   const { number } = useLanguage()
-  const list = useId()
   const [first] = useState(() => ({
     title: field?.title ?? '',
     /** Empty as long as it follows the title. */
@@ -72,7 +73,7 @@ export function FieldForm({
     type: field?.type ?? ('text' as FieldType),
     pluginType: field?.pluginType ?? '',
     description: field?.description ?? '',
-    section: field?.section ?? '',
+    groupId: field?.groupId ?? groups[0]!.id,
     least: String(field?.least ?? ''),
     most: String(field?.most ?? ''),
     maxLength: String(field?.maxLength ?? ''),
@@ -125,11 +126,11 @@ export function FieldForm({
       return setWrong((before) => ({ round: (before?.round ?? 0) + 1, errors }))
     }
     setWrong(undefined)
-    const { title, description, section, required, isUnique, searchable, sensitive } = values
+    const { title, description, groupId, required, isUnique, searchable, sensitive } = values
     const json = {
       // Without a change it stays in the language that it has.
       ...(title !== first.title && { title }),
-      ...{ description, section, required, isUnique, sensitive },
+      ...{ description, groupId, required, isUnique, sensitive },
       searchable: searchable && !sensitive,
       ...(type === 'number' && { least: numberOf(values.least), most: numberOf(values.most) }),
       ...(isText && { maxLength: numberOf(values.maxLength) }),
@@ -165,7 +166,7 @@ export function FieldForm({
   const taken = error?.code === 'field-name-taken'
   const errors = Object.entries(wrong?.errors ?? {}).map(([field, text]) => ({ field, text }))
   if (problem) errors.push({ field: taken ? 'name' : 'title', text: problem })
-  const input = (key: 'title' | 'description' | 'section' | 'least' | 'most' | 'maxLength') => ({
+  const input = (key: 'title' | 'description' | 'least' | 'most' | 'maxLength') => ({
     ...{ name: key, value: values[key], error: errorOf(key), autoComplete: 'off' },
     onChange: ({ target }: { target: { value: string } }) => change({ [key]: target.value }),
   })
@@ -349,19 +350,13 @@ export function FieldForm({
         rows={2}
         maxLength={500}
       />
-      <Field
-        {...input('section')}
-        label={text.section}
-        hint={text.sectionHint}
-        height={44}
-        list={list}
-        maxLength={100}
-      />
-      <datalist id={list}>
-        {sections.map((section) => (
-          <option key={section} value={section} />
-        ))}
-      </datalist>
+      {groups.length > 1 && (
+        <GroupChoice
+          groups={groups}
+          value={values.groupId}
+          onChange={(groupId) => change({ groupId })}
+        />
+      )}
       <div className="flex flex-col">
         <Switch
           label={text.required}
@@ -392,4 +387,20 @@ export function FieldForm({
       </div>
     </FormScreen>
   )
+}
+
+/** In which group a field is. */
+export function GroupChoice({
+  groups,
+  ...field
+}: {
+  groups: FieldGroup[]
+  value: string
+  onChange: (id: string) => void
+}) {
+  const text = useWords(fieldWords)
+  const title = useGroupTitle()
+  const options = groups.map((group) => ({ value: group.id, label: title(group) }))
+  const Choice = options.length > 7 ? ChoiceField : SelectField
+  return <Choice {...field} label={text.group} hint={text.groupHint} options={options} />
 }

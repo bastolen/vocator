@@ -337,6 +337,23 @@ const en = {
       label: 'Contact field erased',
       sentence: (who, what) => `${who} erased the values of the contact field ${what}`,
     },
+    'field.moved': {
+      label: 'Contact field moved',
+      sentence: (who, what, { group }) =>
+        `${who} moved the contact field ${what} to the group “${group || 'Details'}”`,
+    },
+    'field-group.made': {
+      label: 'Group of contact fields added',
+      sentence: (who, what) => `${who} added the group of contact fields ${what}`,
+    },
+    'field-group.renamed': {
+      label: 'Group of contact fields renamed',
+      sentence: (who, what) => `${who} renamed a group of contact fields to ${what}`,
+    },
+    'field-group.deleted': {
+      label: 'Group of contact fields deleted',
+      sentence: (who, what) => `${who} deleted the group of contact fields ${what}`,
+    },
     'duplicates.made': {
       label: 'Duplicate rule added',
       sentence: (who, what) => `${who} added the duplicate rule ${what}`,
@@ -707,6 +724,23 @@ const nl: typeof en = {
     'field.erased': {
       label: 'Contactveld gewist',
       sentence: (who, what) => `${who} heeft de waarden van het contactveld ${what} gewist`,
+    },
+    'field.moved': {
+      label: 'Contactveld verplaatst',
+      sentence: (who, what, { group }) =>
+        `${who} heeft het contactveld ${what} verplaatst naar de groep “${group || 'Gegevens'}”`,
+    },
+    'field-group.made': {
+      label: 'Groep contactvelden toegevoegd',
+      sentence: (who, what) => `${who} heeft de groep contactvelden ${what} toegevoegd`,
+    },
+    'field-group.renamed': {
+      label: 'Naam van groep contactvelden gewijzigd',
+      sentence: (who, what) => `${who} heeft een groep contactvelden hernoemd naar ${what}`,
+    },
+    'field-group.deleted': {
+      label: 'Groep contactvelden verwijderd',
+      sentence: (who, what) => `${who} heeft de groep contactvelden ${what} verwijderd`,
     },
     'duplicates.made': {
       label: 'Regel voor dubbele contacten toegevoegd',

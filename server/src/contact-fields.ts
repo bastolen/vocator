@@ -10,6 +10,13 @@ import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { record, type Kind } from './activity.ts'
 import { forgetValues } from './contact-events.ts'
+import {
+  fieldGroupsRouter,
+  findGroup,
+  findOrAddGroup,
+  GroupTitle,
+  readGroups,
+} from './contact-field-groups.ts'
 import { Words } from './email-content.ts'
 import { fail, isTaken } from './errors.ts'
 import { FieldName, FieldType, type FieldValue, type Option } from './field-types.ts'
@@ -26,7 +33,7 @@ declare module '@vocator/plugin-kit/server' {
       title: string
       type: ColumnType<FieldType, FieldType, never>
       description: Generated<string>
-      section: Generated<string>
+      groupId: string
       position: Generated<number>
       required: Generated<boolean>
       isUnique: Generated<boolean>
@@ -67,7 +74,6 @@ const Options = z
 const settings = {
   title: Filled(100),
   description: Line(500),
-  section: Line(100),
   required: z.boolean(),
   isUnique: z.boolean(),
   searchable: z.boolean(),
@@ -78,6 +84,7 @@ const settings = {
   options: Options,
 }
 const Changed = z.object(settings).partial().extend({
+  groupId: z.uuid().optional(),
   /** What comes in the place of an option that is gone: a value that stays, or nothing. */
   replace: z.record(z.string(), z.string().nullable()).optional(),
 })
@@ -85,9 +92,17 @@ const NewField = z
   .object(settings)
   .partial()
   .extend({ title: settings.title, name: FieldName, type: FieldType })
-const NewFieldOfPerson = NewField.extend({ pluginType: z.string().max(200).optional() })
-const atTheEnd = sql<number>`(select coalesce(max(position), 0) + 1 from contact_fields)`
-const Order = z.object({ ids: z.array(z.uuid()).max(1000) })
+const NewFieldOfPerson = NewField.extend({
+  pluginType: z.string().max(200).optional(),
+  /** The first group without it. */
+  groupId: z.uuid().optional(),
+})
+const NewFieldOfPlugin = NewField.extend({ group: GroupTitle.optional() })
+const atTheEnd = sql<number>`(
+  select coalesce(max(position), 0) + 1 from (
+    select position from contact_fields union all select position from standard_contact_fields
+  ) field
+)`
 const Id = z.object({ id: z.uuid() })
 
 interface RouterOptions {
@@ -103,7 +118,7 @@ const reader = guard(({ user }) => {
 
 /** The routes of custom fields, at `/auth/api/contact-fields`. */
 export function contactFieldsRouter({ db, allow, fieldTypes }: RouterOptions) {
-  const router = Router()
+  const router = Router().use(fieldGroupsRouter(db, allow))
 
   router.get('/', reader, async ({ user }, response) => {
     const fields = await readFields(db)
@@ -115,7 +130,7 @@ export function contactFieldsRouter({ db, allow, fieldTypes }: RouterOptions) {
           .orderBy('deletedAt', 'desc')
           .execute()
       : []
-    response.json({ fields, deleted, daysToRestore })
+    response.json({ fields, groups: await readGroups(db), deleted, daysToRestore })
   })
 
   router.post('/', allow('fields.edit'), async (request, response) => {
@@ -134,6 +149,7 @@ export function contactFieldsRouter({ db, allow, fieldTypes }: RouterOptions) {
             ...rest,
             searchable: rest.searchable ?? (rest.isUnique && !rest.sensitive) ?? false,
             options: JSON.stringify(options),
+            groupId: await findGroup(transaction, field.groupId),
             position: atTheEnd,
           })
           .returning('id')
@@ -146,15 +162,6 @@ export function contactFieldsRouter({ db, allow, fieldTypes }: RouterOptions) {
       if (isTaken(error)) throw nameTaken()
       throw error
     }
-  })
-
-  router.put('/order', allow('fields.edit'), async (request, response) => {
-    const { ids } = Order.parse(request.body)
-    await sql`
-      update contact_fields set position = wanted.position
-      from unnest(${ids}::uuid[]) with ordinality wanted(id, position)
-      where contact_fields.id = wanted.id`.execute(db)
-    response.json({ ids })
   })
 
   router.patch('/:id', allow('fields.edit'), async (request, response) => {
@@ -175,9 +182,14 @@ export function contactFieldsRouter({ db, allow, fieldTypes }: RouterOptions) {
       }
       const field = { ...old, ...values, options: options ?? old.options }
       checkSettings(field)
+      if (field.groupId !== old.groupId) await findGroup(transaction, field.groupId)
       await transaction
         .updateTable('contactFields')
-        .set({ ...values, options: JSON.stringify(field.options) })
+        .set({
+          ...values,
+          options: JSON.stringify(field.options),
+          ...(field.groupId !== old.groupId && { position: atTheEnd }),
+        })
         .where('id', '=', id)
         .execute()
       if (options) await replaceOptions(transaction, old, options, replace)
@@ -267,11 +279,13 @@ export function contactFieldsRouter({ db, allow, fieldTypes }: RouterOptions) {
 export const readFields = (db: Kysely<Database>) =>
   db
     .selectFrom('contactFields')
-    .select(['id', 'name', 'title', 'type', 'description', 'section', 'required', 'isUnique'])
-    .select(['searchable', 'sensitive', 'least', 'most', 'maxLength', 'options'])
-    .select(['pluginType', 'pluginTitle'])
+    .innerJoin('contactFieldGroups', 'contactFieldGroups.id', 'contactFields.groupId')
+    .select(['contactFields.id', 'name', 'contactFields.title', 'type', 'description', 'groupId'])
+    .select(['required', 'isUnique', 'searchable', 'sensitive', 'least', 'most', 'maxLength'])
+    .select(['options', 'pluginType', 'pluginTitle'])
     .where('deletedAt', 'is', null)
-    .orderBy('position')
+    .orderBy('contactFieldGroups.position')
+    .orderBy('contactFields.position')
     .orderBy('name')
     .execute()
 
@@ -290,7 +304,7 @@ export async function addPluginField(
   if (fieldType && own?.base !== given.type) {
     throw new Error(`"${fieldType}" is not a type of field with the base "${given.type}".`)
   }
-  const { options = [], ...field } = NewField.parse(given)
+  const { options = [], group, ...field } = NewFieldOfPlugin.parse(given)
   const start = `${plugin.id.replaceAll('-', '_')}_`
   if (!field.name.startsWith(start)) {
     throw new Error(`The name of the contact field "${field.name}" has to start with "${start}".`)
@@ -309,6 +323,7 @@ export async function addPluginField(
       .values({
         ...field,
         ...{ options: JSON.stringify(options), position: atTheEnd },
+        groupId: await (group ? findOrAddGroup(transaction, group) : findGroup(transaction)),
         ...{ plugin: plugin.id, pluginTitle: plugin.title },
         pluginType: own && `${plugin.id}:${own.key}`,
       })

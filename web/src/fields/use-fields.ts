@@ -1,6 +1,7 @@
 import { useApi } from '@vocator/plugin-kit/screen'
 import { useLanguage } from '@vocator/ui-kit'
 import { useMemo } from 'react'
+import type { FieldGroup } from '../../../server/src/contact-field-groups.ts'
 import type { FieldRules, Option } from '../../../server/src/field-types.ts'
 import { readyFields } from '../../../server/src/ready-fields.ts'
 
@@ -10,8 +11,8 @@ export interface ContactField extends FieldRules {
   name: string
   title: string
   description: string
-  /** The heading on the contact page. */
-  section: string
+  /** The tab on the contact page. */
+  groupId: string
   required: boolean
   isUnique: boolean
   searchable: boolean
@@ -33,12 +34,18 @@ export interface DeletedField {
 export function useFields() {
   const { data, ...answer } = useApi<{
     fields: ContactField[]
+    groups: FieldGroup[]
     deleted: DeletedField[]
     daysToRestore: number
   }>('/contact-fields')
   const fields = useTranslated(data?.fields)
   const deleted = useTranslated(data?.deleted)
-  return { ...answer, data: data && { ...data, fields: fields!, deleted: deleted! } }
+  // The same object until something changes, so a screen can tell new data from old.
+  const translated = useMemo(
+    () => data && { ...data, fields: fields!, deleted: deleted! },
+    [data, fields, deleted],
+  )
+  return { ...answer, data: translated }
 }
 
 const dutch: Record<string, string> = {
@@ -79,13 +86,4 @@ function translate<Field extends { name: string; title: string; options?: Option
   const isUntouched = places.every((place, index) => place > (places[index - 1] ?? -1))
   if (isUntouched) options.sort((one, other) => one.label.localeCompare(other.label, locale))
   return { ...field, title, options }
-}
-
-/** The fields by their heading, in the order of the first field of each. */
-export function bySection(fields: ContactField[]) {
-  const sections = new Map<string, ContactField[]>()
-  for (const field of fields) {
-    sections.set(field.section, [...(sections.get(field.section) ?? []), field])
-  }
-  return [...sections]
 }
