@@ -1,13 +1,21 @@
 import { expect, test } from 'vitest'
-import { Content, type Block, type Leaf, type Part } from '../../../server/src/email-content.ts'
+import {
+  Content,
+  type Block,
+  type Leaf,
+  type Part,
+  type Section,
+} from '../../../server/src/email-content.ts'
 import {
   closest,
+  closestPlace,
   duplicate,
   find,
   fromPieces,
   inOrder,
   insert,
   isColumns,
+  isGroup,
   kindOf,
   leaveList,
   leaveQuote,
@@ -15,13 +23,16 @@ import {
   newBlock,
   pathTo,
   putBeside,
+  putInGroup,
   remove,
+  replace,
   setFallback,
   setWidths,
   startList,
   step,
   swap,
   turnInto,
+  ungroup,
 } from './blocks.ts'
 
 const line = (id: string): Leaf => ({ id, type: 'line' })
@@ -30,17 +41,25 @@ const row = (id: string, ...columns: string[][]): Block => ({
   type: 'columns',
   columns: columns.map((ids) => ({ width: 1, blocks: ids.map(line) })),
 })
-/** Short to compare: `a [b|c d]`. */
+const group = (id: string, ...blocks: Block[]): Block => ({
+  ...{ id, type: 'section' },
+  blocks: blocks as Section['blocks'],
+})
+/** Short to compare: `a [b|c d] (e f)`. */
 const show = (blocks: Block[]) => {
   // Whatever someone does, the server has to accept it.
   Content.parse({ format: 3, subject: [], preview: [], blocks })
-  return blocks
-    .map((block) =>
-      isColumns(block)
-        ? `[${block.columns.map(({ blocks }) => blocks.map(({ id }) => id).join(' ')).join('|')}]`
-        : block.id,
-    )
-    .join(' ')
+  const write = (blocks: Block[]): string =>
+    blocks
+      .map((block) =>
+        isColumns(block)
+          ? `[${block.columns.map(({ blocks }) => write(blocks)).join('|')}]`
+          : isGroup(block)
+            ? `(${write(block.blocks)})`
+            : block.id,
+      )
+      .join(' ')
+  return write(blocks)
 }
 const email = [line('a'), row('r', ['b', 'c'], ['d']), line('e')]
 
@@ -104,18 +123,9 @@ test('add, find, copy and remove', () => {
   expect(find(email, 'c')?.place).toEqual({ row: 'r', column: 0, index: 1 })
   expect(find(email, 'x')).toBeUndefined()
   expect(show(remove(email, 'd'))).toBe('a [b c|] e')
-  for (const type of [
-    'heading',
-    'text',
-    'list',
-    'quote',
-    'button',
-    'line',
-    'spacer',
-    'columns',
-  ] as const) {
-    expect(show([newBlock(type, 'a')])).toBe(type === 'columns' ? '[|]' : 'a')
-  }
+  const kinds = ['heading', 'text', 'list', 'quote', 'button', 'line', 'spacer'] as const
+  for (const type of kinds) expect(show([newBlock(type, 'a')])).toBe('a')
+  expect(show([newBlock('columns', 'a'), newBlock('section', 'b')])).toBe('[|] ()')
   expect(kindOf(newBlock('pullQuote', 'a'))).toBe('pullQuote')
   expect(kindOf(newBlock('quote', 'a'))).toBe('quote')
   const first = newBlock('heading', 'a')
@@ -137,6 +147,108 @@ test('the path goes from the outside to what someone selected', () => {
   expect(pathTo(blocks, { id: 'r', column: 0 })).toEqual([{ id: 'r' }, { id: 'r', column: 0 }])
   // A column that is gone since then.
   expect(pathTo(blocks, { id: 'r', column: 3 })).toEqual([{ id: 'r' }])
+})
+
+const grouped = [
+  line('a'),
+  group('g', line('b'), row('r', ['c'], ['d', 'e']), line('f')),
+  line('h'),
+]
+
+test('blocks and rows go into, through and out of a group', () => {
+  expect(show(grouped)).toBe('a (b [c|d e] f) h')
+  expect(show(moveTo(grouped, 'a', { row: 'g', index: 1 }))).toBe('(b a [c|d e] f) h')
+  expect(show(moveTo(grouped, 'b', { row: 'g', index: 3 }))).toBe('a ([c|d e] f b) h')
+  expect(show(moveTo(grouped, 'r', { index: 0 }))).toBe('[c|d e] a (b f) h')
+  expect(show(moveTo(grouped, 'h', { row: 'r', column: 0, index: 1 }))).toBe('a (b [c h|d e] f)')
+  // An empty column goes away in a group too.
+  expect(show(moveTo(grouped, 'c', { index: 3 }))).toBe('a (b d e f) h c')
+  expect(show(moveTo(grouped, 'g', { index: 0 }))).toBe('(b [c|d e] f) a h')
+  // The group keeps its look for the next block, so it stays when it is empty.
+  expect(show(moveTo([group('g', line('a'))], 'a', { index: 1 }))).toBe('() a')
+  // Not in another group, a column or itself.
+  const two = [group('g'), group('i'), row('r', ['a'], ['b'])]
+  for (const to of [{ row: 'i' }, { row: 'g' }, { row: 'r', column: 0 }]) {
+    expect(moveTo(two, 'g', { ...to, index: 0 })).toBe(two)
+    expect(insert(two, group('n'), { ...to, index: 0 })).toBe(two)
+  }
+})
+
+test('blocks in a group can be next to each other', () => {
+  expect(show(putBeside(grouped, line('b'), { beside: 'f', at: 0 }, 'n'))).toBe(
+    'a ([c|d e] [b|f]) h',
+  )
+  expect(show(putBeside(grouped, line('h'), { beside: 'r', at: 1 }, 'n'))).toBe('a (b [c|h|d e] f)')
+  expect(show(putBeside(grouped, line('c'), { beside: 'r', at: 2 }, 'n'))).toBe('a (b [d e|c] f) h')
+  expect(show(putBeside(grouped, line('c'), { beside: 'a', at: 0 }, 'n'))).toBe('[c|a] (b d e f) h')
+  expect(putBeside(grouped, line('a'), { beside: 'g', at: 0 }, 'n')).toBe(grouped)
+  expect(putBeside(grouped, line('a'), { beside: 'c', at: 0 }, 'n')).toBe(grouped)
+  expect(putBeside(grouped, grouped[1]!, { beside: 'a', at: 0 }, 'n')).toBe(grouped)
+})
+
+test('the keyboard gets into and out of a group', () => {
+  const go = (blocks: Block[], id: string, way: Parameters<typeof step>[2]) => {
+    const to = step(blocks, id, way)
+    return to && show(moveTo(blocks, id, to))
+  }
+  expect(go(grouped, 'a', 'down')).toBe('(b [c|d e] f) a h')
+  expect(go(grouped, 'a', 'in')).toBe('(a b [c|d e] f) h')
+  expect(go(grouped, 'h', 'in')).toBe('a (b [c|d e] f h)')
+  expect(go(grouped, 'b', 'in')).toBeUndefined()
+  expect(go(grouped, 'b', 'up')).toBeUndefined()
+  expect(go(grouped, 'b', 'down')).toBe('a ([c|d e] b f) h')
+  expect(go(grouped, 'b', 'after')).toBeUndefined()
+  expect(go(grouped, 'b', 'out')).toBe('a ([c|d e] f) b h')
+  expect(go(grouped, 'r', 'out')).toBe('a (b f) [c|d e] h')
+  expect(go(grouped, 'd', 'before')).toBe('a (b [c d|e] f) h')
+  // One step at a time: first out of the columns, then out of the group.
+  expect(go(grouped, 'd', 'out')).toBe('a (b [c|e] d f) h')
+  expect(go(grouped, 'g', 'up')).toBe('(b [c|d e] f) a h')
+  expect(go(grouped, 'g', 'out')).toBeUndefined()
+  expect(go([group('g'), group('i')], 'g', 'in')).toBeUndefined()
+  expect(go([row('r', ['a'], ['b']), group('g')], 'r', 'in')).toBe('([a|b])')
+})
+
+test('a group is made, copied, changed and taken away', () => {
+  expect(show(putInGroup(grouped, 'h', 'n'))).toBe('a (b [c|d e] f) (h)')
+  expect(show(putInGroup(email, 'r', 'n'))).toBe('a ([b c|d]) e')
+  expect(show(putInGroup(grouped, 'g', 'n'))).toBe(show(grouped))
+  expect(show(ungroup(grouped, 'g'))).toBe('a b [c|d e] f h')
+  expect(show(ungroup(putInGroup(email, 'r', 'n'), 'n'))).toBe(show(email))
+
+  let ids = 0
+  const copy = duplicate(grouped[1]!, () => `n${++ids}`)
+  expect(inOrder([copy]).map(({ id }) => id)).toEqual(['n1', 'n2', 'n3', 'n4', 'n5', 'n6', 'n7'])
+  const column = { width: 1, blocks: [], style: { background: 'main' } }
+  const styled: Block = { id: 'r', type: 'columns', columns: [column, column] }
+  expect(duplicate(styled, () => 'n')).toEqual({ ...styled, id: 'n' })
+
+  expect(
+    inOrder(grouped)
+      .map(({ id }) => id)
+      .join(''),
+  ).toBe('agbrcdefh')
+  expect(find(grouped, 'f')).toMatchObject({ place: { row: 'g', index: 2 }, count: 3 })
+  expect(find(grouped, 'e')?.place).toEqual({ row: 'r', column: 1, index: 1 })
+  expect(show(remove(grouped, 'e'))).toBe('a (b [c|d] f) h')
+  expect(show(remove(grouped, 'g'))).toBe('a h')
+  expect(show(swap(grouped, 'd', [line('x'), line('y')]))).toBe('a (b [c|x y e] f) h')
+  const next = replace(grouped, { id: 'e', type: 'spacer', height: 50 })
+  expect(find(next, 'e')?.block).toMatchObject({ height: 50 })
+  // What did not change is still the same.
+  expect(next[0]).toBe(grouped[0])
+  expect(pathTo(grouped, { id: 'e' })).toEqual([
+    ...[{ id: 'g' }, { id: 'r' }, { id: 'r', column: 1 }, { id: 'e' }],
+  ])
+  expect(pathTo(grouped, { id: 'r', column: 0 })).toHaveLength(3)
+})
+
+test('a new block that does not fit comes after what it does not fit in', () => {
+  const inColumn = { row: 'r', column: 0, index: 0 }
+  expect(closestPlace(grouped, 'line', inColumn)).toBe(inColumn)
+  expect(closestPlace(grouped, 'columns', inColumn)).toEqual({ row: 'g', index: 2 })
+  expect(closestPlace(grouped, 'section', inColumn)).toEqual({ index: 2 })
+  expect(closestPlace(grouped, 'section', { row: 'g', index: 0 })).toEqual({ index: 2 })
 })
 
 const words = (text: string, more?: object) => ({ type: 'text' as const, text, ...more })

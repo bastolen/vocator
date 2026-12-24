@@ -2,9 +2,11 @@ import {
   ArrowDownIcon,
   ArrowLeftIcon,
   ArrowLineDownIcon,
+  ArrowLineRightIcon,
   ArrowRightIcon,
   ArrowsVerticalIcon,
   ArrowUpIcon,
+  BoundingBoxIcon,
   ChatTextIcon,
   ColumnsIcon,
   CopyIcon,
@@ -15,6 +17,7 @@ import {
   ListNumbersIcon,
   MinusIcon,
   QuotesIcon,
+  SelectionSlashIcon,
   SlidersHorizontalIcon,
   SwapIcon,
   TextAaIcon,
@@ -88,7 +91,9 @@ import { words } from '../words.ts'
 import { placeBar, type Around } from './bar-place.ts'
 import {
   closest,
+  find,
   inOrder,
+  isGroup,
   partsOf,
   fromPieces,
   kindOf,
@@ -104,6 +109,7 @@ import {
   type Step,
 } from './blocks.ts'
 import { newId } from './draft.ts'
+import { GroupBlock } from './group.tsx'
 import { boxCss, classesOf, groupsOf, mergeStyle, textCss, type Look } from './look.ts'
 import { canMove, EditText, moveItem, useTextEditor, type Written as Words } from './rich-text.tsx'
 import { SpacerBlock } from './spacer.tsx'
@@ -120,6 +126,7 @@ export const blockIcons = {
   columns: ColumnsIcon,
   line: MinusIcon,
   spacer: ArrowsVerticalIcon,
+  section: BoundingBoxIcon,
 }
 
 export type Way = Parameters<typeof step>[2]
@@ -145,6 +152,9 @@ export interface Tools {
   /** Puts other blocks in the place of one, and goes on writing in the block with the id `at`. */
   swap: (id: string, next: Leaf[], at: string, caret?: 'end') => void
   move: (id: string, way: Way) => void
+  /** Puts a block in a new group. */
+  group: (id: string) => void
+  ungroup: (id: string) => void
   copy: (id: string) => void
   remove: (id: string) => void
   grab: (event: PointerEvent, id: string) => void
@@ -154,8 +164,8 @@ export interface Tools {
   around: () => Around
   /** How the email reads. */
   direction: 'ltr' | 'rtl'
-  /** The button that adds a block to an empty column. */
-  adder: (row: string, column: number) => ReactNode
+  /** The button that adds a block to an empty column or group. */
+  adder: (row: string, column?: number) => ReactNode
 }
 
 /** Finishes an address that someone typed without the start. */
@@ -165,7 +175,7 @@ export const complete = (link: string) => {
   return /^[\w-]+(\.[\w-]+)+([/?#]\S*)?$/.test(typed) ? `https://${typed}` : typed
 }
 
-/** How a block looks, with what its columns, the email and the theme give it. */
+/** How a block looks, with what its groups, the email and the theme give it. */
 export const finalOf = (block: Block, { blocks, look, email }: Tools): Final =>
   resolve(look, email, groupsOf(blocks, { id: block.id }), block)
 
@@ -186,7 +196,7 @@ function LookSettings({ block, tools }: { block: Block; tools: Tools }) {
       return tools.change({ ...block, columns }, typing)
     }
     // For these, the align was there before there was a style.
-    if ('align' in change && !['columns', 'list'].includes(block.type)) {
+    if ('align' in change && !['columns', 'section', 'list'].includes(block.type)) {
       const { align, ...rest } = change
       const style = mergeStyle(block.style, { ...rest, align: undefined })
       return tools.change({ ...block, align, style } as Block, typing)
@@ -248,19 +258,32 @@ export function Frame({
     tools.side.querySelector<HTMLElement>('input, button')?.focus()
   }
 
+  const place = find(tools.blocks, id)?.place
   const ways: [Way, string, typeof ArrowUpIcon][] = [
     ['up', text.up, ArrowUpIcon],
     ['down', text.down, ArrowDownIcon],
     ['before', text.columnBefore, ArrowLeftIcon],
     ['after', text.columnAfter, ArrowRightIcon],
-    ['out', text.outOfColumns, ArrowLineDownIcon],
+    [
+      'out',
+      place?.row !== undefined && place.column === undefined ? text.outOfGroup : text.outOfColumns,
+      ArrowLineDownIcon,
+    ],
   ]
+  if (step(tools.blocks, id, 'in')) ways.push(['in', text.intoGroup, ArrowLineRightIcon])
   const moves = ways.map(([way, label, icon]): MenuItem => ({
     label,
     icon,
     disabled: !step(tools.blocks, id, way),
     onSelect: () => tools.move(id, way),
   }))
+  if (isGroup(block)) {
+    const onSelect = () => tools.ungroup(id)
+    if (block.blocks.length) moves.push({ label: text.ungroup, icon: SelectionSlashIcon, onSelect })
+  } else if (place?.row === undefined) {
+    const onSelect = () => tools.group(id)
+    moves.push({ label: text.putInGroup, icon: BoundingBoxIcon, onSelect })
+  }
 
   function keys(event: KeyboardEvent<HTMLElement>) {
     const here = event.target === event.currentTarget
@@ -1255,6 +1278,7 @@ export function AnyBlock({ block, tools }: { block: Block; tools: Tools }) {
   const place = inOrder(tools.blocks).findIndex(({ id }) => id === block.id) + 1
   const label = text.blockAt(text.kinds[kindOf(block)], number(place))
   if (block.type === 'columns') return <ColumnsBlock block={block} label={label} tools={tools} />
+  if (block.type === 'section') return <GroupBlock block={block} label={label} tools={tools} />
   if (block.type === 'spacer') return <SpacerBlock block={block} label={label} tools={tools} />
   if (block.type !== 'line') {
     // Each kind has its own way of typing.

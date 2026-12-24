@@ -9,20 +9,22 @@ import {
   type Style,
   type Theme,
 } from '../../../server/src/email-style.ts'
-import { find, inOrder, isColumns, pathTo, type Step } from './blocks.ts'
+import { find, inOrder, isColumns, isGroup, pathTo, type Step } from './blocks.ts'
 
 /** How the editor shows an email. The values are the same as in email-render.ts. */
 
 export type Look = Theme
 
-/** The columns around a block or a column, from the outside to the inside. */
+/** The groups around a block or a column, from the outside to the inside. */
 export const groupsOf = (blocks: Block[], step: Step): Group[] =>
   pathTo(blocks, step)
     .slice(0, -1)
     .map(({ id, column }) => {
       const block = find(blocks, id)!.block
-      if (column === undefined || !isColumns(block)) return { kind: 'columns', style: block.style }
-      return { kind: 'column', style: block.columns[column]?.style }
+      const kind = isGroup(block) ? 'section' : column === undefined ? 'columns' : 'column'
+      const style =
+        column !== undefined && isColumns(block) ? block.columns[column]?.style : block.style
+      return { kind, style }
     })
 
 /** Changes a style. What nobody chose is not kept. */

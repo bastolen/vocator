@@ -25,16 +25,16 @@ const theme: Theme = {
   style: {},
 }
 const text: Styled = { type: 'text' }
-const steps = ['email', 'columns', 'column', 'block'] as const
+const steps = ['email', 'section', 'columns', 'column', 'block'] as const
 
 test('the closest choice wins, for everything that a group passes on', () => {
   const values = {
-    color: ['#000001', '#000002', '#000003', '#000004', '#000005'],
-    linkColor: ['#000001', '#000002', '#000003', '#000004', '#000005'],
-    font: ['arial', 'georgia', 'verdana', 'tahoma', 'times'],
-    fontSize: [11, 12, 13, 14, 15],
-    lineHeight: [1.1, 1.2, 1.3, 1.4, 1.5],
-    align: ['end', 'center', 'end', 'center', 'end'],
+    color: ['#000001', '#000002', '#000003', '#000004', '#000005', '#000006'],
+    linkColor: ['#000001', '#000002', '#000003', '#000004', '#000005', '#000006'],
+    font: ['arial', 'georgia', 'verdana', 'tahoma', 'times', 'courier'],
+    fontSize: [11, 12, 13, 14, 15, 18],
+    lineHeight: [1.1, 1.2, 1.3, 1.4, 1.5, 1.6],
+    align: ['end', 'center', 'end', 'center', 'end', 'center'],
   }
   for (const key of passedOn) {
     const final = (value: unknown) =>
@@ -45,10 +45,11 @@ test('the closest choice wins, for everything that a group passes on', () => {
         step <= last ? { [key]: values[key][step] } : undefined
       const look = { ...theme, style: { [key]: values[key][0] } }
       const groups: Group[] = [
-        { kind: 'columns', style: at(2) },
-        { kind: 'column', style: at(3) },
+        { kind: 'section', style: at(2) },
+        { kind: 'columns', style: at(3) },
+        { kind: 'column', style: at(4) },
       ]
-      const block = { ...text, style: at(4) }
+      const block = { ...text, style: at(5) }
       const email = at(1) as EmailStyle | undefined
       expect(resolve(look, email, groups, block)[key], `${key} ${last}`).toBe(
         final(values[key][last]),

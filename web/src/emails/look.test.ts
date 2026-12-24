@@ -15,12 +15,19 @@ const row = {
     { width: 1, blocks: [text('right')] },
   ],
 }
-const blocks = [row, text('last')] as Block[]
+const blocks = [
+  { id: 'box', type: 'section', style: { color: 'main' }, blocks: [row] },
+  text('last'),
+] as Block[]
 
-test('finds what is around a block and a column, from the outside to the inside', () => {
+test('finds the groups around a block and a column, from the outside to the inside', () => {
   expect(groupsOf(blocks, { id: 'last' })).toEqual([])
-  expect(groupsOf(blocks, { id: 'row', column: 0 }).map(({ kind }) => kind)).toEqual(['columns'])
+  expect(groupsOf(blocks, { id: 'row', column: 0 }).map(({ kind }) => kind)).toEqual([
+    'section',
+    'columns',
+  ])
   expect(groupsOf(blocks, { id: 'left' })).toEqual([
+    { kind: 'section', style: { color: 'main' } },
     { kind: 'columns', style: { gap: 10 } },
     { kind: 'column', style: { color: '#ff0000' } },
   ])

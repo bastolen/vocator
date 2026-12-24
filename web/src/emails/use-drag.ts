@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import type { Block } from '../../../server/src/email-content.ts'
-import { find, isColumns, type Beside, type Kind, type Place } from './blocks.ts'
+import { find, fits, isColumns, isGroup, type Beside, type Kind, type Place } from './blocks.ts'
 
 /** Moving a block with a mouse, a pen or a finger. The keyboard has its own way, see editor.tsx. */
 
@@ -38,27 +38,41 @@ function look(canvas: HTMLElement, blocks: Block[], { what, x: from }: Drag, x: 
   const around = canvas.getBoundingClientRect()
   if (x < around.left - 40 || x > around.right + 40) return
   const own = 'id' in what ? find(blocks, what.id) : undefined
-  const isRow = own ? isColumns(own.block) : 'type' in what && what.type === 'columns'
+  const type = own ? own.block.type : 'type' in what ? what.type : 'text'
+  // Whether it can be in a column.
+  const isLeaf = fits(type, { row: '', column: 0 })
   const rtl = getComputedStyle(canvas).direction === 'rtl'
   // On a phone the columns are under each other, so there is nothing beside a block.
   const wide = matchMedia('(min-width: 640px)').matches
 
-  const over = blocksIn(canvas).find((element) => {
-    const { top, bottom } = element.getBoundingClientRect()
-    return y > top && y < bottom
-  }) as HTMLElement | undefined
-  const target = over && blocks.find(({ id }) => id === over.dataset.block)
-  if (over && target && target !== own?.block && !isRow && wide) {
+  const overIn = (list: Element) => {
+    const over = blocksIn(list).find((element) => {
+      const { top, bottom } = element.getBoundingClientRect()
+      return y > top && y < bottom
+    }) as HTMLElement | undefined
+    return { over, target: over && find(blocks, over.dataset.block!)?.block }
+  }
+  let list: HTMLElement = canvas
+  let { over, target } = overIn(list)
+  if (over && target && isGroup(target) && fits(type, { row: target.id })) {
+    const { top, bottom } = over.getBoundingClientRect()
+    // Near its top and bottom is before and after the group.
+    if (y > top + 8 && y < bottom - 8) {
+      list = over.querySelector<HTMLElement>('[data-row]')!
+      ;({ over, target } = overIn(list))
+    }
+  }
+  if (over && target && !isGroup(target) && target !== own?.block && isLeaf && wide) {
     const box = over.getBoundingClientRect()
     const inside = y > box.top + box.height * 0.15 && y < box.bottom - box.height * 0.15
     const beside = (at: number, left: number): Drop => ({
-      to: { beside: target.id, at },
+      to: { beside: over!.dataset.block!, at },
       line: { left: left - 2, top: box.top, width: 4, height: box.height },
     })
     if (inside && !isColumns(target)) {
       const edge = Math.min(120, box.width * 0.2)
       // Someone who only moves it up or down can be near the side too.
-      if (!own || own.place.row !== undefined || Math.abs(x - from) > 40) {
+      if (!own || own.place.column !== undefined || Math.abs(x - from) > 40) {
         if (x < box.left + edge) return beside(rtl ? 1 : 0, box.left)
         if (x > box.right - edge) return beside(rtl ? 0 : 1, box.right)
       }
@@ -77,8 +91,7 @@ function look(canvas: HTMLElement, blocks: Block[], { what, x: from }: Drag, x: 
     }
   }
 
-  let list: HTMLElement = canvas
-  if (!isRow && over && target && isColumns(target)) {
+  if (isLeaf && over && target && isColumns(target)) {
     const column = [...over.querySelectorAll<HTMLElement>('[data-column]')].find((element) => {
       const { left, right, top, bottom } = element.getBoundingClientRect()
       return x >= left - 8 && x <= right + 8 && y >= top - 4 && y <= bottom + 4
@@ -91,7 +104,7 @@ function look(canvas: HTMLElement, blocks: Block[], { what, x: from }: Drag, x: 
   const { left, width, top } = list.getBoundingClientRect()
   const place = boxes[index]?.top ?? boxes.at(-1)?.bottom ?? top + 4
   const { row, column } = list.dataset
-  const to: Place = row === undefined ? { index } : { row, column: Number(column), index }
+  const to: Place = { index, ...(row && { row }), ...(column && { column: Number(column) }) }
   return { to, line: { left, top: place - 2, width, height: 4 } }
 }
 

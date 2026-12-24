@@ -57,7 +57,7 @@ const words: Options = {
   },
   spacing: { padding: 'menu' },
 }
-/** What everything inside columns takes over. */
+/** What everything inside a group takes over. */
 const passes: Options = {
   color: { background: 'first', color: 'first', linkColor: 'menu' },
   typography: { font: 'menu', fontSize: 'menu', lineHeight: 'menu', align: 'menu' },
@@ -101,6 +101,11 @@ const optionsOf: Record<string, Options> = {
     spacing: { padding: 'menu' },
     border: { border: 'menu', borderRadius: 'menu' },
   },
+  section: {
+    ...passes,
+    spacing: { padding: 'first' },
+    border: { border: 'menu', borderRadius: 'menu' },
+  },
 }
 
 const titles: Title[] = ['color', 'layout', 'typography', 'spacing', 'border']
@@ -125,7 +130,7 @@ const namedBorder = (look: Look, border: Final['border']) =>
   border && { ...border, color: named(look, border.color, 'line')! }
 const useOf = (key: string) => (/background/i.test(key) ? 'behind' : 'words')
 
-/** The style of a block or a column: what someone can choose, and what applies now. */
+/** The style of a block, a column or a group: what someone can choose, and what applies now. */
 export function StylePanel({
   id,
   styled,

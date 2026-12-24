@@ -37,20 +37,25 @@ import { usePhone } from '../use-phone.ts'
 import { useRoom } from '../use-room.ts'
 import { AnyBlock, blockIcons, type Tools, type Way } from './block.tsx'
 import {
+  closestPlace,
   duplicate,
   find,
+  fits,
   inOrder,
   insert,
   isColumns,
+  isGroup,
   kindOf,
   moveTo,
   newBlock,
   pathTo,
   putBeside,
+  putInGroup,
   remove,
   replace,
   step,
   swap,
+  ungroup,
   type Kind,
   type Place,
   type Step,
@@ -64,7 +69,7 @@ import { emailWords } from './words.ts'
 
 const kinds = [
   ...(['heading', 'text', 'list', 'quote', 'pullQuote', 'button'] as const),
-  ...(['columns', 'line', 'spacer'] as const),
+  ...(['columns', 'section', 'line', 'spacer'] as const),
 ]
 
 /** What Undo can change. */
@@ -227,7 +232,9 @@ export function Editor({
     const { place, block, count } = found
     const where = text.movedTo(nameOfKind(block), number(place.index + 1), number(count))
     setNews(
-      place.row === undefined ? where : `${where}, ${text.inColumn(number(place.column! + 1))}`,
+      place.row === undefined
+        ? where
+        : `${where}, ${place.column === undefined ? text.inGroup : text.inColumn(number(place.column + 1))}`,
     )
   }
 
@@ -252,10 +259,7 @@ export function Editor({
 
   function add(type: Kind, place = placeAfter()) {
     const block = newBlock(type, newId(), now.current)
-    // A row does not fit in a column, so it comes after the row that this is in.
-    const row = now.current.findIndex(({ id }) => id === place.row)
-    const to = type === 'columns' && row >= 0 ? { index: row + 1 } : place
-    show(insert(now.current, block, to), block.id)
+    show(insert(now.current, block, closestPlace(now.current, type, place)), block.id)
     // Someone who adds text wants to type. The menu gives the focus back to its button first.
     requestAnimationFrame(() => {
       const element = canvas.current?.querySelector<HTMLElement>(`[data-block="${block.id}"]`)
@@ -325,6 +329,15 @@ export function Editor({
       // The menu gives the focus back to its button first.
       if (to) requestAnimationFrame(() => show(moveTo(now.current, id, to), id))
     },
+    group(id) {
+      const group = newId()
+      requestAnimationFrame(() => show(putInGroup(now.current, id, group), group))
+    },
+    ungroup(id) {
+      const block = find(now.current, id)?.block
+      const first = block && isGroup(block) && block.blocks[0]
+      if (first) requestAnimationFrame(() => show(ungroup(now.current, id), first.id))
+    },
     copy(id) {
       const found = find(now.current, id)
       if (!found) return
@@ -358,9 +371,9 @@ export function Editor({
     },
     adder: (row, column) => (
       <Adder
-        place="column"
+        place="inside"
         onAdd={(type) => add(type, { row, column, index: 0 })}
-        without="columns"
+        choices={kinds.filter((type) => fits(type, { row, column }))}
       />
     ),
   }
@@ -369,7 +382,7 @@ export function Editor({
   const putBack = useRef((_block: Block, _place: Place) => {})
   putBack.current = (block, place) => {
     if (find(now.current, block.id)) return
-    const row = now.current.some(({ id }) => id === place.row)
+    const row = place.row !== undefined && find(now.current, place.row)
     show(
       insert(now.current, block, row ? place : { index: Math.min(place.index, blocks.length) }),
       block.id,
@@ -687,23 +700,21 @@ const beside = 'sticky top-20 max-h-[calc(100dvh-6rem)] shrink-0 overflow-y-auto
 function Adder({
   onAdd,
   place,
-  without,
+  choices: types = kinds,
 }: {
   onAdd: (type: Kind) => void
-  /** Where the block comes: at the end of the email or in an empty column. */
-  place?: 'end' | 'column'
-  without?: Kind
+  /** Where the block comes: at the end of the email, or in an empty column or group. */
+  place?: 'end' | 'inside'
+  choices?: readonly Kind[]
 }) {
   const text = useWords(emailWords)
   const phone = usePhone()
   const [open, setOpen] = useState(false)
-  const choices = kinds
-    .filter((type) => type !== without)
-    .map((type) => ({
-      label: text.kinds[type],
-      icon: blockIcons[type],
-      onSelect: () => onAdd(type),
-    }))
+  const choices = types.map((type) => ({
+    label: text.kinds[type],
+    icon: blockIcons[type],
+    onSelect: () => onAdd(type),
+  }))
   const line = <span aria-hidden className="grow border-t-[1.5px] border-dashed border-rose/50" />
   const button = (props: object) =>
     place ? (

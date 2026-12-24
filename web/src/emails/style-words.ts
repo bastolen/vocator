@@ -50,6 +50,7 @@ const en = {
   levelToStyle: 'Heading level',
   from: {
     email: 'From the email',
+    section: 'From the group',
     columns: 'From the columns',
     column: 'From the column',
   },
@@ -122,6 +123,7 @@ const nl: typeof en = {
   levelToStyle: 'Kopniveau',
   from: {
     email: 'Van de e-mail',
+    section: 'Van de groep',
     columns: 'Van de kolommen',
     column: 'Van de kolom',
   },

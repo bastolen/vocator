@@ -18,10 +18,12 @@ import {
   type Branch,
   type Part,
   type Person,
+  type Section,
   type Utm,
   type Quote,
   type Line,
 } from './email-content.ts'
+import { boxGroups, withGroup } from './email-blocks/section.ts'
 import { drawSpacer, hideSpacers } from './email-blocks/spacer.ts'
 import { scopeCss, type Home } from './email-css.ts'
 import {
@@ -76,7 +78,9 @@ export type Put = (part: Pick<FieldPart, 'field' | 'fallback'>) => string
 type PutLink = (link: string) => string
 
 const options = {
-  presets: [preset],
+  // A wrapper in a wrapper gives good HTML, but MJML only allows it when that is asked for. It is
+  // there for a group in the box around everything.
+  presets: [preset, { components: [], dependencies: { 'mj-wrapper': ['mj-wrapper'] } }],
   // So a file on the server never ends up in an email.
   ignoreIncludes: true,
   // Without this, MJML can load fonts from another company.
@@ -280,9 +284,12 @@ const homes: Home[] = [
       ['email', ' > div'],
       ['columns', ' > table'],
       ['columns', cell],
+      ['section', ' > table'],
+      ['section', cell],
     ],
   },
   { props: /^(padding|border(?!.*radius))/, ways: [['columns', cell]], moves: true },
+  { props: /^(padding|border(?!.*radius))/, ways: [['section', cell]], moves: true },
   // The space between columns is inside the element with the class, so nothing can stay there.
   { props: /^(background|padding|border)/, ways: [['column', cell]], moves: true },
 ]
@@ -306,7 +313,7 @@ function collectCss(all: ReturnType<typeof stylesOf>) {
       if (!used) return classes.length ? { 'css-class': classes.join(' ') } : {}
       const name = kind === 'email' ? 'v-email' : `v-${++count}`
       // Without this, a table has no round corners.
-      if (/^column/.test(kind) && (css || classes.length))
+      if (/^(column|section)/.test(kind) && (css || classes.length))
         parts.inline.push(scopeCss('& > table{border-collapse:separate}', name).inline)
       const made = scopeCss(css, name, { homes, kind, fontSize })
       parts.inline.push(made.inline)
@@ -376,7 +383,7 @@ function toTree(
   const tools: Tools = { put, safe: text, rightToLeft, theme, email: style, css }
 
   /** The look of a group, and of that only what someone chose. */
-  const lookOf = (groups: Group[], kind: 'columns' | 'column', own?: Style) => {
+  const lookOf = (groups: Group[], kind: 'section' | 'columns' | 'column', own?: Style) => {
     const final = resolve(theme, style, groups, { type: kind, style: own })
     return { final, box: writeBox(final, rightToLeft), class: css.add(kind, own) }
   }
@@ -391,20 +398,25 @@ function toTree(
   const body = css.add('email', style)
 
   // Blocks under each other share a section, and every row with columns has its own.
-  const sections: { children: Node[]; attributes?: Record<string, string> }[] = []
+  const rows: { children: Node[]; attributes?: Record<string, string>; group?: Section }[] = []
+  let last: Section | undefined
   let open: Node | undefined
-  for (const block of blocks) {
+  for (const { block, group } of withGroup(blocks)) {
+    const around: Group[] = group ? [{ kind: 'section', style: group.style }] : []
+    if (group !== last) open = undefined
+    last = group
     if (block.type !== 'columns') {
-      if (open) open.children!.push(draw(block, [], tools))
-      else sections.push({ children: [(open = column([block]))] })
+      if (open) open.children!.push(draw(block, around, tools))
+      else rows.push({ group, children: [(open = column([block], undefined, {}, around))] })
       continue
     }
     open = undefined
-    const { final, box, class: name } = lookOf([], 'columns', block.style)
+    const { final, box, class: name } = lookOf(around, 'columns', block.style)
     const whole = block.columns.reduce((sum, { width }) => sum + width, 0)
     const equal = block.columns.every(({ width }) => width === block.columns[0]!.width)
     const row: Group = { kind: 'columns', style: block.style }
-    sections.push({
+    rows.push({
+      group,
       attributes: {
         ...box,
         ...name,
@@ -412,7 +424,7 @@ function toTree(
         ...(final.reverse && { direction: rightToLeft ? 'ltr' : 'rtl' }),
       },
       children: block.columns.map(({ width, style: own, blocks }) => {
-        const { final: look, box, class: name } = lookOf([row], 'column', own)
+        const { final: look, box, class: name } = lookOf([...around, row], 'column', own)
         const { inner } = look
         const more = {
           ...box,
@@ -429,12 +441,17 @@ function toTree(
           ...name,
         }
         return column(blocks, equal ? undefined : `${(width / whole) * 100}%`, more, [
+          ...around,
           row,
           { kind: 'column', style: own },
         ])
       }),
     })
   }
+  const sections = boxGroups(rows, direction, ({ style }) => {
+    const { box, class: name } = lookOf([], 'section', style)
+    return { ...box, ...name }
+  })
   if (!sections.length) sections.push({ children: [column([])] })
 
   // One box around everything, for when the space around the blocks is not only above and below.
@@ -447,14 +464,14 @@ function toTree(
       ['background-color', 'padding', 'border', 'border-radius'].some((name) => name in attributes),
     )
   const behind = contentBackground !== background && { 'background-color': contentBackground }
-  const made = sections.map(({ children, attributes }, index): Node => {
+  const made = sections.map(({ tagName = 'mj-section', children, attributes }, index): Node => {
     const [top, bottom] = [
       index ? 0 : padding.top,
       index < sections.length - 1 ? 0 : padding.bottom,
     ]
     const around = boxed ? '0' : `${px(top)} 0 ${px(bottom)}`
     return {
-      tagName: 'mj-section',
+      tagName,
       attributes: { direction, ...(!boxed && behind), padding: around, ...attributes },
       children,
     }

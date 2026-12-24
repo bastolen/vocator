@@ -1,0 +1,53 @@
+import { cx, useWords } from '@vocator/ui-kit'
+import { useRef } from 'react'
+import type { Section } from '../../../server/src/email-content.ts'
+import { AnyBlock, finalOf, Frame, type Tools } from './block.tsx'
+import { boxCss, classesOf } from './look.ts'
+import { emailWords } from './words.ts'
+
+/** A box around blocks. What is in it can be a row with columns too. */
+export function GroupBlock({
+  block,
+  label,
+  tools,
+}: {
+  block: Section
+  label: string
+  tools: Tools
+}) {
+  const text = useWords(emailWords)
+  const list = useRef<HTMLOListElement>(null)
+  const { blocks, style } = block
+  const { background, border, borderRadius, padding } = finalOf(block, tools)
+  return (
+    <Frame
+      block={block}
+      label={label}
+      tools={tools}
+      onEnter={() => list.current?.querySelector<HTMLElement>('[data-block], button')?.focus()}
+    >
+      <div
+        className={classesOf('section', block.id, style)}
+        style={boxCss({ background, border, borderRadius, padding })}
+      >
+        <ol
+          ref={list}
+          data-row={block.id}
+          aria-label={text.kinds.section}
+          className={cx(
+            'min-h-10',
+            // Someone who took away its whole look still sees where it is.
+            !background && !border?.width && 'shadow-[inset_0_0_0_1px_#e6dade]',
+          )}
+        >
+          {blocks.map((inside) => (
+            <li key={inside.id}>
+              <AnyBlock block={inside} tools={tools} />
+            </li>
+          ))}
+          {!blocks.length && <li className="v-tools px-1.5 py-3">{tools.adder(block.id)}</li>}
+        </ol>
+      </div>
+    </Frame>
+  )
+}

@@ -15,7 +15,7 @@ HTML and use it somewhere else.
 2. Under **Details**, write the subject and the preview text. The inbox shows the preview text after the
    subject.
 3. Under **Editor**, add blocks: a heading, a text, a list, a quote, a button,
-   columns, a divider or a
+   columns, a group, a divider or a
    spacer. Choose one at the side, or drag it to its place.
 
 Click a block to change it. The toolbar above the email then has what you can do with it: move, duplicate or
@@ -64,8 +64,8 @@ Below the settings of a block you choose how it looks. The options are in groups
 **Typography**, **Spacing** and **Border**. You see the ones that people use most. The button with three dots next to a group has the
 other ones, and **Reset** to go back. What is rare is under **Advanced**.
 
-What you do not choose comes from what is around the block: first its column, then its row, then
-the email. A hint tells where a value comes from, such as **From the email**. So for one
+What you do not choose comes from what is around the block: first its column, then its row and its group, then
+the email. A hint tells where a value comes from, such as **From the group**. So for one
 font in the whole email, choose it once in the settings of the email.
 
 - **Colors** come from a short list, or you pick your own. Vocator warns you when text is hard to read on its
@@ -76,7 +76,7 @@ font in the whole email, choose it once in the settings of the email.
 
 ### Custom CSS
 
-Under **Advanced** you can give a block or the whole email **CSS classes** and **Custom CSS**. It is for that
+Under **Advanced** you can give a block, a group or the whole email **CSS classes** and **Custom CSS**. It is for that
 part and what is in it. `&` is the block itself:
 
 ```css
@@ -120,6 +120,20 @@ Drag a block against the left or right side of another block to put them next to
 Drag the edge between two columns to change how wide they are, or choose the widths in the settings of the row.
 On a phone the columns are under each other.
 
+## Groups
+
+A group is a box around several blocks, so that a part of the email stands out. A new group has a thin
+border. There are two ways to make one:
+
+- Add a **Group** and fill it. An empty group has a button to add the first block.
+- Select a block and choose **Put in a group** under **Move** in the toolbar. Then drag other blocks into it.
+
+A group can hold every block, also columns, but not another group. Drag the group to move everything in it
+together. **Duplicate** copies the group with what is in it, and **Delete** deletes both. To keep the
+blocks, choose **Ungroup** under **Move**.
+
+You cannot publish an email with an empty group. In the preview and in a test, an empty group is left out.
+
 ## Space between blocks
 
 A **Spacer** is empty space, from 4 to 200 pixels high. Drag its bottom edge, or type the height in the
@@ -139,6 +153,8 @@ settings. People with a screen reader do not notice it.
 | Ctrl+Z, or Cmd+Z on a Mac                  | Undo. With Shift, do it again                                                                                                  |
 
 On a Mac, Alt is the Option key.
+
+**Move** in the toolbar also moves a block into the group above or below it, and out of a group or columns.
 
 ## Personal fields
 

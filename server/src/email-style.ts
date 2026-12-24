@@ -204,7 +204,7 @@ const defaults: Record<string, Style> = {
     align: 'center',
   },
   spacer: { padding: { top: 0, end: 0, bottom: 0, start: 0 } },
-  ...{ columns: {}, column: {} },
+  ...{ section: {}, columns: {}, column: {} },
 }
 
 type Key = keyof Style
@@ -226,7 +226,7 @@ const follows: Record<string, readonly (typeof passedOn)[number][]> = {
 export type Origin = 'theme' | 'email' | Group['kind'] | 'block'
 /** What a block is in, from the outside to the inside. */
 export interface Group {
-  kind: 'columns' | 'column'
+  kind: 'section' | 'columns' | 'column'
   style?: Style
 }
 /** A block, or a group to know how that looks itself. */

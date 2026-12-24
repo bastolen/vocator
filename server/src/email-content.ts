@@ -130,7 +130,14 @@ const Columns = z.object({
       ),
     ),
 })
-const Block = z.discriminatedUnion('type', [...leaves, Columns])
+/** A box around blocks. People see it as a group. */
+const Section = z.object({
+  id,
+  type: z.literal('section'),
+  style,
+  blocks: z.array(z.discriminatedUnion('type', [...leaves, Columns])).max(500),
+})
+const Block = z.discriminatedUnion('type', [...leaves, Columns, Section])
 
 /** What comes behind the web links of an email, so a website can count where visitors come from. */
 export const utmTags = ['source', 'medium', 'campaign', 'term', 'content'] as const
@@ -170,7 +177,8 @@ export type Item = z.infer<typeof Item>
 /** A block that can be in a column. */
 export type Leaf = z.infer<typeof Leaf>
 export type Columns = z.infer<typeof Columns>
-export type Block = Leaf | Columns
+export type Section = z.infer<typeof Section>
+export type Block = Leaf | Columns | Section
 export type Content = z.infer<typeof Content>
 export type Utm = z.infer<typeof Utm>
 export type { EmailStyle }
@@ -204,20 +212,32 @@ export interface Problem {
 const isEmpty = (parts: Part[]) =>
   parts.every((part) => part.type === 'text' && part.text.trim() === '')
 
-/** Every block with something to show, also those in columns. */
+/** The blocks with what is in the groups, but not what is in columns. */
+const outOfGroups = (blocks: Block[]): Block[] =>
+  blocks.flatMap((block) => (block.type === 'section' ? [block, ...block.blocks] : [block]))
+
+/** Every block with something to show, also those in columns and groups. */
 export const leavesOf = (blocks: Block[]): Leaf[] =>
-  blocks.flatMap((block) =>
-    block.type === 'columns' ? block.columns.flatMap(({ blocks }) => blocks) : [block],
+  outOfGroups(blocks).flatMap((block) =>
+    block.type === 'columns'
+      ? block.columns.flatMap(({ blocks }) => blocks)
+      : block.type === 'section'
+        ? []
+        : [block],
   )
 
-/** The styles of the email, its columns and its blocks. */
+/** The styles of the email, its groups and its blocks. */
 export const stylesOf = (
   blocks: Block[],
   email?: EmailStyle,
 ): (Omit<Style, 'width'> | undefined)[] => [
   email,
-  ...blocks.flatMap((block) =>
-    block.type === 'columns' ? [block.style, ...block.columns.map(({ style }) => style)] : [],
+  ...outOfGroups(blocks).flatMap((block) =>
+    block.type === 'columns'
+      ? [block.style, ...block.columns.map(({ style }) => style)]
+      : block.type === 'section'
+        ? [block.style]
+        : [],
   ),
   ...leavesOf(blocks).map(({ style }) => style),
 ]
@@ -268,9 +288,13 @@ export function findProblems({ subject, replyTo, blocks, mjml }: Content): Probl
     return problems
   }
   if (!blocks.length) problems.push({ at: 'blocks', problem: 'empty' })
-  for (const block of blocks) {
+  for (const block of outOfGroups(blocks)) {
     if (block.type === 'columns' && block.columns.every(({ blocks }) => !blocks.length))
       problems.push({ at: block.id, problem: 'empty' })
+    if (block.type === 'section') {
+      if (!block.blocks.length) problems.push({ at: block.id, problem: 'empty' })
+      continue
+    }
     for (const leaf of leavesOf([block])) {
       if (leaf.type === 'line' || leaf.type === 'spacer') continue
       const text = textOf(leaf)
