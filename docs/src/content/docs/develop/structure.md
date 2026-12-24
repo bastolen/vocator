@@ -49,6 +49,8 @@ sidebar:
 ## The screens
 
 - **Words** are in `words.ts`, in English and Dutch, and never in a component.
+- **Parts of plugins** come from `plugin-parts.tsx`. A page that shows a place for them uses the same list for its
+  own parts, such as the columns of contacts.
 - **Data** comes in through `useApi` and `Content`, which show loading, empty, failed and no access in
   the same way everywhere.
 - **Everything** works with the keyboard and a screen reader, from right to left, in light and dark,

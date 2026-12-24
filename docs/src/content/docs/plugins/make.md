@@ -12,7 +12,7 @@ A plugin is an npm package. Copy
 | --- | --- |
 | `package.json` | `"vocator"` holds the id of the plugin, its title, its place in [the menu](#the-menu), its [permissions](permissions.md) and its [activity](activity.md) |
 | `src/server.ts` | Exports a function that adds routes to an [Express](https://expressjs.com) router, at `/auth/api/plugins/<id>` |
-| `src/screen.tsx` | Exports a React component, shown at `/auth/plugins/<id>` |
+| `src/screen.tsx` | Exports a React component, shown at `/auth/plugins/<id>`, and [parts for contacts](contacts.md) |
 
 Leave out the file you do not need. `vite build` turns them into the `dist` folder that Vocator loads.
 
@@ -74,7 +74,7 @@ choose another place:
 
 | Part | What it does |
 | --- | --- |
-| `category` | A category of Vocator, `"content"` or `"plugins"`, or your own with a `title`. Plugins with the same title share a category |
+| `category` | A category of Vocator, `"contacts"`, `"content"` or `"plugins"`, or your own with a `title`. Plugins with the same title share a category |
 | `items` | More than one item, or one with another title. Without it, there is one item with the title of your plugin |
 | `path` | The part of your screen that opens, here `/auth/plugins/courses/teachers`. Without it, your first screen opens |
 | `permission` | Only shows the item to people with this [permission](permissions.md) of your plugin |

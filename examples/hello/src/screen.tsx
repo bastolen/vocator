@@ -13,6 +13,7 @@ import {
 import { useState } from 'react'
 
 export { emailBlocks } from './greeting-look.tsx'
+export { parts } from './contact-parts.tsx'
 
 const words = {
   en: {

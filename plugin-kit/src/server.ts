@@ -238,6 +238,12 @@ export interface PluginContext {
    */
   record(db: Kysely<Database>, entry: ActivityEntry): Promise<void>
   /**
+   * Says that a contact did something themselves, such as placing an order. It sets their last
+   * activity, which only goes forward, so an older `at` changes nothing. Without `at` it is now.
+   * What a colleague does with a contact is no activity.
+   */
+  contactWasActive(db: Kysely<Database>, contactId: string, at?: Date): Promise<void>
+  /**
    * Adds a way to send email to the page about email, next to those of Vocator. One for each plugin.
    * It is used once an administrator chooses it.
    */

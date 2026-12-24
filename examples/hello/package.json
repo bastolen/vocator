@@ -54,6 +54,26 @@
           "nl": "Begroeting"
         }
       }
+    ],
+    "parts": [
+      {
+        "place": "contact.card",
+        "key": "greet",
+        "title": "Greetings",
+        "titles": {
+          "nl": "Groeten"
+        },
+        "permission": "greet"
+      },
+      {
+        "place": "contacts.column",
+        "key": "greetings",
+        "title": "Greetings",
+        "titles": {
+          "nl": "Groeten"
+        },
+        "permission": "greet"
+      }
     ]
   },
   "scripts": {

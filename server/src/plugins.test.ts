@@ -135,6 +135,7 @@ test('the server part of a plugin is not public', async () => {
   expect((await get('/auth/plugin-files/hello/..%2fserver.js')).ok).toBe(false)
 })
 
+const part = { place: 'contact.card', key: 'orders', title: 'Orders' }
 test.each([
   [
     'broken-start',
@@ -269,6 +270,16 @@ test.each([
     { blocks: [{ ...card, permission: 'view' }] },
     'no permission "view" for the block "card"',
   ],
+  ['a part without a title', { parts: [{ ...part, title: '' }] }, 'The part "orders" has no title'],
+  ['a part twice', { parts: [part, part] }, 'The part "orders" is there twice'],
+  ['a strange part', { parts: [{ ...part, key: '../x' }] }, 'cannot be the key of a part'],
+  ['a part nowhere', { parts: [{ ...part, place: 'x' }] }, 'There is no place "x"'],
+  [
+    'a part for no permission',
+    { parts: [{ ...part, permission: 'view' }] },
+    'no permission "view" for the part "orders"',
+  ],
+  ['a part without a screen', { parts: [part] }, 'A plugin with parts needs screen.tsx'],
   ['a category of Vocator', { categories: [{ id: 'users', title: 'Mine' }] }, 'already a category'],
 ])(
   'a plugin with %s is not installed, and does not stop Vocator',
@@ -568,4 +579,29 @@ test.each([
   )
   const { services } = await (await get('/auth/api/mail')).json()
   expect(services.map(({ id }: { id: string }) => id)).toEqual(['smtp', 'ses', 'mailjet'])
+})
+
+test('a plugin adds a card and a column to contacts', async () => {
+  const send = await startApp()
+  const [plugin] = await (await send('/auth/api/plugins')).json()
+  const words = { title: 'Greetings', titles: { nl: 'Groeten' }, permission: 'hello.greet' }
+  expect(plugin.parts).toEqual([
+    { place: 'contact.card', key: 'greet', ...words },
+    { place: 'contacts.column', key: 'greetings', ...words },
+  ])
+  const json = { email: 'ada@example.com' }
+  const { id } = await (await send('/auth/api/contacts', { json })).json()
+  const greet = () => send(`/auth/api/plugins/hello/contacts/${id}/greet`, { method: 'POST' })
+  const greeted = async () => {
+    const answer = await send('/auth/api/plugins/hello/contacts', { json: { ids: [id] } })
+    return answer.json()
+  }
+  await greet()
+  expect(await (await greet()).json()).toEqual({ greetings: 2 })
+  expect(await greeted()).toEqual({ [id]: 2 })
+
+  // What the plugin has about a contact goes away with it.
+  await send(`/auth/api/contacts/${id}`, { method: 'DELETE' })
+  expect(await greeted()).toEqual({})
+  expect((await greet()).status).toBe(404)
 })
