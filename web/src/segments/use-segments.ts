@@ -58,8 +58,8 @@ export interface AboutRules {
 const start = 'contact:'
 
 /** What rules can be about, in the language of whoever looks. */
-export function useAboutRules() {
-  const { data, ...answer } = useApi<AboutRules>('/segments/about')
+export function useAboutRules(path = '/segments/about') {
+  const { data, ...answer } = useApi<AboutRules>(path)
   const { language } = useLanguage()
   const named = useMemo(
     () =>

@@ -314,6 +314,16 @@ export interface Comparison {
   same(one: string, other: string): boolean
 }
 
+/** Does something with at most 500 contacts. An error undoes all of it, and stops the change. */
+export type ContactAction = (
+  db: Kysely<Database>,
+  action: {
+    contactIds: string[]
+    /** The colleague who does it. */
+    userId: string
+  },
+) => Promise<void>
+
 /** Moves what a plugin keeps about `oldId` to `contactId`. */
 export type ContactsMerged = (
   db: Kysely<Database>,
@@ -395,6 +405,13 @@ export interface PluginContext {
    * It runs for every contact, so put an index on what it looks for.
    */
   addContactRule(key: string, value: ContactRuleValue): void
+  /**
+   * Adds something that people can do with many contacts at once, by its key under `contactActions` in
+   * the package.json. With many contacts, Vocator calls it again for each part of them. It only gets
+   * contacts that this person may see. Use the `db` that it gives, and `addContactEvent` for each
+   * contact that is different after it.
+   */
+  addContactAction(key: string, run: ContactAction): void
   /**
    * Adds a way to send email to the page about email, next to those of Vocator. One for each plugin.
    * It is used once an administrator chooses it.

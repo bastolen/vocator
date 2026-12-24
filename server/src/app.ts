@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type {
   Comparison,
+  ContactAction,
   ContactsMerged,
   ContactRuleValue,
   Database,
@@ -19,6 +20,7 @@ import { addPluginField, contactFieldsRouter, type FieldTypes } from './contact-
 import { addEvent } from './contact-events.ts'
 import { contactsRouter, contactWasActive, currentId } from './contacts.ts'
 import { openCountry } from './default-country.ts'
+import { createBulkChanges, type ContactActions } from './bulk-changes.ts'
 import { checkSomeContacts, type PluginWays, type Way } from './duplicates.ts'
 import { duplicatesRouter } from './duplicates-routes.ts'
 import { saveContact } from './save-contact.ts'
@@ -44,6 +46,7 @@ import {
   listPlugins,
   type PluginBlockInfo,
   type PluginComparison,
+  type PluginContactAction,
   type PluginContactEvent,
   type PluginFieldType,
   type PluginMenu,
@@ -99,6 +102,8 @@ interface PluginInfo {
   fieldTypes: PluginFieldType[]
   comparisons: PluginComparison[]
   contactEvents: PluginContactEvent[]
+  /** What someone can do with many contacts at once. */
+  contactActions: PluginContactAction[]
   error: string | null
   screen: string | null
   style: string | null
@@ -223,7 +228,14 @@ export async function createApp({
   // Plugins start later, and add their types of fields then.
   const fieldTypes: FieldTypes = new Map()
   const ways: PluginWays = new Map()
-  api.use('/contacts', contactsRouter({ db, allow, fieldTypes, ways }))
+  const zone = timeZone.current
+  const actions: ContactActions = new Map()
+  const bulk = createBulkChanges({
+    ...{ db, allow, rules, timeZone: zone, actions },
+    confirmChanges: auth.confirmChanges,
+  })
+  api.use('/contacts/bulk', bulk.router)
+  api.use('/contacts', contactsRouter({ db, allow, fieldTypes, ways, rules, timeZone: zone }))
   api.use('/duplicates', duplicatesRouter({ db, allow, ways, country: country.current }))
   api.use('/contacts', timelineRouter({ db, allow, rules }))
   const movers: Movers = new Map()
@@ -271,6 +283,7 @@ export async function createApp({
     parts,
     fieldTypes: ownTypes,
     contactEvents,
+    contactActions,
     mergeSources,
     comparisons,
     rules: ownRules,
@@ -280,6 +293,7 @@ export async function createApp({
   } of installed) {
     let error: string | null = problem
     const checks = new Map<string, FieldCheck>()
+    const runs = new Map<string, ContactAction>()
     const ownWays = new Map<string, Comparison>()
     const values = new Map<string, ContactRuleValue>()
     if (problem) console.error(`Plugin ${packageName} did not start. ${problem}`)
@@ -329,6 +343,12 @@ export async function createApp({
             }
             values.set(`${id}:${key}`, value)
           },
+          addContactAction(key, run) {
+            if (!contactActions.some((known) => known.key === key)) {
+              throw new Error(`"${key}" is not under "contactActions" in the package.json.`)
+            }
+            runs.set(key, run)
+          },
           async record(db, entry) {
             const kind = `${id}:${entry.kind}` as const
             if (!activity.some((known) => known.kind === kind)) {
@@ -359,6 +379,8 @@ export async function createApp({
         if (missing) throw new Error(`server.ts does not add the block "${missing.key}".`)
         const noRule = ownRules.find(({ on }) => !values.has(on))
         if (noRule) throw new Error(`server.ts does not add the rule "${noRule.title}".`)
+        const noAction = contactActions.find(({ key }) => !runs.has(key))
+        if (noAction) throw new Error(`server.ts does not add the action "${noAction.title}".`)
         for (const [key, block] of own) maker.plugins.add(id, key, block)
         maker.plugins.patterns.push(...patterns.values())
         if (mover) movers.set(id, mover)
@@ -375,6 +397,9 @@ export async function createApp({
       for (const rule of ownRules) {
         const subject = { ...rule, sensitive: false, plugin: { title, titles } }
         rules.set(rule.on, { subject, value: values.get(rule.on)! })
+      }
+      for (const { key, permission } of contactActions) {
+        actions.set(`${id}:${key}`, { permission, run: runs.get(key)! })
       }
       for (const { key, base } of ownTypes) {
         fieldTypes.set(`${id}:${key}`, { base, check: checks.get(key) })
@@ -399,6 +424,7 @@ export async function createApp({
       fieldTypes: ownTypes,
       comparisons,
       contactEvents,
+      contactActions,
       error,
       screen: screenDir ? `${files}/index.js` : null,
       style: screenDir && existsSync(join(screenDir, 'style.css')) ? `${files}/style.css` : null,
@@ -428,6 +454,8 @@ export async function createApp({
   app.use(handleError)
 
   return Object.assign(app, {
+    /** Changes of many contacts, which go on in the background. */
+    bulk,
     /** Does a part of the search for duplicates that waits, see `watchDuplicates`. */
     checkContacts: async () => checkSomeContacts(db, ways, await country.current()),
   })

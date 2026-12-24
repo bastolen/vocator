@@ -29,7 +29,7 @@ import { useTask } from '../use-task.ts'
 import { useWhen } from '../when.ts'
 import { words } from '../words.ts'
 import { SegmentPeople, usePage } from './people.tsx'
-import { isFinished, noRules, RuleEditor } from './rule-editor.tsx'
+import { focusOnWrong, isFinished, noRules, RuleEditor } from './rule-editor.tsx'
 import { SegmentMenu } from './segment-menu.tsx'
 import { SegmentOverview } from './segment-overview.tsx'
 import { useAboutRules, type Segment, type Someone } from './use-segments.ts'
@@ -68,14 +68,6 @@ function LoadedSegment({ id }: { id: string }) {
       )}
     </Page>
   )
-}
-
-/** To the first thing that is not finished. Only fields with a message have a description. */
-function focusOnWrong() {
-  const wrong = document.querySelector('[data-rule-wrong]')
-  const field = wrong?.querySelector<HTMLElement>('[aria-describedby]')
-  const buttons = wrong?.querySelectorAll<HTMLElement>('button') ?? []
-  ;(field ?? [...buttons].at(-1))?.focus()
 }
 
 const parts = ['overview', 'rules', 'people'] as const

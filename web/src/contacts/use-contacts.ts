@@ -1,7 +1,8 @@
-import { api, useApi, type Contact } from '@vocator/plugin-kit/screen'
+import { api, ApiError, useApi, type Contact } from '@vocator/plugin-kit/screen'
 import { useWords } from '@vocator/ui-kit'
 import { useCallback, useEffect, useState } from 'react'
 import type { FieldGroup } from '../../../server/src/contact-field-groups.ts'
+import type { RuleGroup } from '../../../server/src/rules.ts'
 import { useTranslated, type ContactField } from '../fields/use-fields.ts'
 import { contactWords } from './words.ts'
 
@@ -39,6 +40,8 @@ export interface Search {
   down: boolean
   page: number
   anonymous: boolean
+  /** The same rules as those of a segment. */
+  rules?: RuleGroup
 }
 
 interface Found {
@@ -73,6 +76,13 @@ export function useSearch(search: Search) {
   return {
     data,
     onRetry,
+    /** Gets the list again, and what is there stays until then. */
+    reload: () => setRound((round) => round + 1),
+    /** The filter has a rule that is not possible, such as one about a field that is gone. */
+    refused:
+      search.rules !== undefined &&
+      failed instanceof ApiError &&
+      [400, 403, 404].includes(failed.status),
     /** Whether the list is what someone asked for last. */
     current: of === wanted,
     state: failed ? ('failed' as const) : data ? ('ready' as const) : ('loading' as const),

@@ -501,3 +501,11 @@ export const isFinished = ({ rules }: RuleGroup, subjects: Subject[]): boolean =
           subjects.find(({ on }) => on === item.on),
         ),
   )
+
+/** To the first thing that is not finished. Only fields with a message have a description. */
+export function focusOnWrong() {
+  const wrong = document.querySelector('[data-rule-wrong]')
+  const field = wrong?.querySelector<HTMLElement>('[aria-describedby]')
+  const buttons = wrong?.querySelectorAll<HTMLElement>('button') ?? []
+  ;(field ?? [...buttons].at(-1))?.focus()
+}

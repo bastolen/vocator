@@ -1,6 +1,7 @@
 import type { RequestHandler } from 'express'
 import { checkActivityDays, forgetActivity } from './activity.ts'
 import { createApp } from './app.ts'
+import { forgetBulkChanges } from './bulk-changes.ts'
 import { config } from './config.ts'
 import { eraseOldFields } from './contact-fields.ts'
 import { connect, migrate } from './database.ts'
@@ -41,6 +42,7 @@ export async function start(options: Options = {}) {
   await db.deleteFrom('userSessions').where('expiresAt', '<', new Date()).execute()
   await forgetActivity(db, activityDays)
   await eraseOldFields(db)
+  await forgetBulkChanges(db)
   const cleaning = setInterval(
     () => {
       forgetActivity(db, activityDays).catch((error) =>
@@ -49,12 +51,16 @@ export async function start(options: Options = {}) {
       eraseOldFields(db).catch((error) =>
         console.error('Could not erase the values of deleted contact fields.', error),
       )
+      forgetBulkChanges(db).catch((error) =>
+        console.error('Could not delete old changes of many contacts.', error),
+      )
     },
     60 * 60 * 1000,
   )
 
   const given = { ...config, ...(env && { env }), db, sendMail, log, webDir, cookiePrefix }
   const app = await createApp(given)
+  await app.bulk.resume()
   const duplicates = watchDuplicates(app.checkContacts)
   const server = app.listen(config.port, config.host, (error) => {
     if (error) throw error
@@ -63,7 +69,7 @@ export async function start(options: Options = {}) {
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.once(signal, () => {
       clearInterval(cleaning)
-      const stopped = duplicates.stop()
+      const stopped = Promise.all([duplicates.stop(), app.bulk.stop()])
       server.close(() => void stopped.then(() => db.destroy()))
     })
   }

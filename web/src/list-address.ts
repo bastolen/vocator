@@ -1,5 +1,6 @@
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, type Location } from 'react-router'
+import { Rules, type RuleGroup } from '../../server/src/rules.ts'
 import { Covered } from './over.ts'
 
 /** What is not in the address is as usual. `undefined` takes something out of it. */
@@ -12,6 +13,17 @@ const longest = 200
 /** What someone searched for. */
 export const readWords = (hash: string) =>
   (new URLSearchParams(hash.slice(1)).get('search') ?? '').slice(0, longest)
+
+/** The rules that someone filters with. An address that is not right has none. */
+export function readFilter(hash: string): RuleGroup | undefined {
+  try {
+    const text = new URLSearchParams(hash.slice(1)).get('filter')
+    const { data } = Rules.safeParse(text && JSON.parse(text))
+    return data?.rules.length ? data : undefined
+  } catch {
+    return undefined
+  }
+}
 
 /** A list of short names, such as columns. It is empty when it is not in the address. */
 export function readNames(values: URLSearchParams, name: string) {
@@ -30,17 +42,29 @@ export function readPage(values: URLSearchParams) {
   return Number.isInteger(page) && page >= 1 && page <= 1_000_000 ? page : 1
 }
 
-/** The address after a change. Commas and colons stay readable, because they are fine there. */
-export function writeAddress({ search }: Place, changes: Changes, words: string): Place {
+/**
+ * The address after a change. Commas and colons stay readable, because they are fine there. The
+ * filter stays as it is, unless there is another one.
+ */
+export function writeAddress(
+  { search, hash }: Place,
+  changes: Changes,
+  words: string,
+  filter = readFilter(hash),
+): Place {
   const values = new URLSearchParams(search)
   for (const [name, value] of Object.entries(changes)) {
     if (value === undefined) values.delete(name)
     else values.set(name, value)
   }
+  const after = new URLSearchParams({
+    ...(words.trim() && { search: words.trim() }),
+    ...(filter?.rules.length && { filter: JSON.stringify(filter) }),
+  }).toString()
   const text = values.toString().replaceAll('%2C', ',').replaceAll('%3A', ':')
   return {
     search: text && `?${text}`,
-    hash: words.trim() && `#${new URLSearchParams({ search: words.trim() })}`,
+    hash: after && `#${after}`,
   }
 }
 
@@ -50,16 +74,18 @@ const last = new Map<string, string>()
 export const lastAddress = (path: string) => path + (last.get(path) ?? '')
 
 /**
- * Keeps what someone sees in a list in the address, so they can share it and go back to it. The order,
- * the page and filters are normal values, such as `?sort=name&page=2`.
+ * Keeps what someone sees in a list in the address, so they can share it and go back to it. The
+ * order and the page are normal values, such as `?sort=name&page=2`.
  *
- * What someone searches for can be a name or an email address. It goes after a `#`, because a browser
- * never sends that part to a server, so it is in no log and in no `Referer`.
+ * What someone searches for can be a name or an email address, and so can a value in a filter. They
+ * go after a `#`, because a browser never sends that part to a server, so they are in no log and in
+ * no `Referer`.
  */
 export function useListAddress() {
   const place = useLocation()
   const navigate = useNavigate()
   const words = readWords(place.hash)
+  const filter = useMemo(() => readFilter(place.hash), [place.hash])
   const [typed, setTyped] = useState(words)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   /** The address that this made itself, so a letter that someone typed since then stays. */
@@ -86,10 +112,10 @@ export function useListAddress() {
     else if (now.current.typed.trim() !== words) type(now.current.typed)
   }, [covered])
 
-  function go(changes: Changes, words: string, replace: boolean) {
+  function go(changes: Changes, words: string, replace: boolean, filter?: RuleGroup) {
     clearTimeout(timer.current)
     const { pathname, search, hash } = now.current.place
-    const next = writeAddress(now.current.place, changes, words)
+    const next = writeAddress(now.current.place, changes, words, filter)
     if (next.search === search && next.hash === hash) return
     made.current = next.search + next.hash
     navigate({ pathname, ...next }, { replace })
@@ -105,6 +131,9 @@ export function useListAddress() {
   return {
     values: new URLSearchParams(place.search),
     words,
+    filter,
+    /** Another filter starts at the first page. One without rules takes it away. */
+    changeFilter: (rules: RuleGroup) => go({ page: undefined }, now.current.typed, false, rules),
     /** What is in the search field, which is a moment ahead of the address. */
     typed,
     type,

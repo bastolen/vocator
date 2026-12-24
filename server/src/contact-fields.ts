@@ -6,7 +6,7 @@ import type {
   User,
 } from '@vocator/plugin-kit/server'
 import { Router, type Request } from 'express'
-import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
+import { sql, type ColumnType, type Generated, type Kysely, type RawBuilder } from 'kysely'
 import { z } from 'zod'
 import { record, type Kind } from './activity.ts'
 import { forgetValues } from './contact-events.ts'
@@ -193,7 +193,10 @@ export function contactFieldsRouter({ db, allow, fieldTypes }: RouterOptions) {
         })
         .where('id', '=', id)
         .execute()
-      if (options) await replaceOptions(transaction, old, options, replace)
+      if (options) await replaceOptions(transaction, old, options, replace, {
+          user: request.user,
+          sensitive: old.sensitive || field.sensitive,
+        })
       if (field.sensitive && !old.sensitive) await forgetValues(transaction, old.name)
       const searchChanged =
         old.searchable !== field.searchable ||
@@ -448,7 +451,22 @@ async function replaceOptions(
   { name, type, options: before }: { name: string; type: FieldType; options: Option[] },
   after: Option[],
   replace: Record<string, string | null>,
+  { user, sensitive }: { user: User; sensitive: boolean },
 ) {
+  /** Every contact that it changes gets a line in the timeline. */
+  const told = (update: RawBuilder<unknown>) =>
+    sql`
+      with changed as (
+        ${update} returning contacts.id, old.fields -> ${name}::text as before,
+          new.fields -> ${name}::text as after
+      )
+      insert into contact_events (contact_id, kind, user_id, user_name, details)
+      select id, 'contact.changed', ${user.id}, ${user.name}, jsonb_build_object(
+        'reason', 'option',
+        'fields', jsonb_build_object(${name}::text, ${
+          sensitive ? sql`null` : sql`jsonb_build_array(before, after)`
+        })
+      ) from changed`.execute(db)
   const gone = before.filter(({ value }) => !after.some((option) => option.value === value))
   for (const { value } of gone) {
     // A rule never changes by itself, because then other people would be in the segment.
@@ -467,16 +485,16 @@ async function replaceOptions(
       throw fail(400, `"${next}" is no option.`, 'no-option')
     }
     if (type === 'choice') {
-      await sql`
+      await told(sql`
         update contacts set fields = ${
           next === null
             ? sql`fields - ${name}::text`
             : sql`jsonb_set(fields, array[${name}::text], to_jsonb(${next}::text))`
-        } where ${used}`.execute(db)
+        } where ${used}`)
       continue
     }
     // In the order that it had, and never the same one twice.
-    await sql`
+    await told(sql`
       update contacts set fields = case when kept.list is null then fields - ${name}::text
         else jsonb_set(fields, array[${name}::text], kept.list) end
       from (
@@ -490,7 +508,7 @@ async function replaceOptions(
           ) single
         ) as list
         from contacts where ${used}
-      ) kept where contacts.id = kept.contact_id`.execute(db)
+      ) kept where contacts.id = kept.contact_id`)
   }
 }
 

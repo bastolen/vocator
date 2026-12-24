@@ -134,6 +134,23 @@ export function useContactEventTypes() {
   )
 }
 
+/** What this person can do with many contacts at once, from the plugins that run now. */
+export function useContactActions() {
+  const { plugins } = useContext(PartsContext)
+  const { language } = useLanguage()
+  const { may } = useUser()
+  return plugins
+    .filter(({ error }) => !error)
+    .flatMap(({ id, title: pluginName, titles: names, contactActions }) =>
+      contactActions
+        .filter(({ permission }) => !permission || may(permission))
+        .map(({ key, title, titles }) => ({
+          ...{ id: `${id}:${key}`, title: titles[language] ?? title },
+          pluginName: names[language] ?? pluginName,
+        })),
+    )
+}
+
 /** What a plugin shows for a type of field. Nothing when the plugin is not there or did not load. */
 export function useFieldType(type: string | null) {
   const { plugins, loaded, load } = useContext(PartsContext)

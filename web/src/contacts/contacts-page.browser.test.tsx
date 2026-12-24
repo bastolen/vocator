@@ -15,6 +15,7 @@ afterEach(() => stop())
 async function open(start = '/contacts') {
   await page.viewport(1280, 800)
   vi.spyOn(window, 'fetch').mockImplementation(async (url, options) => {
+    if (String(url).endsWith('/bulk') && !options?.body) return Response.json([])
     if (String(url).endsWith('/about')) return Response.json({ ...about, hasAnonymous: true })
     const { anonymous, query } = JSON.parse(options?.body as string)
     const total = query ? 3 : anonymous ? 70_158 : 50_135

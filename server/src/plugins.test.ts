@@ -836,6 +836,50 @@ test.each([
   expect(() => addPlugin(pluginsDir, makePackage('typo', { vocator }))).toThrow(message)
 })
 
+test('a plugin does something with many contacts at once', async () => {
+  const send = await startApp()
+  const ids: string[] = []
+  for (const externalId of ['many-1', 'many-2']) {
+    const answer = await send('/auth/api/contacts', { json: { externalId } })
+    ids.push((await answer.json()).id)
+  }
+  const start = (action: string) =>
+    send('/auth/api/contacts/bulk', {
+      json: { target: { ids }, change: { kind: 'plugin', action } },
+    })
+  expect(await (await start('hello:greet')).json()).toMatchObject({ changed: 2, ended: true })
+  expect((await start('hello:unknown')).status).toBe(404)
+  for (const id of ids) {
+    const { events } = await (await send(`/auth/api/contacts/${id}/events?only=plugins`)).json()
+    expect(events).toMatchObject([{ kind: 'hello:greeted', userName: 'Admin' }])
+    await send(`/auth/api/contacts/${id}`, { method: 'DELETE' })
+  }
+})
+
+test('a plugin has to add the actions in its package.json', async () => {
+  const contactActions = [{ key: 'gift', title: 'Give a gift card' }]
+  const vocator = { id: 'no-gift', title: 'No gift', contactActions }
+  addPlugin(pluginsDir, makePackage('no-gift', { vocator }, 'export default () => {}'))
+  onTestFinished(() => removePlugin(pluginsDir, 'no-gift'))
+  const send = await startApp()
+  const plugins = await (await send('/auth/api/plugins')).json()
+  expect(plugins).toContainEqual(
+    expect.objectContaining({
+      ...{ id: 'no-gift', error: expect.stringContaining('"Give a gift card"') },
+    }),
+  )
+})
+
+test.each([
+  ['a wrong key', [{ key: '1', title: 'One' }], 'cannot be the key'],
+  ['no title', [{ key: 'one' }], 'has no title'],
+  ['the same key twice', [1, 2].map(() => ({ key: 'one', title: 'One' })), 'is there twice'],
+  ['an unknown permission', [{ key: 'one', title: 'One', permission: 'x' }], 'no permission "x"'],
+])('a contact action with %s is not installed', (_name, contactActions, message) => {
+  const vocator = { id: 'typo', title: 'Typo', contactActions }
+  expect(() => addPlugin(pluginsDir, makePackage('typo', { vocator }))).toThrow(message)
+})
+
 const event = {
   ...{ key: 'event', title: 'Event', titles: { nl: 'Evenement' } },
   fields: [{ name: 'title', title: 'Event title', sample: 'Wheel throwing' }],

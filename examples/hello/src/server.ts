@@ -29,6 +29,7 @@ const plugin: ServerPlugin = async ({
   currentContactId,
   whenContactsMerge,
   addContactRule,
+  addContactAction,
 }) => {
   addEmailBlock('greeting', greetingBlock)
   addEmailPattern('welcome', welcomePattern)
@@ -79,6 +80,17 @@ const plugin: ServerPlugin = async ({
       select ${contactId}, greetings from hello_contacts where contact_id = ${oldId}
       on conflict (contact_id) do update
         set greetings = hello_contacts.greetings + excluded.greetings`.execute(db)
+  })
+
+  // For the contacts that someone selects in the list.
+  addContactAction('greet', async (db, { contactIds, userId }) => {
+    await sql`
+      insert into hello_contacts (contact_id, greetings)
+      select id, 1 from unnest(${contactIds}::uuid[]) id
+      on conflict (contact_id) do update set greetings = hello_contacts.greetings + 1`.execute(db)
+    for (const contactId of contactIds) {
+      await addContactEvent(db, { contactId, kind: 'greeted', userId })
+    }
   })
 
   // GET /auth/api/plugins/hello/greetings
