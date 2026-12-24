@@ -284,7 +284,7 @@ function Numbers({ segment }: { segment: Segment }) {
           <div className="flex flex-col gap-2.5">
             <h2 className="font-semibold">{text.neverTitle}</h2>
             <p className="text-text-muted">{text.neverText}</p>
-            <Code>vocator segments:update</Code>
+            <Code>vocator segment:update</Code>
           </div>
         )
       )}

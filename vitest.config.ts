@@ -4,7 +4,7 @@ export default defineConfig({
   test: {
     projects: [
       {
-        // From the source, so a test sees a change right away. `create:admin` runs apart from the
+        // From the source, so a test sees a change right away. `admin:create` runs apart from the
         // tests and needs the build, which `pnpm test` makes first.
         resolve: { alias: { '@vocator/emails': `${import.meta.dirname}/emails/src/index.tsx` } },
         test: {

@@ -17,14 +17,9 @@ pnpm dev
 Vocator is now at http://localhost:4100. The browser follows every change to the screens, and the
 server starts again after every change to its code. The terminal shows each request and each mistake.
 
-The database is new and empty, so the first screen asks you to make your own account. Or use a second
-terminal:
-
-| Command | What it does |
-| --- | --- |
-| `pnpm dev:examples` | Adds a few example people, roles and contacts to an empty database |
-| `pnpm create:admin` | Makes an administrator |
-| `pnpm dev:reset` | Deletes the database of this folder, so the next `pnpm dev` begins empty |
+The database is new and empty, so the first screen asks you to make your own account. Or run `pnpm dev:examples` in a
+second terminal, to start with example people, roles and contacts. [All commands](#all-commands) are at the end of this
+page.
 
 Emails go to an inbox on your own computer, at http://localhost:4103, unless you save another mail
 server in **Settings**, under **Email**. To try that page, use `127.0.0.1` with port `4102`. The
@@ -112,3 +107,23 @@ pnpm --filter @vocator/ui-kit exec playwright install chromium
 
 [CONTRIBUTING.md](https://github.com/bastolen/vocator/blob/main/CONTRIBUTING.md) explains how to get a
 change merged.
+
+## All commands
+
+Run these in the folder of the project.
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Starts the database, the inbox and Vocator |
+| `pnpm dev:examples` | Adds a few example people, roles and contacts to an empty database |
+| `pnpm dev:reset` | **Deletes the database of this folder**, so the next `pnpm dev` begins empty |
+| `pnpm admin:create` | Makes an administrator in the database of this folder |
+| `pnpm segment:update` | Finds out who is in each [segment](../use/segments.md) in the database of this folder |
+| `pnpm typecheck` | Checks the types |
+| `pnpm test` | Runs all tests |
+| `pnpm build` | Builds the screens and the emails |
+| `pnpm docs` | Shows [this site](documentation.md) at http://localhost:4110 |
+| `pnpm docs:build` | Builds this site, with Storybook in it |
+| `pnpm storybook` | Shows the [components](components.mdx) at http://localhost:6006 |
+| `pnpm storybook:build` | Builds Storybook |
+| `pnpm vocator` | Runs the [commands of a server](../install/commands.md) without Docker, such as `pnpm vocator plugin:list`. Most need `DATABASE_URL` in `.env` |

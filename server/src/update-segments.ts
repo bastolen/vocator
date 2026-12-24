@@ -14,15 +14,15 @@ const help = `Fills the segments: it finds out who fits the rules now, and who d
 Vocator never does this by itself, so run it as often as you like, for example with a cron job.
 
 Usage:
-  segments:update                  Update all segments
-  segments:update "Name or ID"     Update one segment, and the ones that it has a rule about
+  segment:update                 Update all segments
+  segment:update "Name or ID"    Update one segment, and the ones that it has a rule about
 
 Options:
   -h, --help  Show this text
 
 It stops with an error when a segment could not be updated. The others are updated then.`
 
-/** The command `segments:update`. */
+/** The command `segment:update`. */
 export async function updateSegments(args: string[]) {
   const { values, positionals } = parseArgs({
     args,

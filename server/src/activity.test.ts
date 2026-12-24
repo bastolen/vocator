@@ -256,11 +256,11 @@ test('the setup of the first administrator', async () => {
   await empty.drop()
 })
 
-test('create:admin on the server', async () => {
+test('admin:create on the server', async () => {
   const args = ['--link', '--email', 'gus@example.com', '--name', 'Gus Pol']
   const env = { ...process.env, DATABASE_URL: url, SECRET: 'x'.repeat(32), SMTP_URL: '' }
   const out = await new Promise<string>((resolve) =>
-    execFile('node', ['server/src/cli.ts', 'create:admin', ...args], { env }, (_, out, error) =>
+    execFile('node', ['server/src/cli.ts', 'admin:create', ...args], { env }, (_, out, error) =>
       resolve(out + error),
     ),
   )

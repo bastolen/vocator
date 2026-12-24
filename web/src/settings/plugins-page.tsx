@@ -61,7 +61,7 @@ export function PluginsPage({ plugins }: { plugins: Plugin[] }) {
         actions={<Button onClick={close}>{text.done}</Button>}
       >
         <Code>
-          {'docker compose exec vocator vocator plugin add <name>\ndocker compose restart vocator'}
+          {'docker compose exec vocator vocator plugin:add <name>\ndocker compose restart vocator'}
         </Code>
       </Dialog>
     </Page>
