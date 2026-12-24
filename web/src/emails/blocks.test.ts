@@ -14,6 +14,7 @@ import {
   fromPieces,
   inOrder,
   insert,
+  insertAll,
   isColumns,
   isGroup,
   kindOf,
@@ -27,6 +28,7 @@ import {
   putInGroup,
   remove,
   replace,
+  replaceAll,
   setFallback,
   setWidths,
   startList,
@@ -414,4 +416,35 @@ test('every new block is one that the server takes', () => {
   for (const type of ['table', 'preformatted', 'details', 'social'] as const) {
     expect(show([newBlock(type, 'n')])).toBe('n')
   }
+})
+
+const pattern = (id: string): Block => ({ id, type: 'pattern', pattern: crypto.randomUUID() })
+
+test('what a pattern brings stays together, where all of it fits', () => {
+  const blocks = [group('g', row('r', ['a'], ['b'])), line('c')]
+  const inColumn = { row: 'r', column: 0, index: 1 }
+  const put = (...added: Block[]) => show(insertAll(blocks, added, inColumn))
+  expect(put(line('x'), line('y'))).toBe('([a x y|b]) c')
+  // Columns do not go in a column, but they do go in a group.
+  expect(put(line('x'), row('y', ['z'], []))).toBe('([a|b] x [z|]) c')
+  // A group and a synced pattern only go in the email itself.
+  expect(put(line('x'), group('y', line('z')))).toBe('([a|b]) x (z) c')
+  expect(put(line('x'), pattern('y'))).toBe('([a|b]) x y c')
+})
+
+test('a synced pattern stays out of groups and columns', () => {
+  const blocks = [group('g', line('a')), pattern('p'), line('b'), row('r', ['c'], ['d'])]
+  expect(step(blocks, 'p', 'in')).toBeUndefined()
+  expect(putInGroup(blocks, 'p', 'new')).toEqual(blocks)
+  expect(moveTo(blocks, 'p', { row: 'g', index: 0 })).toBe(blocks)
+  expect(moveTo(blocks, 'p', { row: 'r', column: 0, index: 0 })).toBe(blocks)
+  expect(putBeside(blocks, blocks[1]!, { beside: 'b', at: 0 }, 'new')).toBe(blocks)
+  expect(putBeside(blocks, blocks[2]!, { beside: 'p', at: 0 }, 'new')).toBe(blocks)
+})
+
+test('blocks take the place of others, unless they do not fit there', () => {
+  const blocks = [group('g', line('a'), line('b'), line('c')), pattern('p')]
+  expect(show(replaceAll(blocks, ['a', 'b'], [line('x')]))).toBe('(x c) p')
+  expect(show(replaceAll(blocks, ['p'], [line('x'), line('y')]))).toBe('(a b c) x y')
+  expect(replaceAll(blocks, ['a', 'b'], [pattern('x')])).toBe(blocks)
 })

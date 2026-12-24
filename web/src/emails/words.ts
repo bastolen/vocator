@@ -287,7 +287,7 @@ const en = {
   // Publishing
   publish: 'Publish',
   publishTitle: (number: string) => `Publish version ${number}`,
-  publishText: 'You can go on with the draft after this. It does not change what you publish now.',
+  publishText: 'A version never changes. You can go on with the draft after this.',
   whatIsNew: 'What is new',
   whatIsNewHint: 'If you want to, for whoever looks at the versions later.',
   published: (number: string) => `Version ${number} is published`,
@@ -591,8 +591,7 @@ const nl: typeof en = {
 
   publish: 'Publiceren',
   publishTitle: (number) => `Versie ${number} publiceren`,
-  publishText:
-    'Je kunt daarna verder met het concept. Wat je nu publiceert, verandert daar niet door.',
+  publishText: 'Een versie verandert nooit. Daarna kun je verder met het concept.',
   whatIsNew: 'Wat er nieuw is',
   whatIsNewHint: 'Als je wilt, voor wie later naar de versies kijkt.',
   published: (number) => `Versie ${number} is gepubliceerd`,

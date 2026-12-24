@@ -96,6 +96,8 @@ import {
   type Styled,
 } from '../../../server/src/email-style.ts'
 import { createPortal } from 'react-dom'
+import { PatternBlock } from '../patterns/pattern-block.tsx'
+import type { Inside } from '../patterns/use-patterns.ts'
 import { words } from '../words.ts'
 import { placeBar, type Around } from './bar-place.ts'
 import {
@@ -181,6 +183,10 @@ export interface Tools {
   /** Puts a block in a new group. */
   group: (id: string) => void
   ungroup: (id: string) => void
+  /** What is in the synced patterns, and nothing for one that is gone. */
+  patterns: ReadonlyMap<string, Inside | undefined>
+  /** Puts normal blocks in the place of a synced pattern. */
+  detach: (id: string) => void
   copy: (id: string) => void
   remove: (id: string) => void
   grab: (event: PointerEvent, id: string) => void
@@ -273,7 +279,7 @@ export function Frame({
   const all = (settings || hasStyle(block)) && (
     <Stack>
       {!inColumn && settings}
-      <LookSettings block={block} tools={tools} />
+      {block.type !== 'pattern' && <LookSettings block={block} tools={tools} />}
     </Stack>
   )
   const own = useWords(words)
@@ -1317,7 +1323,7 @@ export function AnyBlock({ block, tools }: { block: Block; tools: Tools }) {
     return <PreformattedBlock block={block} label={label} tools={tools} />
   }
   if (block.type === 'pattern') {
-    return <Frame block={block} label={label} tools={tools} children={null} />
+    return <PatternBlock block={block} label={label} tools={tools} />
   }
   if (block.type !== 'line') {
     // Each kind has its own way of typing.

@@ -62,7 +62,8 @@ function look(canvas: HTMLElement, blocks: Block[], { what, x: from }: Drag, x: 
       ;({ over, target } = overIn(list))
     }
   }
-  if (over && target && !isGroup(target) && target !== own?.block && isLeaf && wide) {
+  const isBox = target && (isGroup(target) || target.type === 'pattern')
+  if (over && target && !isBox && target !== own?.block && isLeaf && wide) {
     const box = over.getBoundingClientRect()
     const inside = y > box.top + box.height * 0.15 && y < box.bottom - box.height * 0.15
     const beside = (at: number, left: number): Drop => ({

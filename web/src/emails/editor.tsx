@@ -22,7 +22,15 @@ import {
   useLanguage,
   useWords,
 } from '@vocator/ui-kit'
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type MouseEvent,
+} from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import {
   duplicate,
@@ -32,7 +40,11 @@ import {
   type Content,
   type EmailStyle,
 } from '../../../server/src/email-content.ts'
+import { ChoosePattern, PatternList } from '../patterns/choose-pattern.tsx'
+import { usePatterns, type PatternRow } from '../patterns/use-patterns.ts'
+import { patternWords } from '../patterns/words.ts'
 import { words } from '../words.ts'
+import { useQuickTask } from '../use-task.ts'
 import { usePhone } from '../use-phone.ts'
 import { useRoom } from '../use-room.ts'
 import { AnyBlock, blockIcons, type Tools, type Way } from './block.tsx'
@@ -42,6 +54,7 @@ import {
   fits,
   inOrder,
   insert,
+  insertAll,
   isColumns,
   isGroup,
   kindOf,
@@ -52,6 +65,7 @@ import {
   putInGroup,
   remove,
   replace,
+  replaceAll,
   step,
   swap,
   ungroup,
@@ -150,11 +164,17 @@ export function Editor({
 }) {
   const text = useWords(emailWords)
   const own = useWords(words)
+  const ofPattern = useWords(patternWords)
+  const quickly = useQuickTask()
   const { number } = useLanguage()
   const { blocks, style } = content
   const { look, deleted } = useLook(content.theme)
   const around = useEmailLook(look, style)
-  const css = useMemo(() => canvasCss({ blocks, style }, look), [blocks, style, look])
+  const patterns = usePatterns(blocks)
+  const css = useMemo(
+    () => canvasCss({ blocks: patterns.all, style }, look),
+    [patterns.all, style, look],
+  )
   useEffect(() => {
     if (!css) return
     // The security policy of Vocator refuses a <style>.
@@ -175,6 +195,9 @@ export function Editor({
   const [last, setLast] = useState<Step>()
   const [sheet, setSheet] = useState(false)
   const [news, setNews] = useState('')
+  /** Where the pattern comes that someone chooses now. */
+  const [choosing, setChoosing] = useState<{ place: Place }>()
+  const patternsTitle = useId()
   const [side, setSide] = useState<HTMLElement | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const middle = useRef<HTMLDivElement>(null)
@@ -271,6 +294,19 @@ export function Editor({
     })
   }
 
+  /** A normal pattern gives blocks of its own. A synced one stays the same everywhere. */
+  const addPattern = ({ id, name }: PatternRow, place = placeAfter()) =>
+    quickly(async () => {
+      const pattern = await patterns.load(id)
+      const added: Block[] = pattern.synced
+        ? [{ id: newId(), type: 'pattern', pattern: id }]
+        : pattern.blocks.map((block) => duplicate(block, newId))
+      if (!added.length) return void toast({ kind: 'info', title: ofPattern.empty })
+      if (pattern.synced) patterns.keep(pattern)
+      show(insertAll(now.current, added, place), added[0]!.id)
+      setNews(ofPattern.inserted(name))
+    })
+
   function drop(what: Dragged, to: Target) {
     const { current } = now
     const block =
@@ -300,9 +336,13 @@ export function Editor({
     return true
   }
 
+  /** Opens the patterns from a menu, for when there are any. */
+  const patternAt = (place?: Place) =>
+    patterns.list.length ? () => setChoosing({ place: place ?? placeAfter() }) : undefined
+
   const { grab, shown } = useDrag({ canvas, scroller, blocks, onDrop: drop })
 
-  const written = [...content.subject, ...leavesOf(blocks).flatMap(textOf)].map((part) =>
+  const written = [...content.subject, ...leavesOf(patterns.all).flatMap(textOf)].map((part) =>
     part.type === 'text' ? part.text : '',
   )
   const direction = rightToLeft.test(written.join('').match(/\p{L}/u)?.[0] ?? '') ? 'rtl' : 'ltr'
@@ -342,6 +382,15 @@ export function Editor({
       const first = block && isGroup(block) && block.blocks[0]
       if (first) requestAnimationFrame(() => show(ungroup(now.current, id), first.id))
     },
+    patterns: patterns.known,
+    detach(id) {
+      const block = find(now.current, id)?.block
+      const pattern = block?.type === 'pattern' && patterns.known.get(block.pattern)
+      if (!pattern) return
+      const blocks = pattern.blocks.map((block) => duplicate(block, newId))
+      show(replaceAll(now.current, [id], blocks), blocks[0]!.id)
+      setNews(ofPattern.detached(pattern.name))
+    },
     copy(id) {
       const found = find(now.current, id)
       if (!found) return
@@ -377,6 +426,7 @@ export function Editor({
       <Adder
         place="inside"
         onAdd={(type) => add(type, { row, column, index: 0 })}
+        onPattern={patternAt({ row, column, index: 0 })}
         choices={kinds.filter((type) => fits(type, { row, column }))}
       />
     ),
@@ -504,6 +554,14 @@ export function Editor({
               </button>
             ))}
           </div>
+          {patterns.list.length > 0 && (
+            <section aria-labelledby={patternsTitle} className="flex flex-col gap-3">
+              <h3 id={patternsTitle} className="font-semibold">
+                {ofPattern.patterns}
+              </h3>
+              <PatternList patterns={patterns.list} onChoose={(pattern) => addPattern(pattern)} />
+            </section>
+          )}
           <p className="mt-auto border-t border-line pt-4 text-small text-text-muted">
             {text.howToMove}
           </p>
@@ -515,7 +573,7 @@ export function Editor({
         >
           <div className="flex h-11 shrink-0 items-center gap-1">
             <span className="@2xl/desk:hidden">
-              <Adder onAdd={(type) => add(type)} />
+              <Adder onAdd={(type) => add(type)} onPattern={patternAt()} />
             </span>
             {/* The bar of the first block can be here. */}
             <span ref={free} className="grow" />
@@ -587,7 +645,11 @@ export function Editor({
               className={cx('mx-auto py-3', shown && '[&_button]:invisible')}
               style={{ maxWidth: around.width }}
             >
-              <Adder place="end" onAdd={(type) => add(type, { index: blocks.length })} />
+              <Adder
+                place="end"
+                onAdd={(type) => add(type, { index: blocks.length })}
+                onPattern={patternAt({ index: blocks.length })}
+              />
             </div>
           </div>
           <Path path={path} blocks={blocks} onSelect={(step) => focus(step?.id, step?.column)} />
@@ -642,6 +704,16 @@ export function Editor({
       >
         {sheet && emailSettings}
       </Dialog>
+      {choosing && (
+        <ChoosePattern
+          patterns={patterns.list}
+          onClose={() => setChoosing(undefined)}
+          onChoose={(pattern) => {
+            setChoosing(undefined)
+            void addPattern(pattern, choosing.place)
+          }}
+        />
+      )}
       {shown && (
         <div aria-hidden className="pointer-events-none fixed inset-0 z-50 cursor-grabbing">
           {shown.drop && (
@@ -707,10 +779,12 @@ const beside = 'sticky top-20 max-h-[calc(100dvh-6rem)] shrink-0 overflow-y-auto
 
 function Adder({
   onAdd,
+  onPattern,
   place,
   choices: types = kinds,
 }: {
   onAdd: (type: NewKind) => void
+  onPattern?: () => void
   /** Where the block comes: at the end of the email, or in an empty column or group. */
   place?: 'end' | 'inside'
   choices?: readonly NewKind[]
@@ -718,11 +792,17 @@ function Adder({
   const text = useWords(emailWords)
   const phone = usePhone()
   const [open, setOpen] = useState(false)
+  const { insert } = useWords(patternWords)
   const choices = types.map((type) => ({
     label: text.kinds[type],
     icon: blockIcons[type],
     onSelect: () => onAdd(type),
   }))
+  // First, because the list of kinds is long. The menu gives the focus back before the dialog.
+  if (onPattern) {
+    const onSelect = () => requestAnimationFrame(onPattern)
+    choices.unshift({ label: insert, icon: blockIcons.pattern, onSelect })
+  }
   const line = <span aria-hidden className="grow border-t-[1.5px] border-dashed border-rose/50" />
   const button = (props: object) =>
     place ? (

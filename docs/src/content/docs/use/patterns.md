@@ -1,0 +1,29 @@
+---
+title: Patterns
+description: Use the same part of an email more than once, and change it in one place.
+sidebar:
+  order: 7
+---
+
+A pattern is a part of an email that you use more than once, such as a header, a product or a footer.
+There are two kinds:
+
+| | Normal | Synced |
+| --- | --- | --- |
+| What an email gets | Its own blocks, which you change as you like | One block that is the same in every email |
+| When you change the pattern | Emails stay as they are | Every email that has it changes too |
+| Good for | A layout that you fill in each time | The address of your company |
+
+What you can do with patterns depends on your [role](roles.md).
+
+## Insert a pattern
+
+You find your patterns below the blocks at the side of the editor. In every menu that adds a block, choose
+**Insert a pattern**. From six patterns on, you can search for a name.
+
+All blocks of a pattern stay together. If one of them cannot be in the group or column where you are, they all
+come after it. A synced pattern is never in a group or in columns.
+
+You cannot write in a synced pattern in an email. Its toolbar has **Detach**, which puts normal blocks in its place, so you can change them in this email only.
+
+A pattern takes the colors and fonts of the email that it is in.

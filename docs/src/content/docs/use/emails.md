@@ -17,7 +17,7 @@ HTML and use it somewhere else.
    subject.
 3. Under **Editor**, add blocks: a heading, a text, a list, a quote, a button, a table, details,
    preformatted text, social icons, columns, a group, a divider, a spacer, or one of the
-   [blocks with pictures](#pictures). Choose one at the side, or drag it to its place.
+   [blocks with pictures](#pictures). Or insert a [pattern](patterns.md) that you made before. Choose one at the side, or drag it to its place.
 
 Click a block to change it. The toolbar above the email then has what you can do with it: move, duplicate or
 delete it, make text bold or italic, or add a link. **Turn into** makes a text, a heading, a list or a quote
@@ -309,10 +309,10 @@ sent before stop working when you change it.
 
 ### Delete a picture
 
-You cannot delete a picture that is in a published version, because a version never changes. Vocator
-shows which emails have it.
+You cannot delete a picture that is in a published version or in a synced [pattern](patterns.md). Vocator
+shows where it is.
 
-Before you delete another picture, Vocator shows which drafts and templates have it. A draft then says at
+Before you delete another picture, Vocator shows which drafts, templates and patterns have it. A draft then says at
 the block that its picture was deleted, and you can only publish it after you choose another one. The same
 goes for a new email that starts from such a template. Emails that you sent or copied to somewhere else
 cannot show a deleted picture any more, although an inbox can keep its own copy for a long time.
@@ -353,6 +353,8 @@ wrong. A personal field is `{{firstName|there}}`, with the word for when it is e
 **Back to blocks** brings the email back as it was before the code. What you changed in the code is then
 lost, because code cannot become blocks. To keep it, publish a version first.
 
+A synced [pattern](patterns.md) becomes normal code. A later change of the pattern does not reach it.
+
 ## The draft saves by itself
 
 You always write in the draft. Next to the name of the email you see whether it is saved.
@@ -366,8 +368,8 @@ You always write in the draft. Next to the name of the email you see whether it 
 **Publish** turns the draft into the next version. You can write down what is new in it. If something is
 missing, such as a subject, Vocator shows what to change first.
 
-A version never changes. It keeps its number, its date and the name of who published it, also after that
-person is deleted. You go on in the draft, and publish again when it is ready.
+What you change in the draft never changes a version. It keeps its number, its date and the name of who published it, also after that
+person is deleted. Only a synced [pattern](patterns.md) in it can change, when someone publishes that pattern. You go on in the draft, and publish again when it is ready.
 
 Under **Versions** you can:
 

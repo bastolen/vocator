@@ -226,7 +226,9 @@ export function putBeside(
   if (!fits(block.type, { row: beside, column: at }) || block.id === beside) return blocks
   const from = find(blocks, block.id)?.place
   const found = find(blocks, beside)
-  if (!found || found.place.column !== undefined || isGroup(found.block)) return blocks
+  if (!found || found.place.column !== undefined) return blocks
+  // Only what fits in a column can get one next to it.
+  if (!isColumns(found.block) && !fits(found.block.type, { row: beside, column: at })) return blocks
   if (isColumns(found.block) && found.block.columns.length > 3) return blocks
   const put = (other: Block): Block => {
     if (other.id !== beside) return other
@@ -286,7 +288,7 @@ export function step(
   if (way === 'down') return index < found.count - 1 ? { ...spot, index: index + 2 } : undefined
   if (way === 'in') {
     // The group below it, or else the one above it.
-    if (row !== undefined || isGroup(found.block)) return
+    if (row !== undefined || !fits(found.block.type, { row: '' })) return
     const [below, above] = [blocks[index + 1], blocks[index - 1]]
     if (below && isGroup(below)) return { row: below.id, index: 0 }
     return above && isGroup(above) ? { row: above.id, index: above.blocks.length } : undefined
@@ -298,6 +300,22 @@ export function step(
   const next = column + (way === 'before' ? -1 : 1)
   const target = around.block.columns[next]
   return target && { row, column: next, index: target.blocks.length }
+}
+
+/** Puts others in the place of blocks that are next to each other. */
+export const replaceAll = (blocks: Block[], ids: string[], next: Block[]): Block[] =>
+  change(blocks, (list, spot) => {
+    const at = list.findIndex(({ id }) => id === ids[0])
+    if (at < 0 || !next.every(({ type }) => fits(type, spot))) return list
+    return list.toSpliced(at, ids.length, ...next)
+  })
+
+/** Adds blocks and keeps them together, at the closest place where all of them fit. */
+export const insertAll = (blocks: Block[], added: Block[], place: Place): Block[] => {
+  const { index, ...to } = added.reduce((to, { type }) => closestPlace(blocks, type, to), place)
+  return change(blocks, (list, { row, column }) =>
+    row === to.row && column === to.column ? list.toSpliced(index, 0, ...added) : list,
+  )
 }
 
 /** Puts one block in a new group. Others can go in after that. */
