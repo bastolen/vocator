@@ -45,10 +45,16 @@ jobs:
       - name: Build the documentation
         run: pnpm build:docs
 
+  # In two parts on two machines, because one slow machine can need more than the time limit.
   tests:
-    name: Tests
+    name: Tests, part ${{ matrix.part }} of 2
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      # When a test fails in one part, the other still shows what fails there.
+      fail-fast: false
+      matrix:
+        part: [1, 2]
 
     # The same database, on the same port, as compose.dev.yaml gives you.
     services:
@@ -76,7 +82,7 @@ jobs:
         run: pnpm --filter @vocator/ui-kit exec playwright install --with-deps --only-shell chromium
 
       - name: Tests
-        run: pnpm test
+        run: pnpm test --shard=${{ matrix.part }}/2
 
   # Runs whatever the other jobs did, because a required check that is skipped counts as passed.
   passed:
