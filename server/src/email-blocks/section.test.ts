@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { Content, findProblems, leavesOf, stylesOf, type Block } from '../email-content.ts'
 import { fill, fillHtml, findMistake, render, toMjml } from '../email-render.ts'
-import { type EmailStyle } from '../email-style.ts'
+import { ownLook, type EmailStyle } from '../email-style.ts'
 
 const text = (id: string, words: string): Block => ({
   ...{ id, type: 'text' },
@@ -108,10 +108,12 @@ test('a group goes on as MJML with the same result', async () => {
   expect(letters(await page(code))).toBe(letters(await page(content)))
 })
 
-test('CSS of the group gets to the box', async () => {
-  const own = { css: '& { background: #fafafa; border: 5px solid #654321 }' }
-  const { html } = await render(email([group('g', [text('a', 'x')], own)]))
+test('CSS of a theme and of the group gets to the box', async () => {
+  const theme = { ...ownLook, css: '.soft { background: #fafafa; padding: 7px }' }
+  const own = { classes: ['soft'], css: '& { border: 5px solid #654321 }' }
+  const { html } = await render(email([group('g', [text('a', 'x')], own)]), theme)
   const made = fillHtml(html, {})
+  expect(made.match(/padding: 7px/g)).toHaveLength(1)
   expect(made.match(/border: 5px solid #654321/g)).toHaveLength(1)
   expect(made).toContain('background: #fafafa')
 })

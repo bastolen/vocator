@@ -32,9 +32,10 @@ import { drawDetails, plainDetails } from './email-blocks/details.ts'
 import { drawPreformatted, plainPreformatted } from './email-blocks/preformatted.ts'
 import { drawSocial, plainSocial } from './email-blocks/social.ts'
 import { drawTable, plainTable } from './email-blocks/table.ts'
-import { scopeCss, type Home } from './email-css.ts'
+import { scopeCss, type Home, type ScopeOptions } from './email-css.ts'
 import {
   colourOf,
+  originOf,
   ownLook,
   resolve,
   resolveEmail,
@@ -94,6 +95,9 @@ const options = {
   fonts: {},
 }
 
+/** A theme with what is in its theme.css. */
+export type Look = Theme & { css?: string }
+
 /** What is known about the pictures in an email. One that is not in here is left out. */
 export interface Media {
   /** The address of this Vocator, for in front of the path of a picture. */
@@ -122,7 +126,7 @@ function findWarnings(html: string): Warning[] {
 }
 
 /** Makes the HTML and the plain text. What is unfinished in a draft is left out. */
-export async function render(content: Content, theme: Theme = ownLook, media = noMedia) {
+export async function render(content: Content, theme: Look = ownLook, media = noMedia) {
   // Nobody can write this in an email, because it is different every time.
   const mark = crypto.randomUUID()
   const places: Pieces = []
@@ -189,7 +193,7 @@ export async function render(content: Content, theme: Theme = ownLook, media = n
 }
 
 /** The blocks as MJML, for someone who goes on in code. A field is `{{firstName|friend}}` there. */
-export function toMjml(content: Content, theme: Theme = ownLook, media = noMedia) {
+export function toMjml(content: Content, theme: Look = ownLook, media = noMedia) {
   const put: Put = ({ field, fallback }) =>
     `{{${field}${fallback.trim() && `|${inCode(fallback)}`}}}`
   const draw = ({ tagName, attributes = {}, children, content }: Node, space: string): string => {
@@ -321,34 +325,57 @@ const homes: Home[] = [
   { props: /^(background|padding|border)/, ways: [['column', cell]], moves: true },
 ]
 
-/** The classes and the CSS of one email. */
-function collectCss(all: ReturnType<typeof stylesOf>) {
-  const used = all.some((style) => style?.css?.trim())
-  const parts = { inline: [] as string[], head: [] as string[] }
+/** Each different set of options takes time, and no real email has this many. */
+const mostOptions = 100
+
+/** The classes and the CSS of one email: first of the theme, then the options, then its own. */
+function collectCss(look: Look, all: ReturnType<typeof stylesOf>) {
+  const theme = scopeCss(look.css ?? '', 'v-email', { homes, fontSize: look.sizes.m })
+  const own = all.some((style) => style?.css?.trim())
+  const used = Boolean(theme.inline || theme.head || own)
+  const parts = { options: [] as string[], custom: [] as string[], head: [theme.head] }
   let count = 0
+  /** Blocks with the same options share their CSS, so a long email stays quick to make. */
+  const shared = new Map<string, string>()
   return {
     used,
     /**
-     * Gives an element its classes. The number is made here and not from the id, so blocks with the
-     * same id never share CSS.
+     * Gives an element its classes. `options` is what someone chose, for when a theme has CSS. The
+     * number is made here and not from the id, so blocks with the same id never share CSS.
      */
     add(
       kind: string,
       { classes = [], css = '' }: Style = {},
+      options = '',
       fontSize?: number,
     ): Record<string, string> {
       if (!used) return classes.length ? { 'css-class': classes.join(' ') } : {}
       const name = kind === 'email' ? 'v-email' : `v-${++count}`
+      const more: ScopeOptions = { homes, kind, fontSize }
+      // Without CSS of a theme, there is nothing to win from.
+      const weight = theme.inline || theme.head ? theme.weight + 1 : 0
+      let option = shared.get(kind + options)
+      if (weight && options && !option && shared.size < mostOptions) {
+        option = `v-o${shared.size + 1}`
+        const { inline } = scopeCss(options, option, { ...more, weight })
+        if (!inline) option = ''
+        shared.set(kind + options, option)
+        parts.options.push(inline)
+      }
       // Without this, a table has no round corners.
       if (/^(column|section)/.test(kind) && (css || classes.length))
-        parts.inline.push(scopeCss('& > table{border-collapse:separate}', name).inline)
-      const made = scopeCss(css, name, { homes, kind, fontSize })
-      parts.inline.push(made.inline)
+        parts.options.push(scopeCss('& > table{border-collapse:separate}', name).inline)
+      const made = scopeCss(css, name, { ...more, weight: weight + 1 })
+      parts.custom.push(made.inline)
       parts.head.push(made.head)
-      return { 'css-class': [...new Set([name, `v-${kind}`, ...classes])].join(' ') }
+      return {
+        'css-class': [...new Set([name, `v-${kind}`, option, ...classes])]
+          .filter(Boolean)
+          .join(' '),
+      }
     },
     styles(): Node[] {
-      const inline = parts.inline.filter(Boolean).join('\n')
+      const inline = [theme.inline, ...parts.options, ...parts.custom].filter(Boolean).join('\n')
       const head = parts.head.filter(Boolean).join('\n')
       return [
         ...(inline
@@ -401,7 +428,7 @@ function plainQuote({ lines, by }: Quote, put: Put, putLink: PutLink) {
 /** The whole email as MJML. `safe` makes text fit to put in HTML. */
 function toTree(
   { subject, preview, blocks, style }: Content,
-  theme: Theme,
+  theme: Look,
   put: Put,
   safe: (text: string) => string,
   media: Media,
@@ -409,7 +436,7 @@ function toTree(
   const leaves = leavesOf(blocks)
   const direction = readsRightToLeft([...subject, ...leaves.flatMap(textOf)]) ? 'rtl' : 'ltr'
   const rightToLeft = direction === 'rtl'
-  const css = collectCss(stylesOf(blocks, style))
+  const css = collectCss(theme, stylesOf(blocks, style))
   // What puts styles into the elements reads braces as code, and would skip what is in between.
   const inlines = css.used || leaves.some(isWide)
   const text = inlines ? inCode : safe
@@ -418,7 +445,10 @@ function toTree(
   /** The look of a group, and of that only what someone chose. */
   const lookOf = (groups: Group[], kind: 'section' | 'columns' | 'column', own?: Style) => {
     const final = resolve(theme, style, groups, { type: kind, style: own })
-    return { final, box: writeBox(final, rightToLeft), class: css.add(kind, own) }
+    const { inner } = final
+    const box = writeBox(final, rightToLeft)
+    const options = `&{${writeCss(box)}}${inner ? `&${cell} > table{${writeCss(writeBox(inner, rightToLeft))}}` : ''}`
+    return { final, box, class: css.add(kind, own, options) }
   }
   const column = (blocks: Leaf[], width?: string, more = {}, groups: Group[] = []): Node => ({
     tagName: 'mj-column',
@@ -428,7 +458,7 @@ function toTree(
 
   const email = resolveEmail(theme, style)
   const { background, contentBackground, width, padding, border, borderRadius } = email
-  const body = css.add('email', style)
+  const body = css.add('email', style, style?.background && `&{background-color:${background}}`)
 
   // Blocks under each other share a section, and every row with columns has its own.
   const rows: { children: Node[]; attributes?: Record<string, string>; group?: Section }[] = []
@@ -663,7 +693,7 @@ export interface Tools {
   put: Put
   safe: (text: string) => string
   rightToLeft: boolean
-  theme: Theme
+  theme: Look
   email?: EmailStyle
   css: Css
   media: Media
@@ -684,6 +714,9 @@ export interface Drawing extends Tools {
   html: (parts: Part[]) => string
   /** Text without bold, italic and links. */
   plain: (parts: Part[]) => string
+  /** The typography and the space that someone chose, as CSS. */
+  chosen: string
+  around: string
 }
 
 function draw(block: Leaf, groups: Group[], tools: Tools): Node {
@@ -695,8 +728,29 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
   /** Their `background` is of what is inside. */
   const isFilled = block.type === 'button' || block.type === 'social'
 
+  /** The options in CSS, but only those that someone chose, so they win from the CSS of a theme. */
+  const choose = (properties: Partial<Record<keyof Style, Record<string, string>>>) =>
+    Object.entries(properties)
+      .filter(([key]) => originOf(theme, email, groups, block, key as keyof Style) !== 'theme')
+      .map(([, css]) => writeCss(css))
+      .join('')
+  const font: Partial<Record<keyof Style, Record<string, string>>> = {
+    color: { color },
+    font: { 'font-family': final.font },
+    fontSize: { 'font-size': px(fontSize) },
+    lineHeight: { 'line-height': String(Math.round(lineHeight * 1000) / 1000) },
+    letterSpacing: { 'letter-spacing': px(letterSpacing ?? 0) },
+    bold: { 'font-weight': bold ? '700' : '400' },
+    italic: { 'font-style': italic ? 'italic' : 'normal' },
+    underline: { 'text-decoration': final.underline ? 'underline' : 'none' },
+    uppercase: { 'text-transform': final.uppercase ? 'uppercase' : 'none' },
+  }
   const padding = writeSides(final.padding!, rightToLeft)
   const behind = isFilled ? final.containerBackground : final.background
+  const around = choose({
+    padding: { padding },
+    [isFilled ? 'containerBackground' : 'background']: { background: behind ?? 'none' },
+  })
   const box = only({
     // MJML has this one itself.
     padding: padding !== '10px 25px' && padding,
@@ -713,7 +767,7 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
   const pixelsHigh = px(Math.round(fontSize * lineHeight))
   const own = (): Drawing => ({
     ...tools,
-    ...{ final, words, box, pixelsHigh },
+    ...{ final, words, box, pixelsHigh, around },
     side: { start: start!, end: end!, center: 'center' },
     surface:
       final.background ??
@@ -721,20 +775,23 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
       resolveEmail(theme, email).contentBackground,
     html: (parts) => writeRich(parts, put, safe, linkColor),
     plain: (parts) => breaks(write(parts, put, safe)),
+    chosen: choose({ ...font, align: { 'text-align': align } }),
   })
 
   switch (block.type) {
     case 'image':
-    case 'video':
+    case 'video': {
+      const classes = css.add(block.type, block.style, `&{${around}}`)
       return drawImage(block, final, tools, {
         ...{ padding: '10px 25px', align },
         ...box,
-        ...css.add(block.type, block.style),
+        ...classes,
       })
+    }
     case 'gallery':
       return drawGallery(block, final, groups, tools, {
         ...box,
-        ...css.add('gallery', block.style),
+        ...css.add('gallery', block.style, `&{${around}}`),
       })
     case 'cover':
       return drawCover(block, final, groups, tools, css.add('cover', block.style))
@@ -748,39 +805,50 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
       return drawSocial(block, own())
     case 'heading': {
       const level = block.level ?? 1
+      const chosen = choose({ ...font, align: { 'text-align': align } })
       const weight = bold ? '' : ';font-weight:400'
       return {
         tagName: 'mj-text',
         attributes: {
           ...{ ...words, color, align, 'line-height': pixelsHigh, ...box },
           ...(!bold && { 'font-weight': '400' }),
-          ...css.add('heading', block.style, fontSize),
+          ...css.add('heading', block.style, `&{${around}${chosen}}`, fontSize),
         },
         content: `<h${level} style="margin:0;font-size:inherit;line-height:inherit${weight}">${breaks(write(block.text, put, safe))}</h${level}>`,
       }
     }
     case 'text':
     case 'list': {
+      const chosen = choose({ ...font, align: { 'text-align': align } })
       const html = (parts: Part[]) => writeRich(parts, put, safe, linkColor)
+      const link = linkColor && choose({ linkColor: { color: linkColor } })
       const isList = block.type === 'list'
+      const options = `&{${around}${chosen}}& p,& ul,& ol,& li{${chosen}}& a{${link ?? ''}}`
       return {
         tagName: 'mj-text',
         attributes: {
           ...{ ...words, color, align, 'line-height': pixelsHigh, ...box },
           ...(bold && { 'font-weight': '700' }),
-          ...css.add(block.type, block.style, fontSize),
+          ...css.add(block.type, block.style, options, fontSize),
         },
         content: isList ? drawList(block, html, start!) : paragraphs(block.lines, html),
       }
     }
     case 'quote': {
+      const chosen = choose({ ...font, align: { 'text-align': align } })
+      const link = linkColor && choose({ linkColor: { color: linkColor } })
       const inside = paragraphs(block.lines, (parts) => writeRich(parts, put, safe, linkColor))
       return {
         tagName: 'mj-text',
         attributes: {
           ...{ ...words, color, align, 'line-height': pixelsHigh, ...box },
           ...(bold && { 'font-weight': '700' }),
-          ...css.add('quote', block.style, fontSize),
+          ...css.add(
+            'quote',
+            block.style,
+            `&{${around}${chosen}}& blockquote,& blockquote p{${chosen}}& a{${link ?? ''}}`,
+            fontSize,
+          ),
         },
         content: drawQuote(block, inside, safe, { start: start!, side: align, color }),
       }
@@ -795,7 +863,18 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
       const width = wide
         ? '100%'
         : typeof final.width === 'number' && px(Math.max(final.width, least))
-      const classes = css.add('button', block.style, fontSize)['css-class']
+      const colour = choose({
+        background: { background: background! },
+        borderRadius: { 'border-radius': px(borderRadius!) },
+      })
+      const edge = choose({ border: { border: border ? writeBorder(border) : 'none' } })
+      const room = choose({ innerPadding: { padding: writeSides(inside, rightToLeft) } })
+      const classes = css.add(
+        'button',
+        block.style,
+        `&{${around}}&${cell}{${colour}${edge}}&${cell} > *{${colour}${room}${choose(font)}}`,
+        fontSize,
+      )['css-class']
       return {
         tagName: 'mj-button',
         attributes: {
@@ -818,18 +897,22 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
       return drawSpacer(block, {
         ...writeBox({ border: final.border }, rightToLeft),
         ...box,
-        ...css.add('spacer', block.style),
+        ...css.add('spacer', block.style, `&{${around}}`),
       })
     case 'line': {
       const { width: thick, style, color } = final.border!
       const width = final.width === 'full' ? '100%' : final.width && px(final.width)
+      const options = choose({
+        border: { 'border-top': `${px(thick)} ${style} ${color}` },
+        width: { width: width || '100%' },
+      })
       return {
         tagName: 'mj-divider',
         attributes: {
           ...{ 'border-width': px(thick), 'border-color': color, 'border-style': style, align },
           ...only({ width: width || undefined }),
           ...box,
-          ...css.add('line', block.style),
+          ...css.add('line', block.style, `&{${around}}& > p{${options}}`),
         },
       }
     }

@@ -61,7 +61,12 @@ export function drawTable(table: Table, drawing: Drawing): Node {
     attributes: {
       ...{ 'font-family': family!, 'font-size': size!, color: final.color },
       ...{ 'line-height': pixelsHigh, ...box },
-      ...css.add('table', table.style, final.fontSize),
+      ...css.add(
+        'table',
+        table.style,
+        `&{${drawing.around}}& > table{${drawing.chosen}}`,
+        final.fontSize,
+      ),
     },
     content: [
       title &&

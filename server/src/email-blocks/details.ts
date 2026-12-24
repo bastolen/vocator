@@ -16,7 +16,12 @@ export function drawDetails(block: Details, drawing: Drawing): Node {
     attributes: {
       ...{ ...words, color: final.color, align: side[final.align], 'line-height': pixelsHigh },
       ...{ ...box, ...(final.bold && { 'font-weight': '700' }) },
-      ...css.add('details', block.style, final.fontSize),
+      ...css.add(
+        'details',
+        block.style,
+        `&{${drawing.around}}& > div,& p{${drawing.chosen}}`,
+        final.fontSize,
+      ),
     },
     // Without a summary, a browser makes up a word of its own.
     content: summary

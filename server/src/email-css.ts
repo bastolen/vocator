@@ -4,14 +4,14 @@ import parse from 'css-tree/parser'
 import walk from 'css-tree/walker'
 
 /**
- * Checks the CSS of an email or a block, and keeps it inside. The editor uses this in the browser
- * too. What comes out is written again from what was understood, never copied, so a program that
- * reads CSS in another way cannot find something else in it.
+ * Checks the CSS of a theme, an email or a block, and keeps it inside. The editor uses this in the
+ * browser too. What comes out is written again from what was understood, never copied, so a program
+ * that reads CSS in another way cannot find something else in it.
  */
 
 /**
- * How many selectors all blocks of an email can have together. Each one is looked up in the whole
- * email, so thousands of them would keep the server busy for minutes.
+ * How many selectors a theme can have, and all blocks of an email together. Each one is looked up in
+ * the whole email, so thousands of them would keep the server busy for minutes.
  */
 export const mostSelectors = 300
 
@@ -36,7 +36,7 @@ export interface Home {
   moves?: boolean
 }
 
-interface ScopeOptions {
+export interface ScopeOptions {
   /** For how many classes the class counts. The CSS with the highest weight wins. */
   weight?: number
   /** What `em` and `%` mean for the font size of the block itself, in pixels. */

@@ -35,7 +35,12 @@ export function drawSocial(block: Social, drawing: Drawing): Node {
         { top: 0, end: half, bottom: 0, start: toName - half },
         rightToLeft,
       ),
-      ...css.add('social', block.style, final.fontSize),
+      ...css.add(
+        'social',
+        block.style,
+        `&{${drawing.around}}& a{${drawing.chosen}}`,
+        final.fontSize,
+      ),
     },
     children: block.links.map((one) => {
       const link = goodLink(one)

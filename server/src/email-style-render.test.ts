@@ -1,8 +1,8 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from 'vitest'
 import { Content, type Block, type Leaf, type Part } from './email-content.ts'
-import { fillHtml, findMistake, mostHeadCss, render, toMjml } from './email-render.ts'
-import { ownLook, type EmailStyle, type Style, type Theme } from './email-style.ts'
+import { fillHtml, findMistake, mostHeadCss, render, toMjml, type Look } from './email-render.ts'
+import { ownLook, type EmailStyle, type Style } from './email-style.ts'
 import { emails } from './fixtures/emails-without-style.ts'
 
 const words = (text: string, more = {}): Part => ({ type: 'text', text, ...more })
@@ -36,7 +36,7 @@ const row = (blocks: Leaf[], column?: Style, style?: Style): Block => ({
 })
 const email = (blocks: Block[], style?: EmailStyle, subject = 'Hello') =>
   Content.parse({ format: 3, subject: [words(subject)], preview: [], blocks, style })
-const htmlOf = async (content: Content, look?: Theme) =>
+const htmlOf = async (content: Content, look?: Look) =>
   fillHtml((await render(content, look)).html, {})
 const plain = (style: string) => style.replace(/([:;]) +/g, '$1')
 /** The style of the element that a pattern finds, without the spaces that differ. */
@@ -208,7 +208,7 @@ test('red text in a column reaches the text and the heading, but not the button'
 })
 
 test('a theme changes everything, except what someone chose exactly', async () => {
-  const clay: Theme = {
+  const clay: Look = {
     ...ownLook,
     colors: ownLook.colors.map((color) =>
       color.key === 'main' ? { ...color, value: '#7a1f45' } : color,
@@ -258,6 +258,48 @@ test('blocks with the same id never share CSS', async () => {
   expect(html.match(new RegExp(`class="${hover} `, 'g'))).toHaveLength(1)
 })
 
+test('the theme comes first, then the options, then the CSS of the block', async () => {
+  const look: Look = {
+    ...ownLook,
+    css: `td.promo.promo, .promo { color: #000001; padding: 1px; background: #000002 }
+      .promo p.x.y, .promo p { color: #000003 } .promo a { color: #000004; border-radius: 1px }`,
+  }
+  const text = async (style: Style) =>
+    plain(await htmlOf(email([leaf.text({ classes: ['promo'], ...style })]), look))
+  const theme = await text({})
+  expect(theme).toMatch(/<p style="[^"]*color:#000003/)
+  expect(theme).toMatch(/<td[^>]*class="v-\d+ v-text (v-o\d+ )?promo" style="[^"]*padding:1px/)
+  const options = await text({ color: '#00aa00', linkColor: '#0000aa', padding: { top: 9 } })
+  expect(options).toMatch(/<p style="[^"]*color:#00aa00/)
+  expect(options).toMatch(/<a [^>]*color:#0000aa/)
+  expect(options).toContain('padding:9px 25px 10px 25px')
+  // What nobody chose is still from the theme.
+  expect(options).toMatch(/<td[^>]*style="[^"]*background:#000002/)
+  const custom = await text({
+    ...{ color: '#00aa00', linkColor: '#0000aa', padding: { top: 9 } },
+    css: 'p { color: #aa0000 } & { padding: 3px } a { color: #aa0001 }',
+  })
+  expect(custom).toMatch(/<p style="[^"]*color:#aa0000/)
+  expect(custom).toMatch(/<a [^>]*color:#aa0001/)
+  expect(custom).toMatch(/<td[^>]*style="[^"]*padding:3px/)
+
+  const button = plain(
+    await htmlOf(
+      email([leaf.button({ classes: ['promo'], color: '#00aa00', borderRadius: 20 })]),
+      look,
+    ),
+  )
+  expect(styleOf(button, tags.button)).toContain('color:#00aa00')
+  expect(styleOf(button, tags.button)).toContain('border-radius:20px')
+  // A choice for the whole email or a group is also closer than the theme.
+  const inside = email([
+    row([leaf.text({ classes: ['promo'] })], { color: '#00aa00', linkColor: '#0000aa' }),
+  ])
+  const grouped = plain(await htmlOf(inside, look))
+  expect(grouped).toMatch(/<p style="[^"]*color:#00aa00/)
+  expect(grouped).toMatch(/<a [^>]*color:#0000aa/)
+})
+
 test('a column with CSS of its own has it in the right place', async () => {
   const css = '& { padding: 30px; border: 1px solid red } &:hover { background: blue }'
   const html = plain(
@@ -279,7 +321,7 @@ test('CSS that is not allowed never gets into an email, also not from the databa
   const bad = 'a { color: #aa0000 } b { background: url(//example.com) } </style><script>x</script>'
   stored.blocks[0]!.style = { css: bad }
   stored.style = { css: bad }
-  const html = await htmlOf(stored)
+  const html = await htmlOf(stored, { ...ownLook, css: bad })
   expect(html).not.toMatch(/#aa0000|url\(|<script/)
   expect(html).toContain('Text ')
 })
@@ -310,9 +352,10 @@ test('braces in a text do not stop CSS from getting into the elements', async ()
 })
 
 test('someone who goes on in code gets the same email', async () => {
+  const look: Look = { ...ownLook, css: '.promo { color: #000001 } .promo:hover { margin: 0 }' }
   const style: Style = {
     ...{ classes: ['promo'], color: '#00aa00', font: 'times', padding: { start: 3 } },
-    css: '& > div { margin: 1px } &:hover { margin: 0 } @media (300px <= width <= 480px) { & { color: red } }',
+    css: '& > div { margin: 1px } @media (300px <= width <= 480px) { & { color: red } }',
   }
   const content = email(
     [
@@ -323,12 +366,12 @@ test('someone who goes on in code gets the same email', async () => {
     ],
     { ...style, borderRadius: 5, background: '#eeeeee', width: 500 },
   )
-  const code = { ...content, mjml: toMjml(content) }
+  const code = { ...content, mjml: toMjml(content, look) }
   expect(await findMistake(code)).toBeUndefined()
   // Lines and the names of signs may differ.
   const same = (html: string) =>
     html.replace(/&#(\d+);|\s+/g, (_, code) => (code ? String.fromCharCode(code) : ''))
-  expect(same(await htmlOf(code))).toBe(same(await htmlOf(content)))
+  expect(same(await htmlOf(code))).toBe(same(await htmlOf(content, look)))
 })
 
 test('a warning comes before Gmail leaves out the CSS', async () => {
@@ -354,4 +397,15 @@ test('CSS that would keep the server busy for minutes is refused', () => {
   expect(good(3, 100)).toBe(true)
   expect(good(3, 101)).toBe(false)
   expect(good(1, 301)).toBe(false)
+})
+
+test('blocks with the same options share the CSS that wins from the theme', () => {
+  const look: Look = { ...ownLook, css: 'p { color: #000001 }' }
+  const rules = (blocks: Leaf[], style?: EmailStyle) =>
+    new Set(toMjml(email(blocks, style), look).match(/\.v-o\d+(?=\[class\])/g)).size
+  expect(rules([leaf.text(), leaf.text()])).toBe(0)
+  expect(rules(Array(50).fill(leaf.text()), { color: '#aa0000' })).toBe(1)
+  expect(rules([leaf.text({ color: '#aa0000' }), leaf.text({ color: '#00aa00' })])).toBe(2)
+  const many = Array.from({ length: 200 }, (_, index) => leaf.text({ lineHeight: 1 + index / 100 }))
+  expect(rules(many)).toBe(100)
 })

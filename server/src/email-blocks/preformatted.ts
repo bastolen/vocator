@@ -31,7 +31,12 @@ export function drawPreformatted(block: Preformatted, drawing: Drawing): Node {
     attributes: {
       ...{ ...words, color: final.color, align: side[final.align], 'line-height': pixelsHigh },
       ...{ ...box, ...(final.bold && { 'font-weight': '700' }) },
-      ...css.add('preformatted', block.style, final.fontSize),
+      ...css.add(
+        'preformatted',
+        block.style,
+        `&{${drawing.around}}& > div{${drawing.chosen}}`,
+        final.fontSize,
+      ),
     },
     content: html,
   }
