@@ -17,7 +17,7 @@ sharp.cache(false)
  * Reads a file that someone uploaded and makes a new picture of it. Only what you can see comes
  * along, so not where a photo was taken, and nothing else that was hidden in the file.
  */
-async function remakePicture(file: Buffer) {
+export async function remakePicture(file: Buffer) {
   const kind = kindOf(file)
   if (!kind) throw fail(400, 'This is not a JPEG, PNG, GIF or WebP file.', 'no-picture-file')
   if (kind === 'gif') checkGif(file)
@@ -84,7 +84,7 @@ export function addPlayButton(file: Buffer): Promise<Buffer> {
   })
 }
 
-type Remade = Awaited<ReturnType<typeof remakePicture>>
+export type Remade = Awaited<ReturnType<typeof remakePicture>>
 
 let last: Promise<unknown> = Promise.resolve()
 

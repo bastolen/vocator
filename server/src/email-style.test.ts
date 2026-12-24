@@ -9,7 +9,7 @@ import {
   resolveEmail,
   standardFonts,
   Style,
-  type Theme,
+  Theme,
   type Group,
   type Styled,
 } from './email-style.ts'
@@ -238,6 +238,24 @@ test('values that are not one are refused', () => {
   expect(EmailStyle.safeParse({ width: 600, headings: { 7: {} } }).data).toEqual({
     ...{ width: 600, headings: {} },
   })
+})
+
+test('a theme has its own colors and only names of fonts', () => {
+  expect(Theme.safeParse(ownLook).error).toBeUndefined()
+  expect(Theme.safeParse(theme).error).toBeUndefined()
+  const good = (change: object) => Theme.safeParse({ ...theme, ...change }).success
+  expect(good({ colors: [{ key: 'main', name: 'Main', value: 'red' }] })).toBe(false)
+  const stack = (stack: string) =>
+    good({ fonts: [{ key: 'a', name: 'A', stack, fallback: 'arial' }] })
+  for (const name of ['Lora', '"Open Sans", Arial', "'A B',sans-serif"]) {
+    expect(stack(name), name).toBe(true)
+  }
+  for (const name of ["'A", 'A;color:red', 'url(x)', '"A" onclick="', '', 'A,,B', 'a\\62']) {
+    expect(stack(name), name).toBe(false)
+  }
+  expect(good({ fonts: [{ key: 'a', name: 'A', stack: 'A', fallback: 'constructor' }] })).toBe(
+    false,
+  )
 })
 
 test('the contrast is calculated as WCAG does', () => {

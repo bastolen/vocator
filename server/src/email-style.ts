@@ -139,18 +139,58 @@ export const standardFonts: Record<string, { name: string; stack: string }> = {
   trebuchet: { name: 'Trebuchet MS', stack: "'Trebuchet MS', Helvetica, sans-serif" },
 }
 
-/** What the names in a style stand for, and how an email looks when nobody changes anything. */
-export interface Theme {
-  name: string
-  colors: { key: string; name: string; names?: Record<string, string>; value: string }[]
-  /** `stack` is as in `font-family`, and `fallback` is the key of a standard font. */
-  fonts: { key: string; name: string; stack: string; fallback: string }[]
-  sizes: { s: number; m: number; l: number; xl: number }
-  style: EmailStyle
-}
+const Name = z.string().trim().min(1).max(100)
+const Names = z.record(z.string().regex(/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/i), Name).optional()
+const size = z.number().min(8).max(96)
+/** These colours are in every theme, so another theme always has an answer for them. */
+export const themeColors = [
+  ...['main', 'on-main', 'text', 'muted', 'background', 'content', 'line'],
+] as const
+
+/** What a theme file says in theme.json. What does not fit in here is checked in theme-file.ts. */
+export const Theme = z.strictObject({
+  format: z.literal(1),
+  name: Name,
+  names: Names,
+  colors: z
+    .array(
+      z.object({
+        ...{ key, name: Name, names: Names },
+        value: z
+          .string()
+          .regex(/^#[0-9a-f]{6}$/i)
+          .toLowerCase(),
+      }),
+    )
+    .max(50),
+  fonts: z
+    .array(
+      z.object({
+        key,
+        name: Name,
+        /** Only names of fonts, so it always fits in the style of an element. */
+        stack: z
+          .string()
+          .max(200)
+          .regex(
+            /^([\p{L}\p{N}_ -]+|'[\p{L}\p{N}_ -]+'|"[\p{L}\p{N}_ -]+")(,([\p{L}\p{N}_ -]+| *'[\p{L}\p{N}_ -]+'| *"[\p{L}\p{N}_ -]+"))*$/u,
+          ),
+        fallback: z.enum(Object.keys(standardFonts)),
+      }),
+    )
+    .max(20),
+  sizes: z.object({ s: size, m: size, l: size, xl: size }),
+  style: EmailStyle,
+  classes: z
+    .array(z.object({ key: ClassName, name: Name, names: Names }))
+    .max(50)
+    .optional(),
+})
+export type Theme = z.infer<typeof Theme>
 
 /** An email without a theme. */
 export const ownLook: Theme = {
+  format: 1,
   name: 'Vocator',
   colors: [
     { key: 'main', name: 'Main color', names: { nl: 'Hoofdkleur' }, value: '#1f1f1f' },

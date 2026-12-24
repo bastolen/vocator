@@ -1,0 +1,63 @@
+{
+  "format": 3,
+  "subject": [{ "type": "text", "text": "News from the meadow" }],
+  "preview": [{ "type": "text", "text": "What grows this month, and when you can visit" }],
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 1,
+      "text": [{ "type": "text", "text": "What grows this month" }]
+    },
+    {
+      "type": "text",
+      "lines": [
+        {
+          "text": [
+            { "type": "text", "text": "Hello " },
+            { "type": "field", "field": "firstName", "fallback": "there" },
+            { "type": "text", "text": ", the first flowers are out." }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "columns",
+      "columns": [
+        {
+          "width": 1,
+          "blocks": [
+            { "type": "heading", "level": 2, "text": [{ "type": "text", "text": "In bloom" }] },
+            {
+              "type": "text",
+              "lines": [
+                {
+                  "text": [{ "type": "text", "text": "Cowslip, clover and the first poppies." }]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "width": 1,
+          "blocks": [
+            { "type": "heading", "level": 2, "text": [{ "type": "text", "text": "Open days" }] },
+            {
+              "type": "text",
+              "lines": [
+                {
+                  "text": [{ "type": "text", "text": "Every Saturday from 10:00 to 16:00." }]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "button",
+      "align": "center",
+      "text": [{ "type": "text", "text": "Plan your visit" }],
+      "link": "https://example.com/visit"
+    }
+  ]
+}
