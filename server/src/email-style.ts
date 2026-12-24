@@ -218,6 +218,12 @@ const defaults: Record<string, Style> = {
     innerPadding: { top: 8, end: 12, bottom: 8, start: 12 },
     border: { width: 1, style: 'solid', color: 'line' },
   },
+  preformatted: {
+    padding: { top: 10, end: 25, bottom: 10, start: 25 },
+    font: 'courier',
+    fontSize: 's',
+    lineHeight: 1.5,
+  },
   ...{ section: {}, columns: {}, column: {} },
 }
 
@@ -238,6 +244,8 @@ const follows: Record<string, readonly (typeof passedOn)[number][]> = {
   cover: ['font', 'fontSize', 'lineHeight', 'align'],
   // The bullets of a list only make sense at the start.
   list: ['color', 'linkColor', 'font', 'fontSize', 'lineHeight'],
+  // Another font would not keep the letters under each other.
+  preformatted: ['color'],
 }
 
 export type Origin = 'theme' | 'email' | Group['kind'] | 'block'

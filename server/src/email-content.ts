@@ -149,6 +149,7 @@ const leaves = [
     caption: PlainParts.optional(),
     style,
   }),
+  z.object({ id, type: z.literal('preformatted'), text: PlainParts, style }),
   z.object({
     id,
     type: z.literal('details'),

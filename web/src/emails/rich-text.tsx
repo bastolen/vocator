@@ -207,8 +207,12 @@ const off = {
   undoRedo: false,
 } as const
 
-/** `paragraphs` is a text without lists, and `cell` is one paragraph with bold, italic and links. */
-export type Kind = 'text' | 'heading' | 'button' | 'list' | 'quote' | 'paragraphs' | 'cell'
+/**
+ * `paragraphs` is a text without lists, `cell` is one paragraph with bold, italic and links, and
+ * `preformatted` keeps every space.
+ */
+export type Kind =
+  'text' | 'heading' | 'button' | 'list' | 'quote' | 'paragraphs' | 'cell' | 'preformatted'
 
 function extensions(
   kind: Kind,
@@ -257,7 +261,7 @@ function extensions(
   return [
     StarterKit.configure({ ...off, ...plain, ...lists, document: false }),
     OneParagraph,
-    Enter.configure({ breaks: kind === 'heading' }),
+    Enter.configure({ breaks: kind !== 'button' }),
     field,
   ]
 }
@@ -406,7 +410,12 @@ export function useTextEditor({
     class: 'min-h-[1em] whitespace-pre-wrap break-words outline-none',
   }
   const handlePaste = (_view: unknown, { clipboardData: data }: ClipboardEvent) => {
-    return data ? Boolean(now.current.onPaste?.(data)) : false
+    if (!data) return false
+    if (now.current.onPaste?.(data)) return true
+    const text = data.getData('text/plain').replaceAll('\r\n', '\n').replaceAll('\t', '    ')
+    // As HTML, a browser would take spaces and empty lines away.
+    if (kind !== 'preformatted' || !text) return false
+    return editor.commands.insertContent(toInline([{ type: 'text', text }]))
   }
   const editor: Editor = useEditor({
     extensions: extensions(

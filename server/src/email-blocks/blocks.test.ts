@@ -1,6 +1,14 @@
 import { expect, test } from 'vitest'
 import { Content, findProblems, type Block, type Part } from '../email-content.ts'
-import { fill, fillHtml, render, type Media, type Pieces } from '../email-render.ts'
+import {
+  fill,
+  fillHtml,
+  findMistake,
+  render,
+  toMjml,
+  type Media,
+  type Pieces,
+} from '../email-render.ts'
 import { mix } from '../email-style.ts'
 
 const text = (text: string, look = {}): Part => ({ type: 'text', text, ...look })
@@ -12,6 +20,13 @@ const accepts = (block: object) =>
 async function show(content: Content, options?: Media) {
   const { html, plain } = await render(content, undefined, options)
   return { page: fillHtml(html, {}), plain: fill(plain, {}) }
+}
+/** What someone wrote in code has to give the same email. */
+async function viaCode(content: Content, options?: Media) {
+  const mjml = toMjml(content, undefined, options)
+  const code = Content.parse({ ...content, mjml })
+  expect(await findMistake(code)).toBeUndefined()
+  return (await show(code)).page
 }
 
 const table: Block = {
@@ -80,6 +95,27 @@ test('a table of the wrong shape is refused', () => {
   expect(accepts(make({ rows: rows(1, 1), aligns: ['left'] }))).toBe(false)
 })
 
+test('preformatted text keeps its spaces and lines, and long lines can break', async () => {
+  const content = email({
+    id: 'p',
+    type: 'preformatted',
+    text: [text('\n  a   b\n\tc\n\n<d> '), firstName as never, text('  \n ')] as never,
+  })
+  const { page, plain } = await show(content)
+  expect(page).toContain(
+    '&#160; a&#160;&#160; b<br>&#160;&#160;&#160; c<br><br>&#60;d&#62; friend</div>',
+  )
+  expect(page).toMatch(/font-family:'Courier New'/)
+  expect(plain).toBe('  a   b\n\tc\n\n<d> friend')
+  expect(await viaCode(content)).toContain('&#160; a&#160;&#160; b<br>')
+  // This takes no time, whatever is in it.
+  const started = performance.now()
+  await show(
+    email({ id: 'p', type: 'preformatted', text: [text(`${' '.repeat(49_000)}a`)] as never }),
+  )
+  expect(performance.now() - started).toBeLessThan(3000)
+})
+
 test('details fold, and show everything where the tags are taken away', async () => {
   const block: Block = {
     id: 'd',
@@ -110,6 +146,7 @@ test('each block says what is missing', () => {
     findProblems(email({ id: 'a', ...block } as Block)).map(({ at, problem }) => `${at} ${problem}`)
   expect(problems({ type: 'table', rows: [[[], []]] })).toEqual(['a empty'])
   expect(problems({ type: 'table', rows: [[[text('b', { link: 'x' })]]] })).toEqual(['a link'])
+  expect(problems({ type: 'preformatted', text: [text(' \n')] })).toEqual(['a empty'])
   const lines = [{ text: [text('b')] }]
   expect(problems({ type: 'details', summary: [], lines })).toEqual(['a summary'])
   expect(problems({ type: 'details', summary: [], lines: [] })).toEqual(['a empty'])
@@ -121,7 +158,8 @@ test('nothing that someone writes becomes a tag', async () => {
   const { page } = await show(
     email(
       { id: 'a', type: 'table', rows: [[[text(bad)]]], caption: [text(bad)] as never },
-      { id: 'b', type: 'details', summary: [text(bad)] as never, lines: [{ text: [text(bad)] }] },
+      { id: 'b', type: 'preformatted', text: [text(bad)] as never },
+      { id: 'c', type: 'details', summary: [text(bad)] as never, lines: [{ text: [text(bad)] }] },
     ),
   )
   expect(page).not.toMatch(/<script/)

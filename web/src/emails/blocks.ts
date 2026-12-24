@@ -125,6 +125,8 @@ export function newBlock(type: Kind, id: string, blocks: Block[] = []): Block {
         ...{ id, type, headerRow: true },
         rows: Array.from({ length: 3 }, () => Array.from({ length: 3 }, () => [])),
       }
+    case 'preformatted':
+      return { id, type, text: [] }
     case 'details':
       return { id, type, summary: [], lines: [{ text: [] }] }
     case 'columns':

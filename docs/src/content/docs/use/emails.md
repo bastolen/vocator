@@ -15,7 +15,7 @@ HTML and use it somewhere else.
 2. Under **Details**, write the subject and the preview text. The inbox shows the preview text after the
    subject.
 3. Under **Editor**, add blocks: a heading, a text, a list, a quote, a button, a table, details,
-   columns, a group, a divider, a spacer, or one of the
+   preformatted text, columns, a group, a divider, a spacer, or one of the
    [blocks with pictures](#pictures). Choose one at the side, or drag it to its place.
 
 Click a block to change it. The toolbar above the email then has what you can do with it: move, duplicate or
@@ -79,6 +79,12 @@ has to. A table has at most 100 rows and 10 columns.
 
 On a phone a table stays a table, and long texts go on on the next line. Words do not break, so with more
 than four columns the table can be wider than the screen. People then have to scroll sideways.
+
+## Preformatted text
+
+**Preformatted** has letters that are all as wide, and keeps every space and every line as you typed it.
+Use it for code, or for text that you lined up with spaces. A line that is too long for a phone goes on on
+the next one. A tab becomes four spaces.
 
 ## Details
 

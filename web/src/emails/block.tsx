@@ -9,6 +9,7 @@ import {
   BoundingBoxIcon,
   CaretCircleDownIcon,
   ChatTextIcon,
+  CodeSimpleIcon,
   ColumnsIcon,
   CopyIcon,
   CursorClickIcon,
@@ -125,6 +126,7 @@ import { SpacerBlock } from './spacer.tsx'
 import { hasStyle, StylePanel } from './style-panel.tsx'
 import { VideoBlock } from './video.tsx'
 import { DetailsBlock } from './details-block.tsx'
+import { PreformattedBlock } from './preformatted.tsx'
 import { TableBlock } from './table.tsx'
 import { emailWords } from './words.ts'
 
@@ -137,6 +139,7 @@ export const blockIcons = {
   button: CursorClickIcon,
   table: TableIcon,
   details: CaretCircleDownIcon,
+  preformatted: CodeSimpleIcon,
   columns: ColumnsIcon,
   line: MinusIcon,
   spacer: ArrowsVerticalIcon,
@@ -1304,6 +1307,9 @@ export function AnyBlock({ block, tools }: { block: Block; tools: Tools }) {
   if (block.type === 'video') return <VideoBlock block={block} label={label} tools={tools} />
   if (block.type === 'table') return <TableBlock block={block} label={label} tools={tools} />
   if (block.type === 'details') return <DetailsBlock block={block} label={label} tools={tools} />
+  if (block.type === 'preformatted') {
+    return <PreformattedBlock block={block} label={label} tools={tools} />
+  }
   if (block.type !== 'line') {
     // Each kind has its own way of typing.
     return <WrittenBlock key={block.type} block={block} label={label} tools={tools} />
