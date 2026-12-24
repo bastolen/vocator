@@ -100,7 +100,7 @@ export function NewEmail({ onClose }: { onClose: () => void }) {
       <Dialog
         large
         open
-        width={groups.length ? 760 : undefined}
+        width={groups.length ? 'wide' : 'medium'}
         onClose={onClose}
         onSubmit={make}
         title={text.newEmail}

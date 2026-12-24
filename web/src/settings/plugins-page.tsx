@@ -54,7 +54,6 @@ export function PluginsPage({ plugins }: { plugins: Plugin[] }) {
       )}
       <Dialog
         large
-        width={540}
         open={adding}
         onClose={close}
         title={text.installPlugin}

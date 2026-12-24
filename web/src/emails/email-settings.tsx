@@ -132,6 +132,7 @@ function ChangeTheme({
   const [by, setBy] = useState<Record<string, string>>({})
   return (
     <Dialog
+      width="medium"
       open
       onClose={onClose}
       onSubmit={() => onDone(by)}

@@ -341,6 +341,7 @@ function InUse({ title, use, onClose }: { title: string; use: Use; onClose: () =
   const hidden = total - emails.length - patterns.length
   return (
     <Dialog
+      width="medium"
       open
       onClose={onClose}
       title={text.inUseTitle(title)}

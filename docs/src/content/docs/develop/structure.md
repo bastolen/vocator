@@ -60,5 +60,7 @@ sidebar:
 - **A form** can have an address of its own and still open as a dialog over the page where someone was. Open it with
   `useOpenOver`, and give it a route for the dialog and one for the page in `app.tsx`. `FormScreen` shows both, and
   `useKeepTyped` asks before someone loses what they typed.
+- **Dialogs** have three widths: `small` for a question, `medium` for a form or a list, and `wide` for something to
+  look at, such as pictures. On a phone they all fill the screen.
 - **Everything** works with the keyboard and a screen reader, from right to left, in light and dark,
   and on a phone.

@@ -39,6 +39,7 @@ export function ConfirmPassword() {
 
   return (
     <Dialog
+      width="small"
       large
       open={open}
       onClose={() => close(false)}

@@ -340,7 +340,6 @@ function FileDialog({
     <Dialog
       large
       open
-      width={560}
       onClose={onClose}
       onSubmit={submit}
       title={row ? text.replaceTitle(nameOf(row.theme)) : text.upload}
