@@ -317,6 +317,7 @@ export function UsersPage({
       )}
 
       <Dialog
+        width="medium"
         open={Boolean(link)}
         onClose={() => setLink(undefined)}
         title={text.passOnLink}
@@ -482,7 +483,6 @@ function InviteDialog({
     <Dialog
       large
       open
-      width={540}
       onClose={onClose}
       onSubmit={() => invite(canEmail)}
       title={text.inviteSomeone}

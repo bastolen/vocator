@@ -14,6 +14,10 @@ import { Field } from './fields.tsx'
 import { floating } from './menus.tsx'
 import { useText } from './language.tsx'
 
+/** In pixels, on a screen with room for it. */
+const widths = { small: 480, medium: 680, wide: 880 }
+export type DialogWidth = keyof typeof widths
+
 export interface DialogProps {
   open: boolean
   /** Called on Escape, on a click outside and on the close button. It stays while `open` does. */
@@ -30,8 +34,11 @@ export interface DialogProps {
   actions?: ReactNode
   /** For a task instead of a question: more room, and "Cancel" is the only way out you see. */
   large?: boolean
-  /** In pixels, on a wide screen. */
-  width?: number
+  /**
+   * `small` for a question, `medium` for a form or a list, and `wide` for something to look at, such
+   * as pictures or code. A `large` one is `medium` when you leave this out, and others are `small`.
+   */
+  width?: DialogWidth
   /** Makes the dialog a form, so Enter works too. */
   onSubmit?: () => void
   children?: ReactNode
@@ -48,7 +55,7 @@ export function Dialog({
   top,
   actions,
   large,
-  width = 460,
+  width = large ? 'medium' : 'small',
   onSubmit,
   children,
 }: DialogProps) {
@@ -119,7 +126,7 @@ export function Dialog({
         'max-sm:mt-auto max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-t-[18px] max-sm:rounded-b-none',
         'max-sm:max-h-[calc(100dvh-48px)] max-sm:pb-[env(safe-area-inset-bottom)] max-sm:open:animate-[slide-up_0.25s_ease-out]',
       )}
-      style={{ '--width': `${width}px` } as CSSProperties}
+      style={{ '--width': `${widths[width]}px` } as CSSProperties}
     >
       {top && (
         <div data-surface="wine" className="grid place-items-center px-[30px] py-6">

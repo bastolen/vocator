@@ -212,6 +212,7 @@ function EditPattern({ pattern, reload }: Props) {
       {/* Not below the editor, which fills the window. */}
       {asking === 'uses' && (
         <Dialog
+          width="medium"
           open
           onClose={() => setAsking(undefined)}
           title={text.whereUsed}

@@ -428,6 +428,7 @@ function EmailDialog({
 
   return (
     <Dialog
+      width="small"
       large
       open
       onClose={onClose}
