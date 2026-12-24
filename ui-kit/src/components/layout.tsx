@@ -4,6 +4,7 @@ import { Link } from 'react-router'
 import { IconButton } from './actions.tsx'
 import { cx, Glyph, IconTile, type Icon } from './base.tsx'
 import { useText } from './language.tsx'
+import { Tabs, type TabsProps } from './navigation.tsx'
 
 export interface PageProps {
   title: string
@@ -226,7 +227,8 @@ export function Form(props: ComponentProps<'form'>) {
   )
 }
 
-export interface SidePanelProps {
+export interface SidePanelProps<T extends string> {
+  /** With `tabs`, only screen readers get it. */
   title: string
   icon?: Icon
   /** The name for screen readers, when the title changes with what is selected. */
@@ -235,8 +237,8 @@ export interface SidePanelProps {
   width?: number
   /** For its place on the screen. */
   className?: string
-  /** Over the title, such as a switch between two panels. */
-  above?: ReactNode
+  /** In place of the title. What is in the panel belongs to the open tab, and scrolls below them. */
+  tabs?: Omit<TabsProps<T>, 'edge' | 'children'>
   onClose?: () => void
   /** Buttons at the bottom. */
   footer?: ReactNode
@@ -247,39 +249,52 @@ export interface SidePanelProps {
  * Lies next to a list or canvas, with what you can add to it or what you selected in it. Put the
  * panels and the canvas on `bg-surface-strong`, so they stand out by day and by night.
  */
-export function SidePanel({
+export function SidePanel<T extends string>({
   title,
   icon,
   label = title,
   width = 340,
   className,
-  above,
+  tabs,
   onClose,
   footer,
   children,
-}: SidePanelProps) {
+}: SidePanelProps<T>) {
   const text = useText()
-  return (
-    <aside
-      data-surface="white"
-      aria-label={label}
-      className={cx(
-        'flex max-w-full flex-col gap-5 rounded-float bg-float p-5 shadow-panel max-sm:w-full! forced-colors:border',
-        className,
-      )}
-      style={{ width }}
-    >
-      {above}
-      <header className="flex items-center gap-3">
-        {icon && <IconTile icon={icon} size={34} />}
-        <h2 className="grow text-base font-semibold">{title}</h2>
-        {onClose && <IconButton icon={XIcon} label={text.close} onClick={onClose} />}
-      </header>
+  const inside = (
+    <>
       {children}
       {footer && (
         <footer className="mt-auto flex items-center justify-between gap-2 border-t border-line pt-4">
           {footer}
         </footer>
+      )}
+    </>
+  )
+  return (
+    <aside
+      data-surface="white"
+      aria-label={label}
+      className={cx(
+        'flex max-w-full flex-col rounded-float bg-float shadow-panel max-sm:w-full! forced-colors:border',
+        tabs ? 'overflow-hidden' : 'gap-5 p-5',
+        className,
+      )}
+      style={{ width }}
+    >
+      {tabs ? (
+        <Tabs {...tabs} edge>
+          {inside}
+        </Tabs>
+      ) : (
+        <>
+          <header className="flex items-center gap-3">
+            {icon && <IconTile icon={icon} size={34} />}
+            <h2 className="grow text-base font-semibold">{title}</h2>
+            {onClose && <IconButton icon={XIcon} label={text.close} onClick={onClose} />}
+          </header>
+          {inside}
+        </>
       )}
     </aside>
   )

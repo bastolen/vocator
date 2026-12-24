@@ -15,7 +15,6 @@ import {
   Glyph,
   IconButton,
   Menu,
-  Segmented,
   SidePanel,
   toast,
   useLanguage,
@@ -215,6 +214,7 @@ export function Editor({
   const { element: desk, room } = useRoom({ least: 200 })
   const history = useHistory(content, onChange)
   const rootName = inPattern ? ofPattern.pattern : text.email
+  const rootIcon = inPattern ? blockIcons.pattern : EnvelopeSimpleIcon
   const { now } = history
   const nameOfKind = useNameOfKind()
   const pluginBlocks = usePluginBlocks()
@@ -719,42 +719,40 @@ export function Editor({
         </div>
         <SidePanel
           label={text.settings}
-          title={
-            several
-              ? ofPattern.several(number(several.length))
-              : !chosen
-                ? rootName
-                : column === undefined
-                  ? nameOf(chosen)
-                  : text.columnAt(number(column + 1))
-          }
-          icon={
-            chosen
-              ? chosen.type === 'plugin'
-                ? pluginBlocks.iconOf(chosen)
-                : blockIcons[kindOf(chosen)]
-              : inPattern
-                ? blockIcons.pattern
-                : EnvelopeSimpleIcon
-          }
-          above={
-            blocks.length > 0 && (
-              <Segmented
-                label={text.settingsFor}
-                value={chosen ? 'block' : 'email'}
-                onChange={(value) =>
-                  select(
-                    value === 'email'
-                      ? undefined
-                      : (selected ?? pathTo(blocks, last).at(-1) ?? { id: blocks[0]!.id }),
-                  )
+          title={rootName}
+          icon={rootIcon}
+          tabs={
+            blocks.length
+              ? {
+                  label: text.settingsFor,
+                  tabs: [
+                    { id: 'email', title: rootName, icon: rootIcon },
+                    {
+                      id: 'block',
+                      title: several
+                        ? ofPattern.several(number(several.length))
+                        : !chosen
+                          ? text.block
+                          : column === undefined
+                            ? nameOfKind(chosen)
+                            : text.columnAt(number(column + 1)),
+                      icon:
+                        chosen && !several
+                          ? chosen.type === 'plugin'
+                            ? pluginBlocks.iconOf(chosen)
+                            : blockIcons[kindOf(chosen)]
+                          : undefined,
+                    },
+                  ],
+                  value: chosen ? 'block' : 'email',
+                  onChange: (tab) =>
+                    select(
+                      tab === 'email'
+                        ? undefined
+                        : (selected ?? pathTo(blocks, last).at(-1) ?? { id: blocks[0]!.id }),
+                    ),
                 }
-                options={[
-                  { value: 'email', label: rootName },
-                  { value: 'block', label: text.block },
-                ]}
-              />
-            )
+              : undefined
           }
           width={248}
           className={cx('hidden @4xl/desk:flex', room ? filled : sticky)}

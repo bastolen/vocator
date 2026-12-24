@@ -8,15 +8,24 @@ import { floating } from './menus.tsx'
 
 export interface TabsProps<T extends string> {
   label: string
-  tabs: { id: T; title: string; count?: number }[]
+  tabs: { id: T; title: string; count?: number; icon?: Icon }[]
   value: T
   onChange: (id: T) => void
+  /** The top edge of a panel, with tabs of the same width. `SidePanel` does this for its own tabs. */
+  edge?: boolean
   /** What belongs to the chosen tab. */
   children?: ReactNode
 }
 
 /** Parts of the same thing. For other screens, use `SideMenu`. */
-export function Tabs<T extends string>({ label, tabs, value, onChange, children }: TabsProps<T>) {
+export function Tabs<T extends string>({
+  label,
+  tabs,
+  value,
+  onChange,
+  edge,
+  children,
+}: TabsProps<T>) {
   const id = useId()
 
   function pressed(event: KeyboardEvent<HTMLElement>) {
@@ -36,12 +45,15 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, children 
   }
 
   return (
-    <div>
+    <div className={edge ? 'flex min-h-0 grow flex-col' : undefined}>
       <div
         role="tablist"
         aria-label={label}
         onKeyDown={pressed}
-        className="flex gap-6 overflow-x-auto border-b border-line"
+        className={cx(
+          'flex border-b border-line',
+          edge ? 'shrink-0' : 'gap-6 overflow-x-auto',
+        )}
       >
         {tabs.map((tab) => {
           const on = tab.id === value
@@ -54,15 +66,23 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, children 
               aria-selected={on}
               aria-controls={on && children ? `${id}-panel` : undefined}
               tabIndex={on ? 0 : -1}
+              // A long name does not always fit there.
+              title={edge ? tab.title : undefined}
               onClick={() => onChange(tab.id)}
               className={cx(
-                'flex min-h-10 items-center gap-2 px-0.5 font-semibold whitespace-nowrap outline-offset-[-2px] max-sm:min-h-11',
+                'flex items-center gap-2 font-semibold whitespace-nowrap',
+                edge
+                  ? 'min-h-12 min-w-0 flex-1 justify-center px-2.5 outline-offset-[-5px]'
+                  : 'min-h-10 px-0.5 outline-offset-[-2px] max-sm:min-h-11',
                 on
                   ? 'shadow-[inset_0_-2px_0_var(--color-link)]'
                   : 'text-text-muted hover:text-text',
               )}
             >
-              {tab.title}
+              {tab.icon && (
+                <Glyph icon={tab.icon} size={17} className={cx('shrink-0', on && 'text-link')} />
+              )}
+              {edge ? <span className="truncate">{tab.title}</span> : tab.title}
               {tab.count !== undefined && <Count on={on}>{tab.count}</Count>}
             </button>
           )
@@ -72,9 +92,14 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, children 
         <div
           id={`${id}-panel`}
           role="tabpanel"
-          tabIndex={0}
+          // In a panel, the first field or button in it is the next stop.
+          tabIndex={edge ? undefined : 0}
           aria-labelledby={`${id}-${value}`}
-          className="mt-3 rounded-control pt-2"
+          className={
+            edge
+              ? 'relative flex min-h-0 grow flex-col gap-5 overflow-y-auto p-5'
+              : 'mt-3 rounded-control pt-2'
+          }
         >
           {children}
         </div>

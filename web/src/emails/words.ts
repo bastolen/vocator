@@ -79,7 +79,15 @@ const en = {
   search: 'Search',
   searchAll: 'Search blocks and patterns',
   searchBlocks: 'Search blocks',
-  nothingToAdd: 'No block or pattern found',
+  noBlockFound: 'No block has this name',
+  showFound: (kind: 'blocks' | 'patterns', count: number, shown: string): string =>
+    kind === 'blocks'
+      ? count === 1
+        ? 'Show 1 block'
+        : `Show ${shown} blocks`
+      : count === 1
+        ? 'Show 1 pattern'
+        : `Show ${shown} patterns`,
   whatToAdd: 'What to add',
   kindsOfBlocks: 'Blocks',
   kindGroups: { text: 'Text', media: 'Media', design: 'Design' },
@@ -438,7 +446,15 @@ const nl: typeof en = {
   search: 'Zoeken',
   searchAll: 'Blokken en patronen zoeken',
   searchBlocks: 'Blokken zoeken',
-  nothingToAdd: 'Geen blok of patroon gevonden',
+  noBlockFound: 'Geen blok heeft deze naam',
+  showFound: (kind, count, shown) =>
+    kind === 'blocks'
+      ? count === 1
+        ? '1 blok tonen'
+        : `${shown} blokken tonen`
+      : count === 1
+        ? '1 patroon tonen'
+        : `${shown} patronen tonen`,
   whatToAdd: 'Wat je toevoegt',
   kindsOfBlocks: 'Blokken',
   kindGroups: { text: 'Tekst', media: 'Media', design: 'Vormgeving' },
