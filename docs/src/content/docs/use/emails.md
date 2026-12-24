@@ -11,7 +11,8 @@ HTML and use it somewhere else.
 
 ## Write an email
 
-1. Choose **New email** and give it a name. Only people who work in your Vocator see the name.
+1. Choose **New email** and give it a name. Only people who work in your Vocator see the name. When there
+   are [templates](#templates), choose what to start with.
 2. Under **Details**, write the subject and the preview text. The inbox shows the preview text after the
    subject.
 3. Under **Editor**, add blocks: a heading, a text, a list, a quote, a button, a table, details,
@@ -28,6 +29,25 @@ it, so people with a screen reader can find their way.
 
 A button and a link need a full address: a page (`https://`), an email address (`mailto:`) or a phone
 number (`tel:`).
+
+## Templates
+
+A template is an email that others can start from, with the blocks, pictures and text already in place.
+**New email** shows them with a small preview: first the ones that people saved, then those of each
+[theme](themes.md). Choose **Empty** to start with nothing. Without any template, Vocator only asks for a
+name.
+
+The new email gets everything that is in the template, also its theme. After that, the two have nothing to
+do with each other: a change to one never reaches the other.
+
+An email in MJML can be a template too. The new email then starts in MJML.
+
+The bin on a template deletes it. You can delete the ones you saved, and all of them when your role may
+manage themes. A template of a theme goes away with that theme.
+
+If someone deleted a picture or the theme of a template, the new email still opens. The block says that its
+picture was deleted, and the settings of the email say it about the theme. The email keeps the look of a
+deleted theme until you choose another one.
 
 ## Lists
 

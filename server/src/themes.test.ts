@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
 import { leavesOf, type Content } from './email-content.ts'
 import { ownLook } from './email-style.ts'
+import { previewHeaders } from './headers.ts'
 import { createTestDatabase, startVocator, type Send } from './testing.ts'
 import { mostBytes } from './theme-file.ts'
 import { themeOf } from './themes.ts'
@@ -114,6 +115,7 @@ test('every route needs its permission', async () => {
     [manage, themes, zip(zipOf('Other'))],
     [manage, `${themes}/${id}`, zip(zipOf('Meadow'), 'PUT')],
     [manage, `${themes}/default`, { method: 'PUT', json: { id } }],
+    [readers, `${templates}/${saved}/preview`],
     [['emails.edit'], templates, { json: { email, name: 'Mine' } }],
     [manage, `${templates}/${saved}`, remove],
     [manage, `${themes}/${id}`, remove],
@@ -328,6 +330,21 @@ test('save an own email as a template, start from it and delete it', async () =>
     ['theme.deleted', 'Meadow', {}],
     ['template.deleted', 'Monthly', {}],
   ])
+})
+
+test('a preview has the look of the theme, and nothing in it can do anything', async () => {
+  await upload('Meadow', '#123456')
+  const [{ id }] = (await list()).themes[1].templates
+  const preview = (id: string) => send(`${templates}/${id}/preview`)
+  const response = await preview(id)
+  expect(response.headers.get('content-type')).toContain('text/html')
+  expect(response.headers.get('content-security-policy')).toBe(
+    previewHeaders['Content-Security-Policy'],
+  )
+  const html = await response.text()
+  expect(html).toContain('Thank you')
+  expect(html).toContain('#123456')
+  await answer(preview(crypto.randomUUID()), 404)
 })
 
 test('blocks in columns get a new id too', async () => {

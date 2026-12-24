@@ -172,7 +172,7 @@ export async function createApp({
   api.use('/emails', emailsRouter({ db, allow, publicUrl, mail }))
   api.use('/pictures', picturesRouter({ db, allow }))
   api.use('/themes', themesRouter({ db, allow }))
-  api.use('/templates', templatesRouter({ db, allow }))
+  api.use('/templates', templatesRouter({ db, allow, publicUrl }))
   api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups))
   api.use('/addresses', adminOnly, auth.confirmChanges, addressesRouter(db, addresses))
   api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings }))

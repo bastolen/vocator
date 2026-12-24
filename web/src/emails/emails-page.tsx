@@ -1,11 +1,9 @@
 import { EnvelopeSimpleIcon, PlusIcon } from '@phosphor-icons/react'
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+import { useApi, useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
   Content,
-  Dialog,
   Empty,
-  Field,
   List,
   ListItem,
   Page,
@@ -16,12 +14,11 @@ import {
   useWords,
 } from '@vocator/ui-kit'
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
 import { usePhone } from '../use-phone.ts'
-import { useTask } from '../use-task.ts'
 import { useWhen } from '../when.ts'
 import { words } from '../words.ts'
 import { EmailMenu } from './email-menu.tsx'
+import { NewEmail } from './new-email.tsx'
 import { emailWords } from './words.ts'
 
 interface Row {
@@ -140,48 +137,5 @@ export function State({ version, changed }: Pick<Row, 'version' | 'changed'>) {
     <Status tone="draft">{text.changedSince(shown)}</Status>
   ) : (
     <Status tone="good">{text.isPublished(shown)}</Status>
-  )
-}
-
-function NewEmail({ onClose }: { onClose: () => void }) {
-  const text = useWords(emailWords)
-  const own = useWords(words)
-  const navigate = useNavigate()
-  const [name, setName] = useState('')
-  const { busy, run, problem } = useTask()
-  const make = () =>
-    run(async () => {
-      const { id } = await api<{ id: string }>('/emails', { json: { name } })
-      navigate(`/emails/${id}`)
-    })
-  return (
-    <Dialog
-      large
-      open
-      onClose={onClose}
-      onSubmit={make}
-      title={text.newEmail}
-      actions={
-        <>
-          <Button type="button" kind="second" onClick={onClose}>
-            {own.cancel}
-          </Button>
-          <Button busy={busy}>{text.makeEmail}</Button>
-        </>
-      }
-    >
-      <Field
-        label={text.name}
-        hint={text.nameHint}
-        error={problem}
-        autoComplete="off"
-        height={44}
-        maxLength={200}
-        autoFocus
-        required
-        value={name}
-        onChange={(event) => setName(event.target.value)}
-      />
-    </Dialog>
   )
 }

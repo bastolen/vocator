@@ -33,6 +33,7 @@ import {
 import { useState } from 'react'
 import type { Theme } from '../../../server/src/email-style.ts'
 import type { ThemeProblem } from '../../../server/src/theme-file.ts'
+import { DeleteTemplate, savedDetail, type Saved } from '../emails/templates.tsx'
 import { usePhone } from '../use-phone.ts'
 import { useQuickTask, useTask } from '../use-task.ts'
 import { useWhen } from '../when.ts'
@@ -50,15 +51,6 @@ interface Row {
   /** How many drafts have it. */
   emails: number
   templates: { id: string; name: string }[]
-}
-
-/** A template that someone saved from an email. */
-interface Saved {
-  id: string
-  name: string
-  theme: string | null
-  maker: string | null
-  mayDelete: boolean
 }
 
 type Task =
@@ -282,10 +274,7 @@ function SavedTemplates({ saved, onTask }: { saved: Saved[]; onTask: (task: Task
               key={template.id}
               before={<IconTile icon={LayoutIcon} />}
               title={template.name}
-              detail={text.savedDetail(
-                isolate(template.theme ?? 'Vocator'),
-                template.maker ? isolate(template.maker) : undefined,
-              )}
+              detail={savedDetail(text, template)}
               after={
                 template.mayDelete && (
                   <IconButton
@@ -444,37 +433,6 @@ function DeleteTheme({
         ]
           .filter(Boolean)
           .join(' ')}
-    </DeleteDialog>
-  )
-}
-
-function DeleteTemplate({
-  template: { id, name },
-  onClose,
-  onDone,
-}: {
-  template: Saved
-  onClose: () => void
-  onDone: () => void
-}) {
-  const text = useWords(themeWords)
-  const own = useWords(words)
-  const { busy, run, problem } = useTask()
-  const remove = async () => {
-    if (!(await run(() => api(`/templates/${id}`, { method: 'DELETE' })))) return
-    toast({ title: own.deleted(name) })
-    onDone()
-  }
-  return (
-    <DeleteDialog
-      open
-      busy={busy}
-      onClose={onClose}
-      onDelete={remove}
-      title={own.deleteQuestion(name)}
-      deleteLabel={text.deleteTemplate}
-    >
-      {problem ?? text.deleteTemplateText}
     </DeleteDialog>
   )
 }

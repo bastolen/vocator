@@ -4,10 +4,13 @@ import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { record, type Kind } from './activity.ts'
 import { newContent, Words, type Content } from './email-content.ts'
+import { fillHtml, render } from './email-render.ts'
 import { fail, isTaken } from './errors.ts'
 import { guard } from './guards.ts'
 import { ownLook, type Theme } from './email-style.ts'
+import { previewHeaders } from './headers.ts'
 import { notAllowed } from './permissions.ts'
+import { picturesOf } from './pictures.ts'
 import { mostBytes, prepare, readTheme, type ReadTheme } from './theme-file.ts'
 import { writeZip } from './zip.ts'
 
@@ -267,8 +270,18 @@ export function themesRouter({ db, allow }: Options) {
 }
 
 /** The routes of templates, at `/auth/api/templates`. The list is with the themes. */
-export function templatesRouter({ db, allow }: Options) {
+export function templatesRouter({ db, allow, publicUrl }: Options & { publicUrl: string }) {
   const router = Router()
+
+  // A page of its own, for in a frame. It is for nobody yet, so fields have their fallbacks.
+  router.get('/:id/preview', reader, async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { content } = await startContent(db, id)
+    const { theme, css } = await themeOf(db, content)
+    const pictures = await picturesOf(db, content)
+    const { html } = await render(content, { ...theme, css }, { publicUrl, pictures })
+    response.set(previewHeaders).type('html').send(fillHtml(html, {}))
+  })
 
   /** Saves the draft of an email to start others from. */
   router.post('/', allow('emails.edit'), async (request, response) => {

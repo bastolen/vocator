@@ -113,6 +113,7 @@ its `id`, so you can leave that out.
 - A link is a full address, such as `https://example.com`. It can also be empty, for people to fill in.
 - The styles can only use colours and fonts of the theme.
 - A template cannot be written in MJML.
+- People choose a template by its name and a small preview of the top. So put what makes it different there.
 
 A picture has its path in the zip, such as `"picture": "pictures/header.png"`.
 

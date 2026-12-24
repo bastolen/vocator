@@ -36,7 +36,8 @@ Did you get a newer file? Choose **Replace with a newer file**, so the emails wi
 
 ## Templates
 
-A theme can bring templates: emails with the blocks and text already in place. You see them with the theme.
+A theme can bring templates: emails with the blocks and text already in place. You see them with the theme,
+and everyone who makes a [new email](emails.md#templates) can start from one.
 
 Below the themes are the templates that people saved from their own emails. Whoever may edit emails can
 delete the ones they saved. With the permission to manage themes, you can delete all of them. Emails made
