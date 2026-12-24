@@ -40,8 +40,6 @@ export interface Search {
 interface Found {
   contacts: Contact[]
   total: number
-  /** How many contacts there are without the search, so also without anonymous visitors. */
-  all: number
   pageSize: number
 }
 

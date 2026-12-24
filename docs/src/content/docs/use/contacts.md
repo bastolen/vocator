@@ -64,9 +64,11 @@ when it is a name or an email address.
 
 ### Anonymous visitors
 
-An anonymous visitor is someone without an email address or an external ID. They do not count as contacts, and you do
-not see them until you turn on **Show anonymous visitors**. That choice is only there when there are any.
-Once you fill in one of the two, they become a normal contact.
+An anonymous visitor is someone without an email address or an external ID. You do not see them until you
+turn on **Show anonymous visitors**. That choice is only there when there are any. To add a name or
+other details, also fill in one of the two. Then they become a normal contact.
+
+The number next to the title counts the people in the list, so it follows this choice and what you search for.
 
 ## Change a contact
 

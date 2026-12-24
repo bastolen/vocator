@@ -112,12 +112,10 @@ export function contactsRouter({ db, allow, fieldTypes }: Options) {
       .offset((page - 1) * pageSize)
       .execute()
     const total = await count(found)
-    // Anonymous visitors do not count as contacts.
-    const all = query.trim() || anonymous ? await count(known) : total
     const custom = await readFields(db)
     response.json({
       contacts: contacts.map((contact) => withVisible(contact, custom, user)),
-      ...{ total, all, pageSize },
+      ...{ total, pageSize },
     })
   })
 
@@ -246,15 +244,18 @@ export function contactsRouter({ db, allow, fieldTypes }: Options) {
         const custom = await lockFields(transaction)
         const old = await transaction
           .selectFrom('contacts')
-          .select([...mainFields, 'known', 'ownerId', 'fields'])
+          .select([...mainFields, 'ownerId', 'fields'])
           .where('id', '=', id)
           .where(user.reach('contacts.edit', 'contacts.ownerId'))
           .forUpdate()
           .executeTakeFirst()
         if (!old) throw noContact()
         const { email, externalId } = { ...old, ...withoutMissing(values) }
-        if (old.known && !email && !externalId) throw notKnown()
-        await checkOwner(transaction, values.ownerId)
+        // An anonymous visitor can have tags and an owner, but no details of a person.
+        const { ownerId, ...details } = withoutMissing(values)
+        const isPersonal = Object.keys({ ...details, ...given }).length > 0
+        if (!email && !externalId && isPersonal) throw notKnown()
+        await checkOwner(transaction, ownerId)
         const filled = readValues(custom, given, user, false, fieldTypes)
         const emptied = Object.keys(filled).filter((name) => filled[name] === null)
         await transaction
@@ -271,19 +272,19 @@ export function contactsRouter({ db, allow, fieldTypes }: Options) {
           .execute()
         const removedTags = await removeTagsFrom(transaction, id, removeTags)
         const addedTags = await addTagsTo(transaction, id, addTags)
-        const { ownerId = old.ownerId, ...main } = { ...pick(old), ...withoutMissing(values) }
-        const details: ContactChanges = {
-          main: changes(pick(old), pick(main)) as Record<string, Changed<string>>,
+        const newOwner = ownerId === undefined ? old.ownerId : ownerId
+        const changed: ContactChanges = {
+          main: changes(pick(old), pick({ ...old, ...details })) as Record<string, Changed<string>>,
           fields: changedFields(custom, old.fields as Record<string, FieldValue>, filled),
-          ...(ownerId !== old.ownerId && {
-            owner: [await nameOf(transaction, old.ownerId), await nameOf(transaction, ownerId)],
+          ...(newOwner !== old.ownerId && {
+            owner: [await nameOf(transaction, old.ownerId), await nameOf(transaction, newOwner)],
           }),
           ...{ addedTags, removedTags },
         }
         // Saving a form without a change is nothing that happened.
-        if (Object.values(details).some((part) => Object.keys(part).length)) {
+        if (Object.values(changed).some((part) => Object.keys(part).length)) {
           await addEvent(transaction, {
-            ...{ contactId: id, kind: 'contact.changed', userId: user.id, details },
+            ...{ contactId: id, kind: 'contact.changed', userId: user.id, details: changed },
           })
         }
       }),
