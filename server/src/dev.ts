@@ -4,10 +4,13 @@
  */
 import { join } from 'node:path'
 import { styleText } from 'node:util'
-import type { RequestHandler } from 'express'
-import { inbox } from './development.ts'
+import { Router, type RequestHandler } from 'express'
+import { developmentDatabase, inbox } from './development.ts'
 import './development-database.ts'
 import { config } from './config.ts'
+import { connect } from './database.ts'
+import { createDevTools } from './dev-tools/index.ts'
+import { place } from './development-place.ts'
 import type { SendMail } from './mail.ts'
 import { check } from './settings.ts'
 import { smtp } from './smtp.ts'
@@ -39,5 +42,12 @@ const sendMail: SendMail = async (mail) => {
   console.log(`${time()} Email to ${mail.to}: "${mail.subject}". Read it at ${inbox}`)
 }
 
+const { cookiePrefix, database } = place
+const db = connect(developmentDatabase)
+for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => db.destroy())
+const first = Router()
+first.use(log, await createDevTools({ ...config, db, cookiePrefix, database, inbox }))
+
 // The page as it is before a build, because Vite makes the real one.
-await start({ log, env, sendMail, webDir: join(import.meta.dirname, '../../web') })
+const webDir = join(import.meta.dirname, '../../web')
+await start({ log: first, env, sendMail, webDir, cookiePrefix })
