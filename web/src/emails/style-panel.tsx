@@ -1,10 +1,12 @@
 import {
+  BorderField,
   ColorField,
   More,
   NumberField,
   OptionGroup,
   Segmented,
   SelectField,
+  SidesField,
   SizeField,
   Stack,
   Switch,
@@ -32,7 +34,7 @@ import { styleWords } from './style-words.ts'
 
 /** What someone can choose. */
 type Key = keyof typeof styleWords.en.options
-type Title = 'color' | 'typography'
+type Title = 'color' | 'typography' | 'spacing' | 'border'
 /** Where an option is: always there, in the menu with three dots, or under Advanced. */
 type Where = 'first' | 'menu' | 'advanced'
 type Options = Partial<Record<Title, Partial<Record<Key, Where>>>>
@@ -44,6 +46,7 @@ const words: Options = {
     ...{ fontSize: 'first', align: 'first', font: 'menu', bold: 'menu', italic: 'menu' },
     ...{ lineHeight: 'menu', ...rare },
   },
+  spacing: { padding: 'menu' },
 }
 /** What everything inside columns takes over. */
 const passes: Options = {
@@ -67,13 +70,27 @@ const optionsOf: Record<string, Options> = {
       ...{ font: 'menu', fontSize: 'menu', bold: 'menu', italic: 'advanced' },
       ...{ lineHeight: 'advanced', ...rare },
     },
+    spacing: { innerPadding: 'menu', padding: 'advanced' },
+    border: { border: 'menu', borderRadius: 'menu' },
   },
-  line: { color: { background: 'advanced' } },
-  columns: passes,
-  column: passes,
+  line: {
+    border: { border: 'first' },
+    spacing: { padding: 'menu' },
+    color: { background: 'advanced' },
+  },
+  columns: {
+    ...passes,
+    spacing: { padding: 'menu' },
+    border: { border: 'menu', borderRadius: 'menu' },
+  },
+  column: {
+    ...passes,
+    spacing: { padding: 'menu' },
+    border: { border: 'menu', borderRadius: 'menu' },
+  },
 }
 
-const titles: Title[] = ['color', 'typography']
+const titles: Title[] = ['color', 'typography', 'spacing', 'border']
 
 /** The colours of a theme, in the language of the screen. */
 function useThemeColors(look: Look) {
@@ -85,12 +102,14 @@ function useThemeColors(look: Look) {
 }
 
 /** A value as a colour of the theme, when it is one, so people see its name. */
-function named(look: Look, value: string | undefined, use: 'words' | 'behind') {
+function named(look: Look, value: string | undefined, use: 'words' | 'behind' | 'line') {
   const same = look.colors.filter((color) => color.value === value).map(({ key }) => key)
   // Two colours of a theme can be the same, so take the one that is meant for this.
-  const usual = { words: ['text'], behind: ['content', 'background'] }[use]
+  const usual = { words: ['text'], behind: ['content', 'background'], line: ['line'] }[use]
   return usual.find((key) => same.includes(key)) ?? same[0] ?? value
 }
+const namedBorder = (look: Look, border: Final['border']) =>
+  border && { ...border, color: named(look, border.color, 'line')! }
 const useOf = (key: string) => (/background/i.test(key) ? 'behind' : 'words')
 
 /** The style of a block or a column: what someone can choose, and what applies now. */
@@ -169,6 +188,25 @@ export function StylePanel({
       case 'underline':
       case 'uppercase':
         return <Switch label={label} hint={hint} on={Boolean(now[key])} onChange={set} />
+      case 'padding':
+      case 'innerPadding':
+        return (
+          <SidesField
+            {...{ label, hint, direction }}
+            value={chosen[key]}
+            inherited={now[key]}
+            onChange={set}
+          />
+        )
+      case 'border':
+        return (
+          <BorderField
+            {...{ label, hint, colors }}
+            value={chosen.border}
+            inherited={namedBorder(look, now.border)}
+            onChange={set}
+          />
+        )
       case 'lineHeight':
         return (
           <Amount
@@ -190,12 +228,24 @@ export function StylePanel({
             onChange={set}
           />
         )
+      case 'borderRadius':
+        return (
+          <Amount
+            {...{ label, hint }}
+            unit="px"
+            value={chosen.borderRadius}
+            now={now.borderRadius}
+            {...{ min: 0, max: 100 }}
+            onChange={set}
+          />
+        )
     }
   }
 
   const isButton = styled.type === 'button'
   const labelOf = (key: Key): string => {
     if (key === 'background' && isButton) return text.buttonColor
+    if (key === 'border' && styled.type === 'line') return text.line
     return text.options[key]
   }
   const large = (size: Final) => size.fontSize >= 24 || (size.bold && size.fontSize >= 18.66)

@@ -2,6 +2,8 @@ const en = {
   titles: {
     color: 'Color',
     typography: 'Typography',
+    spacing: 'Spacing',
+    border: 'Border',
   },
   advanced: 'Advanced',
   options: {
@@ -18,9 +20,14 @@ const en = {
     underline: 'Underline',
     uppercase: 'Uppercase',
     align: 'Text align',
+    padding: 'Padding',
+    innerPadding: 'Padding inside the button',
+    border: 'Border',
+    borderRadius: 'Border radius',
   },
   aligns: { left: 'Align left', center: 'Align center', right: 'Align right' },
   buttonColor: 'Button color',
+  line: 'Line',
   from: {
     email: 'From the email',
     columns: 'From the columns',
@@ -34,6 +41,8 @@ const nl: typeof en = {
   titles: {
     color: 'Kleur',
     typography: 'Typografie',
+    spacing: 'Ruimte',
+    border: 'Rand',
   },
   advanced: 'Geavanceerd',
   options: {
@@ -50,9 +59,14 @@ const nl: typeof en = {
     underline: 'Onderstrepen',
     uppercase: 'Hoofdletters',
     align: 'Tekst uitlijnen',
+    padding: 'Padding',
+    innerPadding: 'Padding in de knop',
+    border: 'Rand',
+    borderRadius: 'Afgeronde hoeken',
   },
   aligns: { left: 'Links uitlijnen', center: 'Centreren', right: 'Rechts uitlijnen' },
   buttonColor: 'Knopkleur',
+  line: 'Lijn',
   from: {
     email: 'Van de e-mail',
     columns: 'Van de kolommen',

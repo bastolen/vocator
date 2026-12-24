@@ -61,8 +61,8 @@ of it to select that part.
 
 ## Colors, fonts and space
 
-Below the settings of a block you choose how it looks. The options are in groups, such as **Color** and
-**Typography**. You see the ones that people use most. The button with three dots next to a group has the
+Below the settings of a block you choose how it looks. The options are in groups, such as **Color**,
+**Typography**, **Spacing** and **Border**. You see the ones that people use most. The button with three dots next to a group has the
 other ones, and **Reset** to go back. What is rare is under **Advanced**.
 
 What you do not choose comes from what is around the block: first its column, then its row. A hint tells where a value
@@ -70,6 +70,7 @@ comes from, such as **From the columns**.
 
 - **Colors** come from a short list, or you pick your own. Vocator warns you when text is hard to read on its
   background.
+- A divider has a color, a thickness and a style.
 - Click a column to give it its own background.
 
 ## Reply-to address
