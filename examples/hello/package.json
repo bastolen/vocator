@@ -84,6 +84,18 @@
         "base": "number"
       }
     ],
+    "comparisons": [
+      {
+        "key": "words",
+        "title": "words in any order",
+        "titles": {
+          "nl": "woorden in elke volgorde"
+        },
+        "types": [
+          "text"
+        ]
+      }
+    ],
     "contactEvents": [
       {
         "key": "greeted",

@@ -58,6 +58,15 @@ export interface PluginFieldType {
   base: FieldType
 }
 
+/** A way to compare fields in duplicate rules. What it does is in the code of the plugin. */
+export interface PluginComparison {
+  key: string
+  title: string
+  titles: Record<string, string>
+  /** The types of fields that it works for. */
+  types: FieldType[]
+}
+
 /** Something that can happen with a contact. The plugin adds it to the timeline when it does. */
 export interface PluginContactEvent {
   key: string
@@ -130,6 +139,10 @@ export interface ActivityKind {
  *
  *   "fieldTypes": [{ "key": "stars", "title": "Stars", "base": "number" }]
  *
+ * It can add ways to compare fields in duplicate rules. The code of each is in server.ts:
+ *
+ *   "comparisons": [{ "key": "initials", "title": "Initials", "types": ["text"] }]
+ *
  * It can add events to the timeline of a contact, which can have the same places as a sentence:
  *
  *   "contactEvents": [{ "key": "ordered", "title": "Ordered {what}" }]
@@ -160,6 +173,7 @@ export interface Plugin extends PluginPermissions {
   fieldTypes: PluginFieldType[]
   contactEvents: PluginContactEvent[]
   mergeSources: MergeSource[]
+  comparisons: PluginComparison[]
   /** What is wrong in its package.json. It does not start then, and adds no permissions. */
   problem?: string
   serverFile?: string
@@ -243,7 +257,9 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
         ? 'A plugin with parts needs screen.tsx.'
         : vocator.fieldTypes?.length && !existsSync(join(screenDir, 'index.js'))
           ? 'A plugin with types of fields needs screen.tsx.'
-          : undefined)
+          : vocator.comparisons?.length && !existsSync(serverFile)
+            ? 'A plugin with comparisons needs server.ts.'
+            : undefined)
   return {
     packageName,
     version,
@@ -288,6 +304,9 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
         })),
       }),
     ),
+    comparisons: (problem ? [] : ((vocator as Manifest).comparisons ?? [])).map(
+      ({ key, title, titles = {}, types }) => ({ key, title, titles, types: types as FieldType[] }),
+    ),
     serverFile: existsSync(serverFile) ? serverFile : undefined,
     screenDir: existsSync(join(screenDir, 'index.js')) ? screenDir : undefined,
   }
@@ -310,6 +329,7 @@ interface Manifest {
     permission?: string
   }[]
   fieldTypes?: { key: string; title: string; titles?: Record<string, string>; base: string }[]
+  comparisons?: { key: string; title: string; titles?: Record<string, string>; types: string[] }[]
   contactEvents?: { key: string; title: string; titles?: Record<string, string> }[]
   mergeSources?: {
     key: string
@@ -432,6 +452,24 @@ function findFieldTypeMistake({ fieldTypes = [] }: Manifest) {
   }
 }
 
+function findComparisonMistake({ comparisons = [] }: Manifest) {
+  const keys = new Set<string>()
+  for (const { key, title, types } of comparisons) {
+    if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
+      return `"${key}" cannot be the key of a comparison.`
+    }
+    if (keys.has(key)) return `The comparison "${key}" is there twice.`
+    if (!title) return `The comparison "${key}" has no title.`
+    if (!Array.isArray(types) || !types.length) return `The comparison "${key}" has no types.`
+    for (const type of types) {
+      if (!['text', 'email', 'phone', 'url'].includes(type)) {
+        return `The comparison "${key}" cannot be for the type "${type}".`
+      }
+    }
+    keys.add(key)
+  }
+}
+
 function findContactEventMistake({ contactEvents = [] }: Manifest) {
   const keys = new Set<string>()
   for (const { key, title } of contactEvents) {
@@ -492,7 +530,8 @@ function findMistake(manifest: Manifest) {
     findPartMistake(manifest) ??
     findFieldTypeMistake(manifest) ??
     findContactEventMistake(manifest) ??
-    findSourceMistake(manifest)
+    findSourceMistake(manifest) ??
+    findComparisonMistake(manifest)
   )
 }
 

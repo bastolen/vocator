@@ -32,6 +32,8 @@ Your function in `server.ts` gets:
 | `addContactField({ … })` | Adds [a field to contacts](contacts.md#add-a-field) |
 | `addContactEvent(db, { … })` | Adds something to [the timeline of a contact](contacts.md#add-to-the-timeline) |
 | `checkFieldType('stars', …)` | Checks the values of [a type of field](contacts.md#add-a-type-of-field) |
+| `saveContact(…)` | Adds or changes [a contact](contacts.md#save-a-contact), by the duplicate rules |
+| `addComparison('words', { … })` | Adds [a way to compare](contacts.md#add-a-way-to-compare) in duplicate rules |
 | `migrate({ … })` | Creates and changes [your own tables](tables.md) |
 
 Check input with [Zod](https://zod.dev). Vocator answers with status 400 when it does not match.

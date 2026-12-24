@@ -1,5 +1,6 @@
 import {
   ClockCounterClockwiseIcon,
+  CopyIcon,
   EnvelopeSimpleIcon,
   KeyIcon,
   NetworkIcon,
@@ -11,6 +12,7 @@ import {
 } from '@phosphor-icons/react'
 import { useUser } from '@vocator/plugin-kit/screen'
 import { Avatar, SideMenu, useWords } from '@vocator/ui-kit'
+import { duplicateWords } from '../duplicates/words.ts'
 import { fieldWords } from '../fields/words.ts'
 import { words } from '../words.ts'
 
@@ -24,6 +26,7 @@ export function useSecurityItem() {
 export function useSettings() {
   const text = useWords(words)
   const fields = useWords(fieldWords)
+  const duplicates = useWords(duplicateWords)
   const { admin, may } = useUser()
   return [
     {
@@ -40,6 +43,11 @@ export function useSettings() {
           to: '/settings/contact-fields',
           title: fields.title,
           icon: TextboxIcon,
+        },
+        may('duplicates.view') && {
+          to: '/settings/duplicate-rules',
+          title: duplicates.title,
+          icon: CopyIcon,
         },
         may('themes.manage') && { to: '/settings/themes', title: text.themes, icon: PaletteIcon },
         may('mail.view') && { to: '/settings/email', title: text.mail, icon: EnvelopeSimpleIcon },

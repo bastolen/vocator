@@ -65,7 +65,7 @@ test('a value of a unique field that is already used gives a warning, and can be
   await field('course')
   const ada = await contact({ customer: 'C-1', course: 'Ceramics' })
   const used = async (json: object) =>
-    (await (await admin('/auth/api/contacts/used-values', { json })).json()).used
+    (await (await admin('/auth/api/contacts/similar', { json })).json()).used
   expect(await used({ fields: { customer: ' C-1 ', course: 'Ceramics' } })).toEqual(['customer'])
   expect(await used({ fields: { customer: 'C-2' } })).toEqual([])
   expect(await used({ fields: { customer: null } })).toEqual([])

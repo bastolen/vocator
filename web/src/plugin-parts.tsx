@@ -108,6 +108,20 @@ export function useFieldTypes() {
     )
 }
 
+/** The ways to compare fields in duplicate rules, of the plugins that run now. */
+export function useComparisons() {
+  const { plugins } = useContext(PartsContext)
+  const { language } = useLanguage()
+  return plugins
+    .filter(({ error }) => !error)
+    .flatMap(({ id, title: pluginName, titles: names, comparisons }) =>
+      comparisons.map(({ key, title, titles, types }) => ({
+        ...{ id: `${id}:${key}`, title: titles[language] ?? title, types },
+        pluginName: names[language] ?? pluginName,
+      })),
+    )
+}
+
 /** What plugins can add to the timeline of a contact. */
 export function useContactEventTypes() {
   const { plugins } = useContext(PartsContext)

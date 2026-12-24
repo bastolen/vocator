@@ -38,7 +38,7 @@ still use the old one.
 
 - **Required** counts for new contacts, and when someone changes this field. Existing contacts without a value stay
   as they are.
-- **Unique** is for something like a customer number. It helps to find duplicates. When someone fills in
+- **Unique** is for something like a customer number. It helps to find [duplicates](duplicates.md). When someone fills in
   a value that another contact has, they get a warning and can still save it.
 - **Searchable** lets the search field above the list of contacts look in this field.
 - **Sensitive** is for something like health, religion or origin. Only people whose [role](roles.md) has **See sensitive

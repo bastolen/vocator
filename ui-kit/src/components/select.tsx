@@ -276,6 +276,8 @@ export interface ChoiceFieldProps extends FieldProps {
   value: string
   onChange: (value: string) => void
   placeholder?: string
+  /** For `FormErrors`, so a line about this field goes to it. */
+  name?: string
 }
 
 /** A long list with a search field on top. */
@@ -284,6 +286,7 @@ export function ChoiceField({
   value,
   onChange,
   placeholder,
+  name,
   height,
   ...frame
 }: ChoiceFieldProps) {
@@ -319,6 +322,7 @@ export function ChoiceField({
           <button
             type="button"
             {...opens(field)}
+            data-name={name}
             popoverTarget={id}
             aria-haspopup="listbox"
             style={tall(height)}

@@ -94,6 +94,35 @@ export const corePermissions: PermissionGroup[] = [
     ],
   },
   {
+    ...{
+      id: 'duplicates',
+      title: 'Duplicate rules',
+      titles: { nl: 'Regels voor dubbele contacten' },
+    },
+    plugin: false,
+    permissions: [
+      {
+        ...{ key: 'duplicates.view', ...usualTitles.view!, owned: false },
+        description: 'See the rules that say when two contacts are the same person.',
+        descriptions: { nl: 'De regels zien die bepalen wanneer twee contacten dezelfde zijn.' },
+      },
+      {
+        ...{ key: 'duplicates.edit', ...usualTitles.edit!, owned: false, needs: 'duplicates.view' },
+        description:
+          'Add, change and order duplicate rules. A rule can let new details change contacts, also those of others.',
+        descriptions: {
+          nl: 'Deze regels toevoegen, wijzigen en ordenen. Een regel kan contacten laten wijzigen door nieuwe gegevens, ook die van anderen.',
+        },
+      },
+      {
+        ...{ key: 'duplicates.delete', ...usualTitles.delete! },
+        ...{ owned: false, needs: 'duplicates.view' },
+        description: 'Delete duplicate rules.',
+        descriptions: { nl: 'Deze regels verwijderen.' },
+      },
+    ],
+  },
+  {
     ...{ id: 'emails', title: 'Emails', titles: { nl: 'E-mails' }, plugin: false },
     permissions: [
       {

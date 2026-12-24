@@ -6,15 +6,30 @@ import { changes, record } from './activity.ts'
 import { Email } from './auth.ts'
 import { addEvent, type Change as Changed, type ContactChanges } from './contact-events.ts'
 import {
+  maySeeSensitive,
   readFields,
   readValues,
   visibleValues,
   type ContactField,
   type FieldTypes,
 } from './contact-fields.ts'
+import {
+  checkChanged,
+  comparable,
+  duplicatesOf,
+  findByRule,
+  findByUnique,
+  findDuplicates,
+  haveOtherIds,
+  lockDuplicates,
+  readRules,
+  type Comparable,
+  type PluginWays,
+} from './duplicates.ts'
 import { Words } from './email-content.ts'
 import { fail, isTaken } from './errors.ts'
 import type { FieldValue } from './field-types.ts'
+import { mostAlike } from './match-kinds.ts'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -23,6 +38,8 @@ declare module '@vocator/plugin-kit/server' {
 }
 
 const pageSize = 50
+/** Of the contacts that look like the one that someone fills in. */
+const mostShown = 5
 
 /** Nothing in it is the same as empty. */
 const Text = (most: number) => Words(most).pipe(z.string().trim())
@@ -35,7 +52,7 @@ const orEmpty = <Schema extends z.ZodType<string, string>>(schema: Schema) =>
 const TagNames = z.array(Text(60).pipe(z.string().min(1))).max(100)
 
 /** What is left out stays as it is. */
-const Change = z.object({
+export const Change = z.object({
   email: orEmpty(z.string().max(254).pipe(Email)),
   externalId: orEmpty(Text(200)),
   firstName: orEmpty(Text(200)),
@@ -57,9 +74,9 @@ const Search = z.object({
   anonymous: z.boolean().default(false),
 })
 
-const Unique = z.object({
+/** What someone filled in and did not save yet. */
+const Similar = Change.omit({ ownerId: true, addTags: true, removeTags: true }).extend({
   id: z.uuid().optional(),
-  fields: z.record(z.string(), z.unknown()),
 })
 const Id = z.object({ id: z.uuid() })
 const Columns = z.object({ columns: z.array(z.string().max(200)).max(200) })
@@ -68,18 +85,17 @@ interface Options {
   db: Kysely<Database>
   allow: PluginContext['allow']
   fieldTypes: FieldTypes
+  ways: PluginWays
 }
 
 /** The routes of contacts, at `/auth/api/contacts`. What someone types is never in an address. */
-export function contactsRouter({ db, allow, fieldTypes }: Options) {
+export function contactsRouter({ db, allow, fieldTypes, ways }: Options) {
   const router = Router()
 
   // Also the number of the page is in here, so this is a POST that changes nothing.
   router.post('/search', allow('contacts.view'), async ({ user, body }, response) => {
     const { query, sort, down, page, anonymous } = Search.parse(body)
-    const visible = db
-      .selectFrom('contacts')
-      .where(user.reach('contacts.view', 'contacts.ownerId'))
+    const visible = db.selectFrom('contacts').where(user.reach('contacts.view', 'contacts.ownerId'))
     const known = visible.where('known', '=', true)
     let found = anonymous ? visible : known
     for (const words of wordsOf(query)) {
@@ -95,7 +111,7 @@ export function contactsRouter({ db, allow, fieldTypes }: Options) {
     const direction = down ? 'desc' : 'asc'
     const contacts = await found
       .leftJoin('users', 'users.id', 'contacts.ownerId')
-      .select(fields)
+      .select(contactColumns)
       .select(tagsOf)
       // The least active first is the other way round, so it starts with who never did anything.
       .$if(sort === 'activity', (query) =>
@@ -173,6 +189,7 @@ export function contactsRouter({ db, allow, fieldTypes }: Options) {
     }
     const id = await explain(() =>
       db.transaction().execute(async (transaction) => {
+        await lockDuplicates(transaction)
         await checkOwner(transaction, values.ownerId)
         const filled = readValues(await lockFields(transaction), given, user, true, fieldTypes)
         const { id } = await transaction
@@ -186,34 +203,75 @@ export function contactsRouter({ db, allow, fieldTypes }: Options) {
           .executeTakeFirstOrThrow()
         await addTagsTo(transaction, id, addTags)
         await addEvent(transaction, { contactId: id, kind: 'contact.added', userId: user.id })
+        await findDuplicates(transaction, [id], ways)
         return id
       }),
     )
     response.status(201).json({ id })
   })
 
-  // A unique field does not refuse a value that is used twice, but the form warns about it. Like a
-  // taken email address, it only says that the value is used, and not by whom.
+  // Contacts that may be the same person. By hand, someone always decides themselves, so this warns
+  // before they save and refuses nothing. Who the others are is only for people who may see them.
   router.post(
-    '/used-values',
+    '/similar',
     allow('contacts.edit', { reach: false }),
     async ({ user, body }, response) => {
-      const { id, fields: given } = Unique.parse(body)
-      const unique = (await readFields(db)).filter(({ name, isUnique }) => isUnique && name in given)
-      const wanted = Object.fromEntries(unique.map(({ name }) => [name, given[name]]))
-      const values = withoutEmpty(readValues(unique, wanted, user, false, fieldTypes))
-      const used: string[] = []
-      for (const [name, value] of Object.entries(values)) {
-        const other = await db
-          .selectFrom('contacts')
-          .select('id')
-          .where(sql<boolean>`fields @> ${JSON.stringify({ [name]: value })}::jsonb`)
-          .$if(id !== undefined, (query) => query.where('id', '<>', id!))
-          .limit(1)
-          .executeTakeFirst()
-        if (other) used.push(name)
-      }
-      response.json({ used })
+      const { id, fields: given = {}, ...values } = Similar.parse(body)
+      const found = await db.transaction().execute(async (transaction) => {
+        await lockDuplicates(transaction)
+        await checkChanged(transaction, ways)
+        const { rules, unique, fields: custom } = await readRules(transaction, ways)
+        const read = readValues(custom, given, user, false, fieldTypes)
+        const old =
+          id &&
+          (await transaction
+            .selectFrom('contacts')
+            .select(comparable)
+            .where('id', '=', id)
+            .where(user.reach('contacts.edit', 'contacts.ownerId'))
+            .executeTakeFirst())
+        if (id && !old) throw noContact()
+        const before = (old || nobody) as Comparable
+        const details = {
+          ...{ ...before, ...withoutMissing(values) },
+          fields: withoutEmpty({ ...(before.fields as Record<string, FieldValue>), ...read }),
+        } as Comparable
+        const changed = [
+          ...Object.keys(read),
+          ...Object.keys(withoutMissing(values)).map((name) => columnOf[name] ?? name),
+        ]
+        const used: string[] = []
+        const same = new Map<string, Comparable>()
+        for (const { name } of unique) {
+          const value = details.fields[name]
+          if (value === undefined || !changed.includes(name)) continue
+          const others = await findByUnique(transaction, name, value, details.id)
+          if (others.length) used.push(name)
+          // A value that this many have says nothing about who someone is.
+          if (others.length > mostAlike) continue
+          for (const other of others) if (!haveOtherIds(details, other)) same.set(other.id, other)
+        }
+        for (const rule of rules) {
+          if (rule.sensitive && !maySeeSensitive(user)) continue
+          if (!rule.parts.some(({ name }) => changed.includes(name))) continue
+          for (const other of await findByRule(transaction, rule, details))
+            same.set(other.id, other)
+        }
+        // What is in the list already, or what someone called different, is no news.
+        const known = id ? await duplicatesOf(transaction, id, true) : []
+        return { used, ids: [...same.keys()].filter((other) => !known.includes(other)) }
+      })
+      const contacts = found.ids.length
+        ? await db
+            .selectFrom('contacts')
+            .select(['id', 'firstName', 'lastName', 'email', 'externalId'])
+            .where('id', 'in', found.ids)
+            .where(user.reach('contacts.view', 'contacts.ownerId'))
+            .orderBy('id')
+            .limit(mostShown)
+            .execute()
+        : []
+      response.json({ used: found.used, contacts, total: found.ids.length })
     },
   )
 
@@ -223,7 +281,7 @@ export function contactsRouter({ db, allow, fieldTypes }: Options) {
       .selectFrom('contacts')
       .leftJoin('users', 'users.id', 'contacts.ownerId')
       .leftJoin('users as maker', 'maker.id', 'contacts.createdBy')
-      .select(fields)
+      .select(contactColumns)
       .select(tagsOf)
       .select('maker.name as createdBy')
       .select(mayDo(user, 'contacts.edit').as('mayEdit'))
@@ -240,6 +298,7 @@ export function contactsRouter({ db, allow, fieldTypes }: Options) {
     const { addTags = [], removeTags = [], fields: given = {}, ...values } = Change.parse(body)
     await explain(() =>
       db.transaction().execute(async (transaction) => {
+        await lockDuplicates(transaction)
         // Before the contact, in the same order as a change of a field, so they never block each other.
         const custom = await lockFields(transaction)
         const old = await transaction
@@ -274,19 +333,14 @@ export function contactsRouter({ db, allow, fieldTypes }: Options) {
         const addedTags = await addTagsTo(transaction, id, addTags)
         const newOwner = ownerId === undefined ? old.ownerId : ownerId
         const changed: ContactChanges = {
-          main: changes(pick(old), pick({ ...old, ...details })) as Record<string, Changed<string>>,
-          fields: changedFields(custom, old.fields as Record<string, FieldValue>, filled),
+          ...changedDetails(custom, old, details, filled),
           ...(newOwner !== old.ownerId && {
             owner: [await nameOf(transaction, old.ownerId), await nameOf(transaction, newOwner)],
           }),
           ...{ addedTags, removedTags },
         }
-        // Saving a form without a change is nothing that happened.
-        if (Object.values(changed).some((part) => Object.keys(part).length)) {
-          await addEvent(transaction, {
-            ...{ contactId: id, kind: 'contact.changed', userId: user.id, details: changed },
-          })
-        }
+        await addChange(transaction, id, changed, user.id)
+        await findDuplicates(transaction, [id], ways)
       }),
     )
     // Someone who gives a contact to a colleague may not see it any more.
@@ -333,10 +387,7 @@ export async function contactWasActive(db: Kysely<Database>, contactId: string, 
     .set({ activeAt: at })
     .where('id', '=', contactId)
     .where((row) =>
-      row.or([
-        row('activeAt', 'is', null),
-        row('activeAt', '<', new Date(at.getTime() - 60_000)),
-      ]),
+      row.or([row('activeAt', 'is', null), row('activeAt', '<', new Date(at.getTime() - 60_000))]),
     )
     .execute()
 }
@@ -348,7 +399,8 @@ async function count(contacts: SelectQueryBuilder<Database, 'contacts', object>)
   return Number(total)
 }
 
-const fields = [
+/** What people see of a contact. It needs a join with `users`. */
+export const contactColumns = [
   'contacts.id',
   'contacts.email',
   'contacts.externalId',
@@ -362,21 +414,21 @@ const fields = [
   'contacts.fields',
 ] as const
 
-const tagsOf = sql<string[]>`array(
+export const tagsOf = sql<string[]>`array(
   select tags.name from contact_tags join tags on tags.id = tag_id
   where contact_id = contacts.id order by lower(tags.name)
 )`.as('tags')
 
 /** A field cannot change or go away until the values are saved. */
-async function lockFields(db: Kysely<Database>) {
+export async function lockFields(db: Kysely<Database>) {
   await sql`lock table contact_fields in share mode`.execute(db)
   return readFields(db)
 }
 
-const withoutEmpty = (values: Record<string, FieldValue | null>) =>
+export const withoutEmpty = (values: Record<string, FieldValue | null>) =>
   Object.fromEntries(Object.entries(values).filter(([, value]) => value !== null))
 
-const withVisible = <Contact extends { fields: Record<string, unknown> }>(
+export const withVisible = <Contact extends { fields: Record<string, unknown> }>(
   contact: Contact,
   fields: Awaited<ReturnType<typeof readFields>>,
   user: User,
@@ -412,6 +464,28 @@ type Main = Record<(typeof mainFields)[number], string | null>
 
 const pick = (values: Main) =>
   Object.fromEntries(mainFields.map((name) => [name, values[name]])) as Main
+
+/** What is different in the main and the custom fields. */
+export const changedDetails = (
+  custom: ContactField[],
+  old: Main & { fields: object },
+  details: Partial<Main>,
+  filled: Record<string, FieldValue | null>,
+): ContactChanges => ({
+  main: changes(pick(old), pick({ ...old, ...details })) as Record<string, Changed<string>>,
+  fields: changedFields(custom, old.fields as Record<string, FieldValue>, filled),
+})
+
+/** Adds a change to the timeline. Saving the same details again is nothing that happened. */
+export async function addChange(
+  db: Kysely<Database>,
+  contactId: string,
+  changed: ContactChanges,
+  userId?: string,
+) {
+  if (!Object.values(changed).some((part) => Object.keys(part).length)) return
+  await addEvent(db, { contactId, kind: 'contact.changed', userId, details: changed })
+}
 
 /** What is different in the custom fields. Of a sensitive one, only that it changed. */
 function changedFields(
@@ -449,7 +523,7 @@ async function namesOfTags(db: Kysely<Database>, tags: { tagId: string }[]) {
 }
 
 /** Gives the names of the tags that the contact had. */
-async function removeTagsFrom(db: Kysely<Database>, contactId: string, names: string[]) {
+export async function removeTagsFrom(db: Kysely<Database>, contactId: string, names: string[]) {
   if (!names.length) return []
   const removed = await db
     .deleteFrom('contactTags')
@@ -464,7 +538,7 @@ async function removeTagsFrom(db: Kysely<Database>, contactId: string, names: st
  * Uses a tag that is there already, also when it has other capitals. Gives the names of the tags that
  * the contact did not have yet.
  */
-async function addTagsTo(db: Kysely<Database>, contactId: string, names: string[]) {
+export async function addTagsTo(db: Kysely<Database>, contactId: string, names: string[]) {
   if (!names.length) return []
   // In one order, so two people who add the same new tags never wait for each other.
   await sql`
@@ -502,7 +576,7 @@ async function checkOwner(db: Kysely<Database>, ownerId?: string | null) {
   if (!owner) throw fail(400, 'This person cannot be an owner.', 'no-owner')
 }
 
-const withoutMissing = <Values extends object>(values: Values) =>
+export const withoutMissing = <Values extends object>(values: Values) =>
   Object.fromEntries(
     Object.entries(values).filter(([, value]) => value !== undefined),
   ) as Partial<Values>
@@ -520,6 +594,17 @@ async function explain<Result>(work: () => Promise<Result>) {
   }
 }
 
+/** The names of the main fields in a duplicate rule. */
+const columnOf: Record<string, string> = {
+  ...{ firstName: 'first_name', lastName: 'last_name', externalId: 'external_id' },
+}
+
+/** Before someone fills in anything. No contact has this id. */
+export const nobody: Comparable = {
+  ...{ id: '00000000-0000-0000-0000-000000000000', email: null, externalId: null },
+  ...{ firstName: null, lastName: null, phone: null, fields: {} },
+}
+
 export const noContact = () => fail(404, 'This contact does not exist.', 'no-contact')
-const notKnown = () =>
+export const notKnown = () =>
   fail(400, 'A contact needs an email address or an external ID.', 'contact-not-known')

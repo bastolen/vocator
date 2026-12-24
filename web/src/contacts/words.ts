@@ -31,6 +31,14 @@ const en = {
   badPhone: 'A phone number has at least one digit.',
   usedTitle: 'Another contact has the same value.',
   usedText: (fields: string) => `Check ${fields}. You can still save it.`,
+  similarTitle: 'This may be the same person',
+  similarText: 'When you save it anyway, they are in the list of possible duplicates.',
+  similarHidden: (count: number, shown: string) =>
+    plural('en', count, {
+      one: '1 contact that you may not see',
+      other: `${shown} contacts that you may not see`,
+    }),
+  newTab: '(opens in a new tab)',
   saveAnyway: 'Save anyway',
   badEmail: 'This is not an email address, such as anna@example.com.',
   externalId: 'External ID',
@@ -86,6 +94,14 @@ const nl: typeof en = {
   badPhone: 'In een telefoonnummer staat minstens één cijfer.',
   usedTitle: 'Een ander contact heeft dezelfde waarde.',
   usedText: (fields) => `Controleer ${fields}. Je kunt het toch opslaan.`,
+  similarTitle: 'Dit is misschien dezelfde persoon',
+  similarText: 'Als je toch opslaat, staan ze in de lijst met mogelijk dubbele contacten.',
+  similarHidden: (count, shown) =>
+    plural('nl', count, {
+      one: '1 contact dat je niet mag zien',
+      other: `${shown} contacten die je niet mag zien`,
+    }),
+  newTab: '(opent in een nieuw tabblad)',
   saveAnyway: 'Toch opslaan',
   badEmail: 'Dit is geen e-mailadres, zoals anna@example.com.',
   externalId: 'Extern ID',

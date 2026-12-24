@@ -86,7 +86,7 @@ const en = {
         })
       : 'No contact has this field filled in.',
   inUseTitle: (title: string) => `${title} is in use`,
-  inUse: 'You cannot delete it while these use it. Take the merge tag out of them first:',
+  inUse: 'You cannot delete it while these use it. Take the field out of them first:',
   inUseHidden: (count: number, shown: string) =>
     plural('en', count, {
       one: '1 email or pattern that you may not see',
@@ -95,6 +95,8 @@ const en = {
   close: 'Close',
   usesEmail: 'Email',
   usesPattern: 'Pattern',
+  usesRules: (count: number, shown: string) =>
+    plural('en', count, { one: '1 duplicate rule', other: `${shown} duplicate rules` }),
   deleteText: (days: string) =>
     `You can restore it for ${days} days. After that, its values are erased.`,
   deleted: 'Deleted fields',
@@ -191,7 +193,7 @@ const nl: typeof en = {
         })
       : 'Bij geen enkel contact is dit veld ingevuld.',
   inUseTitle: (title) => `${title} is in gebruik`,
-  inUse: 'Je kunt het niet verwijderen zolang deze het gebruiken. Haal de merge tag er eerst uit:',
+  inUse: 'Je kunt het niet verwijderen zolang deze het gebruiken. Haal het veld er eerst uit:',
   inUseHidden: (count, shown) =>
     plural('nl', count, {
       one: '1 e-mail of patroon dat je niet mag zien',
@@ -200,6 +202,11 @@ const nl: typeof en = {
   close: 'Sluiten',
   usesEmail: 'E-mail',
   usesPattern: 'Patroon',
+  usesRules: (count, shown) =>
+    plural('nl', count, {
+      one: '1 regel voor dubbele contacten',
+      other: `${shown} regels voor dubbele contacten`,
+    }),
   deleteText: (days) =>
     `Je kunt het ${days} dagen lang terugzetten. Daarna worden de waarden gewist.`,
   deleted: 'Verwijderde velden',

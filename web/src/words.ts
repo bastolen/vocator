@@ -29,7 +29,13 @@ const en = {
     'not-allowed': 'Your role does not allow this.',
     'no-field': 'This field does not exist any more.',
     'field-name-taken': 'There is already a field with this name.',
-    'field-in-use': 'An email or a pattern uses this field, so you cannot delete it.',
+    'field-in-use':
+      'An email, a pattern or a duplicate rule uses this field, so you cannot delete it.',
+    'duplicate-field': 'A field cannot be compared in this way. Reload the page and try again.',
+    'duplicate-all-empty': 'At least one field has to be filled in.',
+    'duplicate-fuzzy-update': 'A rule with a fuzzy field can only show possible duplicates.',
+    'no-duplicate-rule': 'This rule does not exist any more.',
+    'no-duplicate-pair': 'These contacts are not in the list any more.',
     'field-value': 'This value does not fit in the field.',
     'field-required': 'This field is required.',
     'field-range': 'The lowest number is higher than the highest.',
@@ -567,7 +573,15 @@ const nl: typeof en = {
     'switched-off': 'Je account is uitgeschakeld. Vraag een beheerder om hulp.',
     'not-allowed': 'Dit mag niet met jouw rol.',
     'no-field': 'Dit veld bestaat niet meer.',
-    'field-in-use': 'Een e-mail of patroon gebruikt dit veld, dus je kunt het niet verwijderen.',
+    'field-in-use':
+      'Een e-mail, patroon of regel voor dubbele contacten gebruikt dit veld, dus je kunt het niet verwijderen.',
+    'duplicate-field':
+      'Een veld kan niet op deze manier worden vergeleken. Laad de pagina opnieuw en probeer het nog eens.',
+    'duplicate-all-empty': 'Minstens één veld moet ingevuld zijn.',
+    'duplicate-fuzzy-update':
+      'Een regel met een fuzzy veld kan alleen mogelijk dubbele contacten tonen.',
+    'no-duplicate-rule': 'Deze regel bestaat niet meer.',
+    'no-duplicate-pair': 'Deze contacten staan niet meer in de lijst.',
     'field-name-taken': 'Er is al een veld met deze naam.',
     'field-value': 'Deze waarde past niet in het veld.',
     'field-required': 'Dit veld is verplicht.',

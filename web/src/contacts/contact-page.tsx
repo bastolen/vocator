@@ -22,6 +22,7 @@ import {
 } from '@vocator/ui-kit'
 import { useState, type ComponentType, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
+import { ContactDuplicates } from '../duplicates/contact-duplicates.tsx'
 import { ShownValue } from '../fields/field-value.tsx'
 import { bySection, type ContactField } from '../fields/use-fields.ts'
 import { fieldWords } from '../fields/words.ts'
@@ -145,6 +146,7 @@ function Person({ contact, reload }: { contact: OneContact; reload: () => void }
       {isWide && timeline}
       <Stack key="details" gap="large">
         <ContactDetails contact={contact} about={about.data} onEdit={() => setOpen('edit')} />
+        <ContactDuplicates contact={contact} about={about.data} />
         {bySection(about.data?.fields.filter(({ section }) => section) ?? []).map(
           ([section, fields]) => (
             <Section key={section} title={section}>

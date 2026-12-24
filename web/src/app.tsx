@@ -16,6 +16,7 @@ import {
 import { useEffect, useRef } from 'react'
 import type {
   PluginBlockInfo,
+  PluginComparison,
   PluginContactEvent,
   PluginFieldType,
   PluginMenu,
@@ -26,6 +27,8 @@ import { ConfirmPassword } from './confirm-password.tsx'
 import { ContactPage } from './contacts/contact-page.tsx'
 import { ContactsPage } from './contacts/contacts-page.tsx'
 import { NewContact } from './contacts/new-contact.tsx'
+import { DuplicatesPage } from './duplicates/duplicates-page.tsx'
+import { DuplicateRulesPage } from './duplicates/rules-page.tsx'
 import { ComparePage } from './emails/compare-page.tsx'
 import { EmailPage } from './emails/email-page.tsx'
 import { EmailsPage } from './emails/emails-page.tsx'
@@ -68,6 +71,7 @@ export interface Plugin {
   blocks: PluginBlockInfo[]
   parts: PluginPart[]
   fieldTypes: PluginFieldType[]
+  comparisons: PluginComparison[]
   contactEvents: PluginContactEvent[]
   error: string | null
   screen: string | null
@@ -168,6 +172,7 @@ function Workspace({
                       <>
                         <Route path="/contacts" element={<ContactsPage />} />
                         <Route path="/contacts/new" element={<NewContact asPage />} />
+                        <Route path="/contacts/duplicates" element={<DuplicatesPage />} />
                         <Route path="/contacts/:id" element={<ContactPage />} />
                       </>
                     )}
@@ -199,6 +204,9 @@ function Workspace({
                     )}
                     {user.may('fields.view') && (
                       <Route path="/settings/contact-fields" element={<FieldsPage />} />
+                    )}
+                    {user.may('duplicates.view') && (
+                      <Route path="/settings/duplicate-rules" element={<DuplicateRulesPage />} />
                     )}
                     {user.may('themes.manage') && (
                       <Route path="/settings/themes" element={<ThemesPage />} />
