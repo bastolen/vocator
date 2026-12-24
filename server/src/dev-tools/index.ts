@@ -145,8 +145,7 @@ export async function createDevTools(options: Options) {
     if (confirmed !== database && (await hasOwnData())) {
       throw fail(409, `You have your own data in the database ${database}.`, 'confirm-database')
     }
-    await tool.add(db, count)
-    response.json({ added: count })
+    response.json({ added: (await tool.add(db, count)) ?? count })
   })
   return Router().use('/dev-tools', router)
 }

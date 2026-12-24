@@ -73,8 +73,9 @@ also after you hide it. There you can:
 - see the branch, the database and the address, and open the inbox
 - sign in as any user with one click, without a password or a second step
 - add as many example contacts, anonymous visitors, emails and patterns as you want
+- add example contact fields in three groups, and fill them in for the example contacts
 
-The tools only add, and never change or delete what is there. When you made users yourself in this database,
+The tools only add, and never change or delete what someone made. When you made users yourself in this database,
 they first ask whether you really want examples in it.
 
 To add your own kind of example data, put a file in `server/src/dev-tools/tools`. The panel finds it by itself, and

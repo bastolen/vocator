@@ -1,4 +1,5 @@
 import { sql } from 'kysely'
+import { findExampleFields, makeValues } from '../fields.ts'
 import { maybe, past, pick, random, since, unique, type Tool } from '../tool.ts'
 
 const firstNames = [
@@ -37,6 +38,7 @@ export default {
       .where('name', 'in', Object.keys(fields))
       .where('deletedAt', 'is', null)
       .execute()
+    const examples = await findExampleFields(db)
 
     const contacts = Array.from({ length: count }, (_, n) => {
       const id = unique()
@@ -46,17 +48,20 @@ export default {
       const reachable = n % 50 !== 7
       const shares = n % 30 === 1
       const createdAt = past()
-      const values = known.map(({ name }) => [name, fields[name]!()] as const)
+      const phone = maybe(0.6, () => `+31 6 ${digits(8)}`)
+      const general = Object.fromEntries(
+        known.map(({ name }) => [name, fields[name]!()]).filter(([, value]) => value !== null),
+      )
+      const more = makeValues(examples, { createdAt, phone, ...general })
       return {
         // In the order of when they were added, like the ids that PostgreSQL makes.
         id: sql<string>`uuidv7(${createdAt}::timestamptz - now())`,
-        ...{ firstName, lastName, createdAt },
+        ...{ firstName, lastName, createdAt, phone },
         email: reachable || shares ? `${shares ? 'family' : 'contact'}.${id}@example.com` : null,
         externalId: !reachable || shares || Math.random() < 0.3 ? `EX-${id}` : null,
-        phone: maybe(0.6, () => `+31 6 ${digits(8)}`),
         ownerId: owners.length ? maybe(0.6, () => pick(owners).id) : null,
         activeAt: maybe(0.85, () => since(createdAt)),
-        fields: JSON.stringify(Object.fromEntries(values.filter(([, value]) => value !== null))),
+        fields: JSON.stringify({ ...general, ...more }),
       }
     })
     // Someone else in the family of the one before.

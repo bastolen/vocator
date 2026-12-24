@@ -99,7 +99,8 @@ const NewFieldOfPerson = NewField.extend({
   groupId: z.uuid().optional(),
 })
 const NewFieldOfPlugin = NewField.extend({ group: GroupTitle.optional() })
-const atTheEnd = sql<number>`(
+/** The position after every other field. */
+export const atTheEnd = sql<number>`(
   select coalesce(max(position), 0) + 1 from (
     select position from contact_fields union all select position from standard_contact_fields
   ) field
