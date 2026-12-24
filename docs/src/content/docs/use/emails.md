@@ -19,6 +19,8 @@ HTML and use it somewhere else.
    preformatted text, social icons, columns, a group, a divider, a spacer, or one of the
    [blocks with pictures](#pictures). Or insert a [pattern](patterns.md) that you made before. Choose one at the side, or drag it to its place. **Search** finds blocks and patterns by their name.
 
+![The editor, with the blocks on the left and the settings on the right](../../../assets/editor-light.png)
+
 Click a block to change it. The toolbar above the email then has what you can do with it: move, duplicate or
 delete it, make text bold or italic, or add a link. **Turn into** makes a text, a heading, a list or a quote
 of what you wrote. The other settings of the block are on the right. On a small screen, **Settings** in the toolbar

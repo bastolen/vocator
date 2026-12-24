@@ -9,8 +9,8 @@
 **Open source marketing automation that you install yourself.** Your contacts and campaigns stay on
 your own server.
 
-Vocator is still being built. It now has users, roles, a login and plugins. Contacts, segments,
-emails and campaigns come next.
+Vocator is still being built. It now has users, roles, a login, plugins and an editor for
+emails. Contacts, segments and campaigns come next.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/src/assets/users-dark.png" />
