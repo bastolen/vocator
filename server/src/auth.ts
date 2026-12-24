@@ -5,7 +5,6 @@ import { emails } from '@vocator/emails'
 import type { Database, User } from '@vocator/plugin-kit/server'
 import { betterAuth, getCurrentAdapter, type BetterAuthPlugin } from 'better-auth'
 import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from 'better-auth/api'
-import { parseEnvelope, symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto'
 import { fromNodeHeaders, toNodeHandler } from 'better-auth/node'
 import { twoFactor } from 'better-auth/plugins'
 import type { Request, RequestHandler, Response } from 'express'
@@ -24,11 +23,11 @@ import {
 import { mayEmail } from './email-limits.ts'
 import { emailTaken, fail, isTaken } from './errors.ts'
 import { countFailure } from './failures.ts'
-import type { SendMail } from './mail.ts'
+import type { Mail } from './mail.ts'
 import { hashPassword, createVerifyPassword } from './passwords.ts'
 import { createUser } from './permissions.ts'
 import { claimCode, findSteps, isStrong, type Step } from './second-step.ts'
-import { readSecrets } from './secrets.ts'
+import { createVault, readSecrets } from './secrets.ts'
 import { createNotify } from './security-emails.ts'
 import { addressHeader } from './visitor.ts'
 
@@ -52,10 +51,10 @@ interface Options {
   db: Kysely<Database>
   /** The address people open Vocator at. */
   publicUrl: string
-  organisation?: string
   /** SECRET, see `readSecrets`. Signs the cookies, and hides the secrets of apps in the database. */
   secret: string
-  sendMail?: SendMail
+  /** Without it nobody gets an email. */
+  mail?: Mail
 }
 
 interface Visitor {
@@ -67,9 +66,10 @@ interface Visitor {
 }
 
 /** Everything about logging in. Better Auth does the passwords, sessions and cookies. */
-export function createAuth({ db, publicUrl, organisation, secret, sendMail }: Options) {
+export function createAuth({ db, publicUrl, secret, mail }: Options) {
   const secrets = readSecrets(secret)
-  const notify = createNotify({ publicUrl, sendMail })
+  const vault = createVault(secret)
+  const notify = createNotify({ publicUrl, mail })
   const passwordUrl = (token: string) => `${publicUrl}/auth/choose-password#${token}`
 
   /** The entry for the activity log that belongs to the password being saved, and the reader's language. */
@@ -127,10 +127,10 @@ export function createAuth({ db, publicUrl, organisation, secret, sendMail }: Op
           storeOTP: 'hashed',
           period: codeMinutes,
           sendOTP:
-            sendMail &&
+            mail &&
             (async ({ user, otp }, context) => {
               const make = emails(context?.headers?.get('accept-language'))
-              await sendMail({
+              await mail.send({
                 to: user.email,
                 ...(await make.code({ name: user.name, code: otp, minutes: codeMinutes })),
               })
@@ -140,7 +140,7 @@ export function createAuth({ db, publicUrl, organisation, secret, sendMail }: Op
       answerWithSteps(db),
       passkey({
         rpID: new URL(publicUrl).hostname,
-        rpName: organisation ? `Vocator, ${organisation}` : 'Vocator',
+        rpName: 'Vocator',
         origin: new URL(publicUrl).origin,
         // With a fingerprint, face or PIN, a passkey is both steps at once: something that someone
         // has, and something that they are or know.
@@ -167,7 +167,7 @@ export function createAuth({ db, publicUrl, organisation, secret, sendMail }: Op
         await (known?.twoFactorEnabled ? skipWait : forgetAttempts)(db, user.email)
       },
       sendResetPassword:
-        sendMail &&
+        mail &&
         (async ({ user, token }, request) => {
           // Not waiting for this, because that would give away which users exist. So the answer is also
           // the same after the last email of this hour.
@@ -176,12 +176,13 @@ export function createAuth({ db, publicUrl, organisation, secret, sendMail }: Op
           )
 
           async function sendPasswordLink() {
+            if (!(await mail!.canSend())) return
             if (!(await mayEmail(db, user.id, 'password'))) return
             await record(db, { kind: 'password.asked', subject: user, address: addressOf(request) })
             const make = emails(request?.headers.get('accept-language'))
             const link = passwordUrl(token)
-            const mail = await make.newPassword({ name: user.name, link, hours: 1 })
-            await sendMail!({ to: user.email, ...mail })
+            const email = await make.newPassword({ name: user.name, link, hours: 1 })
+            await mail!.send({ to: user.email, ...email })
           }
         }),
     },
@@ -298,7 +299,8 @@ export function createAuth({ db, publicUrl, organisation, secret, sendMail }: Op
       await forgetAttempts(db, email)
       if (step !== 'backup') return
       const language = context.headers?.get('accept-language')
-      return notify({ to: { name, email }, language, address }, { kind: 'codeUsed' })
+      void notify({ to: { name, email }, language, address }, { kind: 'codeUsed' })
+      return
     }
     if (!isAPIError(returned) || !codePaths[context.path!]) return
     if (!wrongCode.includes(returned.body?.code ?? '')) return
@@ -318,13 +320,6 @@ export function createAuth({ db, publicUrl, organisation, secret, sendMail }: Op
       notify({ to: user, language, address }, { kind: 'wrongCodes' })
     }
   }
-
-  /** The key from SECRET, for what may not be readable in a copy of the database. */
-  const encrypt = async (data: string) =>
-    symmetricEncrypt({ key: (await auth.$context).secretConfig, data })
-  const decrypt = async (data: string) =>
-    symmetricDecrypt({ key: (await auth.$context).secretConfig, data })
-  const hasNewestSecret = (data: string) => parseEnvelope(data)?.version === secrets[0]!.version
 
   async function deleteLinks(userId: string) {
     await db.deleteFrom('userLinks').where('value', '=', userId).execute()
@@ -467,7 +462,7 @@ export function createAuth({ db, publicUrl, organisation, secret, sendMail }: Op
     const { internalAdapter } = await auth.$context
     await internalAdapter.createVerificationValue({
       identifier: `email-code:${userId}`,
-      value: await encrypt(code),
+      value: await vault.encrypt(code),
       expiresAt: new Date(Date.now() + codeMinutes * 60 * 1000),
     })
     return code
@@ -478,7 +473,7 @@ export function createAuth({ db, publicUrl, organisation, secret, sendMail }: Op
     const { internalAdapter } = await auth.$context
     const identifier = `email-code:${userId}`
     const sent = await internalAdapter.findVerificationValue(identifier)
-    if (!sent || (await decrypt(sent.value)) !== code) return false
+    if (!sent || (await vault.decrypt(sent.value)) !== code) return false
     return Boolean(await internalAdapter.consumeVerificationValue(identifier))
   }
 
@@ -638,9 +633,6 @@ export function createAuth({ db, publicUrl, organisation, secret, sendMail }: Op
     changeMode,
     tellAboutEmail,
     notify,
-    encrypt,
-    decrypt,
-    hasNewestSecret,
     api: auth.api,
   }
 }

@@ -27,7 +27,7 @@ export interface Words {
   invitation: {
     subject: (from: string) => string
     title: string
-    text: (from: string, organisation?: string) => string
+    text: (from: string) => string
     next: string
     button: string
     surprise: string
@@ -38,6 +38,7 @@ export interface Words {
     text: (minutes: number) => string
     surprise: string
   }
+  test: { subject: string; text: string; next: string; surprise: string }
   security: {
     from: (address: string) => string
     button: string
@@ -61,8 +62,7 @@ const en: Words = {
   invitation: {
     subject: (from) => `${from} invited you to Vocator`,
     title: 'You are invited',
-    text: (from, organisation) =>
-      `${from} invited you to ${organisation ? `the Vocator of ${organisation}` : 'Vocator'}.`,
+    text: (from) => `${from} invited you to Vocator.`,
     next: 'Choose a password to start. The link works once, within 48 hours.',
     button: 'Choose your password',
     surprise: 'Do you not know who sent this? Then you can ignore this email.',
@@ -74,6 +74,12 @@ const en: Words = {
       `Type this code in Vocator. It works once, within ${minutes} minutes. Never give it to someone else.`,
     surprise:
       'Did you not ask for this? Then someone knows your password. Sign in and choose a new one.',
+  },
+  test: {
+    subject: 'Test email from Vocator',
+    text: 'This mail server works: Vocator can send email with it.',
+    next: 'These settings are saved, and Vocator now uses them.',
+    surprise: 'Did you not ask for this? Then tell an administrator of your Vocator.',
   },
   security: {
     from: (address) => `It was done from the IP address ${address}.`,
@@ -151,8 +157,7 @@ const nl: Words = {
   invitation: {
     subject: (from) => `${from} nodigt je uit voor Vocator`,
     title: 'Je bent uitgenodigd',
-    text: (from, organisation) =>
-      `${from} nodigt je uit voor ${organisation ? `de Vocator van ${organisation}` : 'Vocator'}.`,
+    text: (from) => `${from} nodigt je uit voor Vocator.`,
     next: 'Kies een wachtwoord om te beginnen. De link werkt één keer, binnen 48 uur.',
     button: 'Kies je wachtwoord',
     surprise: 'Weet je niet van wie dit komt? Dan kun je deze e-mail negeren.',
@@ -164,6 +169,12 @@ const nl: Words = {
       `Vul deze code in bij Vocator. De code werkt één keer, binnen ${minutes} minuten. Geef hem nooit aan iemand anders.`,
     surprise:
       'Heb je hier niet om gevraagd? Dan kent iemand je wachtwoord. Log in en kies een nieuw wachtwoord.',
+  },
+  test: {
+    subject: 'Testmail van Vocator',
+    text: 'Deze mailserver werkt: Vocator kan er e-mail mee versturen.',
+    next: 'Deze instellingen zijn opgeslagen, en Vocator gebruikt ze nu.',
+    surprise: 'Heb je hier niet om gevraagd? Vertel het dan een beheerder van je Vocator.',
   },
   security: {
     from: (address) => `Dit gebeurde vanaf het IP-adres ${address}.`,

@@ -12,7 +12,6 @@ services:
       DATABASE_URL: postgres://vocator:${DATABASE_PASSWORD:?Run ./setup.sh first}@db:5432/vocator
       SECRET: ${SECRET:?Run ./setup.sh first}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:${PORT:-4000}}
-      ORGANISATION: ${ORGANISATION:-}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}
       ACTIVITY_DAYS: ${ACTIVITY_DAYS:-31}

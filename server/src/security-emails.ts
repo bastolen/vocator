@@ -1,9 +1,9 @@
 import { emails, type SecurityEvent } from '@vocator/emails'
-import type { SendMail } from './mail.ts'
+import type { Mail } from './mail.ts'
 
 interface Options {
   publicUrl: string
-  sendMail?: SendMail
+  mail?: Mail
 }
 
 interface About {
@@ -15,15 +15,17 @@ interface About {
 
 /**
  * Tells someone that something about signing in to their account changed, so they notice it when it
- * was not them. Nothing waits for the mail server, and a change does not fail with it.
+ * was not them. A request does not wait for this, and a change does not fail with it.
  */
-export function createNotify({ publicUrl, sendMail }: Options) {
+export function createNotify({ publicUrl, mail }: Options) {
   return ({ to, language, address }: About, event: SecurityEvent) => {
-    if (!sendMail) return
-    emails(language)
-      .security({ name: to.name, event, address, link: `${publicUrl}/auth/settings/security` })
-      .then((mail) => sendMail({ to: to.email, ...mail }))
-      .catch((error) => console.error('Could not send a security email.', error))
+    const link = `${publicUrl}/auth/settings/security`
+    async function tell() {
+      if (!(await mail?.canSend())) return
+      const email = await emails(language).security({ name: to.name, event, address, link })
+      await mail!.send({ to: to.email, ...email })
+    }
+    return tell().catch((error) => console.error('Could not send a security email.', error))
   }
 }
 

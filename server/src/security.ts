@@ -14,7 +14,7 @@ import { codeMinutes, type Auth } from './auth.ts'
 import { mayEmail } from './email-limits.ts'
 import { fail } from './errors.ts'
 import { countFailure } from './failures.ts'
-import type { SendMail } from './mail.ts'
+import type { Mail } from './mail.ts'
 import {
   claimCode,
   findSteps,
@@ -24,6 +24,7 @@ import {
   makeBackupCodes,
   type Step,
 } from './second-step.ts'
+import type { Vault } from './secrets.ts'
 
 const Id = z.object({ id: z.uuid() })
 const Code = z.object({ code: z.string().max(20) })
@@ -43,12 +44,12 @@ interface Options {
   db: Kysely<Database>
   auth: Auth
   allow: PluginContext['allow']
-  organisation?: string
-  sendMail?: SendMail
+  vault: Vault
+  mail: Mail
 }
 
 /** The routes for how someone signs in themselves, at `/auth/api/security`. */
-export function securityRouter({ db, auth, allow, organisation, sendMail }: Options) {
+export function securityRouter({ db, auth, allow, vault, mail }: Options) {
   const router = Router()
   router.use(allow('signed-in'))
   router.use((request, response, next) => {
@@ -79,7 +80,7 @@ export function securityRouter({ db, auth, allow, organisation, sendMail }: Opti
       byEmail,
       passkeys,
       backupCodes: app || byEmail || count ? await countBackupCodes(id) : null,
-      mayUseEmail: Boolean(sendMail) && !admin && !app,
+      mayUseEmail: !admin && !app && (await mail.canSend()),
       sessions: sessions
         .map((session) => ({ ...session, current: session.id === response.locals.sessionId }))
         .sort((one, other) => Number(other.current) - Number(one.current)),
@@ -111,14 +112,13 @@ export function securityRouter({ db, auth, allow, organisation, sendMail }: Opti
   // An app gets a new secret, which only counts once it gave a right code for it.
   router.post('/app', async (request, response) => {
     const secret = base32.encode(randomBytes(20), { padding: false })
-    const newSecret = await auth.encrypt(`base32:${secret}`)
+    const newSecret = await vault.encrypt(`base32:${secret}`)
     await db
       .insertInto('secondSteps')
       .values({ userId: request.user.id, newSecret })
       .onConflict((conflict) => conflict.column('userId').doUpdateSet({ newSecret }))
       .execute()
-    const issuer = organisation ? `Vocator (${organisation})` : 'Vocator'
-    response.json({ secret, uri: codesOf(secret).url(issuer, request.user.email) })
+    response.json({ secret, uri: codesOf(secret).url('Vocator', request.user.email) })
   })
 
   router.post('/app/confirm', async (request, response) => {
@@ -132,7 +132,7 @@ export function securityRouter({ db, auth, allow, organisation, sendMail }: Opti
     const newSecret = row?.newSecret
     if (!newSecret) throw startAgain()
     await tryCode(request, async () => {
-      const secret = (await auth.decrypt(newSecret)).replace(/^base32:/, '')
+      const secret = (await vault.decrypt(newSecret)).replace(/^base32:/, '')
       return (await codesOf(secret).verify(code)) && claimCode(db, id, code)
     })
     const backupCodes = await db.transaction().execute(async (transaction) => {
@@ -165,12 +165,12 @@ export function securityRouter({ db, auth, allow, organisation, sendMail }: Opti
       throw fail(429, 'Too many codes were sent. Wait 15 minutes.', 'too-many-emails')
     }
     const code = await auth.makeEmailCode(id)
-    const mail = await emails(request.headers['accept-language']).code({
+    const message = await emails(request.headers['accept-language']).code({
       name,
       code,
       minutes: codeMinutes,
     })
-    await sendMail!({ to: email, ...mail }).catch((error) => {
+    await mail.send({ to: email, ...message }).catch((error) => {
       console.error('Could not send a code.', error)
       throw fail(400, 'The email could not be sent.', 'not-sent')
     })
@@ -198,7 +198,7 @@ export function securityRouter({ db, auth, allow, organisation, sendMail }: Opti
 
   async function requireEmailAllowed(userId: string) {
     const { admin, app } = await findSteps(db, userId)
-    if (!sendMail || admin || app) {
+    if (admin || app || !(await mail.canSend())) {
       throw fail(403, 'This account cannot use codes by email.', 'no-email-codes')
     }
   }
@@ -378,7 +378,7 @@ export function securityRouter({ db, auth, allow, organisation, sendMail }: Opti
 
   async function saveBackupCodes(transaction: Kysely<Database>, userId: string) {
     const codes = makeBackupCodes()
-    const backupCodes = await auth.encrypt(JSON.stringify(codes))
+    const backupCodes = await vault.encrypt(JSON.stringify(codes))
     await transaction
       .insertInto('secondSteps')
       .values({ userId, backupCodes })
@@ -395,7 +395,7 @@ export function securityRouter({ db, auth, allow, organisation, sendMail }: Opti
       .where('userId', '=', userId)
       .executeTakeFirst()
     if (!row?.backupCodes) return 0
-    const codes = await auth.decrypt(row.backupCodes).catch(() => '[]')
+    const codes = await vault.decrypt(row.backupCodes).catch(() => '[]')
     return (JSON.parse(codes) as string[]).length
   }
 

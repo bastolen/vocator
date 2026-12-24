@@ -16,7 +16,7 @@ export function LoginApp() {
 }
 
 function Screens({ session, reload }: { session: Session; reload: () => void }) {
-  const { user, settingUp, organisation, needsSetup, canEmail } = session
+  const { user, settingUp, needsSetup, canEmail } = session
   // Who has just made their account in the setup.
   const [newUser, setNewUser] = useState<string>()
 
@@ -27,10 +27,7 @@ function Screens({ session, reload }: { session: Session; reload: () => void }) 
 
   return (
     <Routes>
-      <Route
-        path="/auth/choose-password"
-        element={<ChoosePassword organisation={organisation} />}
-      />
+      <Route path="/auth/choose-password" element={<ChoosePassword />} />
       {user ? (
         <Route path="*" element={<Leave to={wantedPage()} />} />
       ) : settingUp ? (
@@ -50,10 +47,7 @@ function Screens({ session, reload }: { session: Session; reload: () => void }) 
         </>
       ) : (
         <>
-          <Route
-            path="/auth/login"
-            element={<Login organisation={organisation} newUser={newUser} onDone={reload} />}
-          />
+          <Route path="/auth/login" element={<Login newUser={newUser} onDone={reload} />} />
           <Route path="/auth/forgot-password" element={<ForgotPassword canEmail={canEmail} />} />
           <Route path="*" element={<Navigate to="/auth/login" replace />} />
         </>

@@ -14,6 +14,8 @@ const everything: Permissions = {
   'users.delete': 'all',
   'activity.view': 'all',
   'plugins.view': 'all',
+  'mail.view': 'all',
+  'mail.edit': 'all',
 }
 
 beforeAll(async () => {
@@ -61,10 +63,12 @@ test('each permission opens its own part and nothing else', async () => {
     'users.view': (send) => send('/auth/api/users'),
     'users.edit': (send) => send(`/auth/api/users/${user.id}`, put(user.change)),
     'activity.view': (send) => send('/auth/api/activity'),
+    'mail.view': (send) => send('/auth/api/mail'),
     'users.delete': (send) => send(`/auth/api/users/${user.id}`, remove),
   }
   for (const permission of Object.keys(allowed)) {
     const someone = await vocator.logInWithRole({ [permission]: 'all' })
+    await expectRefused(someone('/auth/api/mail', put({})))
     for (const [key, ask] of Object.entries(allowed)) {
       if (key !== permission) await expectRefused(ask(someone))
     }

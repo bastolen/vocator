@@ -1,6 +1,7 @@
 import type { Database } from '@vocator/plugin-kit/server'
+import { parseEnvelope, symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto'
 import type { Kysely } from 'kysely'
-import type { Auth } from './auth.ts'
+import type { Encrypted } from './settings.ts'
 
 /**
  * Reads SECRET: one secret, or several with their versions, such as `2:new,1:old`. The first one is
@@ -23,13 +24,31 @@ export function readSecrets(text: string) {
   return secrets
 }
 
+export type Vault = ReturnType<typeof createVault>
+
+/** Encrypts with SECRET what may not be readable in a copy of the database. */
+export function createVault(secret: string) {
+  const secrets = readSecrets(secret)
+  const newest = secrets[0]!.version
+  const key = {
+    keys: new Map(secrets.map(({ version, value }) => [version, value])),
+    currentVersion: newest,
+  }
+  return {
+    encrypt: (data: string) => symmetricEncrypt({ key, data }),
+    decrypt: (data: string) => symmetricDecrypt({ key, data }),
+    hasNewestSecret: (data: string) => parseEnvelope(data)?.version === newest,
+  }
+}
+
 const encrypted = ['secret', 'newSecret', 'backupCodes'] as const
 
 /**
  * Encrypts everything again that still has an older secret, so that one can go from SECRET. What
  * needs a secret that is not there stays as it is, for when someone puts that secret back.
  */
-export async function useNewestSecret(db: Kysely<Database>, auth: Auth) {
+export async function useNewestSecret(db: Kysely<Database>, vault: Vault) {
+  await renewSettings(db, vault)
   const rows = await db
     .selectFrom('secondSteps')
     .select(['userId', ...encrypted])
@@ -38,15 +57,15 @@ export async function useNewestSecret(db: Kysely<Database>, auth: Auth) {
   for (const { userId, ...row } of rows) {
     for (const column of encrypted) {
       const old = row[column]
-      if (!old || auth.hasNewestSecret(old)) continue
-      const text = await auth.decrypt(old).catch(() => undefined)
+      if (!old || vault.hasNewestSecret(old)) continue
+      const text = await vault.decrypt(old).catch(() => undefined)
       if (text === undefined) {
         unreadable.add(userId)
         continue
       }
       await db
         .updateTable('secondSteps')
-        .set({ [column]: await auth.encrypt(text) })
+        .set({ [column]: await vault.encrypt(text) })
         .where('userId', '=', userId)
         // Another copy of Vocator can have changed it in the meantime.
         .where(column, '=', old)
@@ -57,5 +76,32 @@ export async function useNewestSecret(db: Kysely<Database>, auth: Auth) {
     console.warn(
       `The authenticator apps and backup codes of ${unreadable.size} people do not work, because the secret they were made with is not in SECRET.`,
     )
+  }
+}
+
+/** The same for the secret settings, see settings.ts. */
+async function renewSettings(db: Kysely<Database>, vault: Vault) {
+  const rows = await db.selectFrom('settings').select(['name', 'value', 'version']).execute()
+  for (const { name, value, version } of rows) {
+    const renewed: Record<string, unknown> = {}
+    for (const [key, setting] of Object.entries(value)) {
+      const old = (setting as Partial<Encrypted> | null)?.encrypted
+      if (!old || vault.hasNewestSecret(old)) continue
+      const text = await vault.decrypt(old).catch(() => undefined)
+      if (text !== undefined) renewed[key] = { encrypted: await vault.encrypt(text) }
+      else {
+        console.warn(
+          `Vocator cannot read the saved setting "${name}", because the secret it was made with is not in SECRET.`,
+        )
+      }
+    }
+    if (!Object.keys(renewed).length) continue
+    await db
+      .updateTable('settings')
+      .set({ value: { ...value, ...renewed } })
+      .where('name', '=', name)
+      // Someone can have changed it in the meantime.
+      .where('version', '=', version)
+      .execute()
   }
 }

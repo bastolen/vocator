@@ -14,14 +14,11 @@ export const config = {
   port,
   // The address people open Vocator at. Links in emails start with it.
   publicUrl: (process.env.PUBLIC_URL || `http://localhost:${port}`).replace(/\/+$/, ''),
-  // Whose Vocator this is, for the login screen and the emails.
-  organisation: process.env.ORGANISATION || undefined,
   // Signs the login cookies. Not in the database, so a copy of the database is not enough to log in.
   // Can be several, see secrets.ts.
   secret: process.env.SECRET ?? '',
-  // Where to send emails, such as smtp://name:password@smtp.example.com:587
-  smtpUrl: process.env.SMTP_URL,
-  mailFrom: process.env.MAIL_FROM,
+  // For what administrators can also set in Vocator itself, see settings.ts.
+  env: process.env,
   // After how many days an entry of the activity log is deleted. Only a setting here, because an
   // administrator could otherwise use it to hide something.
   activityDays: Number(process.env.ACTIVITY_DAYS || 31),

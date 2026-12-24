@@ -5,7 +5,7 @@ import { dark, light, wine } from './theme.ts'
 import { words, type SecurityEvent } from './words.ts'
 
 const link = 'https://vocator.example.com/auth/choose-password#abc'
-const invited = { name: 'Ada', link, from: 'Bas', organisation: 'Atelier Noord' }
+const invited = { name: 'Ada', link, from: 'Bas' }
 
 test.each(Object.keys(words))(
   'every email has its link and a plain text version in %s',
@@ -68,6 +68,17 @@ test('a code is in the subject and the text, without a link', async () => {
   expect(text).toContain('012345')
   expect(html).not.toContain('<a')
 })
+
+test.each(Object.keys(words))(
+  'a test email says that the settings are saved in %s',
+  async (language) => {
+    const { subject, text, html } = await emails(language).test({ name: 'Ada' })
+    expect(subject).toContain('Vocator')
+    expect(text).toContain('Ada')
+    expect(text).toContain(words[language]!.test.next)
+    expect(html).not.toContain('<a')
+  },
+)
 
 test('a language without translations gets English', async () => {
   expect((await emails('fr-FR,fr;q=0.9').invitation(invited)).subject).toBe(

@@ -65,6 +65,26 @@ export const corePermissions: PermissionGroup[] = [
     ],
   },
   {
+    ...{ id: 'mail', title: 'Email', titles: { nl: 'E-mail' }, plugin: false },
+    permissions: [
+      {
+        ...{ key: 'mail.view', ...usualTitles.view!, owned: false },
+        description: 'See which mail server and sender Vocator uses, but not the password.',
+        descriptions: {
+          nl: 'Zien welke mailserver en afzender Vocator gebruikt, maar niet het wachtwoord.',
+        },
+      },
+      {
+        ...{ key: 'mail.edit', ...usualTitles.edit!, owned: false, needs: 'mail.view' },
+        description:
+          'Choose the mail server. Whoever has that one can read the links to sign in, also of administrators.',
+        descriptions: {
+          nl: 'De mailserver kiezen. Wie die beheert, kan de links om in te loggen lezen, ook die van beheerders.',
+        },
+      },
+    ],
+  },
+  {
     ...{ id: 'plugins', title: 'Plugins', titles: {}, plugin: false },
     permissions: [
       {

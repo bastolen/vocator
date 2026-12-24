@@ -3,8 +3,9 @@ import { checkActivityDays, forgetActivity } from './activity.ts'
 import { createApp } from './app.ts'
 import { config } from './config.ts'
 import { connect, migrate } from './database.ts'
-import { createMailer, type SendMail } from './mail.ts'
+import type { SendMail } from './mail.ts'
 import { migrations } from './migrations/index.ts'
+import type { Env } from './settings.ts'
 
 /** Connects to the database and brings its tables up to date. */
 export async function openDatabase() {
@@ -19,7 +20,8 @@ export async function openDatabase() {
 }
 
 interface Options {
-  /** Instead of the mail server from the settings. */
+  env?: Env
+  /** For when no mail server is set. */
   sendMail?: SendMail
   /** Sees every request first. */
   log?: RequestHandler
@@ -27,7 +29,7 @@ interface Options {
   webDir?: string
 }
 
-export async function start({ sendMail, log, webDir = config.webDir }: Options = {}) {
+export async function start({ env, sendMail, log, webDir = config.webDir }: Options = {}) {
   const { activityDays } = config
   checkActivityDays(activityDays)
   const db = await openDatabase()
@@ -41,8 +43,7 @@ export async function start({ sendMail, log, webDir = config.webDir }: Options =
     60 * 60 * 1000,
   )
 
-  sendMail ??= createMailer(config.smtpUrl, config.mailFrom)
-  const app = await createApp({ ...config, db, sendMail, log, webDir })
+  const app = await createApp({ ...config, ...(env && { env }), db, sendMail, log, webDir })
   const server = app.listen(config.port, config.host, (error) => {
     if (error) throw error
     console.log(`Vocator is running. Open ${config.publicUrl}`)

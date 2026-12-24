@@ -43,10 +43,10 @@ export function emails(acceptLanguage?: string | null) {
     },
 
     /** `from` is who invited them. */
-    invitation(invited: { name: string; link: string; from: string; organisation?: string }) {
-      const { name, link, from, organisation } = invited
+    invitation(invited: { name: string; link: string; from: string }) {
+      const { name, link, from } = invited
       const { subject, text: body, next, ...rest } = text.invitation
-      const who = body(from, organisation)
+      const who = body(from)
       return make(subject(from), {
         ...rest,
         preview: who,
@@ -60,6 +60,13 @@ export function emails(acceptLanguage?: string | null) {
       const { subject, title, text: body, surprise } = text.code
       const paragraphs = [text.hello(name), body(minutes)]
       return make(subject(code), { title, surprise, preview: body(minutes), paragraphs, code })
+    },
+
+    /** Shows that a mail server works, before someone saves it. */
+    test({ name }: { name: string }) {
+      const { subject, text: body, next, surprise } = text.test
+      const paragraphs = [text.hello(name), body, next]
+      return make(subject, { title: subject, surprise, preview: body, paragraphs })
     },
 
     /** Something about signing in changed. `link` goes to the page where people can look at it. */

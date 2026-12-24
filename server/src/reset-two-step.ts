@@ -1,9 +1,11 @@
 import { parseArgs } from 'node:util'
 import { Email } from './auth.ts'
 import { config } from './config.ts'
-import { createMailer } from './mail.ts'
+import { createMail, openMailSettings } from './mail.ts'
 import { resetSteps } from './second-step.ts'
+import { createVault } from './secrets.ts'
 import { createNotify } from './security-emails.ts'
+import { createSettings } from './settings.ts'
 import { openDatabase } from './start.ts'
 
 const help = `Takes away the second step of someone who lost their phone, passkeys and backup codes.
@@ -35,9 +37,10 @@ export async function resetTwoStep(args: string[]) {
       .where('email', '=', email)
       .executeTakeFirst()
     if (!user) throw new Error(`Nobody uses Vocator with the address ${email}.`)
+    const settings = createSettings(db, createVault(config.secret), config.env)
+    const mail = createMail(openMailSettings(settings))
     await resetSteps(db, user)
-    const sendMail = createMailer(config.smtpUrl, config.mailFrom)
-    createNotify({ publicUrl: config.publicUrl, sendMail })({ to: user }, { kind: 'reset' })
+    await createNotify({ publicUrl: config.publicUrl, mail })({ to: user }, { kind: 'reset' })
     console.log(`${user.name} can sign in with only a password now, at ${config.publicUrl}`)
   } finally {
     await db.destroy()

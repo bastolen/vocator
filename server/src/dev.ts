@@ -7,7 +7,9 @@ import { styleText } from 'node:util'
 import type { RequestHandler } from 'express'
 import { inbox } from './development.ts'
 import { config } from './config.ts'
-import { createMailer, type SendMail } from './mail.ts'
+import type { SendMail } from './mail.ts'
+import { check } from './settings.ts'
+import { smtp } from './smtp.ts'
 import { start } from './start.ts'
 
 const time = () => styleText('dim', new Date().toLocaleTimeString('en-GB'))
@@ -28,11 +30,13 @@ const log: RequestHandler = (request, response, next) => {
   next()
 }
 
-const send = createMailer(config.smtpUrl, config.mailFrom)!
+// Not as a setting from .env, so the page about email can be tried too.
+const { SMTP_URL, MAIL_FROM, ...env } = config.env
+const mailpit = check(smtp.settings, { url: SMTP_URL! })
 const sendMail: SendMail = async (mail) => {
-  await send(mail)
+  await smtp.send(mailpit, { ...mail, from: { name: 'Vocator', address: 'vocator@localhost' } })
   console.log(`${time()} Email to ${mail.to}: "${mail.subject}". Read it at ${inbox}`)
 }
 
 // The page as it is before a build, because Vite makes the real one.
-await start({ log, sendMail, webDir: join(import.meta.dirname, '../../web') })
+await start({ log, env, sendMail, webDir: join(import.meta.dirname, '../../web') })

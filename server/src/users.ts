@@ -6,7 +6,7 @@ import { z } from 'zod'
 import { changes, record } from './activity.ts'
 import { Email, hasNoPassword, Name, type Auth } from './auth.ts'
 import { emailTaken, fail, isLinked, isTaken } from './errors.ts'
-import type { SendMail } from './mail.ts'
+import type { Mail } from './mail.ts'
 import { adminOnly, covers } from './permissions.ts'
 import { resetSteps } from './second-step.ts'
 
@@ -20,15 +20,14 @@ interface Options {
   db: Kysely<Database>
   auth: Auth
   allow: PluginContext['allow']
-  organisation?: string
-  sendMail?: SendMail
+  mail: Mail
 }
 
 /**
  * The routes to manage users, at `/auth/api/users`. Whatever someone's own role allows, they cannot
  * change a user whose role can do more, or give such a role to anyone.
  */
-export function usersRouter({ db, auth, allow, organisation, sendMail }: Options) {
+export function usersRouter({ db, auth, allow, mail }: Options) {
   const router = Router()
 
   router.get('/', allow('users.view'), async ({ user: me }, response) => {
@@ -79,6 +78,7 @@ export function usersRouter({ db, auth, allow, organisation, sendMail }: Options
 
   router.post('/', allow('users.edit'), auth.confirmChanges, async (request, response) => {
     const { email, roleId, send } = NewUser.parse(request.body)
+    const byEmail = send && (await mail.canSend())
     const user = await db.transaction().execute(async (transaction) => {
       const role = await findRole(transaction, roleId, request.user)
       const user = await transaction
@@ -97,12 +97,12 @@ export function usersRouter({ db, auth, allow, organisation, sendMail }: Options
         kind: 'user.invited',
         userId: request.user.id,
         subject: user,
-        details: { email, role, byEmail: send && Boolean(sendMail) },
+        details: { email, role, byEmail },
         address: request.ip,
       })
       return user
     })
-    response.status(201).json(await createLink(user, request, send))
+    response.status(201).json(await createLink(user, request, byEmail))
   })
 
   router.put('/:id', allow('users.edit'), auth.confirmChanges, async (request, response) => {
@@ -208,7 +208,7 @@ export function usersRouter({ db, auth, allow, organisation, sendMail }: Options
   router.post('/:id/link', allow('users.edit'), auth.confirmChanges, async (request, response) => {
     const { id } = Id.parse(request.params)
     const { send } = NewLink.parse(request.body)
-    const byEmail = send && Boolean(sendMail)
+    const byEmail = send && (await mail.canSend())
     const user = await db.transaction().execute(async (transaction) => {
       const user = await transaction
         .selectFrom('users')
@@ -234,7 +234,7 @@ export function usersRouter({ db, auth, allow, organisation, sendMail }: Options
       })
       return user
     })
-    response.json(await createLink(user, request, send))
+    response.json(await createLink(user, request, byEmail))
   })
 
   /** The link is emailed when possible. The administrator gets it too, to pass on. */
@@ -246,17 +246,17 @@ export function usersRouter({ db, auth, allow, organisation, sendMail }: Options
       invited = true,
     }: Pick<Selectable<Database['users']>, 'id' | 'name' | 'email'> & { invited?: boolean },
     request: Request,
-    send: boolean,
+    byEmail: boolean,
   ) {
     const link = await auth.createPasswordLink(id)
     let emailed = false
     try {
-      if (send && sendMail) {
+      if (byEmail) {
         const make = emails(request.headers['accept-language'])
-        const mail = invited
-          ? await make.invitation({ name, link, from: request.user.name, organisation })
+        const message = invited
+          ? await make.invitation({ name, link, from: request.user.name })
           : await make.newPassword({ name, link, hours: 48 })
-        await sendMail({ to: email, ...mail })
+        await mail.send({ to: email, ...message })
         emailed = true
       }
     } catch (error) {
