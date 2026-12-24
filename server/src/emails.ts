@@ -15,23 +15,13 @@ import {
   type Problem,
 } from './email-content.ts'
 import { mayEmail } from './email-limits.ts'
-import {
-  fill,
-  fillHtml,
-  fillSubject,
-  findMistake,
-  render,
-  toMjml,
-  type Pieces,
-} from './email-render.ts'
+import { fill, fillHtml, fillSubject, findMistake, render, toMjml } from './email-render.ts'
 import { fail } from './errors.ts'
+import { dropHtml, findHtml, keepHtml, listHtml, lockHtml } from './finished-html.ts'
 import { previewHeaders } from './headers.ts'
 import type { Mail } from './mail.ts'
 import { findGone, keepPictures, picturesOf } from './pictures.ts'
 import { startContent, themeOf, type UsedTheme } from './themes.ts'
-
-// pg would turn a list into a list of PostgreSQL, so it has to be written as text.
-type List<T> = ColumnType<T, string, never>
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -52,8 +42,6 @@ declare module '@vocator/plugin-kit/server' {
       emailId: string
       number: number
       content: ColumnType<Content, Content, never>
-      html: List<Pieces>
-      plain: List<Pieces>
       /** As it was then. Empty without a theme. */
       theme: UsedTheme | null
       note: string
@@ -215,6 +203,7 @@ export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
     const { id } = Id.parse(request.params)
     const { revision, note } = Publish.parse(request.body)
     const version = await db.transaction().execute(async (transaction) => {
+      await lockHtml(transaction, 'one')
       const email = await lock(transaction, id, revision)
       if (email.publishedRevision === revision) {
         throw fail(409, 'Nothing changed since the last version.', 'nothing-new')
@@ -232,8 +221,6 @@ export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
           // The email is locked, so nobody else gets this number.
           number: (await newestNumber(transaction, id)) + 1,
           content: email.draft,
-          html: JSON.stringify(html),
-          plain: JSON.stringify(plain),
           theme: email.draft.theme ? used : null,
           note: note.trim(),
           makerId: request.user.id,
@@ -241,6 +228,7 @@ export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
         })
         .returning(['id', 'number'])
         .executeTakeFirstOrThrow()
+      await keepHtml(transaction, version.id, { html, plain })
       await keepPictures(transaction, version.id, { content: email.draft, html })
       await transaction
         .updateTable('emails')
@@ -295,12 +283,15 @@ export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
   router.delete('/:id', allow('emails.delete'), async (request, response) => {
     const { id } = Id.parse(request.params)
     await db.transaction().execute(async (transaction) => {
+      await lockHtml(transaction, 'all')
+      const html = await listHtml(transaction, id)
       const email = await transaction
         .deleteFrom('emails')
         .where('id', '=', id)
         .returning('name')
         .executeTakeFirst()
       if (!email) return
+      await dropHtml(transaction, html)
       await record(transaction, {
         kind: 'email.deleted',
         userId: request.user.id,
@@ -381,13 +372,13 @@ export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
       const found = await db
         .selectFrom('emailVersions')
         .innerJoin('emails', 'emails.id', 'emailId')
-        .select(['name', 'number', 'content', 'html', 'plain'])
+        .select(['name', 'number', 'content'])
         .where('emailVersions.id', '=', version)
         .where('emailId', '=', id)
         .executeTakeFirst()
       if (!found) throw noVersion()
       const { subject, replyTo } = found.content
-      return { ...found, subject, replyTo }
+      return { ...found, subject, replyTo, ...(await findHtml(db, version)) }
     }
     const email = await db
       .selectFrom('emails')

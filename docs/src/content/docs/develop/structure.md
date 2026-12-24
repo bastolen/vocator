@@ -34,6 +34,9 @@ sidebar:
 
 - **Pictures.** `pictures.ts` keeps them in PostgreSQL, so one copy of the database has everything. A
   file from outside always goes through `picture-file.ts` first, which makes a new picture of it.
+- **Finished HTML.** `finished-html.ts` keeps the HTML of published versions, each only once. A version can
+  have several over time, and the newest is what people get. HTML never changes. Start with `lockHtml` in
+  every transaction that adds or deletes some.
 - **The address of a visitor.** Always use `request.ip`. `app.ts` fills it in for `/auth` and
   `/api`, from the header that an administrator chose. A new part outside those has to be added there.
 

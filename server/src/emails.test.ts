@@ -247,7 +247,7 @@ test('a version never changes, also not in the database', async () => {
 
   for (const statement of [
     sql`update email_versions set note = 'x' where id = ${version}`,
-    sql`update email_versions set html = '[]'`,
+    sql`update email_versions set content = '{}'`,
     sql`delete from email_versions where id = ${version}`,
   ]) {
     await expect(statement.execute(db)).rejects.toThrow('never changes')
