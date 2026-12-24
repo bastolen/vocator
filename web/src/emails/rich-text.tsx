@@ -1,0 +1,446 @@
+import { Extension, InputRule, Node, type Editor } from '@tiptap/core'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+import { Plugin } from '@tiptap/pm/state'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
+import { EditorContent, useEditor } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+import { cx, TypedChoices, useWords } from '@vocator/ui-kit'
+import { openTag, readTags, tagAt } from '@vocator/ui-kit/merge-tags'
+import { useEffect, useRef, type CSSProperties } from 'react'
+import { deepest, type Item } from '../../../server/src/email-content.ts'
+import type { Piece } from './blocks.ts'
+import {
+  fromDoc,
+  listOf,
+  toDoc,
+  toInline,
+  type Kind,
+  type Labels,
+  type Written,
+} from './text-doc.ts'
+import { emailWords } from './words.ts'
+
+/** The text of a block, right in the email. Tiptap does the typing, and this turns it into lines. */
+
+/**
+ * A first name and so on is text that people can change, such as {{first name|there}}. This gives it
+ * its color.
+ */
+const Tags = Extension.create<{ labels: () => Labels; unknown: (tag: string) => string }>({
+  name: 'tags',
+  addOptions: () => ({ labels: () => ({}), unknown: String }),
+  addProseMirrorPlugins() {
+    const { labels, unknown } = this.options
+    return [
+      new Plugin({
+        props: {
+          decorations({ doc }) {
+            const found: Decoration[] = []
+            doc.descendants((node, at) => {
+              if (!node.isTextblock) return
+              for (const { start, end, text, field } of tagsIn(node, labels())) {
+                const look = field
+                  ? 'bg-[#fae1ea] text-[#7a1f45]'
+                  : 'bg-[#fde8df] text-[#8f2400] underline decoration-wavy'
+                found.push(
+                  Decoration.inline(at + 1 + start, at + 1 + end, {
+                    class: `rounded-[4px] box-decoration-clone ${look}`,
+                    ...(!field && { title: unknown(text) }),
+                  }),
+                )
+              }
+              return false
+            })
+            return DecorationSet.create(doc, found)
+          },
+        },
+      }),
+    ]
+  },
+})
+
+/** Everything in a paragraph that is not text counts as one letter, as in its positions. */
+const tagsIn = (paragraph: ProseMirrorNode, labels: Labels) =>
+  readTags(paragraph.textBetween(0, paragraph.content.size, '\n', '\n'), listOf(labels))
+
+const OneParagraph = Node.create({ name: 'doc', topNode: true, content: 'paragraph' })
+
+/** Enter in a heading is a new line, and in a button nothing. */
+const Enter = Extension.create<{ breaks: boolean }>({
+  name: 'enter',
+  priority: 1000,
+  addKeyboardShortcuts() {
+    const { breaks } = this.options
+    const press = () => (breaks ? this.editor.commands.setHardBreak() : true)
+    return { Enter: press, 'Shift-Enter': press }
+  },
+})
+
+/** In a text: `- ` or `1. ` at the start of a paragraph makes a list of it. */
+const StartList = Extension.create<{
+  onStart: (index: number, list: { ordered?: true; start?: number }) => void
+}>({
+  name: 'startList',
+  addOptions: () => ({ onStart: () => {} }),
+  addInputRules() {
+    const { onStart } = this.options
+    const rule = (find: RegExp) =>
+      new InputRule({
+        find,
+        handler: ({ state, match }) => {
+          const { $from } = state.selection
+          if ($from.depth !== 1) return null
+          const index = $from.index(0)
+          const number = match[1] === undefined ? undefined : Number(match[1])
+          // First the space arrives as usual, so Undo gives back what someone typed.
+          setTimeout(() =>
+            onStart(index, {
+              ...(number !== undefined && { ordered: true }),
+              ...(number !== undefined && number !== 1 && { start: number }),
+            }),
+          )
+          return null
+        },
+      })
+    return [rule(/^[-*•]\s$/), rule(/^(\d{1,4})[.)]\s$/)]
+  },
+})
+
+/** Enter on an empty paragraph at the end goes on after the quote. */
+const LeaveQuote = Extension.create<{ onLeave: (index: number) => void }>({
+  name: 'leaveQuote',
+  priority: 1000,
+  addOptions: () => ({ onLeave: () => {} }),
+  addKeyboardShortcuts() {
+    return {
+      Enter: () => {
+        const { selection, doc } = this.editor.state
+        const { $from, empty } = selection
+        const last = doc.childCount - 1
+        if (!empty || $from.parent.content.size || !last || $from.index(0) !== last) return false
+        setTimeout(() => this.options.onLeave(last))
+        return true
+      },
+    }
+  },
+})
+
+const OneList = Node.create({ name: 'doc', topNode: true, content: 'list' })
+
+/** Bullets or numbers are the choice of the whole block, so the look comes from around it. */
+const ListNode = Node.create({
+  name: 'list',
+  content: 'listItem+',
+  addAttributes: () => ({
+    start: { default: null, parseHTML: () => null },
+    reversed: { default: null, parseHTML: () => null },
+  }),
+  parseHTML: () => [{ tag: 'ul' }, { tag: 'ol' }],
+  renderHTML: ({ HTMLAttributes }) => ['ol', HTMLAttributes, 0],
+})
+
+/** Whether an item can go further in, or back. */
+export function canMove(editor: Editor, way: 'in' | 'out') {
+  const { $from } = editor.state.selection
+  // The document, a list, an item and its paragraph. Every level adds a list and an item.
+  const level = ($from.depth - 3) / 2
+  if (way === 'out') return level > 0
+  return level < deepest && $from.depth >= 3 && $from.index(-2) > 0
+}
+
+export const moveItem = (editor: Editor, way: 'in' | 'out') =>
+  canMove(editor, way) &&
+  (way === 'in'
+    ? editor.commands.sinkListItem('listItem')
+    : editor.commands.liftListItem('listItem'))
+
+const ItemNode = Node.create<{ onLeave: (index: number) => void }>({
+  name: 'listItem',
+  content: 'paragraph list*',
+  defining: true,
+  addOptions: () => ({ onLeave: () => {} }),
+  parseHTML: () => [{ tag: 'li' }],
+  renderHTML: () => ['li', 0],
+  addKeyboardShortcuts() {
+    const { editor } = this
+    /** Every item has one paragraph, so this counts the items. */
+    const leave = () => {
+      const { doc, selection } = editor.state
+      let index = -1
+      doc.nodesBetween(0, selection.from, (node) => {
+        if (node.type.name === 'paragraph') index++
+      })
+      setTimeout(() => this.options.onLeave(index))
+      return true
+    }
+    return {
+      Enter() {
+        const { $from, empty } = editor.state.selection
+        if (!empty || $from.parent.content.size) return editor.commands.splitListItem('listItem')
+        return moveItem(editor, 'out') || leave()
+      },
+      Backspace() {
+        const { $from, empty } = editor.state.selection
+        if (!empty || $from.parentOffset) return false
+        if (moveItem(editor, 'out')) return true
+        return $from.index(-2) ? editor.commands.joinTextblockBackward() : leave()
+      },
+      Delete() {
+        const { $from, empty } = editor.state.selection
+        if (!empty || $from.parentOffset < $from.parent.content.size) return false
+        return editor.commands.joinTextblockForward()
+      },
+      // Where an item cannot go further, Tab goes on as everywhere else.
+      Tab: () => moveItem(editor, 'in'),
+      'Shift-Tab': () => moveItem(editor, 'out'),
+    }
+  },
+})
+
+const off = {
+  blockquote: false,
+  code: false,
+  codeBlock: false,
+  dropcursor: false,
+  gapcursor: false,
+  heading: false,
+  horizontalRule: false,
+  strike: false,
+  trailingNode: false,
+  underline: false,
+  // The whole email has one Undo.
+  undoRedo: false,
+} as const
+
+function extensions(
+  kind: Kind,
+  labels: () => Labels,
+  unknown: (tag: string) => string,
+  onStart: (index: number, list: { ordered?: true; start?: number }) => void,
+  onLeave: (index: number) => void,
+) {
+  const tags = Tags.configure({ labels, unknown })
+  const link = { openOnClick: false, autolink: false, protocols: ['mailto', 'tel'] }
+  const lists = {
+    bulletList: false,
+    orderedList: false,
+    listItem: false,
+    listKeymap: false,
+  } as const
+  if (kind === 'text') {
+    // It knows lists for when someone pastes one, and then it becomes a block of its own.
+    return [StarterKit.configure({ ...off, link }), StartList.configure({ onStart }), tags]
+  }
+  if (kind === 'list') {
+    return [
+      StarterKit.configure({ ...off, ...lists, link, document: false }),
+      OneList,
+      ListNode,
+      ItemNode.configure({ onLeave }),
+      tags,
+    ]
+  }
+  if (kind === 'quote') {
+    return [
+      StarterKit.configure({ ...off, ...lists, link }),
+      LeaveQuote.configure({ onLeave }),
+      tags,
+    ]
+  }
+  if (kind === 'paragraphs') return [StarterKit.configure({ ...off, ...lists, link }), tags]
+  if (kind === 'cell') {
+    return [
+      StarterKit.configure({ ...off, ...lists, link, document: false }),
+      OneParagraph,
+      Enter.configure({ breaks: true }),
+      tags,
+    ]
+  }
+  const plain = { bold: false, italic: false, link: false } as const
+  return [
+    StarterKit.configure({ ...off, ...plain, ...lists, document: false }),
+    OneParagraph,
+    Enter.configure({ breaks: kind !== 'button' }),
+    tags,
+  ]
+}
+
+export function useTextEditor({
+  kind,
+  written,
+  label,
+  hintId,
+  fields,
+  onLines,
+  onPieces,
+  onStart,
+  onLeave,
+  onPaste,
+}: {
+  kind: Kind
+  written: Written
+  /** What a screen reader calls it. */
+  label: string
+  /** The id of a text that says how the keys work. */
+  hintId?: string
+  fields: Labels
+  onLines: (lines: Item[]) => void
+  /** Someone pasted a list between paragraphs. */
+  onPieces?: (pieces: Piece[]) => void
+  /** Someone typed the start of a list in this paragraph. */
+  onStart?: (index: number, list: { ordered?: true; start?: number }) => void
+  /** Someone wants to go on without the list or the quote here. */
+  onLeave?: (index: number) => void
+  /** Says whether it did something with what someone pastes. */
+  onPaste?: (data: DataTransfer) => boolean
+}): Editor {
+  const { unknownTag } = useWords(emailWords)
+  const latest = { fields, unknownTag, written, onLines, onPieces, onStart, onLeave, onPaste }
+  const now = useRef(latest)
+  now.current = latest
+  /** What the editor shows, to notice a change from outside, such as Undo. */
+  const names = Object.values(fields).join()
+  const shown = useRef(JSON.stringify(written))
+  /** Another language has other names for the fields. */
+  const shownNames = useRef(names)
+  const attributes = {
+    role: 'textbox',
+    'aria-label': label,
+    'aria-multiline': String(kind !== 'button'),
+    ...(hintId && { 'aria-describedby': hintId }),
+    class: 'min-h-[1em] whitespace-pre-wrap break-words outline-none',
+  }
+  const handlePaste = (_view: unknown, { clipboardData: data }: ClipboardEvent) => {
+    if (!data) return false
+    if (now.current.onPaste?.(data)) return true
+    const text = data.getData('text/plain').replaceAll('\r\n', '\n').replaceAll('\t', '    ')
+    // As HTML, a browser would take spaces and empty lines away.
+    if (kind !== 'preformatted' || !text) return false
+    return editor.commands.insertContent(toInline([{ type: 'text', text }], now.current.fields))
+  }
+  const editor: Editor = useEditor({
+    extensions: extensions(
+      kind,
+      () => now.current.fields,
+      (tag) => now.current.unknownTag(tag),
+      (index, list) => now.current.onStart?.(index, list),
+      (index) => now.current.onLeave?.(index),
+    ),
+    content: toDoc(kind, written, fields),
+    // The ones of the lists would keep a list in the text.
+    enableInputRules: ['bold', 'italic', 'startList'],
+    // The security headers refuse styles from a script.
+    injectCSS: false,
+    editorProps: { attributes, handlePaste },
+    onUpdate({ editor }) {
+      const pieces = fromDoc(editor.getJSON(), now.current.fields)
+      if (kind === 'text' && pieces.some((piece) => 'items' in piece)) {
+        // The editor goes away with this, so it first has to be ready.
+        setTimeout(() => now.current.onPieces?.(pieces))
+        return
+      }
+      const [piece] = pieces
+      const lines = !piece ? [] : 'items' in piece ? piece.items : piece.lines
+      shown.current = JSON.stringify({ ...now.current.written, lines })
+      now.current.onLines(lines)
+    },
+  })
+  const wanted = JSON.stringify(written)
+  useEffect(() => {
+    if (wanted === shown.current && names === shownNames.current) return
+    shown.current = wanted
+    shownNames.current = names
+    const { from, to } = editor.state.selection
+    editor.commands.setContent(toDoc(kind, JSON.parse(wanted), now.current.fields), {
+      emitUpdate: false,
+    })
+    const end = editor.state.doc.content.size - 1
+    editor.commands.setTextSelection({ from: Math.min(from, end), to: Math.min(to, end) })
+  }, [wanted, names, kind, editor])
+  useEffect(() => {
+    editor.setOptions({ editorProps: { attributes, handlePaste } })
+  }, [label, editor])
+  return editor
+}
+
+/**
+ * Adds a personal field, and goes to its text for when it is empty. Without `given`, that is the text
+ * of the same field before it.
+ */
+export function insertField(
+  editor: Editor,
+  labels: Labels,
+  field: string,
+  at?: { from: number; to: number },
+  given?: string,
+) {
+  let fallback = given ?? ''
+  const { doc, selection } = editor.state
+  doc.descendants((node) => {
+    if (!node.isTextblock) return
+    for (const tag of tagsIn(node, labels)) if (tag.field === field) fallback ||= tag.fallback
+    return false
+  })
+  let { from, to } = at ?? selection
+  const { $from } = selection
+  // Never in another tag.
+  const around = at ? undefined : tagAt(tagsIn($from.parent, labels), $from.parentOffset)
+  if (around) from = to = $from.start() + around.end
+  const { tag, ...inside } = openTag(listOf(labels), field, fallback)
+  const marks = doc.resolve(from).marks()
+  editor
+    .chain()
+    .focus()
+    .insertContentAt(
+      { from, to },
+      { type: 'text', text: tag, marks: marks.map((mark) => mark.toJSON()) },
+      { updateSelection: false },
+    )
+    .setTextSelection({ from: from + inside.from, to: from + inside.to })
+    .run()
+}
+
+/** Where someone types. While it is empty, it says what belongs there. */
+export function EditText({
+  editor,
+  empty,
+  emptyClassName,
+  className,
+  style,
+}: {
+  editor: Editor
+  /** Shown while there is nothing. */
+  empty?: string
+  emptyClassName?: string
+  className?: string
+  style?: CSSProperties
+}) {
+  const text = useWords(emailWords)
+  return (
+    <div className={cx('relative', className)} style={style}>
+      {empty && (
+        <span
+          aria-hidden
+          className={cx(
+            'pointer-events-none absolute inset-x-0 top-0 text-[#6b6b6b]',
+            emptyClassName,
+          )}
+        >
+          {empty}
+        </span>
+      )}
+      <EditorContent editor={editor} />
+      <TypedChoices
+        editor={() => editor.view.dom}
+        label={text.personalFields}
+        choices={listOf(text.fields)}
+        onChoose={(field, typed, fallback) => {
+          const { view } = editor
+          const from = view.posAtDOM(typed.startContainer, typed.startOffset)
+          const to = view.posAtDOM(typed.endContainer, typed.endOffset)
+          insertField(editor, text.fields, field, { from, to }, fallback)
+        }}
+      />
+    </div>
+  )
+}

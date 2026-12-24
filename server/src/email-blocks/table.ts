@@ -1,0 +1,87 @@
+import type { Part, Table } from '../email-content.ts'
+import {
+  only,
+  px,
+  writeBorder,
+  writeCss,
+  writeSides,
+  type Drawing,
+  type Node,
+} from '../email-render.ts'
+import { mix } from '../email-style.ts'
+
+const isEmpty = (parts: Part[]) => parts.every((part) => part.type === 'text' && !part.text.trim())
+
+/**
+ * A real table for data, so a screen reader says the header with each cell. On a phone it stays a
+ * table: words go to the next line but never break, and nothing is hidden behind a scrollbar that
+ * some email programs do not have.
+ */
+export function drawTable(table: Table, drawing: Drawing): Node {
+  const { final, words, box, side, surface, pixelsHigh, html, plain, rightToLeft, css } = drawing
+  const { rows, aligns, headerRow, headerColumn, striped, caption } = table
+  const border = final.border?.width ? final.border : undefined
+  const stripe = mix(surface, final.color, 0.06)
+  const { 'font-family': family, 'font-size': size, ...rest } = words
+
+  const draw = (cells: Part[][], row: number) => {
+    const isHeader = headerRow && row === 0
+    // The first row under the header has no stripe.
+    const hasStripe = striped && !isHeader && (row - (headerRow ? 1 : 0)) % 2 === 1
+    const made = cells.map((parts, column) => {
+      // A header without a text says nothing, such as the one in the corner.
+      const scope = isEmpty(parts)
+        ? undefined
+        : isHeader
+          ? 'col'
+          : headerColumn && column === 0
+            ? 'row'
+            : undefined
+      const tag = scope ? 'th' : 'td'
+      const look = only({
+        padding: writeSides(final.innerPadding!, rightToLeft),
+        border: border && writeBorder(border),
+        'border-bottom': isHeader && border && writeBorder({ ...border, width: border.width + 1 }),
+        'background-color': hasStripe && stripe,
+        'text-align': side[aligns?.[column] ?? final.align],
+        'vertical-align': 'top',
+        'word-break': 'normal',
+        'font-weight': scope || final.bold ? '700' : '400',
+        ...rest,
+      })
+      return `<${tag}${scope ? ` scope="${scope}"` : ''}${hasStripe ? ` bgcolor="${stripe}"` : ''} style="${writeCss(look)}">${html(parts)}</${tag}>`
+    })
+    return `<tr>${made.join('')}</tr>`
+  }
+  const lines = rows.map(draw)
+  const head = headerRow ? lines.splice(0, 1) : []
+  const title = caption && plain(caption)
+  return {
+    tagName: 'mj-table',
+    attributes: {
+      ...{ 'font-family': family!, 'font-size': size!, color: final.color },
+      ...{ 'line-height': pixelsHigh, ...box },
+      ...css.add(
+        'table',
+        table.style,
+        `&{${drawing.around}}& > table{${drawing.chosen}}`,
+        final.fontSize,
+      ),
+    },
+    content: [
+      title &&
+        `<caption style="${writeCss({ padding: `0 0 ${px(8)}`, 'text-align': side.start })}">${title}</caption>`,
+      head.length && `<thead>${head[0]}</thead>`,
+      lines.length && `<tbody>${lines.join('')}</tbody>`,
+    ]
+      .filter(Boolean)
+      .join(''),
+  }
+}
+
+export function plainTable({ rows, headerRow, caption }: Table, write: (parts: Part[]) => string) {
+  const lines = rows.map((cells) => cells.map((parts) => write(parts).replace(/\s*\n\s*/g, ' ')))
+  const drawn = lines.map((cells) => (cells.some(Boolean) ? cells.join(' | ').trim() : ''))
+  if (headerRow && drawn[0]) drawn[0] += `\n${lines[0]!.map(() => '---').join(' | ')}`
+  return [caption && write(caption), ...drawn].filter(Boolean).join('\n')
+}

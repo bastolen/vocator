@@ -13,7 +13,7 @@ import {
 } from './settings.ts'
 import { smtp } from './smtp.ts'
 
-export type SendMail = (mail: Email & { to: string }) => Promise<unknown>
+export type SendMail = (mail: Email & { to: string; replyTo?: string }) => Promise<unknown>
 
 /** Sends Vocator's own emails, such as invitations. */
 export interface Mail {

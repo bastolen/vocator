@@ -12,10 +12,17 @@ const roles: { name: string; description: string; permissions: Permissions }[] =
   {
     name: 'Marketer',
     description: 'Builds campaigns and sends them',
-    permissions: { 'hello.greet': 'all' },
+    permissions: {
+      ...{ 'emails.view': 'all', 'emails.edit': 'all', 'emails.delete': 'all' },
+      'hello.greet': 'all',
+    },
   },
-  { name: 'Editor', description: 'Writes, but does not send', permissions: {} },
-  { name: 'Reader', description: 'Looks at results', permissions: {} },
+  {
+    name: 'Editor',
+    description: 'Writes, but does not send',
+    permissions: { 'emails.view': 'all', 'emails.edit': 'all' },
+  },
+  { name: 'Reader', description: 'Looks at results', permissions: { 'emails.view': 'all' } },
 ]
 
 const people = [

@@ -1,3 +1,4 @@
+import type { BlockLook } from './email.ts'
 import type { RequestHandler, Router } from 'express'
 import type { Expression, Generated, Kysely, SqlBool } from 'kysely'
 
@@ -132,6 +133,65 @@ export interface MailProvider<Key extends string = string> {
   send(settings: Record<Key, string>, mail: OutgoingMail): Promise<unknown>
 }
 
+export type { BlockLook }
+
+/** A text, or parts of one with personal fields. `MergeTextField` of the UI kit gives such parts. */
+export type EmailText = string | readonly object[]
+/** Makes a text safe to put in an email, and fills in the personal fields for everyone. */
+export type WriteText = (text: EmailText) => string
+
+/** An element of MJML. The attributes are plain text, because Vocator makes them safe. */
+export interface MjmlNode {
+  /** Such as `mj-text`. It has to be one that can be in a column. */
+  tagName: string
+  attributes?: Record<string, string | number | undefined>
+  children?: MjmlNode[]
+  /** HTML. Put everything that someone wrote in it with `text` and `link`. */
+  content?: string
+}
+
+/** What a block gets to draw itself. */
+export interface DrawTools {
+  /** For in the HTML of `content`. */
+  text: WriteText
+  /** An address for in an `href`, or nothing when it is not a good one. */
+  link(address: string): string | undefined
+  /** What someone chose for the block, the email and the theme. */
+  look: BlockLook
+}
+
+/** What a block of a plugin does on the server. How it looks in the editor is in `screen.tsx`. */
+export interface EmailBlock<Settings = unknown> {
+  /** Checks what is stored, such as a Zod schema. It also has to take what is not finished yet. */
+  settings: { parse(value: unknown): Settings }
+  /** What someone still has to do before the email can be published. */
+  findProblems?(settings: Settings): { text: string; texts?: Record<string, string> }[]
+  /**
+   * The block in the email. Vocator adds the space around it, the background and the text style,
+   * unless an element has those attributes already.
+   */
+  draw(settings: Settings, tools: DrawTools): MjmlNode | MjmlNode[]
+  /** The block in the version of the email that is only text. */
+  plain(settings: Settings, tools: Pick<DrawTools, 'text' | 'link'>): string
+  /** MJML components of your own, for in `draw`. Start their names with `mj-` and your id. */
+  components?: unknown[]
+}
+
+/**
+ * A few blocks that are ready to insert in an email. The blocks are written as in a theme.
+ */
+export interface EmailPattern {
+  /** The version of how the blocks are written. */
+  format: number
+  name: string
+  names?: Record<string, string>
+  /** Such as "Headers". Patterns with the same category are together. */
+  category?: string
+  categories?: Record<string, string>
+  /** For a block of the plugin: `{ type: 'plugin', block: 'greeting', settings: { … } }`. */
+  blocks: object[]
+}
+
 /** What Vocator gives to the server part of a plugin. */
 export interface PluginContext {
   /** An Express router. Its routes live under `/auth/api/plugins/<id>`, only for logged-in users. */
@@ -158,6 +218,10 @@ export interface PluginContext {
    * It is used once an administrator chooses it.
    */
   addMailProvider(provider: MailProvider): void
+  /** Adds a block to the email editor. Its key is one under `blocks` in the package.json. */
+  addEmailBlock<Settings>(key: string, block: EmailBlock<Settings>): void
+  /** Adds a pattern to the email editor. People insert it, and then change it as they like. */
+  addEmailPattern(key: string, pattern: EmailPattern): void
 }
 
 /** The default export of a plugin's `src/server.ts`. */

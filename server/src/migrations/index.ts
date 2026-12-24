@@ -6,6 +6,15 @@ import { mode } from './0004-mode.ts'
 import { activity } from './0005-activity.ts'
 import { secondStep } from './0006-second-step.ts'
 import { settings } from './0007-settings.ts'
+import { emails } from './0008-emails.ts'
+import { pictures } from './0009-pictures.ts'
+import { themes } from './0010-themes.ts'
+import { templateNames } from './0011-template-names.ts'
+import { patterns } from './0012-patterns.ts'
+import { unpublishedPatterns } from './0013-unpublished-patterns.ts'
+import { livePatterns } from './0014-live-patterns.ts'
+import { patternCategories } from './0015-pattern-categories.ts'
+import { themePatterns } from './0016-theme-patterns.ts'
 
 /**
  * Every change to the database tables, in order. Vocator runs the new ones when it starts, so
@@ -19,4 +28,13 @@ export const migrations: Migrations = {
   '0005-activity': activity,
   '0006-second-step': secondStep,
   '0007-settings': settings,
+  '0008-emails': emails,
+  '0009-pictures': pictures,
+  '0010-themes': themes,
+  '0011-template-names': templateNames,
+  '0012-patterns': patterns,
+  '0013-unpublished-patterns': unpublishedPatterns,
+  '0014-live-patterns': livePatterns,
+  '0015-pattern-categories': patternCategories,
+  '0016-theme-patterns': themePatterns,
 }

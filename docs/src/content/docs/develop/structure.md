@@ -13,7 +13,7 @@ sidebar:
 | `plugin-kit` | What connects a plugin to Vocator: the build, the server part and calls to the API |
 | `emails` | The emails that Vocator itself sends, such as invitations, made with React Email |
 | `docs` | [This site](documentation.md) |
-| `examples` | Example plugins |
+| `examples` | An example plugin and an example [theme](themes.md) |
 
 ## The server
 
@@ -32,6 +32,14 @@ sidebar:
 - **Addresses.** Everything for users is under `/auth`, with its data under `/auth/api`. `/api` is for
   the public API that comes later. `redirects.ts` decides what a visitor sees first.
 
+- **Pictures.** `pictures.ts` keeps them in PostgreSQL, so one copy of the database has everything. A
+  file from outside always goes through `picture-file.ts` first, which makes a new picture of it.
+- **Patterns.** An email points to a synced pattern, and `withPatterns` in `patterns.ts` puts its blocks in
+  that place just before the HTML is made. A deleted pattern stays in the database until nothing points to
+  it, so `readContent` can still give its blocks.
+- **Finished HTML.** `finished-html.ts` keeps the HTML of published versions, each only once. A version can
+  have several over time, and the newest is what people get. HTML never changes. Start with `lockHtml` in
+  every transaction that adds or deletes some, so publishing an email and a pattern at the same time works.
 - **The address of a visitor.** Always use `request.ip`. `app.ts` fills it in for `/auth` and
   `/api`, from the header that an administrator chose. A new part outside those has to be added there.
 

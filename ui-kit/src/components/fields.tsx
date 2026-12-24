@@ -61,27 +61,42 @@ export function FieldFrame({
   hideLabel,
   invalid,
   aside,
+  warning,
+  group,
   children,
 }: FieldProps & {
   /** A link at the other end of the label, such as "Forgot it?". */
   aside?: ReactNode
+  /** What someone may want to change, but does not have to. Stands next to the hint. */
+  warning?: string
+  /** For several controls that are one answer. Each of them then needs a name of its own. */
+  group?: boolean
   children: (field: { id: string; 'aria-describedby'?: string; 'aria-invalid'?: true }) => ReactNode
 }) {
   const id = useId()
   const note = error ?? hint
+  const notes = [note && `${id}-note`, warning && `${id}-warning`].filter(Boolean).join(' ')
+  const Name = group ? 'span' : 'label'
   const name = (
-    <label
+    <Name
       id={`${id}-label`}
-      htmlFor={id}
+      htmlFor={group ? undefined : id}
       className={hideLabel ? 'sr-only' : 'text-[13.5px] leading-[18px] font-semibold'}
     >
       {label}
-    </label>
+    </Name>
   )
   return (
-    <div className={cx('flex flex-col gap-1.5', hideLabel ? 'min-w-0' : 'w-full')}>
+    <div
+      {...(group && {
+        role: 'group',
+        'aria-labelledby': `${id}-label`,
+        'aria-describedby': notes || undefined,
+      })}
+      className={cx('flex flex-col gap-1.5', hideLabel ? 'min-w-0' : 'w-full')}
+    >
       {aside ? (
-        <span className="flex items-center justify-between gap-3">
+        <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           {name}
           {aside}
         </span>
@@ -90,7 +105,7 @@ export function FieldFrame({
       )}
       {children({
         id,
-        'aria-describedby': note ? `${id}-note` : undefined,
+        'aria-describedby': notes || undefined,
         'aria-invalid': error || invalid ? true : undefined,
       })}
       {/* A mistake is read aloud when it shows up. The hint is only read with the field. */}
@@ -99,6 +114,12 @@ export function FieldFrame({
           <p id={`${id}-note`} className="flex items-start gap-1.5 text-small text-danger">
             <Glyph icon={WarningIcon} size={15} className="mt-px" />
             {error}
+          </p>
+        )}
+        {warning && (
+          <p id={`${id}-warning`} className="flex items-start gap-1.5 text-small text-warning">
+            <Glyph icon={WarningIcon} size={15} className="mt-px" />
+            {warning}
           </p>
         )}
       </div>
@@ -195,12 +216,17 @@ export function TextArea({
   hint,
   error,
   hideLabel,
+  aside,
   className,
   rows = 4,
   onChange,
   ...props
-}: Labelled<ComponentProps<'textarea'>>) {
-  const [length, setLength] = useState(String(props.value ?? props.defaultValue ?? '').length)
+}: Labelled<ComponentProps<'textarea'>> & {
+  /** A link or a button at the other end of the label. */
+  aside?: ReactNode
+}) {
+  const [typed, setTyped] = useState(String(props.defaultValue ?? ''))
+  const { length } = String(props.value ?? typed)
   const left = props.maxLength && props.maxLength - length
   const text = useText()
   const { number } = useLanguage()
@@ -218,6 +244,7 @@ export function TextArea({
       }
       error={error}
       hideLabel={hideLabel}
+      aside={aside}
     >
       {(field) => (
         <textarea
@@ -225,7 +252,7 @@ export function TextArea({
           {...field}
           rows={rows}
           onChange={(event) => {
-            setLength(event.target.value.length)
+            setTyped(event.target.value)
             onChange?.(event)
           }}
           className={cx(box, edge(error), 'block py-2.5', className)}
@@ -316,6 +343,54 @@ export function NewPasswordField({
             : text.passwordLength(number(length), number(minLength))}
         </>
       }
+    />
+  )
+}
+
+/**
+ * Code, such as custom CSS. Tab goes to the next field, as everywhere else.
+ */
+export function CodeField({
+  line,
+  error,
+  className,
+  ...props
+}: Omit<ComponentProps<typeof TextArea>, 'aside' | 'dir' | 'ref'> & {
+  /** The line that the error is about, counted from 1. */
+  line?: number
+}) {
+  const text = useText()
+  const { number } = useLanguage()
+  const area = useRef<HTMLTextAreaElement>(null)
+  const wrong = error && line
+  function goToLine() {
+    const lines = area.current!.value.split('\n')
+    const start = lines.slice(0, line! - 1).join('\n').length + (line! > 1 ? 1 : 0)
+    area.current!.focus()
+    area.current!.setSelectionRange(start, start + (lines[line! - 1]?.length ?? 0))
+  }
+  return (
+    <TextArea
+      rows={8}
+      spellCheck={false}
+      autoCapitalize="off"
+      autoCorrect="off"
+      {...props}
+      ref={area}
+      dir="ltr"
+      error={wrong ? text.onLine(number(line), error) : error}
+      aside={
+        wrong && (
+          <button
+            type="button"
+            onClick={goToLine}
+            className="min-h-6 text-small font-semibold text-link underline underline-offset-3 max-sm:min-h-11"
+          >
+            {text.goToLine(number(line))}
+          </button>
+        )
+      }
+      className={cx('font-mono text-[13.5px]', className)}
     />
   )
 }
@@ -787,6 +862,8 @@ export interface FileFieldProps extends FieldProps {
   /** The chosen file. */
   fileName?: string
   onRemove?: () => void
+  /** How much was sent, from 0 to 1. Until you take it away, the field takes no other file. */
+  progress?: number
 }
 
 /** Drop a file or choose one. */
@@ -799,7 +876,9 @@ export function FileField({
   onFile,
   fileName,
   onRemove,
+  progress,
 }: FileFieldProps) {
+  const busy = progress !== undefined
   const [over, setOver] = useState(false)
   const text = useText()
   const id = useRef<string>(undefined)
@@ -845,16 +924,44 @@ export function FileField({
             onDragLeave={() => setOver(false)}
             onDrop={() => setOver(false)}
           >
-            <span>
-              <Glyph icon={UploadSimpleIcon} size={22} className="mx-auto mb-1.5 text-link" />
-              {text.dropFile} <b className="font-semibold text-link">{text.chooseFile}</b>
-            </span>
+            {busy ? (
+              <span className="flex w-full max-w-60 flex-col gap-2">
+                <span role="status">{progress < 1 ? text.uploading : text.almostDone}</span>
+                <span
+                  role="progressbar"
+                  aria-label={text.uploading}
+                  aria-valuenow={Math.round(100 * progress)}
+                  className="h-2.5 overflow-hidden rounded-[3px] bg-surface-strong forced-colors:border"
+                >
+                  <span
+                    className="block h-full bg-link transition-[width] forced-colors:bg-[Highlight]"
+                    style={{ width: `${100 * progress}%` }}
+                  />
+                </span>
+              </span>
+            ) : (
+              <span>
+                <Glyph icon={UploadSimpleIcon} size={22} className="mx-auto mb-1.5 text-link" />
+                {text.dropFile} <b className="font-semibold text-link">{text.chooseFile}</b>
+              </span>
+            )}
             <input
               {...field}
               type="file"
               accept={accept}
-              onChange={(event) => event.target.files?.[0] && onFile(event.target.files[0])}
-              className="absolute inset-0 size-full cursor-pointer opacity-0"
+              aria-disabled={busy || undefined}
+              onClick={(event) => busy && event.preventDefault()}
+              onDrop={(event) => busy && event.preventDefault()}
+              onChange={({ target }) => {
+                const file = target.files?.[0]
+                if (file) onFile(file)
+                // Otherwise the same file does nothing when someone tries it again.
+                target.value = ''
+              }}
+              className={cx(
+                'absolute inset-0 size-full opacity-0',
+                busy ? 'cursor-default' : 'cursor-pointer',
+              )}
             />
           </span>
         )
@@ -982,6 +1089,9 @@ export function TagField({
   )
 }
 
+const mergeLook =
+  'inline-flex items-center gap-1 rounded-tag bg-[#fae1ea] px-1.5 font-semibold text-mulberry'
+
 /** A part of an email that is filled in for each person, such as "First name". */
 export function MergeField({
   children,
@@ -992,8 +1102,6 @@ export function MergeField({
   icon?: Icon
   onClick?: () => void
 }) {
-  const look =
-    'inline-flex items-center gap-1 rounded-tag bg-[#fae1ea] px-1.5 font-semibold text-mulberry'
   const inside = (
     <>
       {icon && <Glyph icon={icon} size={13} />}
@@ -1001,10 +1109,14 @@ export function MergeField({
     </>
   )
   return onClick ? (
-    <button type="button" onClick={onClick} className={cx(look, 'h-7 px-2.5 hover:bg-[#f5cddb]')}>
+    <button
+      type="button"
+      onClick={onClick}
+      className={cx(mergeLook, 'h-7 px-2.5 hover:bg-[#f5cddb]')}
+    >
       {inside}
     </button>
   ) : (
-    <span className={look}>{inside}</span>
+    <span className={mergeLook}>{inside}</span>
   )
 }

@@ -1,0 +1,698 @@
+import type { FieldName, Network, Problem, utmTags } from '../../../server/src/email-content.ts'
+
+type UtmTag = (typeof utmTags)[number]
+
+const en = {
+  intro: 'Write an email once, and publish a new version when something changes.',
+  newEmail: 'New email',
+  makeEmail: 'Make email',
+  name: 'Name',
+  nameHint: 'Only people who work in this Vocator see it.',
+  nameEmpty: 'Give the email a name.',
+  startWith: 'Start with',
+  emptyEmail: 'Empty',
+  templatesFailed: 'The templates could not be loaded. You can still make an empty email.',
+  loadAgain: 'Load again',
+  noEmails: 'No emails yet',
+  noEmailsText: 'You will see your emails here.',
+  state: 'State',
+  lastChanged: 'Last changed',
+  by: (moment: string, name: string) => `${moment}, by ${name}`,
+  copy: 'Make a copy',
+  copyOf: (name: string) => `Copy of ${name}`,
+  copied: (name: string) => `${name} is ready to change`,
+  saveTemplate: 'Save as template',
+  saveTemplateText:
+    'A new email can start with everything that is in this one now. What you change here later does not reach the template.',
+  templateNameHint: 'Everyone who makes an email sees it.',
+  templateSaved: (name: string) => `${name} is saved as a template`,
+  deleteEmail: 'Delete email',
+  deleteText: 'The draft and every version go away. This cannot be undone.',
+
+  // The draft and its versions
+  parts: 'Parts of this email',
+  details: 'Details',
+  editor: 'Editor',
+  preview: 'Preview',
+  versions: 'Versions',
+  draft: 'Draft',
+  version: (number: string) => `Version ${number}`,
+  notPublished: 'Not published yet',
+  isPublished: (number: string) => `Version ${number} is published`,
+  changedSince: (number: string) => `Changed since version ${number}`,
+
+  // Saving
+  saved: 'The draft is saved',
+  saving: 'Saving the draft',
+  notSaved: 'The draft is not saved.',
+  noConnection: 'Vocator cannot be reached. We keep trying, so leave this page open.',
+  otherChange: 'This draft was changed somewhere else.',
+  changedByOther: (name: string) =>
+    `${name} changed it while you were writing. Your last changes are not saved. Which one do you want to keep?`,
+  changedByYou:
+    'You changed it in another tab or on another device. The last changes here are not saved. Which one do you want to keep?',
+  someone: 'Someone',
+  keepMine: 'Keep what is here',
+  takeTheirs: 'Use the other one',
+  leftUnsaved: (name: string) => `Your last changes to ${name} are not saved`,
+  goBack: 'Go back to it',
+
+  // Writing
+  subject: 'Subject',
+  previewLine: 'Preview text',
+  previewLineHint: 'The inbox shows it after the subject.',
+  replyTo: 'Reply-to address',
+  replyToHint: 'Where answers go. Without it, they go to the sender.',
+  utm: 'UTM tags',
+  utmIntro:
+    'They come behind every web link in this email, so the statistics of a website show where a visitor came from. A link that already has a tag keeps its own.',
+  utmTags: {
+    source: ['Source', 'utm_source, such as newsletter'],
+    medium: ['Medium', 'utm_medium, such as email'],
+    campaign: ['Campaign', 'utm_campaign, such as spring-sale'],
+    term: ['Term', 'utm_term'],
+    content: ['Content', 'utm_content'],
+  } satisfies Record<UtmTag, [string, string]> as Record<UtmTag, [string, string]>,
+  blocks: 'Content',
+  blocksEmpty: 'There is nothing in this email yet.',
+  addBlock: 'Add a block',
+  search: 'Search',
+  searchAll: 'Search blocks and patterns',
+  searchBlocks: 'Search blocks',
+  nothingToAdd: 'No block or pattern found',
+  whatToAdd: 'What to add',
+  kindsOfBlocks: 'Blocks',
+  kindGroups: { text: 'Text', media: 'Media', design: 'Design' },
+  kinds: {
+    heading: 'Heading',
+    text: 'Text',
+    list: 'List',
+    quote: 'Quote',
+    pullQuote: 'Pull quote',
+    button: 'Button',
+    table: 'Table',
+    details: 'Details',
+    preformatted: 'Preformatted',
+    social: 'Social icons',
+    columns: 'Columns',
+    line: 'Divider',
+    spacer: 'Spacer',
+    section: 'Group',
+    image: 'Image',
+    gallery: 'Gallery',
+    cover: 'Cover',
+    video: 'Video',
+    pattern: 'Synced pattern',
+    plugin: 'Block of a plugin',
+  },
+  pluginGone: (plugin: string) =>
+    `This block is from the plugin ${plugin}, which is not installed or did not start.`,
+  pluginLoading: 'Loading…',
+  pluginFailed: (plugin: string) => `The plugin ${plugin} cannot show this block.`,
+  addHere: 'Add',
+  howToMove:
+    'Drag a block to move it, also next to another block. With the keyboard, use Alt and the arrow keys. Type {{ in a text to add a personal field.',
+  newColumn: 'new column',
+  writeHere: {
+    heading: 'Write a heading',
+    text: 'Write your text',
+    list: 'Write the first item',
+    quote: 'Write the quote',
+    button: 'Button',
+    preformatted: 'Write or paste text that keeps its spaces',
+    header: 'Header',
+    caption: 'Write a caption',
+    summary: 'Write a summary',
+    details: 'Write the text that folds',
+  },
+  turnInto: 'Turn into',
+  tableRow: (place: string) => `Row ${place}`,
+  cellAt: (row: string, column: string) => `Row ${row}, column ${column}`,
+  rowAbove: 'Insert row above',
+  rowBelow: 'Insert row below',
+  rowUp: 'Move row up',
+  rowDown: 'Move row down',
+  deleteRow: 'Delete row',
+  addColumnBefore: 'Insert column before',
+  addColumnAfter: 'Insert column after',
+  moveColumnBefore: 'Move column before',
+  moveColumnAfter: 'Move column after',
+  deleteColumn: 'Delete column',
+  headerRow: 'Header row',
+  headerColumn: 'Header column',
+  striped: 'Striped rows',
+  caption: 'Caption',
+  alignColumn: (place: string) => `Text align of column ${place}`,
+  tableKeys:
+    'Press Tab for the next cell. In the last cell, Tab adds a row. Press Escape to leave the table. You can paste cells from a spreadsheet.',
+  manyColumns:
+    'On a phone, a table with more than four columns can be wider than the screen. People then have to scroll sideways.',
+  notAllPasted: 'Not everything fits',
+  notAllPastedText: (rows: string, columns: string) =>
+    `A table has at most ${rows} rows and ${columns} columns. The rest is left out.`,
+  summary: 'Summary',
+  detailsText: 'Text that folds',
+  openAtStart: 'Open at the start',
+  detailsLimit:
+    'Only some email programs, such as Apple Mail, can fold the text. In all others, such as Gmail and Outlook, people always see all of it.',
+  networks: {
+    facebook: 'Facebook',
+    instagram: 'Instagram',
+    linkedin: 'LinkedIn',
+    x: 'X',
+    youtube: 'YouTube',
+    tiktok: 'TikTok',
+    threads: 'Threads',
+    whatsapp: 'WhatsApp',
+    pinterest: 'Pinterest',
+    snapchat: 'Snapchat',
+    telegram: 'Telegram',
+    mastodon: 'Mastodon',
+    discord: 'Discord',
+    reddit: 'Reddit',
+    github: 'GitHub',
+    website: 'Website',
+    email: 'Email',
+  } satisfies Record<Network, string> as Record<Network, string>,
+  addNetwork: 'Add a network',
+  noNetworks: 'There are no icons yet.',
+  networkName: 'Name',
+  networkNameHint: 'A screen reader says it, and it shows when pictures are off.',
+  nameMissing: 'Write a name.',
+  showNames: 'Show names',
+  iconSize: 'Icon size',
+  iconGap: 'Space between',
+  badPixels: (least: string, most: string) => `Choose from ${least} to ${most} px.`,
+  toolsOf: (block: string) => `Tools: ${block}`,
+  settings: 'Settings',
+  email: 'Email',
+  block: 'Block',
+  settingsFor: 'Settings for',
+  emailSettings: 'Email settings',
+  path: 'Path',
+  columnAt: (place: string) => `Column ${place}`,
+  widthHint: 'Most emails are 600 px wide.',
+  badWidth: 'Choose a width from 320 to 900 px.',
+  noSettings: 'This block has no settings.',
+  move: 'Move',
+  up: 'Move up',
+  down: 'Move down',
+  columnBefore: 'Move to the previous column',
+  columnAfter: 'Move to the next column',
+  outOfColumns: 'Move out of the columns',
+  intoGroup: 'Move into the group',
+  outOfGroup: 'Move out of the group',
+  putInGroup: 'Put in a group',
+  ungroup: 'Ungroup',
+  inGroup: 'in the group',
+  height: 'Height',
+  badHeight: 'Choose a height from 4 to 200 px.',
+  copyBlock: 'Duplicate',
+  remove: 'Delete',
+  bold: 'Bold',
+  italic: 'Italic',
+  listKind: 'List type',
+  bullets: 'Bullets',
+  numbers: 'Numbers',
+  startAt: 'Start number',
+  badStart: 'Choose a number from 0 to 9999.',
+  countDown: 'Reverse order',
+  indent: 'Indent',
+  outdent: 'Outdent',
+  listKeys:
+    'Press Tab to indent an item and Shift+Tab to outdent it. Press Escape to leave the text.',
+  quoteLook: 'Quote style',
+  quoteBy: 'Name',
+  quoteByHint: 'Who said it. You can leave it empty.',
+  linkInText: 'Link',
+  linkTo: 'URL',
+  wrongLink: (problem: 'link' | 'link-field' | 'tag'): string =>
+    problem === 'tag'
+      ? 'Something between {{ and }} is not a personal field. Choose one from the list.'
+      : problem === 'link'
+        ? 'Give a full address, such as https://example.com'
+        : 'A personal field can only come after the domain, as in https://example.com/?name=',
+  saveLink: 'Save link',
+  removeLink: 'Remove link',
+  addField: 'Add a personal field',
+  personalFields: 'Personal fields',
+  unknownTag: (tag: string) =>
+    `There is no personal field ${tag}. Choose one from the list, or delete it.`,
+  headingLevel: 'Heading level',
+  heading: (level: number) => `Heading ${level}`,
+  howMany: 'Number of columns',
+  widths: 'Column widths',
+  equal: 'Equal',
+  column: (place: string, count: string) => `Column ${place} of ${count}`,
+  inColumn: (place: string) => `in column ${place}`,
+
+  // Code
+  toCode: 'Edit code',
+  toCodeTitle: 'Edit the code?',
+  toCodeText:
+    'You then write the email in MJML. You can go back to the blocks as they are now, but what you change in the code does not come along.',
+  toParts: 'Back to blocks',
+  toPartsTitle: 'Back to blocks?',
+  toPartsText: 'The email is then as it was before you edited the code. The code is lost.',
+  code: 'MJML',
+  codeHint: 'A personal field is {{firstName|friend}}, with the word for when it is empty.',
+  link: 'Link',
+  linkHint: 'Starts with https://, mailto: or tel:',
+  blockAt: (kind: string, place: string) => `${place}. ${kind}`,
+  movedTo: (kind: string, place: string, count: string) => `${kind}, now ${place} of ${count}`,
+  blockRemoved: (kind: string) => `${kind} is deleted`,
+  blocksRemoved: (count: string) => `${count} blocks are deleted`,
+  undo: 'Undo',
+  redo: 'Redo',
+  undone: 'The last change is undone',
+  redone: 'The change is back',
+  fields: {
+    firstName: 'First name',
+    lastName: 'Last name',
+    email: 'Email address',
+  } satisfies Record<FieldName, string> as Record<FieldName, string>,
+
+  // What has to change before publishing
+  problem: ({ at, problem, detail, place }: Problem, block?: string) =>
+    problem === 'tag'
+      ? `${block ?? (at === 'subject' ? 'Subject' : 'Preview text')}: ${detail ?? 'something between {{ and }}'} is not a personal field. Choose one from the list, or delete it.`
+      : at === 'mjml'
+        ? (detail ?? 'Write some MJML.')
+        : at === 'subject'
+          ? 'Write a subject.'
+          : at === 'replyTo'
+            ? 'Give a full reply-to address, such as name@example.com'
+            : at === 'blocks'
+              ? 'Add at least one block.'
+              : problem === 'plugin'
+                ? `${block}: the plugin ${detail} is not installed or did not start. Install it again, or delete the block.`
+                : problem === 'broken'
+                  ? `${block}: the plugin made a mistake. ${detail}`
+                  : problem === 'own'
+                    ? `${block}: ${detail}`
+                    : problem === 'pattern'
+                      ? `${block}: this pattern was deleted. Delete the block too.`
+                      : problem === 'picture'
+                        ? `${block}: choose a picture, or delete it.`
+                        : problem === 'gone'
+                          ? `${block}: ${place ? `picture ${place}` : 'the picture'} was deleted. Choose another one.`
+                          : problem === 'alt'
+                            ? `${block}: write an alt text${place ? ` for picture ${place}` : ''}. Without a link, you can also turn on Decorative.`
+                            : problem === 'button'
+                              ? `${block}: write a text for the button, or take its link away.`
+                              : problem === 'summary'
+                                ? `${block}: write both the summary and the text.`
+                                : problem === 'network'
+                                  ? `${block}: add a network, or delete the block.`
+                                  : problem === 'name'
+                                    ? `${block}: give every icon a name.`
+                                    : problem === 'link'
+                                      ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
+                                      : problem === 'link-field'
+                                        ? `${block}${place ? `, picture ${place}` : ''}: a personal field in a link can only come after the domain, as in https://example.com/?name=`
+                                        : `${block}: write something, or delete it.`,
+
+  nothingInside: (block: string) => `${block}: add a block to it, or delete it.`,
+
+  // Publishing
+  publish: 'Publish',
+  publishTitle: (number: string) => `Publish version ${number}`,
+  publishText: 'You can go on with the draft after this. It does not change what you publish now.',
+  whatIsNew: 'What is new',
+  whatIsNewHint: 'If you want to, for whoever looks at the versions later.',
+  published: (number: string) => `Version ${number} is published`,
+  nothingNew: 'Nothing has changed since the last version',
+
+  // Versions
+  noVersions: 'No versions yet',
+  noVersionsText: 'Publish the draft to make the first one.',
+  open: 'Open',
+  compare: 'Compare',
+  compareTitle: 'Compare versions',
+  compareWithDraft: 'Compare with the draft',
+  one: 'One version',
+  other: 'The other version',
+  putBack: 'Put back as the draft',
+  putBackTitle: (number: string) => `Put back version ${number}?`,
+  putBackText: (number: string) =>
+    `The draft becomes the same as version ${number}. What you changed in the draft since the last version is lost. All versions stay.`,
+  putBackDone: (number: string) => `The draft is now the same as version ${number}`,
+
+  // The preview
+  shown: 'Which one',
+  shownFor: 'Filled in for',
+  sample: (name: string) => `${name}, an example`,
+  nobody: 'Someone you know nothing about',
+  width: 'Width',
+  computer: 'Computer',
+  phone: 'Phone',
+  previewOf: (what: string) => `Preview of ${what.toLowerCase()}`,
+  copyHtml: 'Copy the HTML',
+  htmlCopied: 'The HTML is copied',
+  htmlCopiedText: 'Personal fields have the words for when they are empty.',
+  htmlOf: 'The finished HTML',
+
+  // A test
+  sendTest: 'Send a test',
+  testText: (name: string) =>
+    `The email is filled in for ${name}, who is not a real person. The subject starts with [Test].`,
+  sendTo: 'Send it to',
+  sendIt: 'Send',
+  testSent: (email: string) => `The test is sent to ${email}`,
+  cannotTest:
+    'Vocator cannot send email yet. An administrator can set that up under Settings, Email.',
+}
+
+const nl: typeof en = {
+  intro: 'Schrijf een e-mail één keer, en publiceer een nieuwe versie als er iets verandert.',
+  newEmail: 'Nieuwe e-mail',
+  makeEmail: 'E-mail maken',
+  name: 'Naam',
+  nameHint: 'Alleen mensen die in deze Vocator werken zien deze naam.',
+  nameEmpty: 'Geef de e-mail een naam.',
+  startWith: 'Beginnen met',
+  emptyEmail: 'Leeg',
+  templatesFailed: 'De templates konden niet worden geladen. Je kunt wel een lege e-mail maken.',
+  loadAgain: 'Opnieuw laden',
+  noEmails: 'Nog geen e-mails',
+  noEmailsText: 'Je ziet je e-mails hier.',
+  state: 'Status',
+  lastChanged: 'Laatst gewijzigd',
+  by: (moment, name) => `${moment}, door ${name}`,
+  copy: 'Kopie maken',
+  copyOf: (name) => `Kopie van ${name}`,
+  copied: (name) => `Je kunt ${name} nu wijzigen`,
+  saveTemplate: 'Opslaan als template',
+  saveTemplateText:
+    'Een nieuwe e-mail kan beginnen met alles wat nu in deze staat. Wat je hier later wijzigt, komt niet in de template.',
+  templateNameHint: 'Iedereen die een e-mail maakt, ziet deze naam.',
+  templateSaved: (name) => `${name} is opgeslagen als template`,
+  deleteEmail: 'E-mail verwijderen',
+  deleteText: 'Het concept en alle versies verdwijnen. Je kunt dit niet ongedaan maken.',
+
+  parts: 'Onderdelen van deze e-mail',
+  details: 'Gegevens',
+  editor: 'Editor',
+  preview: 'Voorbeeld',
+  versions: 'Versies',
+  draft: 'Concept',
+  version: (number) => `Versie ${number}`,
+  notPublished: 'Nog niet gepubliceerd',
+  isPublished: (number) => `Versie ${number} is gepubliceerd`,
+  changedSince: (number) => `Gewijzigd sinds versie ${number}`,
+
+  saved: 'Het concept is opgeslagen',
+  saving: 'Het concept wordt opgeslagen',
+  notSaved: 'Het concept is niet opgeslagen.',
+  noConnection:
+    'Vocator is niet bereikbaar. We blijven het proberen, dus laat deze pagina open staan.',
+  otherChange: 'Dit concept is ergens anders gewijzigd.',
+  changedByOther: (name) =>
+    `${name} heeft het gewijzigd terwijl jij aan het schrijven was. Jouw laatste wijzigingen zijn niet opgeslagen. Wat wil je houden?`,
+  changedByYou:
+    'Je hebt het gewijzigd in een ander tabblad of op een ander apparaat. De laatste wijzigingen hier zijn niet opgeslagen. Wat wil je houden?',
+  someone: 'Iemand',
+  keepMine: 'Houden wat hier staat',
+  takeTheirs: 'De andere gebruiken',
+  leftUnsaved: (name) => `Je laatste wijzigingen in ${name} zijn niet opgeslagen`,
+  goBack: 'Ga terug',
+
+  subject: 'Onderwerp',
+  previewLine: 'Voorbeeldtekst',
+  previewLineHint: 'De inbox toont deze tekst na het onderwerp.',
+  replyTo: 'Antwoordadres',
+  replyToHint: 'Waar antwoorden naartoe gaan. Zonder dit adres gaan ze naar de afzender.',
+  utm: 'UTM-tags',
+  utmIntro:
+    'Ze komen achter elke weblink in deze e-mail, zodat de statistieken van een website laten zien waar een bezoeker vandaan komt. Een link die al een tag heeft, houdt die.',
+  utmTags: {
+    source: ['Bron', 'utm_source, zoals nieuwsbrief'],
+    medium: ['Medium', 'utm_medium, zoals email'],
+    campaign: ['Campagne', 'utm_campaign, zoals lente-actie'],
+    term: ['Zoekwoord', 'utm_term'],
+    content: ['Inhoud', 'utm_content'],
+  },
+  blocks: 'Inhoud',
+  blocksEmpty: 'Er staat nog niets in deze e-mail.',
+  addBlock: 'Blok toevoegen',
+  search: 'Zoeken',
+  searchAll: 'Blokken en patronen zoeken',
+  searchBlocks: 'Blokken zoeken',
+  nothingToAdd: 'Geen blok of patroon gevonden',
+  whatToAdd: 'Wat je toevoegt',
+  kindsOfBlocks: 'Blokken',
+  kindGroups: { text: 'Tekst', media: 'Media', design: 'Vormgeving' },
+  kinds: {
+    heading: 'Kop',
+    text: 'Tekst',
+    list: 'Lijst',
+    quote: 'Citaat',
+    pullQuote: 'Uitgelicht citaat',
+    button: 'Knop',
+    table: 'Tabel',
+    details: 'Details',
+    preformatted: 'Voorgeformatteerd',
+    social: 'Socialmedia-iconen',
+    columns: 'Kolommen',
+    line: 'Scheidingslijn',
+    spacer: 'Witruimte',
+    section: 'Groep',
+    image: 'Afbeelding',
+    gallery: 'Galerij',
+    cover: 'Omslag',
+    video: 'Video',
+    pattern: 'Gesynchroniseerd patroon',
+    plugin: 'Blok van een plugin',
+  },
+  pluginGone: (plugin) =>
+    `Dit blok komt van de plugin ${plugin}, die niet geïnstalleerd is of niet gestart is.`,
+  pluginLoading: 'Laden…',
+  pluginFailed: (plugin) => `De plugin ${plugin} kan dit blok niet laten zien.`,
+  addHere: 'Toevoegen',
+  howToMove:
+    'Sleep een blok om het te verplaatsen, ook naast een ander blok. Met het toetsenbord gebruik je Alt en de pijltjestoetsen. Typ {{ in een tekst om een persoonlijk veld toe te voegen.',
+  newColumn: 'nieuwe kolom',
+  writeHere: {
+    heading: 'Schrijf een kop',
+    text: 'Schrijf je tekst',
+    list: 'Schrijf het eerste item',
+    quote: 'Schrijf het citaat',
+    button: 'Knop',
+    preformatted: 'Schrijf of plak tekst die de spaties houdt',
+    header: 'Kop',
+    caption: 'Schrijf een bijschrift',
+    summary: 'Schrijf een samenvatting',
+    details: 'Schrijf de tekst die inklapt',
+  },
+  turnInto: 'Omzetten naar',
+  tableRow: (place) => `Rij ${place}`,
+  cellAt: (row, column) => `Rij ${row}, kolom ${column}`,
+  rowAbove: 'Rij erboven invoegen',
+  rowBelow: 'Rij eronder invoegen',
+  rowUp: 'Rij omhoog verplaatsen',
+  rowDown: 'Rij omlaag verplaatsen',
+  deleteRow: 'Rij verwijderen',
+  addColumnBefore: 'Kolom ervoor invoegen',
+  addColumnAfter: 'Kolom erna invoegen',
+  moveColumnBefore: 'Kolom naar voren verplaatsen',
+  moveColumnAfter: 'Kolom naar achteren verplaatsen',
+  deleteColumn: 'Kolom verwijderen',
+  headerRow: 'Koprij',
+  headerColumn: 'Kopkolom',
+  striped: 'Gestreepte rijen',
+  caption: 'Bijschrift',
+  alignColumn: (place) => `Tekst uitlijnen in kolom ${place}`,
+  tableKeys:
+    'Druk op Tab voor de volgende cel. In de laatste cel voegt Tab een rij toe. Druk op Escape om uit de tabel te gaan. Je kunt cellen uit een spreadsheet plakken.',
+  manyColumns:
+    'Op een telefoon kan een tabel met meer dan vier kolommen breder zijn dan het scherm. Mensen moeten dan opzij scrollen.',
+  notAllPasted: 'Niet alles past',
+  notAllPastedText: (rows, columns) =>
+    `Een tabel heeft hoogstens ${rows} rijen en ${columns} kolommen. De rest is weggelaten.`,
+  summary: 'Samenvatting',
+  detailsText: 'Tekst die inklapt',
+  openAtStart: 'Open aan het begin',
+  detailsLimit:
+    'Alleen sommige e-mailprogramma’s, zoals Apple Mail, kunnen de tekst inklappen. In alle andere, zoals Gmail en Outlook, zien mensen altijd alles.',
+  networks: { ...en.networks, email: 'E-mail' },
+  addNetwork: 'Netwerk toevoegen',
+  noNetworks: 'Er zijn nog geen iconen.',
+  networkName: 'Naam',
+  networkNameHint: 'Een schermlezer leest de naam voor, en je ziet hem als afbeeldingen uit staan.',
+  nameMissing: 'Schrijf een naam.',
+  showNames: 'Namen tonen',
+  iconSize: 'Grootte van de iconen',
+  iconGap: 'Ruimte ertussen',
+  badPixels: (least, most) => `Kies van ${least} tot en met ${most} px.`,
+  toolsOf: (block) => `Gereedschap: ${block}`,
+  settings: 'Instellingen',
+  email: 'E-mail',
+  block: 'Blok',
+  settingsFor: 'Instellingen voor',
+  emailSettings: 'E-mailinstellingen',
+  path: 'Pad',
+  columnAt: (place) => `Kolom ${place}`,
+  widthHint: 'De meeste e-mails zijn 600 px breed.',
+  badWidth: 'Kies een breedte van 320 tot 900 px.',
+  noSettings: 'Dit blok heeft geen instellingen.',
+  move: 'Verplaatsen',
+  up: 'Omhoog verplaatsen',
+  down: 'Omlaag verplaatsen',
+  columnBefore: 'Naar de vorige kolom',
+  columnAfter: 'Naar de volgende kolom',
+  outOfColumns: 'Uit de kolommen',
+  intoGroup: 'Naar de groep',
+  outOfGroup: 'Uit de groep',
+  putInGroup: 'In een groep zetten',
+  ungroup: 'Groep opheffen',
+  inGroup: 'in de groep',
+  height: 'Hoogte',
+  badHeight: 'Kies een hoogte van 4 tot en met 200 px.',
+  copyBlock: 'Dupliceren',
+  remove: 'Verwijderen',
+  bold: 'Vet',
+  italic: 'Cursief',
+  listKind: 'Soort lijst',
+  bullets: 'Bullets',
+  numbers: 'Nummers',
+  startAt: 'Beginnummer',
+  badStart: 'Kies een nummer van 0 tot en met 9999.',
+  countDown: 'Omgekeerde volgorde',
+  indent: 'Inspringen',
+  outdent: 'Uitspringen',
+  listKeys:
+    'Druk op Tab om een item te laten inspringen en op Shift+Tab om dat terug te draaien. Druk op Escape om uit de tekst te gaan.',
+  quoteLook: 'Stijl van het citaat',
+  quoteBy: 'Naam',
+  quoteByHint: 'Wie het zei. Je mag dit leeg laten.',
+  linkInText: 'Link',
+  linkTo: 'URL',
+  wrongLink: (problem) =>
+    problem === 'tag'
+      ? 'Iets tussen {{ en }} is geen persoonlijk veld. Kies er een uit de lijst.'
+      : problem === 'link'
+        ? 'Geef een volledig adres, zoals https://example.com'
+        : 'Een persoonlijk veld kan alleen na het domein komen, zoals in https://example.com/?naam=',
+  saveLink: 'Link opslaan',
+  removeLink: 'Link verwijderen',
+  addField: 'Persoonlijk veld toevoegen',
+  personalFields: 'Persoonlijke velden',
+  unknownTag: (tag) =>
+    `Er is geen persoonlijk veld ${tag}. Kies er een uit de lijst, of verwijder het.`,
+  headingLevel: 'Kopniveau',
+  heading: (level) => `Kop ${level}`,
+  howMany: 'Aantal kolommen',
+  widths: 'Kolombreedtes',
+  equal: 'Gelijk',
+  column: (place, count) => `Kolom ${place} van ${count}`,
+  inColumn: (place) => `in kolom ${place}`,
+
+  toCode: 'Code bewerken',
+  toCodeTitle: 'De code bewerken?',
+  toCodeText:
+    'Je schrijft de e-mail dan in MJML. Je kunt terug naar de blokken zoals ze nu zijn, maar wat je in de code verandert gaat niet mee.',
+  toParts: 'Terug naar blokken',
+  toPartsTitle: 'Terug naar blokken?',
+  toPartsText: 'De e-mail is dan zoals voordat je de code bewerkte. De code gaat verloren.',
+  code: 'MJML',
+  codeHint: 'Een persoonlijk veld is {{firstName|vriend}}, met het woord voor als het leeg is.',
+  link: 'Link',
+  linkHint: 'Begint met https://, mailto: of tel:',
+  blockAt: (kind, place) => `${place}. ${kind}`,
+  movedTo: (kind, place, count) => `${kind}, nu ${place} van ${count}`,
+  blockRemoved: (kind) => `${kind} is verwijderd`,
+  blocksRemoved: (count) => `${count} blokken zijn verwijderd`,
+  undo: 'Ongedaan maken',
+  redo: 'Opnieuw doen',
+  undone: 'De laatste wijziging is ongedaan gemaakt',
+  redone: 'De wijziging is terug',
+  fields: { firstName: 'Voornaam', lastName: 'Achternaam', email: 'E-mailadres' },
+
+  problem: ({ at, problem, detail, place }, block) =>
+    problem === 'tag'
+      ? `${block ?? (at === 'subject' ? 'Onderwerp' : 'Voorbeeldtekst')}: ${detail ?? 'iets tussen {{ en }}'} is geen persoonlijk veld. Kies er een uit de lijst, of verwijder het.`
+      : at === 'mjml'
+        ? (detail ?? 'Schrijf MJML.')
+        : at === 'subject'
+          ? 'Schrijf een onderwerp.'
+          : at === 'replyTo'
+            ? 'Geef een volledig antwoordadres, zoals naam@example.com'
+            : at === 'blocks'
+              ? 'Voeg minstens één blok toe.'
+              : problem === 'plugin'
+                ? `${block}: de plugin ${detail} is niet geïnstalleerd of niet gestart. Installeer hem opnieuw, of verwijder het blok.`
+                : problem === 'broken'
+                  ? `${block}: de plugin heeft een fout gemaakt. ${detail}`
+                  : problem === 'own'
+                    ? `${block}: ${detail}`
+                    : problem === 'pattern'
+                      ? `${block}: dit patroon is verwijderd. Verwijder het blok ook.`
+                      : problem === 'picture'
+                        ? `${block}: kies een afbeelding, of verwijder dit blok.`
+                        : problem === 'gone'
+                          ? `${block}: ${place ? `afbeelding ${place}` : 'de afbeelding'} is verwijderd. Kies een andere.`
+                          : problem === 'alt'
+                            ? `${block}: schrijf een alt-tekst${place ? ` voor afbeelding ${place}` : ''}. Zonder link kun je ook Decoratief aanzetten.`
+                            : problem === 'button'
+                              ? `${block}: schrijf een tekst voor de knop, of haal de link weg.`
+                              : problem === 'summary'
+                                ? `${block}: schrijf de samenvatting en de tekst.`
+                                : problem === 'network'
+                                  ? `${block}: voeg een netwerk toe, of verwijder dit blok.`
+                                  : problem === 'name'
+                                    ? `${block}: geef elk icoon een naam.`
+                                    : problem === 'link'
+                                      ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
+                                      : problem === 'link-field'
+                                        ? `${block}${place ? `, afbeelding ${place}` : ''}: een persoonlijk veld in een link kan alleen na het domein komen, zoals in https://example.com/?naam=`
+                                        : `${block}: schrijf iets, of verwijder dit blok.`,
+
+  nothingInside: (block) => `${block}: voeg er een blok aan toe, of verwijder dit blok.`,
+
+  publish: 'Publiceren',
+  publishTitle: (number) => `Versie ${number} publiceren`,
+  publishText:
+    'Je kunt daarna verder met het concept. Wat je nu publiceert, verandert daar niet door.',
+  whatIsNew: 'Wat er nieuw is',
+  whatIsNewHint: 'Als je wilt, voor wie later naar de versies kijkt.',
+  published: (number) => `Versie ${number} is gepubliceerd`,
+  nothingNew: 'Er is niets gewijzigd sinds de laatste versie',
+
+  noVersions: 'Nog geen versies',
+  noVersionsText: 'Publiceer het concept om de eerste te maken.',
+  open: 'Openen',
+  compare: 'Vergelijken',
+  compareTitle: 'Versies vergelijken',
+  compareWithDraft: 'Vergelijken met het concept',
+  one: 'De ene versie',
+  other: 'De andere versie',
+  putBack: 'Terugzetten als concept',
+  putBackTitle: (number) => `Versie ${number} terugzetten?`,
+  putBackText: (number) =>
+    `Het concept wordt hetzelfde als versie ${number}. Wat je sinds de laatste versie in het concept hebt gewijzigd, ben je kwijt. Alle versies blijven.`,
+  putBackDone: (number) => `Het concept is nu hetzelfde als versie ${number}`,
+
+  shown: 'Welke',
+  shownFor: 'Ingevuld voor',
+  sample: (name) => `${name}, een voorbeeld`,
+  nobody: 'Iemand van wie je niets weet',
+  width: 'Breedte',
+  computer: 'Computer',
+  phone: 'Telefoon',
+  previewOf: (what) => `Voorbeeld van ${what.toLowerCase()}`,
+  copyHtml: 'HTML kopiëren',
+  htmlCopied: 'De HTML is gekopieerd',
+  htmlCopiedText: 'In de persoonlijke velden staat de tekst voor als ze leeg zijn.',
+  htmlOf: 'De HTML van deze e-mail',
+
+  sendTest: 'Test sturen',
+  testText: (name) =>
+    `De e-mail is ingevuld voor ${name}, een verzonnen persoon. Het onderwerp begint met [Test].`,
+  sendTo: 'Sturen naar',
+  sendIt: 'Sturen',
+  testSent: (email) => `De test is naar ${email} gestuurd`,
+  cannotTest:
+    'Vocator kan nog geen e-mail versturen. Een beheerder stelt dat in onder Instellingen, E-mail.',
+}
+
+export const emailWords = { en, nl }

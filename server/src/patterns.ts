@@ -1,0 +1,585 @@
+import type { Database, PluginContext } from '@vocator/plugin-kit/server'
+import { Router, type Request, type Response } from 'express'
+import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
+import { z } from 'zod'
+import { record, type Kind } from './activity.ts'
+import {
+  Content,
+  expand,
+  findBlockProblems,
+  patternsIn,
+  PatternContent,
+  Words,
+  type Block,
+  type Problem,
+} from './email-content.ts'
+import { fillHtml, findPluginProblems } from './email-render.ts'
+import { ownLook } from './email-style.ts'
+import { fail } from './errors.ts'
+import { finish, keepHtml, lockHtml } from './finished-html.ts'
+import { guard } from './guards.ts'
+import { previewHeaders } from './headers.ts'
+import { notAllowed } from './permissions.ts'
+import { findGone, keepPatternPictures, keepPictures } from './pictures.ts'
+import type { Maker } from './plugin-blocks.ts'
+import { listReady } from './ready-patterns.ts'
+import { startContent, themeOf, type UsedTheme } from './themes.ts'
+
+declare module '@vocator/plugin-kit/server' {
+  interface Database {
+    patterns: {
+      id: Generated<string>
+      name: string
+      /** Empty for one without a category. */
+      category: Generated<string>
+      /** Emails point to a synced pattern. Of a normal one, they get the blocks themselves. */
+      synced: ColumnType<boolean, boolean, never>
+      draft: PatternContent
+      revision: string
+      /** The live version: what emails show, or what someone inserts of a normal one. */
+      published: PatternContent | null
+      publishedRevision: string | null
+      createdBy: string | null
+      createdAt: Generated<Date>
+      changedBy: string | null
+      changedAt: Generated<Date>
+      deletedAt: ColumnType<Date | null, never, Date>
+    }
+    patternPictures: { patternId: string; pictureId: string }
+  }
+}
+
+const Id = z.object({ id: z.uuid() })
+const Named = z.object({
+  name: Words(200).pipe(z.string().trim().min(1)),
+  category: Words(60).pipe(z.string().trim()).optional(),
+})
+const Ready = z.object({ id: z.union([z.uuid(), z.string().regex(/^[\w-]+:[\w-]+$/)]) })
+const Revision = z.string().regex(/^[0-9a-f]{32}$/)
+const NewPattern = Named.extend({
+  synced: z.boolean(),
+  /** Without it, the pattern starts empty. */
+  content: PatternContent.refine(({ blocks }) => blocks.length > 0).optional(),
+})
+/** The same as for the draft of an email. */
+const Draft = z.object({
+  content: PatternContent,
+  from: z.array(Revision).min(1).max(100),
+  to: Revision,
+})
+
+interface Options {
+  db: Kysely<Database>
+  allow: PluginContext['allow']
+  maker: Maker
+}
+
+/** Whoever sees an email needs what is in its synced patterns. */
+const reader = guard(({ user }) => {
+  if (!user.may('emails.view') && !user.may('patterns.view')) throw notAllowed()
+})
+
+/** The category as another pattern has it, so "Headers" and "headers" are not two of them. */
+async function sameCategory(db: Kysely<Database>, category: string, except?: string) {
+  if (!category) return ''
+  const same = await db
+    .selectFrom('patterns')
+    .select('category')
+    .where((row) => row(row.fn('lower', ['category']), '=', row.fn('lower', [row.val(category)])))
+    .where('deletedAt', 'is', null)
+    .$if(except !== undefined, (query) => query.where('id', '!=', except!))
+    .orderBy('id')
+    .executeTakeFirst()
+  return same?.category ?? category
+}
+
+/** The routes of patterns, at `/auth/api/patterns`. */
+export function patternsRouter({ db, allow, maker }: Options) {
+  const router = Router()
+
+  router.get('/', allow('patterns.view'), async (_request, response) => {
+    const patterns = await db
+      .selectFrom('patterns')
+      .leftJoin('users', 'users.id', 'patterns.changedBy')
+      .select(['patterns.id', 'patterns.name', 'category', 'synced', 'changedAt'])
+      .select('users.name as changedBy')
+      .select(sql<boolean>`published_revision is distinct from revision`.as('changed'))
+      .select(sql<boolean>`published is not null`.as('published'))
+      .select(
+        sql<Block['type'][]>`jsonb_path_query_array(published, '$.blocks[*].type')`.as('types'),
+      )
+      .select(sql<boolean>`coalesce(${hasPattern('published')}, false)`.as('hasSynced'))
+      .where('deletedAt', 'is', null)
+      .orderBy((row) => row.fn('lower', ['patterns.name']))
+      .orderBy('patterns.id')
+      .execute()
+    const uses = await findUses(db)
+    const count = (id: string) =>
+      new Set(uses.flatMap((use) => (use.pattern === id && isEmail(use) ? [use.id] : []))).size
+    response.json(patterns.map((pattern) => ({ ...pattern, emails: count(pattern.id) })))
+  })
+
+  router.post('/', allow('patterns.edit'), async (request, response) => {
+    const { name, category = '', synced, content } = NewPattern.parse(request.body)
+    if (synced && !request.user.may('emails.edit')) throw notAllowed()
+    // Made of blocks in an email, it is live right away. That email shows a synced one now.
+    const published = content ?? null
+    if (synced && published) await checkSynced(published, maker)
+    const revision = crypto.randomUUID().replaceAll('-', '')
+    const id = await db.transaction().execute(async (transaction) => {
+      const { id } = await transaction
+        .insertInto('patterns')
+        .values({
+          category: await sameCategory(transaction, category),
+          ...{ name, synced, draft: content ?? emptyPattern(), revision },
+          ...{ published, publishedRevision: published && revision },
+          ...{ createdBy: request.user.id, changedBy: request.user.id },
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow()
+      if (published) await keepPatternPictures(transaction, id, published)
+      await write(transaction, request, 'pattern.made', { id, name }, { synced })
+      return id
+    })
+    response.status(201).json({ id })
+  })
+
+  // Before the routes with an id. These came with a theme or a plugin, and nobody can change them.
+  router.get('/ready', allow('patterns.view'), async ({ user }, response) => {
+    const patterns = await listReady(db, maker.plugins.patterns)
+    response.json(
+      patterns
+        .filter(({ needs }) => needs.every((permission) => user.may(permission)))
+        .map(({ id, about, from, fromNames, theme = null, blocks }) => ({
+          ...{ id, ...about, from, fromNames, theme },
+          types: blocks.map(({ type }) => type),
+        })),
+    )
+  })
+
+  async function findReady({ params }: Request) {
+    const { id } = Ready.parse(params)
+    const [pattern] = await listReady(db, maker.plugins.patterns, id)
+    if (!pattern) throw noPattern()
+    return pattern
+  }
+
+  router.get('/ready/:id/blocks', reader, async (request, response) => {
+    const { id, about, blocks } = await findReady(request)
+    response.json({ id, name: about.name, synced: false, blocks, deleted: false })
+  })
+
+  router.get('/ready/:id/preview', allow('patterns.view'), async (request, response) => {
+    const { blocks, theme } = await findReady(request)
+    await sendPreview(response, {
+      ...(await startContent(db)).content,
+      blocks,
+      ...(theme && { theme }),
+    })
+  })
+
+  async function sendPreview(response: Response, content: Content) {
+    const { html } = await finish(db, content, await themeOf(db, content), maker)
+    response.set(previewHeaders).type('html').send(fillHtml(html, {}))
+  }
+
+  router.get('/:id', allow('patterns.view'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const pattern = await db
+      .selectFrom('patterns')
+      .leftJoin('users', 'users.id', 'patterns.changedBy')
+      .select(['patterns.id', 'patterns.name', 'category', 'synced', 'draft'])
+      .select(['revision', 'publishedRevision'])
+      .select(['changedAt', 'changedBy as changedById', 'users.name as changedBy'])
+      .where('patterns.id', '=', id)
+      .where('deletedAt', 'is', null)
+      .executeTakeFirst()
+    if (!pattern) throw noPattern()
+    const draft = await readContent(db, pattern.draft)
+    // What someone sees while they write: the look of a new email.
+    const { theme, style } = (await startContent(db)).content
+    const look = { theme, style }
+    response.json({ ...pattern, draft, look, problems: await problemsOf(draft) })
+  })
+
+  /** What an email gets. Also of a deleted one, for an editor that was open already. */
+  router.get('/:id/blocks', reader, async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const pattern = await db
+      .selectFrom('patterns')
+      .select(['id', 'name', 'synced', 'draft', 'published', 'deletedAt'])
+      .where('id', '=', id)
+      .executeTakeFirst()
+    if (!pattern) throw noPattern()
+    const { name, synced, draft, published, deletedAt } = pattern
+    const { blocks } = await readContent(db, published ?? draft)
+    response.json({ id, name, synced, blocks, deleted: deletedAt !== null })
+  })
+
+  /** A page of its own, for in a frame. A pattern has no theme, so this is the one of new emails. */
+  router.get('/:id/preview', allow('patterns.view'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { version } = z.object({ version: z.literal('live').optional() }).parse(request.query)
+    const pattern = await db
+      .selectFrom('patterns')
+      .select(['draft', 'published'])
+      .where('id', '=', id)
+      .where('deletedAt', 'is', null)
+      .executeTakeFirst()
+    const shown = version ? pattern?.published : pattern?.draft
+    if (!shown) throw noPattern()
+    const { blocks } = await readContent(db, shown)
+    await sendPreview(response, { ...(await startContent(db)).content, blocks })
+  })
+
+  router.get('/:id/uses', allow('patterns.view'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const uses = await findUses(db, id)
+    const only = (kind: Use['kind']) =>
+      uses.flatMap((use) => (use.kind === kind ? [{ id: use.id, name: use.name }] : []))
+    const emails = new Map(uses.filter(isEmail).map(({ id, name }) => [id, name]))
+    response.json({
+      emails: [...emails].map(([id, name]) => ({
+        ...{ id, name },
+        draft: uses.some((use) => use.kind === 'draft' && use.id === id),
+        version: uses.find((use) => use.kind === 'version' && use.id === id)?.number ?? null,
+      })),
+      templates: only('template'),
+      patterns: only('pattern'),
+    })
+  })
+
+  // The draft saves by itself, so this is not in the activity log.
+  router.put('/:id', allow('patterns.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { content, from, to } = Draft.parse(request.body)
+    const saved = await db
+      .updateTable('patterns')
+      .set({ draft: content, revision: to })
+      .set({ changedBy: request.user.id, changedAt: sql`now()` })
+      .where('id', '=', id)
+      .where('deletedAt', 'is', null)
+      .where('revision', 'in', from)
+      .where((row) => row.or([row('synced', '=', false), row.val(!hasInside(content))]))
+      .returning('id')
+      .executeTakeFirst()
+    if (!saved) {
+      const pattern = await db
+        .selectFrom('patterns')
+        .select('revision')
+        .where('id', '=', id)
+        .where('deletedAt', 'is', null)
+        .executeTakeFirst()
+      if (!pattern) throw noPattern()
+      throw from.includes(pattern.revision) ? patternInside() : draftChanged()
+    }
+    response.json({ problems: await problemsOf(content) })
+  })
+
+  router.put('/:id/name', allow('patterns.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { name, category: wanted } = Named.parse(request.body)
+    await db.transaction().execute(async (transaction) => {
+      const old = await transaction
+        .selectFrom('patterns')
+        .select(['name', 'category'])
+        .where('id', '=', id)
+        .where('deletedAt', 'is', null)
+        .forUpdate()
+        .executeTakeFirst()
+      if (!old) throw noPattern()
+      const category =
+        wanted === undefined ? old.category : await sameCategory(transaction, wanted, id)
+      if (old.name === name && old.category === category) return
+      await transaction
+        .updateTable('patterns')
+        .set({ name, category, changedBy: request.user.id, changedAt: sql`now()` })
+        .where('id', '=', id)
+        .execute()
+      if (old.name === name) return
+      await write(transaction, request, 'pattern.renamed', { id, name }, { name: [old.name, name] })
+    })
+    response.json({ id })
+  })
+
+  /**
+   * Makes the draft the live version. Emails have their own copy of a normal pattern. For a synced one,
+   * this makes new finished HTML for every email that people get now with it. It is one
+   * transaction, so all emails have the new one, or none has. Of two people who publish at the same
+   * time, the second waits, and then hears that the draft is another one or that nothing is new.
+   */
+  router.post('/:id/publish', allow('patterns.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { revision } = z.object({ revision: Revision }).parse(request.body)
+    const count = await db.transaction().execute(async (transaction) => {
+      await lockHtml(transaction, 'all')
+      const pattern = await transaction
+        .selectFrom('patterns')
+        .select(['name', 'synced', 'draft', 'revision', 'publishedRevision'])
+        .where('id', '=', id)
+        .where('deletedAt', 'is', null)
+        .forUpdate()
+        .executeTakeFirst()
+      if (!pattern) throw noPattern()
+      const { synced } = pattern
+      if (synced && !request.user.may('emails.edit')) throw notAllowed()
+      if (pattern.revision !== revision) throw draftChanged()
+      if (pattern.publishedRevision === revision) {
+        throw fail(409, 'Nothing changed since you published it.', 'nothing-new')
+      }
+      const content = pattern.draft
+      if (synced) await checkSynced(content, maker)
+      // Someone can fill in the rest of a normal one in each email.
+      else if (!content.blocks.length) throw notFinished()
+      await transaction
+        .updateTable('patterns')
+        .set({ published: content, publishedRevision: revision })
+        .where('id', '=', id)
+        .execute()
+      await keepPatternPictures(transaction, id, content)
+      const count = synced ? await renew(transaction, id, maker) : 0
+      const details = count ? { emails: count } : {}
+      await write(transaction, request, 'pattern.published', { id, name: pattern.name }, details)
+      return count
+    })
+    response.json({ emails: count })
+  })
+
+  /** Throws the draft away, and starts again from what emails show. */
+  router.post('/:id/discard', allow('patterns.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { revision } = z.object({ revision: Revision }).parse(request.body)
+    await db.transaction().execute(async (transaction) => {
+      const pattern = await transaction
+        .selectFrom('patterns')
+        .select(['name', 'published', 'revision', 'publishedRevision'])
+        .where('id', '=', id)
+        .where('deletedAt', 'is', null)
+        .forUpdate()
+        .executeTakeFirst()
+      if (!pattern?.published) throw noPattern()
+      if (pattern.revision !== revision) throw draftChanged()
+      if (pattern.publishedRevision === revision) return
+      // A new one for both, so an editor that is still open cannot save over it without knowing.
+      const next = crypto.randomUUID().replaceAll('-', '')
+      await transaction
+        .updateTable('patterns')
+        .set({ draft: pattern.published, revision: next, publishedRevision: next })
+        .set({ changedBy: request.user.id, changedAt: sql`now()` })
+        .where('id', '=', id)
+        .execute()
+      await write(transaction, request, 'pattern.discarded', { id, name: pattern.name })
+    })
+    response.json({ id })
+  })
+
+  /**
+   * Nobody can choose it any more. Whatever still points to it gets its last blocks as normal ones
+   * when Vocator reads it, see `readContent`. So nothing has to change in the drafts that people
+   * have open, or in versions, which never change.
+   */
+  router.delete('/:id', allow('patterns.delete'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    await db.transaction().execute(async (transaction) => {
+      const pattern = await transaction
+        .updateTable('patterns')
+        .set({ deletedAt: new Date() })
+        .where('id', '=', id)
+        .where('deletedAt', 'is', null)
+        .returning('name')
+        .executeTakeFirst()
+      if (!pattern) return
+      // Its pictures are now as those of normal blocks. Versions keep their own.
+      await transaction.deleteFrom('patternPictures').where('patternId', '=', id).execute()
+      // The ones from before that nothing uses any more. Someone can still undo in an open editor.
+      const uses = (content: string) =>
+        sql`${sql.raw(content)}->'blocks' @> jsonb_build_array(jsonb_build_object('pattern', patterns.id::text))`
+      await sql`
+        delete from patterns where deleted_at < now() - interval '1 day'
+          and not exists (select from emails where ${uses('draft')})
+          and not exists (select from email_versions where ${uses('content')})
+          and not exists (select from email_templates where ${uses('content')})
+          and not exists (
+            select from patterns other where other.deleted_at is null
+              and (${uses('other.draft')} or ${uses('other.published')})
+          )`.execute(transaction)
+      await write(transaction, request, 'pattern.deleted', { id, name: pattern.name })
+    })
+    response.json({ id })
+  })
+
+  const problemsOf = async ({ blocks }: PatternContent) => [
+    ...findBlockProblems(blocks),
+    ...(await findPluginProblems({ blocks }, maker.plugins)),
+    ...(await findPatternProblems(db, { blocks }, maker)),
+    ...(await findGone(db, { blocks })),
+  ]
+
+  return router
+}
+
+/** Makes the published emails with this pattern again. Gives how many have other HTML now. */
+async function renew(transaction: Kysely<Database>, id: string, maker: Maker) {
+  const place = JSON.stringify([{ type: 'pattern', pattern: id }])
+  const { rows: drafts } = await sql<{ content: Content }>`
+    select draft as content from emails
+    where draft->'mjml' is null and draft->'blocks' @> ${place}::jsonb`.execute(transaction)
+  // The next change of such a draft would be refused, and nobody would know why.
+  for (const { content } of drafts) {
+    checkLimits(await withPatterns(transaction, content))
+  }
+
+  // As it was published, so without what someone changed in the draft after that.
+  const { rows: versions } = await sql<{ id: string; content: Content; theme: UsedTheme | null }>`
+    select id, content, theme from (${newestVersions}) newest
+    where content->'mjml' is null and content->'blocks' @> ${place}::jsonb`.execute(transaction)
+  let count = 0
+  for (const version of versions) {
+    const theme = version.theme ?? { theme: ownLook, css: '' }
+    const made = await finish(transaction, version.content, theme, maker)
+    // Its live version still has the block, so the new one would lose it.
+    if (made.leftOut.length) throw pluginGone()
+    checkLimits(made.content)
+    if (!(await keepHtml(transaction, version.id, made))) continue
+    await keepPictures(transaction, version.id, made)
+    count += 1
+  }
+  return count
+}
+
+function checkLimits(content: unknown) {
+  if (Content.safeParse(content).success) return
+  throw fail(400, 'An email with this pattern gets too long.', 'pattern-too-large')
+}
+
+/** Where a pattern is: in the draft or the newest version of an email, a template or a pattern. */
+interface Use {
+  kind: 'draft' | 'version' | 'template' | 'pattern'
+  id: string
+  name: string
+  /** Of the version. */
+  number: number | null
+  pattern: string
+}
+const isEmail = ({ kind }: Use) => kind === 'draft' || kind === 'version'
+
+/** The synced patterns that something uses, or only one of them. Code does not follow a pattern. */
+async function findUses(db: Kysely<Database>, id?: string) {
+  const inside = (content: string) =>
+    sql`jsonb_path_query(${sql.raw(content)}, '$.blocks[*] ? (@.type == "pattern").pattern') place`
+  const { rows } = await sql<Use>`
+    select * from (
+      select 'draft' as kind, id, name, null::integer as number, place #>> '{}' as pattern
+      from emails, ${inside('draft')} where draft->'mjml' is null
+      union select 'version', emails.id, name, number, place #>> '{}'
+      from (${newestVersions}) newest join emails on emails.id = email_id, ${inside('content')}
+      where content->'mjml' is null
+      union select 'template', id, name, null, place #>> '{}'
+      from email_templates, ${inside('content')} where content->'mjml' is null
+      union select 'pattern', id, name, null, place #>> '{}'
+      from patterns, ${inside('draft')} where deleted_at is null
+      union select 'pattern', id, name, null, place #>> '{}'
+      from patterns, ${inside('published')} where deleted_at is null
+    ) uses ${id ? sql`where pattern = ${id}` : sql``} order by lower(name), id`.execute(db)
+  return rows
+}
+
+/** The version of every email that people get now. */
+const newestVersions = sql`
+  select distinct on (email_id) id, email_id, number, content, theme
+  from email_versions order by email_id, number desc`
+
+const hasPattern = (column: string) =>
+  sql`${sql.raw(column)}->'blocks' @> '[{"type": "pattern"}]'::jsonb`
+
+/** What is in these synced patterns, as it was published last. */
+async function findBlocks(db: Kysely<Database>, blocks: Block[], deleted?: 'deleted') {
+  const ids = patternsIn(blocks)
+  if (!ids.length) return new Map<string, Block[]>()
+  let query = db
+    .selectFrom('patterns')
+    .select(['id', 'published'])
+    .where('synced', '=', true)
+    .where(sql<boolean>`id = any(${ids}::uuid[])`)
+  if (deleted) query = query.where('deletedAt', 'is not', null)
+  const found = await query.execute()
+  return new Map(found.flatMap(({ id, published }) => (published ? [[id, published.blocks]] : [])))
+}
+
+/** The content with normal blocks in the place of its synced patterns, to make the email of. */
+export async function withPatterns<Any extends { blocks: Block[] }>(
+  db: Kysely<Database>,
+  content: Any,
+): Promise<Any> {
+  if (!patternsIn(content.blocks).length) return content
+  return { ...content, blocks: expand(content.blocks, await findBlocks(db, content.blocks)) }
+}
+
+/** What is stored. A synced pattern that someone deleted is normal blocks. */
+export async function readContent<Any extends { blocks: Block[] }>(
+  db: Kysely<Database>,
+  content: Any,
+): Promise<Any> {
+  if (!patternsIn(content.blocks).length) return content
+  const deleted = await findBlocks(db, content.blocks, 'deleted')
+  return { ...content, blocks: expand(content.blocks, deleted) }
+}
+
+/**
+ * The places of synced patterns that are not there any more, not even as a deleted one, and of those
+ * with a block of a plugin that does not work.
+ */
+export async function findPatternProblems(
+  db: Kysely<Database>,
+  { blocks, mjml }: { blocks: Block[]; mjml?: string },
+  { plugins }: Maker,
+): Promise<Problem[]> {
+  // The blocks behind code are not in the email.
+  if (mjml !== undefined) return []
+  const known = await findBlocks(db, blocks)
+  const problems: Problem[] = []
+  for (const block of blocks) {
+    if (block.type !== 'pattern') continue
+    const inside = known.get(block.pattern)
+    if (!inside) problems.push({ at: block.id, problem: 'pattern' })
+    else {
+      const [first] = await findPluginProblems({ blocks: inside }, plugins, 'drawing')
+      if (first) problems.push({ ...first, at: block.id })
+    }
+  }
+  return problems
+}
+
+const emptyPattern = (): PatternContent => ({
+  format: 3,
+  blocks: [{ id: crypto.randomUUID(), type: 'text', lines: [{ text: [] }] }],
+})
+
+const hasInside = ({ blocks }: PatternContent) => patternsIn(blocks).length > 0
+
+/** What everyone can get has to be finished, and never has another synced pattern in it. */
+async function checkSynced(content: PatternContent, { plugins }: Maker) {
+  if (hasInside(content)) throw patternInside()
+  if (findBlockProblems(content.blocks).length) throw notFinished()
+  if ((await findPluginProblems(content, plugins)).length) throw notFinished()
+}
+
+const write = (
+  db: Kysely<Database>,
+  request: Request,
+  kind: Kind,
+  subject: { id: string; name: string },
+  details = {},
+) => record(db, { kind, userId: request.user.id, subject, details, address: request.ip })
+
+const noPattern = () => fail(404, 'This pattern does not exist.', 'no-pattern')
+const draftChanged = () => fail(409, 'Someone else changed this draft.', 'draft-changed')
+const notFinished = () => fail(400, 'This pattern is not finished.', 'pattern-not-finished')
+const pluginGone = () =>
+  fail(
+    409,
+    'An email with this pattern has a block of a plugin that does not work now.',
+    'pattern-plugin-gone',
+  )
+const patternInside = () =>
+  fail(400, 'A synced pattern cannot have another synced pattern in it.', 'pattern-in-pattern')

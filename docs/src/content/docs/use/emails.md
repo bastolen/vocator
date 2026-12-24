@@ -1,0 +1,416 @@
+---
+title: Emails
+description: Write an email, publish versions of it, and send yourself a test.
+sidebar:
+  order: 6
+---
+
+You find your emails in the menu, under **Content** and then **Emails**. What you can do there depends on your
+[role](roles.md). Vocator cannot send emails to contacts yet. You can send a test, or copy the finished
+HTML and use it somewhere else.
+
+## Write an email
+
+1. Choose **New email** and give it a name. Only people who work in your Vocator see the name. When there
+   are [templates](#templates), choose what to start with.
+2. Under **Details**, write the subject and the preview text. The inbox shows the preview text after the
+   subject.
+3. Under **Editor**, add blocks: a heading, a text, a list, a quote, a button, a table, details,
+   preformatted text, social icons, columns, a group, a divider, a spacer, or one of the
+   [blocks with pictures](#pictures). Or insert a [pattern](patterns.md) that you made before. Choose one at the side, or drag it to its place. **Search** finds blocks and patterns by their name.
+
+![The editor, with the blocks on the left and the settings on the right](../../../assets/editor-light.png)
+
+Click a block to change it. The toolbar above the email then has what you can do with it: move, duplicate or
+delete it, make text bold or italic, or add a link. **Turn into** makes a text, a heading, a list or a quote
+of what you wrote. The other settings of the block are on the right. On a small screen, **Settings** in the toolbar
+opens them.
+
+A heading has a level from H1 to H6. Use H1 for the title of the email and the next levels for what is below
+it, so people with a screen reader can find their way.
+
+A button and a link need a full address: a page (`https://`), an email address (`mailto:`) or a phone
+number (`tel:`).
+
+## Templates
+
+A template is an email that others can start from, with the blocks, pictures and text already in place.
+**New email** shows them with a small preview: first the ones that people saved, then those of each
+[theme](themes.md). Choose **Empty** to start with nothing. Without any template, Vocator only asks for a
+name.
+
+The new email gets everything that is in the template, also its theme. After that, the two have nothing to
+do with each other: a change to one never reaches the other.
+
+To make a template of an email, open the menu with the three dots and choose **Save as template**. It gets the
+draft as you see it. Two saved templates cannot have the same name. To change a template, make an email from
+it, save that as a new template and delete the old one.
+
+An email in MJML can be a template too. The new email then starts in MJML.
+
+The bin on a template deletes it. You can delete the ones you saved, and all of them when your role may
+manage themes. A template of a theme goes away with that theme.
+
+If someone deleted a picture or the theme of a template, the new email still opens. The block says that its
+picture was deleted, and the settings of the email say it about the theme. The email keeps the look of a
+deleted theme until you choose another one.
+
+## Lists
+
+Add a **List**, or type `- ` or `1. ` at the start of a text. In the toolbar or the settings you choose bullets or
+numbers.
+A list with numbers can start at another number, and can count down with **Reverse order**.
+
+| Key       | What it does                                                             |
+| --------- | ------------------------------------------------------------------------ |
+| Enter     | Adds an item. On an empty item, it goes back a level or leaves the list. |
+| Tab       | Indents the item                                                         |
+| Shift+Tab | Outdents the item                                                        |
+| Escape    | Leaves the text, so Tab goes to the next part of the page again          |
+
+The buttons **Indent** and **Outdent** in the toolbar do the same as Tab and Shift+Tab.
+
+## Quotes
+
+Add a **Quote** for something that someone said. Write their name under **Name** in the settings, and it
+comes below the quote. Press Enter twice at the end to go on with a normal text.
+
+A **Pull quote** is large and in the middle, to draw attention to one sentence. In the settings you can change
+a quote into a pull quote and back.
+
+## Tables
+
+Add a **Table** for data such as prices or times. To put things next to each other, use
+[columns](#columns) instead.
+
+Click a cell to write in it. The toolbar then has a menu for its row and one for its column. There you
+insert, move and delete them. In the settings you choose:
+
+- **Header row** and **Header column**: the first row or column says what the others are. A screen reader
+  says it with every cell.
+- **Striped rows**: every other row has a light background.
+- **Caption**: a line above the table that says what it is about.
+- **Text align** of the column that you are in. For numbers, right is the easiest to read.
+
+| Key | What it does |
+| --- | --- |
+| Tab | Goes to the next cell. In the last cell, it adds a row |
+| Shift+Tab | Goes to the previous cell |
+| Up and down | Go to the cell above or below |
+| Enter | Starts a new line in the cell |
+| Escape | Leaves the table |
+
+Copy cells in a spreadsheet and paste them in a cell. They fill the table from there, and it grows when it
+has to. A table has at most 100 rows and 10 columns.
+
+On a phone a table stays a table, and long texts go on on the next line. Words do not break, so with more
+than four columns the table can be wider than the screen. People then have to scroll sideways.
+
+## Preformatted text
+
+**Preformatted** has letters that are all as wide, and keeps every space and every line as you typed it.
+Use it for code, or for text that you lined up with spaces. A line that is too long for a phone goes on on
+the next one. A tab becomes four spaces.
+
+## Details
+
+**Details** has a summary, and a text that folds when someone clicks the summary. In the settings you
+choose whether it is open at the start.
+
+:::note
+Only some email programs, such as Apple Mail, can fold the text. In all others, such as Gmail and Outlook,
+people always see all of it. So never write something like “click here to read more”.
+:::
+
+## Social icons
+
+**Social icons** is a row of links to social networks, your website or your email address. Choose **Add a
+network** and write the address of your page there. The name is what a screen reader says and what people
+see when their inbox does not show pictures. You can also show the names next to the icons.
+
+You choose the size of the icons, the space between them and where they stand. They have the main color of the
+theme. The icons come from your own Vocator, so no other website sees who opens your email.
+
+## The whole email
+
+Choose **Email** at the top of the settings to change the background, the background of the content and the
+width. Below the email you see where you are, for example **Email** > **Columns** > **Text**. Choose a part
+of it to select that part.
+
+## Colors, fonts and space
+
+Below the settings of a block you choose how it looks. The options are in groups, such as **Color**,
+**Typography**, **Spacing** and **Border**. You see the ones that people use most. The button with three dots next to a group has the
+other ones, and **Reset** to go back. What is rare is under **Advanced**.
+
+What you do not choose comes from what is around the block: first its column, then its row and its group, then
+the email, and at last the theme. A hint tells where a value comes from, such as **From the group**. So for one
+font in the whole email, choose it once in the settings of the email.
+
+- **Colors** come from the theme, or you pick your own. Vocator warns you when text is hard to read on its
+  background.
+- **Full width** makes a button as wide as the email. A divider has a color, a thickness, a style and a width too.
+- For columns, choose the space between them and whether they align at the top, the middle or the bottom. Click a column to give it its own
+  background.
+
+### Theme
+
+Choose a [theme](themes.md) in the settings of the email. All colors that come from the theme change with it. When you
+picked colors yourself, Vocator asks for each one if you want to keep it or use a color of the new theme.
+
+### Custom CSS
+
+Under **Advanced** you can give a block, a group or the whole email **CSS classes** and **Custom CSS**. It is for that
+part and what is in it. `&` is the block itself:
+
+```css
+& {
+  letter-spacing: 1px;
+}
+& a {
+  color: #0b5d4d;
+}
+```
+
+Vocator tells you when something is wrong or does not work in an email. Until you correct it, the email keeps
+the CSS that worked. Many mail programs leave out a part of the CSS, so send yourself a test. The editor does not
+show rules of a theme for all elements of one kind, such as `h1 { }`. The preview does.
+
+## Reply-to address
+
+When someone answers the email, the answer goes to the address of the sender. For another address, write
+it under **Details**.
+
+## UTM tags
+
+UTM tags are words behind a link, so the statistics of a website show where a visitor came from. Write
+them once under **Details**, and Vocator puts them behind every web link in the email:
+
+| Field    | Tag            | For example   |
+| -------- | -------------- | ------------- |
+| Source   | `utm_source`   | `newsletter`  |
+| Medium   | `utm_medium`   | `email`       |
+| Campaign | `utm_campaign` | `spring-sale` |
+| Term     | `utm_term`     |               |
+| Content  | `utm_content`  |               |
+
+An empty field adds nothing. A link that already has a tag keeps its own. Your website needs its own
+program for statistics to read them.
+
+## Columns
+
+Drag a block against the left or right side of another block to put them next to each other. Or add
+**Columns** and fill them. A row has two to four columns.
+
+Drag the edge between two columns to change how wide they are, or choose the widths in the settings of the row.
+On a phone the columns are under each other.
+
+## Groups
+
+A group is a box around several blocks, so that a part of the email stands out. A new group has a thin
+border. There are two ways to make one:
+
+- Add a **Group** and fill it. An empty group has a button to add the first block.
+- Select a block and choose **Put in a group** under **Move** in the toolbar. Then drag other blocks into it.
+
+A group can hold every block, also columns, but not another group. Drag the group to move everything in it
+together. **Duplicate** copies the group with what is in it, and **Delete** deletes both. To keep the
+blocks, choose **Ungroup** under **Move**.
+
+You cannot publish an email with an empty group. In the preview and in a test, an empty group is left out.
+
+## Space between blocks
+
+A **Spacer** is empty space, from 4 to 200 pixels high. Drag its bottom edge, or type the height in the
+settings. People with a screen reader do not notice it.
+
+## Pictures
+
+Four blocks have a picture in them. Choose **Choose a picture** in the block, or drop a file on the field in
+its settings.
+
+| Block       | What it is                                                                  |
+| ----------- | --------------------------------------------------------------------------- |
+| **Image**   | One picture                                                                 |
+| **Gallery** | Two, three or four pictures next to each other, in as many rows as you need |
+| **Cover**   | A heading, a text and a button on a picture                                 |
+| **Video**   | A picture with a play button, which opens a video                           |
+
+### Alt text
+
+Write in **Alt text** what someone misses who cannot see the picture. Turn on **Decorative** when the
+picture is only decoration, or when the text next to it says the same. Then a screen reader skips it.
+
+A picture with a link always needs an alt text that says where the link goes. You can only publish when
+every picture has an alt text or is decorative.
+
+### Image
+
+An image is as wide as the picture itself, but never wider than the email or its column. Give it another
+**Width**, or turn on **Full width**. On a phone, a picture that does not fit gets smaller.
+
+With **Link**, the picture opens a page when someone clicks it.
+
+### Gallery
+
+Click a picture in the gallery to change its alt text or link. The plus in the toolbar adds another one. A
+gallery has at most 50 pictures.
+
+To change the order, drag a picture with the mouse. You can also choose a picture and use **Move earlier**
+and **Move later** in the settings, or press Alt with an arrow key.
+
+A phone shows as many pictures next to each other as a computer, only smaller. This works in every email
+program, and the email does not become very long. Four next to each other are small on a phone, so choose
+two when people have to see details.
+
+### Cover
+
+The text of a cover is on top of the picture. To keep it readable, there is a color between them:
+
+- **Overlay color** is over the picture, and also behind it. Outlook on Windows does not show a picture
+  behind text, so people see only this color there. The same goes for people who do not load pictures.
+- **Overlay opacity** says how much of the picture the color hides. At 0% you see only the picture, and at
+  100% only the color.
+
+Vocator warns when the contrast between the text and the overlay color is less than 4.5 to 1. It cannot
+judge the picture itself, so look at the preview too. The button has the same two colors, the other way
+around.
+
+A part that you leave empty is not in the email. The picture of a cover has no alt text, because it is only
+a background. Write everything that matters in the text.
+
+### Video
+
+An email cannot play a video. So people see a picture with a play button, and that opens the address in
+**Video URL**. Choose the **Thumbnail** yourself: Vocator never loads anything from the website of the
+video. Vocator draws the play button in the picture, so people see it in every inbox that shows pictures.
+
+The alt text starts as “Watch the video”, with the alt text of the picture behind it. Someone who does not
+load pictures reads this and can still open the video.
+
+### What happens to a file
+
+Vocator takes JPEG, PNG, GIF and WebP files of at most 10 MB and 50 million pixels. For an animation, all
+its frames count together. You can also choose a picture that is there already.
+
+Vocator makes a new picture of each file:
+
+- What was hidden in it is gone, such as where a photo was taken.
+- A picture that is wider than 1800 pixels becomes 1800 pixels wide.
+- WebP becomes JPEG, or PNG when it is partly transparent, because many inboxes do not show WebP.
+- An animated GIF keeps moving. An animated WebP becomes a GIF, and an animated PNG stands still. In a
+  video block, only the first frame of an animation shows.
+
+:::caution
+Inboxes have to load your pictures, so anyone who has the address of a picture can open it, without
+signing in. The address is too long to guess. Do not upload anything that has to stay secret.
+
+The address starts with the [address of your Vocator](../install/settings.md). Pictures in emails that you
+sent before stop working when you change it.
+:::
+
+### Delete a picture
+
+You cannot delete a picture that is in a published version or in a synced [pattern](patterns.md). Vocator
+shows where it is.
+
+Before you delete another picture, Vocator shows which drafts, templates and patterns have it. A draft then says at
+the block that its picture was deleted, and you can only publish it after you choose another one. The same
+goes for a new email that starts from such a template. Emails that you sent or copied to somewhere else
+cannot show a deleted picture any more, although an inbox can keep its own copy for a long time.
+
+## With the keyboard
+
+| Keys                                       | What they do                                                                                                                   |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Up and down                                | Go to another block                                                                                                            |
+| Enter                                      | Write in the block. Escape goes back to the block                                                                              |
+| Tab                                        | Go to the toolbar. The arrow keys go through its buttons. **Settings** goes to the settings of the block, and Escape goes back |
+| Alt with up or down                        | Move the block                                                                                                                 |
+| Alt with left or right                     | Move the block to another column                                                                                               |
+| Up and down on the bottom edge of a spacer | Make it lower or higher. With Shift, 10 pixels at a time                                                                       |
+| Enter on a gallery                         | Go to its pictures. The arrow keys go to another one, with Alt they move it, and Delete takes it out                           |
+| Shift with up or down                      | Select several blocks, to create a [pattern](patterns.md) or delete them. Escape stops it                                      |
+| Delete                                     | Delete the block                                                                                                               |
+| Ctrl+Z, or Cmd+Z on a Mac                  | Undo. With Shift, do it again                                                                                                  |
+
+On a Mac, Alt is the Option key.
+
+**Move** in the toolbar also moves a block into the group above or below it, and out of a group or columns.
+
+## Personal fields
+
+Type `{{` in a text, the subject or the preview text to put a first name, last name or email address there. The list
+gets shorter as you type, **Enter** takes the one that is marked, and **Escape** closes the list. The button
+**Add a personal field** does the same. Each person gets their own.
+
+### When it is empty
+
+You do not always know someone's name. After the `|` you write what to use then: `{{first name|there}}`. Someone without a
+name then reads “Hi there”. When you choose a field, the cursor is already at that place. Type the words, or leave it
+empty, and press **Enter**, **Tab** or `}}` to go on after it. If the text has the same field already, its words are filled in.
+
+A personal field is normal text, so you can change it at any time: click in it and type. When it is not a personal field
+any more, such as `{{frist name}}`, it gets a wavy line, and you have to correct it before you can publish.
+
+### In a link
+
+A personal field also works in the address of a link, a button, a picture or an icon, such as
+`https://example.com/?name={{first name|friend}}`. It can only come after the domain, so nobody ends up on another
+website, and it does not work in `mailto:` and `tel:`. Vocator encodes what it fills in, so a space or `&` in a name does not break the address. UTM
+tags come after it as usual. In the **Preview** you see the address filled in.
+
+## Edit code
+
+**Edit code** turns the email into [MJML](https://documentation.mjml.io), a language for emails that
+work in every inbox. You then write the code yourself, and Vocator says on which line something is
+wrong. A personal field is `{{firstName|there}}`, with the word for when it is empty. The others are
+`lastName` and `email`. Vocator does not read other files, so `mj-include` does nothing.
+
+**Back to blocks** brings the email back as it was before the code. What you changed in the code is then
+lost, because code cannot become blocks. To keep it, publish a version first.
+
+A synced [pattern](patterns.md) becomes normal code. A later change of the pattern does not reach it.
+
+## The draft saves by itself
+
+You always write in the draft. Next to the name of the email you see whether it is saved.
+
+- **No connection**: Vocator keeps trying. Leave the page open until the draft is saved.
+- **Someone else changed the same draft**: Vocator shows who it was, and asks which one you want to
+  keep. The other changes are then lost, so talk to each other first.
+
+## Publish a version
+
+**Publish** turns the draft into the next version. You can write down what is new in it. If something is
+missing, such as a subject, Vocator shows what to change first.
+
+What you change in the draft never changes a version. It keeps its number, its date and the name of who published it, also after that
+person is deleted. Only a synced [pattern](patterns.md) in it can change, when someone publishes that pattern. You go on in the draft, and publish again when it is ready.
+
+Under **Versions** you can:
+
+- **Open** a version to see it.
+- **Compare** two versions next to each other, or a version with the draft.
+- **Put back as the draft**: the draft becomes the same as that version. What you changed in the draft
+  since the last version is lost. All versions stay.
+
+## Look at it first
+
+**Preview** shows the draft or a version, as wide as on a computer or a phone. The personal fields are
+filled in for a made-up person, or for someone you know nothing about. Links do not open in the preview.
+
+**Copy the HTML** copies the whole email. Each personal field then has the words for when it is empty.
+
+## Send yourself a test
+
+Choose **Send a test**. Your own address is already there, and you can type another. The subject starts
+with “[Test]”, and the personal fields are filled in for the made-up person.
+
+You can send 20 tests in an hour. It only works when Vocator has a
+[mail server](../install/settings.md).
+
+## Copy or delete
+
+The menu with the three dots has **Make a copy** and **Delete**. A copy starts with the draft and has no
+versions. When you delete an email, all its versions go too. You cannot undo that.

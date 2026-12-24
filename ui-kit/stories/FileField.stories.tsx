@@ -6,6 +6,7 @@ import preview from '../.storybook/preview.tsx'
  *
  * - Say in the hint which files work and how large they may be.
  * - After choosing, it shows the file's name and lets you take it away.
+ * - Give it `progress` while the file is on its way. It then takes no other file.
  *
  * **With the keyboard and a screen reader**
  *
@@ -32,6 +33,7 @@ export const Examples = meta.story(function Example() {
         onFile={() => {}}
         onRemove={() => {}}
       />
+      <FileField label="Contacts" progress={0.4} onFile={() => {}} />
     </Stack>
   )
 })

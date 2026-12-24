@@ -1,9 +1,10 @@
 import { CaretDownIcon, CaretRightIcon, CheckIcon, ListIcon } from '@phosphor-icons/react'
-import { useId, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link, NavLink } from 'react-router'
 import { cx, Glyph, type Icon } from './base.tsx'
 import { Count } from './labels.tsx'
 import { readsRightToLeft, useText } from './language.tsx'
+import { floating } from './menus.tsx'
 
 export interface TabsProps<T extends string> {
   label: string
@@ -134,12 +135,24 @@ export function SideMenu({ label, groups }: SideMenuProps) {
   )
 }
 
+export interface TopMenuItem {
+  to: string
+  title: string
+  icon?: Icon
+  /** Whether this is the screen someone is on, or one above it. */
+  on?: boolean
+}
+
+export interface TopMenuGroup {
+  title: string
+  items: TopMenuItem[]
+}
+
 export interface TopMenuProps {
   /** The Vocator mark. */
   logo: ReactNode
-  items: { to: string; title: string }[]
-  /** Items that plugins added. They come after a line. */
-  pluginItems?: { to: string; title: string }[]
+  /** Screens, and categories with screens in a submenu. */
+  items: (TopMenuItem | TopMenuGroup)[]
   /** Search, settings and the account menu, on the right. */
   children?: ReactNode
 }
@@ -161,34 +174,188 @@ export function SkipLink({ to }: { to: string }) {
   )
 }
 
-/** The bar at the top of Vocator. Vocator shows it itself, plugins add an item to it. */
-export function TopMenu({ logo, items, pluginItems = [], children }: TopMenuProps) {
-  const text = useText()
-  const link = (item: { to: string; title: string }) => (
-    <NavLink
-      key={item.to}
-      to={item.to}
-      end={item.to === '/'}
-      className="flex h-9 items-center rounded-control px-[13px] text-[14.5px] font-medium whitespace-nowrap text-petal no-underline -outline-offset-2 hover:text-white aria-[current=page]:bg-surface-strong aria-[current=page]:text-white aria-[current=page]:shadow-[inset_0_-2px_0_var(--color-petal)]"
-    >
-      {item.title}
-    </NavLink>
+const inTopMenu = (on?: boolean) =>
+  cx(
+    'flex h-9 items-center gap-1.5 rounded-control px-[13px] text-[14.5px] font-medium whitespace-nowrap no-underline -outline-offset-2 hover:text-white',
+    on
+      ? 'bg-surface-strong text-white shadow-[inset_0_-2px_0_var(--color-petal)]'
+      : 'text-petal aria-expanded:bg-surface-strong aria-expanded:text-white',
   )
+
+/** The bar at the top of Vocator. Vocator shows it itself, plugins add items to it. */
+export function TopMenu({ logo, items, children }: TopMenuProps) {
+  const text = useText()
+  const [open, setOpen] = useState<number>()
   return (
-    <header data-surface="wine" className="flex h-16 items-center gap-6 px-6 max-sm:px-4">
+    <header data-surface="wine" className="flex min-h-16 items-center gap-6 px-6 max-sm:px-4">
       {logo}
-      <nav
-        aria-label={text.mainMenu}
-        className="flex min-w-0 grow items-center gap-0.5 overflow-x-auto py-1"
-      >
-        {items.map(link)}
-        {items.length > 0 && pluginItems.length > 0 && (
-          <span className="mx-2.5 h-5 w-px shrink-0 bg-line" />
-        )}
-        {pluginItems.map(link)}
+      <nav aria-label={text.mainMenu} className="min-w-0 grow py-1">
+        <ul className="flex flex-wrap items-center gap-0.5">
+          {items.map((item, index) =>
+            'items' in item ? (
+              <Submenu
+                key={index}
+                {...item}
+                open={open === index}
+                // Only one is open, and another one can be open already when this one closes.
+                onOpen={(isOpen) =>
+                  setOpen((now) => (isOpen ? index : now === index ? undefined : now))
+                }
+              />
+            ) : (
+              <li key={item.to}>
+                <Link
+                  to={item.to}
+                  aria-current={item.on ? 'page' : undefined}
+                  className={inTopMenu(item.on)}
+                >
+                  <bdi>{item.title}</bdi>
+                </Link>
+              </li>
+            ),
+          )}
+        </ul>
       </nav>
       <div className="flex shrink-0 items-center gap-2">{children}</div>
     </header>
+  )
+}
+
+/** Opens when you point at it, reach it with the keyboard or tap it. */
+function Submenu({
+  title,
+  items,
+  open,
+  onOpen,
+}: TopMenuGroup & { open: boolean; onOpen: (open: boolean) => void }) {
+  const id = useId()
+  const whole = useRef<HTMLLIElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  /** Whether the focus only comes back to the button, which does not open it. */
+  const comesBack = useRef(false)
+  const now = useRef(onOpen)
+  now.current = onOpen
+
+  function set(isOpen: boolean) {
+    clearTimeout(timer.current)
+    onOpen(isOpen)
+  }
+  /** Not at once, for a pointer that only passes by or takes a short cut to an item. */
+  function soon(isOpen: boolean) {
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => now.current(isOpen), isOpen ? 80 : 250)
+  }
+  function goBack() {
+    comesBack.current = true
+    button.current!.focus()
+    comesBack.current = false
+  }
+
+  useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(() => {
+    if (!open) return
+    const box = panel.current!
+    box.style.translate = ''
+    const { left, right } = box.getBoundingClientRect()
+    const by = Math.max(0, 8 - left) - Math.max(0, right - document.documentElement.clientWidth + 8)
+    if (by) box.style.translate = `${by}px`
+
+    const close = () => {
+      clearTimeout(timer.current)
+      now.current(false)
+    }
+    function pressed(event: globalThis.KeyboardEvent) {
+      if (event.key !== 'Escape') return
+      const at = document.activeElement
+      if (at !== button.current && whole.current!.contains(at)) goBack()
+      close()
+    }
+    function tapped(event: PointerEvent) {
+      if (!whole.current!.contains(event.target as Node)) close()
+    }
+    document.addEventListener('keydown', pressed)
+    document.addEventListener('pointerdown', tapped)
+    return () => {
+      document.removeEventListener('keydown', pressed)
+      document.removeEventListener('pointerdown', tapped)
+    }
+  }, [open])
+
+  function move(event: KeyboardEvent<HTMLElement>) {
+    const by = { ArrowDown: 1, ArrowUp: -1 }[event.key]
+    if (!by) return
+    event.preventDefault()
+    if (!open) return set(true)
+    const stops = [button.current!, ...panel.current!.querySelectorAll('a')]
+    const at = stops.indexOf(document.activeElement as HTMLAnchorElement)
+    stops[(at + by + stops.length) % stops.length]!.focus()
+  }
+
+  return (
+    <li
+      ref={whole}
+      className="relative"
+      onPointerEnter={(event) => event.pointerType === 'mouse' && soon(true)}
+      onPointerLeave={(event) => {
+        if (event.pointerType !== 'mouse') return
+        // Someone who uses the keyboard does not lose it because the mouse moved.
+        if (whole.current!.querySelector(':focus-visible')) clearTimeout(timer.current)
+        else soon(false)
+      }}
+      onBlur={({ relatedTarget }) => {
+        if (relatedTarget && !whole.current!.contains(relatedTarget)) set(false)
+      }}
+      onKeyDown={move}
+    >
+      <button
+        ref={button}
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        // A click or a tap focuses it too, and `onClick` is for those.
+        onFocus={({ currentTarget }) =>
+          !comesBack.current && currentTarget.matches(':focus-visible') && set(true)
+        }
+        // For a mouse it is open already.
+        onClick={({ nativeEvent }) =>
+          set(!open || (nativeEvent as PointerEvent).pointerType === 'mouse')
+        }
+        className={inTopMenu(items.some(({ on }) => on))}
+      >
+        <bdi>{title}</bdi>
+        <Glyph icon={CaretDownIcon} size={12} className={cx(open && 'rotate-180')} />
+      </button>
+      {/* The space above the list belongs to it, so the pointer can cross it. */}
+      <div ref={panel} id={id} hidden={!open} className="absolute start-0 top-full z-30 pt-2">
+        <ul data-surface="white" className={cx(floating, 'min-w-52 p-1.5')}>
+          {items.map(({ to, title, icon, on }) => (
+            <li key={to}>
+              <Link
+                to={to}
+                aria-current={on ? 'page' : undefined}
+                onClick={() => {
+                  goBack()
+                  set(false)
+                }}
+                className="group/item flex min-h-[38px] items-center gap-[11px] rounded-control px-3 font-medium whitespace-nowrap text-text no-underline -outline-offset-2 hover:bg-surface-strong aria-[current=page]:font-semibold pointer-coarse:min-h-11"
+              >
+                {icon && (
+                  <Glyph
+                    icon={icon}
+                    size={17}
+                    className="text-text-muted group-aria-[current=page]/item:text-link"
+                  />
+                )}
+                <bdi className="grow">{title}</bdi>
+                {on && <Glyph icon={CheckIcon} size={15} className="text-link" />}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </li>
   )
 }
 
@@ -286,10 +453,13 @@ export function More({
   title,
   children,
   open,
+  flush,
 }: {
   title: string
   children: ReactNode
   open?: boolean
+  /** Uses the whole width for what is inside, for a narrow panel. */
+  flush?: boolean
 }) {
   return (
     <details open={open} className="group/more border-y border-line">
@@ -302,7 +472,7 @@ export function More({
         />
         {title}
       </summary>
-      <div className="pb-5 ps-6">{children}</div>
+      <div className={cx('pb-5', !flush && 'ps-6')}>{children}</div>
     </details>
   )
 }

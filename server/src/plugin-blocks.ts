@@ -1,0 +1,55 @@
+import type { EmailBlock } from '@vocator/plugin-kit/server'
+import type { Block, PluginBlock, Problem } from './email-content.ts'
+import { leavesOf } from './email-content.ts'
+import type { ReadyPattern } from './ready-patterns.ts'
+
+/** The blocks and patterns that plugins add to the email editor. */
+export interface PluginBlocks {
+  add(plugin: string, key: string, block: EmailBlock): void
+  find(block: PluginBlock): EmailBlock | undefined
+  /** The MJML components that plugins bring. */
+  components: () => unknown[]
+  patterns: ReadyPattern[]
+}
+
+export function createPluginBlocks(): PluginBlocks {
+  const known = new Map<string, EmailBlock>()
+  return {
+    add: (plugin, key, block) => void known.set(`${plugin}/${key}`, block),
+    find: ({ plugin, block }) => known.get(`${plugin}/${block}`),
+    components: () => [...known.values()].flatMap(({ components = [] }) => components),
+    patterns: [],
+  }
+}
+
+/** What is needed to make the HTML of an email, besides the email itself. */
+export interface Maker {
+  /** The address of this Vocator, for the pictures in an email. */
+  publicUrl: string
+  plugins: PluginBlocks
+}
+
+export const pluginBlocksIn = (blocks: Block[]) =>
+  leavesOf(blocks).filter((block): block is PluginBlock => block.type === 'plugin')
+
+/** What a plugin says about one of its blocks. */
+export function findOwnProblems(block: PluginBlock, plugins?: PluginBlocks): Problem[] {
+  const { id: at } = block
+  const known = plugins?.find(block)
+  if (!known) return [{ at, problem: 'plugin', detail: block.pluginName || block.plugin }]
+  try {
+    const problems = known.findProblems?.(known.settings.parse(block.settings)) ?? []
+    return problems.map(({ text, texts }) => ({
+      ...{ at, problem: 'own' as const, detail: text },
+      ...(texts && { details: texts }),
+    }))
+  } catch (error) {
+    return [{ at, problem: 'broken', detail: reasonOf(error) }]
+  }
+}
+
+/** Zod puts everything that is wrong in one long message. */
+export const reasonOf = (error: unknown) => {
+  const { issues, message } = (error ?? {}) as { issues?: { message: string }[]; message?: string }
+  return String(issues?.[0]?.message ?? message ?? error).slice(0, 300)
+}

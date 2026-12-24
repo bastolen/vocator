@@ -2,12 +2,14 @@ export * from './components/actions.tsx'
 export { cx, Glyph, IconTile, type Icon, type Tone } from './components/base.tsx'
 export * from './components/campaign.tsx'
 export * from './components/charts.tsx'
+export { ColorField, type ColorFieldProps, type ThemeColor } from './components/color.tsx'
 export * from './components/data.tsx'
 export * from './components/dialogs.tsx'
 export * from './components/feedback.tsx'
 export {
   Checkbox,
   ChoicesField,
+  CodeField,
   ColourField,
   DateField,
   Field,
@@ -57,6 +59,11 @@ export {
   type QuickChoiceProps,
   type TriggerProps,
 } from './components/menus.tsx'
+export {
+  MergeTextField,
+  type MergeTextFieldProps,
+  type TextPart,
+} from './components/merge-text.tsx'
 export * from './components/mode.tsx'
 export * from './components/navigation.tsx'
 export { QrCode, type QrCodeProps } from './components/qr-code.tsx'
@@ -68,3 +75,18 @@ export {
   type Option,
   type SelectFieldProps,
 } from './components/select.tsx'
+export {
+  BorderField,
+  OptionGroup,
+  SidesField,
+  SizeField,
+  type Border,
+  type BorderFieldProps,
+  type GroupOption,
+  type OptionGroupProps,
+  type Sides,
+  type SidesFieldProps,
+  type Size,
+  type SizeFieldProps,
+} from './components/styling.tsx'
+export { TypedChoices, type TypedChoicesProps } from './components/typed-choices.tsx'

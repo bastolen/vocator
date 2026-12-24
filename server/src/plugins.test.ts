@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { afterAll, beforeAll, expect, onTestFinished, test, vi } from 'vitest'
-import { addPlugin, listPlugins, removePlugin } from './plugins.ts'
+import { addPlugin, listPlugins, removePlugin, type PluginMenu } from './plugins.ts'
 import { createTestDatabase, startVocator } from './testing.ts'
 
 const helloDir = resolve(import.meta.dirname, '../../examples/hello')
@@ -121,7 +121,7 @@ test('a plugin adds a screen that uses the React of Vocator', async () => {
   const [plugin] = await (await get('/auth/api/plugins')).json()
   const body = await (await get(plugin.screen)).text()
   const imports = [...body.matchAll(/from\s*"([^"]+)"/g)].map((match) => match[1])
-  expect(imports.sort()).toEqual([
+  expect([...new Set(imports)].sort()).toEqual([
     '@vocator/plugin-kit/screen',
     '@vocator/ui-kit',
     'react',
@@ -243,6 +243,7 @@ test('a plugin adds permissions in its own categories and in those of Vocator', 
   expect((await someone('/auth/api/users')).status).toBe(403)
 })
 
+const card = { key: 'card', title: 'Card' }
 const greet = { key: 'greet', title: 'Greet', description: 'Greet someone.' }
 test.each([
   ['a key twice', { permissions: [greet, greet] }, '"greet" is there twice'],
@@ -250,6 +251,24 @@ test.each([
   ['no title', { permissions: [{ ...greet, title: '' }] }, 'has no title'],
   ['no description', { permissions: [{ ...greet, description: '' }] }, 'has no description'],
   ['no such category', { permissions: [{ ...greet, category: 'typo' }] }, 'no category "typo"'],
+  ['no such menu', { menu: { category: 'typo' } }, 'no category "typo" in the menu'],
+  ['a menu without a name', { menu: { category: {} } }, 'in the menu has no title'],
+  ['a strange path', { menu: { items: [{ path: '../users', title: 'X' }] } }, 'cannot be a path'],
+  ['a path twice', { menu: { items: [{ title: 'X' }, { title: 'Y' }] } }, 'in the menu twice'],
+  ['an item without a title', { menu: { items: [{ path: 'x' }] } }, 'has no title in the menu'],
+  [
+    'an item for no permission',
+    { permissions: [greet], menu: { items: [{ title: 'X', permission: 'view' }] } },
+    'no permission "view" for the menu',
+  ],
+  ['a block without a title', { blocks: [{ key: 'card' }] }, 'The block "card" has no title'],
+  ['a block twice', { blocks: [card, card] }, 'The block "card" is there twice'],
+  ['a strange block', { blocks: [{ ...card, key: '../x' }] }, 'cannot be the key of a block'],
+  [
+    'a block for no permission',
+    { blocks: [{ ...card, permission: 'view' }] },
+    'no permission "view" for the block "card"',
+  ],
   ['a category of Vocator', { categories: [{ id: 'users', title: 'Mine' }] }, 'already a category'],
 ])(
   'a plugin with %s is not installed, and does not stop Vocator',
@@ -275,6 +294,185 @@ test.each([
     expect(groups.map(({ id }: { id: string }) => id)).not.toContain('mistake')
   },
 )
+
+test('a plugin chooses where its screens are in the menu', async () => {
+  const menu = {
+    category: { title: 'Learning', titles: { nl: 'Leren' } },
+    items: [
+      { title: 'Courses', titles: { nl: 'Cursussen' } },
+      { path: 'people/teachers', title: 'Teachers', permission: 'greet' },
+    ],
+  }
+  const packages = [
+    ['courses', { menu, permissions: [greet] }],
+    ['cards', { menu: { category: 'content' } }],
+  ] as const
+  for (const [id, extra] of packages) {
+    addPlugin(pluginsDir, makePackage(id, { vocator: { id, title: 'Mine', ...extra } }))
+    onTestFinished(() => removePlugin(pluginsDir, id))
+  }
+  const plugins: { id: string; menu: PluginMenu }[] = await (
+    await (
+      await startApp()
+    )('/auth/api/plugins')
+  ).json()
+  const menuOf = (id: string) => plugins.find((plugin) => plugin.id === id)!.menu
+  expect(menuOf('courses')).toEqual({
+    category: menu.category,
+    items: [
+      { path: '', title: 'Courses', titles: { nl: 'Cursussen' } },
+      { path: 'people/teachers', title: 'Teachers', titles: {}, permission: 'courses.greet' },
+    ],
+  })
+  expect(menuOf('cards')).toEqual({
+    category: 'content',
+    items: [{ path: '', title: 'Mine', titles: {} }],
+  })
+  // One that says nothing about it is there too.
+  expect(menuOf('hello')).toEqual({
+    category: 'plugins',
+    items: [{ path: '', title: 'Hello', titles: { nl: 'Hallo' } }],
+  })
+})
+
+/** An email with the block of the example plugin, that nobody finished yet. */
+const greeting = (text: object[] = []) => ({
+  ...{ format: 3, preview: [], subject: [{ type: 'text', text: 'Hi' }] },
+  blocks: [
+    {
+      ...{ id: 'greeting', type: 'plugin', plugin: 'hello', block: 'greeting' },
+      ...{ name: 'Greeting', pluginName: 'Hello', settings: { text } },
+    },
+  ],
+})
+const written = greeting([{ type: 'text', text: 'Good day' }])
+
+test('a plugin adds a block to the email editor', async () => {
+  const send = await startApp()
+  const [plugin] = await (await send('/auth/api/plugins')).json()
+  expect(plugin.blocks).toEqual([
+    { key: 'greeting', title: 'Greeting', titles: { nl: 'Begroeting' } },
+  ])
+  const { id } = await (await send('/auth/api/emails', { json: { name: 'Mail' } })).json()
+  const path = `/auth/api/emails/${id}`
+  const revisions = [(await (await send(path)).json()).revision]
+  const save = async (content: object, send: Awaited<ReturnType<typeof startApp>>) => {
+    const to = crypto.randomUUID().replaceAll('-', '')
+    const json = { name: 'Mail', content, from: revisions, to }
+    const answer = await (await send(path, { method: 'PUT', json })).json()
+    revisions.push(to)
+    return answer.problems
+  }
+  const publish = (send: Awaited<ReturnType<typeof startApp>>) =>
+    send(`${path}/publish`, { json: { revision: revisions.at(-1), note: '' } })
+
+  expect(await save(greeting(), send)).toEqual([
+    {
+      ...{ at: 'greeting', problem: 'own', detail: 'write the greeting.' },
+      details: { nl: 'schrijf de begroeting.' },
+    },
+  ])
+  expect((await publish(send)).status).toBe(400)
+  expect(await save(written, send)).toEqual([])
+  const { id: version } = await (await publish(send)).json()
+  const show = async (send: Awaited<ReturnType<typeof startApp>>, query = '') =>
+    (await send(`${path}/preview${query}`)).text()
+  const live = await show(send, `?version=${version}`)
+  expect(live).toContain('<strong>Good day</strong>')
+
+  // Also in a synced pattern.
+  const { blocks } = written
+  const pattern = { name: 'P', synced: true, content: { format: 3, blocks } }
+  const made = await send('/auth/api/patterns', { json: pattern })
+  const { id: patternId } = await made.json()
+  const inPattern = { ...written, blocks: [{ id: 'p', type: 'pattern', pattern: patternId }] }
+  expect(await save(inPattern, send)).toEqual([])
+  await publish(send)
+
+  // Without the plugin the block stays, and what is published too.
+  removePlugin(pluginsDir, 'vocator-plugin-hello')
+  onTestFinished(() => addPlugin(pluginsDir, `./${relative('.', helloDir)}`))
+  const after = await startApp()
+  const gone = { problem: 'plugin', detail: 'Hello' }
+  expect(await save(inPattern, after)).toEqual([{ at: 'p', ...gone }])
+  expect(await save(written, after)).toEqual([{ at: 'greeting', ...gone }])
+  expect((await (await after(path)).json()).draft.blocks).toEqual(written.blocks)
+  expect(await show(after)).not.toContain('Good day')
+  expect((await publish(after)).status).toBe(400)
+  expect(await show(after, `?version=${version}`)).toBe(live)
+
+  // Another live version of the pattern would make the published email again, without the block.
+  const other = [
+    ...blocks,
+    { id: 't', type: 'text', lines: [{ text: [{ type: 'text', text: 'x' }] }] },
+  ]
+  const at = `/auth/api/patterns/${patternId}`
+  const from = [(await (await after(at)).json()).revision]
+  const json = { content: { format: 3, blocks: other.slice(1) }, from, to: 'a'.repeat(32) }
+  await after(at, { method: 'PUT', json })
+  const answer = await after(`${at}/publish`, { json: { revision: 'a'.repeat(32) } })
+  expect(answer.status).toBe(200)
+})
+
+test('a plugin brings patterns, also with its own blocks', async () => {
+  const send = await startApp()
+  const ready = '/auth/api/patterns/ready'
+  const list = await (await send(ready)).json()
+  expect(list).toContainEqual({
+    ...{ id: 'hello:welcome', name: 'Welcome', names: { nl: 'Welkom' }, category: 'Headers' },
+    ...{ categories: { nl: 'Kopteksten' }, from: 'Hello', fromNames: { nl: 'Hallo' }, theme: null },
+    types: ['plugin', 'text'],
+  })
+  const { blocks } = await (await send(`${ready}/hello:welcome/blocks`)).json()
+  expect(blocks[0]).toMatchObject({ plugin: 'hello', pluginName: 'Hello', name: 'Greeting' })
+  const preview = await (await send(`${ready}/hello:welcome/preview`)).text()
+  expect(preview).toContain('<strong>Welcome</strong>')
+  expect((await send(`${ready}/hello:nothing/blocks`)).status).toBe(404)
+})
+
+test('a plugin with a wrong pattern does not start, and says what is wrong', async () => {
+  const patterns = {
+    'wrong-type': { format: 3, name: 'X', blocks: [{ type: 'typo' }] },
+    'wrong-block': { format: 3, name: 'X', blocks: [{ type: 'plugin', block: 'none' }] },
+    'wrong-color': { format: 3, name: 'X', blocks: [{ type: 'line', style: { color: 'sun' } }] },
+  }
+  for (const [id, pattern] of Object.entries(patterns)) {
+    const code = `export default ({ addEmailPattern }) => addEmailPattern('one', ${JSON.stringify(pattern)})`
+    addPlugin(pluginsDir, makePackage(id, { vocator: { id, title: 'X' } }, code))
+    onTestFinished(() => removePlugin(pluginsDir, id))
+  }
+  const send = await startApp()
+  const plugins: { id: string; error: string }[] = await (await send('/auth/api/plugins')).json()
+  const errorOf = (id: string) => plugins.find((plugin) => plugin.id === id)!.error
+  expect(errorOf('wrong-type')).toContain('pattern "one": blocks.0.type')
+  expect(errorOf('wrong-block')).toContain('has a block "none" that is not there')
+  expect(errorOf('wrong-color')).toContain('no-color')
+  const list: { from: string }[] = await (await send('/auth/api/patterns/ready')).json()
+  expect(list.some(({ from }) => from === 'X')).toBe(false)
+})
+
+test('a plugin with a block needs the code for it', async () => {
+  const blocks = [{ key: 'card', title: 'Card' }]
+  const add = (id: string, server: string) => {
+    const source = makePackage(id, { vocator: { id, title: 'Cards', blocks } }, server)
+    mkdirSync(join(source, 'dist/screen'), { recursive: true })
+    writeFileSync(join(source, 'dist/screen/index.js'), '')
+    addPlugin(pluginsDir, source)
+    onTestFinished(() => removePlugin(pluginsDir, id))
+  }
+  add('no-block', 'export default () => {}')
+  add('other-block', 'export default ({ addEmailBlock }) => addEmailBlock("typo", {})')
+  const noScreen = makePackage('no-screen', { vocator: { id: 'no-screen', title: 'X', blocks } })
+  expect(() => addPlugin(pluginsDir, noScreen)).toThrow('needs both server.ts and screen.tsx')
+  const plugins: { id: string; error: string }[] = await (
+    await (
+      await startApp()
+    )('/auth/api/plugins')
+  ).json()
+  const errorOf = (id: string) => plugins.find((plugin) => plugin.id === id)!.error
+  expect(errorOf('no-block')).toContain('does not add the block "card"')
+  expect(errorOf('other-block')).toContain('"typo" is not under "blocks"')
+})
 
 test('refuses packages that are not plugins and ids that are taken', () => {
   expect(() => addPlugin(pluginsDir, makePackage('other', {}))).toThrow('not a Vocator plugin')

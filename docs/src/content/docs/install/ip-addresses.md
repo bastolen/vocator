@@ -34,7 +34,8 @@ The list is for everything under `/auth`: the login, all screens and their data.
 address sees a page with their address, and that they can ask an administrator. This is also for people
 who were signed in already, and for links in emails that go to these screens.
 
-Everything else stays open to everyone, such as `/api/health`. See
+Everything else stays open to everyone, such as `/api/health` and the pictures in emails, which inboxes
+have to load. See
 [the addresses that Vocator uses](domain.md#addresses-that-vocator-uses).
 
 Everyone on the list still has to sign in. Changes to the list are in the

@@ -300,7 +300,7 @@ function withChoice(
   reach: Reach | undefined,
 ): Permissions {
   const all = groups.flatMap((group) => group.permissions)
-  const next = { ...permissions }
+  let next = { ...permissions }
   const isLess = (one: Reach | undefined, other: Reach) =>
     !one || reachOrder.indexOf(one) < reachOrder.indexOf(other)
   if (reach) next[key] = reach
@@ -309,13 +309,13 @@ function withChoice(
   const needed = all.find((permission) => permission.key === needs)
   if (reach && needed) {
     const least = needed.owned ? reach : 'all'
-    if (isLess(next[needed.key], least)) next[needed.key] = least
+    // What it needs can need something too.
+    if (isLess(next[needed.key], least)) next = withChoice(next, groups, needed.key, least)
   }
   for (const other of all) {
     const now = next[other.key]
     if (other.needs !== key || !now || !isLess(reach, now)) continue
-    if (reach && other.owned) next[other.key] = reach
-    else delete next[other.key]
+    next = withChoice(next, groups, other.key, reach && other.owned ? reach : undefined)
   }
   return next
 }

@@ -10,7 +10,7 @@ A plugin is an npm package. Copy
 
 | File | What it does |
 | --- | --- |
-| `package.json` | `"vocator"` holds the id of the plugin, its title in the menu, its [permissions](permissions.md) and its [activity](activity.md) |
+| `package.json` | `"vocator"` holds the id of the plugin, its title, its place in [the menu](#the-menu), its [permissions](permissions.md) and its [activity](activity.md) |
 | `src/server.ts` | Exports a function that adds routes to an [Express](https://expressjs.com) router, at `/auth/api/plugins/<id>` |
 | `src/screen.tsx` | Exports a React component, shown at `/auth/plugins/<id>` |
 
@@ -27,6 +27,8 @@ Your function in `server.ts` gets:
 | `db` | The database, through [Kysely](https://kysely.dev). `user_id` in the database is `userId` in the code |
 | `record(…)` | Writes down in the [activity log](activity.md) what someone did |
 | `addMailProvider({ … })` | Adds [a service to send email with](email.md) |
+| `addEmailBlock('course', { … })` | Adds [a block to the email editor](email-blocks.md) |
+| `addEmailPattern('new-course', { … })` | Adds [a pattern to the email editor](email-blocks.md#patterns) |
 | `migrate({ … })` | Creates and changes [your own tables](tables.md) |
 
 Check input with [Zod](https://zod.dev). Vocator answers with status 400 when it does not match.
@@ -51,6 +53,35 @@ copy. `@vocator/plugin-kit` connects your screen to Vocator, such as `api` to ca
 - For something of your own, import a CSS file and use Vocator's values, such as
   `var(--color-action)`. Tailwind classes do not work in plugins.
 
+## The menu
+
+Your screen is in the menu under **Plugins**, with the title of your plugin. With `"menu"` in `package.json` you
+choose another place:
+
+```json title="package.json"
+"vocator": {
+  "id": "courses",
+  "title": "Courses",
+  "menu": {
+    "category": { "title": "Learning", "titles": { "nl": "Leren" } },
+    "items": [
+      { "title": "Courses", "titles": { "nl": "Cursussen" } },
+      { "path": "teachers", "title": "Teachers", "titles": { "nl": "Docenten" }, "permission": "teachers.view" }
+    ]
+  }
+}
+```
+
+| Part | What it does |
+| --- | --- |
+| `category` | A category of Vocator, `"content"` or `"plugins"`, or your own with a `title`. Plugins with the same title share a category |
+| `items` | More than one item, or one with another title. Without it, there is one item with the title of your plugin |
+| `path` | The part of your screen that opens, here `/auth/plugins/courses/teachers`. Without it, your first screen opens |
+| `permission` | Only shows the item to people with this [permission](permissions.md) of your plugin |
+
+People who have none of the permissions of your plugin do not see it in the menu. A category without items
+is not there.
+
 ## Packages
 
 - What `server.ts` uses goes in `dependencies`.
@@ -60,7 +91,7 @@ copy. `@vocator/plugin-kit` connects your screen to Vocator, such as `api` to ca
 
 ## Translations
 
-`"titles"` in `package.json` translates the title in the menu. [Permissions](permissions.md) have their
+`"titles"` in `package.json` translates the title, also in the menu. [Permissions](permissions.md) have their
 own translations:
 
 ```json title="package.json"

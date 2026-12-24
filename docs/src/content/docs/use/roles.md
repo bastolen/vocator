@@ -32,10 +32,15 @@ Whoever may edit or delete can also view.
 
 | Part | View | Edit | Delete |
 | --- | --- | --- | --- |
+| **Emails** | See every email with its versions, copy the HTML, and see every picture | Make, change, copy and publish emails, send tests, and add pictures | Delete an email with all its versions, and pictures |
+| **Patterns** | See every pattern and where it is used, and insert them in emails | Make, change and rename patterns. To make or publish a synced one, someone also needs **Edit** for emails | Delete a pattern |
 | **Users** | See who can sign in, and with which role | Invite and change people, switch them off, and send a link for a new password | Delete anyone, except administrators |
 | **Email** | See which [service and sender](email.md) Vocator uses for email | Change them. Whoever manages that service can read the links to sign in | |
 | **Plugins** | See which plugins there are, and what went wrong with one | | |
 | **Activity** | See what everyone did, and from which IP address | | |
+
+**Themes** has one choice of its own, **Manage**: upload, replace and delete [themes](themes.md), choose the
+one for new emails, and delete templates.
 
 You install and remove plugins [on the server](../plugins/add.md). [Plugins](../plugins/add.md) can add
 their own part here or a choice in one of these parts, which then has the title of the plugin behind it.

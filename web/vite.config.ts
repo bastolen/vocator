@@ -45,6 +45,6 @@ export default defineConfig({
   server: {
     port: 4100,
     strictPort: true,
-    proxy: { '/api': server, '/auth/api': server, '/auth/plugin-files': server },
+    proxy: { '/api': server, '/auth/api': server, '/auth/plugin-files': server, '/media': server },
   },
 })

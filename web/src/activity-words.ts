@@ -57,6 +57,13 @@ const en = {
     added: 'Added',
     removed: 'Removed',
     source: 'Read from',
+    note: 'What is new',
+    copyOf: 'Copy of',
+    to: 'To',
+    alt: 'Alt text',
+    template: 'Template',
+    synced: 'Synced',
+    emails: 'Emails that changed',
   } as Record<string, string>,
   /** What someone used besides their password. */
   steps: { app: 'authenticator app', email: 'code by email', backup: 'backup code' } as Record<
@@ -71,7 +78,12 @@ const en = {
     user: 'Users',
     role: 'Roles',
     access: 'IP addresses',
+    email: 'Emails',
+    picture: 'Pictures',
+    theme: 'Themes',
+    template: 'Templates',
     mail: 'Email',
+    pattern: 'Patterns',
     plugin: 'Plugins',
   } as Record<string, string>,
   kinds: {
@@ -190,9 +202,86 @@ const en = {
       label: 'Source of IP addresses changed',
       sentence: (who) => `${who} changed where Vocator reads the IP address of visitors`,
     },
+    'email.made': { label: 'Email made', sentence: (who, what) => `${who} made the email ${what}` },
+    'email.copied': {
+      label: 'Email copied',
+      sentence: (who, what) => `${who} made the email ${what} as a copy`,
+    },
+    'email.published': {
+      label: 'Email published',
+      sentence: (who, what) => `${who} published a new version of the email ${what}`,
+    },
+    'email.restored': {
+      label: 'Old version put back',
+      sentence: (who, what) => `${who} put back an old version of the email ${what}`,
+    },
+    'email.tested': {
+      label: 'Test sent',
+      sentence: (who, what) => `${who} sent a test of the email ${what}`,
+    },
+    'email.deleted': {
+      label: 'Email deleted',
+      sentence: (who, what) => `${who} deleted the email ${what}`,
+    },
+    'picture.added': {
+      label: 'Picture added',
+      sentence: (who, what) => `${who} added the picture ${what}`,
+    },
+    'picture.changed': {
+      label: 'Picture changed',
+      sentence: (who, what) => `${who} changed the name or alt text of the picture ${what}`,
+    },
+    'picture.deleted': {
+      label: 'Picture deleted',
+      sentence: (who, what) => `${who} deleted the picture ${what}`,
+    },
+    'theme.added': {
+      label: 'Theme uploaded',
+      sentence: (who, what) => `${who} uploaded the theme ${what}`,
+    },
+    'theme.replaced': {
+      label: 'Theme replaced',
+      sentence: (who, what) => `${who} replaced the theme ${what} with a newer file`,
+    },
+    'theme.default': {
+      label: 'Theme for new emails chosen',
+      sentence: (who, what) => `${who} chose the theme ${what} for new emails`,
+    },
+    'theme.deleted': {
+      label: 'Theme deleted',
+      sentence: (who, what) => `${who} deleted the theme ${what}`,
+    },
+    'template.made': {
+      label: 'Template saved',
+      sentence: (who, what) => `${who} saved the template ${what}`,
+    },
+    'template.deleted': {
+      label: 'Template deleted',
+      sentence: (who, what) => `${who} deleted the template ${what}`,
+    },
     'mail.changed': {
       label: 'Email settings changed',
       sentence: (who) => `${who} changed how Vocator sends email`,
+    },
+    'pattern.made': {
+      label: 'Pattern made',
+      sentence: (who, what) => `${who} made the pattern ${what}`,
+    },
+    'pattern.renamed': {
+      label: 'Pattern renamed',
+      sentence: (who, what) => `${who} renamed the pattern ${what}`,
+    },
+    'pattern.published': {
+      label: 'Pattern published',
+      sentence: (who, what) => `${who} published the pattern ${what}`,
+    },
+    'pattern.discarded': {
+      label: 'Changes to a pattern discarded',
+      sentence: (who, what) => `${who} discarded the draft of the pattern ${what}`,
+    },
+    'pattern.deleted': {
+      label: 'Pattern deleted',
+      sentence: (who, what) => `${who} deleted the pattern ${what}`,
     },
     'plugin.added': {
       label: 'Plugin added',
@@ -256,6 +345,13 @@ const nl: typeof en = {
     added: 'Toegevoegd',
     removed: 'Verwijderd',
     source: 'Gelezen uit',
+    note: 'Wat er nieuw is',
+    copyOf: 'Kopie van',
+    to: 'Aan',
+    alt: 'Alt-tekst',
+    template: 'Template',
+    synced: 'Gesynchroniseerd',
+    emails: 'E-mails die zijn gewijzigd',
   },
   steps: { app: 'authenticator-app', email: 'code per e-mail', backup: 'back-upcode' },
   groups: {
@@ -266,7 +362,12 @@ const nl: typeof en = {
     user: 'Gebruikers',
     role: 'Rollen',
     access: 'IP-adressen',
+    email: 'E-mails',
+    picture: 'Afbeeldingen',
+    theme: 'Thema’s',
+    template: 'Templates',
     mail: 'E-mail',
+    pattern: 'Patronen',
     plugin: 'Plugins',
   },
   kinds: {
@@ -402,9 +503,90 @@ const nl: typeof en = {
       label: 'Bron van IP-adressen gewijzigd',
       sentence: (who) => `${who} heeft gewijzigd waar Vocator het IP-adres van bezoekers leest`,
     },
+    'email.made': {
+      label: 'E-mail gemaakt',
+      sentence: (who, what) => `${who} heeft de e-mail ${what} gemaakt`,
+    },
+    'email.copied': {
+      label: 'E-mail gekopieerd',
+      sentence: (who, what) => `${who} heeft de e-mail ${what} gemaakt als kopie`,
+    },
+    'email.published': {
+      label: 'E-mail gepubliceerd',
+      sentence: (who, what) => `${who} heeft een nieuwe versie van de e-mail ${what} gepubliceerd`,
+    },
+    'email.restored': {
+      label: 'Oude versie teruggezet',
+      sentence: (who, what) => `${who} heeft een oude versie van de e-mail ${what} teruggezet`,
+    },
+    'email.tested': {
+      label: 'Test gestuurd',
+      sentence: (who, what) => `${who} heeft een test van de e-mail ${what} gestuurd`,
+    },
+    'email.deleted': {
+      label: 'E-mail verwijderd',
+      sentence: (who, what) => `${who} heeft de e-mail ${what} verwijderd`,
+    },
+    'picture.added': {
+      label: 'Afbeelding toegevoegd',
+      sentence: (who, what) => `${who} heeft de afbeelding ${what} toegevoegd`,
+    },
+    'picture.changed': {
+      label: 'Afbeelding gewijzigd',
+      sentence: (who, what) =>
+        `${who} heeft de naam of alt-tekst van de afbeelding ${what} gewijzigd`,
+    },
+    'picture.deleted': {
+      label: 'Afbeelding verwijderd',
+      sentence: (who, what) => `${who} heeft de afbeelding ${what} verwijderd`,
+    },
+    'theme.added': {
+      label: 'Thema geüpload',
+      sentence: (who, what) => `${who} heeft het thema ${what} geüpload`,
+    },
+    'theme.replaced': {
+      label: 'Thema vervangen',
+      sentence: (who, what) => `${who} heeft het thema ${what} vervangen door een nieuwer bestand`,
+    },
+    'theme.default': {
+      label: 'Thema voor nieuwe e-mails gekozen',
+      sentence: (who, what) => `${who} heeft het thema ${what} gekozen voor nieuwe e-mails`,
+    },
+    'theme.deleted': {
+      label: 'Thema verwijderd',
+      sentence: (who, what) => `${who} heeft het thema ${what} verwijderd`,
+    },
+    'template.made': {
+      label: 'Template opgeslagen',
+      sentence: (who, what) => `${who} heeft de template ${what} opgeslagen`,
+    },
+    'template.deleted': {
+      label: 'Template verwijderd',
+      sentence: (who, what) => `${who} heeft de template ${what} verwijderd`,
+    },
     'mail.changed': {
       label: 'E-mailinstellingen gewijzigd',
       sentence: (who) => `${who} heeft gewijzigd hoe Vocator e-mail verstuurt`,
+    },
+    'pattern.made': {
+      label: 'Patroon gemaakt',
+      sentence: (who, what) => `${who} heeft het patroon ${what} gemaakt`,
+    },
+    'pattern.renamed': {
+      label: 'Patroon hernoemd',
+      sentence: (who, what) => `${who} heeft het patroon ${what} hernoemd`,
+    },
+    'pattern.published': {
+      label: 'Patroon gepubliceerd',
+      sentence: (who, what) => `${who} heeft het patroon ${what} gepubliceerd`,
+    },
+    'pattern.discarded': {
+      label: 'Wijzigingen in een patroon weggegooid',
+      sentence: (who, what) => `${who} heeft het concept van het patroon ${what} weggegooid`,
+    },
+    'pattern.deleted': {
+      label: 'Patroon verwijderd',
+      sentence: (who, what) => `${who} heeft het patroon ${what} verwijderd`,
     },
     'plugin.added': {
       label: 'Plugin toegevoegd',

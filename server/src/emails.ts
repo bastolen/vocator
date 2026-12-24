@@ -1,0 +1,476 @@
+import type { Database, PluginContext, User } from '@vocator/plugin-kit/server'
+import { Router } from 'express'
+import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
+import { z } from 'zod'
+import { record } from './activity.ts'
+import { Email } from './auth.ts'
+import {
+  Content,
+  findProblems,
+  isGoodAddress,
+  leavesOf,
+  patternsIn,
+  Words,
+  type Part,
+  type Person,
+  type Problem,
+} from './email-content.ts'
+import { mayEmail } from './email-limits.ts'
+import {
+  fill,
+  fillHtml,
+  fillSubject,
+  findMistake,
+  findPluginProblems,
+  toMjml,
+} from './email-render.ts'
+import { fail } from './errors.ts'
+import { dropHtml, findHtml, finish, keepHtml, listHtml, lockHtml } from './finished-html.ts'
+import { previewHeaders } from './headers.ts'
+import type { Mail } from './mail.ts'
+import { findPatternProblems, readContent, withPatterns } from './patterns.ts'
+import { findGone, keepPictures, picturesOf } from './pictures.ts'
+import type { Maker } from './plugin-blocks.ts'
+import { startContent, themeOf, type UsedTheme } from './themes.ts'
+
+declare module '@vocator/plugin-kit/server' {
+  interface Database {
+    emails: {
+      id: Generated<string>
+      name: string
+      draft: Content
+      revision: string
+      publishedRevision: string | null
+      createdBy: string | null
+      createdAt: Generated<Date>
+      changedBy: string | null
+      changedAt: Generated<Date>
+    }
+    /** What was published. PostgreSQL refuses every change. */
+    emailVersions: {
+      id: Generated<string>
+      emailId: string
+      number: number
+      content: ColumnType<Content, Content, never>
+      /** As it was then. Empty without a theme. */
+      theme: UsedTheme | null
+      note: string
+      makerId: string | null
+      makerName: string
+      createdAt: Generated<Date>
+    }
+  }
+}
+
+const Id = z.object({ id: z.uuid() })
+const Named = z.object({ name: Words(200).pipe(z.string().trim().min(1)) })
+const NewEmail = Named.extend({ template: z.uuid().optional() })
+const Revision = z.string().regex(/^[0-9a-f]{32}$/)
+const Draft = Named.extend({
+  content: Content,
+  /**
+   * The revisions that this may replace. More than one when no answer came to an earlier save, so
+   * the browser cannot know whether it worked.
+   */
+  from: z.array(Revision).min(1).max(100),
+  /** What this one is called from now on. */
+  to: Revision,
+})
+const Publish = z.object({ revision: Revision, note: Words(200).default('') })
+const PutBack = z.object({ revision: Revision, version: z.uuid() })
+/** Which version. Without one, it is the draft. */
+const Which = z.object({ version: z.uuid().optional() })
+const Preview = Which.extend({ person: z.enum(['sample', 'nobody']).default('sample') })
+const Test = Which.extend({ to: Email })
+
+/** Who an email is shown for until there are contacts. With `nobody`, only the fallbacks show. */
+const people: Record<'sample' | 'nobody', Person> = {
+  sample: { firstName: 'Noor', lastName: 'Bakker', email: 'noor@example.com' },
+  nobody: {},
+}
+
+interface Options {
+  db: Kysely<Database>
+  allow: PluginContext['allow']
+  /** The address of this Vocator, for the pictures in an email. */
+  maker: Maker
+  mail: Mail
+}
+
+/** The routes to write emails, at `/auth/api/emails`. The emails of Vocator itself are in `emails/`. */
+export function emailsRouter({ db, allow, maker, mail }: Options) {
+  const router = Router()
+
+  router.get('/', allow('emails.view'), async (_request, response) => {
+    const emails = await db
+      .selectFrom('emails')
+      .leftJoin('users', 'users.id', 'emails.changedBy')
+      .select(['emails.id', 'emails.name', 'changedAt', 'users.name as changedBy'])
+      .select(sql<boolean>`published_revision is distinct from revision`.as('changed'))
+      .select((row) =>
+        row
+          .selectFrom('emailVersions')
+          .select((version) => version.fn.max('number').as('number'))
+          .whereRef('emailId', '=', 'emails.id')
+          .as('version'),
+      )
+      .orderBy('changedAt', 'desc')
+      .execute()
+    response.json(emails)
+  })
+
+  router.post('/', allow('emails.edit'), async (request, response) => {
+    const { name, template } = NewEmail.parse(request.body)
+    const id = await db.transaction().execute(async (transaction) => {
+      const start = await startContent(transaction, template)
+      const id = await insert(transaction, name, start.content, request.user)
+      await record(transaction, {
+        kind: 'email.made',
+        userId: request.user.id,
+        subject: { id, name },
+        details: { ...(start.name && { template: start.name }) },
+        address: request.ip,
+      })
+      return id
+    })
+    response.status(201).json({ id })
+  })
+
+  router.get('/:id', allow('emails.view'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const email = await db
+      .selectFrom('emails')
+      .leftJoin('users', 'users.id', 'emails.changedBy')
+      .select(['emails.id', 'emails.name', 'draft', 'revision', 'publishedRevision', 'changedAt'])
+      .select(['changedBy as changedById', 'users.name as changedBy'])
+      .where('emails.id', '=', id)
+      .executeTakeFirst()
+    if (!email) throw noEmail()
+    const versions = await db
+      .selectFrom('emailVersions')
+      .select(['id', 'number', 'note', 'makerName as maker', 'createdAt'])
+      .select((row) => row.ref('content', '->').key('subject').$castTo<Part[]>().as('subject'))
+      .select((row) => row.ref('content', '->').key('preview').$castTo<Part[]>().as('preview'))
+      .where('emailId', '=', id)
+      .orderBy('number', 'desc')
+      .execute()
+    const draft = await readContent(db, email.draft)
+    response.json({ ...email, draft, problems: await allProblemsOf(draft), versions, people })
+  })
+
+  // The draft saves by itself, so this is not in the activity log.
+  router.put('/:id', allow('emails.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { name, content, from, to } = Draft.parse(request.body)
+    await checkSize(db, content)
+    // One statement, so of two people who save at the same moment only one succeeds.
+    const saved = await db
+      .updateTable('emails')
+      .set({ name, draft: content, revision: to })
+      .set({ changedBy: request.user.id, changedAt: sql`now()` })
+      .where('id', '=', id)
+      .where('revision', 'in', from)
+      .returning('id')
+      .executeTakeFirst()
+    if (!saved) {
+      const email = await db
+        .selectFrom('emails')
+        .select('id')
+        .where('id', '=', id)
+        .executeTakeFirst()
+      throw email ? draftChanged() : noEmail()
+    }
+    response.json({ problems: await allProblemsOf(content) })
+  })
+
+  router.post('/:id/copy', allow('emails.edit'), async (request, response) => {
+    const { id: from } = Id.parse(request.params)
+    const { name } = Named.parse(request.body)
+    const id = await db.transaction().execute(async (transaction) => {
+      const email = await transaction
+        .selectFrom('emails')
+        .select(['name', 'draft'])
+        .where('id', '=', from)
+        .executeTakeFirst()
+      if (!email) throw noEmail()
+      const id = await insert(transaction, name, email.draft, request.user)
+      await record(transaction, {
+        kind: 'email.copied',
+        userId: request.user.id,
+        subject: { id, name },
+        details: { copyOf: email.name },
+        address: request.ip,
+      })
+      return id
+    })
+    response.status(201).json({ id })
+  })
+
+  router.post('/:id/publish', allow('emails.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { revision, note } = Publish.parse(request.body)
+    const version = await db.transaction().execute(async (transaction) => {
+      await lockHtml(transaction, 'one')
+      const email = await lock(transaction, id, revision)
+      if (email.publishedRevision === revision) {
+        throw fail(409, 'Nothing changed since the last version.', 'nothing-new')
+      }
+      const problems = [
+        ...(await problemsOf(email.draft, maker)),
+        ...(await findPatternProblems(transaction, email.draft, maker)),
+      ]
+      if (problems.length) throw fail(400, 'This email is not finished.', 'not-finished')
+      const used = await themeOf(transaction, email.draft)
+      const { content, html, plain } = await finish(transaction, email.draft, used, maker)
+      const version = await transaction
+        .insertInto('emailVersions')
+        .values({
+          emailId: id,
+          // The email is locked, so nobody else gets this number.
+          number: (await newestNumber(transaction, id)) + 1,
+          content: email.draft,
+          theme: email.draft.theme ? used : null,
+          note: note.trim(),
+          makerId: request.user.id,
+          makerName: request.user.name,
+        })
+        .returning(['id', 'number'])
+        .executeTakeFirstOrThrow()
+      await keepHtml(transaction, version.id, { html, plain })
+      await keepPictures(transaction, version.id, { content, html })
+      await transaction
+        .updateTable('emails')
+        .set({ publishedRevision: revision })
+        .where('id', '=', id)
+        .execute()
+      await record(transaction, {
+        kind: 'email.published',
+        userId: request.user.id,
+        subject: { id, name: email.name },
+        details: { version: version.number, ...(note.trim() && { note: note.trim() }) },
+        address: request.ip,
+      })
+      return version
+    })
+    response.status(201).json(version)
+  })
+
+  router.post('/:id/put-back', allow('emails.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { revision, version } = PutBack.parse(request.body)
+    await db.transaction().execute(async (transaction) => {
+      const email = await lock(transaction, id, revision)
+      const old = await transaction
+        .selectFrom('emailVersions')
+        .select(['number', 'content'])
+        .where('id', '=', version)
+        .where('emailId', '=', id)
+        .executeTakeFirst()
+      if (!old) throw noVersion()
+      const next = newRevision()
+      const isNewest = old.number === (await newestNumber(transaction, id))
+      await transaction
+        .updateTable('emails')
+        .set({ draft: old.content, revision: next })
+        .set({ changedBy: request.user.id, changedAt: sql`now()` })
+        // Then the draft is the same as what was published last, so there is nothing to publish.
+        .set(isNewest ? { publishedRevision: next } : {})
+        .where('id', '=', id)
+        .execute()
+      await record(transaction, {
+        kind: 'email.restored',
+        userId: request.user.id,
+        subject: { id, name: email.name },
+        details: { version: old.number },
+        address: request.ip,
+      })
+    })
+    response.json({ id })
+  })
+
+  router.delete('/:id', allow('emails.delete'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    await db.transaction().execute(async (transaction) => {
+      await lockHtml(transaction, 'all')
+      const html = await listHtml(transaction, id)
+      const email = await transaction
+        .deleteFrom('emails')
+        .where('id', '=', id)
+        .returning('name')
+        .executeTakeFirst()
+      if (!email) return
+      await dropHtml(transaction, html)
+      await record(transaction, {
+        kind: 'email.deleted',
+        userId: request.user.id,
+        subject: { id, name: email.name },
+        address: request.ip,
+      })
+    })
+    response.json({ id })
+  })
+
+  // A page of its own, for in a frame.
+  router.get('/:id/preview', allow('emails.view'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { version, person } = Preview.parse(request.query)
+    const { html } = await find(id, version)
+    response.set(previewHeaders).type('html').send(fillHtml(html, people[person]))
+  })
+
+  /** To use somewhere else, where nobody fills in the fields. So it has the fallbacks. */
+  router.get('/:id/html', allow('emails.view'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { version } = Which.parse(request.query)
+    const { html } = await find(id, version)
+    response.json({ html: fillHtml(html, people.nobody) })
+  })
+
+  /** The saved draft as MJML, to go on in code. */
+  router.get('/:id/mjml', allow('emails.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const email = await db
+      .selectFrom('emails')
+      .select('draft')
+      .where('id', '=', id)
+      .executeTakeFirst()
+    if (!email) throw noEmail()
+    const draft = await readContent(db, email.draft)
+    if (draft.mjml !== undefined) return void response.json({ mjml: draft.mjml })
+    const { theme, css } = await themeOf(db, draft)
+    // Code cannot follow a pattern, so this has what is in it now.
+    const all = await withPatterns(db, draft)
+    const pictures = await picturesOf(db, all)
+    const mjml = await toMjml(all, { ...theme, css }, { ...maker, pictures })
+    response.json({ mjml })
+  })
+
+  router.post('/:id/test', allow('emails.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { to, version } = Test.parse(request.body)
+    if (!(await mail.canSend()))
+      throw fail(409, 'This Vocator cannot send email yet.', 'cannot-email')
+    const { name, subject, replyTo, html, plain, number } = await find(id, version)
+    if (!(await mayEmail(db, request.user.id, 'test'))) {
+      throw fail(429, 'You can send 20 tests in an hour.', 'too-many-tests')
+    }
+    try {
+      await mail.send({
+        to,
+        subject: `[Test] ${fillSubject(subject, people.sample)}`.trim(),
+        html: fillHtml(html, people.sample),
+        text: fill(plain, people.sample),
+        attachments: [],
+        // A draft can have half an address.
+        ...(replyTo && isGoodAddress(replyTo.trim()) && { replyTo: replyTo.trim() }),
+      })
+    } catch (error) {
+      console.error('Could not send a test.', error)
+      throw fail(400, 'The email could not be sent.', 'not-sent')
+    }
+    await record(db, {
+      kind: 'email.tested',
+      userId: request.user.id,
+      subject: { id, name },
+      details: { to, ...(number && { version: number }) },
+      address: request.ip,
+    })
+    response.json({ id })
+  })
+
+  /** The finished draft or version. */
+  async function find(id: string, version?: string) {
+    if (version) {
+      const found = await db
+        .selectFrom('emailVersions')
+        .innerJoin('emails', 'emails.id', 'emailId')
+        .select(['name', 'number', 'content'])
+        .where('emailVersions.id', '=', version)
+        .where('emailId', '=', id)
+        .executeTakeFirst()
+      if (!found) throw noVersion()
+      const { subject, replyTo } = found.content
+      return { ...found, subject, replyTo, ...(await findHtml(db, version)) }
+    }
+    const email = await db
+      .selectFrom('emails')
+      .select(['name', 'draft'])
+      .where('id', '=', id)
+      .executeTakeFirst()
+    if (!email) throw noEmail()
+    const { name } = email
+    const draft = await readContent(db, email.draft)
+    const { subject, replyTo } = draft
+    const { html, plain } = await finish(db, draft, await themeOf(db, draft), maker)
+    return { name, number: undefined, subject, replyTo, html, plain }
+  }
+
+  /** Also the patterns and pictures that are gone. Publishing finds pictures in `keepPictures`. */
+  const allProblemsOf = async (content: Content) => {
+    const order = content.blocks.flatMap((block) =>
+      [block, ...leavesOf([block])].map(({ id }) => id),
+    )
+    // What is about the whole email has no block, so it comes first.
+    const placeOf = ({ at }: Problem) => order.findIndex((id) => at === id || at === `${id}-link`)
+    const problems = [
+      ...(await problemsOf(content, maker)),
+      ...(await findPatternProblems(db, content, maker)),
+      ...(await findGone(db, content)),
+    ]
+    return problems.sort((one, other) => placeOf(one) - placeOf(other))
+  }
+
+  return router
+}
+
+/** Also what MJML says about code that someone wrote. */
+async function problemsOf(content: Content, { plugins }: Maker): Promise<Problem[]> {
+  const problems = [...findProblems(content), ...(await findPluginProblems(content, plugins))]
+  const detail = await findMistake(content, plugins)
+  return detail ? [...problems, { at: 'mjml', problem: 'code', detail }] : problems
+}
+
+/** With what is in its synced patterns, an email has the same limits. */
+async function checkSize(db: Kysely<Database>, content: Content) {
+  if (!patternsIn(content.blocks).length) return
+  if (Content.safeParse(await withPatterns(db, content)).success) return
+  throw fail(400, 'This email is too long with its patterns.', 'too-large')
+}
+
+const newRevision = () => crypto.randomUUID().replaceAll('-', '')
+
+async function insert(db: Kysely<Database>, name: string, draft: Content, user: User) {
+  const { id } = await db
+    .insertInto('emails')
+    .values({ name, draft, revision: newRevision(), createdBy: user.id, changedBy: user.id })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  return id
+}
+
+/** Keeps others from changing the email until the transaction is done. */
+async function lock(transaction: Kysely<Database>, id: string, revision: string) {
+  const email = await transaction
+    .selectFrom('emails')
+    .select(['name', 'draft', 'revision', 'publishedRevision'])
+    .where('id', '=', id)
+    .forUpdate()
+    .executeTakeFirst()
+  if (!email) throw noEmail()
+  // Someone publishes or replaces only what they saw.
+  if (email.revision !== revision) throw draftChanged()
+  return { ...email, draft: await readContent(transaction, email.draft) }
+}
+
+async function newestNumber(db: Kysely<Database>, emailId: string) {
+  const newest = await db
+    .selectFrom('emailVersions')
+    .select((row) => row.fn.max('number').as('number'))
+    .where('emailId', '=', emailId)
+    .executeTakeFirst()
+  return newest?.number ?? 0
+}
+
+const noEmail = () => fail(404, 'This email does not exist.', 'no-email')
+const noVersion = () => fail(404, 'This version does not exist.', 'no-version')
+const draftChanged = () => fail(409, 'Someone else changed this draft.', 'draft-changed')

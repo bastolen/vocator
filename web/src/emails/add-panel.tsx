@@ -1,0 +1,193 @@
+import { useUser } from '@vocator/plugin-kit/screen'
+import {
+  cx,
+  Glyph,
+  SearchField,
+  Segmented,
+  SidePanel,
+  useLanguage,
+  useWords,
+  type Icon,
+} from '@vocator/ui-kit'
+import { useId, useState, type PointerEvent, type ReactNode } from 'react'
+import { findPatterns, PatternCards, PatternList } from '../patterns/choose-pattern.tsx'
+import type { Choice } from '../patterns/use-patterns.ts'
+import { patternWords } from '../patterns/words.ts'
+import { blockIcons } from './block.tsx'
+import type { Added, NewKind, PluginKind } from './blocks.ts'
+import { matches } from './find.ts'
+import type { Dragged } from './use-drag.ts'
+import { usePluginBlocks } from './plugin-blocks.tsx'
+import { emailWords } from './words.ts'
+
+/** The kinds of blocks that someone can add, with what belongs together in one group. */
+const kindGroups = [
+  {
+    group: 'text',
+    kinds: ['heading', 'text', 'list', 'quote', 'pullQuote', 'table', 'details', 'preformatted'],
+  },
+  { group: 'media', kinds: ['image', 'gallery', 'cover', 'video'] },
+  { group: 'design', kinds: ['button', 'columns', 'section', 'line', 'spacer', 'social'] },
+] as const satisfies { group: string; kinds: NewKind[] }[]
+
+export const kinds: NewKind[] = kindGroups.flatMap(({ kinds }) => [...kinds])
+
+interface Tile {
+  type: Added
+  name: string
+  icon: Icon
+}
+
+/** Everything someone can add to an email, next to it. */
+export function AddPanel({
+  patterns,
+  pluginKinds,
+  onAdd,
+  onPattern,
+  onGrab,
+  className,
+}: {
+  patterns: Choice[]
+  /** The blocks that plugins add. */
+  pluginKinds: PluginKind[]
+  onAdd: (type: Added) => void
+  onPattern: (pattern: Choice) => void
+  onGrab: (event: PointerEvent, what: Dragged, label: string) => void
+  className?: string
+}) {
+  const text = useWords(emailWords)
+  const ofPattern = useWords(patternWords)
+  const { number } = useLanguage()
+  const mayView = useUser().may('patterns.view')
+  const [shown, setShown] = useState<'blocks' | 'patterns'>('blocks')
+  const [typed, setTyped] = useState('')
+  const wanted = typed.trim()
+  const { iconOf } = usePluginBlocks()
+
+  const groups: { id: string; title: string; kinds: Tile[] }[] = [
+    ...kindGroups.map(({ group, kinds }) => ({
+      ...{ id: group, title: text.kindGroups[group] },
+      kinds: kinds.map((type) => ({ type, name: text.kinds[type], icon: blockIcons[type] })),
+    })),
+    // Those of each plugin together, after the ones of Vocator.
+    ...[...Map.groupBy(pluginKinds, ({ plugin }) => plugin)].map(([id, kinds]) => ({
+      ...{ id: `plugin ${id}`, title: kinds[0]!.pluginName },
+      kinds: kinds.map((type) => ({ type, name: type.name, icon: iconOf(type) })),
+    })),
+  ]
+    .map((group) => ({
+      ...group,
+      kinds: group.kinds.filter(({ name }) => matches(wanted, name, group.title)),
+    }))
+    .filter(({ kinds }) => kinds.length)
+  const found = wanted ? findPatterns(patterns, wanted) : []
+  const count = groups.reduce((sum, { kinds }) => sum + kinds.length, found.length)
+
+  const tiles = groups.map(({ id, title, kinds }) => (
+    <Group key={id} title={title}>
+      <div className="grid grid-cols-2 gap-2">
+        {kinds.map(({ type, name, icon }) => (
+          <button
+            key={typeof type === 'string' ? type : type.block}
+            type="button"
+            onClick={() => onAdd(type)}
+            onPointerDown={(event) =>
+              event.pointerType === 'mouse' && onGrab(event, { type }, name)
+            }
+            className="flex min-h-[74px] min-w-0 cursor-grab flex-col items-center justify-center gap-2 rounded-control px-1 py-2 text-center text-small font-medium shadow-[0_0_0_1px_var(--color-line)] select-none hover:bg-quiet-hover active:bg-quiet-pressed"
+          >
+            <Glyph icon={icon} size={22} className="text-link" />
+            <span className="max-w-full wrap-anywhere">{name}</span>
+          </button>
+        ))}
+      </div>
+    </Group>
+  ))
+  const ofPatterns = {
+    onChoose: onPattern,
+    onGrab: (event: PointerEvent, { id, name, synced, types }: Choice) =>
+      event.pointerType === 'mouse' &&
+      onGrab(event, { pattern: id, types: synced ? ['pattern'] : (types ?? []) }, name),
+  }
+
+  return (
+    <SidePanel title={text.addBlock} width={248} className={cx('gap-4', className)}>
+      <SearchField
+        label={mayView ? text.searchAll : text.searchBlocks}
+        // The panel is too narrow for all of it.
+        placeholder={text.search}
+        className="w-full shrink-0"
+        maxLength={200}
+        value={typed}
+        onChange={({ target }) => setTyped(target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape' || !typed) return
+          event.preventDefault()
+          setTyped('')
+        }}
+      />
+      <p role="status" className="sr-only">
+        {wanted && (count ? ofPattern.found(count, number(count)) : text.nothingToAdd)}
+      </p>
+      {mayView && !wanted && (
+        <span className="shrink-0">
+          <Segmented
+            label={text.whatToAdd}
+            options={[
+              { value: 'blocks', label: text.kindsOfBlocks },
+              { value: 'patterns', label: ofPattern.patterns },
+            ]}
+            value={shown}
+            onChange={setShown}
+          />
+        </span>
+      )}
+      {/* Only this part scrolls, so the search stays in view. */}
+      <div
+        key={wanted ? 'found' : shown}
+        className="-mx-5 -mb-5 flex min-h-0 grow flex-col gap-5 overflow-y-auto px-5 pt-1 pb-5"
+      >
+        {wanted ? (
+          <>
+            {tiles}
+            {found.length > 0 && (
+              <Group title={ofPattern.patterns}>
+                <PatternCards patterns={found} label={ofPattern.patterns} {...ofPatterns} />
+              </Group>
+            )}
+            {!count && (
+              <p aria-hidden className="text-text-muted">
+                {text.nothingToAdd}
+              </p>
+            )}
+          </>
+        ) : shown === 'patterns' ? (
+          patterns.length ? (
+            <PatternList patterns={patterns} {...ofPatterns} />
+          ) : (
+            <p className="text-text-muted">{ofPattern.noneToInsert}</p>
+          )
+        ) : (
+          <>
+            {tiles}
+            <p className="mt-auto border-t border-line pt-4 text-small text-text-muted">
+              {text.howToMove}
+            </p>
+          </>
+        )}
+      </div>
+    </SidePanel>
+  )
+}
+
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  const id = useId()
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-2.5">
+      <h3 id={id} className="text-small font-semibold text-text-muted">
+        {title}
+      </h3>
+      {children}
+    </section>
+  )
+}

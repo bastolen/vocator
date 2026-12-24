@@ -43,10 +43,22 @@ export function FieldGroup({ title, intro, children }: FieldGroupProps) {
 export interface FormErrorsProps {
   /** Which fields are wrong. `field` is the `name` of the field. */
   errors: { field: string; text: string }[]
+  /** For when the field is somewhere else, such as on another tab. Normally it gets the focus. */
+  onGo?: (field: string) => void
+}
+
+/** Puts the focus on the field with this `name` or `data-name`. */
+export function goTo(field: string) {
+  const name = CSS.escape(field)
+  const element = document.querySelector<HTMLElement>(
+    `:is([name="${name}"], [data-name="${name}"])`,
+  )
+  element?.focus()
+  return Boolean(element)
 }
 
 /** Shows above a form what is wrong, after someone tried to save it. Each line goes to its field. */
-export function FormErrors({ errors }: FormErrorsProps) {
+export function FormErrors({ errors, onGo = goTo }: FormErrorsProps) {
   const text = useText()
   const { number } = useLanguage()
   const panel = useRef<HTMLDivElement>(null)
@@ -70,9 +82,7 @@ export function FormErrors({ errors }: FormErrorsProps) {
             <li key={field}>
               <button
                 type="button"
-                onClick={() =>
-                  document.querySelector<HTMLElement>(`[name="${CSS.escape(field)}"]`)?.focus()
-                }
+                onClick={() => onGo(field)}
                 className="block min-h-6 text-start underline underline-offset-3 outline-on-danger-tint max-sm:min-h-11"
               >
                 {problem}
@@ -175,6 +185,110 @@ export function ChoiceCards<T extends string>({
         ))}
       </div>
     </fieldset>
+  )
+}
+
+export interface PreviewCard<T extends string> {
+  value: T
+  title: string
+  detail?: string
+  /** Fills the top of the card. Nothing in it can be used, and a screen reader skips it. */
+  preview: ReactNode
+  /** One small button, such as an `IconButton` that deletes it. */
+  action?: ReactNode
+}
+
+export interface PreviewCardsProps<T extends string> {
+  label: string
+  /** Choices that belong together. A group needs a title when there are more of them. */
+  groups: { title?: string; options: PreviewCard<T>[] }[]
+  value: T
+  onChange: (value: T) => void
+}
+
+/** Things that people choose by how they look, such as templates. */
+export function PreviewCards<T extends string>({
+  label,
+  groups,
+  value,
+  onChange,
+}: PreviewCardsProps<T>) {
+  const name = useId()
+  return (
+    <fieldset className="w-full min-w-0">
+      <legend className="mb-2 text-[13.5px] leading-[18px] font-semibold">{label}</legend>
+      <div className="flex flex-col gap-5">
+        {groups.map(({ title, options }, index) => (
+          <div
+            key={index}
+            {...(title && { role: 'group', 'aria-labelledby': `${name}-${index}` })}
+            className="flex flex-col gap-2"
+          >
+            {title && (
+              <p id={`${name}-${index}`} className="text-small text-text-muted wrap-anywhere">
+                <bdi>{title}</bdi>
+              </p>
+            )}
+            <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-3 max-sm:grid-cols-2">
+              {options.map((option) => (
+                <CardWithPreview
+                  key={option.value}
+                  {...option}
+                  name={name}
+                  chosen={option.value === value}
+                  onChoose={() => onChange(option.value)}
+                />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+function CardWithPreview<T extends string>({
+  title,
+  detail,
+  preview,
+  action,
+  name,
+  chosen,
+  onChoose,
+}: PreviewCard<T> & { name: string; chosen: boolean; onChoose: () => void }) {
+  return (
+    <div className="relative min-w-0">
+      <label
+        className={cx(
+          'relative flex h-full cursor-pointer flex-col overflow-hidden rounded-card has-focus-visible:outline-2 has-focus-visible:outline-offset-4 has-focus-visible:outline-action',
+          chosen
+            ? 'bg-selected shadow-[0_0_0_2px_var(--color-action)]'
+            : 'shadow-[0_0_0_1px_var(--color-control-border)] hover:bg-surface-tint',
+        )}
+      >
+        <input type="radio" name={name} checked={chosen} onChange={onChoose} className="sr-only" />
+        <span
+          inert
+          className="relative grid aspect-4/3 w-full place-items-center overflow-hidden border-b border-line bg-surface-tint"
+        >
+          {preview}
+        </span>
+        <span className={cx('p-3', Boolean(action) && 'pe-12')}>
+          <span className="block font-semibold wrap-anywhere">
+            <bdi>{title}</bdi>
+          </span>
+          {detail && (
+            <span className="block text-small text-text-muted wrap-anywhere">{detail}</span>
+          )}
+        </span>
+        {chosen && (
+          <span className="absolute top-2 end-2 grid size-5 place-items-center rounded-tag bg-action text-on-action">
+            <Glyph icon={CheckIcon} size={12} />
+          </span>
+        )}
+      </label>
+      {action && <span className="absolute end-1.5 bottom-1.5">{action}</span>}
+    </div>
   )
 }
 

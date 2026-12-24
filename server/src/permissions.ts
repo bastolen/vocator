@@ -42,6 +42,69 @@ export const usualTitles: Record<string, Titled> = {
 /** The permissions of Vocator itself. Each feature adds its category here. */
 export const corePermissions: PermissionGroup[] = [
   {
+    ...{ id: 'emails', title: 'Emails', titles: { nl: 'E-mails' }, plugin: false },
+    permissions: [
+      {
+        ...{ key: 'emails.view', ...usualTitles.view!, owned: false },
+        description: 'See every email with its versions, and every picture.',
+        descriptions: { nl: 'Alle e-mails met hun versies en alle afbeeldingen zien.' },
+      },
+      {
+        ...{ key: 'emails.edit', ...usualTitles.edit!, owned: false, needs: 'emails.view' },
+        description: 'Make, change, copy and publish emails, send tests, and add pictures.',
+        descriptions: {
+          nl: 'E-mails maken, wijzigen, kopiëren en publiceren, tests sturen en afbeeldingen toevoegen.',
+        },
+      },
+      {
+        ...{ key: 'emails.delete', ...usualTitles.delete!, owned: false, needs: 'emails.view' },
+        description: 'Delete emails with all their versions, and pictures, for good.',
+        descriptions: {
+          nl: 'E-mails met al hun versies, en afbeeldingen, definitief verwijderen.',
+        },
+      },
+    ],
+  },
+  {
+    ...{ id: 'patterns', title: 'Patterns', titles: { nl: 'Patronen' }, plugin: false },
+    permissions: [
+      {
+        // Whoever sees a pattern also sees which emails have it, and its pictures.
+        ...{ key: 'patterns.view', ...usualTitles.view!, owned: false, needs: 'emails.view' },
+        description: 'See every pattern and where it is used, and insert patterns in emails.',
+        descriptions: { nl: 'Alle patronen zien, en waar ze worden gebruikt, en ze invoegen.' },
+      },
+      {
+        ...{ key: 'patterns.edit', ...usualTitles.edit!, owned: false, needs: 'patterns.view' },
+        description:
+          'Make, change and rename patterns. A synced pattern changes emails, so making or publishing one also needs Edit for emails.',
+        descriptions: {
+          nl: 'Patronen maken, wijzigen en hernoemen. Een gesynchroniseerd patroon wijzigt e-mails. Om er een te maken of te publiceren is daarom ook Bewerken voor e-mails nodig.',
+        },
+      },
+      {
+        ...{ key: 'patterns.delete', ...usualTitles.delete!, owned: false, needs: 'patterns.view' },
+        description: 'Delete patterns for good. Emails keep the content as normal blocks.',
+        descriptions: {
+          nl: 'Patronen definitief verwijderen. E-mails houden de inhoud als gewone blokken.',
+        },
+      },
+    ],
+  },
+  {
+    ...{ id: 'themes', title: 'Themes', titles: { nl: 'Thema’s' }, plugin: false },
+    permissions: [
+      {
+        ...{ key: 'themes.manage', title: 'Manage', titles: { nl: 'Beheren' }, owned: false },
+        description:
+          'Upload, replace and delete themes, choose the one for new emails, and delete templates.',
+        descriptions: {
+          nl: 'Thema’s uploaden, vervangen en verwijderen, het thema voor nieuwe e-mails kiezen, en templates verwijderen.',
+        },
+      },
+    ],
+  },
+  {
     ...{ id: 'users', title: 'Users', titles: { nl: 'Gebruikers' }, plugin: false },
     permissions: [
       {
@@ -146,7 +209,8 @@ export function listPermissions(plugins: PluginPermissions[]): PermissionGroup[]
 export function withNeeded(permissions: Permissions, groups: PermissionGroup[]): Permissions {
   const all = { ...permissions }
   const known = groups.flatMap((group) => group.permissions)
-  for (const { key, needs } of known) {
+  // From the back, because one that others need can need another one, which is in the list before it.
+  for (const { key, needs } of known.toReversed()) {
     const reach = all[key]
     const needed = known.find((permission) => permission.key === needs)
     if (!reach || !needed) continue

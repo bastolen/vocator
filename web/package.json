@@ -23,5 +23,11 @@
     "react-router": "^8.5.5",
     "tailwindcss": "^4.3.5",
     "vite": "^8.4.4"
+  },
+  "dependencies": {
+    "@tiptap/core": "3.35.3",
+    "@tiptap/pm": "3.35.3",
+    "@tiptap/react": "3.35.3",
+    "@tiptap/starter-kit": "3.35.3"
   }
 }

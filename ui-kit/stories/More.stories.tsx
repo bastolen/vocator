@@ -1,11 +1,12 @@
-import { Checkbox, More } from '@vocator/ui-kit'
+import { Checkbox, CodeField, More } from '@vocator/ui-kit'
 import preview from '../.storybook/preview.tsx'
 
 /**
  * Hides what few people need, behind a line you can press.
  *
- * - The title says what is inside, not "Advanced".
- * - Never hide something that is wrong or required.
+ * - The title says what is inside, not "Advanced". Only the settings of a block have an "Advanced", always at the bottom.
+ * - Never hide something that is wrong or required. Set `open` when there is.
+ * - Use `flush` in a narrow panel, so what is inside keeps the whole width.
  *
  * **With the keyboard and a screen reader**
  *
@@ -30,3 +31,12 @@ export const Examples = meta.story(function Example() {
     </>
   )
 })
+
+/** At the bottom of a `SidePanel`. */
+export const InAPanel = meta.story(() => (
+  <div className="w-[208px]">
+    <More flush title="Advanced">
+      <CodeField label="Custom CSS" />
+    </More>
+  </div>
+))

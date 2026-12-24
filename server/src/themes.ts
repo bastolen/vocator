@@ -1,0 +1,425 @@
+import type { Database, PluginContext } from '@vocator/plugin-kit/server'
+import express, { Router, type Request, type RequestHandler } from 'express'
+import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
+import { z } from 'zod'
+import { record, type Kind } from './activity.ts'
+import { newContent, Words, type Content } from './email-content.ts'
+import { fillHtml, render } from './email-render.ts'
+import { fail, isTaken } from './errors.ts'
+import { guard } from './guards.ts'
+import { ownLook, type Theme } from './email-style.ts'
+import { previewHeaders } from './headers.ts'
+import { readContent, withPatterns } from './patterns.ts'
+import { notAllowed } from './permissions.ts'
+import { picturesOf } from './pictures.ts'
+import type { Maker } from './plugin-blocks.ts'
+import { mostBytes, prepare, readTheme, type ReadTheme } from './theme-file.ts'
+import { writeZip } from './zip.ts'
+
+/** Everything that an email needs from its theme. */
+export interface UsedTheme {
+  theme: Theme
+  css: string
+}
+
+declare module '@vocator/plugin-kit/server' {
+  interface Database {
+    themes: {
+      id: Generated<string>
+      name: string
+      theme: Theme
+      css: string
+      file: Buffer
+      isDefault: Generated<boolean>
+      createdAt: Generated<Date>
+      changedBy: string | null
+      changedAt: Generated<Date>
+      deletedAt: ColumnType<Date | null, never, Date>
+    }
+    emailTemplates: {
+      id: Generated<string>
+      themeId: string | null
+      name: string
+      content: Content
+      createdBy: string | null
+      createdAt: Generated<Date>
+    }
+  }
+}
+
+const Id = z.object({ id: z.uuid() })
+const Default = z.object({ id: z.uuid().nullable() })
+const NewTemplate = z.object({
+  email: z.uuid(),
+  name: Words(200).pipe(z.string().trim().min(1)),
+  /** What someone has on their screen, so nobody saves what they did not see. */
+  revision: z.string().max(32).optional(),
+})
+
+interface Options {
+  db: Kysely<Database>
+  allow: PluginContext['allow']
+}
+
+/** Whoever works with emails needs the themes too. */
+const reader = guard(({ user }) => {
+  if (!user.may('emails.view') && !user.may('themes.manage')) throw notAllowed()
+})
+
+/** Only after the permission, so nobody else can send something this large. */
+const zipFile: RequestHandler = express.raw({ type: 'application/zip', limit: mostBytes })
+
+/** The routes of themes, at `/auth/api/themes`. */
+export function themesRouter({ db, allow }: Options) {
+  const router = Router()
+
+  /** What someone can choose from, and the templates that people saved themselves. */
+  router.get('/', reader, async ({ user }, response) => {
+    const themes = await db
+      .selectFrom('themes')
+      .leftJoin('users', 'users.id', 'themes.changedBy')
+      .select(['themes.id', 'theme', 'isDefault', 'changedAt', 'users.name as changedBy'])
+      .select(
+        sql<number>`(select count(*)::int from emails where draft->>'theme' = themes.id::text)`.as(
+          'emails',
+        ),
+      )
+      .where('deletedAt', 'is', null)
+      .orderBy((row) => row.fn('lower', ['themes.name']))
+      .execute()
+    const templates = await db
+      .selectFrom('emailTemplates')
+      .leftJoin('themes', (join) =>
+        join.on(sql`themes.id::text`, '=', sql`email_templates.content->>'theme'`),
+      )
+      .leftJoin('users', 'users.id', 'emailTemplates.createdBy')
+      .select(['emailTemplates.id', 'emailTemplates.name', 'themeId', 'createdBy'])
+      .select(['themes.name as theme', 'users.name as maker'])
+      .orderBy((row) => row.fn('lower', ['emailTemplates.name']))
+      .execute()
+    const own = {
+      ...{ id: null, theme: ownLook, changedAt: null, changedBy: null },
+      isDefault: !themes.some(({ isDefault }) => isDefault),
+      emails: await countPlain(),
+    }
+    response.json({
+      themes: [own, ...themes].map((theme) => ({
+        ...theme,
+        templates: templates
+          .filter(({ themeId }) => themeId && themeId === theme.id)
+          .map(({ id, name }) => ({ id, name })),
+      })),
+      saved: templates
+        .filter(({ themeId }) => !themeId)
+        .map(({ id, name, theme, maker, createdBy }) => ({
+          ...{ id, name, theme, maker },
+          mayDelete:
+            user.may('themes.manage') || (user.may('emails.edit') && createdBy === user.id),
+        })),
+    })
+  })
+
+  async function countPlain() {
+    const { emails } = await db
+      .selectFrom('emails')
+      .select(sql<number>`count(*)::int`.as('emails'))
+      .where(sql`draft->>'theme'`, 'is', null)
+      .executeTakeFirstOrThrow()
+    return emails
+  }
+
+  router.post('/', allow('themes.manage'), zipFile, async (request, response) => {
+    const { file, ...read } = await readFile(request)
+    const id = await save(async (transaction) => {
+      const { id } = await transaction
+        .insertInto('themes')
+        .values({ ...columns(read), file, changedBy: request.user.id })
+        .returning('id')
+        .executeTakeFirstOrThrow()
+      await addContents(transaction, id, read)
+      await write(transaction, request, 'theme.added', { id, name: read.theme.name })
+      return id
+    })
+    response.status(201).json({ id })
+  })
+
+  // Before the routes with an id. Without an id, it is the look of Vocator itself.
+  router.put('/default', allow('themes.manage'), async (request, response) => {
+    const { id } = Default.parse(request.body)
+    await db.transaction().execute(async (transaction) => {
+      // Two people who choose at once wait for each other, because only one theme can have it.
+      await sql`lock table themes in share row exclusive mode`.execute(transaction)
+      const old = await transaction
+        .updateTable('themes')
+        .set({ isDefault: false })
+        .where('isDefault', '=', true)
+        .returning('id')
+        .executeTakeFirst()
+      let name = ownLook.name
+      if (id) {
+        const theme = await transaction
+          .updateTable('themes')
+          .set({ isDefault: true })
+          .where('id', '=', id)
+          .where('deletedAt', 'is', null)
+          .returning('name')
+          .executeTakeFirst()
+        if (!theme) throw noTheme()
+        name = theme.name
+      }
+      if ((old?.id ?? null) === id) return
+      await write(transaction, request, 'theme.default', { ...(id && { id }), name })
+    })
+    response.json({ id })
+  })
+
+  // For whoever starts to design one.
+  router.get('/own/file', allow('themes.manage'), (_request, response) => {
+    const json = JSON.stringify(ownLook, null, 2)
+    response.attachment('Vocator.zip').send(writeZip({ 'theme.json': `${json}\n` }))
+  })
+
+  /** Also a deleted one, for the emails that still have it. */
+  router.get('/:id', reader, async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const found = await db
+      .selectFrom('themes')
+      .select(['id', 'theme', 'css', 'deletedAt'])
+      .where('id', '=', id)
+      .executeTakeFirst()
+    if (!found) throw noTheme()
+    const { deletedAt, ...theme } = found
+    response.json({ ...theme, deleted: deletedAt !== null })
+  })
+
+  router.get('/:id/file', allow('themes.manage'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const theme = await db
+      .selectFrom('themes')
+      .select(['name', 'file'])
+      .where('id', '=', id)
+      .where('deletedAt', 'is', null)
+      .executeTakeFirst()
+    if (!theme) throw noTheme()
+    const name = theme.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'theme'
+    response.attachment(`${name}.zip`).type('application/zip').send(theme.file)
+  })
+
+  /** Drafts follow the new one. Published versions and emails from its old templates stay. */
+  router.put('/:id', allow('themes.manage'), zipFile, async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { file, ...read } = await readFile(request)
+    await save(async (transaction) => {
+      const old = await transaction
+        .selectFrom('themes')
+        .select('name')
+        .where('id', '=', id)
+        .where('deletedAt', 'is', null)
+        .forUpdate()
+        .executeTakeFirst()
+      if (!old) throw noTheme()
+      await transaction
+        .updateTable('themes')
+        .set({ ...columns(read), file, changedBy: request.user.id, changedAt: sql`now()` })
+        .where('id', '=', id)
+        .execute()
+      await transaction.deleteFrom('emailTemplates').where('themeId', '=', id).execute()
+      await transaction.deleteFrom('themePatterns').where('themeId', '=', id).execute()
+      await addContents(transaction, id, read)
+      const { name } = read.theme
+      const details = old.name !== name ? { name: [old.name, name] } : {}
+      await write(transaction, request, 'theme.replaced', { id, name }, details)
+    })
+    response.json({ id })
+  })
+
+  /**
+   * An email never changes because someone deletes its theme. So a theme that is still used stays
+   * in the table, where nobody can choose it any more.
+   */
+  router.delete('/:id', allow('themes.manage'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    await db.transaction().execute(async (transaction) => {
+      const theme = await transaction
+        .updateTable('themes')
+        .set({ deletedAt: new Date(), isDefault: false })
+        .where('id', '=', id)
+        .where('deletedAt', 'is', null)
+        .returning('name')
+        .executeTakeFirst()
+      if (!theme) return
+      await transaction.deleteFrom('emailTemplates').where('themeId', '=', id).execute()
+      await transaction.deleteFrom('themePatterns').where('themeId', '=', id).execute()
+      // Also the ones from before that nothing uses any more.
+      await sql`
+        delete from themes where deleted_at is not null
+          and not exists (select from emails where draft->>'theme' = themes.id::text)
+          and not exists (select from email_versions where content->>'theme' = themes.id::text)
+          and not exists (select from email_templates where content->>'theme' = themes.id::text)
+      `.execute(transaction)
+      await write(transaction, request, 'theme.deleted', { id, name: theme.name })
+    })
+    response.json({ id })
+  })
+
+  /** Two themes with the same name would look the same in a list. */
+  async function save<T>(work: (transaction: Kysely<Database>) => Promise<T>) {
+    try {
+      return await db.transaction().execute(work)
+    } catch (error) {
+      if (!isTaken(error)) throw error
+      throw fail(409, 'There is already a theme with this name.', 'theme-exists')
+    }
+  }
+
+  return router
+}
+
+/** The routes of templates, at `/auth/api/templates`. The list is with the themes. */
+export function templatesRouter({ db, allow, maker }: Options & { maker: Maker }) {
+  const router = Router()
+
+  // A page of its own, for in a frame. It is for nobody yet, so fields have their fallbacks.
+  router.get('/:id/preview', reader, async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const content = await withPatterns(db, (await startContent(db, id)).content)
+    const { theme, css } = await themeOf(db, content)
+    const pictures = await picturesOf(db, content)
+    const { html } = await render(content, { ...theme, css }, { ...maker, pictures })
+    response.set(previewHeaders).type('html').send(fillHtml(html, {}))
+  })
+
+  /** Saves the draft of an email to start others from. */
+  router.post('/', allow('emails.edit'), async (request, response) => {
+    const { email: emailId, name, revision } = NewTemplate.parse(request.body)
+    const id = await db.transaction().execute(async (transaction) => {
+      const email = await transaction
+        .selectFrom('emails')
+        .select(['name', 'draft', 'revision'])
+        .where('id', '=', emailId)
+        .executeTakeFirst()
+      if (!email) throw fail(404, 'This email does not exist.', 'no-email')
+      if (revision && revision !== email.revision)
+        throw fail(409, 'Someone else changed this draft.', 'draft-changed')
+      const { id } = await transaction
+        .insertInto('emailTemplates')
+        .values({ name, content: email.draft, createdBy: request.user.id })
+        .returning('id')
+        .executeTakeFirstOrThrow()
+        .catch((error) => {
+          if (!isTaken(error)) throw error
+          throw fail(409, 'There is already a template with this name.', 'template-exists')
+        })
+      await write(transaction, request, 'template.made', { id, name }, { copyOf: email.name })
+      return id
+    })
+    response.status(201).json({ id })
+  })
+
+  const mayDelete = guard(({ user }) => {
+    if (!user.may('emails.edit') && !user.may('themes.manage')) throw notAllowed()
+  })
+  /** Of someone else, only for whoever manages themes. Those of a theme go with the theme. */
+  router.delete('/:id', mayDelete, async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { user } = request
+    await db.transaction().execute(async (transaction) => {
+      const template = await transaction
+        .deleteFrom('emailTemplates')
+        .where('id', '=', id)
+        .where('themeId', 'is', null)
+        .returning(['name', 'createdBy'])
+        .executeTakeFirst()
+      if (!template) return
+      if (!user.may('themes.manage') && template.createdBy !== user.id) throw notAllowed()
+      await write(transaction, request, 'template.deleted', { id, name: template.name })
+    })
+    response.json({ id })
+  })
+
+  return router
+}
+
+/** What a new email starts with: a template, or empty with the theme for new emails. */
+export async function startContent(db: Kysely<Database>, templateId?: string) {
+  if (templateId) {
+    const template = await db
+      .selectFrom('emailTemplates')
+      .select(['name', 'content'])
+      .where('id', '=', templateId)
+      .executeTakeFirst()
+    if (!template) throw fail(404, 'This template does not exist.', 'no-template')
+    // Every block gets a new id. The pictures stay the same.
+    const content = prepare(
+      await readContent(db, template.content),
+      (picture) => picture,
+    ) as Content
+    return { name: template.name, content }
+  }
+  const theme = await db
+    .selectFrom('themes')
+    .select('id')
+    .where('isDefault', '=', true)
+    .executeTakeFirst()
+  return { name: undefined, content: { ...newContent(), ...(theme && { theme: theme.id }) } }
+}
+
+/** The theme of an email. Without one, or when it is gone, that is the look of Vocator itself. */
+export async function themeOf(
+  db: Kysely<Database>,
+  { theme: id }: Pick<Content, 'theme'>,
+): Promise<UsedTheme> {
+  const found =
+    id &&
+    (await db.selectFrom('themes').select(['theme', 'css']).where('id', '=', id).executeTakeFirst())
+  return found || { theme: ownLook, css: '' }
+}
+
+async function readFile({ body }: Request) {
+  if (!Buffer.isBuffer(body)) throw fail(400, 'Send a zip file.', 'check-input')
+  return { file: body, ...(await readTheme(body)) }
+}
+
+const columns = ({ theme, css }: ReadTheme) => ({ name: theme.name, theme, css })
+
+async function addContents(
+  db: Kysely<Database>,
+  themeId: string,
+  { templates, patterns, pictures }: ReadTheme,
+) {
+  if (pictures.length) {
+    await db
+      .insertInto('pictures')
+      .values(
+        pictures.map((picture) => ({ ...picture, size: picture.data.length, createdBy: null })),
+      )
+      .execute()
+  }
+  if (patterns.length) {
+    await db
+      .insertInto('themePatterns')
+      .values(patterns.map((pattern) => ({ ...pattern, themeId })))
+      .execute()
+  }
+  if (!templates.length) return
+  await db
+    .insertInto('emailTemplates')
+    .values(
+      templates.map(({ name, content }) => ({
+        ...{ name, themeId },
+        content: { ...content, theme: themeId },
+        createdBy: null,
+      })),
+    )
+    .execute()
+}
+
+const write = (
+  db: Kysely<Database>,
+  request: Request,
+  kind: Kind,
+  subject: { id?: string; name: string },
+  details = {},
+) => record(db, { kind, userId: request.user.id, subject, details, address: request.ip })
+
+const noTheme = () => fail(404, 'This theme does not exist.', 'no-theme')

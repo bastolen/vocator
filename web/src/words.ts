@@ -51,6 +51,36 @@ const en = {
     'no-email-codes': 'This account cannot use codes by email.',
     'too-many-emails': 'Too many codes were sent. Try again in 15 minutes.',
     'not-sent': 'The email could not be sent. Try again later.',
+    'no-email': 'This email does not exist any more.',
+    'no-version': 'This version does not exist.',
+    'no-theme': 'This theme does not exist any more.',
+    'theme-exists':
+      'There is already a theme with this name. Replace that one, or change the name in theme.json.',
+    'no-template': 'This template does not exist any more.',
+    'template-exists': 'There is already a template with this name. Choose another name.',
+    'no-pattern': 'This pattern does not exist any more.',
+    'pattern-not-finished': 'This pattern is not finished yet.',
+    'pattern-in-pattern': 'A synced pattern cannot have another synced pattern in it.',
+    'pattern-plugin-gone':
+      'A published email with this pattern has a block of a plugin that does not work now. Install that plugin again first.',
+    'pattern-too-large':
+      'With this change, an email that has this pattern gets too long. Make the pattern shorter.',
+    'draft-changed': 'Someone else changed this in the meantime. Reload the page to see it.',
+    'nothing-new': 'Nothing has changed since the last version.',
+    'not-finished': 'This email is not finished yet.',
+    'too-many-tests': 'You can send 20 tests in an hour. Try again later.',
+    'cannot-email': 'This Vocator cannot send email yet.',
+    'too-large': 'This is too long to save. Make it shorter.',
+    'no-picture': 'This picture does not exist any more.',
+    'no-picture-file': 'This is not a JPEG, PNG, GIF or WebP file. Choose another one.',
+    'broken-picture': 'This file is damaged or not complete. Save it again, or choose another one.',
+    'too-many-pixels': 'This picture is too large. Make it smaller first, or an animation shorter.',
+    'picture-too-large': 'This file is larger than 10 MB. Choose a smaller one.',
+    'picture-too-heavy': 'This picture stays larger than 10 MB. Make it smaller first.',
+    'too-many-pictures': 'Wait until your other pictures are uploaded.',
+    'picture-in-version':
+      'A published version or a synced pattern has this picture, so it has to stay.',
+    'picture-gone': 'One of the images was deleted. Choose another one.',
     'start-again': 'Another code was made in the meantime. Close this and start again.',
     'last-step': 'Administrators need an app or a passkey. Add another one first.',
     'no-step': 'This is switched off already.',
@@ -80,7 +110,6 @@ const en = {
     'password-needed':
       'Fill in the password. A saved one is only kept for the same server, port, security and username.',
     'bad-sender': 'This is not an email address, such as vocator@example.com.',
-    'too-many-tests': 'Too many test emails. Try again in an hour.',
     'check-setting': 'This is not right. Check that you copied all of it, and nothing else.',
     'secret-needed': 'Fill this in. A saved one is only kept when the other fields stay the same.',
     'mail-offline':
@@ -181,7 +210,11 @@ const en = {
   // The menus
   home: 'Vocator, go to the start',
   menu: 'Menu',
+  content: 'Content',
+  emails: 'Emails',
+  patterns: 'Patterns',
   settings: 'Settings',
+  themes: 'Themes',
   people: 'People',
   thisVocator: 'This Vocator',
   accountMenu: (name: string) => `${name}, your account`,
@@ -535,6 +568,41 @@ const nl: typeof en = {
     'no-email-codes': 'Dit account kan geen codes per e-mail gebruiken.',
     'too-many-emails': 'Er zijn te veel codes verstuurd. Probeer het over 15 minuten opnieuw.',
     'not-sent': 'De e-mail kon niet worden verstuurd. Probeer het later opnieuw.',
+    'no-email': 'Deze e-mail bestaat niet meer.',
+    'no-version': 'Deze versie bestaat niet.',
+    'no-theme': 'Dit thema bestaat niet meer.',
+    'theme-exists':
+      'Er is al een thema met deze naam. Vervang dat thema, of wijzig de naam in theme.json.',
+    'no-template': 'Deze template bestaat niet meer.',
+    'template-exists': 'Er is al een template met deze naam. Kies een andere naam.',
+    'no-pattern': 'Dit patroon bestaat niet meer.',
+    'pattern-not-finished': 'Dit patroon is nog niet klaar.',
+    'pattern-in-pattern':
+      'In een gesynchroniseerd patroon kan geen ander gesynchroniseerd patroon.',
+    'pattern-plugin-gone':
+      'Een gepubliceerde e-mail met dit patroon heeft een blok van een plugin die nu niet werkt. Installeer die plugin eerst opnieuw.',
+    'pattern-too-large':
+      'Met deze wijziging wordt een e-mail met dit patroon te lang. Maak het patroon korter.',
+    'draft-changed':
+      'Iemand anders heeft dit intussen gewijzigd. Herlaad de pagina om het te zien.',
+    'nothing-new': 'Er is niets gewijzigd sinds de laatste versie.',
+    'not-finished': 'Deze e-mail is nog niet af.',
+    'too-many-tests': 'Je kunt 20 tests per uur sturen. Probeer het later opnieuw.',
+    'cannot-email': 'Deze Vocator kan nog geen e-mail versturen.',
+    'too-large': 'Dit is te lang om op te slaan. Maak het korter.',
+    'no-picture': 'Deze afbeelding bestaat niet meer.',
+    'no-picture-file': 'Dit is geen JPEG-, PNG-, GIF- of WebP-bestand. Kies een ander bestand.',
+    'broken-picture':
+      'Dit bestand is beschadigd of niet compleet. Sla het opnieuw op, of kies een ander bestand.',
+    'too-many-pixels':
+      'Deze afbeelding is te groot. Maak de afbeelding eerst kleiner, of een animatie korter.',
+    'picture-too-large': 'Dit bestand is groter dan 10 MB. Kies een kleiner bestand.',
+    'picture-too-heavy':
+      'Deze afbeelding blijft groter dan 10 MB. Maak de afbeelding eerst kleiner.',
+    'too-many-pictures': 'Wacht tot je andere afbeeldingen zijn geüpload.',
+    'picture-in-version':
+      'Deze afbeelding zit in een gepubliceerde versie of een gesynchroniseerd patroon, en moet dus blijven.',
+    'picture-gone': 'Een van de afbeeldingen is verwijderd. Kies een andere.',
     'start-again': 'Er is intussen een andere code gemaakt. Sluit dit en begin opnieuw.',
     'last-step': 'Beheerders hebben een app of passkey nodig. Voeg eerst een andere toe.',
     'no-step': 'Dit is al uitgeschakeld.',
@@ -564,7 +632,6 @@ const nl: typeof en = {
     'password-needed':
       'Vul het wachtwoord in. Een opgeslagen wachtwoord blijft alleen bewaard bij dezelfde server, poort, beveiliging en gebruikersnaam.',
     'bad-sender': 'Dit is geen e-mailadres, zoals vocator@example.com.',
-    'too-many-tests': 'Te veel testmails. Probeer het over een uur opnieuw.',
     'check-setting': 'Dit klopt niet. Controleer of je alles hebt gekopieerd, en niets anders.',
     'secret-needed':
       'Vul dit in. Wat is opgeslagen blijft alleen bewaard als de andere velden hetzelfde blijven.',
@@ -665,7 +732,11 @@ const nl: typeof en = {
 
   home: 'Vocator, naar het begin',
   menu: 'Menu',
+  content: 'Content',
+  emails: 'E-mails',
+  patterns: 'Patronen',
   settings: 'Instellingen',
+  themes: 'Thema’s',
   people: 'Mensen',
   thisVocator: 'Deze Vocator',
   accountMenu: (name) => `${name}, je account`,

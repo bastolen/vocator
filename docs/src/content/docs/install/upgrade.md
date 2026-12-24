@@ -11,6 +11,9 @@ sidebar:
    docker compose exec -T db pg_dump -U vocator vocator > vocator-backup.sql
    ```
 
+   Everything is in this one file, also the pictures of your emails. Keep `.env` too, but
+   [not in the same place](settings.md).
+
 2. Get the new version and start it:
 
    ```bash

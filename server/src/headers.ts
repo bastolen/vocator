@@ -32,6 +32,35 @@ export function securityHeaders(publicUrl: string, webDir: string): RequestHandl
   }
 }
 
+/**
+ * For the preview of an email, in place of the policy above. An email has its styles inside it, and
+ * nothing else in it may do anything. Only Vocator itself can put it in a frame.
+ */
+export const previewHeaders = {
+  'Content-Security-Policy': [
+    "default-src 'none'",
+    // The pictures of Vocator itself. One of another website could see who looks.
+    "img-src 'self'",
+    "style-src 'unsafe-inline'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'self'",
+    'sandbox',
+  ].join('; '),
+  'Referrer-Policy': 'no-referrer',
+  'Cross-Origin-Resource-Policy': 'same-origin',
+}
+
+/**
+ * For a picture, which everyone may load from everywhere. Someone uploaded it, so a browser that
+ * opens it on its own may do nothing else with it.
+ */
+export const mediaHeaders = {
+  'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; sandbox",
+  'Cross-Origin-Resource-Policy': 'cross-origin',
+  'X-Content-Type-Options': 'nosniff',
+}
+
 /** The page has one script inside it, the list of shared modules. Allow exactly that one. */
 function inlineScripts(page: string) {
   if (!existsSync(page)) return ''

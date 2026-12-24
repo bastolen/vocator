@@ -1,12 +1,13 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Database, MailProvider } from '@vocator/plugin-kit/server'
+import type { Database, EmailBlock, MailProvider } from '@vocator/plugin-kit/server'
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { sql, type Kysely } from 'kysely'
 import { record, recordPlugins } from './activity.ts'
 import { activityRouter } from './activity-routes.ts'
 import { addressesRouter, createAddresses } from './addresses.ts'
 import { createAuth } from './auth.ts'
+import { emailsRouter } from './emails.ts'
 import { createRedirects, isPage } from './redirects.ts'
 import { migrate } from './database.ts'
 import { fail } from './errors.ts'
@@ -16,10 +17,15 @@ import { createMail, openMailSettings, type SendMail } from './mail.ts'
 import { pluginProvider } from './mail-providers.ts'
 import { mailRouter } from './mail-routes.ts'
 import { adminOnly, createAllow, listPermissions } from './permissions.ts'
-import { importServerPart, listPlugins } from './plugins.ts'
+import { patternsRouter } from './patterns.ts'
+import { mediaRouter, picturesRouter } from './pictures.ts'
+import { createPluginBlocks } from './plugin-blocks.ts'
+import { importServerPart, listPlugins, type PluginBlockInfo, type PluginMenu } from './plugins.ts'
+import { readPluginPattern, type ReadyPattern } from './ready-patterns.ts'
 import { rolesRouter } from './roles.ts'
 import { createVault, useNewestSecret } from './secrets.ts'
 import { securityRouter } from './security.ts'
+import { templatesRouter, themesRouter } from './themes.ts'
 import { createSettings, type Env } from './settings.ts'
 import { usersRouter } from './users.ts'
 import { trustProxy } from './visitor.ts'
@@ -51,6 +57,8 @@ interface PluginInfo {
   titles: Record<string, string>
   description: string
   permissions: string[]
+  menu: PluginMenu
+  blocks: PluginBlockInfo[]
   error: string | null
   screen: string | null
   style: string | null
@@ -85,6 +93,9 @@ export async function createApp({
   // Before everything under /auth, so there is no way around it.
   app.use('/auth', addresses.keepOut)
 
+  // The pictures in emails. Everyone who gets an email has to see them, from any address.
+  app.use('/media', mediaRouter(db))
+
   // Browsers say which site a change comes from. Refuse other sites, which could abuse a login.
   const { origin } = new URL(publicUrl)
   app.use('/auth/api', (request, _response, next) => {
@@ -112,6 +123,8 @@ export async function createApp({
   )
   app.get('/auth/api/auth/passkey/generate-authenticate-options', auth.handler)
   app.post('/auth/api/auth/change-password', auth.requireLogin, auth.changePassword)
+  // An email or a pattern can be long. This comes first, because the other one refuses it.
+  app.use(['/auth/api/emails', '/auth/api/patterns'], express.json({ limit: '2mb' }))
   app.use('/auth/api', express.json())
 
   app.get('/api/health', async (_request, response) => {
@@ -161,6 +174,13 @@ export async function createApp({
   api.put('/account', allow('signed-in'), auth.changeAccount)
   api.put('/account/mode', allow('signed-in'), auth.changeMode)
   api.use('/users', usersRouter({ db, auth, allow, mail }))
+  // Plugins start later, and add their blocks then.
+  const maker = { publicUrl, plugins: createPluginBlocks() }
+  api.use('/emails', emailsRouter({ db, allow, maker, mail }))
+  api.use('/patterns', patternsRouter({ db, allow, maker }))
+  api.use('/pictures', picturesRouter({ db, allow }))
+  api.use('/themes', themesRouter({ db, allow }))
+  api.use('/templates', templatesRouter({ db, allow, maker }))
   api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups))
   api.use('/addresses', adminOnly, auth.confirmChanges, addressesRouter(db, addresses))
   api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings }))
@@ -188,6 +208,8 @@ export async function createApp({
     description,
     permissions,
     activity,
+    menu,
+    blocks,
     problem = null,
     serverFile,
     screenDir,
@@ -199,6 +221,8 @@ export async function createApp({
         const start = await importServerPart(serverFile)
         const router = express.Router()
         let provider: MailProvider | undefined
+        const own = new Map<string, EmailBlock<any>>()
+        const patterns = new Map<string, ReadyPattern>()
         await start({
           router,
           db,
@@ -212,12 +236,25 @@ export async function createApp({
           },
           migrate: (migrations) =>
             migrate(db, `plugin_${id.replaceAll('-', '_')}_migrations`, migrations),
-          addMailProvider(own) {
+          addMailProvider(added) {
             if (provider) throw new Error('A plugin can add one mail provider.')
-            provider = own
+            provider = added
+          },
+          addEmailBlock(key, block) {
+            if (!blocks.some((known) => known.key === key)) {
+              throw new Error(`"${key}" is not under "blocks" in the package.json.`)
+            }
+            own.set(key, block)
+          },
+          addEmailPattern(key, pattern) {
+            patterns.set(key, readPluginPattern(key, pattern, { id, title, titles, blocks }))
           },
         })
         refuseOpenRoutes(router)
+        const missing = blocks.find(({ key }) => !own.has(key))
+        if (missing) throw new Error(`server.ts does not add the block "${missing.key}".`)
+        for (const [key, block] of own) maker.plugins.add(id, key, block)
+        maker.plugins.patterns.push(...patterns.values())
         if (provider) mailSettings.add(pluginProvider(id, provider))
         api.use(`/plugins/${id}`, router)
       } catch (cause) {
@@ -236,6 +273,8 @@ export async function createApp({
       titles,
       description,
       permissions: permissions.map(({ key }) => key),
+      menu,
+      blocks,
       error,
       screen: screenDir ? `${files}/index.js` : null,
       style: screenDir && existsSync(join(screenDir, 'style.css')) ? `${files}/style.css` : null,
@@ -267,6 +306,9 @@ export async function createApp({
   return app
 }
 
+/** Express refuses a request of more than 100 kB itself, without a code for the screens. */
+const tooLarge = ({ status }: { status: number }) => (status === 413 ? 'too-large' : undefined)
+
 const handleError: ErrorRequestHandler = (error, _request, response, next) => {
   if (response.headersSent) return next(error)
   response.locals.problem = error.message
@@ -277,9 +319,8 @@ const handleError: ErrorRequestHandler = (error, _request, response, next) => {
       .json({ message: 'Check your input.', code: 'check-input', issues: error.issues })
   }
   if (error.status >= 400 && error.status < 500) {
-    return response
-      .status(error.status)
-      .json({ message: error.message, code: error.code, wait: error.wait })
+    const { message, code = tooLarge(error), wait, issues } = error
+    return response.status(error.status).json({ message, code, wait, issues })
   }
   console.error(error)
   response

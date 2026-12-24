@@ -32,8 +32,13 @@ const plugin = `const plugin = async ({ router, allow }) => {
 
 export default plugin`
 
-const ready = ['Users and invitations', 'Roles and permissions', 'Plugins', 'English and Dutch']
-const coming = ['Contacts', 'Segments', 'Emails', 'Campaigns']
+const ready = [
+  'Users, roles and permissions',
+  'Email editor with themes and patterns',
+  'Plugins',
+  'English and Dutch',
+]
+const coming = ['Contacts', 'Segments', 'Campaigns']
 
 const pages = await getCollection('docs')
 /** The pages of a folder in the order of the menu, so a new page appears here too. */
@@ -64,7 +69,8 @@ const sections = {
         <h1 id="_top">Marketing automation on your own server</h1>
         <p class="lead">
           Vocator is open source. You install it yourself, so your data stays with you. It is still
-          being built: you can invite people and add plugins today, and campaigns come later.
+          being built: you can invite people, write emails and add plugins today, and campaigns come
+          later.
         </p>
         <div class="buttons">
           <a class="button main" href="/install/quick-start/">Install Vocator</a>

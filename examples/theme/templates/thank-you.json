@@ -1,0 +1,22 @@
+{
+  "format": 3,
+  "subject": [{ "type": "text", "text": "Thank you for your gift" }],
+  "preview": [{ "type": "text", "text": "This is what you make possible" }],
+  "blocks": [
+    { "type": "heading", "level": 1, "text": [{ "type": "text", "text": "Thank you" }] },
+    {
+      "type": "text",
+      "lines": [
+        {
+          "text": [{ "type": "text", "text": "With your gift we plant 20 trees this autumn." }]
+        }
+      ]
+    },
+    { "type": "line" },
+    {
+      "type": "button",
+      "text": [{ "type": "text", "text": "See where they will grow" }],
+      "link": "https://example.com/trees"
+    }
+  ]
+}

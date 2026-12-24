@@ -151,7 +151,9 @@
   /* The old name for --radius-control, still used by the first screens. */
   --radius-sharp: 7px;
 
-  /* Only for what floats above the page: menus, dialogs, toasts and side panels. */
+  /* Under a panel that lies on a canvas. */
+  --shadow-panel: 0 1px 2px rgb(42 7 24 / 0.1), 0 6px 20px -8px rgb(25 0 12 / 0.22);
+  /* Only for what floats above the page: menus, dialogs and toasts. */
   --shadow-float: 0 1px 2px rgb(42 7 24 / 0.2), 0 18px 44px -10px rgb(25 0 12 / 0.45);
 }
 
@@ -290,6 +292,17 @@
     cursor: default;
     opacity: 0.5;
   }
+}
+
+/* A personal field in a text, such as {{first name|there}}. */
+::highlight(merge-tag) {
+  background-color: #fae1ea;
+  color: #7a1f45;
+}
+::highlight(merge-tag-wrong) {
+  background-color: #fde8df;
+  color: #8f2400;
+  text-decoration: underline wavy;
 }
 
 @keyframes drain {

@@ -3,6 +3,7 @@ import {
   EnvelopeSimpleIcon,
   KeyIcon,
   NetworkIcon,
+  PaletteIcon,
   PuzzlePieceIcon,
   ShieldCheckIcon,
   UsersIcon,
@@ -32,6 +33,7 @@ export function useSettings() {
     {
       title: text.thisVocator,
       items: [
+        may('themes.manage') && { to: '/settings/themes', title: text.themes, icon: PaletteIcon },
         may('mail.view') && { to: '/settings/email', title: text.mail, icon: EnvelopeSimpleIcon },
         may('plugins.view') && {
           to: '/settings/plugins',

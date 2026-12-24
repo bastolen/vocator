@@ -6,6 +6,7 @@
   "license": "GPL-3.0-or-later",
   "exports": {
     ".": "./src/index.ts",
+    "./merge-tags": "./src/components/merge-tags.ts",
     "./theme.css": "./src/theme.css"
   },
   "dependencies": {
