@@ -77,6 +77,9 @@ test('.env has one service, with everything that belongs to it', () => {
   expect(() => openMail({ ...without, MAIL_FROM })).toThrow('Set SES_SECRET_ACCESS_KEY too')
   const both = { ...amazon, MAIL_FROM, SMTP_URL: 'smtps://name:password@mail.example.com' }
   expect(() => openMail(both)).toThrow('Set SMTP_URL or SES_REGION, not both')
+  const three = { MAIL_FROM, MAILJET_API_KEY: 'a'.repeat(32), MAILJET_SECRET_KEY: 'b'.repeat(32) }
+  expect(() => openMail(three)).not.toThrow()
+  expect(() => openMail({ ...three, ...amazon })).toThrow('Set SES_REGION or MAILJET_API_KEY')
   // Without repeating what is there.
   const typo = { ...amazon, MAIL_FROM, SES_SECRET_ACCESS_KEY: 'made up' }
   expect(() => openMail(typo)).toThrow(/^SES_SECRET_ACCESS_KEY is not right\.$/)

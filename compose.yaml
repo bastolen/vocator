@@ -16,6 +16,8 @@ services:
       SES_REGION: ${SES_REGION:-}
       SES_ACCESS_KEY_ID: ${SES_ACCESS_KEY_ID:-}
       SES_SECRET_ACCESS_KEY: ${SES_SECRET_ACCESS_KEY:-}
+      MAILJET_API_KEY: ${MAILJET_API_KEY:-}
+      MAILJET_SECRET_KEY: ${MAILJET_SECRET_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-}
       ACTIVITY_DAYS: ${ACTIVITY_DAYS:-31}
     # Only reachable from this computer. For visitors from elsewhere, see

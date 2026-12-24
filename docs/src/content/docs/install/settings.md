@@ -23,6 +23,7 @@ docker compose up --detach
 | `PORT` | The port on the server | `4000` |
 | `SMTP_URL` | The mail server. Needs `MAIL_FROM` too | The one in **Settings**, **Email** |
 | `SES_REGION`, `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY` | [Amazon SES](#amazon-ses), in the place of a mail server. Needs `MAIL_FROM` too | The one in **Settings**, **Email** |
+| `MAILJET_API_KEY` and `MAILJET_SECRET_KEY` | [Mailjet](#mailjet), in the place of a mail server. Needs `MAIL_FROM` too | The one in **Settings**, **Email** |
 | `MAIL_FROM` | The sender of the emails | The one in **Settings**, **Email** |
 | `ACTIVITY_DAYS` | After how many days an entry of the [activity log](../use/activity.md) is deleted. 1 or more | `31` |
 
@@ -86,6 +87,16 @@ To send with [Amazon SES](../use/email.md#amazon-ses) in the place of a mail ser
 SES_REGION='eu-central-1'
 SES_ACCESS_KEY_ID='AKIA…'
 SES_SECRET_ACCESS_KEY='the-secret-of-this-key'
+MAIL_FROM='Vocator <vocator@example.com>'
+```
+
+### Mailjet
+
+To send with [Mailjet](../use/email.md#mailjet), give all of these:
+
+```bash title=".env"
+MAILJET_API_KEY='the-api-key'
+MAILJET_SECRET_KEY='the-secret-key'
 MAIL_FROM='Vocator <vocator@example.com>'
 ```
 

@@ -1,7 +1,6 @@
 import { createHash, createHmac } from 'node:crypto'
-import { domainToASCII } from 'node:url'
 import type { MailProvider } from '@vocator/plugin-kit/server'
-import { post, problem } from './mail-providers.ts'
+import { ascii, post, problem } from './mail-providers.ts'
 
 /** Amazon SES, through version 2 of its API. */
 export const ses: MailProvider<'region' | 'keyId' | 'secret'> = {
@@ -89,12 +88,6 @@ function reasonOf(status: number, kind: string, message: string, sender: string,
     return isRecipient ? 'recipient' : 'sender'
   }
   return 'refused'
-}
-
-/** Amazon only takes ASCII in an address. */
-function ascii(address: string) {
-  const at = address.lastIndexOf('@') + 1
-  return address.slice(0, at) + (domainToASCII(address.slice(at)) || address.slice(at))
 }
 
 /** Writes a name as in the header of an email, where each part has at most 75 characters. */

@@ -14,6 +14,7 @@ copy the links and pass them on themselves.
 1. Choose what to send with, and fill in what belongs to it:
    - **SMTP** works with [any mail server](#smtp).
    - **Amazon SES** works with [a key of Amazon](#amazon-ses).
+   - **Mailjet** works with [an API key](#mailjet).
    - A [plugin](../plugins/add.md) can add more.
 2. Fill in the sender. The service has to allow this address.
 3. Choose **Save**. Vocator first sends a test email to your own address. Without a change, it
@@ -73,8 +74,18 @@ does not arrive. To send to everyone, choose **Request production access** in Am
 answers within 96 hours, for each region apart.
 :::
 
-Vocator turns off the tracking of clicks and opens, so the links to sign in do not go through a server
-that counts them.
+## Mailjet
+
+1. Mailjet cannot limit what a key may do, so make a subaccount that is only for Vocator. You find it
+   in your account settings, under **API Key management**.
+2. Add the domain or address of the sender with that subaccount, and validate it. Each key has its own
+   senders.
+3. Fill in the API key and secret key in Vocator.
+
+## Tracking
+
+With Amazon SES and Mailjet, Vocator turns off the tracking of clicks and opens. So the links to sign in
+do not go through a server that counts them.
 
 ## Passwords and keys
 
@@ -101,8 +112,8 @@ With another service than SMTP:
 | --- | --- |
 | It cannot be reached | What you filled in, such as the region, and whether your server may connect to `https://` addresses |
 | It refuses the key | Both parts of the key, and whether it is still active. Also the clock of your server, which has to be right |
-| The key may not send from this sender | The policy of the key, with exactly this address |
-| It does not send from this sender yet | Whether the address or domain is verified, in this region |
+| The key may not send from this sender | The rights of the key. For Amazon SES, the policy with exactly this address |
+| It does not send from this sender yet | Whether the address or domain is verified there. For Amazon SES, in this region |
 | It does not send to your own address yet | Whether your account is still in the [sandbox](#amazon-ses) |
 | It takes no more emails for now | The limits of your account |
 

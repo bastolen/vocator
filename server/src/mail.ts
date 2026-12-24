@@ -2,6 +2,7 @@ import type { Email } from '@vocator/emails'
 import type { MailSetting, ProviderProblem } from '@vocator/plugin-kit/server'
 import { z } from 'zod'
 import { providerService } from './mail-providers.ts'
+import { mailjet } from './mailjet.ts'
 import { ses } from './ses.ts'
 import {
   namesOf,
@@ -51,7 +52,11 @@ export interface MailService<S extends Record<string, Setting> = any> {
   problemOf(error: unknown): MailProblem
 }
 
-const services: MailService[] = [smtp, providerService('ses', ses)]
+const services: MailService[] = [
+  smtp,
+  providerService('ses', ses),
+  providerService('mailjet', mailjet),
+]
 
 const address = '[^\\s<>"(),;:\\\\@]+@[^\\s<>"(),;:\\\\@]+'
 const Sender = z

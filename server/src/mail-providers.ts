@@ -1,3 +1,4 @@
+import { domainToASCII } from 'node:url'
 import type { MailProvider, MailSetting, ProviderProblem } from '@vocator/plugin-kit/server'
 import { z } from 'zod'
 import { fail } from './errors.ts'
@@ -75,6 +76,12 @@ export function pluginProvider(id: string, provider: MailProvider) {
     }
   }
   return providerService(`plugin.${id}`, provider)
+}
+
+/** Writes a domain such as bücher.example in ASCII, which providers ask for. */
+export function ascii(address: string) {
+  const at = address.lastIndexOf('@') + 1
+  return address.slice(0, at) + (domainToASCII(address.slice(at)) || address.slice(at))
 }
 
 /** Sends JSON to the API of a provider, and gives back what it says. */

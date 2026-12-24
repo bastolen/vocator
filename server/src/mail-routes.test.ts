@@ -47,7 +47,7 @@ const ask = async (send: Send, path: string, json: unknown, method = 'POST') => 
 async function read(send = admin) {
   const all = await (await send('/auth/api/mail')).json()
   const saved = (id: string) => all.services?.find((one: { id: string }) => one.id === id)?.saved
-  return { ...all, server: saved('smtp'), ses: saved('ses') }
+  return { ...all, server: saved('smtp'), ses: saved('ses'), mailjet: saved('mailjet') }
 }
 /** Saves as the screen does, which sends a test email first. */
 const saveIt = async (typed: unknown, change = {}, send = admin) => {
@@ -384,6 +384,31 @@ test('another service keeps the settings of the first one', async () => {
   expect(amazon.got).toEqual([])
   await setUp({ ...keys, secret: '' }, ses)
   expect(amazon.got).toHaveLength(1)
+})
+
+test('Mailjet goes next to Amazon SES, and each keeps its own key', async () => {
+  const amazon = await startProvider()
+  expect(await saveIt(keys, ses)).toMatchObject({ status: 200 })
+  amazon.stop()
+  const provider = await startProvider({ body: { Messages: [{ Status: 'success' }] } })
+  const own = { key: 'a1'.repeat(16), secret: 'b2'.repeat(16) }
+  const service = { service: 'mailjet' }
+  expect(await saveIt(own, service)).toEqual({ status: 200, to: 'admin@example.com' })
+  const now = await read()
+  expect(now).toMatchObject({ service: 'mailjet', mailjet: { key: own.key } })
+  expect(now.ses.keyId).toBe(keys.keyId)
+  const rows = await db.selectFrom('settings').selectAll().execute()
+  expect(JSON.stringify([now, rows, log.map(({ mock }) => mock.calls)])).not.toContain(own.secret)
+
+  // Without a change it sends nothing.
+  for (const same of [{ ...own, secret: '' }, own]) {
+    expect(await saveIt(same, service)).toEqual({ status: 200 })
+  }
+  expect(provider.got).toHaveLength(1)
+  await setUp({ ...own, secret: '' }, { ...service, sender: { ...sender, name: 'Other' } })
+  const other = await saveIt({ key: 'c3'.repeat(16), secret: '' }, service)
+  expect(other).toMatchObject({ code: 'secret-needed:secret' })
+  expect(provider.got).toHaveLength(2)
 })
 
 test('Amazon SES in .env wins from a mail server that was saved', async () => {

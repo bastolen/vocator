@@ -316,7 +316,7 @@ test('a plugin adds a service to send email with, which Vocator keeps like its o
   const send = await vocator.logInAsAdmin()
   const read = async (one = send) => (await one('/auth/api/mail')).json()
   const ids = (await read()).services.map(({ id }: { id: string }) => id)
-  expect(ids).toEqual(['smtp', 'ses', 'plugin.pigeon'])
+  expect(ids).toEqual(['smtp', 'ses', 'mailjet', 'plugin.pigeon'])
 
   const save = async (typed: object) => {
     const sender = { name: '', address: 'vocator@example.com' }
@@ -340,7 +340,7 @@ test('a plugin adds a service to send email with, which Vocator keeps like its o
   expect(mail.attachments[0].base64.length).toBeGreaterThan(100)
   const now = await read()
   expect(now).toMatchObject({ service: 'plugin.pigeon', gone: false })
-  expect(now.services[2]).toMatchObject({ titles: { nl: 'Duif' }, saved: { loft: 'roof' } })
+  expect(now.services[3]).toMatchObject({ titles: { nl: 'Duif' }, saved: { loft: 'roof' } })
   const rows = await db.selectFrom('settings').selectAll().execute()
   expect(JSON.stringify([now, rows, warn.mock.calls])).not.toContain('coo coo')
 
@@ -369,5 +369,5 @@ test.each([
     expect.objectContaining({ id, error: expect.stringContaining(message) }),
   )
   const { services } = await (await get('/auth/api/mail')).json()
-  expect(services.map(({ id }: { id: string }) => id)).toEqual(['smtp', 'ses'])
+  expect(services.map(({ id }: { id: string }) => id)).toEqual(['smtp', 'ses', 'mailjet'])
 })
