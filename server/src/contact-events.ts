@@ -40,6 +40,8 @@ export interface ContactChanges {
   match?: Match
   /** How many contacts someone changed at once, when it was more than this one. */
   bulk?: number
+  /** How many contacts were in the file that someone downloaded, in `contact.exported`. */
+  exported?: number
   /** It followed from something else: someone replaced an option of a field, or deleted the owner. */
   reason?: 'option' | 'owner-deleted'
   /** The title of the plugin that did it. */
@@ -59,7 +61,7 @@ interface NewEvent {
   contactId: string
   /** One of a plugin looks like `hello:greeted`. */
   kind:
-    | `contact.${'added' | 'changed' | 'merged' | 'different'}`
+    | `contact.${'added' | 'changed' | 'merged' | 'different' | 'exported'}`
     | `segment.${'joined' | 'left'}`
     | 'note'
     | `${string}:${string}`

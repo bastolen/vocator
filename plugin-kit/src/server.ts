@@ -345,6 +345,27 @@ export interface ImportSource {
   }>
 }
 
+/** Nothing is `null`. A moment is written as 2026-12-31T19:00:00Z, and several choices are a list. */
+export type ExportValue = string | number | boolean | string[] | null
+
+export interface ExportColumn {
+  /** Such as `email`, or `field:city` for a custom field. */
+  id: string
+  /** What the person who exports it calls it. */
+  title: string
+  /** The type of a contact field, such as `text` or `date-time`. */
+  type: string
+}
+
+/**
+ * Makes a file of contacts, part by part. Each row has the values in the order of the columns. Give
+ * something back often, because a file can have more contacts than fit in the memory.
+ */
+export type ExportFormat = (file: {
+  columns: ExportColumn[]
+  rows: AsyncIterable<ExportValue[]>
+}) => AsyncIterable<string | Uint8Array>
+
 /** Moves what a plugin keeps about `oldId` to `contactId`. */
 export type ContactsMerged = (
   db: Kysely<Database>,
@@ -435,6 +456,11 @@ export interface PluginContext {
    * contact that is different after it.
    */
   addContactAction(key: string, run: ContactAction): void
+  /**
+   * Adds a kind of file to export contacts to, by its key under `exportFormats` in the package.json.
+   * Values of sensitive fields do not come here.
+   */
+  addExportFormat(key: string, format: ExportFormat): void
   /**
    * Adds a way to send email to the page about email, next to those of Vocator. One for each plugin.
    * It is used once an administrator chooses it.

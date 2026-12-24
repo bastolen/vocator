@@ -71,6 +71,11 @@ without an owner.
 | **Same role** | Items of people with the same role |
 | **Only their own** | Only their own items |
 
+## Export
+
+For contacts there is also **Export**, to [download them as a file](export.md). A new role does not have it, because
+someone can take a whole file of personal details along.
+
 ## Sensitive fields
 
 For contacts there is also **See sensitive fields**. Without it, someone does not see the values of

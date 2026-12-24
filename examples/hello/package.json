@@ -125,6 +125,13 @@
         "permission": "greet"
       }
     ],
+    "exportFormats": [
+      {
+        "key": "json",
+        "title": "JSON",
+        "extension": "json"
+      }
+    ],
     "rules": [
       {
         "key": "greetings",

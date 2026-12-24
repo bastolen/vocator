@@ -165,6 +165,23 @@ export function useContactActions() {
     )
 }
 
+/** The kinds of files that this person can export contacts to, from the plugins that run now. */
+export function useExportFormats() {
+  const { plugins } = useContext(PartsContext)
+  const { language } = useLanguage()
+  const { may } = useUser()
+  return plugins
+    .filter(({ error }) => !error)
+    .flatMap(({ id, title: pluginName, titles: names, exportFormats }) =>
+      exportFormats
+        .filter(({ permission }) => !permission || may(permission))
+        .map(({ key, title, titles, extension }) => ({
+          ...{ id: `${id}:${key}`, title: titles[language] ?? title, extension },
+          pluginName: names[language] ?? pluginName,
+        })),
+    )
+}
+
 /** What a plugin shows for a type of field. Nothing when the plugin is not there or did not load. */
 export function useFieldType(type: string | null) {
   const { plugins, loaded, load } = useContext(PartsContext)

@@ -62,6 +62,12 @@ export const corePermissions: PermissionGroup[] = [
         descriptions: { nl: 'Contacten definitief verwijderen.' },
       },
       {
+        ...{ key: 'contacts.export', title: 'Export', titles: { nl: 'Exporteren' } },
+        ...{ owned: true, needs: 'contacts.view' },
+        description: 'Download contacts as a file. Vocator asks for the password.',
+        descriptions: { nl: 'Contacten downloaden als bestand. Vocator vraagt om het wachtwoord.' },
+      },
+      {
         ...{ key: 'contacts.sensitive', title: 'See sensitive fields' },
         ...{ titles: { nl: 'Gevoelige velden zien' }, owned: false, needs: 'contacts.view' },
         description: 'See and change the values of fields that are marked as sensitive.',

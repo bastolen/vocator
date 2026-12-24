@@ -294,6 +294,51 @@ test('the same file again changes nothing', async () => {
   expect(await eventsOf(before[0]!.id)).toHaveLength(1)
 })
 
+test('a file that Vocator exported changes nothing', async () => {
+  const kinds = {
+    note: ['text', '=1+1, "so"'],
+    story: ['long-text', 'One\nTwo; three'],
+    size: ['number', -12.5],
+    active: ['yes-no', false],
+    born: ['date', '2001-02-03'],
+    seen: ['date-time', '2026-07-01T10:30:00Z'],
+    level: ['choice', 'low'],
+    likes: ['choices', ['low', 'high']],
+    site: ['url', 'https://example.com/?a=1,2'],
+  } as const
+  const options = [
+    { label: 'Low, or none', value: 'low' },
+    { label: 'High', value: 'high' },
+  ]
+  for (const [name, [type]] of Object.entries(kinds)) {
+    const json = { name, title: name, type, ...(type.startsWith('choice') && { options }) }
+    const made = await admin('/auth/api/contact-fields', { json })
+    expect(made.status, `${name} ${await made.clone().text()}`).toBeLessThan(300)
+  }
+  const fields = Object.fromEntries(Object.entries(kinds).map(([name, [, value]]) => [name, value]))
+  const id = await make({
+    ...{ email: 'zoe@example.com', firstName: 'Zoë', lastName: '@Smit', phone: '+31 6 12345678' },
+    ...{ externalId: '007', addTags: ['Student', 'Fair'], fields },
+  })
+  await make({ email: 'only@example.com' })
+  const before = await everyone()
+  const main = ['vocatorId', 'firstName', 'lastName', 'email', 'phone', 'externalId']
+  const own = Object.keys(kinds).map((name) => `field:${name}`)
+  for (const value of [false, true]) {
+    const columns = [...main, 'tags', 'added', ...own]
+    const json = {
+      ...{ target: {}, yes: 'Ja', no: 'Nee' },
+      columns: columns.map((id) => ({ id, title: id, value })),
+    }
+    const file = await (await admin(`${contacts}/export`, { json })).text()
+    const result = await imported(file, { columns: [...main, null, null, ...own], dates: 'day' })
+    expect(result).toMatchObject({ added: 0, updated: 0, same: 2, skipped: 0 })
+  }
+  expect(await everyone()).toEqual(before)
+  // The timeline only has that it was added and exported.
+  expect((await eventsOf(id)).some(({ details }) => details.import)).toBe(false)
+})
+
 test('skips rows that do not fit, and says why', async () => {
   await admin('/auth/api/contact-fields', {
     json: {

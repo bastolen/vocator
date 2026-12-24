@@ -337,7 +337,12 @@ const en = {
     'contact.imported': {
       label: 'Contacts imported',
       sentence: (who, _what, { contacts }) =>
-        `${who} imported ${plural('en', Number(contacts), { one: '1 contact', other: `${contacts} contacts` })}`,
+        `${who} imported ${plural('en', Number(contacts), { one: '1 contact', other: `${Number(contacts).toLocaleString('en')} contacts` })}`,
+    },
+    'contact.exported': {
+      label: 'Contacts exported',
+      sentence: (who, _what, { contacts }) =>
+        `${who} exported ${plural('en', Number(contacts), { one: '1 contact', other: `${Number(contacts).toLocaleString('en')} contacts` })}`,
     },
     'field.made': {
       label: 'Contact field added',
@@ -761,7 +766,12 @@ const nl: typeof en = {
     'contact.imported': {
       label: 'Contacten geïmporteerd',
       sentence: (who, _what, { contacts }) =>
-        `${who} heeft ${plural('nl', Number(contacts), { one: '1 contact', other: `${contacts} contacten` })} geïmporteerd`,
+        `${who} heeft ${plural('nl', Number(contacts), { one: '1 contact', other: `${Number(contacts).toLocaleString('nl')} contacten` })} geïmporteerd`,
+    },
+    'contact.exported': {
+      label: 'Contacten geëxporteerd',
+      sentence: (who, _what, { contacts }) =>
+        `${who} heeft ${plural('nl', Number(contacts), { one: '1 contact', other: `${Number(contacts).toLocaleString('nl')} contacten` })} geëxporteerd`,
     },
     'field.made': {
       label: 'Contactveld toegevoegd',

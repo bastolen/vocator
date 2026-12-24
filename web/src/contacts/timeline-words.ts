@@ -51,6 +51,12 @@ const en = {
     who
       ? `${who} said that this may be ${other} after all`
       : `Maybe the same person as ${other} after all`,
+  exported: (who: string) => (who ? `${who} exported this contact` : 'Exported'),
+  inFile: (count: number, shown: string) =>
+    plural('en', count, {
+      one: 'In a file with only this contact',
+      other: `In a file with ${shown} contacts`,
+    }),
   anotherContact: 'another contact',
   /** What the merged contact had, and what did not stay. */
   notKept: (field: string, value: ReactNode): ReactNode[] => [`Did not stay: ${field} `, value],
@@ -142,6 +148,12 @@ const nl: typeof en = {
     who
       ? `${who} heeft aangegeven dat dit toch ${other} kan zijn`
       : `Misschien toch dezelfde persoon als ${other}`,
+  exported: (who) => (who ? `${who} heeft dit contact geëxporteerd` : 'Geëxporteerd'),
+  inFile: (count, shown) =>
+    plural('nl', count, {
+      one: 'In een bestand met alleen dit contact',
+      other: `In een bestand met ${shown} contacten`,
+    }),
   anotherContact: 'een ander contact',
   notKept: (field, value) => [`Niet gebleven: ${field} `, value],
   notKeptHidden: (field) => `Niet gebleven: ${field}`,

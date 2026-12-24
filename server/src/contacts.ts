@@ -80,9 +80,13 @@ export const Matching = z.object({
   /** Only the contacts that one import added or changed. */
   import: z.object({ id: z.uuid(), only: z.enum(['added', 'changed']).optional() }).optional(),
 })
-const Search = Matching.extend({
+/** Without anything, who did something last is first. */
+export const Order = z.object({
   sort: z.enum(['activity', 'added', 'name']).default('activity'),
   down: z.boolean().default(true),
+})
+const Search = Matching.extend({
+  ...Order.shape,
   page: z.int().min(1).max(1_000_000).default(1),
 })
 
@@ -111,22 +115,11 @@ export function contactsRouter(options: Options) {
   router.post('/search', allow('contacts.view'), async ({ user, body }, response) => {
     const { sort, down, page, ...wanted } = Search.parse(body)
     const found = await matching(db, user, wanted, plugins, timeZone)
-    const direction = down ? 'desc' : 'asc'
-    const contacts = await found
+    const listed = found
       .leftJoin('users', 'users.id', 'contacts.ownerId')
       .select(contactColumns)
       .select(tagsOf)
-      // The least active first is the other way round, so it starts with who never did anything.
-      .$if(sort === 'activity', (query) =>
-        query.orderBy('activeAt', (order) =>
-          down ? order.desc().nullsLast() : order.asc().nullsFirst(),
-        ),
-      )
-      // The id is in the order in which contacts were added.
-      .$if(sort === 'name', (query) =>
-        query.orderBy('sortName', (order) => (down ? order.desc() : order.asc()).nullsLast()),
-      )
-      .orderBy('contacts.id', direction)
+    const contacts = await inOrder(listed, { sort, down })
       .limit(pageSize)
       .offset((page - 1) * pageSize)
       .execute()
@@ -448,6 +441,26 @@ export async function matching(
   const subjects = await checkUse(db, rules, user, plugins)
   return found.where(toCondition(rules, subjects, plugins, await timeZone()))
 }
+
+/** Puts contacts in the order of the list. */
+export const inOrder = <Tables extends Database, From extends keyof Tables, Row>(
+  contacts: SelectQueryBuilder<Tables, From, Row>,
+  { sort, down }: z.infer<typeof Order>,
+) =>
+  contacts
+    // The least active first is the other way round, so it starts with who never did anything.
+    .$if(sort === 'activity', (query) =>
+      query.orderBy(sql.ref('contacts.activeAt'), (order) =>
+        down ? order.desc().nullsLast() : order.asc().nullsFirst(),
+      ),
+    )
+    .$if(sort === 'name', (query) =>
+      query.orderBy(sql.ref('contacts.sortName'), (order) =>
+        (down ? order.desc() : order.asc()).nullsLast(),
+      ),
+    )
+    // The id is in the order in which contacts were added.
+    .orderBy(sql.ref('contacts.id'), down ? 'desc' : 'asc')
 
 async function count(contacts: SelectQueryBuilder<Database, 'contacts', object>) {
   const { total } = await contacts

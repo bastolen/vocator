@@ -31,6 +31,7 @@ const plugin: ServerPlugin = async ({
   whenContactsMerge,
   addContactRule,
   addContactAction,
+  addExportFormat,
 }) => {
   addEmailBlock('greeting', greetingBlock)
   addEmailPattern('welcome', welcomePattern)
@@ -103,6 +104,17 @@ const plugin: ServerPlugin = async ({
     for (const contactId of contactIds) {
       await addContactEvent(db, { contactId, kind: 'greeted', userId })
     }
+  })
+
+  // Contacts as JSON. It gives each part as soon as it is there, so a large file needs little memory.
+  addExportFormat('json', async function* ({ columns, rows }) {
+    let before = '['
+    for await (const row of rows) {
+      const contact = Object.fromEntries(columns.map(({ title }, index) => [title, row[index]]))
+      yield before + JSON.stringify(contact)
+      before = ',\n'
+    }
+    yield before === '[' ? '[]' : ']'
   })
 
   // GET /auth/api/plugins/hello/greetings

@@ -351,7 +351,9 @@ function useLines(about: About) {
     const facts = Object.entries(details)
       // The sentence says these already, or there is nothing to say.
       .filter(([key, value]) => !(kind === 'login.failed' && (key === 'attempts' || !value)))
-      .filter(([key]) => !(/^contact\.(deleted|imported)$/.test(kind) && key === 'contacts'))
+      .filter(
+        ([key]) => !(/^contact\.(deleted|imported|exported)$/.test(kind) && key === 'contacts'),
+      )
       .filter(() => kind !== 'field.moved')
       .map(([key, value]) => {
         const field = own.fields[key] ?? permissions.get(key)?.name ?? key
