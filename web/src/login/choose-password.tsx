@@ -18,7 +18,7 @@ interface Person {
 const open = (path: string) => location.replace(path)
 
 /** Where the link in an invitation goes, and the one for a forgotten password. */
-export function ChoosePassword({ organisation }: { organisation?: string }) {
+export function ChoosePassword() {
   const [token] = useState(() => location.hash.slice(1))
   const [person, setPerson] = useState<Person>()
   const [failure, setFailure] = useState<unknown>()
@@ -32,18 +32,10 @@ export function ChoosePassword({ organisation }: { organisation?: string }) {
   if (failure instanceof ApiError) return <LinkExpired />
   if (failure) return <Failed onRetry={load} />
   if (!person) return null
-  return <PasswordForm token={token} person={person} organisation={organisation} />
+  return <PasswordForm token={token} person={person} />
 }
 
-function PasswordForm({
-  token,
-  person,
-  organisation,
-}: {
-  token: string
-  person: Person
-  organisation?: string
-}) {
+function PasswordForm({ token, person }: { token: string; person: Person }) {
   const text = useWords(words)
   const [name, setName] = useState(person.name)
   const [password, setPassword] = useState('')
@@ -80,7 +72,7 @@ function PasswordForm({
               </b>{' '}
               {text.invitedYouTo}
               <br />
-              {text.theVocatorOf(organisation)}
+              Vocator.
             </p>
           </div>
         )

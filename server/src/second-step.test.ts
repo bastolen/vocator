@@ -71,6 +71,12 @@ async function newUser(role = editorRole) {
   return { id, email, send }
 }
 
+/** Empties the inbox once an email came. Nothing waits for those, so it can be a moment later. */
+async function forgetMails(last: string) {
+  await vi.waitFor(() => expect(mails.map(({ subject }) => subject).join()).toContain(last))
+  mails.length = 0
+}
+
 async function addApp(send: Send) {
   const { secret } = (await post(send, '/security/app')).body
   const code = await codeOf(secret, -1)
@@ -83,7 +89,7 @@ async function withApp(role?: string) {
   const user = await newUser(role)
   const app = await addApp(user.send)
   await db.deleteFrom('activity').execute()
-  mails.length = 0
+  await forgetMails('authenticator app was added')
   return { ...user, ...app }
 }
 
@@ -219,6 +225,8 @@ test('guessing codes is slowed down, stopped, written down once and told to the 
   expect((await verify(send, 'totp', '000004')).status).toBe(401)
   const last = await verify(send, 'totp', '000005')
   expect(last.body.wait).toBeGreaterThan(0)
+  // That was one second, which can be over by now on a busy computer.
+  await sql`update login_attempts set next_at = now() + interval '1 minute'`.execute(db)
   const early = await verify(send, 'totp', await codeOf(secret))
   expect(early).toMatchObject({ status: 429, body: { code: 'too-many' } })
   await waitIsOver()
@@ -292,7 +300,7 @@ test('codes by email: on after a code that arrived, and each works once', async 
     email: true,
     passkey: false,
   })
-  mails.length = 0
+  await forgetMails('codes by email')
   await post(laptop, '/auth/two-factor/send-otp')
   await vi.waitFor(() => expect(mails).toHaveLength(1))
   const code = sent()
@@ -323,7 +331,7 @@ test('codes by email are limited, and not for administrators or next to an app',
   expect(await isIn(send)).toBe(false)
   const laptop = vocator.browser()
   await signIn(email, laptop)
-  mails.length = 0
+  await forgetMails('codes by email')
   await post(laptop, '/auth/two-factor/send-otp')
   await vi.waitFor(() => expect(mails).toHaveLength(1))
   await verify(laptop, 'otp', mails[0]!.text.match(/\b\d{6}\b/)![0])
@@ -548,7 +556,7 @@ test('an administrator resets the second step of someone else', async () => {
   const { user } = await get(admin, '/session')
   expect((await remove(admin, `/users/${user.id}/second-step`)).status).toBe(400)
   await db.deleteFrom('activity').execute()
-  mails.length = 0
+  await forgetMails('passkey was added')
 
   expect((await remove(admin, `/users/${id}/second-step`)).status).toBe(200)
   expect(await isIn(send)).toBe(false)

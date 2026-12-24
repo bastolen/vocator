@@ -9,7 +9,6 @@ export interface Session {
   user: User | null
   /** An administrator who can only set up a second step now. `user` is empty then. */
   settingUp: User | null
-  organisation?: string
   needsSetup: boolean
   canEmail: boolean
 }

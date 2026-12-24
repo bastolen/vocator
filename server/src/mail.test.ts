@@ -1,48 +1,86 @@
-import { once } from 'node:events'
-import { createServer, type AddressInfo } from 'node:net'
-import { expect, onTestFinished, test } from 'vitest'
-import { createMailer } from './mail.ts'
+import { afterAll, expect, test } from 'vitest'
+import { createMail, openMailSettings } from './mail.ts'
+import { createVault } from './secrets.ts'
+import { createSettings, type Env } from './settings.ts'
+import { startMailServer } from './testing-mail-server.ts'
+import { createTestDatabase, testSecret } from './testing.ts'
 
-/** A mail server without encryption. Returns its port and what it was sent. */
-async function plainMailServer() {
-  const got: string[] = []
-  const server = createServer((socket) => {
-    let inMail = false
-    socket.write('220 mail\r\n')
-    socket.on('error', () => {})
-    socket.on('data', (data) => {
-      for (const line of data.toString().split('\r\n').filter(Boolean)) {
-        got.push(line)
-        if (inMail && line !== '.') continue
-        if (line === 'QUIT') return void socket.end('221 bye\r\n')
-        inMail = line === 'DATA'
-        socket.write(inMail ? '354 go\r\n' : '250 ok\r\n')
-      }
-    })
-  }).listen(0)
-  onTestFinished(() => void server.close())
-  await once(server, 'listening')
-  return { got, port: (server.address() as AddressInfo).port }
-}
+const { db, drop } = await createTestDatabase()
+afterAll(drop)
 
 const mail = { to: 'ada@example.com', subject: 'Hello', html: '', text: 'secret', attachments: [] }
+const openMail = (env: Env) =>
+  createMail(openMailSettings(createSettings(db, createVault(testSecret), env)))
+const MAIL_FROM = 'vocator@example.com'
 
 test('email only goes over an encrypted connection, except on this computer', async () => {
-  const { got, port } = await plainMailServer()
+  const { got, port } = await startMailServer()
   // Also reaches this computer, but does not say so.
-  const elsewhere = createMailer(`smtp://name:password@0.0.0.0:${port}`, 'vocator@example.com')!
-  await expect(elsewhere(mail)).rejects.toThrow()
+  const elsewhere = openMail({ SMTP_URL: `smtp://name:password@0.0.0.0:${port}`, MAIL_FROM })
+  await expect(elsewhere.send(mail)).rejects.toThrow()
   expect(got.join()).not.toMatch(/secret|AUTH|MAIL FROM/)
 
-  await createMailer(`smtp://127.0.0.1:${port}`, 'vocator@example.com')!(mail)
+  await openMail({ SMTP_URL: `smtp://127.0.0.1:${port}`, MAIL_FROM }).send(mail)
   expect(got.join()).toContain('secret')
 })
 
 test('the address of the mail server cannot switch the encryption off', () => {
-  const make = (url: string) => () => createMailer(url, 'vocator@example.com')
-  expect(make('smtps://mail.example.com?tls.rejectUnauthorized=false')).toThrow('question mark')
-  expect(make('http://mail.example.com')).toThrow('smtp://')
+  const open = (SMTP_URL: string) => () => openMail({ SMTP_URL, MAIL_FROM })
+  expect(open('smtps://mail.example.com?tls.rejectUnauthorized=false')).toThrow('question mark')
+  // The rest of a password, so "name" would be the mail server.
+  expect(open('smtp://name:12/34@mail.example.com')).toThrow('question mark')
+  expect(open('smtp://name:12#34@mail.example.com')).toThrow('question mark')
+  expect(open('http://mail.example.com')).toThrow('smtp://')
   // An error can end up in a log, so it does not repeat the password.
-  expect(make('mail.example.com:password')).toThrow(/^SMTP_URL (?!.*password)/)
-  expect(make('smtps://name:password@mail.example.com')).not.toThrow()
+  expect(open('mail.example.com:password')).toThrow(/^SMTP_URL (?!.*password)/)
+  expect(open('smtps://name:password@mail.example.com')).not.toThrow()
+})
+
+test('nothing in .env means no email, and a mail server there needs a sender', async () => {
+  expect(await openMail({}).canSend()).toBe(false)
+  // As Docker Compose passes them on.
+  const empty = openMail({ SMTP_URL: '', MAIL_FROM: '' })
+  expect(await empty.canSend()).toBe(false)
+  await expect(empty.send(mail)).rejects.toThrow('no mail server')
+  // A sender alone never stopped Vocator from starting.
+  expect(await openMail({ MAIL_FROM }).canSend()).toBe(false)
+  expect(() => openMail({ SMTP_URL: 'smtp://mail.example.com' })).toThrow('Set MAIL_FROM')
+})
+
+test('a sender is an address, or a name with one', async () => {
+  const { got, port } = await startMailServer()
+  const headerFor = async (MAIL_FROM: string) => {
+    got.length = 0
+    await openMail({ SMTP_URL: `smtp://127.0.0.1:${port}`, MAIL_FROM }).send(mail)
+    return got.find((line) => line.startsWith('From:'))
+  }
+  expect(await headerFor('vocator@localhost')).toBe('From: vocator@localhost')
+  expect(await headerFor('Vocator <v@example.com>')).toBe('From: Vocator <v@example.com>')
+  expect(await headerFor('"Noord, \\"A\\"" <v@example.com>')).toBe(
+    'From: "Noord, \\"A\\"" <v@example.com>',
+  )
+  for (const wrong of ['Vocator', 'a@b.com, c@d.com', 'Vo\ncator <v@example.com>', '<v@x> y']) {
+    expect(() => openMail({ MAIL_FROM: wrong }), wrong).toThrow('MAIL_FROM has to be')
+  }
+})
+
+const amazon = {
+  SES_REGION: 'eu-central-1',
+  SES_ACCESS_KEY_ID: 'AKIDEXAMPLE000000',
+  SES_SECRET_ACCESS_KEY: 'a-secret-that-is-made-up',
+}
+
+test('.env has one service, with everything that belongs to it', () => {
+  expect(() => openMail({ ...amazon, MAIL_FROM })).not.toThrow()
+  expect(() => openMail(amazon)).toThrow('Set MAIL_FROM')
+  const { SES_SECRET_ACCESS_KEY: _, ...without } = amazon
+  expect(() => openMail({ ...without, MAIL_FROM })).toThrow('Set SES_SECRET_ACCESS_KEY too')
+  const both = { ...amazon, MAIL_FROM, SMTP_URL: 'smtps://name:password@mail.example.com' }
+  expect(() => openMail(both)).toThrow('Set SMTP_URL or SES_REGION, not both')
+  const three = { MAIL_FROM, MAILJET_API_KEY: 'a'.repeat(32), MAILJET_SECRET_KEY: 'b'.repeat(32) }
+  expect(() => openMail(three)).not.toThrow()
+  expect(() => openMail({ ...three, ...amazon })).toThrow('Set SES_REGION or MAILJET_API_KEY')
+  // Without repeating what is there.
+  const typo = { ...amazon, MAIL_FROM, SES_SECRET_ACCESS_KEY: 'made up' }
+  expect(() => openMail(typo)).toThrow(/^SES_SECRET_ACCESS_KEY is not right\.$/)
 })

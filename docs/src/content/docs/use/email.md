@@ -1,0 +1,128 @@
+---
+title: Email
+description: Choose the service and sender for the emails of Vocator.
+sidebar:
+  order: 6
+---
+
+Vocator sends invitations, links for a new password, codes to sign in and messages about the security
+of an account. Choose what sends them in **Settings**, under **Email**. Without that, administrators
+copy the links and pass them on themselves.
+
+## Set it up
+
+1. Choose what to send with, and fill in what belongs to it:
+   - **SMTP** works with [any mail server](#smtp).
+   - **Amazon SES** works with [a key of Amazon](#amazon-ses).
+   - **Mailjet** works with [an API key](#mailjet).
+   - A [plugin](../plugins/add.md) can add more.
+2. Fill in the sender. The service has to allow this address.
+3. Choose **Save**. Vocator first sends a test email to your own address. Without a change, it
+   sends nothing.
+4. Check that the email arrived.
+
+Vocator only saves settings that it could send that email with. If sending does not work, it says why,
+and keeps using the settings that you had. What you typed stays on the screen. Correct it, or choose
+**Back to the saved settings**.
+
+You can do this 20 times in an hour. Vocator can ask for your password first.
+
+When you choose another service, Vocator keeps the settings of the first one, so you can go back. That
+is a change too, so it sends a test email.
+
+## SMTP
+
+Fill in what your email provider gives you: the server, port, username and password. If you have one
+line that starts with `smtp://` or `smtps://`, choose **SMTP URL** and paste it.
+
+| Security | When to choose it |
+| --- | --- |
+| TLS | Encrypted from the start, usually on port 465 |
+| STARTTLS | Switches to encryption first, usually on port 587 |
+
+Vocator does not send anything without encryption, except to a mail server on the same computer. For a
+Vocator in Docker, every mail server is on another computer.
+
+## Amazon SES
+
+1. Open Amazon SES in the region that you want to use, and verify the domain or address of the sender
+   there. Each region has its own list.
+2. Make a user in IAM that is only for Vocator, without access to the console, and give it this policy.
+   It can then send email from this one address, and nothing else:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       {
+         "Effect": "Allow",
+         "Action": "ses:SendEmail",
+         "Resource": "*",
+         "Condition": { "StringEquals": { "ses:FromAddress": "vocator@example.com" } }
+       }
+     ]
+   }
+   ```
+
+3. Make an access key for this user, and fill in the region, access key ID and secret access key in
+   Vocator.
+
+:::note
+A new account is in the sandbox of Amazon SES. It then only sends to addresses and domains that you
+verified there, and at most 200 emails in 24 hours. So first verify your own address, or the test email
+does not arrive. To send to everyone, choose **Request production access** in Amazon SES. Amazon
+answers within 96 hours, for each region apart.
+:::
+
+## Mailjet
+
+1. Mailjet cannot limit what a key may do, so make a subaccount that is only for Vocator. You find it
+   in your account settings, under **API Key management**.
+2. Add the domain or address of the sender with that subaccount, and validate it. Each key has its own
+   senders.
+3. Fill in the API key and secret key in Vocator.
+
+## Tracking
+
+With Amazon SES and Mailjet, Vocator turns off the tracking of clicks and opens. So the links to sign in
+do not go through a server that counts them.
+
+## Passwords and keys
+
+Vocator encrypts the password or secret key and never shows it again. Leave the field empty to keep it.
+When you change the other settings of that service, fill it in again.
+
+:::caution
+Whoever manages the mail server or the account of the service can read every email of Vocator, with the links to sign in. Only give
+the permission to change it to people you would also trust as an administrator.
+:::
+
+## When Vocator could not save
+
+| Vocator says | What to check |
+| --- | --- |
+| It cannot be reached, or does not answer | The name and the port. Some hosting companies block these ports |
+| There is no safe connection | The security and the port that belongs to it, and the certificate of the server |
+| It refuses the username or password | Some providers want a separate password for apps |
+| It refuses the sender or your own address | Whether your provider lets you send from this sender |
+
+With another service than SMTP:
+
+| Vocator says | What to check |
+| --- | --- |
+| It cannot be reached | What you filled in, such as the region, and whether your server may connect to `https://` addresses |
+| It refuses the key | Both parts of the key, and whether it is still active. Also the clock of your server, which has to be right |
+| The key may not send from this sender | The rights of the key. For Amazon SES, the policy with exactly this address |
+| It does not send from this sender yet | Whether the address or domain is verified there. For Amazon SES, in this region |
+| It does not send to your own address yet | Whether your account is still in the [sandbox](#amazon-ses) |
+| It takes no more emails for now | The limits of your account |
+
+## You cannot change it
+
+The service is then in the file `.env` on the server, which always wins. See
+[Settings](../install/settings.md#email).
+
+## Who can see and change it
+
+Only administrators, until you give a [role](roles.md) the permission. The
+[activity log](activity.md) says who changed these settings, but not to what.

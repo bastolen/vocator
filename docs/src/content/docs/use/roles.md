@@ -33,6 +33,7 @@ Whoever may edit or delete can also view.
 | Part | View | Edit | Delete |
 | --- | --- | --- | --- |
 | **Users** | See who can sign in, and with which role | Invite and change people, switch them off, and send a link for a new password | Delete anyone, except administrators |
+| **Email** | See which [service and sender](email.md) Vocator uses for email | Change them. Whoever manages that service can read the links to sign in | |
 | **Plugins** | See which plugins there are, and what went wrong with one | | |
 | **Activity** | See what everyone did, and from which IP address | | |
 

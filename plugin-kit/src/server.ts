@@ -77,6 +77,61 @@ export interface ActivityEntry {
   address?: string
 }
 
+/** One thing to fill in for a mail provider, such as an API key. It is text, and never empty. */
+export interface MailSetting {
+  /** Its name in .env. For a plugin it starts with the id of the plugin: `HELLO_API_KEY`. */
+  env: string
+  /** In front of the field, and in other languages: `{ nl: 'API-sleutel' }`. */
+  title: string
+  titles?: Record<string, string>
+  /** Under the field, such as where to find it or an example. */
+  hint?: string
+  hints?: Record<string, string>
+  /** What it has to look like. */
+  pattern?: RegExp
+  /** Encrypts it in the database, and never shows it again. */
+  secret?: true
+}
+
+export interface OutgoingMail {
+  from: { name: string; address: string }
+  to: string
+  subject: string
+  html: string
+  text: string
+  /** Pictures in the HTML, which points to them with `cid:`. */
+  attachments: { filename: string; contentType: string; base64: string; cid: string }[]
+}
+
+/**
+ * Why a provider did not take an email. The page about email has a text for each:
+ *
+ * - `offline`: Vocator could not reach it, or it did not answer.
+ * - `key`: it does not know the key, or the secret is not right.
+ * - `access`: the key is right, but may not send this email.
+ * - `sender` and `recipient`: it does not send from or to this address yet.
+ * - `limit`: it takes no more emails for now.
+ * - `refused`: anything else.
+ */
+export type ProviderProblem =
+  'offline' | 'key' | 'access' | 'sender' | 'recipient' | 'limit' | 'refused'
+
+/** A service that Vocator can send its own emails with. */
+export interface MailProvider<Key extends string = string> {
+  /** Its name, and one short line about it, both also in other languages. */
+  title: string
+  titles?: Record<string, string>
+  description: string
+  descriptions?: Record<string, string>
+  settings: Record<Key, MailSetting>
+  /**
+   * Sends one email, and is done when the provider took it. Throw an error when it did not, with a
+   * `problem` if you know why: `Object.assign(new Error('No such key'), { problem: 'key' })`.
+   * Turn off the tracking of clicks, because these emails have links to sign in with.
+   */
+  send(settings: Record<Key, string>, mail: OutgoingMail): Promise<unknown>
+}
+
 /** What Vocator gives to the server part of a plugin. */
 export interface PluginContext {
   /** An Express router. Its routes live under `/auth/api/plugins/<id>`, only for logged-in users. */
@@ -98,6 +153,11 @@ export interface PluginContext {
    * there is never one without the other. Without a transaction, give it `db`.
    */
   record(db: Kysely<Database>, entry: ActivityEntry): Promise<void>
+  /**
+   * Adds a way to send email to the page about email, next to those of Vocator. One for each plugin.
+   * It is used once an administrator chooses it.
+   */
+  addMailProvider(provider: MailProvider): void
 }
 
 /** The default export of a plugin's `src/server.ts`. */

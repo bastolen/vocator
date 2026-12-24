@@ -20,7 +20,6 @@ let adminRole: string
 beforeAll(async () => {
   vocator = await startVocator({
     db,
-    organisation: 'Atelier Noord',
     sendMail: async (mail) => mails.push(mail),
   })
   expect((await (await vocator.visitor('/auth/api/session')).json()).needsSetup).toBe(true)
@@ -152,7 +151,7 @@ test('emails are in the language of the browser that asks for them', async () =>
     headers: { 'Accept-Language': 'de' },
   })
   expect(mails.at(-1)!.subject).toBe('Admin invited you to Vocator')
-  expect(mails.at(-1)!.text).toContain('the Vocator of Atelier Noord')
+  expect(mails.at(-1)!.text).toContain('invited you to Vocator.')
 })
 
 test('switching a user off logs them out and keeps them out', async () => {

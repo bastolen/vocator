@@ -1,7 +1,7 @@
 import { BlockList, isIP } from 'node:net'
 import type { Database } from '@vocator/plugin-kit/server'
 import { Router, type RequestHandler } from 'express'
-import type { Generated, Kysely } from 'kysely'
+import type { Kysely } from 'kysely'
 import { z } from 'zod'
 import { record, type Kind } from './activity.ts'
 import { fail } from './errors.ts'
@@ -14,12 +14,6 @@ import {
   connectionOf,
   normalAddress,
 } from './visitor.ts'
-
-declare module '@vocator/plugin-kit/server' {
-  interface Database {
-    settings: { name: string; value: object; version: Generated<number> }
-  }
-}
 
 /** One address or range that may open Vocator, such as `192.0.2.0/24`. */
 interface Allowed {

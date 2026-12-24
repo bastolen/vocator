@@ -1,5 +1,6 @@
 import {
   ClockCounterClockwiseIcon,
+  EnvelopeSimpleIcon,
   KeyIcon,
   NetworkIcon,
   PuzzlePieceIcon,
@@ -31,6 +32,7 @@ export function useSettings() {
     {
       title: text.thisVocator,
       items: [
+        may('mail.view') && { to: '/settings/email', title: text.mail, icon: EnvelopeSimpleIcon },
         may('plugins.view') && {
           to: '/settings/plugins',
           title: text.plugins,

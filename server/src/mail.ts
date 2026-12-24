@@ -1,38 +1,170 @@
 import type { Email } from '@vocator/emails'
-import nodemailer from 'nodemailer'
+import type { MailSetting, ProviderProblem } from '@vocator/plugin-kit/server'
+import { z } from 'zod'
+import { providerService } from './mail-providers.ts'
+import { mailjet } from './mailjet.ts'
+import { ses } from './ses.ts'
+import {
+  namesOf,
+  type Setting,
+  type Settings,
+  type SettingsGroup,
+  type Values,
+} from './settings.ts'
+import { smtp } from './smtp.ts'
 
 export type SendMail = (mail: Email & { to: string }) => Promise<unknown>
 
-/** Sends Vocator's own emails, such as invitations. Without an SMTP server there is no sender. */
-export function createMailer(smtpUrl?: string, from?: string): SendMail | undefined {
-  if (!smtpUrl) return
-  if (!from) throw new Error('Set MAIL_FROM to the address that Vocator sends its emails from.')
-  const { protocol, hostname, search } = parse(smtpUrl)
-  if (!['smtp:', 'smtps:'].includes(protocol)) {
-    throw new Error('SMTP_URL has to start with smtp:// or smtps://')
-  }
-  // Nodemailer reads settings from there, also ones that switch the encryption off.
-  if (search) {
-    throw new Error(
-      'SMTP_URL cannot have settings after a question mark. Write a ? in the password as %3F.',
-    )
-  }
-  // These emails have links to log in with, so nobody on the way may read them. smtps:// is
-  // encrypted from the start. With smtp://, the mail server has to switch to it first.
-  const local = isThisComputer(hostname)
-  const transport = nodemailer.createTransport({
-    url: smtpUrl,
-    requireTLS: !local,
-    ignoreTLS: local,
+/** Sends Vocator's own emails, such as invitations. */
+export interface Mail {
+  /** Whether there is something to send with. Screens then offer it. */
+  canSend(): Promise<boolean>
+  send: SendMail
+}
+
+export interface Sender {
+  name: string
+  address: string
+}
+
+/** What was wrong when an email could not be sent. The screens have a text for each. */
+export type MailProblem = ProviderProblem | 'unreachable' | 'timeout' | 'tls' | 'login' | 'address'
+
+/** A way to send emails, such as an SMTP server. */
+export interface MailService<S extends Record<string, Setting> = any> {
+  /** For example `smtp`. That of a plugin starts with `plugin.`, so it is never one of Vocator. */
+  id: string
+  title: string
+  titles?: Record<string, string>
+  description: string
+  descriptions?: Record<string, string>
+  settings: S
+  /** What the screen asks for. SMTP has its own form. */
+  fields?: (Omit<MailSetting, 'env' | 'pattern'> & { key: string })[]
+  /** What the screen shows of it, without anything secret. */
+  describe(values: Values<S>): object
+  /**
+   * Makes the settings of what someone typed. An empty password or key means the saved one, but only
+   * when everything that it belongs to is the same.
+   */
+  complete(typed: unknown, saved?: Values<S>): { [Key in keyof S]: string }
+  send(values: Values<S>, mail: Email & { to: string; from: Sender }): Promise<unknown>
+  problemOf(error: unknown): MailProblem
+}
+
+const services: MailService[] = [
+  smtp,
+  providerService('ses', ses),
+  providerService('mailjet', mailjet),
+]
+
+const address = '[^\\s<>"(),;:\\\\@]+@[^\\s<>"(),;:\\\\@]+'
+const Sender = z
+  .string()
+  .max(500, 'is too long.')
+  .transform((text, context): Sender => {
+    const [, name, inBrackets, alone] =
+      text.match(new RegExp(`^(?:([^<>\\p{Cc}]*?)\\s*<(${address})>|(${address}))$`, 'u')) ?? []
+    if (inBrackets || alone) {
+      const quoted = name?.match(/^"(.*)"$/)?.[1]
+      const plain = quoted === undefined ? (name ?? '') : quoted.replace(/\\(.)/g, '$1')
+      return { name: plain, address: (inBrackets ?? alone)! }
+    }
+    context.addIssue({
+      code: 'custom',
+      message: 'has to be an email address, or a name with one: Vocator <vocator@example.com>',
+    })
+    return z.NEVER
   })
-  return (mail) => transport.sendMail({ from, ...mail })
+
+const senderGroup = {
+  name: 'mail.sender',
+  settings: { from: { env: 'MAIL_FROM', rule: Sender } },
+} satisfies SettingsGroup
+
+/** The service that someone chose. In .env, it is the one that is there. */
+const chosenGroup = {
+  name: 'mail.service',
+  settings: { id: { rule: z.string() } },
+} satisfies SettingsGroup
+
+/** Writes a sender as in .env. */
+export const writeSender = ({ name, address }: Sender) =>
+  name ? `"${name.replace(/["\\]/g, '\\$&')}" <${address}>` : address
+
+/** Checks what someone typed in the same way as .env. */
+export const readSender = (sender: Sender) => Sender.safeParse(writeSender(sender)).data
+
+export type MailSettings = ReturnType<typeof openMailSettings>
+
+/** Everything about sending email that can be set. Throws when .env is not right. */
+export function openMailSettings(open: Settings) {
+  const sender = open(senderGroup)
+  const chosen = open(chosenGroup)
+  const openWay = (service: MailService) => ({
+    service,
+    store: open({ name: `mail.${service.id}`, settings: service.settings }),
+  })
+  const ways: ReturnType<typeof openWay>[] = []
+  /** The one in .env. What is saved in Vocator does not count then. */
+  const inEnv = () => ways.find(({ store }) => store.env)
+
+  /** Only adds: a plugin cannot take the place of another service, or read its settings. */
+  function add(service: MailService) {
+    const taken = ['MAIL_FROM', ...ways.flatMap(({ service }) => namesOf(service.settings))]
+    const twin = namesOf(service.settings).find((name) => taken.includes(name))
+    if (twin) throw new Error(`${twin} is already the name of another setting.`)
+    const way = openWay(service)
+    const other = inEnv()
+    if (way.store.env && other) {
+      const both = [other.service, service].map(({ settings }) => namesOf(settings)[0])
+      throw new Error(`Set ${both.join(' or ')}, not both: Vocator sends email in one way.`)
+    }
+    if (way.store.env && !sender.env) {
+      throw new Error('Set MAIL_FROM to the address that Vocator sends its emails from.')
+    }
+    ways.push(way)
+  }
+  services.forEach(add)
+
+  /** The one in .env, or else the one that someone chose. */
+  async function current() {
+    const way = inEnv()
+    if (way) return { id: way.service.id, way }
+    const id = (await chosen.read())?.id ?? smtp.id
+    return { id, way: ways.find(({ service }) => service.id === id) }
+  }
+
+  return {
+    sender,
+    chosen,
+    ways,
+    add,
+    current,
+    inEnv,
+    /** The one that counts, with its values. */
+    async find() {
+      const from = (await sender.read())?.from
+      if (!from) return
+      const { way } = await current()
+      const values = await way?.store.read()
+      if (way && values) return { service: way.service, values, from }
+    },
+  }
 }
 
-function parse(smtpUrl: string) {
-  // The address can have a password in it, so an error does not repeat it.
-  if (!URL.canParse(smtpUrl)) throw new Error('SMTP_URL is not an address of a mail server.')
-  return new URL(smtpUrl)
+/**
+ * Looks at the settings for every email, so a change counts at once. `otherwise` sends them when
+ * nothing is set.
+ */
+export function createMail(settings: MailSettings, otherwise?: SendMail): Mail {
+  return {
+    canSend: async () => Boolean(otherwise ?? (await settings.find())),
+    async send(mail) {
+      const found = await settings.find()
+      if (found) return found.service.send(found.values, { from: found.from, ...mail })
+      if (!otherwise) throw new Error('Vocator has no mail server to send this with.')
+      return otherwise(mail)
+    },
+  }
 }
-
-const isThisComputer = (host: string) =>
-  host === 'localhost' || host === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(host)

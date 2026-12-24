@@ -1,8 +1,8 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
-import { afterAll, beforeAll, expect, onTestFinished, test } from 'vitest'
+import { afterAll, beforeAll, expect, onTestFinished, test, vi } from 'vitest'
 import { addPlugin, listPlugins, removePlugin } from './plugins.ts'
 import { createTestDatabase, startVocator } from './testing.ts'
 
@@ -286,4 +286,88 @@ test('refuses packages that are not plugins and ids that are taken', () => {
   expect(listPlugins(pluginsDir).map(({ packageName }) => packageName)).toEqual([
     'vocator-plugin-hello',
   ])
+})
+
+/** The server part of a plugin that sends email with a file, so a test can see what it got. */
+const providerPlugin = (id: string, env = `${id.toUpperCase()}_LOFT`, more = '') => `
+  import { appendFileSync } from 'node:fs'
+  export default ({ addMailProvider }) => {
+    const provider = {
+      title: 'Pigeon', titles: { nl: 'Duif' }, description: 'With a pigeon.',
+      settings: {
+        loft: { env: '${env}', title: 'Loft', pattern: /^[a-z]+$/ },
+        key: { env: '${id.toUpperCase()}_KEY', title: 'Key', secret: true },
+      },
+      async send({ loft, key }, mail) {
+        if (key === 'wrong') throw Object.assign(new Error(key), { problem: 'key' })
+        appendFileSync('${join(dir, 'pigeon.txt')}', JSON.stringify({ loft, key, mail }))
+      },
+    }
+    addMailProvider(provider)
+    ${more}
+  }`
+
+test('a plugin adds a service to send email with, which Vocator keeps like its own', async () => {
+  const vocatorPart = { vocator: { id: 'pigeon', title: 'Pigeon' } }
+  addPlugin(pluginsDir, makePackage('pigeon', vocatorPart, providerPlugin('pigeon')))
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const vocator = await startVocator({ db, pluginsDir })
+  onTestFinished(vocator.stop)
+  const send = await vocator.logInAsAdmin()
+  const read = async (one = send) => (await one('/auth/api/mail')).json()
+  const ids = (await read()).services.map(({ id }: { id: string }) => id)
+  expect(ids).toEqual(['smtp', 'ses', 'mailjet', 'plugin.pigeon'])
+
+  const save = async (typed: object) => {
+    const sender = { name: '', address: 'vocator@example.com' }
+    const json = { service: 'plugin.pigeon', typed, sender, version: (await read()).version }
+    return (await send('/auth/api/mail', { method: 'PUT', json })).json()
+  }
+  expect(await save({ loft: 'roof', key: 'wrong' })).toMatchObject({ code: 'mail-key' })
+  expect(await save({ loft: 'Roof 1', key: 'coo' })).toMatchObject({ code: 'check-setting:loft' })
+  expect(await save({ loft: 'roof', key: 'coo coo' })).toEqual({ to: 'admin@example.com' })
+  // Without a change it sends nothing. A second email would come behind the first in this file.
+  expect(await save({ loft: 'roof', key: '' })).toEqual({})
+  expect(await save({ loft: 'roof', key: 'coo coo' })).toEqual({})
+  const { loft, key, mail } = JSON.parse(readFileSync(join(dir, 'pigeon.txt'), 'utf8'))
+  expect({ loft, key, to: mail.to }).toEqual({
+    loft: 'roof',
+    key: 'coo coo',
+    to: 'admin@example.com',
+  })
+  expect(mail.from).toEqual({ name: '', address: 'vocator@example.com' })
+  expect(mail.attachments).toMatchObject([{ contentType: 'image/png', cid: 'header' }])
+  expect(mail.attachments[0].base64.length).toBeGreaterThan(100)
+  const now = await read()
+  expect(now).toMatchObject({ service: 'plugin.pigeon', gone: false })
+  expect(now.services[3]).toMatchObject({ titles: { nl: 'Duif' }, saved: { loft: 'roof' } })
+  const rows = await db.selectFrom('settings').selectAll().execute()
+  expect(JSON.stringify([now, rows, warn.mock.calls])).not.toContain('coo coo')
+
+  // Without the plugin there is no email, and the page says why.
+  removePlugin(pluginsDir, 'pigeon')
+  const next = await startVocator({ db, pluginsDir })
+  onTestFinished(next.stop)
+  expect(await read(await next.logInAsAdmin())).toMatchObject({ gone: true })
+  expect((await (await next.visitor('/auth/api/session')).json()).canEmail).toBe(false)
+  await db.deleteFrom('settings').where('name', 'like', 'mail.%').execute()
+})
+
+test.each([
+  ['dove', 'SMTP_URL', 'has to start with DOVE_', ''],
+  // Called like a service of Vocator.
+  ['ses', 'SES_REGION', 'SES_REGION is already the name', ''],
+  ['owl', 'OWL_LOFT', 'one mail provider', 'addMailProvider(provider)'],
+])('a plugin %s cannot take %s, or add two services', async (id, env, message, more) => {
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const server = providerPlugin(id, env, more)
+  addPlugin(pluginsDir, makePackage(id, { vocator: { id, title: 'Pigeon' } }, server))
+  onTestFinished(() => removePlugin(pluginsDir, id))
+  const get = await startApp()
+  const plugins = await (await get('/auth/api/plugins')).json()
+  expect(plugins).toContainEqual(
+    expect.objectContaining({ id, error: expect.stringContaining(message) }),
+  )
+  const { services } = await (await get('/auth/api/mail')).json()
+  expect(services.map(({ id }: { id: string }) => id)).toEqual(['smtp', 'ses', 'mailjet'])
 })

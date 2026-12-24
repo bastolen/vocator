@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Database } from '@vocator/plugin-kit/server'
+import type { Database, MailProvider } from '@vocator/plugin-kit/server'
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { sql, type Kysely } from 'kysely'
 import { record, recordPlugins } from './activity.ts'
@@ -12,12 +12,15 @@ import { migrate } from './database.ts'
 import { fail } from './errors.ts'
 import { checkAnswers, refuseOpenRoutes } from './guards.ts'
 import { securityHeaders } from './headers.ts'
-import type { SendMail } from './mail.ts'
+import { createMail, openMailSettings, type SendMail } from './mail.ts'
+import { pluginProvider } from './mail-providers.ts'
+import { mailRouter } from './mail-routes.ts'
 import { adminOnly, createAllow, listPermissions } from './permissions.ts'
 import { importServerPart, listPlugins } from './plugins.ts'
 import { rolesRouter } from './roles.ts'
-import { useNewestSecret } from './secrets.ts'
+import { createVault, useNewestSecret } from './secrets.ts'
 import { securityRouter } from './security.ts'
+import { createSettings, type Env } from './settings.ts'
 import { usersRouter } from './users.ts'
 import { trustProxy } from './visitor.ts'
 
@@ -25,10 +28,11 @@ interface Options {
   db: Kysely<Database>
   /** The address people open Vocator at. */
   publicUrl: string
-  /** Whose Vocator this is, for the login screen and the emails. */
-  organisation?: string
   /** Signs the login cookies. */
   secret: string
+  /** What is in .env. It wins from what administrators set in Vocator. */
+  env?: Env
+  /** For when no mail server is set, in .env or in Vocator. */
   sendMail?: SendMail
   /** Sees every request first. */
   log?: RequestHandler
@@ -55,16 +59,20 @@ interface PluginInfo {
 export async function createApp({
   db,
   publicUrl,
-  organisation,
   secret,
+  env = {},
   sendMail,
   log,
   pluginsDir,
   webDir,
   activityDays,
 }: Options) {
-  const auth = createAuth({ db, publicUrl, organisation, secret, sendMail })
-  await useNewestSecret(db, auth)
+  const vault = createVault(secret)
+  const settings = createSettings(db, vault, env)
+  const mailSettings = openMailSettings(settings)
+  const mail = createMail(mailSettings, sendMail)
+  const auth = createAuth({ db, publicUrl, secret, mail })
+  await useNewestSecret(db, vault)
   const app = express()
   app.disable('x-powered-by')
   app.set('trust proxy', trustProxy)
@@ -115,7 +123,13 @@ export async function createApp({
   app.get('/auth/api/session', async (request, response) => {
     const { user, settingUp = null, mode = null } = await auth.findUser(request, response)
     const needsSetup = !user && !settingUp && !(await auth.hasUsers())
-    response.json({ user, settingUp, mode, organisation, needsSetup, canEmail: Boolean(sendMail) })
+    response.json({
+      user,
+      settingUp,
+      mode,
+      needsSetup,
+      canEmail: await mail.canSend(),
+    })
   })
 
   // For the first visitor of a new Vocator. It refuses everyone after the first user.
@@ -127,7 +141,10 @@ export async function createApp({
 
   // An administrator without a second step can only use these, to set one up.
   app.post('/auth/api/session/confirm', auth.requirePerson, auth.confirmPassword)
-  const security = securityRouter({ db, auth, allow: createAllow([]), organisation, sendMail })
+  const security = securityRouter({
+    ...{ db, auth, vault, mail },
+    allow: createAllow([]),
+  })
   refuseOpenRoutes(security)
   app.use('/auth/api/security', auth.requirePerson, checkAnswers, security)
 
@@ -143,9 +160,10 @@ export async function createApp({
   const allow = createAllow(groups)
   api.put('/account', allow('signed-in'), auth.changeAccount)
   api.put('/account/mode', allow('signed-in'), auth.changeMode)
-  api.use('/users', usersRouter({ db, auth, allow, organisation, sendMail }))
+  api.use('/users', usersRouter({ db, auth, allow, mail }))
   api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups))
   api.use('/addresses', adminOnly, auth.confirmChanges, addressesRouter(db, addresses))
+  api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings }))
   api.use(
     '/activity',
     activityRouter({ db, allow, groups, plugins: installed, days: activityDays }),
@@ -180,6 +198,7 @@ export async function createApp({
       try {
         const start = await importServerPart(serverFile)
         const router = express.Router()
+        let provider: MailProvider | undefined
         await start({
           router,
           db,
@@ -193,8 +212,13 @@ export async function createApp({
           },
           migrate: (migrations) =>
             migrate(db, `plugin_${id.replaceAll('-', '_')}_migrations`, migrations),
+          addMailProvider(own) {
+            if (provider) throw new Error('A plugin can add one mail provider.')
+            provider = own
+          },
         })
         refuseOpenRoutes(router)
+        if (provider) mailSettings.add(pluginProvider(id, provider))
         api.use(`/plugins/${id}`, router)
       } catch (cause) {
         // One broken plugin must not stop Vocator, so its error is kept and shown instead.

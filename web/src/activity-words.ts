@@ -71,6 +71,7 @@ const en = {
     user: 'Users',
     role: 'Roles',
     access: 'IP addresses',
+    mail: 'Email',
     plugin: 'Plugins',
   } as Record<string, string>,
   kinds: {
@@ -189,6 +190,10 @@ const en = {
       label: 'Source of IP addresses changed',
       sentence: (who) => `${who} changed where Vocator reads the IP address of visitors`,
     },
+    'mail.changed': {
+      label: 'Email settings changed',
+      sentence: (who) => `${who} changed how Vocator sends email`,
+    },
     'plugin.added': {
       label: 'Plugin added',
       sentence: (_who, what) => `The plugin ${what} was added`,
@@ -261,6 +266,7 @@ const nl: typeof en = {
     user: 'Gebruikers',
     role: 'Rollen',
     access: 'IP-adressen',
+    mail: 'E-mail',
     plugin: 'Plugins',
   },
   kinds: {
@@ -395,6 +401,10 @@ const nl: typeof en = {
     'access.source': {
       label: 'Bron van IP-adressen gewijzigd',
       sentence: (who) => `${who} heeft gewijzigd waar Vocator het IP-adres van bezoekers leest`,
+    },
+    'mail.changed': {
+      label: 'E-mailinstellingen gewijzigd',
+      sentence: (who) => `${who} heeft gewijzigd hoe Vocator e-mail verstuurt`,
     },
     'plugin.added': {
       label: 'Plugin toegevoegd',

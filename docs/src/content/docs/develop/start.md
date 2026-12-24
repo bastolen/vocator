@@ -26,7 +26,8 @@ terminal:
 | `pnpm create:admin` | Makes an administrator |
 | `pnpm dev:reset` | Deletes the database and the inbox, so the next `pnpm dev` begins empty |
 
-Emails go to an inbox on your own computer, at http://localhost:4103, and never to a real address. The
+Emails go to an inbox on your own computer, at http://localhost:4103, unless you save another mail
+server in **Settings**, under **Email**. To try that page, use `127.0.0.1` with port `4102`. The
 database and the inbox have nothing to do with a Vocator that you really use.
 
 ## Check your work

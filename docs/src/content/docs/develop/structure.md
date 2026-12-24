@@ -25,6 +25,10 @@ sidebar:
 - **Login.** [Better Auth](https://www.better-auth.com), set up in `auth.ts`.
 - **Permissions.** A feature adds its permissions to `corePermissions` in `permissions.ts`, and uses
   `allow` and `reach` in its routes, just like [a plugin](../plugins/permissions.md).
+- **Settings.** Something that people can set in `.env` and in Vocator goes through `settings.ts`, with one
+  rule for both. See `smtp.ts` for an example. A new name also goes in `compose.yaml`.
+- **Email.** `mail.ts` has the interface for a way to send, and `smtp.ts` is one with its own form. One with only
+  a few fields, such as `ses.ts`, looks just like [that of a plugin](../plugins/email.md).
 - **Addresses.** Everything for users is under `/auth`, with its data under `/auth/api`. `/api` is for
   the public API that comes later. `redirects.ts` decides what a visitor sees first.
 

@@ -5,6 +5,7 @@ import { sql, type Kysely } from 'kysely'
 const limits = {
   password: { most: 5, minutes: 60 },
   code: { most: 5, minutes: 15 },
+  test: { most: 20, minutes: 60 },
 }
 
 /** Counts an email that is about to be sent, and says whether it may be. */

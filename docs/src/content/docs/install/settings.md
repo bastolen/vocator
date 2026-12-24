@@ -5,6 +5,10 @@ sidebar:
   order: 2
 ---
 
+Administrators set how Vocator [sends email](../use/email.md) in Vocator, under **Settings**. You can
+also put it in `.env`. **What is in `.env` always wins.** Vocator then shows it, but nobody can change
+it there. What was saved in Vocator stays, and counts again after you take the line out of `.env`.
+
 The settings of the server are in the file `.env`, which `./setup.sh` makes. After a change, run:
 
 ```bash
@@ -16,10 +20,11 @@ docker compose up --detach
 | `SECRET` | Signs the login cookies. At least 32 random characters. See [a new secret](#a-new-secret) before you change it | Vocator does not start |
 | `DATABASE_PASSWORD` | The password of the database. Only letters and digits | Vocator does not start |
 | `PUBLIC_URL` | The address people open Vocator at. Passkeys belong to its domain, so with another domain people add new ones | `http://localhost` with the port |
-| `ORGANISATION` | The name of your organisation, for the login screen and the emails | No name |
 | `PORT` | The port on the server | `4000` |
-| `SMTP_URL` | The mail server | No email |
-| `MAIL_FROM` | The sender of the emails | No email |
+| `SMTP_URL` | The mail server. Needs `MAIL_FROM` too | The one in **Settings**, **Email** |
+| `SES_REGION`, `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY` | [Amazon SES](#amazon-ses), in the place of a mail server. Needs `MAIL_FROM` too | The one in **Settings**, **Email** |
+| `MAILJET_API_KEY` and `MAILJET_SECRET_KEY` | [Mailjet](#mailjet), in the place of a mail server. Needs `MAIL_FROM` too | The one in **Settings**, **Email** |
+| `MAIL_FROM` | The sender of the emails | The one in **Settings**, **Email** |
 | `ACTIVITY_DAYS` | After how many days an entry of the [activity log](../use/activity.md) is deleted. 1 or more | `31` |
 
 Put single quotes around a value with a `$`, a `#` or a space in it.
@@ -45,16 +50,17 @@ one.
 | | After a new secret |
 | --- | --- |
 | Passwords, passkeys and links in emails | Keep working |
-| Authenticator apps and backup codes | Keep working, if the old secret was still there at the first start |
+| Authenticator apps, backup codes and the saved password or key for email | Keep working, if the old secret was still there at the first start |
 | Everyone who is signed in | Signs in again |
 
-Without the old secret, authenticator apps and backup codes stop working. An administrator can then
-reset the second step of others, and [a command on the server](commands.md#take-away-a-second-step)
+Without the old secret, authenticator apps and backup codes stop working, and an administrator fills in
+the settings for email again. An administrator can then reset the second step of others, and [a command on the server](commands.md#take-away-a-second-step)
 does it for an administrator.
 
 ## Email
 
-Vocator sends invitations and links for a new password. It needs a mail server and a sender:
+The easiest way is in Vocator itself, which [tests it when you save](../use/email.md). To set it on the
+server instead, give a mail server and a sender:
 
 ```bash title=".env"
 SMTP_URL='smtp://name:password@smtp.example.com:587'
@@ -66,10 +72,37 @@ from the start. With `smtp://`, often with port 587, the mail server has to swit
 first. Only a mail server on the same computer can do without. For a Vocator in Docker, every mail
 server is on another computer.
 
-Settings after a `?` are not allowed, because they can switch off the encryption. Write a `?` in the
-password as `%3F`.
+Nothing may come after the server and port, because settings there can switch off the encryption. Write
+a `?`, `#` or `/` in the password as `%3F`, `%23` or `%2F`. If `SMTP_URL` or `MAIL_FROM` is not right,
+Vocator does not start, and its log says why.
 
-Without a mail server Vocator works too. Administrators then copy the links and pass them on
+With only `MAIL_FROM`, Vocator uses that sender with the service from **Settings**.
+
+### Amazon SES
+
+To send with [Amazon SES](../use/email.md#amazon-ses) in the place of a mail server, take out
+`SMTP_URL` and give all of these:
+
+```bash title=".env"
+SES_REGION='eu-central-1'
+SES_ACCESS_KEY_ID='AKIA…'
+SES_SECRET_ACCESS_KEY='the-secret-of-this-key'
+MAIL_FROM='Vocator <vocator@example.com>'
+```
+
+### Mailjet
+
+To send with [Mailjet](../use/email.md#mailjet), give all of these:
+
+```bash title=".env"
+MAILJET_API_KEY='the-api-key'
+MAILJET_SECRET_KEY='the-secret-key'
+MAIL_FROM='Vocator <vocator@example.com>'
+```
+
+With settings for two services, or only a part of one, Vocator does not start.
+
+Vocator works without email too. Administrators then copy the links and pass them on
 themselves.
 
 ## The database

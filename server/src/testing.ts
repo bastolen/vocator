@@ -8,6 +8,7 @@ import { connect, migrate } from './database.ts'
 import { developmentDatabase } from './development.ts'
 import type { SendMail } from './mail.ts'
 import { migrations } from './migrations/index.ts'
+import type { Env } from './settings.ts'
 import { makeAdmin } from './users.ts'
 
 /** Makes an empty database next to the one you work with, which is left alone. */
@@ -41,7 +42,8 @@ interface Options {
   pluginsDir?: string
   sendMail?: SendMail
   webDir?: string
-  organisation?: string
+  /** What is in .env. */
+  env?: Env
   activityDays?: number
   secret?: string
   /** To start again at the same address, so browsers keep their cookies. */
@@ -60,7 +62,7 @@ export async function startVocator({
   pluginsDir = '/nowhere',
   sendMail,
   webDir = '/nowhere',
-  organisation,
+  env,
   activityDays = 31,
   secret = testSecret,
   port,
@@ -70,7 +72,7 @@ export async function startVocator({
   const app = await createApp({
     db,
     publicUrl,
-    organisation,
+    env,
     secret,
     sendMail,
     pluginsDir,

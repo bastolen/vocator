@@ -56,6 +56,7 @@ export const kinds = [
   'access.off',
   'access.list',
   'access.source',
+  'mail.changed',
   'plugin.added',
   'plugin.updated',
   'plugin.removed',

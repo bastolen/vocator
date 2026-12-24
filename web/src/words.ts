@@ -73,6 +73,35 @@ const en = {
       'With this choice, Vocator would see you at an address that is not on the list, so you could not open it any more.',
     'changed-meanwhile':
       'Someone else changed this in the meantime. Look at what is there now and try again.',
+    'set-in-env': 'This is set in the .env file on the server, so change it there.',
+    'smtp-url':
+      'This is not an SMTP URL. It looks like smtp://name:password@smtp.example.com:587. Write a ?, # or / in the password as %3F, %23 or %2F.',
+    'smtp-host': 'This is not the name of a server, such as smtp.example.com.',
+    'password-needed':
+      'Fill in the password. A saved one is only kept for the same server, port, security and username.',
+    'bad-sender': 'This is not an email address, such as vocator@example.com.',
+    'too-many-tests': 'Too many test emails. Try again in an hour.',
+    'check-setting': 'This is not right. Check that you copied all of it, and nothing else.',
+    'secret-needed': 'Fill this in. A saved one is only kept when the other fields stay the same.',
+    'mail-offline':
+      'The service cannot be reached. Check what you filled in, and whether your server can connect to the internet.',
+    'mail-key': 'The service refuses the key. Check both parts of it, or make a new one.',
+    'mail-access':
+      'The key works, but may not send email from this sender. Give it that permission at the service.',
+    'mail-sender':
+      'The service does not send from this sender yet. Verify the address or its domain there first.',
+    'mail-recipient':
+      'The service does not send to your own address yet. With a new account, it often only sends to addresses that you verified there.',
+    'mail-limit':
+      'The service takes no more emails for now. Try again later, or look at your limits there.',
+    'mail-unreachable': 'The mail server cannot be reached. Check its name and port.',
+    'mail-timeout': 'The mail server does not answer. Check its name and port, or try again later.',
+    'mail-tls':
+      'There is no safe connection with the mail server. Check the security and the port. If those are right, its certificate may not be.',
+    'mail-login': 'The mail server refuses the username or password.',
+    'mail-address':
+      'The mail server refuses the sender or your own address. Check whether it may send from this sender.',
+    'mail-refused': 'The test email was refused. Ask your email provider which settings you need.',
     PASSWORD_TOO_SHORT: 'Use at least 12 characters.',
     PASSWORD_TOO_LONG: 'Use at most 128 characters.',
   } as Record<string, string>,
@@ -84,9 +113,7 @@ const en = {
 
   // Signing in
   welcomeBack: 'Good to see you',
-  logInTo: (organisation?: string) => `Sign in to ${en.theVocatorOf(organisation)}`,
-  theVocatorOf: (organisation?: string) =>
-    organisation ? `the Vocator of ${organisation}.` : 'Vocator.',
+  logInTo: 'Sign in to Vocator.',
   logIn: 'Sign in',
   forgotIt: 'Forgot it?',
   checkBoth: 'Check both and try again.',
@@ -260,6 +287,7 @@ const en = {
   reasonAddressesOn: 'let only the IP addresses on the list open Vocator',
   reasonAddressesOff: 'let every IP address open Vocator',
   reasonSource: 'change where Vocator reads the IP address of visitors',
+  reasonMail: 'change how Vocator sends email',
 
   // Users
   users: 'Users',
@@ -396,6 +424,52 @@ const en = {
   nobodyGetsIn: 'When nobody can get in any more',
   nobodyGetsInText: 'Run this on your server. It switches the list off, and keeps what is on it.',
 
+  // Settings that can also be in .env
+  fromEnv: (names: string) =>
+    `This comes from ${names} in the .env file on the server. Change it there.`,
+
+  // Email
+  mail: 'Email',
+  mailIntro: 'How Vocator sends invitations, links for a new password and codes to sign in.',
+  noMail: 'Vocator cannot send email yet.',
+  noMailText: 'Until then, pass on the links for new users and new passwords yourself.',
+  mailBroken: 'The saved password or key cannot be read, so Vocator sends no email.',
+  mailBrokenText: 'SECRET on the server has changed. Fill in the settings again.',
+  mailGone: 'The plugin that sends the emails did not start, so Vocator sends no email.',
+  mailGoneText: 'Look under Plugins what is wrong, or choose another service.',
+  mailService: 'Send email with',
+  mailServer: 'Mail server',
+  mailServerText: 'Your email provider tells you what to fill in here.',
+  mailFillIn: 'How to fill in the mail server',
+  mailFields: 'Separate fields',
+  smtpUrl: 'SMTP URL',
+  smtpUrlHint: 'Such as smtp://name:password@smtp.example.com:587',
+  server: 'Server',
+  serverHint: 'Such as smtp.example.com',
+  serverLocal: 'This is the computer that Vocator is on, so it works without encryption.',
+  serverOwn:
+    'This is the computer that Vocator is on. For a mail server without encryption, choose STARTTLS.',
+  tlsText: 'Encrypted from the start, usually on port 465.',
+  startTlsText: 'Switches to encryption first, usually on port 587.',
+  port: 'Port',
+  portHint: (port: number) => `Leave it empty for ${port}.`,
+  username: 'Username',
+  usernameHint: 'Often your email address. Leave it empty for a server without a login.',
+  keepPassword: 'Leave this empty to keep the saved password.',
+  keepSecret: 'Leave this empty to keep the saved one.',
+  passwordSet: 'Set, but never shown',
+  none: 'None',
+  sender: 'Sender',
+  senderText: 'Who the emails come from. The service you chose has to allow this address.',
+  senderName: 'Name (optional)',
+  senderAddress: 'Email address',
+  notSaved: 'We couldn’t save, because the email wasn’t sent.',
+  backToSaved: 'Back to the saved settings',
+  testFirst: (to: string) => `Saving a change first sends a test email to ${to}.`,
+  nothingNew: 'Nothing has changed.',
+  noTest: 'So we didn’t send a test email.',
+  testSent: (to: string) => `We sent a test email to ${to}, check that it arrived.`,
+
   // Plugins
   plugins: 'Plugins',
   pluginsIntro: 'Plugins add screens and features to Vocator.',
@@ -483,6 +557,38 @@ const nl: typeof en = {
       'Met deze keuze ziet Vocator je op een adres dat niet op de lijst staat. Dan kun je Vocator niet meer openen.',
     'changed-meanwhile':
       'Iemand anders heeft dit intussen gewijzigd. Bekijk wat er nu staat en probeer het opnieuw.',
+    'set-in-env': 'Dit staat in het bestand .env op de server. Wijzig het daar.',
+    'smtp-url':
+      'Dit is geen SMTP-URL. Die ziet eruit als smtp://naam:wachtwoord@smtp.example.com:587. Schrijf een ?, # of / in het wachtwoord als %3F, %23 of %2F.',
+    'smtp-host': 'Dit is geen naam van een server, zoals smtp.example.com.',
+    'password-needed':
+      'Vul het wachtwoord in. Een opgeslagen wachtwoord blijft alleen bewaard bij dezelfde server, poort, beveiliging en gebruikersnaam.',
+    'bad-sender': 'Dit is geen e-mailadres, zoals vocator@example.com.',
+    'too-many-tests': 'Te veel testmails. Probeer het over een uur opnieuw.',
+    'check-setting': 'Dit klopt niet. Controleer of je alles hebt gekopieerd, en niets anders.',
+    'secret-needed':
+      'Vul dit in. Wat is opgeslagen blijft alleen bewaard als de andere velden hetzelfde blijven.',
+    'mail-offline':
+      'De dienst is niet bereikbaar. Controleer wat je hebt ingevuld, en of je server verbinding heeft met internet.',
+    'mail-key': 'De dienst weigert de sleutel. Controleer beide delen, of maak een nieuwe.',
+    'mail-access':
+      'De sleutel werkt, maar mag niet versturen vanaf deze afzender. Geef hem dat recht bij de dienst.',
+    'mail-sender':
+      'De dienst verstuurt nog niet vanaf deze afzender. Verifieer daar eerst het adres of het domein.',
+    'mail-recipient':
+      'De dienst verstuurt nog niet naar je eigen adres. Met een nieuw account kan dat vaak alleen naar adressen die je daar hebt geverifieerd.',
+    'mail-limit':
+      'De dienst neemt nu geen e-mails meer aan. Probeer het later opnieuw, of bekijk daar je limieten.',
+    'mail-unreachable': 'De mailserver is niet bereikbaar. Controleer de naam en de poort.',
+    'mail-timeout':
+      'De mailserver antwoordt niet. Controleer de naam en de poort, of probeer het later opnieuw.',
+    'mail-tls':
+      'Er is geen veilige verbinding met de mailserver. Controleer de beveiliging en de poort. Als die kloppen, klopt misschien het certificaat niet.',
+    'mail-login': 'De mailserver weigert de gebruikersnaam of het wachtwoord.',
+    'mail-address':
+      'De mailserver weigert de afzender of je eigen adres. Controleer of hij mag versturen vanaf deze afzender.',
+    'mail-refused':
+      'De testmail is geweigerd. Vraag je e-mailprovider welke instellingen je nodig hebt.',
     PASSWORD_TOO_SHORT: 'Gebruik minstens 12 tekens.',
     PASSWORD_TOO_LONG: 'Gebruik hoogstens 128 tekens.',
   },
@@ -493,8 +599,7 @@ const nl: typeof en = {
   tryAgainNow: 'Je kunt het nu opnieuw proberen.',
 
   welcomeBack: 'Fijn dat je er bent',
-  logInTo: (organisation) => `Log in bij ${nl.theVocatorOf(organisation)}`,
-  theVocatorOf: (organisation) => (organisation ? `de Vocator van ${organisation}.` : 'Vocator.'),
+  logInTo: 'Log in bij Vocator.',
   logIn: 'Inloggen',
   forgotIt: 'Vergeten?',
   checkBoth: 'Controleer ze allebei en probeer het opnieuw.',
@@ -664,6 +769,7 @@ const nl: typeof en = {
   reasonAddressesOn: 'alleen IP-adressen op de lijst toe te laten',
   reasonAddressesOff: 'elk IP-adres toe te laten',
   reasonSource: 'te wijzigen waar Vocator het IP-adres van bezoekers leest',
+  reasonMail: 'te wijzigen hoe Vocator e-mail verstuurt',
 
   users: 'Gebruikers',
   usersIntro: 'Deze mensen kunnen inloggen bij deze Vocator. Een rol bepaalt wat ieder mag doen.',
@@ -796,6 +902,52 @@ const nl: typeof en = {
   nobodyGetsIn: 'Als niemand er meer in kan',
   nobodyGetsInText:
     'Voer dit uit op je server. Het schakelt de lijst uit, en bewaart wat erop staat.',
+
+  fromEnv: (names) => `Dit komt uit ${names} in het bestand .env op de server. Wijzig het daar.`,
+
+  mail: 'E-mail',
+  mailIntro:
+    'Hoe Vocator uitnodigingen, links voor een nieuw wachtwoord en codes om in te loggen verstuurt.',
+  noMail: 'Vocator kan nog geen e-mail versturen.',
+  noMailText: 'Geef tot die tijd de links voor nieuwe gebruikers en wachtwoorden zelf door.',
+  mailBroken:
+    'Het opgeslagen wachtwoord of de sleutel is niet te lezen, dus Vocator verstuurt geen e-mail.',
+  mailBrokenText: 'SECRET op de server is gewijzigd. Vul de instellingen opnieuw in.',
+  mailGone:
+    'De plugin die de e-mails verstuurt is niet gestart, dus Vocator verstuurt geen e-mail.',
+  mailGoneText: 'Kijk bij Plugins wat er mis is, of kies een andere dienst.',
+  mailService: 'E-mail versturen met',
+  mailServer: 'Mailserver',
+  mailServerText: 'Je e-mailprovider vertelt je wat je hier invult.',
+  mailFillIn: 'Hoe je de mailserver invult',
+  mailFields: 'Losse velden',
+  smtpUrl: 'SMTP-URL',
+  smtpUrlHint: 'Zoals smtp://naam:wachtwoord@smtp.example.com:587',
+  server: 'Server',
+  serverHint: 'Zoals smtp.example.com',
+  serverLocal: 'Dit is de computer waar Vocator op staat, dus het werkt zonder versleuteling.',
+  serverOwn:
+    'Dit is de computer waar Vocator op staat. Kies STARTTLS voor een mailserver zonder versleuteling.',
+  tlsText: 'Vanaf het begin versleuteld, meestal op poort 465.',
+  startTlsText: 'Schakelt eerst over op versleuteling, meestal op poort 587.',
+  port: 'Poort',
+  portHint: (port) => `Laat dit leeg voor ${port}.`,
+  username: 'Gebruikersnaam',
+  usernameHint: 'Vaak je e-mailadres. Laat dit leeg voor een server zonder login.',
+  keepPassword: 'Laat dit leeg om het opgeslagen wachtwoord te houden.',
+  keepSecret: 'Laat dit leeg om te houden wat is opgeslagen.',
+  passwordSet: 'Ingesteld, maar nooit te zien',
+  none: 'Geen',
+  sender: 'Afzender',
+  senderText: 'Van wie de e-mails komen. De dienst die je kiest moet dit adres toestaan.',
+  senderName: 'Naam (optioneel)',
+  senderAddress: 'E-mailadres',
+  notSaved: 'We konden niet opslaan, omdat de e-mail niet is verstuurd.',
+  backToSaved: 'Terug naar de opgeslagen instellingen',
+  testFirst: (to) => `Bij het opslaan van een wijziging gaat er eerst een testmail naar ${to}.`,
+  nothingNew: 'Er is niets gewijzigd.',
+  noTest: 'Daarom hebben we geen testmail gestuurd.',
+  testSent: (to) => `We hebben een testmail naar ${to} gestuurd. Kijk of die is aangekomen.`,
 
   plugins: 'Plugins',
   pluginsIntro: 'Plugins voegen schermen en functies toe aan Vocator.',

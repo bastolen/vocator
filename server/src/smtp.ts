@@ -1,0 +1,148 @@
+import nodemailer from 'nodemailer'
+import { z } from 'zod'
+import { fail } from './errors.ts'
+import type { MailProblem, MailService } from './mail.ts'
+
+interface Server {
+  host: string
+  port: number
+  /** `tls` is encrypted from the start. With `starttls` the mail server first switches to it. */
+  security: 'tls' | 'starttls'
+  user: string
+  password: string
+}
+
+const usualPorts = { tls: 465, starttls: 587 }
+const isHost = (host: string) => /^([\w.-]+|\[[\da-f:.]+\])$/i.test(host)
+
+const SmtpUrl = z
+  .string()
+  .max(6000, 'is too long.')
+  .transform((text, context): Server => {
+    // It can have a password in it, so a message does not repeat it.
+    const wrong = (message: string) => {
+      context.addIssue({ code: 'custom', message })
+      return z.NEVER
+    }
+    if (!URL.canParse(text)) return wrong('is not an address of a mail server.')
+    const url = new URL(text)
+    if (!['smtp:', 'smtps:'].includes(url.protocol)) {
+      return wrong('has to start with smtp:// or smtps://')
+    }
+    // Some programs read settings from there, also ones that switch the encryption off. It can also
+    // be the rest of a password, and then the name before it is not the mail server.
+    if (url.search || url.hash || !['', '/'].includes(url.pathname)) {
+      return wrong(
+        'cannot have a question mark, # or / behind the server. Write those in the password as %3F, %23 and %2F.',
+      )
+    }
+    if (!isHost(url.hostname)) return wrong('is not an address of a mail server.')
+    const security = url.protocol === 'smtps:' ? 'tls' : 'starttls'
+    return {
+      host: url.hostname.replace(/^\[|\]$/g, ''),
+      port: Number(url.port) || usualPorts[security],
+      security,
+      user: decode(url.username),
+      password: decode(url.password),
+    }
+  })
+
+/** A % that does not belong to a code is just a %. */
+function decode(text: string) {
+  try {
+    return decodeURIComponent(text)
+  } catch {
+    return text
+  }
+}
+
+const Typed = z.union([
+  z.object({ url: z.string().trim().min(1) }),
+  z.object({
+    host: z.string().trim(),
+    port: z.int().min(1).max(65535).optional(),
+    security: z.enum(['tls', 'starttls']),
+    user: z.string().trim().max(500),
+    password: z.string().max(1000),
+  }),
+])
+
+function write({ host, port, security, user, password }: Server) {
+  const login = user && `${encodeURIComponent(user)}:${encodeURIComponent(password)}@`
+  const name = host.includes(':') ? `[${host}]` : host
+  return `${security === 'tls' ? 'smtps' : 'smtp'}://${login}${name}:${port}`
+}
+
+const isThisComputer = (host: string) =>
+  host === 'localhost' || host === '::1' || /^127\.\d+\.\d+\.\d+$/.test(host)
+
+export const smtp: MailService<{ url: { env: string; rule: typeof SmtpUrl; secret: true } }> = {
+  id: 'smtp',
+  title: 'SMTP',
+  description: 'With any mail server, such as the one of your email provider.',
+  descriptions: { nl: 'Met elke mailserver, zoals die van je e-mailprovider.' },
+  // The whole address is one setting, so its password never goes to another server.
+  settings: { url: { env: 'SMTP_URL', rule: SmtpUrl, secret: true } },
+
+  describe: ({ url: { password, ...server } }) => ({
+    ...server,
+    hasPassword: Boolean(password),
+    local: isThisComputer(server.host),
+  }),
+
+  complete(input, saved) {
+    const typed = Typed.parse(input)
+    let server: Server
+    if ('url' in typed) {
+      const { data } = SmtpUrl.safeParse(typed.url)
+      if (!data) throw fail(400, 'This is not an SMTP URL.', 'smtp-url')
+      server = data
+    } else {
+      const host = typed.host.replace(/^\[|\]$/g, '')
+      if (!isHost(host.includes(':') ? `[${host}]` : host)) {
+        throw fail(400, 'This is not the name of a mail server.', 'smtp-host')
+      }
+      server = { ...typed, host, port: typed.port ?? usualPorts[typed.security] }
+    }
+    if (!server.user) server.password = ''
+    else if (!server.password) {
+      const old = saved?.url
+      const same = (['host', 'port', 'security', 'user'] as const).every(
+        (key) => old?.[key] === server[key],
+      )
+      if (!same || !old?.password) {
+        throw fail(400, 'Give the password for this mail server.', 'password-needed')
+      }
+      server.password = old.password
+    }
+    return { url: write(server) }
+  },
+
+  send({ url: { host, port, security, user, password } }, mail) {
+    // These emails have links to log in with, so nobody on the way may read them.
+    const local = isThisComputer(host)
+    const transport = nodemailer.createTransport({
+      host,
+      port,
+      secure: security === 'tls',
+      requireTLS: !local,
+      ignoreTLS: local,
+      auth: user ? { user, pass: password } : undefined,
+      connectionTimeout: 10_000,
+      greetingTimeout: 10_000,
+      socketTimeout: 40_000,
+    })
+    return transport.sendMail(mail)
+  },
+
+  problemOf(error): MailProblem {
+    const { code, syscall } = error as { code?: string; syscall?: string }
+    if (code === 'ETIMEDOUT') return 'timeout'
+    if (code === 'EAUTH') return 'login'
+    if (code === 'EENVELOPE') return 'address'
+    // After it connected, what goes wrong with the connection itself is the encryption.
+    if (code === 'ETLS' || (code === 'ESOCKET' && syscall !== 'connect')) return 'tls'
+    if (['ESOCKET', 'EDNS', 'ECONNECTION'].includes(code ?? '')) return 'unreachable'
+    return 'refused'
+  },
+}

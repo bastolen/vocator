@@ -10,11 +10,9 @@ import { CodeStep, type SecondStep } from './code-step.tsx'
 import { BackToLogin, loginButton, loginForm, LoginLayout } from './layout.tsx'
 
 export function Login({
-  organisation,
   newUser,
   onDone,
 }: {
-  organisation?: string
   /** The email address of someone who comes from the setup. */
   newUser?: string
   onDone: () => void
@@ -50,7 +48,7 @@ export function Login({
   return (
     <LoginLayout
       title={newUser ? text.accountReady : text.welcomeBack}
-      intro={newUser ? text.accountReadyText : text.logInTo(organisation)}
+      intro={newUser ? text.accountReadyText : text.logInTo}
     >
       {problem && (
         <div className="mt-7">
