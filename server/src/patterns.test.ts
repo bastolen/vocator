@@ -252,12 +252,12 @@ test('someone inserts the live version of a normal pattern, and nothing else cha
     return list.find((one: { id: string }) => one.id === id)
   }
   const inserted = async () => (await answer(send(`${address}/blocks`))).blocks
-  expect(await row()).toMatchObject({ published: true, changed: false })
+  expect(await row()).toMatchObject({ published: true, changed: false, types: ['text'] })
 
   const blocks = [text('', 'open'), use(synced)]
   const revision = await save(address, { format: 3, blocks })
   expect(await inserted()).toEqual([text('Live')])
-  expect(await row()).toMatchObject({ changed: true, hasSynced: false })
+  expect(await row()).toMatchObject({ changed: true, hasSynced: false, types: ['text'] })
 
   // Whoever may change patterns can do this, because it changes no email. It can be unfinished.
   const designer = await vocator.logInWithRole({ 'patterns.edit': 'all' })
@@ -265,7 +265,9 @@ test('someone inserts the live version of a normal pattern, and nothing else cha
   const publishing = designer(`${address}/publish`, { json: { revision } })
   expect(await answer(publishing)).toEqual({ emails: 0 })
   expect(await inserted()).toEqual(blocks)
-  expect(await row()).toMatchObject({ changed: false, hasSynced: true })
+  expect(await row()).toMatchObject({
+    ...{ changed: false, hasSynced: true, types: ['text', 'pattern'] },
+  })
   expect(await entries()).toEqual([['pattern.published', 'Footer', {}]])
 
   // The live version counts as a use, also when the draft does not have it any more.

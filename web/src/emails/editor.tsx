@@ -59,6 +59,7 @@ import {
   inOrder,
   insert,
   insertAll,
+  insertBeside,
   isColumns,
   isGroup,
   kindOf,
@@ -348,7 +349,7 @@ export function Editor({
   }
 
   /** A normal pattern gives blocks of its own. A synced one stays the same everywhere. */
-  const addPattern = ({ id, name }: PatternRow, place = placeAfter()) =>
+  const addPattern = ({ id, name }: Pick<PatternRow, 'id' | 'name'>, to: Target = placeAfter()) =>
     quickly(async () => {
       const pattern = await patterns.load(id)
       const added: Block[] = pattern.synced
@@ -356,11 +357,21 @@ export function Editor({
         : pattern.blocks.map((block) => duplicate(block, newId))
       if (!added.length) return void toast({ kind: 'info', title: ofPattern.empty })
       if (pattern.synced) patterns.keep(pattern)
-      show(insertAll(now.current, added, place), added[0]!.id)
+      const next =
+        'beside' in to
+          ? insertBeside(now.current, added, to, newId())
+          : insertAll(now.current, added, to)
+      // The email can be another one by now, or the pattern.
+      if (next === now.current) return
+      show(next, added[0]!.id)
       setNews(ofPattern.inserted(name))
     })
 
   function drop(what: Dragged, to: Target) {
+    if ('pattern' in what) {
+      const pattern = patterns.list.find(({ id }) => id === what.pattern)
+      return pattern && void addPattern(pattern, to)
+    }
     const { current } = now
     const block =
       'id' in what ? find(current, what.id)?.block : newBlock(what.type, newId(), current)
@@ -634,7 +645,14 @@ export function Editor({
               <h3 id={patternsTitle} className="font-semibold">
                 {ofPattern.patterns}
               </h3>
-              <PatternList patterns={patterns.list} onChoose={(pattern) => addPattern(pattern)} />
+              <PatternList
+                patterns={patterns.list}
+                onChoose={(pattern) => addPattern(pattern)}
+                onGrab={(event, { id, name, synced, types }) =>
+                  event.pointerType === 'mouse' &&
+                  grab(event, { pattern: id, types: synced ? ['pattern'] : (types ?? []) }, name)
+                }
+              />
             </section>
           )}
           <p className="mt-auto border-t border-line pt-4 text-small text-text-muted">

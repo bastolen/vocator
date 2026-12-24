@@ -16,6 +16,7 @@ import {
   inOrder,
   insert,
   insertAll,
+  insertBeside,
   isColumns,
   isGroup,
   kindOf,
@@ -432,6 +433,17 @@ test('what a pattern brings stays together, where all of it fits', () => {
   // A group and a synced pattern only go in the email itself.
   expect(put(line('x'), group('y', line('z')))).toBe('([a|b]) x (z) c')
   expect(put(line('x'), pattern('y'))).toBe('([a|b]) x y c')
+})
+
+test('several blocks can be next to another one, when all of them fit in a column', () => {
+  const put = (added: Block[], beside: string, at: number) =>
+    insertBeside(email, added, { beside, at }, 'n')
+  expect(show(put([line('x'), line('y')], 'e', 1))).toBe('a [b c|d] [e|x y]')
+  expect(show(put([line('x'), line('y')], 'r', 0))).toBe('a [x y|b c|d] e')
+  for (const no of [[], [line('x'), row('y', ['z'], [])], [pattern('x')]]) {
+    expect(put(no, 'e', 1)).toBe(email)
+  }
+  expect(put([line('x')], 'gone', 0)).toBe(email)
 })
 
 test('a synced pattern stays out of groups and columns', () => {

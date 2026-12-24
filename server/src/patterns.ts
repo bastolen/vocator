@@ -82,6 +82,9 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
       .select(['patterns.id', 'patterns.name', 'synced', 'changedAt', 'users.name as changedBy'])
       .select(sql<boolean>`published_revision is distinct from revision`.as('changed'))
       .select(sql<boolean>`published is not null`.as('published'))
+      .select(
+        sql<Block['type'][]>`jsonb_path_query_array(published, '$.blocks[*].type')`.as('types'),
+      )
       .select(sql<boolean>`coalesce(${hasPattern('published')}, false)`.as('hasSynced'))
       .where('deletedAt', 'is', null)
       .orderBy((row) => row.fn('lower', ['patterns.name']))

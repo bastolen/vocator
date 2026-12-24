@@ -46,8 +46,9 @@ You can also delete the selected blocks together.
 
 ## Insert a pattern
 
-You find your patterns below the blocks at the side of the editor. In every menu that adds a block, choose
-**Insert a pattern**. From six patterns on, you can search for a name.
+You find your patterns below the blocks at the side of the editor. Drag one to its place, or choose it to add it
+after the selected block. In every menu that adds a block, you can also choose **Insert a pattern**. From six
+patterns on, you can search for a name.
 
 All blocks of a pattern stay together. If one of them cannot be in the group or column where you are, they all
 come after it. A synced pattern is never in a group or in columns.

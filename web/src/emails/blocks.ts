@@ -355,6 +355,17 @@ export const insertAll = (blocks: Block[], added: Block[], place: Place): Block[
   )
 }
 
+/** Puts blocks under each other in a new column, see `putBeside`. */
+export function insertBeside(blocks: Block[], added: Block[], to: Beside, newId: string): Block[] {
+  const [first, ...rest] = added
+  if (!first || !added.every(({ type }) => fits(type, { row: to.beside, column: to.at }))) {
+    return blocks
+  }
+  const next = putBeside(blocks, first, to, newId)
+  const place = find(next, first.id)?.place
+  return place ? insertAll(next, rest, { ...place, index: 1 }) : blocks
+}
+
 /** Puts one block in a new group. Others can go in after that. */
 export const putInGroup = (blocks: Block[], id: string, newId: string): Block[] =>
   blocks.map((block) =>

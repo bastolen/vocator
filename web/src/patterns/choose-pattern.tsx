@@ -1,6 +1,6 @@
-import { SquaresFourIcon } from '@phosphor-icons/react'
-import { Button, Dialog, Glyph, SearchField, useWords } from '@vocator/ui-kit'
-import { useState } from 'react'
+import { DotsSixVerticalIcon, SquaresFourIcon } from '@phosphor-icons/react'
+import { Button, Dialog, cx, Glyph, SearchField, useWords } from '@vocator/ui-kit'
+import { useState, type PointerEvent } from 'react'
 import { words } from '../words.ts'
 import type { PatternRow } from './use-patterns.ts'
 import { patternWords } from './words.ts'
@@ -9,9 +9,12 @@ import { patternWords } from './words.ts'
 export function PatternList({
   patterns,
   onChoose,
+  onGrab,
 }: {
   patterns: PatternRow[]
   onChoose: (pattern: PatternRow) => void
+  /** For where someone can drag them into the email. */
+  onGrab?: (event: PointerEvent, pattern: PatternRow) => void
 }) {
   const text = useWords(patternWords)
   const [typed, setTyped] = useState('')
@@ -34,7 +37,11 @@ export function PatternList({
             <button
               type="button"
               onClick={() => onChoose(pattern)}
-              className="flex min-h-11 w-full items-center gap-3 rounded-control px-2 py-1.5 text-start font-medium hover:bg-quiet-hover active:bg-quiet-pressed"
+              onPointerDown={(event) => onGrab?.(event, pattern)}
+              className={cx(
+                'group flex min-h-11 w-full items-center gap-3 rounded-control px-2 py-1.5 text-start font-medium select-none hover:bg-quiet-hover active:bg-quiet-pressed',
+                onGrab && 'cursor-grab',
+              )}
             >
               <Glyph icon={SquaresFourIcon} size={18} className="shrink-0 text-link" />
               <span className="min-w-0 grow">
@@ -43,6 +50,13 @@ export function PatternList({
                   <span className="block text-small text-text-muted">{text.synced}</span>
                 )}
               </span>
+              {onGrab && (
+                <Glyph
+                  icon={DotsSixVerticalIcon}
+                  size={16}
+                  className="shrink-0 text-text-muted opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100"
+                />
+              )}
             </button>
           </li>
         ))}

@@ -13,6 +13,8 @@ export interface PatternRow {
   changed: boolean
   /** Whether there is a synced one in it. */
   hasSynced: boolean
+  /** The blocks that someone inserts, without what is in them. Nothing before it is published. */
+  types: Block['type'][] | null
   /** How many emails have it. Nobody knows that of a normal one, because they get a copy. */
   emails: number
   changedAt: string

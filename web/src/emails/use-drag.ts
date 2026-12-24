@@ -1,11 +1,20 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import type { Block } from '../../../server/src/email-content.ts'
-import { find, fits, isColumns, isGroup, type Beside, type NewKind, type Place } from './blocks.ts'
+import {
+  find,
+  fits,
+  isColumns,
+  isGroup,
+  type Beside,
+  type Kind,
+  type NewKind,
+  type Place,
+} from './blocks.ts'
 
 /** Moving a block with a mouse, a pen or a finger. The keyboard has its own way, see editor.tsx. */
 
-/** A block that is in the email, or a kind of block to add. */
-export type Dragged = { id: string } | { type: NewKind }
+/** A block that is in the email, a kind of block to add, or a pattern with these blocks. */
+export type Dragged = { id: string } | { type: NewKind } | { pattern: string; types: Kind[] }
 export type Target = Place | Beside
 
 interface Drop {
@@ -38,9 +47,11 @@ function look(canvas: HTMLElement, blocks: Block[], { what, x: from }: Drag, x: 
   const around = canvas.getBoundingClientRect()
   if (x < around.left - 40 || x > around.right + 40) return
   const own = 'id' in what ? find(blocks, what.id) : undefined
-  const type = own ? own.block.type : 'type' in what ? what.type : 'text'
+  const types: Kind[] = 'types' in what ? what.types : 'type' in what ? [what.type] : []
+  if (own) types.push(own.block.type)
+  const allFit = (spot: Parameters<typeof fits>[1]) => types.every((type) => fits(type, spot))
   // Whether it can be in a column.
-  const isLeaf = fits(type, { row: '', column: 0 })
+  const isLeaf = allFit({ row: '', column: 0 })
   const rtl = getComputedStyle(canvas).direction === 'rtl'
   // On a phone the columns are under each other, so there is nothing beside a block.
   const wide = matchMedia('(min-width: 640px)').matches
@@ -54,7 +65,7 @@ function look(canvas: HTMLElement, blocks: Block[], { what, x: from }: Drag, x: 
   }
   let list: HTMLElement = canvas
   let { over, target } = overIn(list)
-  if (over && target && isGroup(target) && fits(type, { row: target.id })) {
+  if (over && target && isGroup(target) && allFit({ row: target.id })) {
     const { top, bottom } = over.getBoundingClientRect()
     // Near its top and bottom is before and after the group.
     if (y > top + 8 && y < bottom - 8) {
