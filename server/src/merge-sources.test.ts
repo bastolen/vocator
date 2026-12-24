@@ -154,7 +154,7 @@ test('a field that an email or a pattern uses cannot be deleted', async () => {
   // Another field with the same start, and normal text, do not count.
   const text: Part = { type: 'text', text: 'contact:course' }
   await email(content([paragraph(field('contact:course_level'), text)]))
-  expect(await uses()).toEqual({ contacts: 0, emails: [], patterns: [], total: 0 })
+  expect(await uses()).toEqual({ contacts: 0, emails: [], patterns: [], rules: 0, total: 0 })
 
   const inText = await email(content([paragraph(field('contact:course'))]), 'A text')
   const inLink = await email(
@@ -178,11 +178,12 @@ test('a field that an email or a pattern uses cannot be deleted', async () => {
       { id: inCode.id, name: 'C code' },
     ],
     patterns: [{ id: pattern.id, name: 'Header' }],
+    rules: 0,
     total: 4,
   })
   // The names are only for people who may see them.
   const other = await vocator.logInWithRole({ 'fields.view': 'all' })
-  expect(await uses(other)).toEqual({ contacts: 0, emails: [], patterns: [], total: 4 })
+  expect(await uses(other)).toEqual({ contacts: 0, emails: [], patterns: [], rules: 0, total: 4 })
   const refused = await deleteField(course)
   expect([refused.status, (await refused.json()).code]).toEqual([409, 'field-in-use'])
 

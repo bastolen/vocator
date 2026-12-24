@@ -1,8 +1,15 @@
-import { EnvelopeSimpleIcon, PuzzlePieceIcon, SquaresFourIcon, UsersIcon } from '@phosphor-icons/react'
+import {
+  CopyIcon,
+  EnvelopeSimpleIcon,
+  PuzzlePieceIcon,
+  SquaresFourIcon,
+  UsersIcon,
+} from '@phosphor-icons/react'
 import { useUser } from '@vocator/plugin-kit/screen'
 import { useLanguage, useWords, type Icon } from '@vocator/ui-kit'
 import { useLocation } from 'react-router'
 import type { Plugin } from './app.tsx'
+import { duplicateWords } from './duplicates/words.ts'
 import { words } from './words.ts'
 
 export interface MenuScreen {
@@ -24,6 +31,7 @@ export const isOneScreen = ({ title, items }: MenuCategory) =>
 /** The categories of the menu, with the screens that this person may open. */
 export function useMenu(plugins: Plugin[]): MenuCategory[] {
   const text = useWords(words)
+  const duplicates = useWords(duplicateWords)
   const { may } = useUser()
   const { language } = useLanguage()
   const { pathname } = useLocation()
@@ -57,7 +65,11 @@ export function useMenu(plugins: Plugin[]): MenuCategory[] {
     {
       title: text.contacts,
       items: may('contacts.view')
-        ? [{ to: '/contacts', title: text.contacts, icon: UsersIcon }, ...addedTo('contacts')]
+        ? [
+            { to: '/contacts', title: text.contacts, icon: UsersIcon },
+            { to: '/contacts/duplicates', title: duplicates.possible, icon: CopyIcon },
+            ...addedTo('contacts'),
+          ]
         : addedTo('contacts'),
     },
     {

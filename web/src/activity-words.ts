@@ -85,6 +85,7 @@ const en = {
     mail: 'Email',
     pattern: 'Patterns',
     contact: 'Contacts',
+    duplicates: 'Duplicate rules',
     plugin: 'Plugins',
   } as Record<string, string>,
   kinds: {
@@ -309,6 +310,18 @@ const en = {
       label: 'Contact field erased',
       sentence: (who, what) => `${who} erased the values of the contact field ${what}`,
     },
+    'duplicates.made': {
+      label: 'Duplicate rule added',
+      sentence: (who, what) => `${who} added the duplicate rule ${what}`,
+    },
+    'duplicates.changed': {
+      label: 'Duplicate rule changed',
+      sentence: (who, what) => `${who} changed the duplicate rule ${what}`,
+    },
+    'duplicates.deleted': {
+      label: 'Duplicate rule deleted',
+      sentence: (who, what) => `${who} deleted the duplicate rule ${what}`,
+    },
     'plugin.added': {
       label: 'Plugin added',
       sentence: (_who, what) => `The plugin ${what} was added`,
@@ -395,6 +408,7 @@ const nl: typeof en = {
     mail: 'E-mail',
     pattern: 'Patronen',
     contact: 'Contacten',
+    duplicates: 'Dubbele contacten',
     plugin: 'Plugins',
   },
   kinds: {
@@ -639,6 +653,18 @@ const nl: typeof en = {
     'field.erased': {
       label: 'Contactveld gewist',
       sentence: (who, what) => `${who} heeft de waarden van het contactveld ${what} gewist`,
+    },
+    'duplicates.made': {
+      label: 'Regel voor dubbele contacten toegevoegd',
+      sentence: (who, what) => `${who} heeft de regel voor dubbele contacten ${what} toegevoegd`,
+    },
+    'duplicates.changed': {
+      label: 'Regel voor dubbele contacten gewijzigd',
+      sentence: (who, what) => `${who} heeft de regel voor dubbele contacten ${what} gewijzigd`,
+    },
+    'duplicates.deleted': {
+      label: 'Regel voor dubbele contacten verwijderd',
+      sentence: (who, what) => `${who} heeft de regel voor dubbele contacten ${what} verwijderd`,
     },
     'plugin.added': {
       label: 'Plugin toegevoegd',

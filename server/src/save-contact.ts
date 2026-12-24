@@ -1,0 +1,241 @@
+import type { Database, NewContactDetails, SavedContact, User } from '@vocator/plugin-kit/server'
+import { sql, type Kysely } from 'kysely'
+import {
+  addTagsTo,
+  Change,
+  lockFields,
+  nobody,
+  notKnown,
+  withoutEmpty,
+  withoutMissing,
+} from './contacts.ts'
+import { readValues, type FieldTypes } from './contact-fields.ts'
+import {
+  checkChanged,
+  comparable,
+  duplicatesOf,
+  findByRule,
+  findByUnique,
+  findDuplicates,
+  haveOtherIds,
+  lockDuplicates,
+  readRules,
+  showPairs,
+  type Comparable,
+  type PluginWays,
+} from './duplicates.ts'
+import type { FieldValue } from './field-types.ts'
+
+const Details = Change.omit({ ownerId: true })
+
+/** Software has no role, and sensitive fields are closed to it. */
+const software = { may: () => false } satisfies Pick<User, 'may'>
+
+interface Tools {
+  fieldTypes: FieldTypes
+  ways: PluginWays
+}
+
+/** A contact as it is saved now. */
+interface Known extends Comparable {
+  sharesEmail: boolean
+}
+
+/**
+ * Saves the details of someone that come from elsewhere, such as another system. The duplicate rules
+ * decide whether that changes a contact or adds one. It never guesses: when more than one contact can
+ * be meant, it adds another one and shows them all as possible duplicates.
+ */
+export function saveContact(
+  db: Kysely<Database>,
+  given: NewContactDetails,
+  tools: Tools,
+): Promise<SavedContact> {
+  const work = (transaction: Kysely<Database>) => save(transaction, given, tools)
+  return db.isTransaction ? work(db) : db.transaction().execute(work)
+}
+
+async function save(
+  db: Kysely<Database>,
+  given: NewContactDetails,
+  { fieldTypes, ways }: Tools,
+): Promise<SavedContact> {
+  const parsed = Details.safeParse(given)
+  if (!parsed.success) {
+    const field = parsed.error.issues[0]?.path[0]
+    return refused('check-input', field === undefined ? undefined : String(field))
+  }
+  const { addTags = [], removeTags = [], fields: custom = {}, ...rest } = parsed.data
+  const values = withoutMissing(rest)
+  await lockDuplicates(db)
+  const fields = await lockFields(db)
+  while (await checkChanged(db, ways));
+
+  /** Refuses in the same way as the form does, before anything changes. */
+  const read = (isNew: boolean) => readValues(fields, custom, software, isNew, fieldTypes)
+  try {
+    const filled = read(false)
+    const details: Comparable = { ...nobody, ...values, fields: withoutEmpty(filled) }
+    const { contact, candidates } = await findOne(db, details, ways)
+
+    if (!contact) {
+      read(true)
+      if (!details.email && !details.externalId) {
+        return { ...refused('contact-not-known'), possibleDuplicates: candidates }
+      }
+      const { id } = await db
+        .insertInto('contacts')
+        .values({
+          ...{ email: null, externalId: null, firstName: null, lastName: null, phone: null },
+          ...{ ...values, ownerId: null, createdBy: null },
+          fields: JSON.stringify(details.fields),
+          sharesEmail: (await othersWithEmail(db, details, false)).length > 0,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow()
+      return finish(id, 'added')
+    }
+
+    const after = { ...contact, ...values }
+    if (!after.email && !after.externalId) throw notKnown()
+    const hasNewEmail = after.email !== contact.email
+    if (hasNewEmail || after.externalId !== contact.externalId) {
+      const others = await othersWithEmail(db, after, contact.sharesEmail && !hasNewEmail)
+      if (others.length) {
+        const pairs = others.map((otherId) => ({
+          ...{ contactId: contact.id, otherId, reason: 'received' },
+        }))
+        await showPairs(db, pairs)
+        return {
+          ...refused('contact-email-taken', 'email'),
+          ...{ id: contact.id, possibleDuplicates: await duplicatesOf(db, contact.id) },
+        }
+      }
+    }
+    const emptied = Object.keys(filled).filter((name) => filled[name] === null)
+    await db
+      .updateTable('contacts')
+      .set({
+        ...{ ...values, changedAt: sql`now()` },
+        fields: sql<string>`(fields || ${JSON.stringify(details.fields)}::jsonb)
+          - ${emptied}::text[]`,
+      })
+      .where('id', '=', contact.id)
+      .execute()
+    return finish(contact.id, 'updated')
+  } catch (error) {
+    const { status, code, field } = error as { status?: number; code?: string; field?: string }
+    if (!status || !code) throw error
+    return refused(code, field)
+  }
+
+  async function finish(id: string, status: 'added' | 'updated'): Promise<SavedContact> {
+    if (removeTags.length) await removeTagsFrom(db, id, removeTags)
+    await addTagsTo(db, id, addTags)
+    await findDuplicates(db, [id], ways)
+    return { status, id, possibleDuplicates: await duplicatesOf(db, id) }
+  }
+}
+
+const refused = (problem: string, field?: string): SavedContact => ({
+  ...{ status: 'refused', problem, possibleDuplicates: [] },
+  ...(field !== undefined && { field }),
+})
+
+/**
+ * The one contact that these details are about. First the external ID decides, then the unique fields,
+ * the email address, and the rules that people made. The first that finds someone counts. Without a
+ * contact, `candidates` are all who can be meant.
+ */
+async function findOne(
+  db: Kysely<Database>,
+  details: Comparable,
+  ways: PluginWays,
+): Promise<{ contact?: Known; candidates: string[] }> {
+  const { externalId, email } = details
+  const one = async ({ id }: Comparable) => ({
+    contact: (await db
+      .selectFrom('contacts')
+      .select([...comparable, 'sharesEmail'])
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow()) as Known,
+    candidates: [],
+  })
+  const several = (found: Comparable[]) => ({ candidates: found.map(({ id }) => id) })
+  const readBy = (column: 'externalId' | 'email', value: string) =>
+    db
+      .selectFrom('contacts')
+      .select(comparable)
+      .where(column, '=', value)
+      .orderBy('id', 'desc')
+      .execute() as Promise<Comparable[]>
+
+  if (externalId) {
+    const [found] = await readBy('externalId', externalId)
+    if (found) return one(found)
+  }
+
+  const { rules, unique } = await readRules(db, ways)
+  const byUnique = new Map<string, Comparable>()
+  for (const { name } of unique) {
+    const value = details.fields[name] as FieldValue | undefined
+    if (value === undefined) continue
+    for (const found of await findByUnique(db, name, value)) {
+      if (!haveOtherIds(details, found)) byUnique.set(found.id, found)
+    }
+  }
+  if (byUnique.size) {
+    const found = [...byUnique.values()]
+    // When the email address points to one of them too, it is clear who is meant.
+    const both = found.filter((contact) => email && contact.email === email)
+    if (found.length === 1 || both.length === 1)
+      return one(both.length === 1 ? both[0]! : found[0]!)
+    return several(found)
+  }
+
+  if (email) {
+    const all = await readBy('email', email)
+    const found = all.filter((contact) => !haveOtherIds(details, contact))
+    if (found.length === 1) return one(found[0]!)
+    if (found.length > 1) {
+      // The newest one without an external ID was added for this address before.
+      const before = externalId ? undefined : found.find((contact) => !contact.externalId)
+      return before ? one(before) : several(found)
+    }
+  }
+
+  for (const rule of rules) {
+    const found = await findByRule(db, rule, details)
+    if (!found.length) continue
+    const [first] = found
+    const isClear = found.length === 1 && !haveOtherIds(details, first!)
+    return rule.action === 'update' && isClear ? one(first!) : several(found)
+  }
+  return { candidates: [] }
+}
+
+/** The contacts with this email address that cannot share it, in the same way as the database says. */
+async function othersWithEmail(
+  db: Kysely<Database>,
+  { id, email, externalId }: Comparable,
+  sharesEmail: boolean,
+) {
+  if (!email) return []
+  const isNew = id === nobody.id
+  const others = await db
+    .selectFrom('contacts')
+    .select(['id', 'externalId', 'sharesEmail'])
+    .where('email', '=', email)
+    .where('id', '<>', id)
+    .execute()
+  return others
+    .filter((other) => !externalId || !other.externalId)
+    .filter((other) => !(!isNew && other.id > id ? other.sharesEmail : sharesEmail))
+    .map((other) => other.id)
+}
+
+const removeTagsFrom = (db: Kysely<Database>, contactId: string, names: string[]) =>
+  sql`
+    delete from contact_tags using tags
+    where tag_id = tags.id and contact_id = ${contactId}
+      and lower(name) in (select lower(gone) from unnest(${names}::text[]) gone)`.execute(db)

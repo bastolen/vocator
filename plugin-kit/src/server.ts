@@ -45,6 +45,8 @@ export interface Database {
     activeAt: ColumnType<Date | null, Date | null | undefined, Date>
     /** False for an anonymous visitor, who has no email address and no external ID. */
     known: ColumnType<boolean, never, never>
+    /** Vocator added it with the email address of another one, because it was not clear who was meant. */
+    sharesEmail: Generated<boolean>
     sortName: ColumnType<string | null, never, never>
     search: ColumnType<string, never, never>
     /** The values of custom fields, by the name of the field, also of sensitive ones. */
@@ -256,6 +258,44 @@ export interface NewContactField {
  */
 export type FieldCheck = (value: any) => string | number | boolean | string[]
 
+/** What another system knows about someone. What you leave out stays as it is. */
+export interface NewContactDetails {
+  email?: string | null
+  /** The number or code that they have in the other system. Then an email address is not needed. */
+  externalId?: string | null
+  firstName?: string | null
+  lastName?: string | null
+  phone?: string | null
+  /** By the name of the field. `null` empties a field, and 0 does not. */
+  fields?: Record<string, string | number | boolean | string[] | null>
+  addTags?: string[]
+  removeTags?: string[]
+}
+
+export interface SavedContact {
+  /** `refused` when a value does not fit, or when it needs a person to decide. Nothing changed then. */
+  status: 'added' | 'updated' | 'refused'
+  /** Empty when it was refused before there was a contact. */
+  id?: string
+  /** The ids of contacts that may be the same person. People see them under Possible duplicates. */
+  possibleDuplicates: string[]
+  /** Why it was refused, such as `field-value` or `contact-email-taken`. */
+  problem?: string
+  /** The field that the problem is about. */
+  field?: string
+}
+
+/** A way to compare two values in a duplicate rule. */
+export interface Comparison {
+  /**
+   * Makes keys of a value, at most about twenty. Vocator only compares contacts with a key in common,
+   * so two values that are the same need at least one that is equal.
+   */
+  keys(value: string): string[]
+  /** Whether two values are close enough. The order of the two does not matter. */
+  same(one: string, other: string): boolean
+}
+
 /** What Vocator gives to the server part of a plugin. */
 export interface PluginContext {
   /** An Express router. Its routes live under `/auth/api/plugins/<id>`, only for logged-in users. */
@@ -283,6 +323,17 @@ export interface PluginContext {
    * What a colleague does with a contact is no activity.
    */
   contactWasActive(db: Kysely<Database>, contactId: string, at?: Date): Promise<void>
+  /**
+   * Adds a contact, or changes the one that is there already. The duplicate rules decide which. Give it
+   * your transaction to save something of your own along with it, and keep that short, because others
+   * who save a contact wait for it.
+   */
+  saveContact(db: Kysely<Database>, details: NewContactDetails): Promise<SavedContact>
+  /**
+   * Adds a way to compare fields in duplicate rules, by its key under `comparisons` in the
+   * package.json. Values of sensitive fields do not come here.
+   */
+  addComparison(key: string, comparison: Comparison): void
   /**
    * Adds a field to contacts, the first time that the plugin starts. The field and its values stay
    * when the plugin is gone, and a field that people deleted does not come back. The values are in

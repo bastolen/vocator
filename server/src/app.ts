@@ -1,6 +1,12 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Database, EmailBlock, FieldCheck, MailProvider } from '@vocator/plugin-kit/server'
+import type {
+  Comparison,
+  Database,
+  EmailBlock,
+  FieldCheck,
+  MailProvider,
+} from '@vocator/plugin-kit/server'
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { sql, type Kysely } from 'kysely'
 import { record, recordPlugins } from './activity.ts'
@@ -9,6 +15,10 @@ import { addressesRouter, createAddresses } from './addresses.ts'
 import { createAuth } from './auth.ts'
 import { addPluginField, contactFieldsRouter, type FieldTypes } from './contact-fields.ts'
 import { contactsRouter, contactWasActive } from './contacts.ts'
+import { openCountry } from './default-country.ts'
+import { checkSomeContacts, type PluginWays, type Way } from './duplicates.ts'
+import { duplicatesRouter } from './duplicates-routes.ts'
+import { saveContact } from './save-contact.ts'
 import { emailsRouter } from './emails.ts'
 import { mergeSourcesRouter } from './merge-sources.ts'
 import { createRedirects, isPage } from './redirects.ts'
@@ -27,6 +37,7 @@ import {
   importServerPart,
   listPlugins,
   type PluginBlockInfo,
+  type PluginComparison,
   type PluginFieldType,
   type PluginMenu,
   type PluginPart,
@@ -71,6 +82,7 @@ interface PluginInfo {
   blocks: PluginBlockInfo[]
   parts: PluginPart[]
   fieldTypes: PluginFieldType[]
+  comparisons: PluginComparison[]
   error: string | null
   screen: string | null
   style: string | null
@@ -89,6 +101,7 @@ export async function createApp({
 }: Options) {
   const vault = createVault(secret)
   const settings = createSettings(db, vault, env)
+  const country = openCountry(settings)
   const mailSettings = openMailSettings(settings)
   const mail = createMail(mailSettings, sendMail)
   const auth = createAuth({ db, publicUrl, secret, mail })
@@ -188,7 +201,9 @@ export async function createApp({
   api.use('/users', usersRouter({ db, auth, allow, mail }))
   // Plugins start later, and add their types of fields then.
   const fieldTypes: FieldTypes = new Map()
-  api.use('/contacts', contactsRouter({ db, allow, fieldTypes }))
+  const ways: PluginWays = new Map()
+  api.use('/contacts', contactsRouter({ db, allow, fieldTypes, ways }))
+  api.use('/duplicates', duplicatesRouter({ db, allow, ways, country: country.current }))
   api.use('/contact-fields', contactFieldsRouter({ db, allow, fieldTypes }))
   // Plugins start later, and add their blocks then.
   const maker = { publicUrl, plugins: createPluginBlocks() }
@@ -230,12 +245,14 @@ export async function createApp({
     parts,
     fieldTypes: ownTypes,
     mergeSources,
+    comparisons,
     problem = null,
     serverFile,
     screenDir,
   } of installed) {
     let error: string | null = problem
     const checks = new Map<string, FieldCheck>()
+    const ownWays = new Map<string, Comparison>()
     if (problem) console.error(`Plugin ${packageName} did not start. ${problem}`)
     else if (serverFile) {
       try {
@@ -249,6 +266,13 @@ export async function createApp({
           db,
           allow,
           contactWasActive,
+          saveContact: (db, details) => saveContact(db, details, { fieldTypes, ways }),
+          addComparison(key, comparison) {
+            if (!comparisons.some((known) => known.key === key)) {
+              throw new Error(`"${key}" is not under "comparisons" in the package.json.`)
+            }
+            ownWays.set(key, comparison)
+          },
           addContactField: (field) => addPluginField(db, { id, title, types: ownTypes }, field),
           checkFieldType(key, check) {
             if (!ownTypes.some((known) => known.key === key)) {
@@ -280,6 +304,8 @@ export async function createApp({
           },
         })
         refuseOpenRoutes(router)
+        const noWay = comparisons.find(({ key }) => !ownWays.has(key))
+        if (noWay) throw new Error(`server.ts does not add the comparison "${noWay.key}".`)
         const missing = blocks.find(({ key }) => !own.has(key))
         if (missing) throw new Error(`server.ts does not add the block "${missing.key}".`)
         for (const [key, block] of own) maker.plugins.add(id, key, block)
@@ -297,6 +323,9 @@ export async function createApp({
       for (const { key, base } of ownTypes) {
         fieldTypes.set(`${id}:${key}`, { base, check: checks.get(key) })
       }
+      for (const { key, types } of comparisons) {
+        ways.set(`${id}:${key}`, { ...pluginWay(`${id}:${key}`, ownWays.get(key)!), types })
+      }
     }
     const files = `/auth/plugin-files/${id}`
     if (screenDir) app.use(files, express.static(screenDir))
@@ -312,6 +341,7 @@ export async function createApp({
       blocks,
       parts,
       fieldTypes: ownTypes,
+      comparisons,
       error,
       screen: screenDir ? `${files}/index.js` : null,
       style: screenDir && existsSync(join(screenDir, 'style.css')) ? `${files}/style.css` : null,
@@ -340,8 +370,30 @@ export async function createApp({
   })
   app.use(handleError)
 
-  return app
+  return Object.assign(app, {
+    /** Does a part of the search for duplicates that waits, see `watchDuplicates`. */
+    checkContacts: async () => checkSomeContacts(db, ways, await country.current()),
+  })
 }
+
+/** A mistake in a plugin only means that nothing is the same, so the other rules go on. */
+function pluginWay(id: string, { keys, same }: Comparison): Way {
+  function attempt<Result>(work: () => Result, instead: Result) {
+    try {
+      return work()
+    } catch (error) {
+      console.error(`The comparison ${id} failed.`, error)
+      return instead
+    }
+  }
+  return {
+    keys: (text) => attempt(() => [...new Set(keys(text).map(String))].slice(0, mostKeys), []),
+    same: (one, other) => attempt(() => Boolean(same(one, other)), false),
+  }
+}
+
+/** Of one value. More would make the search slow for everyone. */
+const mostKeys = 50
 
 /** Express refuses a request of more than 100 kB itself, without a code for the screens. */
 const tooLarge = ({ status }: { status: number }) => (status === 413 ? 'too-large' : undefined)

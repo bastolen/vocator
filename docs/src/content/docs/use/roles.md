@@ -34,6 +34,7 @@ Whoever may edit or delete can also view.
 | --- | --- | --- | --- |
 | **Contacts** | See [contacts](contacts.md) with their details, tags and owner | Add and change contacts | Delete a contact for good |
 | **Contact fields** | See the settings of [contact fields](contact-fields.md) | Add, change and order fields | Delete, restore and erase fields |
+| **Duplicate rules** | See the [rules](duplicates.md#rules) that find duplicates | Add, change and order rules | Delete a rule |
 | **Emails** | See every email with its versions, copy the HTML, and see every picture | Make, change, copy and publish emails, send tests, and add pictures | Delete an email with all its versions, and pictures |
 | **Patterns** | See every pattern and where it is used, and insert them in emails | Make, change and rename patterns. To make or publish a synced one, someone also needs **Edit** for emails | Delete a pattern |
 | **Users** | See who can sign in, and with which role | Invite and change people, switch them off, and send a link for a new password | Delete anyone, except administrators |

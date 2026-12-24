@@ -4,6 +4,7 @@ import { createApp } from './app.ts'
 import { config } from './config.ts'
 import { eraseOldFields } from './contact-fields.ts'
 import { connect, migrate } from './database.ts'
+import { watchDuplicates } from './duplicates.ts'
 import type { SendMail } from './mail.ts'
 import { migrations } from './migrations/index.ts'
 import type { Env } from './settings.ts'
@@ -50,6 +51,7 @@ export async function start({ env, sendMail, log, webDir = config.webDir }: Opti
   )
 
   const app = await createApp({ ...config, ...(env && { env }), db, sendMail, log, webDir })
+  const duplicates = watchDuplicates(app.checkContacts)
   const server = app.listen(config.port, config.host, (error) => {
     if (error) throw error
     console.log(`Vocator is running. Open ${config.publicUrl}`)
@@ -57,7 +59,8 @@ export async function start({ env, sendMail, log, webDir = config.webDir }: Opti
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.once(signal, () => {
       clearInterval(cleaning)
-      server.close(() => db.destroy())
+      const stopped = duplicates.stop()
+      server.close(() => void stopped.then(() => db.destroy()))
     })
   }
 }

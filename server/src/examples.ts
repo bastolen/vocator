@@ -16,6 +16,7 @@ const roles: { name: string; description: string; permissions: Permissions }[] =
       ...{ 'contacts.view': 'all', 'contacts.edit': 'all', 'contacts.delete': 'all' },
       ...{ 'fields.view': 'all', 'fields.edit': 'all', 'fields.delete': 'all' },
       'contacts.sensitive': 'all',
+      ...{ 'duplicates.view': 'all', 'duplicates.edit': 'all', 'duplicates.delete': 'all' },
       ...{ 'emails.view': 'all', 'emails.edit': 'all', 'emails.delete': 'all' },
       ...{ 'patterns.view': 'all', 'patterns.edit': 'all', 'patterns.delete': 'all' },
       'hello.greet': 'all',
@@ -69,6 +70,7 @@ const contacts = Array.from({ length: 128 }, (_, n) => {
     activeDaysAgo: n % 7 === 3 ? null : Math.min(130 - n, ((n * 37) % 90) ** 2 / 90 + 0.05),
     owner: n % 5 < 3 ? n % 5 : undefined,
     tags: tagNames.filter((_, at) => (n + at * 2) % 5 === 0),
+    fields: {} as Record<string, string>,
   }
 })
 contacts.push(
@@ -76,7 +78,7 @@ contacts.push(
   ...['Karin', 'Tom', 'Lisa'].map((firstName, n) => ({
     ...{ firstName, lastName: 'van Dijk', email: 'family.vandijk@example.com', phone: null },
     ...{ externalId: `AN-${2000 + n}`, daysAgo: 1, activeDaysAgo: n ? n / 4 : null },
-    ...{ owner: 1, tags: n ? ['Student'] : [] },
+    ...{ owner: 1, tags: n ? ['Student'] : [], fields: {} },
   })),
   // Only an email address, only an external ID, a long name and a name from right to left.
   ...[
@@ -88,13 +90,24 @@ contacts.push(
     },
     { firstName: 'ليلى', lastName: 'حداد', email: 'layla.haddad@example.com', externalId: null },
   ].map((contact, n) => ({
-    ...{ ...contact, phone: null, daysAgo: 0.1, owner: undefined, tags: [] },
+    ...{ ...contact, phone: null, daysAgo: 0.1, owner: undefined, tags: [], fields: {} },
     activeDaysAgo: n === 3 ? 0.005 : null,
+  })),
+  // Two who are probably there twice: one by the phone number, one by the name and the birthdate.
+  {
+    ...{ firstName: 'J.', lastName: 'Bakker', email: 'joris@bakkerij.example', externalId: null },
+    ...{ phone: '0031 655501007', daysAgo: 2, activeDaysAgo: 1.5, owner: 1, tags: ['Newsletter'] },
+    fields: {},
+  },
+  ...['eva.berg@example.com', 'eva@vandenberg.example'].map((email, n) => ({
+    ...{ firstName: 'Eva', lastName: 'van den Berg', email, externalId: null, phone: null },
+    ...{ daysAgo: 3 - n, activeDaysAgo: null, owner: 1, tags: [] },
+    fields: { birthdate: '1991-04-12' },
   })),
   // Anonymous visitors.
   ...Array.from({ length: 3 }, () => ({
     ...{ firstName: null, lastName: null, email: null, externalId: null, phone: null },
-    ...{ daysAgo: 0, activeDaysAgo: 0, owner: undefined, tags: [] },
+    ...{ daysAgo: 0, activeDaysAgo: 0, owner: undefined, tags: [], fields: {} },
   })),
 )
 
@@ -133,11 +146,11 @@ if (await db.selectFrom('users').select('id').limit(1).executeTakeFirst()) {
     .returning(['id', 'name'])
     .execute()
   const ago = (days: number) => new Date(Date.now() - days * 86_400_000)
-  for (const { daysAgo, activeDaysAgo, owner, tags: chosen, ...contact } of contacts) {
+  for (const { daysAgo, activeDaysAgo, owner, tags: chosen, fields, ...contact } of contacts) {
     const { id: contactId } = await db
       .insertInto('contacts')
       .values({
-        ...contact,
+        ...{ ...contact, fields: JSON.stringify(fields) },
         createdAt: ago(daysAgo),
         activeAt: activeDaysAgo === null ? null : ago(activeDaysAgo),
         ownerId: owner === undefined ? null : owners[owner]!.id,

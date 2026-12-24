@@ -1,5 +1,14 @@
 import { api, type Contact } from '@vocator/plugin-kit/screen'
-import { Button, Columns, Field, FormErrors, Notice, useLanguage, useWords } from '@vocator/ui-kit'
+import {
+  Button,
+  Columns,
+  Field,
+  FormErrors,
+  Notice,
+  TextLink,
+  useLanguage,
+  useWords,
+} from '@vocator/ui-kit'
 import { useState } from 'react'
 import type { FieldValue } from '../../../server/src/field-types.ts'
 import { ValueField } from '../fields/field-value.tsx'
@@ -8,11 +17,20 @@ import { fieldWords } from '../fields/words.ts'
 import { FormScreen, useKeepTyped } from '../form-screen.tsx'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
-import { useAboutContacts } from './use-contacts.ts'
+import { hasName, useAboutContacts, useNameOf } from './use-contacts.ts'
 import { contactWords } from './words.ts'
 
 const names = ['firstName', 'lastName', 'email', 'phone', 'externalId'] as const
 type Values = Record<(typeof names)[number], string>
+
+/** The contacts that may be the same person as the one in the form. */
+interface Similar {
+  /** The unique fields with a value that another contact has too. */
+  used: string[]
+  /** Only those that this person may see. */
+  contacts: Contact[]
+  total: number
+}
 
 const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
 
@@ -41,9 +59,8 @@ export function ContactForm({
   const custom = about?.fields.filter(({ sensitive }) => !sensitive || about.maySeeSensitive) ?? []
   const [filled, setFilled] = useState<Record<string, FieldValue | null>>({})
   const [wrong, setWrong] = useState<{ round: number; errors: Record<string, string> }>()
-  /** The values that another contact has too, as they were when someone tried to save. */
-  const [used, setUsed] = useState<{ names: string[]; values: string }>()
-  const { locale } = useLanguage()
+  /** Who may be the same person, for the values that someone tried to save. */
+  const [similar, setSimilar] = useState<Similar & { values: string }>()
   const { busy, run, error, problem, clear } = useTask()
   const different = names.filter((name) => values[name] !== (contact?.[name] ?? ''))
   const valueOf = (name: string) =>
@@ -51,11 +68,14 @@ export function ContactForm({
   const changed = Object.keys(filled).filter(
     (name) => JSON.stringify(filled[name]) !== JSON.stringify(contact?.fields[name] ?? null),
   )
-  const unique = custom.filter(({ name, isUnique }) => isUnique && changed.includes(name))
-  const uniqueValues = Object.fromEntries(
-    unique.flatMap(({ name }) => (filled[name] === null ? [] : [[name, filled[name]]])),
-  )
-  const isWarned = used?.values === JSON.stringify(uniqueValues)
+  // Only what is different, so it does not undo what a colleague changed in the meantime.
+  const json = {
+    ...Object.fromEntries(different.map((name) => [name, values[name]])),
+    ...(changed.length && {
+      fields: Object.fromEntries(changed.map((name) => [name, filled[name]])),
+    }),
+  }
+  const isWarned = similar?.values === JSON.stringify(json)
   const typed = useKeepTyped(
     different.some((name) => values[name].trim() || contact?.[name]) || changed.length > 0,
   )
@@ -83,24 +103,14 @@ export function ContactForm({
       return setWrong((before) => ({ round: (before?.round ?? 0) + 1, errors }))
     }
     setWrong(undefined)
-    // Only what is different, so it does not undo what a colleague changed in the meantime.
-    const json = {
-      ...Object.fromEntries(different.map((name) => [name, values[name]])),
-      ...(changed.length && {
-        fields: Object.fromEntries(changed.map((name) => [name, filled[name]])),
-      }),
-    }
     let id = contact?.id
     let mustAsk = false
     const work = async () => {
       // They get the warning once, and can then save it anyway.
-      if (Object.keys(uniqueValues).length && !isWarned) {
-        const json = { id, fields: uniqueValues }
-        const answer = await api<{ used: string[] }>('/contacts/used-values', { json })
-        mustAsk = answer.used.length > 0
-        if (mustAsk) {
-          return setUsed({ names: answer.used, values: JSON.stringify(uniqueValues) })
-        }
+      if (Object.keys(json).length && !isWarned) {
+        const answer = await api<Similar>('/contacts/similar', { json: { id, ...json } })
+        mustAsk = answer.total > 0 || answer.used.length > 0
+        if (mustAsk) return setSimilar({ ...answer, values: JSON.stringify(json) })
       }
       if (id) await api(`/contacts/${id}`, { method: 'PATCH', json })
       else id = (await api<{ id: string }>('/contacts', { json })).id
@@ -173,17 +183,50 @@ export function ContactForm({
           ))}
         </fieldset>
       ))}
-      <div role="alert" ref={(box) => void (isWarned && box?.scrollIntoView({ block: 'nearest' }))}>
+      <div role="alert" ref={(box) => void (isWarned && box?.scrollIntoView({ block: 'center' }))}>
         {isWarned && (
-          <Notice tone="wait" title={text.usedTitle}>
-            {text.usedText(
-              new Intl.ListFormat(locale).format(
-                custom.filter(({ name }) => used!.names.includes(name)).map(({ title }) => title),
-              ),
-            )}
-          </Notice>
+          <SimilarNotice
+            similar={similar!}
+            unique={custom
+              .filter(({ name }) => similar!.used.includes(name))
+              .map(({ title }) => title)}
+          />
         )}
       </div>
     </FormScreen>
+  )
+}
+
+function SimilarNotice({ similar, unique }: { similar: Similar; unique: string[] }) {
+  const text = useWords(contactWords)
+  const { locale, number } = useLanguage()
+  const nameOf = useNameOf()
+  const { contacts, total } = similar
+  const hidden = total - contacts.length
+  return (
+    <Notice stacked tone="wait" title={total ? text.similarTitle : text.usedTitle}>
+      {unique.length > 0 && <p>{text.usedText(new Intl.ListFormat(locale).format(unique))}</p>}
+      {total > 0 && (
+        <ul className="my-1.5 flex flex-col gap-1">
+          {contacts.map((contact) => (
+            <li key={contact.id} className="wrap-anywhere">
+              {/* In a new tab, so what someone typed stays. */}
+              <TextLink to={`/contacts/${contact.id}`} target="_blank">
+                <bdi>{nameOf(contact)}</bdi>
+                <span className="sr-only"> {text.newTab}</span>
+              </TextLink>
+              {contact.email && hasName(contact) && (
+                <>
+                  {' '}
+                  <bdi>{contact.email}</bdi>
+                </>
+              )}
+            </li>
+          ))}
+          {hidden > 0 && <li>{text.similarHidden(hidden, number(hidden))}</li>}
+        </ul>
+      )}
+      {total > 0 && <p>{text.similarText}</p>}
+    </Notice>
   )
 }

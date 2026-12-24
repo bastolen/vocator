@@ -205,7 +205,8 @@ export function contactFieldsRouter({ db, allow, fieldTypes }: RouterOptions) {
       // Someone who may not see emails only hears how many there are.
       emails: user.may('emails.view') ? uses.emails : [],
       patterns: user.may('patterns.view') ? uses.patterns : [],
-      total: uses.emails.length + uses.patterns.length,
+      rules: uses.rules,
+      total: uses.emails.length + uses.patterns.length + uses.rules,
     })
   })
 
@@ -220,9 +221,9 @@ export function contactFieldsRouter({ db, allow, fieldTypes }: RouterOptions) {
         .returning(['name', 'title', 'searchable'])
         .executeTakeFirst()
       if (!field) throw noField()
-      const { emails, patterns } = await findUses(transaction, field.name)
-      if (emails.length + patterns.length) {
-        throw fail(409, 'An email or a pattern uses this field.', 'field-in-use')
+      const { emails, patterns, rules } = await findUses(transaction, field.name)
+      if (emails.length + patterns.length + rules) {
+        throw fail(409, 'An email, pattern or duplicate rule uses this field.', 'field-in-use')
       }
       if (field.searchable) await refreshSearch(transaction, field.name)
       await write(transaction, request, 'field.deleted', { id, name: field.title })
@@ -274,7 +275,7 @@ export const readFields = (db: Kysely<Database>) =>
 
 export type ContactField = Awaited<ReturnType<typeof readFields>>[number]
 
-export const maySeeSensitive = (user: User) => user.may('contacts.sensitive')
+export const maySeeSensitive = (user: Pick<User, 'may'>) => user.may('contacts.sensitive')
 
 /** What a plugin says about a field is checked in the same way as what a person fills in. */
 export async function addPluginField(
@@ -334,7 +335,7 @@ export function visibleValues(
 export function readValues(
   fields: ContactField[],
   given: Record<string, unknown>,
-  user: User,
+  user: Pick<User, 'may'>,
   isNew: boolean,
   types: FieldTypes,
 ) {
@@ -502,7 +503,12 @@ async function findUses(db: Kysely<Database>, name: string) {
     select id, name from patterns
     where deleted_at is null and (draft::text ~ ${tag} or published::text ~ ${tag})
     order by lower(name), id`.execute(db)
-  return { emails, patterns }
+  const rules = await db
+    .selectFrom('duplicateRules')
+    .select('id')
+    .where(sql<boolean>`fields @> ${JSON.stringify([{ name }])}::jsonb`)
+    .execute()
+  return { emails, patterns, rules: rules.length }
 }
 
 const write = (

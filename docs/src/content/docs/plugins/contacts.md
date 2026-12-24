@@ -1,6 +1,6 @@
 ---
 title: Contacts
-description: Add columns, cards, tabs, actions and fields to the contacts of Vocator.
+description: Add columns, cards, tabs, actions and fields to the contacts of Vocator, and save contacts.
 sidebar:
   order: 6
 ---
@@ -100,6 +100,65 @@ await db
 
 A choice has the value of the option and not the label. Several choices are a list of values. Do not use fields that
 are sensitive: `contactFields` has a column `sensitive` for that.
+
+## Save a contact
+
+When your plugin gets people from another system, give them to `saveContact`. It looks for the contact with the
+[duplicate rules](../use/duplicates.md), and adds one when there is none:
+
+```ts title="src/server.ts"
+const { status, id, possibleDuplicates, problem } = await db.transaction().execute((transaction) =>
+  saveContact(transaction, {
+    externalId: 'C-1042',
+    email: 'sanne@example.com',
+    firstName: 'Sanne',
+    fields: { city: 'Utrecht' },
+    addTags: ['Webshop'],
+  }),
+)
+```
+
+What you leave out stays as it is, and `null` or an empty text empties a field. A contact needs an email address or an
+external ID, but to change one, a unique field is enough.
+
+| Answer | What it means |
+| --- | --- |
+| `status` | `added`, `updated` or `refused` |
+| `id` | The contact |
+| `possibleDuplicates` | Ids of contacts that may be the same person. People see them in Vocator |
+| `problem` and `field` | Why it was refused, such as `field-value`, and the field it is about |
+
+Nothing is saved when it is refused. Keep the transaction short, because others who save a contact wait for it.
+
+## Add a way to compare
+
+People choose in a duplicate rule how to compare a field. Your plugin can add a way, for fields of the type `text`,
+`email`, `phone` or `url`:
+
+```json title="package.json"
+"vocator": {
+  "id": "hello",
+  "title": "Hello",
+  "comparisons": [
+    { "key": "words", "title": "words in any order", "types": ["text"] }
+  ]
+}
+```
+
+```ts title="src/server.ts"
+const inOrder = (text: string) => text.toLowerCase().split(/\s+/).toSorted().join(' ')
+
+addComparison('words', {
+  keys: (text) => [inOrder(text)],
+  same: (one, other) => inOrder(one) === inOrder(other),
+})
+```
+
+Vocator does not compare every contact with every other one. `keys` gives one or more keys for a value, and only
+contacts with a key in common are compared with `same`. Give at most about twenty keys.
+
+Without your plugin, a rule that uses it stops working until the plugin is back. Values of sensitive fields never go
+to a plugin.
 
 ## Add a type of field
 

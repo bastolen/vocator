@@ -24,12 +24,21 @@ const plugin: ServerPlugin = async ({
   addEmailBlock,
   addEmailPattern,
   checkFieldType,
+  addComparison,
 }) => {
   addEmailBlock('greeting', greetingBlock)
   addEmailPattern('welcome', welcomePattern)
   checkFieldType('stars', (stars: number) => {
     if (![1, 2, 3, 4, 5].includes(stars)) throw new Error('Choose one to five stars.')
     return stars
+  })
+
+  // "Anna Maria" and "Maria Anna" are the same in a duplicate rule.
+  const inOrder = (text: string) =>
+    text.toLowerCase().split(/\s+/).filter(Boolean).toSorted().join(' ')
+  addComparison('words', {
+    keys: (text) => [inOrder(text)],
+    same: (one, other) => inOrder(one) === inOrder(other),
   })
 
   await migrate({

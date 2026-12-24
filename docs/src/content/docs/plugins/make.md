@@ -31,6 +31,8 @@ Your function in `server.ts` gets:
 | `addEmailPattern('new-course', { … })` | Adds [a pattern to the email editor](email-blocks.md#patterns) |
 | `addContactField({ … })` | Adds [a field to contacts](contacts.md#add-a-field) |
 | `checkFieldType('stars', …)` | Checks the values of [a type of field](contacts.md#add-a-type-of-field) |
+| `saveContact(…)` | Adds or changes [a contact](contacts.md#save-a-contact), by the duplicate rules |
+| `addComparison('words', { … })` | Adds [a way to compare](contacts.md#add-a-way-to-compare) in duplicate rules |
 | `migrate({ … })` | Creates and changes [your own tables](tables.md) |
 
 Check input with [Zod](https://zod.dev). Vocator answers with status 400 when it does not match.

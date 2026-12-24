@@ -40,6 +40,8 @@ interface Use {
   contacts: number
   emails: { id: string; name: string }[]
   patterns: { id: string; name: string }[]
+  /** How many duplicate rules. */
+  rules: number
   total: number
 }
 
@@ -332,13 +334,14 @@ function DeleteField({
   )
 }
 
-/** What has a merge tag of the field, with a link to each. */
+/** What has a merge tag of the field or compares it, with a link to each. */
 function InUse({ title, use, onClose }: { title: string; use: Use; onClose: () => void }) {
+  const { may } = useUser()
   const text = useWords(fieldWords)
   const own = useWords(words)
   const { number } = useLanguage()
-  const { emails, patterns, total } = use
-  const hidden = total - emails.length - patterns.length
+  const { emails, patterns, rules, total } = use
+  const hidden = total - emails.length - patterns.length - rules
   return (
     <Dialog
       open
@@ -354,6 +357,12 @@ function InUse({ title, use, onClose }: { title: string; use: Use; onClose: () =
         {patterns.map(({ id, name }) => (
           <ListItem key={id} title={name} detail={text.usesPattern} to={`/patterns/${id}`} />
         ))}
+        {rules > 0 && (
+          <ListItem
+            title={text.usesRules(rules, number(rules))}
+            to={may('duplicates.view') ? '/settings/duplicate-rules' : undefined}
+          />
+        )}
         {hidden > 0 && <ListItem title={text.inUseHidden(hidden, number(hidden))} />}
       </List>
     </Dialog>

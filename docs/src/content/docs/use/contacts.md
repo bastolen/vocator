@@ -29,6 +29,12 @@ Below these are the [contact fields](contact-fields.md) that your team added.
 Two contacts can only have the same email address when each of them has its own external ID, such as a parent
 and a child with one address between them. No two contacts can have the same external ID.
 
+### Someone who may be there already
+
+When you save a contact that looks like another one, Vocator first shows who that is. Choose a name to open that
+contact in a new tab, or **Save anyway** when it is someone else, or when you are not sure. Both are then in the
+list of [possible duplicates](duplicates.md).
+
 ## Find a contact
 
 Type a part of a name, email address, phone number or external ID in the search field. It also looks in
