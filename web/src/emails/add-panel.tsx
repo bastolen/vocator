@@ -13,6 +13,7 @@ import { useId, useState, type PointerEvent, type ReactNode } from 'react'
 import { findPatterns, PatternCards, PatternList } from '../patterns/choose-pattern.tsx'
 import type { Choice } from '../patterns/use-patterns.ts'
 import { patternWords } from '../patterns/words.ts'
+import { isMac } from '../device.ts'
 import { blockIcons } from './block.tsx'
 import type { Added, NewKind, PluginKind } from './blocks.ts'
 import { matches } from './find.ts'
@@ -21,7 +22,7 @@ import { usePluginBlocks } from './plugin-blocks.tsx'
 import { emailWords } from './words.ts'
 
 /** The kinds of blocks that someone can add, with what belongs together in one group. */
-const kindGroups = [
+export const kindGroups = [
   {
     group: 'text',
     kinds: ['heading', 'text', 'list', 'quote', 'pullQuote', 'table', 'details', 'preformatted'],
@@ -45,6 +46,7 @@ export function AddPanel({
   onAdd,
   onPattern,
   onGrab,
+  onLeave,
   isLow,
   className,
 }: {
@@ -54,6 +56,8 @@ export function AddPanel({
   onAdd: (type: Added) => void
   onPattern: (pattern: Choice) => void
   onGrab: (event: PointerEvent, what: Dragged, label: string) => void
+  /** Someone goes back to the email from the search. */
+  onLeave: () => void
   /** Then the search scrolls along, or there is hardly any room for the blocks. */
   isLow?: boolean
   className?: string
@@ -148,16 +152,19 @@ export function AddPanel({
     >
       <SearchField
         id={searchId}
+        data-search
+        aria-keyshortcuts="Meta+/ Control+/"
         label={mayView ? text.searchAll : text.searchBlocks}
         // The panel is too narrow for all of it.
-        placeholder={text.search}
+        placeholder={`${text.search} (\u2066${isMac ? '⌘/' : 'Ctrl+/'}\u2069)`}
         className="w-full shrink-0"
         maxLength={200}
         value={typed}
         onChange={({ target }) => setTyped(target.value)}
         onKeyDown={(event) => {
-          if (event.key !== 'Escape' || !typed) return
+          if (event.key !== 'Escape') return
           event.preventDefault()
+          if (!typed) return onLeave()
           setTyped('')
         }}
       />

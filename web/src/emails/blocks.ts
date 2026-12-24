@@ -504,6 +504,28 @@ export function leaveQuote(block: Quote, newId: () => string) {
   return { blocks: [{ ...block, lines: block.lines.slice(0, -1) }, text], at }
 }
 
+type Heading = Extract<Leaf, { type: 'heading' }>
+
+/** Enter in a heading: what is after the cursor goes on as a text. */
+export function splitHeading(block: Heading, before: Part[], after: Part[], newId: () => string) {
+  const id = newId()
+  const text = (text: Part[]): Leaf => ({ id, type: 'text', lines: [{ text }] })
+  // At the start, that makes room above it, and the heading stays a heading.
+  if (!before.length && after.length) return { blocks: [text([]), block], at: block.id }
+  return { blocks: [{ ...block, text: before }, text(after)], at: id }
+}
+
+/** What stays before and after a paragraph, when something else comes in its place. */
+export function aroundLine(block: Text | Heading, index: number, newId: () => string) {
+  const part = (lines: Line[], id: string): Leaf[] =>
+    lines.every(({ text }) => isEmpty(text)) ? [] : [{ ...(block as Text), id, lines }]
+  const lines = block.type === 'text' ? block.lines : []
+  return {
+    before: part(lines.slice(0, index), block.id),
+    after: part(lines.slice(index + 1), newId()),
+  }
+}
+
 /** Every line on its own. The name below a quote is one too, so no words get lost. */
 const linesOf = (block: Extract<Leaf, { type: WrittenKind }>): Line[] => {
   if (block.type === 'text') return block.lines

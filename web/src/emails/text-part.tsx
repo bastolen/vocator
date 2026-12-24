@@ -31,6 +31,7 @@ export function TextPart({
   className,
   onLines,
   onActive,
+  onEmpty,
   onPaste,
 }: {
   kind: Kind
@@ -41,6 +42,8 @@ export function TextPart({
   className?: string
   onLines: (lines: Item[]) => void
   onActive: (active: Active) => void
+  /** Someone deletes while there is nothing. */
+  onEmpty?: (go: 'before' | 'after') => void
   onPaste?: (data: DataTransfer) => boolean
 }) {
   const text = useWords(emailWords)
@@ -51,6 +54,7 @@ export function TextPart({
     hintId,
     fields: text.fields,
     onLines,
+    onEmpty,
     onPaste,
   })
   const isEmpty = lines.every(({ text }) => !text.length)

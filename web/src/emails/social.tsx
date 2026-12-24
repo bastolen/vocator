@@ -21,6 +21,7 @@ import {
 import { finalOf, Frame, type Tools } from './block.tsx'
 import { LinkField } from './link-field.tsx'
 import { boxCss, classesOf, textCss } from './look.ts'
+import { enter } from './media.tsx'
 import { emailWords } from './words.ts'
 
 /** The most icons that the server takes. */
@@ -76,6 +77,8 @@ export function SocialBlock({
       block={block}
       label={label}
       tools={tools}
+      enterTo="network"
+      onEnter={links.length ? undefined : () => enter(block.id)}
       settings={
         <>
           {links.length > 0 && (
@@ -205,6 +208,8 @@ export function SocialBlock({
                 <button
                   {...open}
                   type="button"
+                  data-choose
+                  tabIndex={-1}
                   className="flex h-8 items-center gap-1.5 rounded-control border border-rose/50 bg-[#fae1ea] px-2.5 font-sans text-small font-semibold text-mulberry outline-mulberry hover:bg-[#f5cddb] max-sm:h-11"
                 >
                   <PlusIcon aria-hidden size={14} />

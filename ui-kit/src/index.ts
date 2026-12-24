@@ -90,3 +90,4 @@ export {
   type SizeFieldProps,
 } from './components/styling.tsx'
 export { TypedChoices, type TypedChoicesProps } from './components/typed-choices.tsx'
+export { TypedList, type TypedListProps } from './components/typed-list.tsx'

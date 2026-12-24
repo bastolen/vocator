@@ -25,3 +25,7 @@ export function readDevice(userAgent: string | null) {
   const system = find(systems)
   return { browser: find(browsers), system, phone: /iPhone|Android/.test(system ?? '') }
 }
+
+/** For the names of keys. */
+export const isMac = /Mac|iPhone|iPad/.test(navigator.userAgent)
+export const altKey = isMac ? '⌥' : 'Alt'

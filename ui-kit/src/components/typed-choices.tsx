@@ -1,10 +1,8 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
-import { cx } from './base.tsx'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useText } from './language.tsx'
 import { findField, rangeOf, readTags, readText, searchFields, tagAt } from './merge-tags.ts'
 import type { MergeFieldName } from './merge-tags.ts'
-import { FoundCount, useActiveInView } from './menus.tsx'
-import { Options, optionId } from './select.tsx'
+import { TypedList } from './typed-list.tsx'
 
 export interface TypedChoicesProps {
   /** The element where someone writes. It has to be there before this one shows. */
@@ -47,7 +45,6 @@ function findTyped(editor: HTMLElement) {
  */
 export function TypedChoices({ editor, label, choices, onChoose }: TypedChoicesProps) {
   const id = useId()
-  const list = useRef<HTMLDivElement>(null)
   const text = useText()
   const [typed, setTyped] =
     useState<NonNullable<NonNullable<ReturnType<typeof findTyped>>['typed']>>()
@@ -57,8 +54,6 @@ export function TypedChoices({ editor, label, choices, onChoose }: TypedChoicesP
   const options = typed ? find(typed.words) : []
   const at = Math.min(active, options.length - 1)
   const open = options.length > 0
-  const activeId = open ? optionId(id, at) : undefined
-  useActiveInView(activeId)
 
   function find(words: string) {
     return searchFields(choices, words).map(({ id, label }) => ({ value: id, label }))
@@ -174,79 +169,18 @@ export function TypedChoices({ editor, label, choices, onChoose }: TypedChoicesP
     }
   }, [])
 
-  useEffect(() => {
-    const element = editor()
-    if (!element || !activeId) return
-    element.setAttribute('aria-controls', id)
-    element.setAttribute('aria-activedescendant', activeId)
-    return () => {
-      element.removeAttribute('aria-controls')
-      element.removeAttribute('aria-activedescendant')
-    }
-  }, [activeId, id])
-
-  useLayoutEffect(() => {
-    const element = list.current
-    if (!element || !typed) return
-    element.showPopover()
-    const place = () => {
-      const at = typed.range.getBoundingClientRect()
-      const { offsetWidth: width, offsetHeight: height, style } = element
-      const below = at.bottom + 6
-      const top = below + height > innerHeight - 8 ? Math.max(8, at.top - height - 6) : below
-      const rtl = getComputedStyle(element).direction === 'rtl'
-      const left = rtl ? at.right - width : at.left
-      style.top = `${top}px`
-      style.left = `${Math.max(8, Math.min(left, innerWidth - width - 8))}px`
-    }
-    place()
-    addEventListener('scroll', place, true)
-    addEventListener('resize', place)
-    return () => {
-      removeEventListener('scroll', place, true)
-      removeEventListener('resize', place)
-    }
-  }, [typed, options.length])
-
   return (
     <>
       {open && (
-        <div
-          ref={list}
-          id={id}
-          popover="manual"
-          role="listbox"
-          aria-label={label}
-          dir={document.documentElement.dir}
-          lang={document.documentElement.lang}
-          data-surface="white"
-          // The focus stays in the text.
-          onMouseDown={(event) => event.preventDefault()}
-          className={cx(
-            'v-tools fixed inset-auto m-0 max-h-72 w-60 max-w-[calc(100vw-16px)] overflow-y-auto',
-            'rounded-control border border-control-border bg-float p-1 text-start font-sans text-body text-text shadow-panel',
-          )}
-        >
-          <p aria-hidden className="px-3 pt-2 pb-1 text-small font-normal text-text-muted">
-            {label}
-          </p>
-          <Options
-            id={id}
-            options={options}
-            value=""
-            active={at}
-            onActive={setActive}
-            onChoose={({ value }) => choose(value)}
-          />
-          <p
-            aria-hidden
-            className="mt-1 border-t border-line px-3 pt-2 pb-1.5 text-small font-normal text-text-muted wrap-anywhere"
-          >
-            {text.typeBar}
-          </p>
-        </div>
+        <TypedList
+          {...{ id, editor, label, options }}
+          at={typed!.range}
+          active={at}
+          onActive={setActive}
+          onChoose={choose}
+          note={text.typeBar}
+        />
       )}
-      {open && <FoundCount count={options.length} />}
       {open && (
         <span role="status" className="sr-only">
           {text.typeBar}

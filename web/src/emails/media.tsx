@@ -104,6 +104,8 @@ export function NoPicture({
       <button
         type="button"
         data-choose
+        // See `letTab`.
+        tabIndex={-1}
         onClick={() => setOpen(true)}
         className="flex min-h-8 items-center gap-1.5 rounded-control border border-rose/50 bg-[#fae1ea] px-2.5 py-1 font-sans text-small font-semibold text-mulberry outline-mulberry hover:bg-[#f5cddb] focus-visible:shadow-[0_0_0_5px_#fff] max-sm:min-h-11"
       >
@@ -119,7 +121,7 @@ export function NoPicture({
 export const enter = (id: string) =>
   document
     .querySelector<HTMLElement>(
-      `[data-block="${id}"] :is([data-tile][tabindex="0"], [data-choose])`,
+      `[data-block="${id}"] :is([data-last], [data-choose])`,
     )
     ?.focus()
 

@@ -92,13 +92,13 @@ insert, move and delete them. In the settings you choose:
 - **Caption**: a line above the table that says what it is about.
 - **Text align** of the column that you are in. For numbers, right is the easiest to read.
 
-| Key | What it does |
-| --- | --- |
-| Tab | Goes to the next cell. In the last cell, it adds a row |
-| Shift+Tab | Goes to the previous cell |
-| Up and down | Go to the cell above or below |
-| Enter | Starts a new line in the cell |
-| Escape | Leaves the table |
+| Key         | What it does                                           |
+| ----------- | ------------------------------------------------------ |
+| Tab         | Goes to the next cell. In the last cell, it adds a row |
+| Shift+Tab   | Goes to the previous cell                              |
+| Up and down | Go to the cell above or below                          |
+| Enter       | Starts a new line in the cell                          |
+| Escape      | Leaves the table                                       |
 
 Copy cells in a spreadsheet and paste them in a cell. They fill the table from there, and it grows when it
 has to. A table has at most 100 rows and 10 columns.
@@ -324,17 +324,30 @@ cannot show a deleted picture any more, although an inbox can keep its own copy 
 | Keys                                       | What they do                                                                                                                   |
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
 | Up and down                                | Go to another block                                                                                                            |
-| Enter                                      | Write in the block. Escape goes back to the block                                                                              |
-| Tab                                        | Go to the toolbar. The arrow keys go through its buttons. **Settings** goes to the settings of the block, and Escape goes back |
+| Tab                                        | Go to the next block, also from a text. With Shift, go back                                                                    |
+| Enter                                      | Write in the block, or go to what is in it. Escape goes back to the block                                                      |
+| Alt+F10                                    | Go to the toolbar. The arrow keys go through its buttons. **Settings** goes to the settings of the block, and Escape goes back |
 | Alt with up or down                        | Move the block                                                                                                                 |
 | Alt with left or right                     | Move the block to another column                                                                                               |
 | Up and down on the bottom edge of a spacer | Make it lower or higher. With Shift, 10 pixels at a time                                                                       |
 | Enter on a gallery                         | Go to its pictures. The arrow keys go to another one, with Alt they move it, and Delete takes it out                           |
 | Shift with up or down                      | Select several blocks, to create a [pattern](patterns.md) or delete them. Escape stops it                                      |
 | Delete                                     | Delete the block                                                                                                               |
+| Ctrl+/, or Cmd+/ on a Mac                  | Go to the search for blocks and patterns. Escape goes back                                                                     |
 | Ctrl+Z, or Cmd+Z on a Mac                  | Undo. With Shift, do it again                                                                                                  |
 
-On a Mac, Alt is the Option key.
+On a Mac, Alt is the Option key. On most Mac keyboards you also hold Fn for F10.
+
+In a list and a table, Tab does something else while you write. Press Escape first to go on to the next block.
+
+### While you write
+
+| Keys                                  | What they do                                                                                                                                                                    |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `/` in an empty paragraph             | Opens a list of blocks and patterns, which gets shorter as you type. Enter adds one, and Escape keeps what you typed                                                            |
+| Enter in a heading                    | Starts a text below it. What is after the cursor goes along                                                                                                                     |
+| Shift+Enter                           | Starts a new line in the same heading or paragraph                                                                                                                              |
+| Backspace or Delete in an empty block | Deletes the block. Backspace goes to the end of the text before it, Delete to the start of the text after it. Also with the keys for a word or a line, such as Option+Backspace |
 
 **Move** in the toolbar also moves a block into the group above or below it, and out of a group or columns.
 

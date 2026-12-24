@@ -53,6 +53,7 @@ import {
   Dialog,
   Field,
   IconButton,
+  Key,
   Menu,
   NumberField,
   Popover,
@@ -101,6 +102,7 @@ import { PatternBlock } from '../patterns/pattern-block.tsx'
 import type { Inside } from '../patterns/use-patterns.ts'
 import { patternWords } from '../patterns/words.ts'
 import { words } from '../words.ts'
+import { altKey } from '../device.ts'
 import { placeBar, type Around } from './bar-place.ts'
 import {
   closest,
@@ -113,6 +115,7 @@ import {
   leaveList,
   leaveQuote,
   setWidths,
+  splitHeading,
   startList,
   step,
   turnInto,
@@ -128,7 +131,8 @@ import { ImageBlock } from './image.tsx'
 import { boxCss, classesOf, groupsOf, mergeStyle, textCss, type Look } from './look.ts'
 import { LinkField } from './link-field.tsx'
 import { complete } from './link-parts.ts'
-import { canMove, EditText, insertField, moveItem, useTextEditor } from './rich-text.tsx'
+import { canMove, EditText, insertField, moveItem, typeAtEnd, useTextEditor } from './rich-text.tsx'
+import { SlashList, type Choice } from './slash-list.tsx'
 import { SpacerBlock } from './spacer.tsx'
 import type { Written as Words } from './text-doc.ts'
 import { hasStyle, StylePanel } from './style-panel.tsx'
@@ -200,6 +204,12 @@ export interface Tools {
   createPattern?: () => void
   copy: (id: string) => void
   remove: (id: string) => void
+  /** Takes away a block without text, and goes on typing in the text before or after it. */
+  removeEmpty: (id: string, go: 'before' | 'after') => void
+  /** What can come in the place of a paragraph. */
+  choices: (id: string) => Choice[]
+  /** Puts one of those in the place of the paragraph at `index`. */
+  putAt: (id: string, index: number, value: string) => void
   grab: (event: PointerEvent, id: string) => void
   /** The side of the editor that shows the settings of the selected block. */
   side: HTMLElement | null
@@ -261,6 +271,7 @@ export function Frame({
   settings,
   children,
   onEnter,
+  enterTo = 'type',
 }: {
   block: Block
   label: string
@@ -271,6 +282,8 @@ export function Frame({
   children: ReactNode
   /** Goes into the block from the keyboard. */
   onEnter?: () => void
+  /** What that is for, to say so. */
+  enterTo?: keyof (typeof emailWords)['en']['enterTo']
 }) {
   const text = useWords(emailWords)
   const bar = useRef<HTMLDivElement>(null)
@@ -282,6 +295,9 @@ export function Frame({
   const errors = tools.errorOf(block.id)
   const { id } = block
   const errorId = `${id}-error`
+  const hintId = `${id}-hint`
+  /** Where someone was before the toolbar. */
+  const before = useRef<HTMLElement>(null)
   const inColumn = block.type === 'columns' && inside && tools.selected?.column !== undefined
   const all = (settings || hasStyle(block)) && (
     <Stack>
@@ -330,6 +346,16 @@ export function Frame({
   }
 
   function keys(event: KeyboardEvent<HTMLElement>) {
+    if (event.key === 'F10' && event.altKey && bar.current) {
+      event.preventDefault()
+      event.stopPropagation()
+      const { activeElement } = document
+      if (bar.current.contains(activeElement)) return
+      before.current = activeElement as HTMLElement
+      // It hides where there is no room, and then nothing in it can have the focus.
+      bar.current.style.visibility = ''
+      return bar.current.querySelector<HTMLElement>(':scope > button')?.focus()
+    }
     const here = event.target === event.currentTarget
     // Not in the address of a link, which has its own keys.
     const inText = (event.target as HTMLElement).matches('.tiptap')
@@ -342,11 +368,12 @@ export function Frame({
         // In text these go to another word.
         ...(here && { ArrowLeft: rtl ? 'after' : 'before', ArrowRight: rtl ? 'before' : 'after' }),
       }[event.key] as Way | undefined
-      if (!way) return
-      event.preventDefault()
-      event.stopPropagation()
-      // Several blocks stay where they are.
-      return together ? undefined : tools.move(id, way)
+      if (way) {
+        event.preventDefault()
+        event.stopPropagation()
+        // Several blocks stay where they are.
+        return together ? undefined : tools.move(id, way)
+      }
     }
     if (inText && event.key === 'Escape') {
       event.preventDefault()
@@ -362,7 +389,8 @@ export function Frame({
     if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault()
       event.stopPropagation()
-      tools.remove(id)
+      // Not for someone who still holds the key from the text that was here.
+      if (!event.repeat) tools.remove(id)
     }
   }
 
@@ -371,12 +399,17 @@ export function Frame({
       role="group"
       tabIndex={0}
       aria-label={together ? ofPattern.isSelected(label) : label}
-      aria-describedby={errors.length ? errorId : undefined}
+      aria-describedby={cx(errors.length > 0 && errorId, hintId)}
       data-block={id}
       data-name={id}
       onFocus={(event) => {
         event.stopPropagation()
         if (!selected) tools.select({ id })
+        const inside = event.target !== event.currentTarget
+        letTab(event.currentTarget, inside && !bar.current?.contains(event.target))
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) letTab(event.currentTarget, false)
       }}
       onKeyDown={keys}
       onPointerDown={(event) => {
@@ -387,7 +420,7 @@ export function Frame({
         if (event.pointerType === 'mouse' && !inside) tools.grab(event, id)
       }}
       className={cx(
-        'scroll-my-2 rounded-[4px] outline-offset-0 hover:shadow-[0_0_0_1px_#b9a3ad]',
+        'group/block scroll-my-2 rounded-[4px] outline-offset-0 hover:shadow-[0_0_0_1px_#b9a3ad]',
         // The white is for an email with a dark background.
         (selected || together) && 'shadow-[0_0_0_2px_#7a1f45,0_0_0_4px_#ffffff]!',
         errors.length > 0 && 'shadow-[0_0_0_2px_#b3310f,0_0_0_4px_#ffffff]',
@@ -400,6 +433,7 @@ export function Frame({
           label={text.toolsOf(label)}
           around={tools.around}
           hidden={tools.dragged === id}
+          onLeave={() => (before.current?.isConnected ? before.current : tools).focus()}
         >
           {together ? (
             <>
@@ -442,6 +476,24 @@ export function Frame({
             </>
           )}
           <IconButton icon={TrashIcon} label={text.remove} onClick={() => tools.remove(id)} />
+          {/* Only for someone with the keyboard at the block itself. */}
+          <span
+            aria-hidden
+            className="hidden items-center gap-3 px-2 py-1 text-small text-text-muted group-focus-visible/block:flex pointer-coarse:hidden!"
+          >
+            {onEnter && !together && (
+              <span>
+                <Key>Enter</Key> {text.enterTo[enterTo]}
+              </span>
+            )}
+            {/* Without room, only a screen reader still says it. */}
+            <span className="@max-lg/email:hidden">
+              <bdi dir="ltr">
+                <Key>{altKey}+F10</Key>
+              </bdi>{' '}
+              {text.toToolbar}
+            </span>
+          </span>
         </Toolbar>
       )}
       {inside &&
@@ -480,6 +532,10 @@ export function Frame({
           document.body,
         )}
       {children}
+      <span id={hintId} hidden>
+        {onEnter && !together && `${text.pressEnter(text.enterTo[enterTo])} `}
+        {text.pressForToolbar}
+      </span>
       {errors.length > 0 && (
         <p
           id={errorId}
@@ -493,26 +549,32 @@ export function Frame({
   )
 }
 
-/** One stop for Tab, and the arrow keys go through the buttons. */
+/** Tab goes from block to block, and only stops in the block where someone is working. */
+function letTab(block: HTMLElement, inside: boolean) {
+  for (const element of block.querySelectorAll<HTMLElement>('.tiptap, [data-choose]')) {
+    if (element.closest('[data-block]') === block) element.tabIndex = inside ? 0 : -1
+  }
+}
+
+/** Alt+F10 goes here, and the arrow keys go through the buttons. */
 function Toolbar({
   bar,
   label,
   around,
   hidden,
+  onLeave,
   children,
 }: {
   bar: { current: HTMLDivElement | null }
   label: string
   around: () => Around
   hidden: boolean
+  onLeave: () => void
   children: ReactNode
 }) {
-  const at = useRef(0)
   const buttons = () => [...bar.current!.querySelectorAll<HTMLElement>(':scope > button')]
   useLayoutEffect(() => {
-    buttons().forEach((button, index, { length }) => {
-      button.tabIndex = index === Math.min(at.current, length - 1) ? 0 : -1
-    })
+    for (const button of buttons()) button.tabIndex = -1
   })
 
   const place = useRef(() => {})
@@ -552,12 +614,6 @@ function Toolbar({
       aria-label={label}
       dir={document.documentElement.dir}
       data-surface="white"
-      onFocus={(event) => {
-        const index = buttons().indexOf(event.target)
-        if (index < 0) return
-        at.current = index
-        buttons().forEach((button, other) => (button.tabIndex = other === index ? 0 : -1))
-      }}
       onKeyDown={(event) => {
         const all = buttons()
         const index = all.indexOf(event.target as HTMLElement)
@@ -571,7 +627,7 @@ function Toolbar({
         }[event.key]
         if (event.key === 'Escape') {
           event.stopPropagation()
-          return bar.current!.closest<HTMLElement>('[data-block]')?.focus()
+          return onLeave()
         }
         if (next === undefined) return
         event.preventDefault()
@@ -912,6 +968,15 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
       const { blocks, at } = leaveList(now.current, index, newId)
       tools.swap(block.id, blocks, at)
     },
+    onSplit:
+      type === 'heading'
+        ? (before, after) => {
+            if (now.current.type !== 'heading') return
+            const { blocks, at } = splitHeading(now.current, before, after, newId)
+            tools.swap(block.id, blocks, at)
+          }
+        : undefined,
+    onEmpty: (go) => tools.removeEmpty(block.id, go),
   })
   const pull = kindOf(block) === 'pullQuote'
   const final = finalOf(block, tools)
@@ -969,6 +1034,7 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
     </>
   )
   const empty = parts.length ? undefined : text.writeHere[type]
+  const inColumn = find(tools.blocks, block.id)?.place.column !== undefined
   return (
     <Frame
       block={block}
@@ -986,9 +1052,21 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
         </>
       }
       settings={settings}
-      onEnter={() => editor.commands.focus('end')}
+      // Right away, where `focus` of Tiptap waits a moment and the next key would go to the block.
+      onEnter={() => typeAtEnd(editor.view.dom)}
     >
-      <WrittenLook block={block} final={final} editor={editor} empty={empty} />
+      <WrittenLook
+        {...{ block, final, editor, empty }}
+        // A column has no room for more words.
+        more={type === 'text' && !inColumn ? text.typeSlash : undefined}
+      />
+      {(type === 'text' || type === 'heading') && (
+        <SlashList
+          editor={editor}
+          choices={() => tools.choices(block.id)}
+          onChoose={(value, index) => tools.putAt(block.id, index, value)}
+        />
+      )}
     </Frame>
   )
 }
@@ -999,11 +1077,13 @@ function WrittenLook({
   final,
   editor,
   empty,
+  more,
 }: {
   block: Written
   final: Final
   editor: Editor
   empty?: string
+  more?: string
 }) {
   const { type, id, style } = block
   const box = { padding: final.padding }
@@ -1053,6 +1133,7 @@ function WrittenLook({
         <EditText
           editor={editor}
           empty={empty}
+          more={more}
           className={cx(
             type !== 'heading' && links,
             type === 'text' && '[&_.tiptap>*+*]:mt-4',
@@ -1119,6 +1200,7 @@ function ColumnsBlock({ block, label, tools }: { block: Columns; label: string; 
       block={block}
       label={label}
       tools={tools}
+      enterTo="inside"
       onEnter={() => row.current?.querySelector<HTMLElement>('[data-block], button')?.focus()}
       settings={
         <>
