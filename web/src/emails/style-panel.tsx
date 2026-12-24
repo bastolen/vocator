@@ -410,7 +410,7 @@ export function StylePanel({
         {styled.type === 'column' && (
           <Inner style={style} colors={colors} onChange={(inner) => onChange({ inner }, 'inner')} />
         )}
-        <Css {...{ style, onChange }} />
+        <Css {...{ look, style }} onChange={onChange} />
       </Advanced>
     </Stack>
   )
@@ -639,18 +639,25 @@ const goodClass = (name: string) => /^[a-z][\w-]{0,40}$/i.test(name) && !/^(v|mj
 
 /** CSS classes and custom CSS. */
 function Css({
+  look,
   style,
   onChange,
 }: {
+  look: Look
   style: Pick<Style, 'classes' | 'css'>
   onChange: (change: Pick<Style, 'classes' | 'css'>, what: string) => void
 }) {
   const text = useWords(styleWords)
+  const { language } = useLanguage()
   const { classes = [] } = style
   const [wrong, setWrong] = useState<string>()
   /** CSS with a mistake is not in the email yet. */
   const [typed, setTyped] = useState<string>()
   const mistake = typed === undefined ? undefined : findCssMistake(typed)
+  const offered = look.classes ?? []
+  const unknown = classes.filter(
+    (name) => !offered.some(({ key }) => key === name) && !look.css?.includes(`.${name}`),
+  )
   const setClasses = (next: string[]) => {
     const bad = next.find((name) => !goodClass(name))
     setWrong(bad)
@@ -658,13 +665,35 @@ function Css({
   }
   return (
     <>
-      <TagField
-        label={text.classes}
-        hint={text.classesHint}
-        error={wrong && text.badClass(wrong)}
-        values={classes}
-        onChange={setClasses}
-      />
+      <div className="flex flex-col gap-2">
+        <TagField
+          label={text.classes}
+          hint={unknown.length ? text.noStyleFor(unknown.join(', ')) : text.classesHint}
+          error={wrong && text.badClass(wrong)}
+          values={classes}
+          onChange={setClasses}
+        />
+        {offered.length > 0 && (
+          <div role="group" aria-label={text.classesOfTheme} className="flex flex-wrap gap-1.5">
+            {offered.map(({ key, name, names }) => {
+              const on = classes.includes(key)
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() =>
+                    setClasses(on ? classes.filter((one) => one !== key) : [...classes, key])
+                  }
+                  className="min-h-7 rounded-tag border border-control-border px-2 text-small hover:bg-quiet-hover aria-pressed:bg-surface-strong aria-pressed:font-semibold max-sm:min-h-11"
+                >
+                  {names?.[language] ?? name}
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </div>
       <CodeField
         label={text.css}
         hint={text.cssHint}
@@ -960,7 +989,7 @@ export function EmailStylePanel({
         ]}
       />
       <Advanced open={Boolean(style.classes?.length || style.css)}>
-        <Css {...{ style, onChange }} />
+        <Css {...{ look, style }} onChange={onChange} />
       </Advanced>
     </Stack>
   )

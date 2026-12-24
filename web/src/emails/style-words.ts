@@ -66,8 +66,10 @@ const en = {
   // Classes and CSS
   classes: 'CSS classes',
   classesHint: 'Press Enter after each one.',
+  classesOfTheme: 'Classes of the theme',
   badClass: (name: string) =>
     `“${name}” cannot be a class. Start with a letter, and use only letters, numbers, - and _.`,
+  noStyleFor: (names: string) => `The theme has no style for: ${names}`,
   css: 'Custom CSS',
   cssHint: 'Only for this and what is inside it. & is the block itself, as in & a { color: red; }',
   cssWrong: {
@@ -77,6 +79,17 @@ const en = {
     unsupported: (detail: string) => `This does not work in an email: ${detail}`,
     size: () => 'This is too much CSS for one email.',
   } satisfies Record<CssMistake['problem'], (detail: string) => string>,
+
+  // The theme
+  theme: 'Theme',
+  noTheme: 'No theme',
+  themeDeleted: 'This theme was deleted. The email keeps its look until you choose another one.',
+  changeTheme: 'Change the theme?',
+  changeThemeText:
+    'You picked these colors yourself, so they do not change with the theme. You can keep them, or use a color of the new theme.',
+  keepColor: (color: string) => `Keep ${color}`,
+  colorFor: (color: string) => `In place of ${color}`,
+  useTheme: 'Use this theme',
 }
 
 const nl: typeof en = {
@@ -144,8 +157,10 @@ const nl: typeof en = {
 
   classes: 'CSS-classes',
   classesHint: 'Druk na elke class op Enter.',
+  classesOfTheme: 'Classes van het thema',
   badClass: (name) =>
     `“${name}” kan geen class zijn. Begin met een letter en gebruik alleen letters, cijfers, - en _.`,
+  noStyleFor: (names) => `Het thema heeft geen stijl voor: ${names}`,
   css: 'Eigen CSS',
   cssHint:
     'Alleen voor dit blok en wat erin staat. & is het blok zelf, zoals in & a { color: red; }',
@@ -156,6 +171,16 @@ const nl: typeof en = {
     unsupported: (detail) => `Dit werkt niet in een e-mail: ${detail}`,
     size: () => 'Dit is te veel CSS voor één e-mail.',
   },
+
+  theme: 'Thema',
+  noTheme: 'Geen thema',
+  themeDeleted: 'Dit thema is verwijderd. De e-mail houdt zijn uiterlijk tot je een ander kiest.',
+  changeTheme: 'Het thema wijzigen?',
+  changeThemeText:
+    'Deze kleuren heb je zelf gekozen, dus ze veranderen niet mee met het thema. Je kunt ze houden, of een kleur van het nieuwe thema gebruiken.',
+  keepColor: (color) => `${color} houden`,
+  colorFor: (color) => `In plaats van ${color}`,
+  useTheme: 'Dit thema gebruiken',
 }
 
 export const styleWords = { en, nl }

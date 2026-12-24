@@ -31,7 +31,6 @@ import {
   type Content,
   type EmailStyle,
 } from '../../../server/src/email-content.ts'
-import { ownLook } from '../../../server/src/email-style.ts'
 import { words } from '../words.ts'
 import { usePhone } from '../use-phone.ts'
 import { useRoom } from '../use-room.ts'
@@ -63,7 +62,7 @@ import {
 import type { Around } from './bar-place.ts'
 import { newId, type Problem } from './draft.ts'
 import { EmailSettings } from './email-settings.tsx'
-import { boxCss, canvasCss, mergeStyle, useEmailLook } from './look.ts'
+import { boxCss, canvasCss, mergeStyle, useEmailLook, useLook } from './look.ts'
 import { useDrag, type Dragged, type Target } from './use-drag.ts'
 import { emailWords } from './words.ts'
 
@@ -75,19 +74,19 @@ const kinds = [
 ]
 
 /** What Undo can change. */
-type Made = Pick<Content, 'blocks' | 'style'>
+type Made = Pick<Content, 'blocks' | 'style' | 'theme'>
 
 /** The steps that Undo goes back. Typing in one block is one step, until someone waits a moment. */
-function useHistory({ blocks, style }: Made, onChange: (made: Made) => void) {
+function useHistory({ blocks, style, theme }: Made, onChange: (made: Made) => void) {
   const steps = useRef({ past: [] as Made[], future: [] as Made[], typing: '', at: 0 })
   const now = useRef(blocks)
   now.current = blocks
-  const look = useRef(style)
-  look.current = style
-  const made = (): Made => ({ blocks: now.current, style: look.current })
+  const look = useRef({ style, theme })
+  look.current = { style, theme }
+  const made = (): Made => ({ blocks: now.current, ...look.current })
   function put(next: Made) {
     now.current = next.blocks
-    look.current = next.style
+    look.current = { style: next.style, theme: next.theme }
     onChange(next)
   }
   function save(change: Partial<Made>, typing: string) {
@@ -114,8 +113,10 @@ function useHistory({ blocks, style }: Made, onChange: (made: Made) => void) {
       if (next !== now.current) save({ blocks: next }, typing)
     },
     setStyle(change: EmailStyle) {
-      save({ style: mergeStyle(look.current, change) }, `style ${Object.keys(change)}`)
+      save({ style: mergeStyle(look.current.style, change) }, `style ${Object.keys(change)}`)
     },
+    /** Another theme, and the colours that someone replaced because of it, in one step. */
+    setAll: (next: Made) => save(next, ''),
     undo: () => go('past', 'future'),
     redo: () => go('future', 'past'),
     canUndo: steps.current.past.length > 0,
@@ -151,8 +152,9 @@ export function Editor({
   const own = useWords(words)
   const { number } = useLanguage()
   const { blocks, style } = content
-  const around = useEmailLook(ownLook, style)
-  const css = useMemo(() => canvasCss({ blocks, style }), [blocks, style])
+  const { look, deleted } = useLook(content.theme)
+  const around = useEmailLook(look, style)
+  const css = useMemo(() => canvasCss({ blocks, style }, look), [blocks, style, look])
   useEffect(() => {
     if (!css) return
     // The security policy of Vocator refuses a <style>.
@@ -311,7 +313,7 @@ export function Editor({
     side,
     around: barRoom,
     direction,
-    look: ownLook,
+    look,
     email: style,
     dragged: shown && 'id' in shown.drag.what ? shown.drag.what.id : undefined,
     select,
@@ -455,7 +457,11 @@ export function Editor({
   }
 
   const emailSettings = (
-    <EmailSettings {...{ style, direction }} look={ownLook} onChange={history.setStyle} />
+    <EmailSettings
+      {...{ content, look, deleted, direction }}
+      onChange={history.setStyle}
+      onTheme={history.setAll}
+    />
   )
 
   return (

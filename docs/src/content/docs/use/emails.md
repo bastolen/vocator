@@ -102,8 +102,8 @@ people always see all of it. So never write something like “click here to read
 network** and write the address of your page there. The name is what a screen reader says and what people
 see when their inbox does not show pictures. You can also show the names next to the icons.
 
-You choose the size of the icons, the space between them and where they stand. They have the main color.
-The icons come from your own Vocator, so no other website sees who opens your email.
+You choose the size of the icons, the space between them and where they stand. They have the main color of the
+theme. The icons come from your own Vocator, so no other website sees who opens your email.
 
 ## The whole email
 
@@ -118,10 +118,10 @@ Below the settings of a block you choose how it looks. The options are in groups
 other ones, and **Reset** to go back. What is rare is under **Advanced**.
 
 What you do not choose comes from what is around the block: first its column, then its row and its group, then
-the email. A hint tells where a value comes from, such as **From the group**. So for one
+the email, and at last the theme. A hint tells where a value comes from, such as **From the group**. So for one
 font in the whole email, choose it once in the settings of the email.
 
-- **Colors** come from a short list, or you pick your own. Vocator warns you when text is hard to read on its
+- **Colors** come from the theme, or you pick your own. Vocator warns you when text is hard to read on its
   background.
 - **Full width** makes a button as wide as the email. A divider has a color, a thickness, a style and a width too.
 - For columns, choose the space between them and whether they align at the top, the middle or the bottom. Click a column to give it its own
@@ -142,7 +142,8 @@ part and what is in it. `&` is the block itself:
 ```
 
 Vocator tells you when something is wrong or does not work in an email. Until you correct it, the email keeps
-the CSS that worked. Many mail programs leave out a part of the CSS, so send yourself a test.
+the CSS that worked. Many mail programs leave out a part of the CSS, so send yourself a test. The editor does not
+show rules of a theme for all elements of one kind, such as `h1 { }`. The preview does.
 
 ## Reply-to address
 
