@@ -654,7 +654,7 @@ export function Editor({
             className={cx(
               '-mx-1 mt-3 rounded-tag px-1 pt-5 sm:low:mt-1 @max-lg/email:mt-10',
               // The room at the sides is for the frame around the chosen block.
-              !!room && 'relative min-h-0 grow scroll-py-6 overflow-y-auto',
+              !!room && 'min-h-0 grow scroll-py-6 overflow-y-auto',
               // Around all of it, so it is in view wherever someone scrolled to.
               whole && !chosen && 'outline-2 outline-offset-2 outline-action',
               // Custom CSS cannot put anything over the rest of Vocator.

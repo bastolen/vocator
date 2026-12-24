@@ -74,14 +74,8 @@ export function ColorField({
             role="dialog"
             tabIndex={-1}
             aria-label={frame.label}
-            onOpen={(panel) => {
-              // It is high. Where it does not fit, it moves up over the field.
-              const { top, bottom } = panel.getBoundingClientRect()
-              const over = Math.min(bottom + 8 - innerHeight, top - 8)
-              if (over > 0) panel.style.top = `${parseFloat(panel.style.top) - over}px`
-              panel.focus()
-            }}
-            className="max-h-[calc(100dvh-16px)] w-[280px] max-w-[calc(100vw-16px)] overflow-y-auto p-4"
+            onOpen={(panel) => panel.focus()}
+            className="w-[280px] max-w-[calc(100vw-16px)] p-4"
           >
             {colors.length > 0 && (
               <fieldset className="mb-4 grid grid-cols-2 gap-1">
