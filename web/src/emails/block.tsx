@@ -40,6 +40,9 @@ import {
   TextHTwoIcon,
   TextIndentIcon,
   TextItalicIcon,
+  TextStrikethroughIcon,
+  TextUnderlineIcon,
+  PaletteIcon,
   TextOutdentIcon,
   TextTIcon,
   TrashIcon,
@@ -49,6 +52,7 @@ import type { Editor } from '@tiptap/core'
 import { useEditorState } from '@tiptap/react'
 import {
   Button,
+  ColorChoices,
   cx,
   Dialog,
   Field,
@@ -102,7 +106,7 @@ import { PatternBlock } from '../patterns/pattern-block.tsx'
 import type { Inside } from '../patterns/use-patterns.ts'
 import { patternWords } from '../patterns/words.ts'
 import { words } from '../words.ts'
-import { altKey } from '../device.ts'
+import { altKey, isMac, withMod } from '../device.ts'
 import { placeBar, type Around } from './bar-place.ts'
 import {
   closest,
@@ -135,7 +139,8 @@ import { canMove, EditText, insertField, moveItem, typeAtEnd, useTextEditor } fr
 import { SlashList, type Choice } from './slash-list.tsx'
 import { SpacerBlock } from './spacer.tsx'
 import type { Written as Words } from './text-doc.ts'
-import { hasStyle, StylePanel } from './style-panel.tsx'
+import { behindOf, hardToRead, hasStyle, StylePanel, useThemeColors } from './style-panel.tsx'
+import { styleWords } from './style-words.ts'
 import { VideoBlock } from './video.tsx'
 import { DetailsBlock } from './details-block.tsx'
 import { PluginBlock } from './plugin-block.tsx'
@@ -645,14 +650,18 @@ function Toolbar({
   )
 }
 
-/** Bold, italic, links, personal fields and the levels of a list. */
+/** Formatting, links, personal fields and the levels of a list. */
 export function TextButtons({
   editor,
+  block,
+  tools,
   rich,
   list,
 }: {
   editor: Editor
-  /** Whether it can have bold, italic and links. */
+  block: Block
+  tools: Tools
+  /** Whether it can have formatting and links. */
   rich: boolean
   list: boolean
 }) {
@@ -662,6 +671,9 @@ export function TextButtons({
     selector: ({ editor }) => ({
       bold: rich && editor.isActive('bold'),
       italic: rich && editor.isActive('italic'),
+      underline: rich && editor.isActive('underline'),
+      strike: rich && editor.isActive('strike'),
+      color: rich ? (editor.getAttributes('color').color as string | undefined) : undefined,
       in: list && canMove(editor, 'in'),
       out: list && canMove(editor, 'out'),
       link: rich ? (editor.getAttributes('link').href as string | undefined) : undefined,
@@ -669,8 +681,28 @@ export function TextButtons({
     }),
   })
   const chain = () => editor.chain().focus()
-  const button = (label: string, icon: typeof TextBIcon, active: boolean, press: () => void) => (
+  const linkButton = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!rich) return
+    const { dom } = editor.view
+    const press = (event: globalThis.KeyboardEvent) => {
+      const mod = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey
+      if (!mod || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return
+      event.preventDefault()
+      linkButton.current?.click()
+    }
+    dom.addEventListener('keydown', press)
+    return () => dom.removeEventListener('keydown', press)
+  }, [editor, rich])
+  const button = (
+    label: string,
+    icon: typeof TextBIcon,
+    keys: ReturnType<typeof withMod>,
+    active: boolean,
+    press: () => void,
+  ) => (
     <IconButton
+      {...keys}
       icon={icon}
       label={label}
       aria-pressed={active}
@@ -687,8 +719,17 @@ export function TextButtons({
     <>
       {rich && (
         <>
-          {button(text.bold, TextBIcon, on.bold, () => chain().toggleBold().run())}
-          {button(text.italic, TextItalicIcon, on.italic, () => chain().toggleItalic().run())}
+          {button(text.bold, TextBIcon, withMod('B'), on.bold, () => chain().toggleBold().run())}
+          {button(text.italic, TextItalicIcon, withMod('I'), on.italic, () =>
+            chain().toggleItalic().run(),
+          )}
+          {button(text.underline, TextUnderlineIcon, withMod('U'), on.underline, () =>
+            chain().toggleUnderline().run(),
+          )}
+          {button(text.strike, TextStrikethroughIcon, withMod('S', true), on.strike, () =>
+            chain().toggleStrike().run(),
+          )}
+          <TextColor {...{ editor, block, tools }} color={on.color} />
           {list &&
             (['out', 'in'] as const).map((way) => (
               <IconButton
@@ -703,9 +744,12 @@ export function TextButtons({
             ))}
           <Popover
             label={text.linkInText}
+            toField
             trigger={(open) => (
               <IconButton
                 {...open}
+                {...withMod('K')}
+                ref={linkButton}
                 icon={LinkIcon}
                 label={text.linkInText}
                 aria-pressed={on.link !== undefined}
@@ -725,6 +769,76 @@ export function TextButtons({
         trigger={(open) => <IconButton {...open} icon={UserIcon} label={text.addField} />}
       />
     </>
+  )
+}
+
+/** A color for the selected words, or for what someone types next. */
+function TextColor({
+  editor,
+  block,
+  tools,
+  color,
+}: {
+  editor: Editor
+  block: Block
+  tools: Tools
+  color?: string
+}) {
+  const text = useWords(emailWords)
+  const ofStyle = useWords(styleWords)
+  const inside = useRef<HTMLDivElement>(null)
+  const { look, email, blocks } = tools
+  const colors = useThemeColors(look)
+  const final = finalOf(block, tools)
+  const value = colourOf(look, color)
+  const behind = behindOf(look, email, groupsOf(blocks, { id: block.id }), block, final)
+  const warning = value !== undefined && hardToRead(value, behind, final)
+  return (
+    <Popover
+      label={text.textColor}
+      // What someone types next has the color, so they go on in the text.
+      onClose={() => {
+        const { activeElement: at } = document
+        const isHere = at === document.body || at?.closest('[role=toolbar]')
+        if (isHere && !editor.isDestroyed) editor.commands.focus()
+      }}
+      trigger={(open) => (
+        <IconButton
+          {...open}
+          icon={PaletteIcon}
+          label={text.textColor}
+          aria-pressed={color !== undefined}
+          className={color === undefined ? undefined : 'bg-surface-strong text-link'}
+        />
+      )}
+    >
+      <div ref={inside} className="flex flex-col gap-3">
+        <ColorChoices
+          colors={colors}
+          value={color}
+          color={value ?? final.color}
+          warning={warning && ofStyle.hardToRead}
+          // Without the focus, so the panel stays open.
+          onChange={(color) => editor.chain().setMark('color', { color }).run()}
+        />
+        <Button
+          disabled={color === undefined}
+          type="button"
+          size="small"
+          kind="second"
+          className="self-start"
+          onClick={() => {
+            inside.current?.closest<HTMLElement>('[popover]')?.hidePopover()
+            const chain = editor.chain().focus()
+            // Without a selection, it is about all the words with this color.
+            if (editor.state.selection.empty) chain.extendMarkRange('color')
+            chain.unsetMark('color').run()
+          }}
+        >
+          {text.removeColor}
+        </Button>
+      </div>
+    </Popover>
   )
 }
 
@@ -1045,7 +1159,7 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
           {block.type !== 'button' && <TurnInto block={block} tools={tools} />}
           {block.type === 'list' && <ListKind list={block} tools={tools} />}
           <TextButtons
-            editor={editor}
+            {...{ editor, block, tools }}
             rich={type === 'text' || type === 'list' || type === 'quote'}
             list={type === 'list'}
           />

@@ -82,7 +82,15 @@ export function CoverBlock({ block, label, tools }: { block: Cover; label: strin
       label={label}
       tools={tools}
       onEnter={() => typeAtEnd(editors.heading.view.dom)}
-      extra={<TextButtons key={part} editor={editors[part]} rich={false} list={false} />}
+      extra={
+        <TextButtons
+          key={part}
+          {...{ block, tools }}
+          editor={editors[part]}
+          rich={false}
+          list={false}
+        />
+      }
       settings={
         <>
           <PictureField

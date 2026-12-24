@@ -20,7 +20,7 @@ export function PreformattedBlock({
 }) {
   const text = useWords(emailWords)
   const inside = useRef<HTMLDivElement>(null)
-  const { onActive, buttons } = useTextButtons()
+  const { onActive, buttons } = useTextButtons(block, tools)
   const final = finalOf(block, tools)
   return (
     <Frame

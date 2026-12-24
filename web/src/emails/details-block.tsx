@@ -20,7 +20,7 @@ export function DetailsBlock({
 }) {
   const text = useWords(emailWords)
   const inside = useRef<HTMLDivElement>(null)
-  const { onActive, buttons } = useTextButtons()
+  const { onActive, buttons } = useTextButtons(block, tools)
   // Tiptap can call this after a change from elsewhere, so it needs the newest block.
   const now = useRef(block)
   now.current = block

@@ -1,8 +1,16 @@
 import { api } from '@vocator/plugin-kit/screen'
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
-import { type Block, type Content, type EmailStyle } from '../../../server/src/email-content.ts'
+import {
+  leavesOf,
+  type Block,
+  type Content,
+  type EmailStyle,
+  type Leaf,
+  type Part,
+} from '../../../server/src/email-content.ts'
 import { scopeCss, type Home } from '../../../server/src/email-css.ts'
 import {
+  Colour,
   ownLook,
   resolveEmail,
   type Final,
@@ -11,7 +19,7 @@ import {
   type Style,
   type Theme,
 } from '../../../server/src/email-style.ts'
-import { find, inOrder, isColumns, isGroup, pathTo, type Step } from './blocks.ts'
+import { find, inOrder, isColumns, isGroup, partsOf, pathTo, type Step } from './blocks.ts'
 
 /** How the editor shows an email. The values are the same as in email-render.ts. */
 
@@ -137,6 +145,18 @@ export function canvasCss({ blocks, style }: Pick<Content, 'blocks' | 'style'>, 
   return css && `@scope (.v-email) to (.v-tools) {\n${css}\n}`
 }
 
+/** The colours of a theme for the canvas, so words can have one by its name. */
+export const colorNames = ({ colors }: Look) =>
+  Object.fromEntries(
+    [...ownLook.colors, ...colors].map(({ key, value }) => [`--v-color-${key}`, value]),
+  ) as CSSProperties
+
+/** A name that the theme does not have gives no colour, as in the email itself. */
+export const cssColor = (color: string) =>
+  color.startsWith('#') ? color : `var(--v-color-${color})`
+
+export const isColor = (color?: string) => Colour.safeParse(color).success
+
 /** Colours that someone picked, and not from a theme. They stay when the theme changes. */
 export function customColors({ blocks, style }: Pick<Content, 'blocks' | 'style'>) {
   const found = new Set<string>()
@@ -145,6 +165,7 @@ export function customColors({ blocks, style }: Pick<Content, 'blocks' | 'style'
     else if (typeof value === 'object' && value) Object.values(value).forEach(look)
   }
   for (const all of [style, ...allStyles(blocks)]) look({ ...all, css: undefined })
+  for (const { color } of leavesOf(blocks).flatMap(partsOf)) look(color)
   return [...found]
 }
 
@@ -166,10 +187,20 @@ export function replaceColors<Any extends Pick<Content, 'blocks' | 'style'>>(
       Object.entries(value).map(([key, one]) => [key, key === 'css' ? one : swap(one)]),
     ) as Any
   }
+  const inParts = (parts: Part[]) =>
+    parts.map((part) => (part.color ? { ...part, color: by[part.color] ?? part.color } : part))
+  const inLines = <Line extends { text: Part[] }>(lines: Line[]) =>
+    lines.map((line) => ({ ...line, text: inParts(line.text) }))
+  const inText = (block: Leaf): Leaf => {
+    if (block.type === 'list') return { ...block, items: inLines(block.items) }
+    if (block.type === 'table') return { ...block, rows: block.rows.map((row) => row.map(inParts)) }
+    return 'lines' in block ? { ...block, lines: inLines(block.lines) } : block
+  }
   const inBlock = <Any extends Block>(block: Any): Any => {
     const next = { ...block, ...(block.style && { style: swap(block.style) }) }
     if (isGroup(next)) return { ...next, blocks: next.blocks.map(inBlock) }
-    if (!isColumns(next)) return next
+    if (next.type === 'pattern') return next
+    if (!isColumns(next)) return inText(next as Leaf) as typeof next
     const columns = next.columns.map((column) => ({
       ...column,
       ...(column.style && { style: swap(column.style) }),

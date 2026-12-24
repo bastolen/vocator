@@ -22,7 +22,7 @@ HTML and use it somewhere else.
 ![The editor, with the blocks on the left and the settings on the right](../../../assets/editor-light.png)
 
 Click a block to change it. The toolbar above the email then has what you can do with it: move, duplicate or
-delete it, make text bold or italic, or add a link. **Turn into** makes a text, a heading, a list or a quote
+delete it, [format text](#format-text), or add a link. **Turn into** makes a text, a heading, a list or a quote
 of what you wrote. The other settings of the block are on the right. On a small screen, **Settings** in the toolbar
 opens them.
 
@@ -54,6 +54,30 @@ manage themes. A template of a theme goes away with that theme.
 If someone deleted a picture or the theme of a template, the new email still opens. The block says that its
 picture was deleted, and the settings of the email say it about the theme. The email keeps the look of a
 deleted theme until you choose another one.
+
+## Format text
+
+Select words in a text, a list, a quote, a table or the text of **Details**, and choose what you want in the
+toolbar or press the keys. Without a selection, it is for what you type next.
+
+| Button            | Keys                                  |
+| ----------------- | ------------------------------------- |
+| **Bold**          | Ctrl+B, or Cmd+B on a Mac             |
+| **Italic**        | Ctrl+I, or Cmd+I on a Mac             |
+| **Underline**     | Ctrl+U, or Cmd+U on a Mac             |
+| **Strikethrough** | Ctrl+Shift+S, or Cmd+Shift+S on a Mac |
+| **Text color**    | None                                  |
+| **Link**          | Ctrl+K, or Cmd+K on a Mac             |
+
+People expect a link where words have a line under them, so use **Underline** only when nothing else fits.
+
+With **Text color** you choose a color of the theme, or any other below it. A color of the theme changes along
+when the email gets another theme. For a color of your own, Vocator asks what to do with it then. It also says
+when the words are hard to read on their background. **Remove color** gives the words the color of the block
+again. For all the text in a block, or for a heading, use **Text color** in the settings on the right.
+
+The plain text of an email has no formatting. So do not let a color or a line through a word be the only thing
+that says something, such as an old price.
 
 ## Lists
 

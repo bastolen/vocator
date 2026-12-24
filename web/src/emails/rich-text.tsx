@@ -1,4 +1,4 @@
-import { Extension, InputRule, Node, type Editor } from '@tiptap/core'
+import { Extension, InputRule, Mark, Node, type Editor } from '@tiptap/core'
 import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { Plugin } from '@tiptap/pm/state'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
@@ -9,6 +9,7 @@ import { openTag, readTags, tagAt } from '@vocator/ui-kit/merge-tags'
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { deepest, type Item, type Part } from '../../../server/src/email-content.ts'
 import type { Piece } from './blocks.ts'
+import { cssColor, isColor } from './look.ts'
 import {
   fromDoc,
   listOf,
@@ -62,6 +63,29 @@ const Tags = Extension.create<{ labels: () => Labels; unknown: (tag: string) => 
 /** Everything in a paragraph that is not text counts as one letter, as in its positions. */
 const tagsIn = (paragraph: ProseMirrorNode, labels: Labels) =>
   readTags(paragraph.textBetween(0, paragraph.content.size, '\n', '\n'), listOf(labels))
+
+/**
+ * A color of the theme by its name, so it follows the theme, or one that someone picked. The canvas
+ * knows the names. Colors that come along from somewhere else are left out.
+ */
+const Color = Mark.create({
+  name: 'color',
+  // Around the others, so the line under a word gets the color as well. A link is around this.
+  priority: 900,
+  addAttributes: () => ({
+    color: {
+      parseHTML: (element: HTMLElement) => element.dataset.color,
+      renderHTML: ({ color }: { color: string }) => ({
+        'data-color': color,
+        style: `color: ${cssColor(color)}`,
+      }),
+    },
+  }),
+  parseHTML: () => [
+    { tag: 'span[data-color]', getAttrs: ({ dataset }) => isColor(dataset.color) && null },
+  ],
+  renderHTML: ({ HTMLAttributes }) => ['span', HTMLAttributes, 0],
+})
 
 const OneParagraph = Node.create({ name: 'doc', topNode: true, content: 'paragraph' })
 
@@ -213,9 +237,7 @@ const off = {
   gapcursor: false,
   heading: false,
   horizontalRule: false,
-  strike: false,
   trailingNode: false,
-  underline: false,
   // The whole email has one Undo.
   undoRedo: false,
 } as const
@@ -229,6 +251,7 @@ function extensions(
   onEnter: () => boolean,
 ) {
   const tags = Tags.configure({ labels, unknown })
+  const rich = [tags, Color]
   const link = { openOnClick: false, autolink: false, protocols: ['mailto', 'tel'] }
   const lists = {
     bulletList: false,
@@ -238,7 +261,7 @@ function extensions(
   } as const
   if (kind === 'text') {
     // It knows lists for when someone pastes one, and then it becomes a block of its own.
-    return [StarterKit.configure({ ...off, link }), StartList.configure({ onStart }), tags]
+    return [StarterKit.configure({ ...off, link }), StartList.configure({ onStart }), ...rich]
   }
   if (kind === 'list') {
     return [
@@ -246,26 +269,32 @@ function extensions(
       OneList,
       ListNode,
       ItemNode.configure({ onLeave }),
-      tags,
+      ...rich,
     ]
   }
   if (kind === 'quote') {
     return [
       StarterKit.configure({ ...off, ...lists, link }),
       LeaveQuote.configure({ onLeave }),
-      tags,
+      ...rich,
     ]
   }
-  if (kind === 'paragraphs') return [StarterKit.configure({ ...off, ...lists, link }), tags]
+  if (kind === 'paragraphs') return [StarterKit.configure({ ...off, ...lists, link }), ...rich]
   if (kind === 'cell') {
     return [
       StarterKit.configure({ ...off, ...lists, link, document: false }),
       OneParagraph,
       Enter.configure({ breaks: true }),
-      tags,
+      ...rich,
     ]
   }
-  const plain = { bold: false, italic: false, link: false } as const
+  const plain = {
+    bold: false,
+    italic: false,
+    underline: false,
+    strike: false,
+    link: false,
+  } as const
   return [
     StarterKit.configure({ ...off, ...plain, ...lists, document: false }),
     OneParagraph,

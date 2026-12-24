@@ -368,9 +368,8 @@ export function StylePanel({
     if (key === 'gap' && styled.type === 'gallery') return text.gapOfPictures
     return text.options[key]
   }
-  const large = (size: Final) => size.fontSize >= 24 || (size.bold && size.fontSize >= 18.66)
   const warn = (color: string, on: string | undefined, final: Final) =>
-    on && contrast(color, on) < (large(final) ? 3 : 4.5) ? text.hardToRead : undefined
+    hardToRead(color, on, final) ? text.hardToRead : undefined
 
   const groupOf = (title: Title, advanced: boolean) => {
     const all = Object.entries(options[title] ?? {}).filter(
@@ -415,6 +414,12 @@ export function StylePanel({
       </Advanced>
     </Stack>
   )
+}
+
+/** Whether a text has too little contrast. Large text needs less. */
+export function hardToRead(color: string, on: string | undefined, { fontSize, bold }: Final) {
+  const large = fontSize >= 24 || (bold && fontSize >= 18.66)
+  return on !== undefined && contrast(color, on) < (large ? 3 : 4.5)
 }
 
 /** What the text is on. Nothing when that is not a colour. */

@@ -18,17 +18,22 @@ export const listOf = (labels: Labels) =>
   Object.entries(labels).map(([id, label]) => ({ id, label }))
 
 /**
- * `paragraphs` is a text without lists, `cell` is one paragraph with bold, italic and links, and
+ * `paragraphs` is a text without lists, `cell` is one paragraph with formatting and links, and
  * `preformatted` keeps every space.
  */
 export type Kind =
   'text' | 'heading' | 'button' | 'list' | 'quote' | 'paragraphs' | 'cell' | 'preformatted'
+
+const looks = ['bold', 'italic', 'underline', 'strike', 'color', 'link'] as const
 
 export const toInline = (parts: Part[], labels: Labels): JSONContent[] =>
   parts.flatMap((part): JSONContent[] => {
     const marks = [
       ...(part.bold ? [{ type: 'bold' }] : []),
       ...(part.italic ? [{ type: 'italic' }] : []),
+      ...(part.underline ? [{ type: 'underline' }] : []),
+      ...(part.strike ? [{ type: 'strike' }] : []),
+      ...(part.color ? [{ type: 'color', attrs: { color: part.color } }] : []),
       ...(part.link !== undefined ? [{ type: 'link', attrs: { href: part.link } }] : []),
     ]
     const text = part.type === 'text' ? part.text : tagOf(listOf(labels), part.field, part.fallback)
@@ -74,14 +79,18 @@ export function toDoc(
 
 function fromInline(nodes: JSONContent[] = [], labels: Labels): Part[] {
   const pieces = nodes.map((node) => {
-    const link = node.marks?.find(({ type }) => type === 'link')?.attrs?.href as string | undefined
-    const has = (type: string) => node.marks?.some((mark) => mark.type === type)
+    const mark = (name: string) => node.marks?.find(({ type }) => type === name)
+    const link = mark('link')?.attrs?.href as string | undefined
+    const color = mark('color')?.attrs?.color as string | undefined
     return {
       isBreak: node.type === 'hardBreak',
       text: node.type === 'hardBreak' ? '\n' : (node.text ?? ''),
       look: {
-        ...(has('bold') && { bold: true as const }),
-        ...(has('italic') && { italic: true as const }),
+        ...(mark('bold') && { bold: true as const }),
+        ...(mark('italic') && { italic: true as const }),
+        ...(mark('underline') && { underline: true as const }),
+        ...(mark('strike') && { strike: true as const }),
+        ...(color && { color }),
         ...(link !== undefined && { link }),
       },
     }
@@ -96,8 +105,7 @@ function fromInline(nodes: JSONContent[] = [], labels: Labels): Part[] {
       const last = parts.at(-1)
       const same =
         last?.type === 'text' &&
-        (isBreak ||
-          (last.bold === look.bold && last.italic === look.italic && last.link === look.link))
+        (isBreak || looks.every((key) => last[key] === look[key]))
       if (same) last.text += text
       else if (text) parts.push({ type: 'text', text, ...look })
     }

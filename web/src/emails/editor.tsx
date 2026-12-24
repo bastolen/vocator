@@ -87,7 +87,7 @@ import { EmailSettings } from './email-settings.tsx'
 import type { Choice as SlashChoice } from './slash-list.tsx'
 import { typeAtEnd } from './rich-text.tsx'
 import { useNameOfKind, usePluginBlocks } from './plugin-blocks.tsx'
-import { boxCss, canvasCss, mergeStyle, useEmailLook, useLook } from './look.ts'
+import { boxCss, canvasCss, colorNames, mergeStyle, useEmailLook, useLook } from './look.ts'
 import { useDrag, type Dragged, type Target } from './use-drag.ts'
 import { emailWords } from './words.ts'
 
@@ -762,6 +762,7 @@ export function Editor({
               dir={direction}
               className="v-email mx-auto font-[Arial,Helvetica,sans-serif] text-[#1f1f1f] outline-none [color-scheme:light]"
               style={{
+                ...colorNames(look),
                 ...boxCss({ ...around, background: around.contentBackground }),
                 maxWidth: around.width,
               }}

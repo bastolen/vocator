@@ -1,6 +1,6 @@
 import { openTag, readTags, tagAt, tagOf } from '@vocator/ui-kit/merge-tags'
 import { expect, test } from 'vitest'
-import { fromDoc } from './text-doc.ts'
+import { fromDoc, toDoc } from './text-doc.ts'
 
 const labels = { firstName: 'First name', lastName: 'Last name', email: 'Email address' }
 const fields = Object.entries(labels).map(([id, label]) => ({ id, label }))
@@ -59,4 +59,20 @@ test('a tag in the text of an email becomes a field, also when half of it is bol
       ],
     },
   ])
+})
+
+test('formatting stays the same in the editor and back', () => {
+  const link = 'https://example.com'
+  const lines = [
+    {
+      text: [
+        { type: 'text' as const, text: 'One', underline: true as const, strike: true as const },
+        { type: 'text' as const, text: 'Two', color: 'main', bold: true as const, link },
+        { type: 'text' as const, text: 'Three', color: '#ff0000', italic: true as const },
+        { type: 'field' as const, field: 'email' as const, fallback: 'x', color: 'main' },
+      ],
+    },
+  ]
+  const labels = { email: 'email' }
+  expect(fromDoc(toDoc('text', { lines }, labels), labels)).toEqual([{ lines }])
 })

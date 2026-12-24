@@ -114,6 +114,13 @@ function place(panel: HTMLElement, button: DOMRect, align: 'start' | 'end') {
   panel.style.top = `${scrollY + top}px`
 }
 
+/** For something high. Where it does not fit, it moves up over its button. */
+export function keepInView(panel: HTMLElement) {
+  const { top, bottom } = panel.getBoundingClientRect()
+  const over = Math.min(bottom + 8 - innerHeight, top - 8)
+  if (over > 0) panel.style.top = `${parseFloat(panel.style.top) - over}px`
+}
+
 export type MenuItem =
   | {
       label: string
@@ -344,12 +351,15 @@ export interface PopoverProps {
   /** Says what opens, for screen readers. */
   label: string
   align?: 'start' | 'end'
+  /** Starts in the first field, for a panel that is there to type in. */
+  toField?: boolean
+  onClose?: () => void
   trigger: (open: TriggerProps) => ReactNode
   children: ReactNode
 }
 
 /** A small panel next to a button, for a few fields or an explanation. */
-export function Popover({ label, align, trigger, children }: PopoverProps) {
+export function Popover({ label, align, toField, onClose, trigger, children }: PopoverProps) {
   const id = useId()
   return (
     <>
@@ -360,8 +370,17 @@ export function Popover({ label, align, trigger, children }: PopoverProps) {
         tabIndex={-1}
         aria-label={label}
         align={align}
-        onOpen={(panel) => panel.focus()}
-        className="w-[340px] max-w-[calc(100vw-16px)] p-[18px]"
+        onOpen={(panel) => {
+          keepInView(panel)
+          const field = toField && panel.querySelector<HTMLElement>('input, [contenteditable]')
+          if (!field) return panel.focus()
+          field.focus()
+          // What is there is selected, so typing replaces it.
+          if (field instanceof HTMLInputElement) field.select()
+          else getSelection()?.selectAllChildren(field)
+        }}
+        onClose={onClose}
+        className="max-h-[calc(100dvh-16px)] w-[340px] max-w-[calc(100vw-16px)] overflow-y-auto p-[18px]"
       >
         {children}
       </Floating>
