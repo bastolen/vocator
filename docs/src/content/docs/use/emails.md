@@ -59,6 +59,18 @@ Choose **Email** at the top of the settings to change the background, the backgr
 width. Below the email you see where you are, for example **Email** > **Columns** > **Text**. Choose a part
 of it to select that part.
 
+## Colors
+
+Below the settings of a block you choose its colors. You see the ones that people use most. The button with
+three dots has the other ones, and **Reset** to go back. What is rare is under **Advanced**.
+
+What you do not choose comes from what is around the block: first its column, then its row. A hint tells where a value
+comes from, such as **From the columns**.
+
+- **Colors** come from a short list, or you pick your own. Vocator warns you when text is hard to read on its
+  background.
+- Click a column to give it its own background.
+
 ## Reply-to address
 
 When someone answers the email, the answer goes to the address of the sender. For another address, write

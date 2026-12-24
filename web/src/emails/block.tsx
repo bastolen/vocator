@@ -59,13 +59,13 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type CSSProperties,
   type KeyboardEvent,
   type PointerEvent,
   type ReactNode,
 } from 'react'
 import {
   firstNumber,
-  headingSizes,
   isGoodLink,
   layouts,
   startOf,
@@ -75,6 +75,16 @@ import {
   type Leaf,
   type List,
 } from '../../../server/src/email-content.ts'
+import {
+  colourOf,
+  ownLook,
+  resolve,
+  type EmailStyle,
+  type Final,
+  type Group,
+  type Style,
+  type Styled,
+} from '../../../server/src/email-style.ts'
 import { createPortal } from 'react-dom'
 import { words } from '../words.ts'
 import { placeBar, type Around } from './bar-place.ts'
@@ -96,7 +106,9 @@ import {
   type Step,
 } from './blocks.ts'
 import { newId } from './draft.ts'
+import { boxCss, groupsOf, mergeStyle, textCss, type Look } from './look.ts'
 import { canMove, EditText, moveItem, useTextEditor, type Written as Words } from './rich-text.tsx'
+import { hasStyle, StylePanel } from './style-panel.tsx'
 import { emailWords } from './words.ts'
 
 export const blockIcons = {
@@ -122,7 +134,14 @@ export interface Tools {
   select: (step: Step) => void
   /** Puts the keyboard at what is selected. */
   focus: () => void
-  change: (block: Block) => void
+  /**
+   * `what` is what changed. The same again within a moment is one step for Undo. Empty makes it a
+   * step of its own.
+   */
+  change: (block: Block, what?: string) => void
+  /** The theme of the email, and what someone chose for the whole email. */
+  look: Look
+  email?: EmailStyle
   /** Puts other blocks in the place of one, and goes on writing in the block with the id `at`. */
   swap: (id: string, next: Leaf[], at: string, caret?: 'end') => void
   move: (id: string, way: Way) => void
@@ -144,6 +163,38 @@ export const complete = (link: string) => {
   const typed = link.trim()
   if (/^[^\s@:/]+@[^\s@:/]+\.\w+$/.test(typed)) return `mailto:${typed}`
   return /^[\w-]+(\.[\w-]+)+([/?#]\S*)?$/.test(typed) ? `https://${typed}` : typed
+}
+
+/** How a block looks, with what its columns, the email and the theme give it. */
+const finalOf = (block: Block, { blocks, look, email }: Tools): Final =>
+  resolve(look, email, groupsOf(blocks, { id: block.id }), block)
+
+/** The settings for the look of a block, or of the column that is selected in it. */
+function LookSettings({ block, tools }: { block: Block; tools: Tools }) {
+  const { blocks, look, email, selected } = tools
+  const { id } = block
+  const column = block.type === 'columns' ? selected?.column : undefined
+  const own = column === undefined ? undefined : (block as Columns).columns[column]
+  const groups: Group[] = groupsOf(blocks, { id, column })
+  const styled: Styled = own ? { type: 'column', style: own.style } : block
+  function change(change: Partial<Style>, what: string) {
+    const typing = `${id} ${column ?? ''} ${what}`
+    if (own && block.type === 'columns') {
+      const columns = block.columns.map((one) =>
+        one === own ? { ...one, style: mergeStyle(one.style, change) } : one,
+      )
+      return tools.change({ ...block, columns }, typing)
+    }
+    tools.change({ ...block, style: mergeStyle(block.style, change) }, typing)
+  }
+  return (
+    <StylePanel
+      key={`${id} ${column}`}
+      id={`${id} ${column}`}
+      {...{ styled, look, email, groups }}
+      onChange={change}
+    />
+  )
 }
 
 /** Keeps the selection in the text while someone presses a button. */
@@ -176,6 +227,13 @@ function Frame({
   const errors = tools.errorOf(block.id)
   const { id } = block
   const errorId = `${id}-error`
+  const inColumn = block.type === 'columns' && inside && tools.selected?.column !== undefined
+  const all = (settings || hasStyle(block)) && (
+    <Stack>
+      {!inColumn && settings}
+      <LookSettings block={block} tools={tools} />
+    </Stack>
+  )
   const own = useWords(words)
   /** Where there is no room for a side, the settings are in a dialog. */
   const [sheet, setSheet] = useState(false)
@@ -255,8 +313,9 @@ function Frame({
       }}
       className={cx(
         'scroll-my-2 rounded-[4px] outline-offset-0 hover:shadow-[0_0_0_1px_#b9a3ad]',
-        selected && 'shadow-[0_0_0_2px_#7a1f45]!',
-        errors.length > 0 && 'shadow-[0_0_0_2px_#b3310f]',
+        // The white is for an email with a dark background.
+        selected && 'shadow-[0_0_0_2px_#7a1f45,0_0_0_4px_#ffffff]!',
+        errors.length > 0 && 'shadow-[0_0_0_2px_#b3310f,0_0_0_4px_#ffffff]',
         tools.dragged === id && 'opacity-40',
       )}
     >
@@ -280,7 +339,7 @@ function Frame({
             )}
           />
           {extra}
-          {settings && (
+          {all && (
             <IconButton
               icon={SlidersHorizontalIcon}
               label={text.settings}
@@ -304,11 +363,7 @@ function Frame({
               tools.focus()
             }}
           >
-            {settings ? (
-              <Stack>{settings}</Stack>
-            ) : (
-              <p className="text-text-muted">{text.noSettings}</p>
-            )}
+            {all || <p className="text-text-muted">{text.noSettings}</p>}
           </div>,
           tools.side,
         )}
@@ -324,7 +379,7 @@ function Frame({
               </Button>
             }
           >
-            {settings}
+            {all}
           </Dialog>,
           document.body,
         )}
@@ -649,6 +704,7 @@ function Buttons({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
+const usualColor = colourOf(ownLook, ownLook.style.color)
 const listLook = '[&_li]:mb-1 [&_ol]:ps-6 [&_ol_ol]:mt-1'
 const numbers = '[&_ol]:list-decimal'
 /** What browsers and email programs draw by themselves. */
@@ -798,15 +854,13 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
       tools.swap(block.id, blocks, at)
     },
   })
-  // The bullets of a list stay where they are, so its text does too.
   const pull = kindOf(block) === 'pullQuote'
-  const align = (block.type !== 'list' && block.align) || (pull ? 'center' : 'start')
-  const [size, height] = headingSizes[(type === 'heading' && block.level) || 1]
+  const final = finalOf(block, tools)
   const parts = partsOf(block)
   const used = new Map(
     parts.flatMap((part) => (part.type === 'field' ? [[part.field, part.fallback]] : [])),
   )
-  const wide = block.type === 'button' && block.style?.width === 'full'
+  const wide = block.type === 'button' && final.width === 'full'
   const settings = (
     <>
       {type === 'button' && (
@@ -843,7 +897,12 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
         <Switch
           label={text.fullWidth}
           on={wide}
-          onChange={(on) => tools.change({ ...block, style: on ? { width: 'full' } : undefined })}
+          onChange={(on) =>
+            tools.change({
+              ...block,
+              style: mergeStyle(block.style, { width: on ? 'full' : undefined }),
+            })
+          }
         />
       )}
       {block.type === 'list' && <ListSettings list={block} onChange={tools.change} />}
@@ -875,7 +934,7 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
         <Align
           label={type === 'button' ? text.alignButton : text.align}
           direction={tools.direction}
-          value={align}
+          value={final.align}
           onChange={(align) => tools.change({ ...block, align })}
         />
       )}
@@ -892,7 +951,6 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
     </>
   )
   const empty = parts.length ? undefined : text.writeHere[type]
-  const side = { start: 'text-start', center: 'text-center', end: 'text-end' }[align]
   return (
     <Frame
       block={block}
@@ -912,51 +970,103 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
       settings={settings}
       onEnter={() => editor.commands.focus('end')}
     >
-      {/* The sizes are those of server/src/email-render.ts. */}
-      <div className={cx('px-[25px] py-2.5', side)}>
-        {block.type === 'quote' ? (
-          <div
-            className={cx('border-[#1f1f1f]', pull ? 'border-y-[3px] py-4' : 'border-s-[3px] ps-4')}
-          >
-            <EditText
-              editor={editor}
-              empty={empty}
-              className={cx(
-                pull ? 'text-[22px] leading-8' : 'text-[16px] leading-[25px]',
-                '[&_.tiptap>*+*]:mt-4 [&_a]:underline',
-              )}
-            />
-            {block.by?.trim() && (
-              <p className="mt-2 text-[14px] leading-[22px] wrap-break-word text-[#595959]">
-                {block.by}
-              </p>
-            )}
-          </div>
-        ) : type === 'button' ? (
-          <EditText
-            editor={editor}
-            empty={empty}
-            className={cx(
-              wide ? 'block' : 'inline-block max-w-full min-w-[min(8rem,100%)]',
-              'rounded-[3px] bg-[#1f1f1f] px-6 py-3.5 text-center text-[16px] leading-[19px] font-bold text-white [&>span]:top-3.5! [&>span]:text-[#d0d0d0]!',
-            )}
-          />
-        ) : (
-          <EditText
-            editor={editor}
-            empty={empty}
-            className={cx(
-              type === 'heading' && 'font-bold',
-              type !== 'heading' && 'text-[16px] leading-[25px] [&_a]:underline',
-              type === 'text' && '[&_.tiptap>*+*]:mt-4',
-              block.type === 'list' && cx(listLook, block.ordered ? numbers : bullets),
-            )}
-            emptyClassName={type === 'list' ? 'ps-6' : undefined}
-            style={type === 'heading' ? { fontSize: size, lineHeight: `${height}px` } : undefined}
-          />
-        )}
-      </div>
+      <WrittenLook block={block} final={final} editor={editor} empty={empty} />
     </Frame>
+  )
+}
+
+/** A text as it is in the email. The values are those of server/src/email-render.ts. */
+function WrittenLook({
+  block,
+  final,
+  editor,
+  empty,
+}: {
+  block: Written
+  final: Final
+  editor: Editor
+  empty?: string
+}) {
+  const { type } = block
+  const box = { padding: final.padding }
+  const words = textCss(final)
+  const links = '[&_a]:text-(--link) [&_a]:underline'
+  if (type === 'button') {
+    const { width, height, innerPadding } = final
+    const room = innerPadding && { top: innerPadding.top, start: innerPadding.start }
+    return (
+      <div
+        style={{
+          ...boxCss({ ...box, background: final.containerBackground }),
+          textAlign: final.align,
+        }}
+      >
+        <EditText
+          editor={editor}
+          empty={empty}
+          className={cx(
+            width === 'full' ? 'block' : 'inline-block max-w-full align-top',
+            width === undefined && 'min-w-[min(8rem,100%)]',
+            '[&>span]:top-(--top)! [&>span]:text-inherit! [&>span]:opacity-80',
+          )}
+          style={
+            {
+              ...{ ...words, ...boxCss({ ...final, padding: innerPadding }) },
+              ...{ width: width === 'full' ? undefined : width, minHeight: height },
+              ...{ textAlign: 'center', '--top': `${room?.top ?? 0}px` },
+            } as CSSProperties
+          }
+        />
+      </div>
+    )
+  }
+  return (
+    <div style={{ ...boxCss({ ...box, background: final.background }), ...words }}>
+      {block.type === 'quote' ? (
+        <QuoteLook quote={block} color={final.color}>
+          <EditText editor={editor} empty={empty} className={cx('[&_.tiptap>*+*]:mt-4', links)} />
+        </QuoteLook>
+      ) : (
+        <EditText
+          editor={editor}
+          empty={empty}
+          className={cx(
+            type !== 'heading' && links,
+            type === 'text' && '[&_.tiptap>*+*]:mt-4',
+            block.type === 'list' && cx(listLook, block.ordered ? numbers : bullets),
+          )}
+          emptyClassName={type === 'list' ? 'ps-6' : undefined}
+        />
+      )}
+    </div>
+  )
+}
+
+function QuoteLook({
+  quote: { look, by },
+  color,
+  children,
+}: {
+  quote: Extract<Leaf, { type: 'quote' }>
+  color: string
+  children: ReactNode
+}) {
+  return (
+    <div
+      className={look === 'pull' ? 'border-y-[3px] py-4' : 'border-s-[3px] ps-4'}
+      style={{ borderColor: color }}
+    >
+      {children}
+      {by?.trim() && (
+        <p
+          className="mt-2 text-[14px] leading-[22px] wrap-break-word"
+          // The softer color is only sure to be readable next to the usual one.
+          style={{ color: color === usualColor ? '#595959' : color }}
+        >
+          {by}
+        </p>
+      )}
+    </div>
   )
 }
 
@@ -973,6 +1083,14 @@ function ColumnsBlock({ block, label, tools }: { block: Columns; label: string; 
   const same = (one: number[]) => one.join() === widths.join()
   const isChosen = tools.selected?.id === block.id
   const chosen = isChosen ? tools.selected?.column : undefined
+  const { gap = 0, reverse, verticalAlign, ...box } = finalOf(block, tools)
+  const top = verticalAlign ?? 'none'
+  const columnFinals = columns.map(({ style }, column) =>
+    resolve(tools.look, tools.email, groupsOf(tools.blocks, { id: block.id, column }), {
+      type: 'column',
+      style,
+    }),
+  )
   return (
     <Frame
       block={block}
@@ -1001,40 +1119,63 @@ function ColumnsBlock({ block, label, tools }: { block: Columns; label: string; 
         </>
       }
     >
-      <div ref={row} className="flex flex-col py-2 sm:flex-row">
+      <div
+        ref={row}
+        className={cx(
+          'flex flex-col',
+          reverse ? 'sm:flex-row-reverse' : 'sm:flex-row',
+          // So there is something of the row itself to point at.
+          !box.padding && 'py-2',
+        )}
+        style={{
+          ...boxCss(box),
+          alignItems: { none: undefined, top: 'start', middle: 'center', bottom: 'end' }[top],
+        }}
+      >
         {columns.map(({ width, blocks }, index) => (
           <Fragment key={index}>
-            <ol
-              data-row={block.id}
-              data-column={index}
-              aria-label={text.column(number(index + 1), number(columns.length))}
-              tabIndex={-1}
-              onFocus={(event) => {
-                if (event.target !== event.currentTarget) return
-                event.stopPropagation()
-                tools.select({ id: block.id, column: index })
-              }}
-              className={cx(
-                'min-h-14 min-w-0 scroll-my-2 rounded-[4px] outline-offset-0',
-                chosen === index
-                  ? 'shadow-[inset_0_0_0_2px_#7a1f45]'
-                  : 'shadow-[inset_0_0_0_1px_#e6dade]',
-              )}
-              style={{ flex: `${width} 1 0` }}
+            <ColumnLook
+              {...{ final: columnFinals[index]!, aligned: Boolean(verticalAlign) }}
+              share={width / columns.reduce((all, one) => all + one.width, 0)}
+              gap={{ all: gap * (columns.length - 1), before: index ? gap : 0 }}
             >
-              {blocks.map((leaf) => (
-                <li key={leaf.id}>
-                  <AnyBlock block={leaf} tools={tools} />
-                </li>
-              ))}
-              {!blocks.length && <li className="px-1.5 py-3">{tools.adder(block.id, index)}</li>}
-            </ol>
+              {(inner) => (
+                <ol
+                  data-row={block.id}
+                  data-column={index}
+                  aria-label={text.column(number(index + 1), number(columns.length))}
+                  tabIndex={-1}
+                  onFocus={(event) => {
+                    if (event.target !== event.currentTarget) return
+                    event.stopPropagation()
+                    tools.select({ id: block.id, column: index })
+                  }}
+                  className={cx(
+                    'min-h-14 scroll-my-2 rounded-[4px] outline-offset-0',
+                    chosen === index
+                      ? 'shadow-[inset_0_0_0_2px_#7a1f45,inset_0_0_0_3px_#ffffff]'
+                      : 'shadow-[inset_0_0_0_1px_#e6dade]',
+                  )}
+                  style={inner}
+                >
+                  {blocks.map((leaf) => (
+                    <li key={leaf.id}>
+                      <AnyBlock block={leaf} tools={tools} />
+                    </li>
+                  ))}
+                  {!blocks.length && (
+                    <li className="px-1.5 py-3">{tools.adder(block.id, index)}</li>
+                  )}
+                </ol>
+              )}
+            </ColumnLook>
             {index < columns.length - 1 &&
               choices.length > 1 &&
               isChosen &&
               chosen === undefined && (
                 <Edge
                   row={row}
+                  gap={gap}
                   onMove={(share) => {
                     const next = closest(columns.length, index, share, widths)
                     if (!same(next)) tools.change(setWidths(block, next))
@@ -1048,17 +1189,75 @@ function ColumnsBlock({ block, label, tools }: { block: Columns; label: string; 
   )
 }
 
+function LineLook({ final }: { final: Final }) {
+  const { border, width, align, padding, background } = final
+  return (
+    <div style={boxCss({ padding, background })}>
+      <div
+        style={{
+          borderTop: border && `${border.width}px ${border.style} ${border.color}`,
+          width: typeof width === 'number' ? width : undefined,
+          maxWidth: '100%',
+          marginBlock: 0,
+          marginInline: { start: '0 auto', center: 'auto', end: 'auto 0' }[align],
+        }}
+      />
+    </div>
+  )
+}
+
+/** A column can have two boxes: one around it, and one inside its padding. */
+function ColumnLook({
+  share,
+  gap,
+  aligned,
+  final,
+  children,
+}: {
+  /** Its width, with all columns together as 1. */
+  share: number
+  /** All the space between the columns, and what is before this one. */
+  gap: { all: number; before: number }
+  /** Whether someone chose where it is next to a higher column. */
+  aligned: boolean
+  final: Final
+  children: (inner?: CSSProperties) => ReactNode
+}) {
+  const { background, border } = final
+  // In an email the box is as high as what is in it.
+  const own = !aligned && (background || border?.width) ? 'start' : undefined
+  return (
+    <div
+      // Under each other on a phone, and next to each other from there on.
+      className="min-w-0 sm:ms-(--gap) sm:w-(--share) sm:flex-none"
+      style={
+        {
+          ...{ '--gap': `${gap.before}px`, '--share': `calc((100% - ${gap.all}px) * ${share})` },
+          alignSelf: own,
+          ...boxCss(final),
+        } as CSSProperties
+      }
+    >
+      {children(final.inner && boxCss(final.inner))}
+    </div>
+  )
+}
+
 /** The edge between two columns. The list of widths does the same for the keyboard. */
 function Edge({
   row,
+  gap,
   onMove,
 }: {
   row: { current: HTMLElement | null }
+  /** Between the columns, in pixels. The edge is in the middle of it. */
+  gap: number
   onMove: (share: number) => void
 }) {
   return (
     <span
       data-edge
+      style={{ insetInlineStart: gap / 2 }}
       aria-hidden
       onPointerDown={(event) => {
         event.preventDefault()
@@ -1071,7 +1270,7 @@ function Edge({
         const share = (event.clientX - left) / width
         onMove(getComputedStyle(row.current!).direction === 'rtl' ? 1 - share : share)
       }}
-      className="relative z-3 -mx-3 hidden w-6 shrink-0 cursor-col-resize touch-none place-items-center sm:grid"
+      className="relative z-3 -mx-3 hidden self-stretch w-6 shrink-0 cursor-col-resize touch-none place-items-center sm:grid"
     >
       <span className="h-10 w-1.5 rounded-full bg-[#7a1f45]" />
     </span>
@@ -1091,9 +1290,7 @@ export function AnyBlock({ block, tools }: { block: Block; tools: Tools }) {
   }
   return (
     <Frame block={block} label={label} tools={tools}>
-      <div className="px-[25px] py-2.5">
-        <div className="h-px bg-[#d9d9d9]" />
-      </div>
+      <LineLook final={finalOf(block, tools)} />
     </Frame>
   )
 }

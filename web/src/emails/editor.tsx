@@ -25,13 +25,13 @@ import {
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import {
-  emailWidth,
   leavesOf,
   textOf,
   type Block,
   type Content,
   type EmailStyle,
 } from '../../../server/src/email-content.ts'
+import { ownLook } from '../../../server/src/email-style.ts'
 import { words } from '../words.ts'
 import { usePhone } from '../use-phone.ts'
 import { useRoom } from '../use-room.ts'
@@ -58,6 +58,7 @@ import {
 import type { Around } from './bar-place.ts'
 import { newId, type Problem } from './draft.ts'
 import { EmailSettings } from './email-settings.tsx'
+import { boxCss, mergeStyle, useEmailLook } from './look.ts'
 import { useDrag, type Dragged, type Target } from './use-drag.ts'
 import { emailWords } from './words.ts'
 
@@ -105,13 +106,7 @@ function useHistory({ blocks, style }: Made, onChange: (made: Made) => void) {
       if (next !== now.current) save({ blocks: next }, typing)
     },
     setStyle(change: EmailStyle) {
-      const next = Object.entries({ ...look.current, ...change }).filter(
-        ([, value]) => value !== undefined,
-      )
-      save(
-        { style: next.length ? Object.fromEntries(next) : undefined },
-        `style ${Object.keys(change)}`,
-      )
+      save({ style: mergeStyle(look.current, change) }, `style ${Object.keys(change)}`)
     },
     undo: () => go('past', 'future'),
     redo: () => go('future', 'past'),
@@ -147,7 +142,8 @@ export function Editor({
   const text = useWords(emailWords)
   const own = useWords(words)
   const { number } = useLanguage()
-  const { blocks, style = {} } = content
+  const { blocks, style } = content
+  const around = useEmailLook(ownLook, style)
   const canvas = useRef<HTMLOListElement>(null)
   const paper = useRef<HTMLDivElement>(null)
   /** Nothing is the whole email. */
@@ -173,7 +169,7 @@ export function Editor({
   const column = path.at(-1)?.column
   const nameOf = (block: Block) => text.blockAt(nameOfKind(block), number(all.indexOf(block) + 1))
 
-  function around(): Around {
+  function barRoom(): Around {
     const box = free.current!.getBoundingClientRect()
     const { left, right, top, bottom } = scroller.current!.getBoundingClientRect()
     // Without a scrollbar of its own, the email is as far in view as the window goes.
@@ -295,14 +291,16 @@ export function Editor({
     blocks,
     selected: path.at(-1),
     side,
-    around,
+    around: barRoom,
     direction,
+    look: ownLook,
+    email: style,
     dragged: shown && 'id' in shown.drag.what ? shown.drag.what.id : undefined,
     select,
     focus: () => focus(selected?.id, selected?.column),
     errorOf: (id) =>
       problems.filter(({ at }) => at === id || at === `${id}-link`).map((problem) => say(problem)),
-    change: (block) => history.set(replace(now.current, block), block.id),
+    change: (block, what = block.id) => history.set(replace(now.current, block), what),
     swap(id, next, at, caret) {
       flushSync(() => {
         history.set(swap(now.current, id, next))
@@ -429,6 +427,8 @@ export function Editor({
     else if (event.key === 'ArrowUp' && !whole) focus()
   }
 
+  const emailSettings = <EmailSettings style={style} onChange={history.setStyle} />
+
   return (
     <section aria-label={text.blocks} onKeyDown={keys} className="flex flex-col gap-4">
       <p role="status" className="sr-only">
@@ -515,7 +515,7 @@ export function Editor({
               // Around all of it, so it is in view wherever someone scrolled to.
               whole && !chosen && 'outline-2 outline-offset-2 outline-action',
             )}
-            style={{ background: style.background ?? '#ffffff' }}
+            style={{ background: around.background }}
           >
             <div
               ref={paper}
@@ -525,10 +525,10 @@ export function Editor({
               aria-label={text.email}
               onFocus={(event) => event.target === event.currentTarget && select()}
               dir={direction}
-              className="mx-auto rounded-tag py-5 font-[Arial,Helvetica,sans-serif] text-[#1f1f1f] outline-none [color-scheme:light]"
+              className="mx-auto font-[Arial,Helvetica,sans-serif] text-[#1f1f1f] outline-none [color-scheme:light]"
               style={{
-                maxWidth: style.width ?? emailWidth.standard,
-                background: style.contentBackground ?? '#ffffff',
+                ...boxCss({ ...around, background: around.contentBackground }),
+                maxWidth: around.width,
               }}
             >
               <ol ref={canvas} aria-label={text.blocks} className="min-h-10">
@@ -548,7 +548,7 @@ export function Editor({
               data-end
               // While someone drags, only the line matters.
               className={cx('mx-auto py-3', shown && '[&_button]:invisible')}
-              style={{ maxWidth: style.width ?? emailWidth.standard }}
+              style={{ maxWidth: around.width }}
             >
               <Adder place="end" onAdd={(type) => add(type, { index: blocks.length })} />
             </div>
@@ -589,9 +589,7 @@ export function Editor({
         >
           <div ref={setSide} className="empty:hidden" />
           {!chosen && (
-            <div onKeyDown={(event) => event.key === 'Escape' && focus()}>
-              <EmailSettings style={style} onChange={history.setStyle} />
-            </div>
+            <div onKeyDown={(event) => event.key === 'Escape' && focus()}>{emailSettings}</div>
           )}
         </SidePanel>
       </div>
@@ -605,7 +603,7 @@ export function Editor({
           </Button>
         }
       >
-        {sheet && <EmailSettings style={style} onChange={history.setStyle} />}
+        {sheet && emailSettings}
       </Dialog>
       {shown && (
         <div aria-hidden className="pointer-events-none fixed inset-0 z-50 cursor-grabbing">
