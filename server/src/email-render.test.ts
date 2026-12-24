@@ -7,7 +7,15 @@ import {
   type Line,
   type Part,
 } from './email-content.ts'
-import { fill, fillHtml, fillSubject, findMistake, render, toMjml } from './email-render.ts'
+import {
+  fill,
+  fillHtml,
+  fillSubject,
+  findMistake,
+  render,
+  toMjml,
+  type Pieces,
+} from './email-render.ts'
 
 const text = (text: string): Part => ({ type: 'text', text })
 const firstName = (fallback: string): Part => ({ type: 'field', field: 'firstName', fallback })
@@ -362,6 +370,62 @@ test('UTM tags come behind every web link, also in code', async () => {
   const mjml = toMjml(content)
   expect(mjml).not.toContain('utm_campaign')
   expect(linksOf(fillHtml((await render({ ...content, mjml })).html, {}))).toEqual(expected)
+})
+
+test('every link to a website has its own place, the same in the HTML and the plain text', async () => {
+  const utm = { source: 'news', term: ' ' }
+  const linked = (words: string) => ({ ...text(words), link: 'https://example.com' })
+  const content = {
+    ...email([
+      { id: 'a', type: 'text', lines: [line(linked('One'), text(' '), firstName('you'))] },
+      {
+        id: 'b',
+        type: 'text',
+        lines: [line(linked('Two')), line({ ...linked('Six'), link: 'tel:6' })],
+      },
+      { id: 'c', type: 'button', text: [text('Join')], link: 'https://example.com/join?a=1' },
+    ]),
+    utm,
+  }
+  const linksIn = (pieces: Pieces) =>
+    pieces.filter((piece) => typeof piece === 'object' && 'address' in piece)
+  const { html, plain } = await render(content)
+  const links = [
+    { number: 1, address: ['https://example.com'], utm: { source: 'news' } },
+    { number: 2, address: ['https://example.com'], utm: { source: 'news' } },
+    { number: 3, address: ['https://example.com/join?a=1'], utm: { source: 'news' } },
+  ]
+  expect(linksIn(html)).toEqual(links)
+  expect(linksIn(plain)).toEqual(links)
+  // So nothing in between knows where a link goes.
+  expect(JSON.stringify(html.filter((piece) => typeof piece === 'string'))).not.toContain('utm_')
+
+  const mjml =
+    '<mjml><mj-body><mj-raw><a href="https://example.com/{{firstName|you}}?b=2">Go</a></mj-raw></mj-body></mjml>'
+  const code = await render({ ...content, mjml })
+  expect(linksIn(code.html)).toEqual([
+    {
+      number: 1,
+      address: ['https://example.com/', { field: 'firstName', fallback: 'you' }, '?b=2'],
+      utm: { source: 'news' },
+    },
+  ])
+  expect(linksIn(code.plain)).toEqual(linksIn(code.html))
+  // A name cannot change where a link goes.
+  expect(fill(code.plain, { firstName: '../x?y=&#1' })).toBe(
+    'Go (https://example.com/..%2Fx%3Fy%3D%26%231?b=2&utm_source=news)',
+  )
+})
+
+test('a version from before links had their own place still works', () => {
+  const old = [
+    '<a href="https://example.com?utm_source=news">',
+    { field: 'firstName', fallback: 'you' },
+    '</a>',
+  ] as Pieces
+  expect(fillHtml(old, { firstName: '<Ada>' })).toBe(
+    '<a href="https://example.com?utm_source=news">&#60;Ada&#62;</a>',
+  )
 })
 
 test('a reply-to address has to be a whole address, or nothing', () => {

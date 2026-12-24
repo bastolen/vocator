@@ -43,9 +43,22 @@ const preset: object = require('mjml-preset-core')
  * HTML or plain text in pieces, with the places for what differs for each person in between. So an
  * email is only made once, and not again for everyone who gets it.
  */
-export type Pieces = (string | Pick<FieldPart, 'field' | 'fallback'>)[]
+export type Pieces = (string | Pick<FieldPart, 'field' | 'fallback'> | WebLink)[]
+
+/**
+ * A link to a website. It is a place of its own, so whoever sends the email can put another address
+ * there that counts clicks. The same link has the same number in the HTML and in the plain text.
+ */
+export interface WebLink {
+  number: number
+  /** As someone wrote it, without the UTM tags. */
+  address: Pieces
+  utm: Utm
+}
 
 type Put = (part: Pick<FieldPart, 'field' | 'fallback'>) => string
+/** Gives a link to a website its place. Another link stays as it is. */
+type PutLink = (link: string) => string
 
 const options = {
   presets: [preset],
@@ -67,9 +80,20 @@ export async function render(content: Content) {
       .split(new RegExp(`${mark}:(\\d+);`))
       .map((piece, index) => (index % 2 ? places[Number(piece)]! : piece))
       .filter((piece) => piece !== '')
+  const utm = Object.fromEntries(
+    utmTags.flatMap((tag) => (content.utm?.[tag]?.trim() ? [[tag, content.utm[tag].trim()]] : [])),
+  )
+  const links: { link: string; place: string }[] = []
+  const putLink: PutLink = (link) => {
+    if (!isWebLink(link)) return link
+    const number = links.length + 1
+    const place = `${mark}:${places.push({ number, address: cut(link), utm }) - 1};`
+    links.push({ link, place })
+    return place
+  }
 
   if (content.mjml !== undefined) {
-    const html = tagLinks((await compile(content.mjml, put)).html, content.utm)
+    const html = placeLinks((await compile(content.mjml, put)).html, putLink)
     return { html: cut(html), plain: cut(toPlain(html)) }
   }
   // MJML gets a tree and no text to read, so nothing that someone writes can become a tag of MJML.
@@ -77,19 +101,25 @@ export async function render(content: Content) {
     ...options,
     validationLevel: 'strict',
   })
-  const html = tagLinks(made, content.utm)
+  const html = placeLinks(made, putLink)
+  // The links come in the same order as in the HTML.
+  const left = [...links]
+  const sameLink: PutLink = (link) => {
+    const at = left.findIndex((other) => other.link === link)
+    return at < 0 ? putLink(link) : left.splice(at, 1)[0]!.place
+  }
   const plain = leavesOf(content.blocks)
     .map((block) => {
       if (block.type === 'line') return '---'
       if (block.type === 'text') {
-        const lines = block.lines.map(({ text }) => plainRich(text, put, content.utm))
+        const lines = block.lines.map(({ text }) => plainRich(text, put, sameLink))
         return lines.filter(Boolean).join('\n\n')
       }
-      if (block.type === 'list') return plainList(block, put, content.utm)
-      if (block.type === 'quote') return plainQuote(block, put, content.utm)
+      if (block.type === 'list') return plainList(block, put, sameLink)
+      if (block.type === 'quote') return plainQuote(block, put, sameLink)
       const text = write(block.text, put)
       if (block.type !== 'button') return text
-      return [text, tagLink(goodLink(block) ?? '', content.utm)].filter(Boolean).join(': ')
+      return [text, sameLink(goodLink(block) ?? '')].filter(Boolean).join(': ')
     })
     .filter(Boolean)
     .join('\n\n')
@@ -172,13 +202,13 @@ const writeRich = (parts: Part[], put: Put, safe: (text: string) => string) =>
     .join('')
 
 /** Text for the plain version, with the address behind every link. */
-const plainRich = (parts: Part[], put: Put, utm?: Utm) =>
+const plainRich = (parts: Part[], put: Put, putLink: PutLink) =>
   byLink(parts)
     .map(({ link, parts }) => {
       const words = parts.map((part) => (part.type === 'text' ? part.text : put(part))).join('')
       if (!link) return words
-      const tagged = tagLink(link, utm)
-      return link === words ? tagged : `${words} (${tagged})`
+      const place = putLink(link)
+      return link === words ? place : `${words} (${place})`
     })
     .join('')
     .trim()
@@ -187,19 +217,19 @@ const plainRich = (parts: Part[], put: Put, utm?: Utm) =>
 const numberAt = ({ reversed }: List, first: number, index: number) =>
   reversed ? first - index : first + index
 
-function plainList(list: List, put: Put, utm?: Utm) {
+function plainList(list: List, put: Put, putLink: PutLink) {
   const write = (branches: Branch[], space: string, first: number): string[] =>
     branches.flatMap(({ text, items }, index) => {
       const number = space ? index + 1 : numberAt(list, first, index)
-      const words = plainRich(text, put, utm).replaceAll('\n', `\n${space}  `)
+      const words = plainRich(text, put, putLink).replaceAll('\n', `\n${space}  `)
       const line = `${space}${list.ordered ? `${number}.` : '-'} ${words}`
       return [...(words ? [line] : []), ...write(items, `${space}   `, 1)]
     })
   return write(nest(list.items), '', startOf(list)).join('\n')
 }
 
-function plainQuote({ lines, by }: Quote, put: Put, utm?: Utm) {
-  const words = lines.map(({ text }) => plainRich(text, put, utm)).filter(Boolean)
+function plainQuote({ lines, by }: Quote, put: Put, putLink: PutLink) {
+  const words = lines.map(({ text }) => plainRich(text, put, putLink)).filter(Boolean)
   const quote = words.join('\n\n').replace(/^/gm, '> ').replace(/ +$/gm, '')
   return [...(words.length ? [quote] : []), ...(by?.trim() ? [by.trim()] : [])].join('\n')
 }
@@ -303,12 +333,18 @@ const toPlain = (html: string) =>
     .trim()
 
 /** Fills in the places for one person. */
-export const fill = (pieces: Pieces, person: Person, change = (text: string) => text) =>
+export const fill = (pieces: Pieces, person: Person, change = (text: string) => text): string =>
   pieces
-    .map((piece) =>
-      typeof piece === 'string' ? piece : change(person[piece.field]?.trim() || piece.fallback),
-    )
+    .map((piece) => {
+      if (typeof piece === 'string') return piece
+      if ('address' in piece) return change(addressOf(piece, person))
+      return change(person[piece.field]?.trim() || piece.fallback)
+    })
     .join('')
+
+/** Where a link goes for one person, with the UTM tags. */
+export const addressOf = ({ address, utm }: WebLink, person: Person) =>
+  tagLink(fill(address, person, encodeURIComponent), utm)
 
 export const fillHtml = (pieces: Pieces, person: Person) => fill(pieces, person, escape)
 
@@ -342,24 +378,25 @@ const decode = (text: string) =>
 
 const goodLink = ({ link }: { link: string }) => (isGoodLink(link.trim()) ? link.trim() : undefined)
 
+const isWebLink = (link: string) => /^https?:/i.test(link)
+
 /** Puts the UTM tags behind a web address. A tag that is there already stays as it is. */
-function tagLink(link: string, utm: Utm = {}) {
-  if (!/^https?:/i.test(link)) return link
+function tagLink(link: string, utm: Utm) {
   const [, address, hash] = link.match(/^([^#]*)(.*)$/s)!
   const tags = utmTags
-    .filter((tag) => utm[tag]?.trim() && !address!.includes(`utm_${tag}=`))
-    .map((tag) => `utm_${tag}=${encodeURIComponent(utm[tag]!.trim())}`)
+    .filter((tag) => utm[tag] && !address!.includes(`utm_${tag}=`))
+    .map((tag) => `utm_${tag}=${encodeURIComponent(utm[tag]!)}`)
   if (!tags.length) return link
   const start = !address!.includes('?') ? '?' : /[?&]$/.test(address!) ? '' : '&'
   return `${address}${start}${tags.join('&')}${hash}`
 }
 
-/** The same for every link in the finished HTML, however someone wrote it in code. */
-const tagLinks = (html: string, utm?: Utm) =>
+/** Gives every link in the finished HTML its place, however someone wrote it in code. */
+const placeLinks = (html: string, putLink: PutLink) =>
   html.replace(
     /<(a|area)\b((?:"[^"]*"|'[^']*'|[^<>"'])*?)\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+))/gi,
     (_, tag, before, double, single, bare) =>
-      `<${tag}${before} href="${escape(tagLink(decode(double ?? single ?? bare).trim(), utm))}"`,
+      `<${tag}${before} href="${escape(putLink(decode(double ?? single ?? bare).trim()))}"`,
   )
 
 /** Whether the first letter is of a language that is written from right to left. */
