@@ -170,6 +170,17 @@ const en = {
   personRemoved: (name: string, segment: string) => `${name} is removed from ${segment}`,
   personFollows: (name: string) => `The next update decides if ${name} is in it`,
 
+  // The filter above the contacts
+  filter: 'Filter',
+  filterCount: (count: number) => plural('en', count, { one: '1 rule', other: `${count} rules` }),
+  apply: 'Show contacts',
+  clearFilter: 'Clear filter',
+  filterFailed: 'This filter does not work any more',
+  filterFailedText: 'Something in its rules is gone, or your role does not let you use it.',
+  saveAs: 'Save as segment',
+  saveAsText:
+    'The segment gets the rules of this filter. People come in with the next update of the segments.',
+
   // On the page of a contact
   noSegments: 'Not in a segment',
   rulesAdded: (when: string) => `Added by the rules. ${when}`,
@@ -339,6 +350,16 @@ const nl: typeof en = {
   personAdded: (name, segment) => `${name} is toegevoegd aan ${segment}`,
   personRemoved: (name, segment) => `${name} is verwijderd uit ${segment}`,
   personFollows: (name) => `De volgende update bepaalt of ${name} erin zit`,
+
+  filter: 'Filter',
+  filterCount: (count) => plural('nl', count, { one: '1 regel', other: `${count} regels` }),
+  apply: 'Contacten tonen',
+  clearFilter: 'Filter wissen',
+  filterFailed: 'Dit filter werkt niet meer',
+  filterFailedText: 'Iets in de regels is weg, of je rol laat het je niet gebruiken.',
+  saveAs: 'Opslaan als segment',
+  saveAsText:
+    'Het segment krijgt de regels van dit filter. Mensen komen erin bij de volgende update van de segmenten.',
 
   noSegments: 'Zit niet in een segment',
   rulesAdded: (when) => `Toegevoegd door de regels. ${when}`,

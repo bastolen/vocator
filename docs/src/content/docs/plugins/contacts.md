@@ -290,6 +290,53 @@ It runs for every contact, so put an index on the column that it looks in. No va
 
 While your plugin is off, nobody joins or leaves the segments that use its rules.
 
+## Add an action for many contacts
+
+People can [change many contacts at once](../use/contacts.md#change-many-contacts-at-once) in the list. Your plugin can
+add something to do there, under **More**:
+
+```json title="package.json"
+"vocator": {
+  "id": "webshop",
+  "title": "Webshop",
+  "permissions": [
+    { "key": "gift", "title": "Give a gift card", "description": "Give contacts a gift card." }
+  ],
+  "contactActions": [
+    {
+      "key": "gift",
+      "title": "Give a gift card",
+      "titles": { "nl": "Cadeaubon geven" },
+      "permission": "gift"
+    }
+  ]
+}
+```
+
+With `permission`, only people with that permission of your plugin can do it. Without it, everyone who sees contacts
+can. Then say what it does:
+
+```ts title="src/server.ts"
+addContactAction('gift', async (db, { contactIds, userId }) => {
+  await db
+    .insertInto('webshopGifts')
+    .values(contactIds.map((contactId) => ({ contactId })))
+    .execute()
+  for (const contactId of contactIds) {
+    await addContactEvent(db, { contactId, kind: 'gift', userId })
+  }
+})
+```
+
+- Vocator first asks if someone is sure, and says for how many contacts it is.
+- You get at most 500 contacts at a time. With more, Vocator calls your function again for the next ones, and shows how
+  far it is.
+- They are only contacts that this person can see. When you change something of the contact itself, leave out
+  the ones that they cannot change.
+- Use the `db` that you get. When your function throws an error, everything of that part is undone and the change
+  stops.
+- Add an event to the [timeline](#add-to-the-timeline) of every contact that is different after it.
+
 ## Contacts on the server
 
 Your plugin can read `contacts`, `tags` and `contactTags` through `db`. Always use `reach`, because a role can be

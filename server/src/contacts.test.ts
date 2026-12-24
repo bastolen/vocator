@@ -110,6 +110,20 @@ test('two people who add the same person at the same time make one contact', asy
   expect(contacts.length === 1 || contacts.every(({ externalId }) => externalId)).toBe(true)
 })
 
+test('search does not look at accents, however a letter is written', async () => {
+  await made({ firstName: 'Jos\u00e9', lastName: '\u0141ukasz', externalId: '1' })
+  await made({ firstName: 'Zoe\u0308', lastName: 'Gro\u00df', externalId: '2' })
+  const field = { name: 'street', title: 'Street', type: 'text', searchable: true }
+  expect((await admin('/auth/api/contact-fields', { json: field })).status).toBe(201)
+  await made({ externalId: '3', firstName: 'Third', fields: { street: 'Caf\u00e9laan' } })
+  const found = async (query: string) => (await search({ query })).who
+  for (const query of ['jose', 'JOS\u00c9', 'jose\u0301', 'lukasz jos']) {
+    expect(await found(query)).toEqual(['Jos\u00e9'])
+  }
+  for (const query of ['zoe', 'zo\u00eb', 'gross']) expect(await found(query)).toEqual(['Zoe\u0308'])
+  expect(await found('cafelaan')).toEqual(['Third'])
+})
+
 test('search finds a part of every main field, with the words in any order', async () => {
   await made({ firstName: 'Sanne', lastName: 'de Wit', email: 'sanne@wit.example' })
   await made({ firstName: 'Omar', phone: '+31 6 5550 0142', externalId: 'KL-77_a' })
@@ -220,6 +234,45 @@ test('anonymous visitors are not in the list until someone asks for them', async
   expect((await change(id, { addTags: ['Fair'] })).status).toBe(200)
   await change(id, { firstName: 'Robin', externalId: '8' })
   expect((await search()).total).toBe(2)
+})
+
+test('filters with the same rules as segments, together with the search', async () => {
+  const add = async (json: object) =>
+    (await (await admin('/auth/api/contacts', { json })).json()).id as string
+  await add({ email: 'filter-one@example.com', firstName: 'Filter', lastName: 'One' })
+  await add({ email: 'filter-two@example.com', firstName: 'Filter', lastName: 'Two' })
+  await add({ email: 'someone-else@example.com' })
+  const find = async (rules: object[], json: object = {}, send = admin) => {
+    const all = { rules: { match: 'all', rules }, ...json }
+    return send('/auth/api/contacts/search', { json: all })
+  }
+  const first = { on: 'contact:first_name', is: 'is', value: 'filter' }
+  const last = { on: 'contact:last_name', is: 'is', value: 'two', not: true }
+  const answer = await (await find([first])).json()
+  expect(answer.total).toBe(2)
+  expect((await (await find([first, last])).json()).contacts).toMatchObject([{ lastName: 'One' }])
+  expect((await (await find([first], { query: 'two' })).json()).total).toBe(1)
+
+  // Nobody gets around their role with a filter.
+  const own = await vocator.logInWithRole({ 'contacts.view': 'own' })
+  expect((await (await find([first], {}, own)).json()).total).toBe(0)
+  const code = async (rules: object[], send = admin) => {
+    const refused = await find(rules, {}, send)
+    return [refused.status, (await refused.json()).code]
+  }
+  expect(await code([{ on: 'contact:gone', is: 'filled' }])).toEqual([400, 'segment-rules'])
+  const field = { name: 'faith', title: 'Faith', type: 'text', sensitive: true }
+  await admin('/auth/api/contact-fields', { json: field })
+  const viewer = await vocator.logInWithRole({ 'contacts.view': 'all' })
+  expect((await code([{ on: 'contact:faith', is: 'filled' }], viewer))[0]).toBe(403)
+  expect((await code([{ on: 'segment', is: 'any', value: [crypto.randomUUID()] }], viewer))[0]).toBe(
+    403,
+  )
+  const { subjects } = await (await viewer('/auth/api/contacts/filters')).json()
+  const known = subjects.map(({ on }: { on: string }) => on)
+  expect(known).toContain('contact:email')
+  expect(known).not.toContain('contact:faith')
+  expect(known).not.toContain('segment')
 })
 
 test('tags are the same with other capitals, and only the difference changes', async () => {

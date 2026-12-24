@@ -38,6 +38,10 @@ export interface ContactChanges {
   /** The custom fields by name. `null` says that one changed, without what it was or became. */
   fields?: Record<string, Change | null>
   match?: Match
+  /** How many contacts someone changed at once, when it was more than this one. */
+  bulk?: number
+  /** It followed from something else: someone replaced an option of a field, or deleted the owner. */
+  reason?: 'option' | 'owner-deleted'
   /** The title of the plugin that did it. */
   plugin?: string
   /** Who was merged into this contact. */
@@ -88,6 +92,20 @@ export async function addEvent(
     .executeTakeFirstOrThrow()
   return id
 }
+
+/** Adds the same kind of event to the timelines of many contacts, as `addEvent` does for one. */
+export const addEvents = (
+  db: Kysely<Database>,
+  events: { contactId: string; details: object }[],
+  { kind, userId }: Pick<NewEvent, 'kind' | 'userId'>,
+) =>
+  sql`
+    insert into contact_events (contact_id, at, kind, user_id, user_name, details)
+    select contact_id, clock_timestamp(), ${kind}, ${userId ?? null}::uuid,
+      (select name from users where id = ${userId ?? null}::uuid), details
+    from jsonb_to_recordset(${JSON.stringify(
+      events.map(({ contactId, details }) => ({ contact_id: contactId, details })),
+    )}::jsonb) as event(contact_id uuid, details jsonb)`.execute(db)
 
 /** Erases the values of a field from every timeline. That it changed stays. */
 export async function forgetValues(db: Kysely<Database>, field: string) {

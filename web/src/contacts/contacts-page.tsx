@@ -1,14 +1,23 @@
-import { ColumnsIcon, PlusIcon, UsersIcon } from '@phosphor-icons/react'
+import {
+  ColumnsIcon,
+  FunnelSimpleIcon,
+  ListChecksIcon,
+  PlusIcon,
+  UsersIcon,
+  XIcon,
+} from '@phosphor-icons/react'
 import { api, useUser, type Contact } from '@vocator/plugin-kit/screen'
 import {
   Avatar,
   Button,
+  Checkbox,
   Content,
   Empty,
   IconButton,
   List,
   ListItem,
   Menu,
+  Notice,
   Page,
   Pages,
   Row,
@@ -20,16 +29,23 @@ import {
   useLanguage,
   useWords,
 } from '@vocator/ui-kit'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { allRules } from '../../../server/src/rules.ts'
 import { ErrorBoundary } from '../error-boundary.tsx'
 import { readNames, readPage, useListAddress, writeNames } from '../list-address.ts'
 import { useOpenOver } from '../over.ts'
+import { noRules } from '../segments/rule-editor.tsx'
+import { segmentWords } from '../segments/words.ts'
 import { usePhone } from '../use-phone.ts'
 import { useQuickTask } from '../use-task.ts'
 import { useWhen } from '../when.ts'
 import { words } from '../words.ts'
 import type { ContactField } from '../fields/use-fields.ts'
+import { BulkActions, BulkProgress, useMayChangeMany } from './bulk.tsx'
+import { bulkWords } from './bulk-words.ts'
 import { useColumns, useColumnValues, type ContactColumn } from './columns.tsx'
+import { Filter } from './filter.tsx'
+import { useBulkChanges, useSelection } from './use-bulk.ts'
 import {
   forPlugins,
   hasName,
@@ -55,15 +71,25 @@ const nameOfOrder = ({ sort, down }: Pick<Search, 'sort' | 'down'>) =>
 export function ContactsPage() {
   const text = useWords(contactWords)
   const own = useWords(words)
+  const segment = useWords(segmentWords)
+  const many = useWords(bulkWords)
   const { number } = useLanguage()
   const phone = usePhone()
   const openOver = useOpenOver()
   const mayEdit = useUser().may('contacts.edit')
-  const { values, words: query, typed, type, change } = useListAddress()
+  const { values, words: query, typed, type, change, filter, changeFilter } = useListAddress()
+  const filterId = useId()
+  const [showsFilter, setShowsFilter] = useState(false)
+  /** The button for it goes away, so the keyboard goes to the one that is always there. */
+  function clearFilter() {
+    changeFilter(noRules)
+    document.getElementById(`${filterId}-button`)?.focus()
+  }
   const order = values.get('sort') ?? ''
   const search: Search = {
     ...(Object.hasOwn(orders, order) ? orders[order]! : usual),
     ...{ query, page: readPage(values), anonymous: values.get('anonymous') === 'yes' },
+    ...(filter && { rules: filter }),
   }
   const about = useAboutContacts()
   const found = useSearch(search)
@@ -86,6 +112,25 @@ export function ContactsPage() {
     void quickly(() => api('/contacts/columns', { method: 'PUT', json: { columns: next } }))
   }
 
+  const onPage = found.data?.contacts.map(({ id }) => id) ?? []
+  const selection = useSelection(search, onPage)
+  const mayChangeMany = useMayChangeMany()
+  // A phone has no room for a box in front of every contact, so there they come after a button.
+  const [selects, setSelects] = useState(false)
+  const list = useRef<HTMLDivElement>(null)
+  const changes = useBulkChanges(() => {
+    found.reload()
+    about.reload()
+  })
+  /** The bar goes away with it, so the keyboard goes back to the list. */
+  function clearSelection() {
+    selection.clear()
+    setSelects(false)
+    setTimeout(() => list.current?.focus({ preventScroll: true }))
+  }
+  const chosen = selection.all ? (total ?? 0) : selection.ids.length
+  const pageTicked = onPage.length > 0 && onPage.every((id) => selection.ids.includes(id))
+
   // A page that is not there any more, such as in an old link.
   const lastPage = found.data && Math.max(1, Math.ceil(found.data.total / found.data.pageSize))
   useEffect(() => {
@@ -95,7 +140,7 @@ export function ContactsPage() {
   }, [found.current, lastPage, search.page])
 
   const add = () => openOver('/contacts/new')
-  const nothingYet = total === 0 && !search.query.trim() && !search.anonymous
+  const nothingYet = total === 0 && !search.query.trim() && !search.anonymous && !filter
   return (
     <Page
       title={own.contacts}
@@ -141,12 +186,39 @@ export function ContactsPage() {
           <span role="status" className="ms-auto">
             {/* Everyone else sees the number next to the title change. */}
             <span className="sr-only">
-              {search.query.trim() &&
+              {(search.query.trim() || filter) &&
                 found.current &&
                 found.data &&
                 text.found(found.data.total, number(found.data.total))}
             </span>
           </span>
+          <Button
+            type="button"
+            kind="second"
+            icon={FunnelSimpleIcon}
+            id={`${filterId}-button`}
+            aria-expanded={showsFilter}
+            aria-controls={filterId}
+            onClick={() => setShowsFilter(!showsFilter)}
+          >
+            {segment.filter}
+            {filter && (
+              <span className="rounded-tag bg-selected px-1.5 text-small">
+                <span aria-hidden>{number(allRules(filter).length)}</span>
+                <span className="sr-only">{segment.filterCount(allRules(filter).length)}</span>
+              </span>
+            )}
+          </Button>
+          {phone && mayChangeMany && (
+            <Button
+              type="button"
+              kind="second"
+              icon={selects ? XIcon : ListChecksIcon}
+              onClick={() => (selects ? clearSelection() : setSelects(true))}
+            >
+              {selects ? own.cancel : many.select}
+            </Button>
+          )}
           {!phone && (
             <Menu
               align="end"
@@ -165,63 +237,124 @@ export function ContactsPage() {
           )}
         </Row>
       )}
-      <Content state={found.state} data={found.data} onRetry={found.onRetry}>
-        {({ contacts, total, pageSize }) =>
-          total === 0 ? (
-            nothingYet ? (
-              <Empty
-                icon={UsersIcon}
-                title={text.none}
-                action={
-                  mayEdit && (
-                    <Button icon={PlusIcon} onClick={add}>
-                      {text.newContact}
-                    </Button>
-                  )
-                }
-              >
-                {text.noneText}
-              </Empty>
-            ) : (
-              <Empty
-                icon={UsersIcon}
-                title={text.noneFound}
-                action={
-                  search.query && (
-                    <Button kind="second" onClick={() => type('')}>
-                      {text.clearSearch}
-                    </Button>
-                  )
-                }
-              >
-                {search.query && text.noneFoundText}
-              </Empty>
-            )
-          ) : (
-            <Stack>
-              {phone ? (
-                <PhoneList contacts={contacts} />
+      {showsFilter && (
+        <Filter id={filterId} filter={filter} onChange={changeFilter} onClear={clearFilter} />
+      )}
+      <BulkProgress changes={changes.busy} onStop={changes.stop} />
+      {found.refused ? (
+        <Notice
+          tone="wait"
+          title={segment.filterFailed}
+          action={
+            <Button kind="second" onClick={clearFilter}>
+              {segment.clearFilter}
+            </Button>
+          }
+        >
+          {segment.filterFailedText}
+        </Notice>
+      ) : (
+        <div ref={list} tabIndex={-1} className="rounded-control outline-offset-4">
+          <Content state={found.state} data={found.data} onRetry={found.onRetry}>
+            {({ contacts, total, pageSize }) =>
+              total === 0 ? (
+                nothingYet ? (
+                  <Empty
+                    icon={UsersIcon}
+                    title={text.none}
+                    action={
+                      mayEdit && (
+                        <Button icon={PlusIcon} onClick={add}>
+                          {text.newContact}
+                        </Button>
+                      )
+                    }
+                  >
+                    {text.noneText}
+                  </Empty>
+                ) : (
+                  <Empty
+                    icon={UsersIcon}
+                    title={text.noneFound}
+                    action={
+                      search.query ? (
+                        <Button kind="second" onClick={() => type('')}>
+                          {text.clearSearch}
+                        </Button>
+                      ) : (
+                        filter && (
+                          <Button kind="second" onClick={clearFilter}>
+                            {segment.clearFilter}
+                          </Button>
+                        )
+                      )
+                    }
+                  >
+                    {search.query && text.noneFoundText}
+                  </Empty>
+                )
               ) : (
-                <ContactTable
-                  contacts={contacts}
-                  fields={about.data?.fields}
-                  columns={columns.filter(({ id }) => shown.includes(id))}
-                  search={search}
-                  onSort={(order) => change({ sort: nameOfOrder(order), page: undefined })}
-                />
-              )}
-              {total > pageSize && (
-                <Pages
-                  page={search.page}
-                  pageSize={pageSize}
-                  total={total}
-                  onPage={(page) => change({ page: page > 1 ? String(page) : undefined })}
-                />
-              )}
-            </Stack>
-          )
-        }
-      </Content>
+                <Stack>
+                  {mayChangeMany && !selection.all && total > onPage.length && pageTicked && (
+                    <Row className="gap-x-3 gap-y-1">
+                      <span>{many.pageSelected(onPage.length, number(onPage.length))}</span>
+                      <Button
+                        kind="quiet"
+                        onClick={() => {
+                          selection.selectAll()
+                          list.current?.focus({ preventScroll: true })
+                        }}
+                      >
+                        {many.selectAll(total, number(total))}
+                      </Button>
+                    </Row>
+                  )}
+                  {phone ? (
+                    <PhoneList
+                      contacts={contacts}
+                      selected={selects ? selection.ids : undefined}
+                      onSelect={selection.select}
+                    />
+                  ) : (
+                    <ContactTable
+                      contacts={contacts}
+                      fields={about.data?.fields}
+                      columns={columns.filter(({ id }) => shown.includes(id))}
+                      search={search}
+                      selected={selection.ids}
+                      onSelect={mayChangeMany ? selection.select : undefined}
+                      onSort={(order) => change({ sort: nameOfOrder(order), page: undefined })}
+                    />
+                  )}
+                  {total > pageSize && (
+                    <Pages
+                      page={search.page}
+                      pageSize={pageSize}
+                      total={total}
+                      onPage={(page) => change({ page: page > 1 ? String(page) : undefined })}
+                    />
+                  )}
+                  {mayChangeMany && selection.any && (
+                    <BulkActions
+                      target={selection.target}
+                      selected={chosen}
+                      label={many[selection.all ? 'allSelected' : 'selected'](chosen, number(chosen))}
+                      about={about.data}
+                      onClear={clearSelection}
+                      onStarted={(change) => {
+                        clearSelection()
+                        changes.take(change)
+                        // How far it is stands above the list.
+                        if (!change.ended) scrollTo({ top: 0 })
+                      }}
+                    />
+                  )}
+                </Stack>
+              )
+            }
+          </Content>
+        </div>
+      )}
     </Page>
   )
 }
@@ -234,12 +367,16 @@ function ContactTable({
   fields,
   columns,
   search,
+  selected,
+  onSelect,
   onSort,
 }: {
   contacts: Contact[]
   fields?: ContactField[]
   columns: ContactColumn[]
   search: Search
+  selected: string[]
+  onSelect?: (ids: string[]) => void
   onSort: (change: Pick<Search, 'sort' | 'down'>) => void
 }) {
   const own = useWords(words)
@@ -252,6 +389,8 @@ function ContactTable({
       rows={contacts}
       rowId={({ id }) => id}
       rowLabel={nameOf}
+      selected={selected}
+      onSelect={onSelect}
       sort={{ id: search.sort, down: search.down }}
       // The newest first, and names from A to Z.
       onSort={({ id, down }) =>
@@ -306,9 +445,50 @@ function ContactTable({
   )
 }
 
-function PhoneList({ contacts }: { contacts: Contact[] }) {
+function PhoneList({
+  contacts,
+  selected,
+  onSelect,
+}: {
+  contacts: Contact[]
+  /** Without this, a contact opens its own page. */
+  selected?: string[]
+  onSelect: (ids: string[]) => void
+}) {
+  const own = useWords(words)
+  const many = useWords(bulkWords)
   const nameOf = useNameOf()
   const when = useWhen()
+  if (selected) {
+    const all = contacts.every(({ id }) => selected.includes(id))
+    return (
+      <div role="group" aria-label={own.contacts}>
+        <Checkbox
+          label={many.wholePage}
+          checked={all}
+          onChange={() => onSelect(all ? [] : contacts.map(({ id }) => id))}
+        />
+        <List>
+          {contacts.map((contact) => {
+            const { id } = contact
+            const on = selected.includes(id)
+            return (
+              <li key={id} className="flex min-h-[62px] items-center">
+                <Checkbox
+                  label={nameOf(contact)}
+                  hint={detailOf(contact) ?? contact.phone ?? undefined}
+                  checked={on}
+                  onChange={() =>
+                    onSelect(on ? selected.filter((other) => other !== id) : [...selected, id])
+                  }
+                />
+              </li>
+            )
+          })}
+        </List>
+      </div>
+    )
+  }
   return (
     <List>
       {contacts.map((contact) => (

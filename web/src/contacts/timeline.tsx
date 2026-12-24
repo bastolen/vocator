@@ -312,7 +312,7 @@ function useLines(fields: ContactField[]) {
   const text = useWords(timelineWords)
   const contact = useWords(contactWords)
   const own = useWords(words)
-  const { locale } = useLanguage()
+  const { locale, number } = useLanguage()
   const main: Record<string, string> = {
     ...{ firstName: contact.firstName, lastName: contact.lastName, email: own.email },
     ...{ phone: contact.phone, externalId: contact.externalId },
@@ -377,6 +377,8 @@ function useLines(fields: ContactField[]) {
       )
     }
     if (notKept?.owner) lines.push(text.notKept(contact.owner, <bdi>{notKept.owner}</bdi>))
+    if (details.bulk) lines.push([text.bulk(number(details.bulk))])
+    if (details.reason) lines.push([text.reasons[details.reason]])
     if (match) lines.push([matchText(kind === 'contact.added', match)])
     return lines.map((parts, line) => (
       <span key={line} className="block">

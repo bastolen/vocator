@@ -38,14 +38,28 @@ list of [possible duplicates](duplicates.md).
 ## Find a contact
 
 Type a part of a name, email address, phone number or external ID in the search field. It also looks in
-[contact fields](contact-fields.md) that are searchable. With more words, a
-contact needs all of them, in any order.
+[contact fields](contact-fields.md) that are searchable. Capitals and accents make no difference, so jose also finds
+José. With more words, a contact needs all of them, in any order.
 
 - The contact who did something last is first. Contacts without any activity come after them, with the
   newest first. Choose **Name**, **Last activity** or **Added** above the list to
   change the order.
 - **Columns** decides what you see of each contact. Vocator remembers it for you, and nobody else sees the
   change.
+
+### Filter
+
+**Filter** above the list opens the same [rules](segments.md#rules) as those of a segment. Choose
+**Show contacts** when they are ready. The search field then only looks in the contacts that match.
+
+A filter looks at how contacts are now. Only a rule about a segment uses the people who were in it after its
+last update.
+
+**Save as segment** makes a [segment](segments.md) with these rules. It is there when your role lets you
+change segments. What you typed in the search field does not go along.
+
+You cannot filter on a sensitive field without **See sensitive fields**, or on segments when your role does
+not show them.
 
 ### Last activity
 
@@ -57,16 +71,16 @@ The page of a contact has the whole date and time.
 
 ### Share a list
 
-The address in your browser has what you searched for, the order, the page and whether you see anonymous
+The address in your browser has what you searched for, the filter, the order, the page and whether you see anonymous
 visitors. Copy it to send the list to a colleague. They see the same list, but only the contacts that their
 role lets them see.
 
 Columns are in the address after you change them in the list, until they are the usual ones again. Without
 columns in the address, your colleague sees the ones they chose themselves. Opening a link never changes those.
 
-What you searched for is part of that address, and stays in the history of your browser. Your browser does not
-send it to the server as an address, so it is not in a log there. Still, think about who you send it to
-when it is a name or an email address.
+What you searched for and the filter are part of that address, and stay in the history of your browser. Your browser does not
+send them to the server as an address, so they are not in a log there. Still, think about who you send them to
+when there is a name or an email address in them.
 
 ### Anonymous visitors
 
@@ -88,6 +102,31 @@ change them.
   then the owner decides who sees it.
 - **Segments** shows the [segments](segments.md) that someone is in. You can add or remove them here too.
 
+## Change many contacts at once
+
+Select contacts with the box in front of their name. On a phone, choose **Select** first. The selection stays when you
+go to another page. When you select everyone on a page, you can choose to select everyone in the list, so also who is
+on the other pages. With a [filter](#filter) or a search, that is everyone who matches.
+
+At the bottom you then see what you can do, depending on your role:
+
+- **Tags** adds and removes tags.
+- **Owner** gives the contacts another owner, or none.
+- **Delete** deletes the contacts for good. Vocator asks for your password when you did not give it in the last 15
+  minutes. With more than 50 contacts, you also type how many there are.
+- [Plugins](../plugins/contacts.md#add-an-action-for-many-contacts) can add more.
+
+You first see for how many contacts it is. That can be fewer than you selected, when your role only lets you change
+your own contacts.
+
+A large change goes on in the background, also when you close the page or when Vocator starts again. You see how far
+it is above the list, where you can also stop it. What was changed by then stays that way. It is for the contacts that
+were in the list when you started, so not for someone who is added later.
+
+The timeline of each contact says what changed, who did it, and that it was a change of many contacts. When nothing
+changed for a contact, such as when it had the tag already, nothing is added. The
+[activity log](activity.md) says how many contacts someone deleted.
+
 ## Timeline and notes
 
 The page of a contact has a timeline, with the newest first. It shows:
@@ -105,8 +144,8 @@ The page of a contact has a timeline, with the newest first. It shows:
 With the button above it you choose what you see, such as only the notes.
 
 The timeline of a contact from before Vocator had one starts with who added it. Earlier changes are not in it.
-When someone replaces an option of a [contact field](contact-fields.md), all contacts with that option change at
-once. That is not in their timelines.
+When someone replaces an option of a [contact field](contact-fields.md), or deletes the account of an owner, all
+contacts with that option or owner change at once. Their timelines say so, with the reason.
 
 Of a sensitive field, the timeline only says that it changed. That counts for everyone, also with the permission
 to see sensitive fields. When you make a field sensitive, or erase the values of a deleted field, Vocator erases

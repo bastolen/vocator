@@ -31,7 +31,10 @@ import { Words } from './email-content.ts'
 import { fail, isTaken } from './errors.ts'
 import type { FieldValue } from './field-types.ts'
 import { mostAlike } from './match-kinds.ts'
-import { recount } from './segment-uses.ts'
+import { aboutRules, checkUse } from './rule-access.ts'
+import { toCondition, type PluginRules } from './rule-query.ts'
+import { Rules } from './rules.ts'
+import { recountGone } from './segment-uses.ts'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -51,7 +54,7 @@ const orEmpty = <Schema extends z.ZodType<string, string>>(schema: Schema) =>
     .transform((value) => value?.trim() || null)
     .optional()
 
-const TagNames = z.array(Text(60).pipe(z.string().min(1))).max(100)
+export const TagNames = z.array(Text(60).pipe(z.string().min(1))).max(100)
 
 /** What is left out stays as it is. */
 export const Change = z.object({
@@ -68,12 +71,17 @@ export const Change = z.object({
   fields: z.record(z.string(), z.unknown()).optional(),
 })
 
-const Search = z.object({
+/** Who is in the list. */
+export const Matching = z.object({
   query: Words(200).default(''),
+  anonymous: z.boolean().default(false),
+  /** The same rules as those of a segment. */
+  rules: Rules.default({ match: 'all', rules: [] }),
+})
+const Search = Matching.extend({
   sort: z.enum(['activity', 'added', 'name']).default('activity'),
   down: z.boolean().default(true),
   page: z.int().min(1).max(1_000_000).default(1),
-  anonymous: z.boolean().default(false),
 })
 
 /** What someone filled in and did not save yet. */
@@ -88,28 +96,19 @@ interface Options {
   allow: PluginContext['allow']
   fieldTypes: FieldTypes
   ways: PluginWays
+  rules: PluginRules
+  timeZone: () => Promise<string>
 }
 
 /** The routes of contacts, at `/auth/api/contacts`. What someone types is never in an address. */
-export function contactsRouter({ db, allow, fieldTypes, ways }: Options) {
+export function contactsRouter(options: Options) {
+  const { db, allow, fieldTypes, ways, rules: plugins, timeZone } = options
   const router = Router()
 
   // Also the number of the page is in here, so this is a POST that changes nothing.
   router.post('/search', allow('contacts.view'), async ({ user, body }, response) => {
-    const { query, sort, down, page, anonymous } = Search.parse(body)
-    const visible = db.selectFrom('contacts').where(user.reach('contacts.view', 'contacts.ownerId'))
-    const known = visible.where('known', '=', true)
-    let found = anonymous ? visible : known
-    for (const words of wordsOf(query)) {
-      found = found.where((row) =>
-        row.or(
-          words.flatMap((word) => {
-            const wanted = sql<string>`lower(${pattern(word)})`
-            return [row('search', 'like', wanted), row('fieldsSearch', 'like', wanted)]
-          }),
-        ),
-      )
-    }
+    const { sort, down, page, ...wanted } = Search.parse(body)
+    const found = await matching(db, user, wanted, plugins, timeZone)
     const direction = down ? 'desc' : 'asc'
     const contacts = await found
       .leftJoin('users', 'users.id', 'contacts.ownerId')
@@ -135,6 +134,11 @@ export function contactsRouter({ db, allow, fieldTypes, ways }: Options) {
       contacts: contacts.map((contact) => withVisible(contact, custom, user)),
       ...{ total, pageSize },
     })
+  })
+
+  /** What a filter can be about. */
+  router.get('/filters', allow('contacts.view', { reach: false }), async ({ user }, response) => {
+    response.json(await aboutRules(db, user, plugins))
   })
 
   /** What the screens need to know once. It has nothing about a contact. */
@@ -361,7 +365,7 @@ export function contactsRouter({ db, allow, fieldTypes, ways }: Options) {
     const { id } = Id.parse(request.params)
     const { user } = request
     await db.transaction().execute(async (transaction) => {
-      await recount(transaction, id, -1)
+      await recountGone(transaction, [id])
       const deleted = await transaction
         .deleteFrom('contacts')
         .where('id', '=', id)
@@ -395,6 +399,31 @@ export async function contactWasActive(db: Kysely<Database>, id: string, at = ne
       row.or([row('activeAt', 'is', null), row('activeAt', '<', new Date(at.getTime() - 60_000))]),
     )
     .execute()
+}
+
+/** The contacts in the list that someone may see. */
+export async function matching(
+  db: Kysely<Database>,
+  user: User,
+  { query, anonymous, rules }: z.infer<typeof Matching>,
+  plugins: PluginRules,
+  timeZone: () => Promise<string>,
+) {
+  let found = db.selectFrom('contacts').where(user.reach('contacts.view', 'contacts.ownerId'))
+  if (!anonymous) found = found.where('known', '=', true)
+  for (const words of wordsOf(query)) {
+    found = found.where((row) =>
+      row.or(
+        words.flatMap((word) => {
+          const wanted = sql<string>`search_text(${pattern(word)})`
+          return [row('search', 'like', wanted), row('fieldsSearch', 'like', wanted)]
+        }),
+      ),
+    )
+  }
+  if (!rules.rules.length) return found
+  const subjects = await checkUse(db, rules, user, plugins)
+  return found.where(toCondition(rules, subjects, plugins, await timeZone()))
 }
 
 async function count(contacts: SelectQueryBuilder<Database, 'contacts', object>) {
@@ -461,7 +490,7 @@ function wordsOf(query: string) {
 
 const pattern = (word: string) => `%${word.replace(/[\\%_]/g, '\\$&')}%`
 
-const isOneOf = (names: string[]) =>
+export const isOneOf = (names: string[]) =>
   sql<SqlBool>`lower(name) in (select lower(wanted) from unnest(${names}::text[]) wanted)`
 
 export const mainFields = ['email', 'externalId', 'firstName', 'lastName', 'phone'] as const
@@ -590,7 +619,7 @@ const possibleOwners = (db: Kysely<Database>) =>
     .where('active', '=', true)
     .where(sql<SqlBool>`(admin or permissions ? 'contacts.view')`)
 
-async function checkOwner(db: Kysely<Database>, ownerId?: string | null) {
+export async function checkOwner(db: Kysely<Database>, ownerId?: string | null) {
   if (!ownerId) return
   const owner = await possibleOwners(db).where('users.id', '=', ownerId).executeTakeFirst()
   if (!owner) throw fail(400, 'This person cannot be an owner.', 'no-owner')

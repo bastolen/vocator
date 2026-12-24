@@ -1,13 +1,55 @@
 import { api, useUser } from '@vocator/plugin-kit/screen'
-import { Button, Field, NoAccess, Page, toast, useWords } from '@vocator/ui-kit'
+import { Button, Dialog, Field, NoAccess, Page, toast, useWords } from '@vocator/ui-kit'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import type { RuleGroup } from '../../../server/src/rules.ts'
 import { FormScreen, useKeepTyped } from '../form-screen.tsx'
 import { lastAddress } from '../list-address.ts'
 import { useCloseOver } from '../over.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { segmentWords } from './words.ts'
+
+/** Makes a segment with the rules of a filter, over the list that it filters. */
+export function SaveAsSegment({ rules, onClose }: { rules: RuleGroup; onClose: () => void }) {
+  const text = useWords(segmentWords)
+  const own = useWords(words)
+  const navigate = useNavigate()
+  const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
+  const { busy, run, problem } = useTask()
+  const save = () =>
+    run(async () => {
+      const json = { name, description, rules }
+      const { id } = await api<{ id: string }>('/segments', { json })
+      toast({ title: text.made(`\u2068${name.trim()}\u2069`) })
+      navigate(`/segments/${id}`)
+    })
+  return (
+    <Dialog
+      large
+      open
+      onClose={onClose}
+      onSubmit={save}
+      title={text.saveAs}
+      intro={text.saveAsText}
+      actions={
+        <>
+          <Button type="button" kind="second" onClick={onClose}>
+            {own.cancel}
+          </Button>
+          <Button busy={busy}>{text.make}</Button>
+        </>
+      }
+    >
+      <SegmentFields
+        {...{ name, description, problem }}
+        onName={setName}
+        onDescription={setDescription}
+      />
+    </Dialog>
+  )
+}
 
 /** At `/segments/new`. The rules come after it, on the page of the segment. */
 export function NewSegment({ asPage }: { asPage?: boolean }) {

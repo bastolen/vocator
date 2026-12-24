@@ -1,7 +1,7 @@
 import { emails } from '@vocator/emails'
 import type { Database, PluginContext, User } from '@vocator/plugin-kit/server'
 import { Router, type Request } from 'express'
-import type { Kysely, Selectable } from 'kysely'
+import { sql, type Kysely, type Selectable } from 'kysely'
 import { z } from 'zod'
 import { changes, record } from './activity.ts'
 import { Email, hasNoPassword, Name, type Auth } from './auth.ts'
@@ -175,6 +175,11 @@ export function usersRouter({ db, auth, allow, mail }: Options) {
       if (!user) return
       // Unlike a change, this also goes for someone who may do more: nobody gets their rights by it.
       if (user.admin && !request.user.admin) throw roleTooHigh()
+      await sql`
+        insert into contact_events (contact_id, kind, user_id, user_name, details)
+        select id, 'contact.changed', ${request.user.id}, ${request.user.name},
+          ${JSON.stringify({ owner: [user.name, null], reason: 'owner-deleted' })}::jsonb
+        from contacts where owner_id = ${id}`.execute(transaction)
       await transaction.deleteFrom('users').where('id', '=', id).execute().catch(explain)
       await record(transaction, {
         kind: 'user.deleted',

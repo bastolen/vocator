@@ -69,6 +69,12 @@ const en = {
       `Several contacts match by the unique field ${fields}, so this one was added`,
     rule: (fields: string) => `Possible duplicate by the rule ${fields}`,
   },
+  /** What caused a change that nobody made on the page of this contact. */
+  bulk: (count: string) => `In a change of ${count} contacts at once`,
+  reasons: {
+    option: 'Because an option of the field was replaced',
+    'owner-deleted': 'Because the account of the owner was deleted',
+  },
   onlyChanged: (field: string) => `${field}: changed`,
   empty: 'nothing',
   deletedField: 'A deleted field',
@@ -147,6 +153,11 @@ const nl: typeof en = {
     unique: (fields) =>
       `Meerdere contacten passen bij het unieke veld ${fields}, daarom is dit contact toegevoegd`,
     rule: (fields) => `Mogelijk dubbel door de regel ${fields}`,
+  },
+  bulk: (count) => `In een wijziging van ${count} contacten tegelijk`,
+  reasons: {
+    option: 'Omdat een optie van het veld is vervangen',
+    'owner-deleted': 'Omdat het account van de eigenaar is verwijderd',
   },
   onlyChanged: (field) => `${field}: gewijzigd`,
   empty: 'niets',

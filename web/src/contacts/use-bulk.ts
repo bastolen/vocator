@@ -1,0 +1,134 @@
+import { api } from '@vocator/plugin-kit/screen'
+import { toast, useLanguage, useWords } from '@vocator/ui-kit'
+import { useEffect, useRef, useState } from 'react'
+import { useQuickTask } from '../use-task.ts'
+import { bulkWords } from './bulk-words.ts'
+import type { Search } from './use-contacts.ts'
+
+/** The ticked contacts, or everyone in the list. */
+export type Target = { ids: string[] } | Pick<Search, 'query' | 'anonymous' | 'rules'>
+export type BulkKind = 'tags' | 'owner' | 'plugin' | 'delete'
+
+export interface BulkChange {
+  id: string
+  kind: BulkKind
+  total: number
+  done: number
+  changed: number
+  ended: boolean
+  problem: 'stopped' | 'failed' | null
+}
+
+/**
+ * What someone ticked. It stays on other pages and in another order, but another search or filter
+ * starts again, because then they no longer see who is in it.
+ */
+export function useSelection(search: Search, onPage: string[]) {
+  const { query, anonymous, rules } = search
+  const list = { query, anonymous, ...(rules && { rules }) }
+  const of = JSON.stringify(list)
+  const nothing: { of: string; ids: string[]; all?: boolean } = { of, ids: [] }
+  const [chosen, setChosen] = useState(nothing)
+  const { ids, all = false } = chosen.of === of ? chosen : nothing
+  return {
+    ids: all ? onPage : ids,
+    all,
+    any: all || ids.length > 0,
+    target: (all ? list : { ids }) as Target,
+    /** What is ticked on this page now. */
+    select(next: string[]) {
+      const others = all ? [] : ids.filter((id) => !onPage.includes(id))
+      setChosen({ of, ids: [...others, ...next.filter((id) => onPage.includes(id))] })
+    },
+    selectAll: () => setChosen({ of, ids: [], all: true }),
+    clear: () => setChosen(nothing),
+  }
+}
+
+/** Counts with how many contacts someone may do this. */
+export function useBulkCount(target: Target, kind: BulkKind) {
+  const wanted = JSON.stringify({ target, kind })
+  const [round, setRound] = useState(0)
+  const [answer, setAnswer] = useState<{ total?: number; failed?: unknown }>({})
+  useEffect(() => {
+    const stop = new AbortController()
+    setAnswer({})
+    api<{ total: number }>('/contacts/bulk/count', {
+      json: JSON.parse(wanted),
+      signal: stop.signal,
+    }).then(
+      ({ total }) => !stop.signal.aborted && setAnswer({ total }),
+      (failed) => !stop.signal.aborted && setAnswer({ failed }),
+    )
+    return () => stop.abort()
+  }, [wanted, round])
+  return { ...answer, again: () => setRound((round) => round + 1) }
+}
+
+/** The changes that are still going on, also after opening the page again. */
+export function useBulkChanges(onChanged: () => void) {
+  const text = useWords(bulkWords)
+  const { number } = useLanguage()
+  const quickly = useQuickTask()
+  const [busy, setBusy] = useState<BulkChange[]>([])
+  const now = useRef({ busy, tell, onChanged })
+  now.current = { busy, tell, onChanged }
+
+  /** Says how it ended. */
+  function tell({ kind, changed, problem }: BulkChange) {
+    const done = text[kind === 'delete' ? 'deleted' : 'changed'](changed, number(changed))
+    if (problem === 'failed') toast({ kind: 'failed', title: text.failed(done) })
+    else if (problem === 'stopped') toast({ title: text.stopped(done) })
+    else toast({ title: changed ? done : text.nothingChanged })
+  }
+
+  function take(change: BulkChange) {
+    const others = now.current.busy.filter(({ id }) => id !== change.id)
+    setBusy(change.ended ? others : [...others, change].sort((a, b) => (a.id < b.id ? -1 : 1)))
+    if (!change.ended) return
+    now.current.tell(change)
+    now.current.onChanged()
+  }
+
+  useEffect(() => {
+    let here = true
+    api<BulkChange[]>('/contacts/bulk').then(
+      (known) => here && known.length && setBusy(known),
+      // The list works without it.
+      () => {},
+    )
+    return () => void (here = false)
+  }, [])
+
+  const ids = busy.map(({ id }) => id).join()
+  useEffect(() => {
+    if (!ids) return
+    let timer: ReturnType<typeof setTimeout>
+    let here = true
+    async function look() {
+      for (const id of ids.split(',')) {
+        // Without an answer, it looks again in a moment.
+        const change = await api<BulkChange>(`/contacts/bulk/${id}`).catch(() => undefined)
+        if (!here) return
+        // It can have ended by the button in the meantime.
+        if (change && now.current.busy.some((known) => known.id === id)) take(change)
+      }
+      timer = setTimeout(look, 1000)
+    }
+    timer = setTimeout(look, 1000)
+    return () => {
+      here = false
+      clearTimeout(timer)
+    }
+  }, [ids])
+
+  return {
+    busy,
+    take,
+    stop: (id: string) =>
+      quickly(async () => {
+        const change = await api<BulkChange>(`/contacts/bulk/${id}/stop`, { json: {} })
+        if (now.current.busy.some((known) => known.id === id)) take(change)
+      }),
+  }
+}

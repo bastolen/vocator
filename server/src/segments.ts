@@ -4,24 +4,20 @@ import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { record, type Kind } from './activity.ts'
 import { addEvent } from './contact-events.ts'
-import { maySeeSensitive } from './contact-fields.ts'
 import { lockFields } from './contacts.ts'
 import { Words } from './email-content.ts'
 import { fail, isTaken } from './errors.ts'
 import { notAllowed } from './permissions.ts'
-import { findClosed, sensitiveSegments } from './rule-access.ts'
-import { readSubjects, type PluginRules } from './rule-query.ts'
-import { hideMoves, movedDetails, recount, segmentsIn, usersOf } from './segment-uses.ts'
 import {
-  allRules,
-  areSame,
-  isComplete,
-  isGroup,
-  mostRules,
-  Rules,
-  type RuleGroup,
-  type Subject,
-} from './rules.ts'
+  aboutRules,
+  checkUse,
+  findClosed,
+  noSegment,
+  sensitiveSegments,
+} from './rule-access.ts'
+import type { PluginRules } from './rule-query.ts'
+import { hideMoves, movedDetails, recount, segmentsIn, usersOf } from './segment-uses.ts'
+import { areSame, Rules, type RuleGroup } from './rules.ts'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -118,25 +114,7 @@ export function segmentsRouter({ db, allow, rules: pluginRules, timeZone }: Opti
 
   /** What rules can be about, for the screen that makes them. */
   router.get('/about', allow('segments.view'), async ({ user }, response) => {
-    const subjects = await readSubjects(db, pluginRules)
-    const tags = await db
-      .selectFrom('tags')
-      .select(['id', 'name'])
-      .orderBy((row) => row.fn('lower', ['name']))
-      .execute()
-    // Also who cannot sign in any more, because their contacts can still have them as the owner.
-    const owners = await db.selectFrom('users').select(['id', 'name']).orderBy('name').execute()
-    const segments = await db
-      .selectFrom('segments')
-      .select(['id', 'name'])
-      .orderBy((row) => row.fn('lower', ['name']))
-      .execute()
-    const closed = await findClosed(db, user, pluginRules)
-    response.json({
-      subjects: subjects.filter(({ sensitive }) => !sensitive || maySeeSensitive(user)),
-      ...{ tags, owners },
-      segments: segments.filter(({ id }) => !closed.has(id)),
-    })
+    response.json(await aboutRules(db, user, pluginRules))
   })
 
   router.post('/', allow('segments.edit'), async (request, response) => {
@@ -468,7 +446,7 @@ async function checkContact(db: Kysely<Database>, user: User, id: string) {
   if (!contact) throw fail(404, 'This contact does not exist.', 'no-contact')
 }
 
-/** Refuses rules that Vocator does not understand, or that this person may not use. */
+/** Refuses rules that are not right, or that would make a segment wait for itself. */
 async function checkRules(
   db: Kysely<Database>,
   rules: RuleGroup,
@@ -479,21 +457,12 @@ async function checkRules(
   await lockRules(db)
   // Before anything else, so nobody deletes a field in the meantime.
   await lockFields(db)
-  const subjects = await readSubjects(db, plugins)
-  if (allRules(rules).length > mostRules || !isWellMade(rules)) throw wrongRules()
-  for (const rule of allRules(rules)) {
-    const subject = subjects.find(({ on }) => on === rule.on)
-    if (!isComplete(rule, subject) || !hasOptions(subject!, rule.value)) throw wrongRules()
-    if (subject!.sensitive && !maySeeSensitive(user)) throw notAllowed()
-  }
+  await checkUse(db, rules, user, plugins)
   const wanted = segmentsIn(rules)
-  if (!wanted.length) return
-  const closed = await findClosed(db, user, plugins)
-  if (wanted.some((other) => closed.has(other))) throw notAllowed()
+  if (!id || !wanted.length) return
   const segments = await db.selectFrom('segments').select(['id', 'rules']).execute()
   const others = new Map(segments.map(({ id, rules }) => [id, segmentsIn(rules)]))
-  if (wanted.some((other) => !others.has(other))) throw noSegment()
-  if (id && reaches(others, wanted, id)) {
+  if (reaches(others, wanted, id)) {
     throw fail(400, 'A segment cannot be about itself.', 'segment-circle')
   }
 }
@@ -511,19 +480,6 @@ function reaches(others: Map<string, string[]>, from: string[], id: string) {
   return false
 }
 
-/** Only the list around everything can be empty. The screens have no words for "or not". */
-const isWellMade = ({ match, rules }: RuleGroup): boolean =>
-  rules.every(
-    (item) =>
-      !(match === 'any' && item.not) &&
-      (!isGroup(item) || (item.rules.length > 0 && isWellMade(item))),
-  )
-
-const hasOptions = ({ kind, options }: Subject, value: unknown) =>
-  (kind !== 'choice' && kind !== 'choices') ||
-  !Array.isArray(value) ||
-  value.every((wanted) => options.some((option) => option.value === wanted))
-
 const write = (
   db: Kysely<Database>,
   { user, ip }: Request,
@@ -540,6 +496,3 @@ async function explain<Result>(work: () => Promise<Result>) {
     throw fail(409, 'There is already a segment with this name.', 'segment-name-taken')
   }
 }
-
-const noSegment = () => fail(404, 'This segment does not exist.', 'no-segment')
-const wrongRules = () => fail(400, 'A rule is not finished.', 'segment-rules')

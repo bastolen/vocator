@@ -77,6 +77,15 @@ export interface PluginContactEvent {
   titles: Record<string, string>
 }
 
+/** Something that someone can do with many contacts at once. The code of the plugin does it. */
+export interface PluginContactAction {
+  key: string
+  title: string
+  titles: Record<string, string>
+  /** Only people with this permission can do it, such as `hello.greet`. */
+  permission?: string
+}
+
 /** Something of a plugin that a rule can be about. The value comes from the code of the plugin. */
 export type PluginRule = Omit<Subject, 'sensitive' | 'plugin'>
 
@@ -152,6 +161,10 @@ export interface ActivityKind {
  *
  *   "contactEvents": [{ "key": "ordered", "title": "Ordered {what}" }]
  *
+ * It can add actions for many contacts at once in the list. The code of each is in server.ts:
+ *
+ *   "contactActions": [{ "key": "greet", "title": "Say hello", "permission": "greet" }]
+ *
  * It can add a source of merge tags, for what emails can fill in. This one is `{{event:title}}`:
  *
  *   "mergeSources": [{
@@ -181,6 +194,7 @@ export interface Plugin extends PluginPermissions {
   parts: PluginPart[]
   fieldTypes: PluginFieldType[]
   contactEvents: PluginContactEvent[]
+  contactActions: PluginContactAction[]
   mergeSources: MergeSource[]
   comparisons: PluginComparison[]
   rules: PluginRule[]
@@ -271,7 +285,9 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
             ? 'A plugin with comparisons needs server.ts.'
             : vocator.rules?.length && !existsSync(serverFile)
               ? 'A plugin with rules needs server.ts.'
-            : undefined)
+              : vocator.contactActions?.length && !existsSync(serverFile)
+                ? 'A plugin with contact actions needs server.ts.'
+                : undefined)
   return {
     packageName,
     version,
@@ -307,6 +323,12 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
     ),
     contactEvents: (problem ? [] : ((vocator as Manifest).contactEvents ?? [])).map(
       ({ key, title, titles = {} }) => ({ key, title, titles }),
+    ),
+    contactActions: (problem ? [] : ((vocator as Manifest).contactActions ?? [])).map(
+      ({ key, title, titles = {}, permission }) => ({
+        ...{ key, title, titles },
+        ...(permission && { permission: `${vocator.id}.${permission}` }),
+      }),
     ),
     mergeSources: (problem ? [] : ((vocator as Manifest).mergeSources ?? [])).map(
       ({ key, title, titles = {}, fields }) => ({
@@ -348,6 +370,12 @@ interface Manifest {
   fieldTypes?: { key: string; title: string; titles?: Record<string, string>; base: string }[]
   comparisons?: { key: string; title: string; titles?: Record<string, string>; types: string[] }[]
   contactEvents?: { key: string; title: string; titles?: Record<string, string> }[]
+  contactActions?: {
+    key: string
+    title: string
+    titles?: Record<string, string>
+    permission?: string
+  }[]
   mergeSources?: {
     key: string
     title: string
@@ -506,6 +534,21 @@ function findContactEventMistake({ contactEvents = [] }: Manifest) {
   }
 }
 
+function findContactActionMistake({ contactActions = [], permissions = [] }: Manifest) {
+  const keys = new Set<string>()
+  for (const { key, title, permission } of contactActions) {
+    if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
+      return `"${key}" cannot be the key of a contact action.`
+    }
+    if (keys.has(key)) return `The contact action "${key}" is there twice.`
+    if (!title) return `The contact action "${key}" has no title.`
+    if (permission && !permissions.some((known) => known.key === permission)) {
+      return `There is no permission "${permission}" for the contact action "${key}".`
+    }
+    keys.add(key)
+  }
+}
+
 function findSourceMistake({ mergeSources = [] }: Manifest) {
   const keys = new Set(['contact'])
   for (const { key, title, fields } of mergeSources) {
@@ -576,6 +619,7 @@ function findMistake(manifest: Manifest) {
     findPartMistake(manifest) ??
     findFieldTypeMistake(manifest) ??
     findContactEventMistake(manifest) ??
+    findContactActionMistake(manifest) ??
     findSourceMistake(manifest) ??
     findComparisonMistake(manifest) ??
     findRuleMistake(manifest)

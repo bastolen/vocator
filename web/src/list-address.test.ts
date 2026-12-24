@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest'
-import { readNames, readPage, readWords, writeAddress, writeNames } from './list-address.ts'
+import type { RuleGroup } from '../../server/src/rules.ts'
+import { readFilter, readNames, readPage, readWords, writeAddress, writeNames } from './list-address.ts'
 
 const empty = { search: '', hash: '' }
 
@@ -29,6 +30,22 @@ test('the usual names are not in the address, also after a change back', () => {
   const changed = writeAddress(empty, { columns: writeNames(['tags'], usual) }, '')
   const back = writeAddress(changed, { columns: writeNames(usual, usual) }, '')
   expect(back).toEqual(empty)
+})
+
+test('a filter is in the same part, and stays while someone searches', () => {
+  const filter: RuleGroup = {
+    match: 'all',
+    rules: [{ on: 'contact:email', is: 'is', value: 'anna+news@example.com' }],
+  }
+  const filtered = writeAddress(empty, {}, '', filter)
+  expect(filtered.search).toBe('')
+  expect(readFilter(filtered.hash)).toEqual(filter)
+  const searched = writeAddress(filtered, { page: '2' }, 'anna')
+  expect([readWords(searched.hash), readFilter(searched.hash)]).toEqual(['anna', filter])
+  expect(writeAddress(searched, { page: undefined }, '', { match: 'all', rules: [] })).toEqual(empty)
+  for (const wrong of ['#filter=', '#filter={', '#filter=[]', '#filter={"match":"all"}', '#%']) {
+    expect(readFilter(wrong)).toBeUndefined()
+  }
 })
 
 test('an address that someone changed by hand never breaks the list', () => {

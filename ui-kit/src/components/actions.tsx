@@ -257,7 +257,8 @@ export function BulkBar({ label, children, onClose }: BulkBarProps) {
       aria-label={label}
       data-surface="wine"
       data-sticky
-      className="sticky bottom-6 z-10 mx-auto flex w-max max-w-full flex-wrap items-center gap-1 rounded-float py-2 pe-2 ps-[18px] shadow-float"
+      // On a phone it stays above the `TabBar`.
+      className="sticky bottom-6 z-10 mx-auto max-sm:bottom-[calc(72px+max(16px,env(safe-area-inset-bottom)))] flex w-max max-w-full flex-wrap items-center gap-1 rounded-float py-2 pe-2 ps-[18px] shadow-float"
     >
       <span role="status" className="me-3 text-[15px] font-semibold">
         {label}

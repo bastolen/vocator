@@ -31,16 +31,16 @@ export function Avatar({
   return (
     <span
       aria-hidden
-      className="inline-grid shrink-0 place-items-center rounded-full leading-none font-bold text-ink uppercase"
+      // Not as text, so a button with a picture and a name in it is only called by that name.
+      data-letters={letters.join('')}
+      className="inline-grid shrink-0 place-items-center rounded-full leading-none font-bold text-ink uppercase before:content-[attr(data-letters)]"
       style={{
         width: size,
         height: size,
         fontSize: Math.round(size * 0.37),
         background: off ? '#dfdadc' : avatarColours[hash % avatarColours.length],
       }}
-    >
-      {letters.join('')}
-    </span>
+    />
   )
 }
 

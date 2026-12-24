@@ -17,6 +17,7 @@ import { useEffect, useRef } from 'react'
 import type {
   PluginBlockInfo,
   PluginComparison,
+  PluginContactAction,
   PluginContactEvent,
   PluginFieldType,
   PluginMenu,
@@ -78,6 +79,7 @@ export interface Plugin {
   fieldTypes: PluginFieldType[]
   comparisons: PluginComparison[]
   contactEvents: PluginContactEvent[]
+  contactActions: PluginContactAction[]
   error: string | null
   screen: string | null
   style: string | null

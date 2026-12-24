@@ -105,6 +105,16 @@
         }
       }
     ],
+    "contactActions": [
+      {
+        "key": "greet",
+        "title": "Say hello",
+        "titles": {
+          "nl": "Hallo zeggen"
+        },
+        "permission": "greet"
+      }
+    ],
     "rules": [
       {
         "key": "greetings",
