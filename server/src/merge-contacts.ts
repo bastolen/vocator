@@ -172,6 +172,14 @@ export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
             .onConflict((conflict) => conflict.column('externalId').doNothing())
             .execute()
         }
+        // A third contact can have the same external ID, because of an import.
+        const { rows: sharing } = await sql`
+          select from contacts where external_id = ${details.externalId} and id <> ${stays.id}
+          union all
+          select from old_external_ids
+          where external_id = ${details.externalId} and contact_id <> ${stays.id}`.execute(
+          transaction,
+        )
         const first = newer.createdAt < older.createdAt ? newer : older
         const { activeAt } = goes
         await transaction
@@ -179,6 +187,7 @@ export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
           .set({
             ...{ ...details, ownerId: owner.stays, fields: JSON.stringify(values) },
             ...{ createdAt: first.createdAt, createdBy: first.createdBy, changedAt: sql`now()` },
+            sharedExternalId: sharing.length ? details.externalId : null,
             // The database keeps the newest of the two.
             ...(activeAt && { activeAt }),
           })

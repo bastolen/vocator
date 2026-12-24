@@ -47,6 +47,8 @@ export interface Database {
     known: ColumnType<boolean, never, never>
     /** Vocator added it with the email address of another one, because it was not clear who was meant. */
     sharesEmail: Generated<boolean>
+    /** The external ID that it may have together with another contact, because an import said so. */
+    sharedExternalId: string | null
     sortName: ColumnType<string | null, never, never>
     search: ColumnType<string, never, never>
     /** The values of custom fields, by the name of the field, also of sensitive ones. */
@@ -324,6 +326,25 @@ export type ContactAction = (
   },
 ) => Promise<void>
 
+/** Where people can import contacts from, next to a file. */
+export interface ImportSource {
+  /**
+   * Gets the people when someone chooses this source. They then match the columns, check what will
+   * happen and start the import, in the same way as with a file. An error in it only says that the
+   * source did not answer.
+   */
+  read(request: { user: User }): Promise<{
+    /** What people see in the list of imports and in the timeline. Without it, the title. */
+    name?: string
+    /** The titles. One with the name of a contact field is matched already. */
+    columns: string[]
+    /** In the order of the columns. Nothing in a cell leaves a field as it is. */
+    rows:
+      | Iterable<(string | number | boolean | string[] | null)[]>
+      | AsyncIterable<(string | number | boolean | string[] | null)[]>
+  }>
+}
+
 /** Moves what a plugin keeps about `oldId` to `contactId`. */
 export type ContactsMerged = (
   db: Kysely<Database>,
@@ -378,6 +399,8 @@ export interface PluginContext {
    * package.json. Values of sensitive fields do not come here.
    */
   addComparison(key: string, comparison: Comparison): void
+  /** Adds a source to import contacts from, by its key under `importSources` in the package.json. */
+  addImportSource(key: string, source: ImportSource): void
   /**
    * Adds something to the timeline of a contact. Give it the transaction of the change, so there is
    * never one without the other. Everyone who sees the contact can read it. When the contact did it

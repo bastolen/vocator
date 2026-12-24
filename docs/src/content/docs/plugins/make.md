@@ -35,6 +35,7 @@ Your function in `server.ts` gets:
 | `saveContact(…)` | Adds or changes [a contact](contacts.md#save-a-contact), by the duplicate rules |
 | `addComparison('words', { … })` | Adds [a way to compare](contacts.md#add-a-way-to-compare) in duplicate rules |
 | `addContactRule('orders', …)` | Adds [a rule for segments](contacts.md#add-a-rule-for-segments) |
+| `addImportSource('customers', { … })` | Adds [a source to import contacts from](contacts.md#add-an-import-source) |
 | `migrate({ … })` | Creates and changes [your own tables](tables.md) |
 
 Check input with [Zod](https://zod.dev). Vocator answers with status 400 when it does not match.

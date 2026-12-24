@@ -42,12 +42,16 @@ export interface Search {
   anonymous: boolean
   /** The same rules as those of a segment. */
   rules?: RuleGroup
+  /** Only the contacts of one import. */
+  import?: { id: string; only?: 'added' | 'changed' }
 }
 
 interface Found {
   contacts: Contact[]
   total: number
   pageSize: number
+  /** The name of the import that it was about. */
+  import?: string | null
 }
 
 /**

@@ -48,7 +48,8 @@ export function useFields() {
   return { ...answer, data: translated }
 }
 
-const dutch: Record<string, string> = {
+/** The titles of the fields that Vocator starts with, by their name. */
+export const dutch: Record<string, string> = {
   ...{ city: 'Woonplaats', country: 'Land', language: 'Taal', birthdate: 'Geboortedatum' },
 }
 

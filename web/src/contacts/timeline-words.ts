@@ -55,8 +55,12 @@ const en = {
   /** What the merged contact had, and what did not stay. */
   notKept: (field: string, value: ReactNode): ReactNode[] => [`Did not stay: ${field} `, value],
   notKeptHidden: (field: string) => `Did not stay: ${field}`,
+  /** With the name of the file. */
+  addedByImport: 'Added with import ',
+  changedByImport: 'Updated with import ',
   /** Why details from elsewhere changed this contact, or why it is a possible duplicate. */
   matched: {
+    id: 'Matched by the Vocator ID',
     externalId: 'Matched by the external ID',
     oldExternalId: 'Matched by the external ID of a contact that was merged into this one',
     email: 'Matched by the email address',
@@ -141,7 +145,10 @@ const nl: typeof en = {
   anotherContact: 'een ander contact',
   notKept: (field, value) => [`Niet gebleven: ${field} `, value],
   notKeptHidden: (field) => `Niet gebleven: ${field}`,
+  addedByImport: 'Toegevoegd met import ',
+  changedByImport: 'Bijgewerkt met import ',
   matched: {
+    id: 'Herkend aan het Vocator-ID',
     externalId: 'Herkend aan het externe ID',
     oldExternalId: 'Herkend aan het externe ID van een contact dat hiermee is samengevoegd',
     email: 'Herkend aan het e-mailadres',

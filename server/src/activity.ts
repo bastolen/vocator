@@ -85,6 +85,7 @@ export const kinds = [
   'pattern.deleted',
   'contact.deleted',
   'contact.merged',
+  'contact.imported',
   'field.made',
   'field.changed',
   'field.deleted',

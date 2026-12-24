@@ -65,10 +65,19 @@ export function timelineRouter({ db, allow, rules }: Options) {
       user,
       events.flatMap(({ details }) => (details as ContactChanges).otherId ?? []),
     )
+    const imports = await importsToOpen(
+      db,
+      user,
+      events.flatMap(({ details }) => (details as ContactChanges).import?.id ?? []),
+    )
     response.json({
-      events: events.slice(0, limit).map(({ details, userId, ...event }) => ({
+      events: events.slice(0, limit).map(({ details, userId, userName, ...event }) => ({
         ...event,
-        details: event.kind.startsWith('contact.') ? withoutHidden(details, fields) : details,
+        // It was the import that did it. Who started that is on its own page.
+        userName: (details as ContactChanges).import ? null : userName,
+        details: event.kind.startsWith('contact.')
+          ? withImport(withoutHidden(details, fields), imports)
+          : details,
         /** The name of the other contact, for who may see it. */
         other: others.get((details as ContactChanges).otherId ?? '') ?? null,
         mayEdit: event.kind === 'note' && contact.mayEdit && userId === user.id,
@@ -136,6 +145,19 @@ const editable = (db: Kysely<Database>, user: User, id: string) =>
     .select('contacts.id')
     .where('contacts.id', '=', id)
     .where(user.reach('contacts.edit', 'contacts.ownerId'))
+
+/** The imports that are still there, for who may open them. */
+async function importsToOpen(db: Kysely<Database>, user: User, ids: string[]) {
+  if (!ids.length || !user.may('contacts.edit')) return new Set<string>()
+  const imports = await db.selectFrom('contactImports').select('id').where('id', 'in', ids).execute()
+  return new Set(imports.map(({ id }) => id))
+}
+
+/** Leaves out the ID of an import that this person cannot open. */
+const withImport = (details: Pick<ContactChanges, 'import'>, open: Set<string>) =>
+  details.import && !open.has(details.import.id)
+    ? { ...details, import: { name: details.import.name } }
+    : details
 
 async function namesOf(db: Kysely<Database>, user: User, ids: string[]) {
   if (!ids.length) return new Map<string, string>()

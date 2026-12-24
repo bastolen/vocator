@@ -1,5 +1,6 @@
 import {
   ColumnsIcon,
+  FileArrowUpIcon,
   FunnelSimpleIcon,
   ListChecksIcon,
   PlusIcon,
@@ -13,6 +14,7 @@ import {
   Checkbox,
   Content,
   Empty,
+  FilterChip,
   IconButton,
   List,
   ListItem,
@@ -33,6 +35,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { allRules } from '../../../server/src/rules.ts'
 import { ErrorBoundary } from '../error-boundary.tsx'
 import { readNames, readPage, useListAddress, writeNames } from '../list-address.ts'
+import { importWords } from '../imports/words.ts'
 import { useOpenOver } from '../over.ts'
 import { noRules } from '../segments/rule-editor.tsx'
 import { segmentWords } from '../segments/words.ts'
@@ -73,6 +76,7 @@ export function ContactsPage() {
   const own = useWords(words)
   const segment = useWords(segmentWords)
   const many = useWords(bulkWords)
+  const imports = useWords(importWords)
   const { number } = useLanguage()
   const phone = usePhone()
   const openOver = useOpenOver()
@@ -86,10 +90,15 @@ export function ContactsPage() {
     document.getElementById(`${filterId}-button`)?.focus()
   }
   const order = values.get('sort') ?? ''
+  const only = values.get('changes')
+  const importId = values.get('import')
   const search: Search = {
     ...(Object.hasOwn(orders, order) ? orders[order]! : usual),
     ...{ query, page: readPage(values), anonymous: values.get('anonymous') === 'yes' },
     ...(filter && { rules: filter }),
+    ...(importId && {
+      import: { id: importId, ...((only === 'added' || only === 'changed') && { only }) },
+    }),
   }
   const about = useAboutContacts()
   const found = useSearch(search)
@@ -140,7 +149,8 @@ export function ContactsPage() {
   }, [found.current, lastPage, search.page])
 
   const add = () => openOver('/contacts/new')
-  const nothingYet = total === 0 && !search.query.trim() && !search.anonymous && !filter
+  const nothingYet =
+    total === 0 && !search.query.trim() && !search.anonymous && !filter && !importId
   return (
     <Page
       title={own.contacts}
@@ -151,16 +161,24 @@ export function ContactsPage() {
         mayEdit &&
         !nothingYet &&
         (phone ? (
-          <IconButton
-            label={text.newContact}
-            icon={PlusIcon}
-            onClick={add}
-            className="bg-action! text-on-action"
-          />
+          <>
+            <IconButton label={imports.title} icon={FileArrowUpIcon} to="/contacts/import" />
+            <IconButton
+              label={text.newContact}
+              icon={PlusIcon}
+              onClick={add}
+              className="bg-action! text-on-action"
+            />
+          </>
         ) : (
-          <Button icon={PlusIcon} onClick={add}>
-            {text.newContact}
-          </Button>
+          <>
+            <Button kind="second" icon={FileArrowUpIcon} to="/contacts/import">
+              {imports.import}
+            </Button>
+            <Button icon={PlusIcon} onClick={add}>
+              {text.newContact}
+            </Button>
+          </>
         ))
       }
     >
@@ -182,6 +200,16 @@ export function ContactsPage() {
                 onChange={(on) => change({ anonymous: on ? 'yes' : undefined, page: undefined })}
               />
             </div>
+          )}
+          {importId && (
+            <FilterChip
+              field={imports.filter}
+              onRemove={() => change({ import: undefined, changes: undefined, page: undefined })}
+            >
+              {only === 'added'
+                ? imports.filterAdded(found.data?.import ?? '…')
+                : (found.data?.import ?? '…')}
+            </FilterChip>
           )}
           <span role="status" className="ms-auto">
             {/* Everyone else sees the number next to the title change. */}
@@ -264,9 +292,14 @@ export function ContactsPage() {
                     title={text.none}
                     action={
                       mayEdit && (
-                        <Button icon={PlusIcon} onClick={add}>
-                          {text.newContact}
-                        </Button>
+                        <Row className="justify-center">
+                          <Button icon={PlusIcon} onClick={add}>
+                            {text.newContact}
+                          </Button>
+                          <Button kind="second" icon={FileArrowUpIcon} to="/contacts/import">
+                            {imports.title}
+                          </Button>
+                        </Row>
                       )
                     }
                   >

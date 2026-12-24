@@ -56,6 +56,7 @@ import {
   type AboutContacts,
   type OneContact,
 } from './use-contacts.ts'
+import { VocatorId } from './vocator-id.tsx'
 import { contactWords } from './words.ts'
 
 export function ContactPage() {
@@ -189,7 +190,12 @@ function Person({ contact, reload }: { contact: OneContact; reload: () => void }
   return (
     <Page
       title={name}
-      intro={hasName(contact) && contact.email ? <bdi>{contact.email}</bdi> : undefined}
+      intro={
+        <>
+          {hasName(contact) && contact.email && <bdi>{contact.email}</bdi>}
+          <VocatorId id={contact.id} />
+        </>
+      }
       back={lastAddress('/contacts')}
       before={<Avatar name={name} size={64} />}
       actions={

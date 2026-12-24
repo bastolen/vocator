@@ -1,0 +1,111 @@
+---
+title: Import contacts
+description: Add people from a CSV file, or update the contacts that you have.
+sidebar:
+  order: 3
+---
+
+With an import you add many people at the same time, or update the contacts that you have. Choose **Import** above the list
+of [contacts](contacts.md). You need a [role](roles.md) that lets you edit contacts.
+
+## Choose a file
+
+Vocator reads CSV files. Every spreadsheet program can make one, usually with **Save as** or **Download**. It sees by
+itself which sign is between the columns and how the letters are saved.
+
+A file can have 50 MB, 500 columns and 1,000,000 rows. Split a larger one in parts.
+
+[Plugins](../plugins/contacts.md#add-an-import-source) can add other sources. Those are buttons below the file.
+
+## Match the columns
+
+Choose for each column where it goes. Below its title you see what is in the first rows. Vocator fills in the columns with
+the title of a field, in English or Dutch. Check those too. What you leave out is not imported.
+
+- New people need an email address or an external ID.
+- To change contacts by their Vocator ID, [choose that for the column](#update-contacts-by-their-vocator-id).
+- Choose **New field…** to make a [contact field](contact-fields.md) for a column. That needs the permission to edit
+  fields.
+- When a column goes to a date, choose how the dates in the file are written. Vocator looks at the first rows to guess it.
+- For a dropdown, the file can have the value or the label of an option. When both fit, the value counts.
+- For a field with more than one choice, put a comma or a semicolon between them.
+- A date with a time needs its time zone, such as `2026-12-31T20:00:00+01:00`.
+
+## Choose what to do
+
+| Choice | What happens |
+| --- | --- |
+| **New people and existing contacts** | Adds who is new and updates who is there already |
+| **Only new people** | Skips who is there already |
+| **Only existing contacts** | Skips who is not there yet |
+
+Vocator decides who is the same person with the external ID, the unique fields, the email address and your
+[duplicate rules](duplicates.md), in that order. When it is not clear who is meant, it adds a new contact and shows it as a
+possible duplicate. You can merge them afterwards.
+
+### Update contacts by their Vocator ID
+
+Every contact has a Vocator ID, which never changes. You see it at the top of the page of a contact. When another system
+such as Salesforce keeps it in a field, export that field too and match its column to **Vocator ID**. That ID then
+decides which contact is updated, and nothing else. So you can change many email addresses at the same time.
+
+- A row with an ID that no contact has is skipped. It never becomes a new contact.
+- The ID of a contact that was merged into another one means the contact that stayed.
+- When two rows have the ID of the same contact, only the first one counts.
+- When the external ID in the row is of another contact too, the file counts. Both contacts then have that external ID,
+  and you see them under [possible duplicates](duplicates.md). This happens when two people were merged in the other
+  system, for example. Until you merge them, rows with only that external ID are skipped, because it is not clear who is
+  meant.
+- A row without an ID is matched in the usual way.
+
+An import never changes the Vocator ID itself.
+
+### Empty cells, tags and owners
+
+An empty cell never erases anything. **Tags for everyone** gives all people in the file the same tags, next to the ones
+they have.
+
+When your role only lets you edit your own contacts, you become the owner of the people you add. Rows about contacts of
+others are skipped.
+
+## Check and import
+
+**Check** goes through the whole file and changes nothing. You see how many people are new, how many contacts are
+updated, and which rows are skipped and why. It is what would happen now, so it can differ a little when contacts change
+before you import, or when people in the file look like each other.
+
+Then choose **Import**. You can leave the page, because Vocator goes on by itself, also after a restart. With **Stop** you
+can stop it at any moment. What was imported stays, and with **Go on** it continues where it was.
+
+## Afterwards
+
+You see how many contacts were added and updated, and a list of the skipped rows with the reason. The number of a row is the
+same as in your spreadsheet. Fix them in the file and import it again. Contacts that have everything already do not change.
+
+**See all imported contacts** opens the list with everyone that this import added or updated. The
+[timeline](contacts.md#timeline-and-notes) of each contact says "Added with import" or "Updated with import", with the
+name of the file and what changed. The name leads to the import, for everyone who may change contacts.
+
+### Possible duplicates
+
+When people look like the same person since the import, the page shows them in a table: the row in the file, both
+contacts, and what is the same. **Merge** puts the two next to each other, so you can choose what stays. You only see pairs
+that this import caused. The others are under [possible duplicates](duplicates.md).
+
+Pairs stay in the table afterwards. It says when they are merged, marked as different, or not the same any more. You only
+see a pair when your role shows you both contacts.
+
+## Who can see an import
+
+Everyone who may change contacts sees all imports, with who started them, how far they are and what happened. Only who
+started an import, or an administrator, can go on with it or stop it. In the list of skipped rows, the values of
+[sensitive fields](contact-fields.md) only show to people who may see those. Someone whose role does not show all contacts
+sees the reasons, but not the names and values.
+
+## What Vocator keeps
+
+Vocator does not keep the file. It keeps the rows until they are imported, and at most 24 hours when you do not finish. It
+deletes the list of skipped rows after 7 days.
+
+Some programs put a `'` before a text that starts with a sign such as `=`, so a spreadsheet does not see it as a formula.
+Vocator removes it.

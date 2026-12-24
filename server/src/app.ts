@@ -8,6 +8,7 @@ import type {
   Database,
   EmailBlock,
   FieldCheck,
+  ImportSource,
   MailProvider,
 } from '@vocator/plugin-kit/server'
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
@@ -26,6 +27,7 @@ import { duplicatesRouter } from './duplicates-routes.ts'
 import { saveContact } from './save-contact.ts'
 import { emailRequestsRouter, ownEmailRequestRouter } from './email-requests.ts'
 import { emailsRouter } from './emails.ts'
+import { importsRouter, importSome, type ImportSources } from './imports.ts'
 import { mergeRouter, type Movers } from './merge-contacts.ts'
 import { generalRouter } from './general.ts'
 import { mergeSourcesRouter } from './merge-sources.ts'
@@ -49,6 +51,7 @@ import {
   type PluginContactAction,
   type PluginContactEvent,
   type PluginFieldType,
+  type PluginImportSource,
   type PluginMenu,
   type PluginPart,
 } from './plugins.ts'
@@ -101,6 +104,7 @@ interface PluginInfo {
   parts: PluginPart[]
   fieldTypes: PluginFieldType[]
   comparisons: PluginComparison[]
+  importSources: PluginImportSource[]
   contactEvents: PluginContactEvent[]
   /** What someone can do with many contacts at once. */
   contactActions: PluginContactAction[]
@@ -240,6 +244,8 @@ export async function createApp({
   api.use('/contacts', timelineRouter({ db, allow, rules }))
   const movers: Movers = new Map()
   api.use('/contacts', mergeRouter({ db, allow, ways, movers, rules }))
+  const importSources: ImportSources = new Map()
+  api.use('/imports', importsRouter({ db, allow, sources: importSources }))
   api.use('/contact-fields', contactFieldsRouter({ db, allow, fieldTypes }))
   api.use('/segments', segmentsRouter({ db, allow, rules, timeZone: timeZone.current }))
   // Plugins start later, and add their blocks then.
@@ -287,6 +293,7 @@ export async function createApp({
     mergeSources,
     comparisons,
     rules: ownRules,
+    importSources: ownSources,
     problem = null,
     serverFile,
     screenDir,
@@ -296,6 +303,7 @@ export async function createApp({
     const runs = new Map<string, ContactAction>()
     const ownWays = new Map<string, Comparison>()
     const values = new Map<string, ContactRuleValue>()
+    const readers = new Map<string, ImportSource>()
     if (problem) console.error(`Plugin ${packageName} did not start. ${problem}`)
     else if (serverFile) {
       try {
@@ -321,6 +329,12 @@ export async function createApp({
               throw new Error(`"${key}" is not under "comparisons" in the package.json.`)
             }
             ownWays.set(key, comparison)
+          },
+          addImportSource(key, source) {
+            if (!ownSources.some((known) => known.key === key)) {
+              throw new Error(`"${key}" is not under "importSources" in the package.json.`)
+            }
+            readers.set(key, source)
           },
           async addContactEvent(db, { contactId, kind, userId, at, what, detail }) {
             if (!contactEvents.some(({ key }) => key === kind)) {
@@ -375,6 +389,8 @@ export async function createApp({
         refuseOpenRoutes(router)
         const noWay = comparisons.find(({ key }) => !ownWays.has(key))
         if (noWay) throw new Error(`server.ts does not add the comparison "${noWay.key}".`)
+        const noReader = ownSources.find(({ key }) => !readers.has(key))
+        if (noReader) throw new Error(`server.ts does not add the import source "${noReader.key}".`)
         const missing = blocks.find(({ key }) => !own.has(key))
         if (missing) throw new Error(`server.ts does not add the block "${missing.key}".`)
         const noRule = ownRules.find(({ on }) => !values.has(on))
@@ -404,6 +420,9 @@ export async function createApp({
       for (const { key, base } of ownTypes) {
         fieldTypes.set(`${id}:${key}`, { base, check: checks.get(key) })
       }
+      for (const { key, title, permission } of ownSources) {
+        importSources.set(`${id}:${key}`, { ...readers.get(key)!, title, permission })
+      }
       for (const { key, types } of comparisons) {
         ways.set(`${id}:${key}`, { ...pluginWay(`${id}:${key}`, ownWays.get(key)!), types })
       }
@@ -423,6 +442,7 @@ export async function createApp({
       parts,
       fieldTypes: ownTypes,
       comparisons,
+      importSources: ownSources,
       contactEvents,
       contactActions,
       error,
@@ -456,8 +476,10 @@ export async function createApp({
   return Object.assign(app, {
     /** Changes of many contacts, which go on in the background. */
     bulk,
-    /** Does a part of the search for duplicates that waits, see `watchDuplicates`. */
+    /** Does a part of the search for duplicates that waits, see `keepWorking`. */
     checkContacts: async () => checkSomeContacts(db, ways, await country.current()),
+    /** Does a part of an import that waits. */
+    importContacts: () => importSome(db, { fieldTypes, ways }),
   })
 }
 

@@ -122,6 +122,20 @@ export function useComparisons() {
     )
 }
 
+/** Where people can import contacts from, of the plugins that run now. */
+export function useImportSources() {
+  const { plugins } = useContext(PartsContext)
+  const { language } = useLanguage()
+  return plugins
+    .filter(({ error }) => !error)
+    .flatMap(({ id, title: pluginName, titles: names, importSources }) =>
+      importSources.map(({ key, title, titles, permission }) => ({
+        ...{ id: `${id}:${key}`, title: titles[language] ?? title, permission },
+        pluginName: names[language] ?? pluginName,
+      })),
+    )
+}
+
 /** What plugins can add to the timeline of a contact. */
 export function useContactEventTypes() {
   const { plugins } = useContext(PartsContext)

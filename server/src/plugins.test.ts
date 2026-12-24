@@ -930,3 +930,31 @@ test.each([
   const vocator = { id: 'typo', title: 'Typo', mergeSources: [source] }
   expect(() => addPlugin(pluginsDir, makePackage('typo', { vocator }))).toThrow(message)
 })
+
+test('a plugin adds a source to import contacts from', async () => {
+  const vocator = await startVocator({ db, pluginsDir })
+  onTestFinished(vocator.stop)
+  const json = { source: 'hello:people' }
+  const mayEdit = { 'contacts.view': 'all', 'contacts.edit': 'all' } as const
+  const other = await vocator.logInWithRole(mayEdit)
+  expect((await other('/auth/api/imports/source', { json })).status).toBe(403)
+
+  const send = await vocator.logInWithRole({ ...mayEdit, 'hello.greet': 'all' })
+  const { id } = await (await send('/auth/api/imports/source', { json })).json()
+  expect(await (await send(`/auth/api/imports/${id}`)).json()).toMatchObject({
+    ...{ name: 'Example people', status: 'ready', columns: 3 },
+    sample: [
+      ['Email', 'First name', 'City'],
+      ['ada@example.com', 'Ada', 'London'],
+      ['grace@example.com', 'Grace', ''],
+    ],
+  })
+})
+
+test.each([
+  ['a wrong key', { key: 'My people', title: 'People' }],
+  ['no title', { key: 'people' }],
+])('an import source with %s is not installed', (_name, source) => {
+  const vocator = { id: 'typo', title: 'Typo', importSources: [source] }
+  expect(() => addPlugin(pluginsDir, makePackage('typo', { vocator }))).toThrow('Not installed')
+})
