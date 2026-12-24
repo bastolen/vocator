@@ -60,6 +60,19 @@ const en = {
   addMergeField: 'Add a personal field',
   whenEmpty: (field: string) => `When “${field}” is empty`,
 
+  // Styling
+  themeColors: 'Theme colors',
+  customColor: 'Custom color',
+  custom: 'Custom',
+  noColor: 'None',
+  area: 'Saturation and brightness',
+  areaValue: (saturation: string, brightness: string) =>
+    `Saturation ${saturation}, brightness ${brightness}`,
+  brightness: 'Brightness',
+  hue: 'Hue',
+  hexCode: 'Hex code',
+  hexWrong: 'Use six digits or letters from A to F, such as #1d6a5c.',
+
   // Forms
   thingsToChange: (count: number, shown: string) =>
     plural('en', count, {
@@ -160,6 +173,17 @@ const nl: Words = {
   pickColour: (label) => `${label}, kies een kleur`,
   addMergeField: 'Persoonlijk veld toevoegen',
   whenEmpty: (field) => `Als “${field}” leeg is`,
+
+  themeColors: 'Themakleuren',
+  customColor: 'Eigen kleur',
+  custom: 'Eigen',
+  noColor: 'Geen',
+  area: 'Verzadiging en helderheid',
+  areaValue: (saturation, brightness) => `Verzadiging ${saturation}, helderheid ${brightness}`,
+  brightness: 'Helderheid',
+  hue: 'Kleurtoon',
+  hexCode: 'Hexcode',
+  hexWrong: 'Gebruik zes cijfers of letters van A tot en met F, zoals #1d6a5c.',
 
   thingsToChange: (count, shown) =>
     plural('nl', count, { one: 'Pas nog één ding aan', other: `Pas nog ${shown} dingen aan` }),

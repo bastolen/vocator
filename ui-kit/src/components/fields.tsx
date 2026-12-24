@@ -61,14 +61,18 @@ export function FieldFrame({
   hideLabel,
   invalid,
   aside,
+  warning,
   children,
 }: FieldProps & {
   /** A link at the other end of the label, such as "Forgot it?". */
   aside?: ReactNode
+  /** What someone may want to change, but does not have to. Stands next to the hint. */
+  warning?: string
   children: (field: { id: string; 'aria-describedby'?: string; 'aria-invalid'?: true }) => ReactNode
 }) {
   const id = useId()
   const note = error ?? hint
+  const notes = [note && `${id}-note`, warning && `${id}-warning`].filter(Boolean).join(' ')
   const name = (
     <label
       id={`${id}-label`}
@@ -90,7 +94,7 @@ export function FieldFrame({
       )}
       {children({
         id,
-        'aria-describedby': note ? `${id}-note` : undefined,
+        'aria-describedby': notes || undefined,
         'aria-invalid': error || invalid ? true : undefined,
       })}
       {/* A mistake is read aloud when it shows up. The hint is only read with the field. */}
@@ -99,6 +103,12 @@ export function FieldFrame({
           <p id={`${id}-note`} className="flex items-start gap-1.5 text-small text-danger">
             <Glyph icon={WarningIcon} size={15} className="mt-px" />
             {error}
+          </p>
+        )}
+        {warning && (
+          <p id={`${id}-warning`} className="flex items-start gap-1.5 text-small text-warning">
+            <Glyph icon={WarningIcon} size={15} className="mt-px" />
+            {warning}
           </p>
         )}
       </div>
