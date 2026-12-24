@@ -25,6 +25,7 @@ import {
 } from './email-content.ts'
 import { boxGroups, withGroup } from './email-blocks/section.ts'
 import { drawSpacer, hideSpacers } from './email-blocks/spacer.ts'
+import { drawCover, plainCover } from './email-blocks/cover.ts'
 import { drawGallery, plainGallery } from './email-blocks/gallery.ts'
 import { drawImage, plainImage, withHeights } from './email-blocks/image.ts'
 import { scopeCss, type Home } from './email-css.ts'
@@ -168,6 +169,7 @@ export async function render(content: Content, theme: Theme = ownLook, media = n
       if (block.type === 'quote') return plainQuote(block, put, sameLink)
       if (block.type === 'image') return plainImage(block, sameLink)
       if (block.type === 'gallery') return plainGallery(block, sameLink)
+      if (block.type === 'cover') return plainCover(block, put, sameLink)
       const text = write(block.text, put)
       if (block.type !== 'button') return text
       return [text, sameLink(goodLink(block) ?? '')].filter(Boolean).join(': ')
@@ -349,7 +351,7 @@ type Css = ReturnType<typeof collectCss>
 export const px = (size: number) => `${Math.round(size * 100) / 100}px`
 export const writeBorder = ({ width, style, color }: FinalBorder) =>
   width ? `${px(width)} ${style} ${color}` : 'none'
-const writeSides = (sides: NonNullable<Final['padding']>, rightToLeft: boolean) => {
+export const writeSides = (sides: NonNullable<Final['padding']>, rightToLeft: boolean) => {
   const { top, end, bottom, start } = sides
   const all = [top, rightToLeft ? start : end, bottom, rightToLeft ? end : start]
   return (top === bottom && start === end ? [top, end] : all).map(px).join(' ')
@@ -692,6 +694,8 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
         ...box,
         ...css.add('gallery', block.style),
       })
+    case 'cover':
+      return drawCover(block, final, groups, tools, css.add('cover', block.style))
     case 'heading': {
       const level = block.level ?? 1
       const weight = bold ? '' : ';font-weight:400'

@@ -85,6 +85,9 @@ export function closestPlace(blocks: Block[], type: Kind, place: Place): Place {
   return closestPlace(blocks, type, { ...around.place, index: around.place.index + 1 })
 }
 
+const nextLevel = (blocks: Block[]) =>
+  leavesOf(blocks).some(({ type }) => type === 'heading' || type === 'cover') ? 2 : 1
+
 /** The first heading in an email is its title, and the ones after it are below that. */
 export function newBlock(type: Kind, id: string, blocks: Block[] = []): Block {
   switch (type) {
@@ -104,13 +107,17 @@ export function newBlock(type: Kind, id: string, blocks: Block[] = []): Block {
       return {
         id,
         type,
-        level: leavesOf(blocks).some(({ type }) => type === 'heading') ? 2 : 1,
+        level: nextLevel(blocks),
         text: [],
       }
     case 'image':
       return { id, type }
     case 'gallery':
       return { id, type, perRow: 3, pictures: [] }
+    case 'cover': {
+      const level = nextLevel(blocks)
+      return { id, type, level, heading: [], text: [], button: [], link: '' }
+    }
     case 'columns':
       return { id, type, columns: [1, 1].map((width) => ({ width, blocks: [] })) }
     case 'spacer':
@@ -317,6 +324,10 @@ export function setFallback(block: Leaf, field: string, fallback: string): Leaf 
       part.type === 'field' && part.field === field ? { ...part, fallback } : part,
     )
   if (block.type === 'line' || block.type === 'spacer') return block
+  if (block.type === 'cover') {
+    const { heading, text, button } = block
+    return { ...block, heading: change(heading), text: change(text), button: change(button) }
+  }
   if (block.type === 'image') return block
   if (block.type === 'gallery') return block
   if (block.type === 'text' || block.type === 'quote') {

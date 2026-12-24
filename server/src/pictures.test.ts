@@ -488,20 +488,25 @@ test('a picture in a published version stays, and one in a draft can go', async 
 })
 
 /** An email with every block that has a picture. */
-const withBlocks = (...[image, gallery]: Picture[]): Content => {
+const withBlocks = (...[image, gallery, cover]: Picture[]): Content => {
+  const link = 'https://example.com/'
   const words = [{ type: 'text' as const, text: 'Clay' }]
   return {
     ...{ format: 3, subject: words, preview: [] },
     blocks: [
       { id: 'i', type: 'image', picture: image!.id, alt: '' },
       { id: 'g', type: 'gallery', perRow: 2, pictures: [{ picture: gallery!.id, alt: 'A cup' }] },
+      {
+        ...{ id: 'c', type: 'cover', picture: cover!.id, level: 1, link },
+        ...{ heading: words, text: [], button: words },
+      },
     ],
   }
 }
 
 test('every block with a picture counts as a use, in drafts and versions', async () => {
   const data = await blank().png().toBuffer()
-  const pictures = [await upload(data), await upload(data)]
+  const pictures = [await upload(data), await upload(data), await upload(data)]
   const { id, revision } = await email('Blocks', withBlocks(...pictures))
   const uses = async ({ id }: Picture) => (await send(`${path}/${id}/uses`)).json()
   for (const picture of pictures) {
@@ -525,7 +530,7 @@ test('every block with a picture counts as a use, in drafts and versions', async
 
 test('a draft says right away which block lost its picture', async () => {
   const data = await blank().png().toBuffer()
-  const pictures = [await upload(data), await upload(data)]
+  const pictures = [await upload(data), await upload(data), await upload(data)]
   const content = withBlocks(...pictures)
   const { id, revision } = await email('Gone', content)
   const problems = async () => (await (await send(`/auth/api/emails/${id}`)).json()).problems
@@ -534,6 +539,7 @@ test('a draft says right away which block lost its picture', async () => {
   const gone = [
     { at: 'i', problem: 'gone' },
     { at: 'g', problem: 'gone', place: 1 },
+    { at: 'c', problem: 'gone' },
   ]
   expect(await problems()).toEqual(gone)
   await expectRefused(publish(id, revision), 409, 'picture-gone')
@@ -542,10 +548,12 @@ test('a draft says right away which block lost its picture', async () => {
   expect(await (await send(`/auth/api/emails/${id}`, put(json))).json()).toEqual({ problems: gone })
   expect((await send(`/auth/api/emails/${id}/preview`)).status).toBe(200)
   // In the order of the email, whatever is wrong.
-  const blocks = content.blocks.map((block) => ({ ...block, link: 'x', alt: 'A' }))
+  const blocks = content.blocks.map((block) =>
+    block.type === 'cover' ? { ...block, link: 'x' } : block,
+  )
   await save(id, 'Gone', { ...content, subject: [], blocks } as Content)
   expect((await problems()).map(({ at }: { at: string }) => at)).toEqual([
-    ...['subject', 'i-link', 'i', 'g'],
+    ...['subject', 'i', 'g', 'c-link', 'c'],
   ])
   // The blocks behind code are not in the email.
   await save(id, 'Gone', { ...content, mjml: '<mjml><mj-body></mj-body></mjml>' })

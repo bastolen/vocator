@@ -103,6 +103,17 @@ const optionsOf: Record<string, Options> = {
     spacing: { padding: 'menu' },
     color: { background: 'menu', color: 'advanced' },
   },
+  // Its background is the colour over its picture, which is in its own settings.
+  cover: {
+    color: { color: 'first' },
+    layout: { height: 'first' },
+    typography: {
+      ...{ align: 'first', fontSize: 'menu', font: 'menu', bold: 'menu', italic: 'menu' },
+      ...{ lineHeight: 'menu', ...rare },
+    },
+    spacing: { padding: 'menu' },
+    border: { border: 'menu', borderRadius: 'menu' },
+  },
   spacer: { color: { background: 'menu' }, border: { border: 'advanced' } },
   columns: {
     layout: { verticalAlign: 'first', gap: 'first', reverse: 'advanced' },
@@ -125,7 +136,7 @@ const optionsOf: Record<string, Options> = {
 const titles: Title[] = ['color', 'layout', 'typography', 'spacing', 'border']
 
 /** The colours of a theme, in the language of the screen. */
-function useThemeColors(look: Look) {
+export function useThemeColors(look: Look) {
   const { language } = useLanguage()
   return look.colors.map(({ key, name, names, value }) => ({
     ...{ key, value },
@@ -328,6 +339,7 @@ export function StylePanel({
       return text.options.align
     if (key === 'align') return text.alignSelf
     if (key === 'border' && styled.type === 'line') return text.line
+    if (key === 'height' && styled.type === 'cover') return text.minHeight
     if (key === 'gap' && styled.type === 'gallery') return text.gapOfPictures
     return text.options[key]
   }

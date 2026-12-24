@@ -206,6 +206,11 @@ const defaults: Record<string, Style> = {
   spacer: { padding: { top: 0, end: 0, bottom: 0, start: 0 } },
   image: { padding: { top: 10, end: 25, bottom: 10, start: 25 }, align: 'center' },
   gallery: { padding: { top: 10, end: 25, bottom: 10, start: 25 }, gap: 10 },
+  // The space is inside the picture, and the height is the least that it has.
+  cover: {
+    padding: { top: 40, end: 25, bottom: 40, start: 25 },
+    ...{ background: 'main', color: 'on-main', align: 'center', height: 300 },
+  },
   ...{ section: {}, columns: {}, column: {} },
 }
 
@@ -222,6 +227,8 @@ const follows: Record<string, readonly (typeof passedOn)[number][]> = {
   line: ['align'],
   spacer: [],
   ...{ image: ['align'], gallery: ['color', 'font'] },
+  // It has a background of its own, so a colour from outside could become unreadable.
+  cover: ['font', 'fontSize', 'lineHeight', 'align'],
   // The bullets of a list only make sense at the start.
   list: ['color', 'linkColor', 'font', 'fontSize', 'lineHeight'],
 }

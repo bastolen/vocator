@@ -64,6 +64,8 @@ const picture = z.uuid().toLowerCase()
 const alt = Words(500).optional()
 /** How many pictures of a gallery are next to each other. */
 export const perRow = [2, 3, 4] as const
+/** How much the colour of a cover hides its picture, in percent. */
+export const standardOverlay = 60
 const leaves = [
   z.object({
     id,
@@ -114,6 +116,14 @@ const leaves = [
     ...{ id, type: z.literal('gallery'), style },
     perRow: z.literal(perRow),
     pictures: z.array(z.object({ picture, alt, link: Words(2000).optional() })).max(50),
+  }),
+  z.object({
+    ...{ id, type: z.literal('cover'), align, style },
+    /** Behind the text. It says nothing by itself, so it has no alt text. */
+    picture: picture.optional(),
+    overlay: z.int().min(0).max(100).optional(),
+    level: z.literal([1, 2, 3, 4, 5, 6]),
+    ...{ heading: PlainParts, text: PlainParts, button: PlainParts, link: Words(2000) },
   }),
 ] as const
 const Leaf = z.discriminatedUnion('type', leaves)
@@ -219,7 +229,7 @@ export const isGoodAddress = (address: string) =>
 export interface Problem {
   /** `subject`, `replyTo`, `blocks`, `mjml`, the id of a block, or that id with `-link`. */
   at: string
-  problem: 'empty' | 'link' | 'address' | 'code' | 'picture' | 'gone' | 'alt'
+  problem: 'empty' | 'link' | 'address' | 'code' | 'picture' | 'gone' | 'alt' | 'button'
   /** Which picture of a gallery, from 1. */
   place?: number
   /** What MJML says about it, in English. */
@@ -261,15 +271,15 @@ export const stylesOf = (
 
 export type Image = Extract<Leaf, { type: 'image' }>
 export type Gallery = Extract<Leaf, { type: 'gallery' }>
+export type Cover = Extract<Leaf, { type: 'cover' }>
 
 /** Blocks with pictures and no text in the email itself. */
-const isPicture = (block: Leaf): block is Image | Gallery =>
-  block.type === 'image' || block.type === 'gallery'
+const isPicture = (block: Leaf) => block.type === 'image' || block.type === 'gallery'
 
 /** The pictures that a block shows, with what someone says about each. */
 export const picturesIn = (block: Leaf): { picture: string; alt?: string; link?: string }[] => {
   if (block.type === 'gallery') return block.pictures
-  if (block.type !== 'image') return []
+  if (block.type !== 'cover' && !isPicture(block)) return []
   const { picture } = block
   return picture ? [{ ...block, picture }] : []
 }
@@ -278,11 +288,13 @@ export const picturesIn = (block: Leaf): { picture: string; alt?: string; link?:
 export const textOf = (block: Leaf): Part[] =>
   block.type === 'line' || block.type === 'spacer' || isPicture(block)
     ? []
-    : block.type === 'text' || block.type === 'quote'
-      ? block.lines.flatMap(({ text }) => text)
-      : block.type === 'list'
-        ? block.items.flatMap(({ text }) => text)
-        : block.text
+    : block.type === 'cover'
+      ? [...block.heading, ...block.text, ...block.button]
+      : block.type === 'text' || block.type === 'quote'
+        ? block.lines.flatMap(({ text }) => text)
+        : block.type === 'list'
+          ? block.items.flatMap(({ text }) => text)
+          : block.text
 
 export type List = Extract<Leaf, { type: 'list' }>
 export type Quote = Extract<Leaf, { type: 'quote' }>
@@ -309,10 +321,15 @@ export function nest(items: Item[]): Branch[] {
 export const startOf = ({ items, start, reversed }: List) =>
   start ?? (reversed ? nest(items).length : 1)
 
-function pictureProblems(block: Image | Gallery): Problem[] {
+function pictureProblems(block: Image | Gallery | Cover): Problem[] {
   const { id: at, type } = block
   const pictures = picturesIn(block)
   if (!pictures.length) return [{ at, problem: 'picture' }]
+  if (type === 'cover') {
+    const { button, link } = block
+    if (isEmpty(button)) return link.trim() ? [{ at, problem: 'button' }] : []
+    return isGoodLink(link.trim()) ? [] : [{ at: `${at}-link`, problem: 'link' }]
+  }
   return pictures.flatMap(({ alt, link }, index): Problem[] => {
     const place = type === 'gallery' ? { place: index + 1 } : {}
     const isLink = Boolean(link?.trim())
@@ -348,10 +365,8 @@ export function findProblems({ subject, replyTo, blocks, mjml }: Content): Probl
     }
     for (const leaf of leavesOf([block])) {
       if (leaf.type === 'line' || leaf.type === 'spacer') continue
-      if (isPicture(leaf)) {
-        problems.push(...pictureProblems(leaf))
-        continue
-      }
+      if (isPicture(leaf) || leaf.type === 'cover') problems.push(...pictureProblems(leaf))
+      if (isPicture(leaf)) continue
       const text = textOf(leaf)
       if (isEmpty(text)) problems.push({ at: leaf.id, problem: 'empty' })
       else if (text.some(({ link }) => link !== undefined && !isGoodLink(link.trim())))

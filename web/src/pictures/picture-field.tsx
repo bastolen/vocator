@@ -22,13 +22,22 @@ export interface PictureFieldProps {
   error?: string
   /** It is a link, so it always needs an alt text. */
   linked?: boolean
+  /** It is behind text and says nothing by itself, so it has no alt text. */
+  background?: boolean
 }
 
 /**
  * Chooses a picture for an email: a new one, or one that is there already. Do not put it inside a
  * `<form>`, because its dialogs have forms of their own.
  */
-export function PictureField({ label, value, onChange, error, linked }: PictureFieldProps) {
+export function PictureField({
+  label,
+  value,
+  onChange,
+  error,
+  linked,
+  background,
+}: PictureFieldProps) {
   const text = useWords(pictureWords)
   const [choosing, setChoosing] = useState(false)
   const frame = useRef<HTMLDivElement>(null)
@@ -76,7 +85,7 @@ export function PictureField({ label, value, onChange, error, linked }: PictureF
               {text.remove}
             </Button>
           </div>
-          {!linked && (
+          {!background && !linked && (
             <Switch
               label={text.decorative}
               hint={text.decorativeHint}
@@ -84,7 +93,7 @@ export function PictureField({ label, value, onChange, error, linked }: PictureF
               onChange={(on) => onChange({ ...value, alt: on ? '' : undefined })}
             />
           )}
-          {(linked || value.alt !== '') && (
+          {!background && (linked || value.alt !== '') && (
             <Field
               label={text.alt}
               hint={linked ? text.linkedAltHint : text.altHint}

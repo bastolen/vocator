@@ -1,9 +1,10 @@
 import { expect, test } from 'vitest'
-import { Content, findProblems, type Part } from '../email-content.ts'
+import { Content, findProblems, type Block, type Part } from '../email-content.ts'
 import { fill, fillHtml, render, toMjml, type Media } from '../email-render.ts'
 import { ownLook } from '../email-style.ts'
 
 const text = (text: string): Part => ({ type: 'text', text })
+const firstName: Part = { type: 'field', field: 'firstName', fallback: 'you' }
 const email = (...blocks: unknown[]) =>
   Content.parse({ format: 3, subject: [text('Clay')], preview: [], blocks })
 const accepts = (block: object) =>
@@ -44,12 +45,19 @@ const gallery = {
     { picture: small, alt: 'A cup' },
   ],
 }
+const cover = {
+  ...{ id: 'c', type: 'cover', picture: wide, level: 2, link },
+  heading: [text('Clay for '), firstName],
+  text: [text('Every\nTuesday')],
+  button: [text('Join')],
+}
 
 test('the blocks refuse what does not fit', () => {
-  for (const block of [image, gallery]) expect(accepts(block), block.type).toBe(true)
+  for (const block of [image, gallery, cover]) expect(accepts(block), block.type).toBe(true)
   for (const block of [
     { id: 'i', type: 'image' },
     { ...gallery, pictures: [] },
+    { ...cover, picture: undefined },
   ])
     expect(accepts(block)).toBe(true)
   for (const block of [
@@ -60,6 +68,11 @@ test('the blocks refuse what does not fit', () => {
     { ...gallery, perRow: 5 },
     { ...gallery, pictures: [{ alt: 'No picture' }] },
     { ...gallery, pictures: Array(51).fill({ picture: wide }) },
+    { ...cover, overlay: 101 },
+    { ...cover, overlay: -1 },
+    { ...cover, overlay: 1.5 },
+    { ...cover, level: 7 },
+    { ...cover, heading: 'Clay' },
   ])
     expect(accepts(block), JSON.stringify(block).slice(0, 200)).toBe(false)
   const [block] = email({ ...image, picture: wide.toUpperCase() }).blocks
@@ -115,6 +128,7 @@ test('what someone writes about a picture stays text', async () => {
     email(
       { ...image, alt, link: bad },
       { ...gallery, pictures: [{ picture: wide, alt, link: bad }] },
+      { ...cover, heading: [text(alt)], text: [text(alt)], button: [text(alt)], link: bad },
     ),
   )
   expect(html).not.toContain('<script')
@@ -148,26 +162,57 @@ test('pictures in columns know how much room they have', async () => {
     ...{ id: 'r', type: 'columns' },
     columns: [
       { width: 1, blocks: [{ ...gallery, perRow: 2 }] },
-      { width: 3, blocks: [image] },
+      { width: 3, blocks: [image, { ...cover, id: 'c2' }] },
     ],
   }
   const { html } = await draw(email(columns))
   // A quarter of 600 is 150. Without the space at the sides that is 100, for two and what is between.
   expect(imagesOf(html).map(sizeOf)).toEqual([...Array(4).fill([45, 23]), [400, 200]])
+  expect(html).toContain('background-image:url(')
+})
+
+test('a cover has a colour for where its picture does not show', async () => {
+  const { html, plain } = await draw(email({ ...cover, style: { background: '#4a0d2b' } }))
+  expect(html).toContain('bgcolor="#4a0d2b"')
+  expect(html).toContain(`background-image:url(${publicUrl}/media/${wide}.jpg)`)
+  expect(html).toContain('background-color:rgba(74,13,43,0.6)')
+  expect(html).toMatch(/<h2 style="[^"]*color:#ffffff[^"]*">Clay for you<\/h2>/)
+  expect(html).toContain('Every<br>Tuesday')
+  // The button has the colours the other way around.
+  expect(html).toMatch(/bgcolor="#ffffff"[^>]*><a [^>]*color:#4a0d2b[^>]*>Join<\/a>/)
+  expect(plain).toBe(`Clay for you\n\nEvery\nTuesday\n\nJoin: ${link}`)
+  const clear = await draw(email({ ...cover, overlay: 0 }))
+  expect(clear.html).toContain('rgba(31,31,31,0)')
+  // Without a picture, the colour is enough.
+  const plainCover = await draw(email({ ...cover, picture: gone }))
+  expect(plainCover.html).not.toContain('background-image')
+  expect(plainCover.html).toContain('bgcolor="#1f1f1f"')
+})
+
+test('a cover keeps its own colours in a column with others', async () => {
+  const red = { color: '#ff0000' }
+  const row = {
+    ...{ id: 'r', type: 'columns', style: red },
+    columns: [
+      { width: 1, style: red, blocks: [cover] },
+      { width: 1, blocks: [] },
+    ],
+  }
+  expect((await draw(email(row))).html).not.toContain('#ff0000')
 })
 
 test('every link of these blocks gets the UTM tags', async () => {
-  const content = { ...email({ ...image, link }, gallery), utm: { source: 'clay' } }
+  const content = { ...email({ ...image, link }, gallery, cover), utm: { source: 'clay' } }
   const { html, plain } = await draw(content)
   const links = [...html.matchAll(/href="([^"]*)"/g)].map(([, link]) => link)
-  expect(links).toHaveLength(2)
+  expect(links).toHaveLength(3)
   expect(links.every((link) => link!.endsWith('&#38;utm_source=clay'))).toBe(true)
-  expect(plain.match(/utm_source=clay/g)).toHaveLength(2)
+  expect(plain.match(/utm_source=clay/g)).toHaveLength(3)
 })
 
 test('a link has the same place in the HTML and in the plain text', async () => {
   const other = `${link}&c=3`
-  const blocks = [{ ...image, link }, gallery, { ...image, link: other }]
+  const blocks = [{ ...image, link }, gallery, { ...cover, link: other }]
   const { html, plain } = await render(email(...blocks), ownLook, media)
   const placesOf = (pieces: typeof html) =>
     pieces.flatMap((piece) =>
@@ -194,17 +239,17 @@ test('a picture that is gone or not chosen is left out of a draft', async () => 
 })
 
 test('the code of these blocks gives the same pictures', async () => {
-  const content = email({ ...image, link }, gallery)
+  const content = email({ ...image, link }, gallery, cover)
   const mjml = toMjml(content, ownLook, media)
   const code = await draw({ ...content, mjml })
-  const sources = (html: string) => html.match(/src="[^"]*/g)
+  const sources = (html: string) => html.match(/(src="|url\()[^")]*/g)
   expect(sources(code.html)).toEqual(sources((await draw(content)).html))
 })
 
 test('what is missing in these blocks', () => {
   const problems = (block: object) =>
     findProblems(email(block)).map(({ at, ...rest }) => [at, rest])
-  for (const block of [image, gallery, { ...image, alt: '' }, { ...image, link }])
+  for (const block of [image, gallery, cover, { ...image, alt: '' }, { ...image, link }])
     expect(problems(block), JSON.stringify(block)).toEqual([])
   expect(problems({ id: 'i', type: 'image' })).toEqual([['i', { problem: 'picture' }]])
   expect(problems({ ...gallery, pictures: [] })).toEqual([['g', { problem: 'picture' }]])
@@ -224,6 +269,25 @@ test('what is missing in these blocks', () => {
     ['g', { problem: 'alt', place: 2 }],
     ['g-link', { problem: 'link', place: 2 }],
   ])
+  const empty = { heading: [], text: [], button: [], link: '' }
+  expect(problems({ ...cover, ...empty })).toEqual([['c', { problem: 'empty' }]])
+  expect(problems({ ...cover, picture: undefined })).toEqual([['c', { problem: 'picture' }]])
+  expect(problems({ ...cover, button: [] })).toEqual([['c', { problem: 'button' }]])
+  expect(problems({ ...cover, button: [], link: '' })).toEqual([])
+  expect(problems({ ...cover, link: '' })).toEqual([['c-link', { problem: 'link' }]])
+})
+
+test('a personal field in a cover is filled in for each person', async () => {
+  const { html, plain } = await render(email(cover), ownLook, media)
+  expect(fillHtml(html, { firstName: '<Ada>' })).toContain('Clay for &#60;Ada&#62;</h2>')
+  expect(fill(plain, { firstName: 'Ada' })).toContain('Clay for Ada')
+})
+
+test('CSS of a block still works with a background picture', async () => {
+  const style = { css: 'h2{letter-spacing:2px}' }
+  const { html } = await draw(email({ ...cover, style } as Block))
+  expect(html).toMatch(/letter-spacing: ?2px/)
+  expect(html).toContain(`background-image:url(${publicUrl}/media/${wide}.jpg)`)
 })
 
 test('a border stays inside the width of an image', async () => {

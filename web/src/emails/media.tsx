@@ -1,6 +1,6 @@
 import { ImageBrokenIcon, ImageIcon } from '@phosphor-icons/react'
 import { useApi } from '@vocator/plugin-kit/screen'
-import { Field, Glyph, NumberField, useWords } from '@vocator/ui-kit'
+import { cx, Field, Glyph, NumberField, useWords } from '@vocator/ui-kit'
 import { useState, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
 import type { Image } from '../../../server/src/email-content.ts'
@@ -80,13 +80,23 @@ export function ChoosePicture({
 }
 
 /** In the place of a picture that is not there yet. */
-export function NoPicture({ onChoose }: { onChoose: (picture: Picture) => void }) {
+export function NoPicture({
+  bare,
+  onChoose,
+}: {
+  /** Without a box around it, for on a background. */
+  bare?: boolean
+  onChoose: (picture: Picture) => void
+}) {
   const text = useWords(mediaWords)
   const [open, setOpen] = useState(false)
   return (
     <div
       dir={document.documentElement.dir}
-      className="grid min-h-36 place-items-center rounded-[4px] border-[1.5px] border-dashed border-[#957886] p-3"
+      className={cx(
+        'grid place-items-center',
+        !bare && 'min-h-36 rounded-[4px] border-[1.5px] border-dashed border-[#957886] p-3',
+      )}
     >
       <button
         type="button"

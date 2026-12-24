@@ -18,6 +18,7 @@ import {
   ListBulletsIcon,
   ListNumbersIcon,
   MinusIcon,
+  PanoramaIcon,
   QuotesIcon,
   SelectionSlashIcon,
   SlidersHorizontalIcon,
@@ -110,6 +111,7 @@ import {
   written,
   type Step,
 } from './blocks.ts'
+import { CoverBlock } from './cover.tsx'
 import { newId } from './draft.ts'
 import { GalleryBlock } from './gallery.tsx'
 import { GroupBlock } from './group.tsx'
@@ -133,6 +135,7 @@ export const blockIcons = {
   section: BoundingBoxIcon,
   image: ImageIcon,
   gallery: ImagesIcon,
+  cover: PanoramaIcon,
 }
 
 export type Way = Parameters<typeof step>[2]
@@ -529,7 +532,7 @@ function Toolbar({
 }
 
 /** Bold, italic, links, personal fields and the levels of a list. */
-function TextButtons({
+export function TextButtons({
   editor,
   rich,
   list,
@@ -683,7 +686,7 @@ function wordsOf(block: Written): Words {
   return block.ordered ? { lines: items, start, reversed } : { lines: items }
 }
 
-const headingIcons = [
+export const headingIcons = [
   TextHOneIcon,
   TextHTwoIcon,
   TextHThreeIcon,
@@ -1288,6 +1291,7 @@ export function AnyBlock({ block, tools }: { block: Block; tools: Tools }) {
   if (block.type === 'spacer') return <SpacerBlock block={block} label={label} tools={tools} />
   if (block.type === 'image') return <ImageBlock block={block} label={label} tools={tools} />
   if (block.type === 'gallery') return <GalleryBlock block={block} label={label} tools={tools} />
+  if (block.type === 'cover') return <CoverBlock block={block} label={label} tools={tools} />
   if (block.type !== 'line') {
     // Each kind has its own way of typing.
     return <WrittenBlock key={block.type} block={block} label={label} tools={tools} />

@@ -16,6 +16,19 @@ const en = {
   order:
     'Change the order with these arrows, by dragging with a mouse, or with Alt and an arrow key.',
   tooMany: 'A gallery has at most 50 pictures.',
+
+  // Cover
+  background: 'Background picture',
+  overlayColor: 'Overlay color',
+  overlayHint: 'Outlook on Windows, and people who do not load pictures, see only this color.',
+  hardToRead: (contrast: string) =>
+    `The text is hard to read on this color. The contrast is ${contrast} to 1, and 4.5 to 1 is the least.`,
+  overlay: 'Overlay opacity',
+  overlayText: 'The higher it is, the easier it is to read the text on the picture.',
+  badOverlay: 'Choose a number from 0 to 100.',
+  buttonLink: 'Button link',
+  parts: { heading: 'Heading', text: 'Text', button: 'Button' },
+  writeHere: { heading: 'Write a heading', text: 'Write your text', button: 'Button' },
 }
 
 const nl: typeof en = {
@@ -34,6 +47,18 @@ const nl: typeof en = {
   order:
     'Wijzig de volgorde met deze pijlen, door te slepen met een muis, of met Alt en een pijltjestoets.',
   tooMany: 'Een galerij heeft hoogstens 50 afbeeldingen.',
+
+  background: 'Achtergrondafbeelding',
+  overlayColor: 'Overlaykleur',
+  overlayHint: 'Outlook op Windows en mensen die geen afbeeldingen laden, zien alleen deze kleur.',
+  hardToRead: (contrast) =>
+    `De tekst is slecht te lezen op deze kleur. Het contrast is ${contrast} op 1, en minstens 4,5 op 1 is nodig.`,
+  overlay: 'Dekking van de overlay',
+  overlayText: 'Hoe hoger, hoe beter de tekst op de afbeelding te lezen is.',
+  badOverlay: 'Kies een getal van 0 tot en met 100.',
+  buttonLink: 'Link van de knop',
+  parts: { heading: 'Kop', text: 'Tekst', button: 'Knop' },
+  writeHere: { heading: 'Schrijf een kop', text: 'Schrijf je tekst', button: 'Knop' },
 }
 
 export const mediaWords = { en, nl }

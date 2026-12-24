@@ -141,13 +141,14 @@ settings. People with a screen reader do not notice it.
 
 ## Pictures
 
-Two blocks have a picture in them. Choose **Choose a picture** in the block, or drop a file on the field in
+Three blocks have a picture in them. Choose **Choose a picture** in the block, or drop a file on the field in
 its settings.
 
 | Block       | What it is                                                                  |
 | ----------- | --------------------------------------------------------------------------- |
 | **Image**   | One picture                                                                 |
 | **Gallery** | Two, three or four pictures next to each other, in as many rows as you need |
+| **Cover**   | A heading, a text and a button on a picture                                 |
 
 ### Alt text
 
@@ -175,6 +176,22 @@ and **Move later** in the settings, or press Alt with an arrow key.
 A phone shows as many pictures next to each other as a computer, only smaller. This works in every email
 program, and the email does not become very long. Four next to each other are small on a phone, so choose
 two when people have to see details.
+
+### Cover
+
+The text of a cover is on top of the picture. To keep it readable, there is a color between them:
+
+- **Overlay color** is over the picture, and also behind it. Outlook on Windows does not show a picture
+  behind text, so people see only this color there. The same goes for people who do not load pictures.
+- **Overlay opacity** says how much of the picture the color hides. At 0% you see only the picture, and at
+  100% only the color.
+
+Vocator warns when the contrast between the text and the overlay color is less than 4.5 to 1. It cannot
+judge the picture itself, so look at the preview too. The button has the same two colors, the other way
+around.
+
+A part that you leave empty is not in the email. The picture of a cover has no alt text, because it is only
+a background. Write everything that matters in the text.
 
 ### What happens to a file
 

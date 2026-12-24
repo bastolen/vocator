@@ -80,6 +80,7 @@ const en = {
     section: 'Group',
     image: 'Image',
     gallery: 'Gallery',
+    cover: 'Cover',
   },
   addHere: 'Add',
   howToMove:
@@ -190,9 +191,11 @@ const en = {
                 ? `${block}: ${place ? `picture ${place}` : 'the picture'} was deleted. Choose another one.`
                 : problem === 'alt'
                   ? `${block}: write an alt text${place ? ` for picture ${place}` : ''}. Without a link, you can also turn on Decorative.`
-                  : problem === 'link'
-                    ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
-                    : `${block}: write something, or delete it.`,
+                  : problem === 'button'
+                    ? `${block}: write a text for the button, or take its link away.`
+                    : problem === 'link'
+                      ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
+                      : `${block}: write something, or delete it.`,
 
   nothingInside: (block: string) => `${block}: add a block to it, or delete it.`,
 
@@ -321,6 +324,7 @@ const nl: typeof en = {
     section: 'Groep',
     image: 'Afbeelding',
     gallery: 'Galerij',
+    cover: 'Omslag',
   },
   addHere: 'Toevoegen',
   howToMove:
@@ -425,9 +429,11 @@ const nl: typeof en = {
                 ? `${block}: ${place ? `afbeelding ${place}` : 'de afbeelding'} is verwijderd. Kies een andere.`
                 : problem === 'alt'
                   ? `${block}: schrijf een alt-tekst${place ? ` voor afbeelding ${place}` : ''}. Zonder link kun je ook Decoratief aanzetten.`
-                  : problem === 'link'
-                    ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
-                    : `${block}: schrijf iets, of verwijder dit blok.`,
+                  : problem === 'button'
+                    ? `${block}: schrijf een tekst voor de knop, of haal de link weg.`
+                    : problem === 'link'
+                      ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
+                      : `${block}: schrijf iets, of verwijder dit blok.`,
 
   nothingInside: (block) => `${block}: voeg er een blok aan toe, of verwijder dit blok.`,
 

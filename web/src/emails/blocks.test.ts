@@ -358,8 +358,15 @@ test('a heading, a text and a list turn into each other with all their words', (
 })
 
 test('new blocks with pictures are empty, and the server accepts them', () => {
-  const made = (['image', 'gallery'] as const).map((type) => newBlock(type, type))
-  expect(show(made)).toBe('image gallery')
+  const heading: Leaf = { id: 'h', type: 'heading', text: [] }
+  const made = (['image', 'gallery', 'cover'] as const).map((type) =>
+    newBlock(type, type, [heading]),
+  )
+  expect(show(made)).toBe('image gallery cover')
+  expect(made[2]).toMatchObject({ level: 2 })
+  expect(newBlock('cover', 'c')).toMatchObject({ level: 1 })
+  // A cover has the title of the email too.
+  expect(newBlock('heading', 'h', made)).toMatchObject({ level: 2 })
 })
 
 test('the pictures of a gallery change places', () => {
@@ -374,4 +381,13 @@ test('the pictures of a gallery change places', () => {
     return next.pictures.map(({ alt }) => alt).join('')
   }
   expect([order(0, 2), order(2, 0), order(1, 2), order(1, 1)]).toEqual(['231', '312', '132', '123'])
+})
+
+test('the fallback of a field changes in every part of a cover', () => {
+  const name: Part = { type: 'field', field: 'firstName', fallback: '' }
+  const cover = { ...newBlock('cover', 'c'), heading: [name], button: [name] } as Leaf
+  const after = setFallback(cover, 'firstName', 'you')
+  expect(after).toMatchObject({ heading: [{ fallback: 'you' }], button: [{ fallback: 'you' }] })
+  const image = newBlock('image', 'i') as Leaf
+  expect(setFallback(image, 'firstName', 'you')).toBe(image)
 })
