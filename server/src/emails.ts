@@ -27,6 +27,7 @@ import {
 import { fail } from './errors.ts'
 import { previewHeaders } from './headers.ts'
 import type { Mail } from './mail.ts'
+import { keepPictures } from './pictures.ts'
 
 // pg would turn a list into a list of PostgreSQL, so it has to be written as text.
 type List<T> = ColumnType<T, string, never>
@@ -224,6 +225,7 @@ export function emailsRouter({ db, allow, mail }: Options) {
         })
         .returning(['id', 'number'])
         .executeTakeFirstOrThrow()
+      await keepPictures(transaction, version.id, { content: email.draft, html })
       await transaction
         .updateTable('emails')
         .set({ publishedRevision: revision })

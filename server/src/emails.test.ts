@@ -306,7 +306,7 @@ test('the preview has headers of its own', async () => {
   const headers = Object.fromEntries(response.headers)
   expect(headers['content-type']).toBe('text/html; charset=utf-8')
   expect(headers['content-security-policy']).toBe(
-    "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox",
+    "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'; sandbox",
   )
   expect(headers).toMatchObject({
     'cache-control': 'no-store',
@@ -401,8 +401,8 @@ test('the tables come to a database that is in use', async () => {
   address.pathname = name
   const old = connect(address.href)
   try {
-    const { '0008-emails': _, ...before } = migrations
-    await migrate(old, 'migrations', before)
+    const before = Object.entries(migrations).filter(([name]) => name < '0008')
+    await migrate(old, 'migrations', Object.fromEntries(before))
     const role = await old
       .insertInto('roles')
       .values({ name: 'Writer', permissions: { 'users.view': 'all' } })

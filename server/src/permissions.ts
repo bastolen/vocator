@@ -46,18 +46,22 @@ export const corePermissions: PermissionGroup[] = [
     permissions: [
       {
         ...{ key: 'emails.view', ...usualTitles.view!, owned: false },
-        description: 'See every email and its versions.',
-        descriptions: { nl: 'Alle e-mails en hun versies zien.' },
+        description: 'See every email with its versions, and every picture.',
+        descriptions: { nl: 'Alle e-mails met hun versies en alle afbeeldingen zien.' },
       },
       {
         ...{ key: 'emails.edit', ...usualTitles.edit!, owned: false, needs: 'emails.view' },
-        description: 'Make, change, copy and publish emails, and send tests.',
-        descriptions: { nl: 'E-mails maken, wijzigen, kopiëren en publiceren, en tests sturen.' },
+        description: 'Make, change, copy and publish emails, send tests, and add pictures.',
+        descriptions: {
+          nl: 'E-mails maken, wijzigen, kopiëren en publiceren, tests sturen en afbeeldingen toevoegen.',
+        },
       },
       {
         ...{ key: 'emails.delete', ...usualTitles.delete!, owned: false, needs: 'emails.view' },
-        description: 'Delete an email with all its versions for good.',
-        descriptions: { nl: 'Een e-mail met alle versies definitief verwijderen.' },
+        description: 'Delete emails with all their versions, and pictures, for good.',
+        descriptions: {
+          nl: 'E-mails met al hun versies, en afbeeldingen, definitief verwijderen.',
+        },
       },
     ],
   },

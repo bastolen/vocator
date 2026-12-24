@@ -32,6 +32,8 @@ sidebar:
 - **Addresses.** Everything for users is under `/auth`, with its data under `/auth/api`. `/api` is for
   the public API that comes later. `redirects.ts` decides what a visitor sees first.
 
+- **Pictures.** `pictures.ts` keeps them in PostgreSQL, so one copy of the database has everything. A
+  file from outside always goes through `picture-file.ts` first, which makes a new picture of it.
 - **The address of a visitor.** Always use `request.ip`. `app.ts` fills it in for `/auth` and
   `/api`, from the header that an administrator chose. A new part outside those has to be added there.
 

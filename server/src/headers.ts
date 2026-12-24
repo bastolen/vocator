@@ -39,6 +39,8 @@ export function securityHeaders(publicUrl: string, webDir: string): RequestHandl
 export const previewHeaders = {
   'Content-Security-Policy': [
     "default-src 'none'",
+    // The pictures of Vocator itself. One of another website could see who looks.
+    "img-src 'self'",
     "style-src 'unsafe-inline'",
     "base-uri 'none'",
     "form-action 'none'",
@@ -47,6 +49,16 @@ export const previewHeaders = {
   ].join('; '),
   'Referrer-Policy': 'no-referrer',
   'Cross-Origin-Resource-Policy': 'same-origin',
+}
+
+/**
+ * For a picture, which everyone may load from everywhere. Someone uploaded it, so a browser that
+ * opens it on its own may do nothing else with it.
+ */
+export const mediaHeaders = {
+  'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; sandbox",
+  'Cross-Origin-Resource-Policy': 'cross-origin',
+  'X-Content-Type-Options': 'nosniff',
 }
 
 /** The page has one script inside it, the list of shared modules. Allow exactly that one. */

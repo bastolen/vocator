@@ -60,6 +60,7 @@ const en = {
     note: 'What is new',
     copyOf: 'Copy of',
     to: 'To',
+    alt: 'Alt text',
   } as Record<string, string>,
   /** What someone used besides their password. */
   steps: { app: 'authenticator app', email: 'code by email', backup: 'backup code' } as Record<
@@ -75,6 +76,7 @@ const en = {
     role: 'Roles',
     access: 'IP addresses',
     email: 'Emails',
+    picture: 'Pictures',
     mail: 'Email',
     plugin: 'Plugins',
   } as Record<string, string>,
@@ -215,6 +217,18 @@ const en = {
       label: 'Email deleted',
       sentence: (who, what) => `${who} deleted the email ${what}`,
     },
+    'picture.added': {
+      label: 'Picture added',
+      sentence: (who, what) => `${who} added the picture ${what}`,
+    },
+    'picture.changed': {
+      label: 'Picture changed',
+      sentence: (who, what) => `${who} changed the name or alt text of the picture ${what}`,
+    },
+    'picture.deleted': {
+      label: 'Picture deleted',
+      sentence: (who, what) => `${who} deleted the picture ${what}`,
+    },
     'mail.changed': {
       label: 'Email settings changed',
       sentence: (who) => `${who} changed how Vocator sends email`,
@@ -284,6 +298,7 @@ const nl: typeof en = {
     note: 'Wat er nieuw is',
     copyOf: 'Kopie van',
     to: 'Aan',
+    alt: 'Alt-tekst',
   },
   steps: { app: 'authenticator-app', email: 'code per e-mail', backup: 'back-upcode' },
   groups: {
@@ -295,6 +310,7 @@ const nl: typeof en = {
     role: 'Rollen',
     access: 'IP-adressen',
     email: 'E-mails',
+    picture: 'Afbeeldingen',
     mail: 'E-mail',
     plugin: 'Plugins',
   },
@@ -454,6 +470,19 @@ const nl: typeof en = {
     'email.deleted': {
       label: 'E-mail verwijderd',
       sentence: (who, what) => `${who} heeft de e-mail ${what} verwijderd`,
+    },
+    'picture.added': {
+      label: 'Afbeelding toegevoegd',
+      sentence: (who, what) => `${who} heeft de afbeelding ${what} toegevoegd`,
+    },
+    'picture.changed': {
+      label: 'Afbeelding gewijzigd',
+      sentence: (who, what) =>
+        `${who} heeft de naam of alt-tekst van de afbeelding ${what} gewijzigd`,
+    },
+    'picture.deleted': {
+      label: 'Afbeelding verwijderd',
+      sentence: (who, what) => `${who} heeft de afbeelding ${what} verwijderd`,
     },
     'mail.changed': {
       label: 'E-mailinstellingen gewijzigd',

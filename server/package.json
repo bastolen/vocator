@@ -22,6 +22,7 @@
     "mjml-preset-core": "5.4.1",
     "nodemailer": "~10.6.8",
     "pg": "^8.23.1",
+    "sharp": "^0.35.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {

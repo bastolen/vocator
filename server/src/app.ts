@@ -17,6 +17,7 @@ import { createMail, openMailSettings, type SendMail } from './mail.ts'
 import { pluginProvider } from './mail-providers.ts'
 import { mailRouter } from './mail-routes.ts'
 import { adminOnly, createAllow, listPermissions } from './permissions.ts'
+import { mediaRouter, picturesRouter } from './pictures.ts'
 import { importServerPart, listPlugins } from './plugins.ts'
 import { rolesRouter } from './roles.ts'
 import { createVault, useNewestSecret } from './secrets.ts'
@@ -85,6 +86,9 @@ export async function createApp({
   app.use(['/auth', '/api'], addresses.findVisitor)
   // Before everything under /auth, so there is no way around it.
   app.use('/auth', addresses.keepOut)
+
+  // The pictures in emails. Everyone who gets an email has to see them, from any address.
+  app.use('/media', mediaRouter(db))
 
   // Browsers say which site a change comes from. Refuse other sites, which could abuse a login.
   const { origin } = new URL(publicUrl)
@@ -165,6 +169,7 @@ export async function createApp({
   api.put('/account/mode', allow('signed-in'), auth.changeMode)
   api.use('/users', usersRouter({ db, auth, allow, mail }))
   api.use('/emails', emailsRouter({ db, allow, mail }))
+  api.use('/pictures', picturesRouter({ db, allow }))
   api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups))
   api.use('/addresses', adminOnly, auth.confirmChanges, addressesRouter(db, addresses))
   api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings }))
