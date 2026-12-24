@@ -64,10 +64,7 @@ export function ContactForm({
   function check() {
     const errors: Record<string, string> = {}
     if (values.email.trim() && !isEmail(values.email)) errors.email = text.badEmail
-    else if (!values.email.trim() && !values.externalId.trim()) {
-      // An anonymous visitor can get a name without becoming a known contact.
-      if (!contact || contact.email || contact.externalId) errors.email = text.needed
-    }
+    else if (!values.email.trim() && !values.externalId.trim()) errors.email = text.needed
     if (values.phone.trim() && !/\d/.test(values.phone)) errors.phone = text.badPhone
     for (const { name, required } of custom) {
       const empty = valueOf(name) === null || valueOf(name) === ''

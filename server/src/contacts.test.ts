@@ -210,11 +210,15 @@ test('anonymous visitors are not in the list until someone asks for them', async
     .executeTakeFirstOrThrow()
   expect((await search()).total).toBe(1)
   expect((await search({ anonymous: true })).total).toBe(2)
-  const answer = await admin(`${address}/search`, { json: { anonymous: true, query: 'zzzz' } })
-  expect(await answer.json()).toMatchObject({ total: 0, all: 1 })
+  expect((await search({ anonymous: true, query: 'anna' })).total).toBe(1)
   expect((await (await admin(`${address}/about`)).json()).hasAnonymous).toBe(true)
-  expect((await change(id, { firstName: 'Visitor' })).status).toBe(200)
-  await change(id, { externalId: '8' })
+  // Without one of the two, it stays a visit and not a person.
+  const refused = [400, 'contact-not-known']
+  for (const json of [{ firstName: 'Robin' }, { phone: '1' }, { email: '' }, { fields: { a: 1 } }]) {
+    expect(await refusal(await change(id, json))).toEqual(refused)
+  }
+  expect((await change(id, { addTags: ['Fair'] })).status).toBe(200)
+  await change(id, { firstName: 'Robin', externalId: '8' })
   expect((await search()).total).toBe(2)
 })
 

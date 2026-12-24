@@ -105,12 +105,10 @@ export function contactsRouter({ db, allow, fieldTypes }: Options) {
       .offset((page - 1) * pageSize)
       .execute()
     const total = await count(found)
-    // Anonymous visitors do not count as contacts.
-    const all = query.trim() || anonymous ? await count(known) : total
     const custom = await readFields(db)
     response.json({
       contacts: contacts.map((contact) => withVisible(contact, custom, user)),
-      ...{ total, all, pageSize },
+      ...{ total, pageSize },
     })
   })
 
@@ -238,15 +236,18 @@ export function contactsRouter({ db, allow, fieldTypes }: Options) {
         const custom = await lockFields(transaction)
         const old = await transaction
           .selectFrom('contacts')
-          .select(['email', 'externalId', 'known'])
+          .select(['email', 'externalId'])
           .where('id', '=', id)
           .where(user.reach('contacts.edit', 'contacts.ownerId'))
           .forUpdate()
           .executeTakeFirst()
         if (!old) throw noContact()
         const { email, externalId } = { ...old, ...withoutMissing(values) }
-        if (old.known && !email && !externalId) throw notKnown()
-        await checkOwner(transaction, values.ownerId)
+        // An anonymous visitor can have tags and an owner, but no details of a person.
+        const { ownerId, ...details } = withoutMissing(values)
+        const isPersonal = Object.keys({ ...details, ...given }).length > 0
+        if (!email && !externalId && isPersonal) throw notKnown()
+        await checkOwner(transaction, ownerId)
         const filled = readValues(custom, given, user, false, fieldTypes)
         const emptied = Object.keys(filled).filter((name) => filled[name] === null)
         await transaction
