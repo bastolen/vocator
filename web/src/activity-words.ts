@@ -63,6 +63,7 @@ const en = {
     alt: 'Alt text',
     template: 'Template',
     synced: 'Synced',
+    emails: 'Emails that changed',
   } as Record<string, string>,
   /** What someone used besides their password. */
   steps: { app: 'authenticator app', email: 'code by email', backup: 'backup code' } as Record<
@@ -270,6 +271,10 @@ const en = {
       label: 'Pattern renamed',
       sentence: (who, what) => `${who} renamed the pattern ${what}`,
     },
+    'pattern.published': {
+      label: 'Pattern published',
+      sentence: (who, what) => `${who} published the pattern ${what}`,
+    },
     'pattern.deleted': {
       label: 'Pattern deleted',
       sentence: (who, what) => `${who} deleted the pattern ${what}`,
@@ -342,6 +347,7 @@ const nl: typeof en = {
     alt: 'Alt-tekst',
     template: 'Template',
     synced: 'Gesynchroniseerd',
+    emails: 'E-mails die zijn gewijzigd',
   },
   steps: { app: 'authenticator-app', email: 'code per e-mail', backup: 'back-upcode' },
   groups: {
@@ -565,6 +571,10 @@ const nl: typeof en = {
     'pattern.renamed': {
       label: 'Patroon hernoemd',
       sentence: (who, what) => `${who} heeft het patroon ${what} hernoemd`,
+    },
+    'pattern.published': {
+      label: 'Patroon gepubliceerd',
+      sentence: (who, what) => `${who} heeft het patroon ${what} gepubliceerd`,
     },
     'pattern.deleted': {
       label: 'Patroon verwijderd',

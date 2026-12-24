@@ -4,6 +4,7 @@ import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { record, type Kind } from './activity.ts'
 import {
+  Content,
   expand,
   findBlockProblems,
   patternsIn,
@@ -13,13 +14,14 @@ import {
   type Problem,
 } from './email-content.ts'
 import { fillHtml } from './email-render.ts'
+import { ownLook } from './email-style.ts'
 import { fail } from './errors.ts'
-import { finish } from './finished-html.ts'
+import { finish, keepHtml, lockHtml } from './finished-html.ts'
 import { guard } from './guards.ts'
 import { previewHeaders } from './headers.ts'
 import { notAllowed } from './permissions.ts'
-import { findGone, keepPatternPictures } from './pictures.ts'
-import { startContent, themeOf } from './themes.ts'
+import { findGone, keepPatternPictures, keepPictures } from './pictures.ts'
+import { startContent, themeOf, type UsedTheme } from './themes.ts'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -225,6 +227,46 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
   })
 
   /**
+   * Makes new finished HTML for every email that people get now with this pattern. It is one
+   * transaction, so all emails have the new one, or none has. Of two people who publish at the same
+   * time, the second waits, and then hears that the draft is another one or that nothing is new.
+   */
+  router.post('/:id/publish', allow('patterns.edit'), async (request, response) => {
+    if (!request.user.may('emails.edit')) throw notAllowed()
+    const { id } = Id.parse(request.params)
+    const { revision } = z.object({ revision: Revision }).parse(request.body)
+    const count = await db.transaction().execute(async (transaction) => {
+      await lockHtml(transaction, 'all')
+      const pattern = await transaction
+        .selectFrom('patterns')
+        .select(['name', 'draft', 'revision', 'publishedRevision'])
+        .where('id', '=', id)
+        .where('deletedAt', 'is', null)
+        .where('synced', '=', true)
+        .forUpdate()
+        .executeTakeFirst()
+      if (!pattern) throw noPattern()
+      if (pattern.revision !== revision) throw draftChanged()
+      if (pattern.publishedRevision === revision) {
+        throw fail(409, 'Nothing changed since you published it.', 'nothing-new')
+      }
+      const content = pattern.draft
+      checkSynced(content)
+      await transaction
+        .updateTable('patterns')
+        .set({ published: content, publishedRevision: revision })
+        .where('id', '=', id)
+        .execute()
+      await keepPatternPictures(transaction, id, content)
+      const count = await renew(transaction, id, publicUrl)
+      const details = count ? { emails: count } : {}
+      await write(transaction, request, 'pattern.published', { id, name: pattern.name }, details)
+      return count
+    })
+    response.json({ emails: count })
+  })
+
+  /**
    * Nobody can choose it any more. Whatever still points to it gets its last blocks as normal ones
    * when Vocator reads it, see `readContent`. So nothing has to change in the drafts that people
    * have open, or in versions, which never change.
@@ -265,6 +307,38 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
   ]
 
   return router
+}
+
+/** Makes the published emails with this pattern again. Gives how many have other HTML now. */
+async function renew(transaction: Kysely<Database>, id: string, publicUrl: string) {
+  const place = JSON.stringify([{ type: 'pattern', pattern: id }])
+  const { rows: drafts } = await sql<{ content: Content }>`
+    select draft as content from emails
+    where draft->'mjml' is null and draft->'blocks' @> ${place}::jsonb`.execute(transaction)
+  // The next change of such a draft would be refused, and nobody would know why.
+  for (const { content } of drafts) {
+    checkLimits(await withPatterns(transaction, content))
+  }
+
+  // As it was published, so without what someone changed in the draft after that.
+  const { rows: versions } = await sql<{ id: string; content: Content; theme: UsedTheme | null }>`
+    select id, content, theme from (${newestVersions}) newest
+    where content->'mjml' is null and content->'blocks' @> ${place}::jsonb`.execute(transaction)
+  let count = 0
+  for (const version of versions) {
+    const theme = version.theme ?? { theme: ownLook, css: '' }
+    const made = await finish(transaction, version.content, theme, publicUrl)
+    checkLimits(made.content)
+    if (!(await keepHtml(transaction, version.id, made))) continue
+    await keepPictures(transaction, version.id, made)
+    count += 1
+  }
+  return count
+}
+
+function checkLimits(content: unknown) {
+  if (Content.safeParse(content).success) return
+  throw fail(400, 'An email with this pattern gets too long.', 'pattern-too-large')
 }
 
 /** Where a pattern is: in the draft or the newest version of an email, a template or a pattern. */

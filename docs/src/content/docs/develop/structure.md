@@ -39,7 +39,7 @@ sidebar:
   it, so `readContent` can still give its blocks.
 - **Finished HTML.** `finished-html.ts` keeps the HTML of published versions, each only once. A version can
   have several over time, and the newest is what people get. HTML never changes. Start with `lockHtml` in
-  every transaction that adds or deletes some.
+  every transaction that adds or deletes some, so publishing an email and a pattern at the same time works.
 - **The address of a visitor.** Always use `request.ip`. `app.ts` fills it in for `/auth` and
   `/api`, from the header that an administrator chose. A new part outside those has to be added there.
 

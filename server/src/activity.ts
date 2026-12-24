@@ -74,6 +74,7 @@ export const kinds = [
   'mail.changed',
   'pattern.made',
   'pattern.renamed',
+  'pattern.published',
   'pattern.deleted',
   'plugin.added',
   'plugin.updated',

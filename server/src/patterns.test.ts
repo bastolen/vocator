@@ -136,6 +136,7 @@ test('every route needs its permission', async () => {
     ['patterns.edit', path, { json: json(false) }],
     ['patterns.edit', `${path}/${id}`, put({ content: draft, from: ['x'], to: 'x' })],
     ['patterns.edit', `${path}/${id}/name`, put({ name: 'X' })],
+    ['patterns.edit', `${path}/${id}/publish`, { json: { revision } }],
     ['patterns.delete', `${path}/${id}`, remove],
   ]
   for (const permission of [undefined, 'emails.edit', 'patterns.view', 'patterns.edit']) {
@@ -146,6 +147,8 @@ test('every route needs its permission', async () => {
     }
     // What a synced pattern changes is emails.
     await expectRefused(someone(path, { json: json(true) }), 403, 'not-allowed')
+    const publishing = someone(`${path}/${id}/publish`, { json: { revision } })
+    await expectRefused(publishing, 403, 'not-allowed')
   }
   for (const [, address, init] of routes) {
     expect((await vocator.browser()(address, init)).status).toBe(401)
@@ -328,6 +331,163 @@ test('an email is not longer with its patterns than it can be without', async ()
   const twice = content(use(id, 'a'), use(id, 'b'))
   const json = { name: 'X', content: twice, from: [revision], to: newRevision() }
   await expectRefused(send(`${emails}/${email}`, put(json)), 400, 'too-large')
+})
+
+/** Every finished HTML that a version had, the oldest first. */
+const htmlOf = async (version: string) =>
+  (
+    await db
+      .selectFrom('emailVersionHtml')
+      .innerJoin('emailHtml', 'htmlId', 'emailHtml.id')
+      .select(['htmlId', 'html', 'plain'])
+      .where('versionId', '=', version)
+      .orderBy('emailVersionHtml.id')
+      .execute()
+  ).map(({ htmlId, html, plain }) => ({ id: htmlId, html: str(html), plain: str(plain) }))
+const str = (value: unknown) => JSON.stringify(value)
+
+test('publishing a synced pattern changes only the pattern in published emails', async () => {
+  await db.deleteFrom('activity').execute()
+  const id = await make(footer('Clay'))
+  const other = await make([text('Other')])
+  // A theme that changes later, and an email whose draft goes on.
+  const styled = await vocator.logInWithRole({ 'themes.manage': 'all' })
+  const css = '.email { color: #123456 }'
+  const headers = { 'Content-Type': 'application/zip' }
+  const zip = (css: string) => ({
+    ...{ method: 'POST', headers },
+    body: writeZip({ 'theme.json': JSON.stringify(ownLook), 'theme.css': css }) as BodyInit,
+  })
+  const added = await styled('/auth/api/themes', zip(css))
+  expect([added.status, added.ok ? '' : await added.clone().text()]).toEqual([201, ''])
+  const { id: theme } = await added.json()
+  const email = await makeEmail({ ...content(text('Hi'), use(id), use(other, 'o')), theme }, 'One')
+  const { id: version } = await publish(`${emails}/${email}`)
+  await save(`${emails}/${email}`, content(text('Not published'), use(id)), 'One')
+  await sql`update themes set css = '.email { color: #654321 }' where id = ${theme}`.execute(db)
+
+  // One that is the same, an older version, one without the pattern and one in code.
+  const same = await makeEmail({ ...content(text('Hi'), use(id)) }, 'Two')
+  const { id: old } = await publish(`${emails}/${same}`)
+  await save(`${emails}/${same}`, content(text('New'), use(id)), 'Two')
+  const { id: newest } = await publish(`${emails}/${same}`)
+  const without = await publish(`${emails}/${await makeEmail(content(text('Hi')), 'Three')}`)
+  const mjml = (await answer(send(`${emails}/${same}/mjml`))).mjml
+  const coded = await publish(`${emails}/${await makeEmail({ ...content(use(id)), mjml }, 'Four')}`)
+
+  const quiet = [old, without.id, coded.id]
+  const before = await Promise.all(quiet.map(htmlOf))
+  const [first] = await htmlOf(version)
+  const { versions } = await readEmail(email)
+  await save(`${path}/${id}`, { format: 3, blocks: footer('Pottery', 'https://example.com/new') })
+  const list = await answer(send(path))
+  expect(list.find((one: { id: string }) => one.id === id)).toMatchObject({ changed: true })
+  expect(await publishPattern(id)).toEqual({ emails: 2 })
+
+  const [kept, now, ...rest] = await htmlOf(version)
+  expect([kept, rest]).toEqual([first, []])
+  // Exactly the words and the address of the pattern are different.
+  const swap = (words: string) =>
+    words.replaceAll('Clay for', 'Pottery for').replaceAll('com/stop', 'com/new')
+  expect(now!.html).toBe(swap(first!.html))
+  expect(now!.plain).toBe(swap(first!.plain))
+  const link = { number: 1, address: ['https://example.com/new'], utm: {} }
+  expect(JSON.parse(now!.html)).toContainEqual(link)
+  expect(JSON.parse(now!.html)).toContainEqual({ field: 'firstName', fallback: 'you' })
+  expect(await htmlOf(newest)).toHaveLength(2)
+  expect(await Promise.all(quiet.map(htmlOf))).toEqual(before)
+  expect((await readEmail(email)).versions).toEqual(versions)
+  // The draft has other words, and the new pattern.
+  expect(await preview(email)).toContain('Not published')
+  expect(await preview(email)).toContain('Pottery for')
+  expect(await preview(email, version)).toContain('Pottery for')
+
+  // Going back gives the HTML from before, which is stored only once.
+  await save(`${path}/${id}`, { format: 3, blocks: footer('Clay') })
+  await publishPattern(id)
+  expect((await htmlOf(version)).map(({ id }) => id)).toEqual([first!.id, now!.id, first!.id])
+
+  const { revision } = await read(id)
+  const again = send(`${path}/${id}/publish`, { json: { revision } })
+  await expectRefused(again, 409, 'nothing-new')
+  const stale = send(`${path}/${id}/publish`, { json: { revision: newRevision() } })
+  await expectRefused(stale, 409, 'draft-changed')
+  expect((await entries()).slice(2)).toEqual([
+    ['pattern.published', 'Footer', { emails: 2 }],
+    ['pattern.published', 'Footer', { emails: 2 }],
+  ])
+})
+
+const publishPattern = async (id: string) => {
+  const { revision } = await read(id)
+  return answer(send(`${path}/${id}/publish`, { json: { revision } }))
+}
+
+test('nothing changes when a pattern cannot be published', async () => {
+  const id = await make([text('Hi')])
+  const email = await makeEmail(content(use(id, 'a'), use(id, 'b')))
+  const { id: version } = await publish(`${emails}/${email}`)
+  const refuse = async (blocks: Block[], code: string, status = 400) => {
+    const revision = await save(`${path}/${id}`, { format: 3, blocks })
+    const json = { revision }
+    await expectRefused(send(`${path}/${id}/publish`, { json }), status, code)
+  }
+  await refuse([text('')], 'pattern-not-finished')
+  const css = Array.from({ length: 200 }, (_, index) => `& .a${index} { color: #aa0000 }`).join('')
+  await refuse([{ ...text('Hi'), style: { css } } as Block], 'pattern-too-large')
+  const picture = crypto.randomUUID()
+  await refuse([{ id: 'a', type: 'image', alt: 'A', picture } as Block], 'picture-gone', 409)
+  expect((await answer(send(`${path}/${id}/blocks`))).blocks).toEqual([text('Hi')])
+  expect(await htmlOf(version)).toHaveLength(1)
+  // A normal pattern has nothing to publish.
+  const normal = await make([text('Hi')], false)
+  const { revision } = await read(normal)
+  await expectRefused(send(`${path}/${normal}/publish`, { json: { revision } }), 404, 'no-pattern')
+})
+
+test('people who publish at the same time do not get in the way of each other', async () => {
+  const ids = [await make(footer('One')), await make(footer('Two'))]
+  const [a, b] = ids as [string, string]
+  const all = await Promise.all(
+    Array.from({ length: 4 }, () => makeEmail(content(use(a, 'a'), use(b, 'b')))),
+  )
+  const old = await publish(`${emails}/${all[0]}`)
+  for (const id of ids) await save(`${path}/${id}`, { format: 3, blocks: footer('New') })
+  const revisions = await Promise.all(ids.map(async (id) => (await read(id)).revision))
+  // Both patterns, one of them twice, and four emails.
+  await save(`${emails}/${all[0]}`, content(text('Hi'), use(a, 'a'), use(b, 'b')))
+  const tries = [...ids, a].map((id, index) =>
+    send(`${path}/${id}/publish`, { json: { revision: revisions[index % 2] } }),
+  )
+  const made = all.map((id) => publish(`${emails}/${id}`))
+  const answers = await Promise.all(tries)
+  expect(answers.map(({ status }) => status).toSorted()).toEqual([200, 200, 409])
+  const versions = [...(await Promise.all(made)).map(({ id }) => id)]
+  for (const version of versions) {
+    const { html } = (await htmlOf(version)).at(-1)!
+    expect(html.match(/New for/g)).toHaveLength(2)
+    expect(html).not.toMatch(/(One|Two) for/)
+  }
+  expect((await htmlOf(old.id)).length).toBeGreaterThan(0)
+})
+
+test('new pictures of a pattern stay with the versions that show them', async () => {
+  const [before, after] = [await upload(), await upload()]
+  const image = (picture: string): Block =>
+    ({ id: 'a', type: 'image', alt: 'Clay', picture }) as Block
+  const id = await make([image(before.id)])
+  const { id: version } = await publish(`${emails}/${await makeEmail(content(use(id)))}`)
+  await save(`${path}/${id}`, { format: 3, blocks: [image(after.id)] })
+  await publishPattern(id)
+  const kept = await db
+    .selectFrom('emailVersionPictures')
+    .select('pictureId')
+    .where('versionId', '=', version)
+    .execute()
+  // People got the first one, so that stays too.
+  expect(kept.map(({ pictureId }) => pictureId).toSorted()).toEqual(
+    [before.id, after.id].toSorted(),
+  )
 })
 
 test('after deleting a synced pattern, everything keeps its content as normal blocks', async () => {
