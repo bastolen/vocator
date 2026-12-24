@@ -45,6 +45,7 @@ export function AddPanel({
   onAdd,
   onPattern,
   onGrab,
+  isLow,
   className,
 }: {
   patterns: Choice[]
@@ -53,6 +54,8 @@ export function AddPanel({
   onAdd: (type: Added) => void
   onPattern: (pattern: Choice) => void
   onGrab: (event: PointerEvent, what: Dragged, label: string) => void
+  /** Then all of it scrolls, also the search, or there is hardly any room for the blocks. */
+  isLow?: boolean
   className?: string
 }) {
   const text = useWords(emailWords)
@@ -111,7 +114,11 @@ export function AddPanel({
   }
 
   return (
-    <SidePanel title={text.addBlock} width={248} className={cx('gap-4', className)}>
+    <SidePanel
+      title={text.addBlock}
+      width={248}
+      className={cx('gap-4', isLow && 'relative overflow-y-auto', className)}
+    >
       <SearchField
         label={mayView ? text.searchAll : text.searchBlocks}
         // The panel is too narrow for all of it.
@@ -145,7 +152,10 @@ export function AddPanel({
       {/* Only this part scrolls, so the search stays in view. */}
       <div
         key={wanted ? 'found' : shown}
-        className="-mx-5 -mb-5 flex min-h-0 grow flex-col gap-5 overflow-y-auto px-5 pt-1 pb-5"
+        className={cx(
+          'flex flex-col gap-5 pt-1',
+          isLow ? 'shrink-0' : 'relative -mx-5 -mb-5 min-h-0 grow overflow-y-auto px-5 pb-5',
+        )}
       >
         {wanted ? (
           <>

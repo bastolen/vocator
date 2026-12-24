@@ -1,0 +1,79 @@
+import { api, useApi, type Contact } from '@vocator/plugin-kit/screen'
+import { useWords } from '@vocator/ui-kit'
+import { useCallback, useEffect, useState } from 'react'
+import { contactWords } from './words.ts'
+
+/** What the page of one contact gets. */
+export interface OneContact extends Contact {
+  createdBy: string | null
+  mayEdit: boolean
+  mayDelete: boolean
+}
+
+export interface AboutContacts {
+  owners: { id: string; name: string }[]
+  /** Every tag that a contact has. */
+  tags: string[]
+  /** The ones that this person chose. */
+  columns: string[] | null
+  hasAnonymous: boolean
+}
+
+export const useAboutContacts = () => useApi<AboutContacts>('/contacts/about')
+
+export interface Search {
+  query: string
+  sort: 'activity' | 'added' | 'name'
+  down: boolean
+  page: number
+  anonymous: boolean
+}
+
+interface Found {
+  contacts: Contact[]
+  total: number
+  /** How many contacts there are without the search, so also without anonymous visitors. */
+  all: number
+  pageSize: number
+}
+
+/**
+ * Searches with a POST, because the server should not get names and email addresses in an address. What
+ * was found before stays until there is something new, so the list does not flash while someone types.
+ */
+export function useSearch(search: Search) {
+  const wanted = JSON.stringify(search)
+  const [answer, setAnswer] = useState<{ data?: Found; failed?: unknown; of?: string }>({})
+  const [round, setRound] = useState(0)
+
+  useEffect(() => {
+    const stop = new AbortController()
+    api<Found>('/contacts/search', { json: JSON.parse(wanted), signal: stop.signal }).then(
+      (data) => !stop.signal.aborted && setAnswer({ data, of: wanted }),
+      (failed) => !stop.signal.aborted && setAnswer({ failed }),
+    )
+    return () => stop.abort()
+  }, [wanted, round])
+
+  const onRetry = useCallback(() => {
+    setAnswer({})
+    setRound((round) => round + 1)
+  }, [])
+  const { data, failed, of } = answer
+  return {
+    data,
+    onRetry,
+    /** Whether the list is what someone asked for last. */
+    current: of === wanted,
+    state: failed ? ('failed' as const) : data ? ('ready' as const) : ('loading' as const),
+  }
+}
+
+/** The name of a contact, or what else is known. */
+export function useNameOf() {
+  const { anonymous } = useWords(contactWords)
+  return ({ firstName, lastName, email, externalId }: Contact) =>
+    [firstName, lastName].filter(Boolean).join(' ') || email || externalId || anonymous
+}
+
+export const hasName = ({ firstName, lastName }: Contact) => Boolean(firstName || lastName)

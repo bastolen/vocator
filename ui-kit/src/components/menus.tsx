@@ -88,16 +88,30 @@ export function Floating({
 }
 
 function place(panel: HTMLElement, button: DOMRect, align: 'start' | 'end') {
-  const { offsetWidth: width, offsetHeight: height } = panel
   const gap = 8
+  // One that is higher than the window scrolls.
+  panel.style.maxHeight = panel.style.overflowY = ''
+  const most = innerHeight - 2 * gap
+  if (panel.offsetHeight > most) {
+    panel.style.maxHeight = `${most}px`
+    panel.style.overflowY = 'auto'
+  }
+  const { offsetWidth: width, offsetHeight: height } = panel
   const toTheRight = (align === 'end') !== readsRightToLeft(panel)
   const left = toTheRight ? button.right - width : button.left
   const below = button.bottom + gap
-  const fits = below + height <= innerHeight || button.top < height + gap
+  const above = button.top - gap - height
+  // Without room below or above the button, it covers the button. The page may not scroll.
+  const top =
+    below + height <= innerHeight
+      ? below
+      : above >= 0
+        ? above
+        : Math.max(gap, innerHeight - height - gap)
   panel.style.position = 'absolute'
   panel.style.inset = 'auto'
   panel.style.left = `${scrollX + Math.max(gap, Math.min(left, innerWidth - width - gap))}px`
-  panel.style.top = `${scrollY + (fits ? below : button.top - height - gap)}px`
+  panel.style.top = `${scrollY + top}px`
 }
 
 export type MenuItem =

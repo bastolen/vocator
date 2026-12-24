@@ -12,7 +12,7 @@ import preview from '../.storybook/preview.tsx'
  * - For more than three fields, make a screen.
  * - Use `large` for a task instead of a question. It has more room, and "Cancel" instead of a cross.
  * - Escape, the close button and a click outside all do the same as "Cancel".
- * - Never open a dialog from a dialog. Only Vocator does that, when it asks for a password again.
+ * - Never open a dialog from a dialog. Only Vocator does that, when it asks for a password again or before it throws away what someone typed.
  * - On a phone it comes up from the bottom, as a sheet over the screen. A long one scrolls. The menu of Vocator on a phone uses it too, see `TabBar`.
  *
  * **With the keyboard and a screen reader**
@@ -132,5 +132,57 @@ export const WithTheKeyboard = Examples.extend({
     await expect(dialog).toContainElement(document.activeElement as HTMLElement)
     await cancel()
     await waitFor(() => expect(button).toHaveFocus())
+  },
+})
+
+/** It stays open until the page closes it, also when the browser does not ask. */
+export const AsksFirst = meta.story({
+  tags: ['!autodocs'],
+  render: function Example() {
+    const [open, setOpen] = useState(false)
+    const [asking, setAsking] = useState(false)
+    return (
+      <>
+        <Button onClick={() => setOpen(true)}>New contact</Button>
+        <Dialog
+          open={open}
+          onClose={() => setAsking(true)}
+          title="New contact"
+          actions={<Button>Add contact</Button>}
+        >
+          <Field label="Name" />
+        </Dialog>
+        <Dialog
+          open={asking}
+          onClose={() => setAsking(false)}
+          title="Discard what you typed?"
+          actions={
+            <Button
+              kind="danger"
+              onClick={() => {
+                setAsking(false)
+                setOpen(false)
+              }}
+            >
+              Discard
+            </Button>
+          }
+        />
+      </>
+    )
+  },
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(canvas.getByRole('button', { name: 'New contact' }))
+    const form = await screen.findByRole<HTMLDialogElement>('dialog', { name: 'New contact' })
+    await userEvent.type(screen.getByLabelText('Name'), 'Anna{Escape}')
+    const question = await screen.findByRole<HTMLDialogElement>('dialog', { name: /Discard/ })
+    await expect(form.open).toBe(true)
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(question.open).toBe(false))
+    form.close()
+    await waitFor(() => expect(question.open).toBe(true))
+    await expect(form.open).toBe(true)
+    await userEvent.click(screen.getByRole('button', { name: 'Discard' }))
+    await waitFor(() => expect(form.open).toBe(false))
   },
 })

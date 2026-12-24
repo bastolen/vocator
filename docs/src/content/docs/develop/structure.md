@@ -32,6 +32,9 @@ sidebar:
 - **Addresses.** Everything for users is under `/auth`, with its data under `/auth/api`. `/api` is for
   the public API that comes later. `redirects.ts` decides what a visitor sees first.
 
+- **Contacts.** `contacts.ts` has the routes, and the rules for a shared email address are in the database
+  itself, in the migration, so an import cannot go around them. Searching is a `POST`, because names and email
+  addresses do not belong in an address or a log.
 - **Pictures.** `pictures.ts` keeps them in PostgreSQL, so one copy of the database has everything. A
   file from outside always goes through `picture-file.ts` first, which makes a new picture of it.
 - **Patterns.** An email points to a synced pattern, and `withPatterns` in `patterns.ts` puts its blocks in
@@ -46,7 +49,14 @@ sidebar:
 ## The screens
 
 - **Words** are in `words.ts`, in English and Dutch, and never in a component.
+- **Parts of plugins** come from `plugin-parts.tsx`. A page that shows a place for them uses the same list for its
+  own parts, such as the columns of contacts.
 - **Data** comes in through `useApi` and `Content`, which show loading, empty, failed and no access in
   the same way everywhere.
+- **Lists** keep their order, filters and page in the address with `useListAddress`, so people can share them.
+  What someone searches for goes after the `#`, which a browser never sends to a server.
+- **A form** can have an address of its own and still open as a dialog over the page where someone was. Open it with
+  `useOpenOver`, and give it a route for the dialog and one for the page in `app.tsx`. `FormScreen` shows both, and
+  `useKeepTyped` asks before someone loses what they typed.
 - **Everything** works with the keyboard and a screen reader, from right to left, in light and dark,
   and on a phone.

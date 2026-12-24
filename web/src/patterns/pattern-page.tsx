@@ -100,12 +100,13 @@ function ReadPattern({ pattern, reload }: Props) {
 
 function EditPattern({ pattern, reload }: Props) {
   const text = useWords(patternWords)
+  const own = useWords(words)
   const { may } = useUser()
   const navigate = useNavigate()
   const { draft, state } = useDraft(toDoc(pattern), home)
   const { id, name, synced, publishedRevision } = pattern
   const { content, problems, status } = state
-  const [asking, setAsking] = useState<'publish' | 'discard'>()
+  const [asking, setAsking] = useState<'publish' | 'discard' | 'uses'>()
   const [which, setWhich] = useState<Version>('draft')
   /** What was still missing when someone wanted to publish. `round` makes the list come back. */
   const [wanted, setWanted] = useState<{ problems: Problem[]; round: number }>()
@@ -141,6 +142,7 @@ function EditPattern({ pattern, reload }: Props) {
 
   return (
     <Page
+      compact
       title={name}
       back="/patterns"
       intro={
@@ -170,12 +172,18 @@ function EditPattern({ pattern, reload }: Props) {
       }
     >
       <NotSaved draft={draft} reload={reload} own={text} />
-      <Which published={published} which={which} onWhich={setWhich}>
+      <Which
+        published={published}
+        which={which}
+        onWhich={setWhich}
+        onUses={synced ? () => setAsking('uses') : undefined}
+      >
         {explain(text, { synced, published, changed, live: which === 'live' })}
       </Which>
       {synced && !may('emails.edit') && <p className="text-text-muted">{text.cannotPublish}</p>}
       {wanted && problems.length > 0 && (
         <FormErrors
+          compact
           key={wanted.round}
           errors={wanted.problems.map((problem) => ({
             field: problem.at.replace(/-link$/, ''),
@@ -195,7 +203,21 @@ function EditPattern({ pattern, reload }: Props) {
           inPattern={synced ? 'synced' : 'normal'}
         />
       )}
-      <UsedIn pattern={pattern} />
+      {/* Not below the editor, which fills the window. */}
+      {asking === 'uses' && (
+        <Dialog
+          open
+          onClose={() => setAsking(undefined)}
+          title={text.whereUsed}
+          actions={
+            <Button type="button" onClick={() => setAsking(undefined)}>
+              {own.done}
+            </Button>
+          }
+        >
+          <EmailsWith pattern={pattern} />
+        </Dialog>
+      )}
       {asking === 'discard' && (
         <Discard
           draft={draft}
@@ -242,11 +264,13 @@ function Which({
   published,
   which,
   onWhich,
+  onUses,
   children,
 }: {
   published: boolean
   which: Version
   onWhich: (which: Version) => void
+  onUses?: () => void
   children: string
 }) {
   const text = useWords(patternWords)
@@ -264,6 +288,11 @@ function Which({
         />
       )}
       <p className="text-text-muted">{children}</p>
+      {onUses && (
+        <Button kind="quiet" onClick={onUses} className="ms-auto">
+          {text.whereUsed}
+        </Button>
+      )}
     </div>
   )
 }
@@ -328,35 +357,39 @@ function Discard({
 }
 
 /** Every pattern says where it is, or why nobody knows that. */
-function UsedIn({ pattern: { id, synced } }: { pattern: Pattern }) {
+function UsedIn({ pattern }: { pattern: Pattern }) {
   const text = useWords(patternWords)
-  const { data } = useApi<Uses>(`/patterns/${id}/uses`)
   return (
-    <section aria-labelledby={`${id}-uses`} className="flex flex-col gap-2">
-      <h2 id={`${id}-uses`} className="text-lg font-semibold">
+    <section aria-labelledby={`${pattern.id}-uses`} className="flex flex-col gap-2">
+      <h2 id={`${pattern.id}-uses`} className="text-lg font-semibold">
         {text.usedIn}
       </h2>
-      {!synced ? (
-        <p className="text-text-muted">{text.normalText}</p>
+      {pattern.synced ? (
+        <EmailsWith pattern={pattern} />
       ) : (
-        data && (
-          <>
-            <p className="text-text-muted">
-              {data.emails.length ? text.usedText : text.usedNowhere}
-            </p>
-            <ul>
-              {data.emails.map(({ id, name }) => (
-                <li key={id} className="py-1">
-                  <TextLink to={`/emails/${id}`}>
-                    <bdi>{name}</bdi>
-                  </TextLink>
-                </li>
-              ))}
-            </ul>
-          </>
-        )
+        <p className="text-text-muted">{text.normalText}</p>
       )}
     </section>
+  )
+}
+
+function EmailsWith({ pattern }: { pattern: Pattern }) {
+  const text = useWords(patternWords)
+  const { data } = useApi<Uses>(`/patterns/${pattern.id}/uses`)
+  if (!data) return null
+  return (
+    <>
+      <p className="text-text-muted">{data.emails.length ? text.usedText : text.usedNowhere}</p>
+      <ul>
+        {data.emails.map(({ id, name }) => (
+          <li key={id} className="py-1">
+            <TextLink to={`/emails/${id}`}>
+              <bdi>{name}</bdi>
+            </TextLink>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 

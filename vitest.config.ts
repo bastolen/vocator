@@ -16,6 +16,7 @@ export default defineConfig({
         },
       },
       'ui-kit/vitest.config.ts',
+      'web/vitest.config.ts',
     ],
   },
 })

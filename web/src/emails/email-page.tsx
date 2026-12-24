@@ -168,6 +168,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
 
   return (
     <Page
+      compact
       title={state.name.trim() || email.name}
       back="/emails"
       intro={
@@ -198,6 +199,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
       <NotSaved draft={draft} reload={reload} />
       {wanted && problems.length > 0 && (
         <FormErrors
+          compact
           key={wanted.round}
           errors={wanted.problems.map((problem) => ({
             // The address of a button is in its settings, so this goes to the button.

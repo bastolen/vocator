@@ -32,6 +32,7 @@ Whoever may edit or delete can also view.
 
 | Part | View | Edit | Delete |
 | --- | --- | --- | --- |
+| **Contacts** | See [contacts](contacts.md) with their details, tags and owner | Add and change contacts | Delete a contact for good |
 | **Emails** | See every email with its versions, copy the HTML, and see every picture | Make, change, copy and publish emails, send tests, and add pictures | Delete an email with all its versions, and pictures |
 | **Patterns** | See every pattern and where it is used, and insert them in emails | Make, change and rename patterns. To make or publish a synced one, someone also needs **Edit** for emails | Delete a pattern |
 | **Users** | See who can sign in, and with which role | Invite and change people, switch them off, and send a link for a new password | Delete anyone, except administrators |
@@ -55,6 +56,9 @@ These rules always count:
 ## With whose work
 
 Some permissions are about items that belong to someone. For those, you choose how far they go:
+
+For [contacts](contacts.md), this is about the owner. Whoever only sees their own does not see contacts
+without an owner.
 
 | Choice | What it means |
 | --- | --- |

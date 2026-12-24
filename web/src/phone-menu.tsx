@@ -4,7 +4,7 @@ import { Avatar, Dialog, Glyph, TabBar, useLanguage, useWords, type Icon } from 
 import type { ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router'
 import { useSecurityItem, useSettings } from './settings/settings-menu.tsx'
-import type { MenuCategory } from './use-menu.ts'
+import { isOneScreen, type MenuCategory } from './use-menu.ts'
 import { words } from './words.ts'
 
 const openMenu = { menu: true }
@@ -15,16 +15,18 @@ const openMenu = { menu: true }
  */
 export function PhoneMenu({ categories }: { categories: MenuCategory[] }) {
   const text = useWords(words)
-  const { pathname, search, state } = useLocation()
+  const { pathname, search, hash, state } = useLocation()
   const navigate = useNavigate()
   const open = Boolean(state?.menu)
   // What people use most. Everything is in the menu.
-  const inBar = categories.flatMap(({ items }) => items).filter(({ to }) => to === '/emails')
+  const inBar = categories
+    .flatMap(({ items }) => items)
+    .filter(({ to }) => ['/contacts', '/emails'].includes(to))
   return (
     <>
       <TabBar
         items={inBar}
-        menu={{ open, onOpen: () => navigate({ pathname, search }, { state: openMenu }) }}
+        menu={{ open, onOpen: () => navigate({ pathname, search, hash }, { state: openMenu }) }}
       />
       {/* After choosing a screen the menu is closed already, and the dialog only says so. */}
       <Dialog open={open} onClose={() => open && navigate(-1)} title={text.menu}>
@@ -56,12 +58,12 @@ function MenuScreens({ categories }: { categories: MenuCategory[] }) {
         <Glyph mirror icon={CaretRightIcon} size={16} className="text-text-muted" />
       </NavLink>
       <Screens items={[security]} />
-      {categories.map(({ title, items }, index) => (
+      {categories.map((category, index) => (
         <section key={index}>
-          <h3 className="text-lg font-semibold">
-            <bdi>{title}</bdi>
+          <h3 className={isOneScreen(category) ? 'sr-only' : 'text-lg font-semibold'}>
+            <bdi>{category.title}</bdi>
           </h3>
-          <Screens items={items} />
+          <Screens items={category.items} />
         </section>
       ))}
       {settings.length > 0 && (

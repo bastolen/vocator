@@ -13,25 +13,48 @@ export interface PageProps {
   actions?: ReactNode
   /** The screen that the arrow before the title goes to. */
   back?: string
+  /** Before the title, such as the `Avatar` of the person that the screen is about. */
+  before?: ReactNode
+  /** Right behind the title, such as how many there are. */
+  count?: ReactNode
   /** Use wine only when people are moving on this screen right now. */
   surface?: 'white' | 'wine'
+  /** For an editor that fills the window. In a low window, the rest of the page takes less room. */
+  compact?: boolean
   children?: ReactNode
 }
 
 /** Every screen starts with this. */
-export function Page({ title, intro, actions, back, surface = 'white', children }: PageProps) {
+export function Page({
+  title,
+  intro,
+  actions,
+  back,
+  before,
+  count,
+  surface = 'white',
+  compact,
+  children,
+}: PageProps) {
   const text = useText()
   useEffect(() => {
     document.title = `${title} | Vocator`
   }, [title])
+  const explanation = intro && (
+    <p className="mt-0.5 text-lead text-text-muted wrap-anywhere">{intro}</p>
+  )
   return (
     <div
       data-surface={surface}
       data-page={surface}
-      className="flex min-h-full flex-col gap-6 px-14 py-7 max-lg:px-8 max-sm:gap-4 max-sm:px-4 max-sm:py-4"
+      className={cx(
+        'flex min-h-full flex-col gap-6 px-14 py-7 max-lg:px-8 max-sm:gap-4 max-sm:px-4 max-sm:py-4',
+        compact && 'sm:low:gap-3 sm:low:py-3',
+      )}
     >
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 max-sm:gap-x-3">
-        <div className="min-w-0">
+        {/* A long name wraps in its own place, so the buttons stay next to the picture. */}
+        <div className={cx('min-w-0', Boolean(before) && 'grow basis-0')}>
           <div className="flex items-center gap-3 max-sm:gap-1">
             {back && (
               <Link
@@ -42,16 +65,24 @@ export function Page({ title, intro, actions, back, surface = 'white', children 
                 <Glyph mirror icon={ArrowLeftIcon} size={22} />
               </Link>
             )}
-            <h1
-              className={cx(
-                'font-display text-title font-bold tracking-[-0.012em] text-balance rtl:tracking-normal',
-                back && 'max-sm:text-[28px] max-sm:leading-[34px]',
-              )}
-            >
-              {title}
-            </h1>
+            {before && <span className="me-2 flex shrink-0 max-sm:mx-1">{before}</span>}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-baseline gap-x-3.5">
+                <h1
+                  className={cx(
+                    'font-display text-title font-bold tracking-[-0.012em] text-balance rtl:tracking-normal',
+                    back && 'max-sm:text-[28px] max-sm:leading-[34px]',
+                    compact && 'sm:low:text-heading',
+                  )}
+                >
+                  {title}
+                </h1>
+                {count && <p className="text-lead text-text-muted">{count}</p>}
+              </div>
+              {before && explanation}
+            </div>
           </div>
-          {intro && <p className="mt-0.5 text-lead text-text-muted">{intro}</p>}
+          {!before && explanation}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}
       </header>

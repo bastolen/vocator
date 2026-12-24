@@ -7,10 +7,13 @@ import { welcomePattern } from './welcome-pattern.ts'
 declare module '@vocator/plugin-kit/server' {
   interface Database {
     helloGreetings: { id: Generated<string>; name: string; userId: string }
+    helloContacts: { contactId: string; greetings: number }
   }
 }
 
 const Greeting = z.object({ name: z.string().min(1) })
+const Contact = z.object({ id: z.uuid() })
+const Contacts = z.object({ ids: z.array(z.uuid()).max(100) })
 
 const plugin: ServerPlugin = async ({
   router,
@@ -31,6 +34,14 @@ const plugin: ServerPlugin = async ({
           id uuid primary key default uuidv7(),
           name text not null,
           user_id uuid not null references users on delete cascade
+        )`.execute(db)
+    },
+    async '0002-contacts'(db) {
+      // `on delete cascade`, so nothing about a contact stays when someone deletes it.
+      await sql`
+        create table hello_contacts (
+          contact_id uuid primary key references contacts on delete cascade,
+          greetings int not null
         )`.execute(db)
     },
   })
@@ -63,6 +74,45 @@ const plugin: ServerPlugin = async ({
       .select((row) => row.fn.countAll<string>().as('count'))
       .executeTakeFirstOrThrow()
     response.json({ from: request.user.name, to: name, count: Number(count) })
+  })
+
+  // POST /auth/api/plugins/hello/contacts, for the column and the card.
+  // A role can also be limited to its own contacts, so this asks `reach` which ones someone may see.
+  router.post('/contacts', allow('hello.greet'), async (request, response) => {
+    const { ids } = Contacts.parse(request.body)
+    const greeted = await db
+      .selectFrom('helloContacts')
+      .innerJoin('contacts', 'contacts.id', 'contactId')
+      .select(['contactId', 'greetings'])
+      .where('contactId', 'in', ids)
+      .where(request.user.reach('contacts.view', 'contacts.ownerId'))
+      .execute()
+    response.json(
+      Object.fromEntries(greeted.map(({ contactId, greetings }) => [contactId, greetings])),
+    )
+  })
+
+  // POST /auth/api/plugins/hello/contacts/:id/greet
+  router.post('/contacts/:id/greet', allow('hello.greet'), async (request, response) => {
+    const { id } = Contact.parse(request.params)
+    const greeted = await db
+      .insertInto('helloContacts')
+      .columns(['contactId', 'greetings'])
+      .expression((row) =>
+        row
+          .selectFrom('contacts')
+          .select(['id as contactId', sql<number>`1`.as('greetings')])
+          .where('id', '=', id)
+          .where(request.user.reach('contacts.view', 'contacts.ownerId')),
+      )
+      .onConflict((conflict) =>
+        conflict
+          .column('contactId')
+          .doUpdateSet({ greetings: sql<number>`hello_contacts.greetings + 1` }),
+      )
+      .returning('greetings')
+      .executeTakeFirst()
+    response.status(greeted ? 200 : 404).json({ greetings: greeted?.greetings ?? 0 })
   })
 }
 

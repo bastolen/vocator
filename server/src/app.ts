@@ -7,6 +7,7 @@ import { record, recordPlugins } from './activity.ts'
 import { activityRouter } from './activity-routes.ts'
 import { addressesRouter, createAddresses } from './addresses.ts'
 import { createAuth } from './auth.ts'
+import { contactsRouter, contactWasActive } from './contacts.ts'
 import { emailsRouter } from './emails.ts'
 import { createRedirects, isPage } from './redirects.ts'
 import { migrate } from './database.ts'
@@ -20,7 +21,13 @@ import { adminOnly, createAllow, listPermissions } from './permissions.ts'
 import { patternsRouter } from './patterns.ts'
 import { mediaRouter, picturesRouter } from './pictures.ts'
 import { createPluginBlocks } from './plugin-blocks.ts'
-import { importServerPart, listPlugins, type PluginBlockInfo, type PluginMenu } from './plugins.ts'
+import {
+  importServerPart,
+  listPlugins,
+  type PluginBlockInfo,
+  type PluginMenu,
+  type PluginPart,
+} from './plugins.ts'
 import { readPluginPattern, type ReadyPattern } from './ready-patterns.ts'
 import { rolesRouter } from './roles.ts'
 import { createVault, useNewestSecret } from './secrets.ts'
@@ -59,6 +66,7 @@ interface PluginInfo {
   permissions: string[]
   menu: PluginMenu
   blocks: PluginBlockInfo[]
+  parts: PluginPart[]
   error: string | null
   screen: string | null
   style: string | null
@@ -174,6 +182,7 @@ export async function createApp({
   api.put('/account', allow('signed-in'), auth.changeAccount)
   api.put('/account/mode', allow('signed-in'), auth.changeMode)
   api.use('/users', usersRouter({ db, auth, allow, mail }))
+  api.use('/contacts', contactsRouter({ db, allow }))
   // Plugins start later, and add their blocks then.
   const maker = { publicUrl, plugins: createPluginBlocks() }
   api.use('/emails', emailsRouter({ db, allow, maker, mail }))
@@ -210,6 +219,7 @@ export async function createApp({
     activity,
     menu,
     blocks,
+    parts,
     problem = null,
     serverFile,
     screenDir,
@@ -227,6 +237,7 @@ export async function createApp({
           router,
           db,
           allow,
+          contactWasActive,
           async record(db, entry) {
             const kind = `${id}:${entry.kind}` as const
             if (!activity.some((known) => known.kind === kind)) {
@@ -275,6 +286,7 @@ export async function createApp({
       permissions: permissions.map(({ key }) => key),
       menu,
       blocks,
+      parts,
       error,
       screen: screenDir ? `${files}/index.js` : null,
       style: screenDir && existsSync(join(screenDir, 'style.css')) ? `${files}/style.css` : null,

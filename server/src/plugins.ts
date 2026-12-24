@@ -28,6 +28,25 @@ export interface PluginBlockInfo {
   permission?: string
 }
 
+/** Where a plugin can add a part, on a page that Vocator already has. */
+export const partPlaces = [
+  'contact.card',
+  'contact.tab',
+  'contact.action',
+  'contacts.column',
+] as const
+export type PartPlace = (typeof partPlaces)[number]
+
+/** A part of a page. What it shows is in the code of the plugin. */
+export interface PluginPart {
+  place: PartPlace
+  key: string
+  title: string
+  titles: Record<string, string>
+  /** Only people with this permission see it, such as `hello.view`. */
+  permission?: string
+}
+
 export interface ActivityKind {
   /** For example `hello:greeted`. */
   kind: string
@@ -84,6 +103,10 @@ export interface ActivityKind {
  *
  *   "blocks": [{ "key": "course", "title": "Course", "titles": { "nl": "Cursus" } }]
  *
+ * It can also add parts to pages of Vocator. `partPlaces` has the places:
+ *
+ *   "parts": [{ "place": "contact.card", "key": "orders", "title": "Orders", "permission": "view" }]
+ *
  * It has one or both of these files:
  *
  *   dist/server.js         adds API routes, loaded when Vocator starts
@@ -99,6 +122,7 @@ export interface Plugin extends PluginPermissions {
   activity: ActivityKind[]
   menu: PluginMenu
   blocks: PluginBlockInfo[]
+  parts: PluginPart[]
   /** What is wrong in its package.json. It does not start then, and adds no permissions. */
   problem?: string
   serverFile?: string
@@ -169,7 +193,9 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
     findMistake(vocator) ??
     (vocator.blocks?.length && !hasBoth
       ? 'A plugin with blocks needs both server.ts and screen.tsx.'
-      : undefined)
+      : vocator.parts?.length && !existsSync(join(screenDir, 'index.js'))
+        ? 'A plugin with parts needs screen.tsx.'
+        : undefined)
   return {
     packageName,
     version,
@@ -194,6 +220,12 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
         ...(permission && { permission: `${vocator.id}.${permission}` }),
       }),
     ),
+    parts: (problem ? [] : ((vocator as Manifest).parts ?? [])).map(
+      ({ place, key, title, titles = {}, permission }) => ({
+        ...{ place: place as PartPlace, key, title, titles },
+        ...(permission && { permission: `${vocator.id}.${permission}` }),
+      }),
+    ),
     serverFile: existsSync(serverFile) ? serverFile : undefined,
     screenDir: existsSync(join(screenDir, 'index.js')) ? screenDir : undefined,
   }
@@ -208,6 +240,13 @@ interface Manifest {
     items?: { path?: string; title: string; titles?: Record<string, string>; permission?: string }[]
   }
   blocks?: { key: string; title: string; titles?: Record<string, string>; permission?: string }[]
+  parts?: {
+    place: string
+    key: string
+    title: string
+    titles?: Record<string, string>
+    permission?: string
+  }[]
   categories?: { id: string; title: string; titles?: Record<string, string> }[]
   permissions?: {
     key: string
@@ -243,7 +282,7 @@ function readPermissions({ id, categories = [], permissions = [] }: Manifest) {
 }
 
 /** The categories of the menu that a plugin can choose. */
-const menuCategories = ['content', 'plugins']
+const menuCategories = ['contacts', 'content', 'plugins']
 
 function readMenu({ id, title, titles = {}, menu = {} }: Manifest): PluginMenu {
   const { category = 'plugins', items = [{ title, titles }] } = menu
@@ -290,6 +329,24 @@ function findBlockMistake({ blocks = [], permissions = [] }: Manifest) {
   }
 }
 
+function findPartMistake({ parts = [], permissions = [] }: Manifest) {
+  const keys = new Set<string>()
+  for (const { place, key, title, permission } of parts) {
+    if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
+      return `"${key}" cannot be the key of a part.`
+    }
+    if (keys.has(key)) return `The part "${key}" is there twice.`
+    if (!title) return `The part "${key}" has no title.`
+    if (!partPlaces.some((known) => known === place)) {
+      return `There is no place "${place}" for the part "${key}".`
+    }
+    if (permission && !permissions.some((known) => known.key === permission)) {
+      return `There is no permission "${permission}" for the part "${key}".`
+    }
+    keys.add(key)
+  }
+}
+
 /** Says what is wrong in a package.json, for the one who makes the plugin. */
 function findMistake(manifest: Manifest) {
   const { id, categories = [], permissions = [] } = manifest
@@ -310,7 +367,7 @@ function findMistake(manifest: Manifest) {
     if (category && !known.includes(category)) return `There is no category "${category}".`
     keys.add(key)
   }
-  return findMenuMistake(manifest) ?? findBlockMistake(manifest)
+  return findMenuMistake(manifest) ?? findBlockMistake(manifest) ?? findPartMistake(manifest)
 }
 
 const lastPart = (key: string) => key.slice(key.lastIndexOf('.') + 1)

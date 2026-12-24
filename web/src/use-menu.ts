@@ -1,4 +1,4 @@
-import { EnvelopeSimpleIcon, PuzzlePieceIcon, SquaresFourIcon } from '@phosphor-icons/react'
+import { EnvelopeSimpleIcon, PuzzlePieceIcon, SquaresFourIcon, UsersIcon } from '@phosphor-icons/react'
 import { useUser } from '@vocator/plugin-kit/screen'
 import { useLanguage, useWords, type Icon } from '@vocator/ui-kit'
 import { useLocation } from 'react-router'
@@ -17,6 +17,9 @@ export interface MenuCategory {
   title: string
   items: MenuScreen[]
 }
+
+export const isOneScreen = ({ title, items }: MenuCategory) =>
+  items.length === 1 && items[0]!.title === title
 
 /** The categories of the menu, with the screens that this person may open. */
 export function useMenu(plugins: Plugin[]): MenuCategory[] {
@@ -51,6 +54,12 @@ export function useMenu(plugins: Plugin[]): MenuCategory[] {
   }
 
   const categories = [
+    {
+      title: text.contacts,
+      items: may('contacts.view')
+        ? [{ to: '/contacts', title: text.contacts, icon: UsersIcon }, ...addedTo('contacts')]
+        : addedTo('contacts'),
+    },
     {
       title: text.content,
       items: [

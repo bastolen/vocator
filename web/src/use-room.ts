@@ -1,16 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 
 /**
- * How high something can be to end at the bottom of the window. It is empty on a phone, in a low
- * window and when someone zooms in a lot. The page then scrolls as usual, so everything stays in reach.
+ * How high something can be to end at the bottom of the window, and keeps the page itself from
+ * scrolling, so nothing can be below it. It is empty on a phone, and when someone zooms in so far that less than `least` is left. The page
+ * then scrolls as usual, so everything stays in reach.
  */
-export function useRoom({ least, below }: { least: number; below: number }) {
+export function useRoom({ least }: { least: number }) {
   const element = useRef<HTMLDivElement>(null)
   const [room, setRoom] = useState<number>()
   function measure() {
     if (!element.current) return
+    const page = element.current.closest('[data-page]')
+    const below = page ? parseFloat(getComputedStyle(page).paddingBottom) : 0
     const top = element.current.getBoundingClientRect().top + scrollY
-    const left = Math.floor(innerHeight - top - below)
+    // With zoom, the height of the window can be rounded up.
+    const left = Math.floor(innerHeight - top - below) - 1
     setRoom(left >= least && matchMedia('(min-width: 640px)').matches ? left : undefined)
   }
   // Something above it can come or go with every draw, such as a notice.
@@ -24,5 +28,16 @@ export function useRoom({ least, below }: { least: number; below: number }) {
       removeEventListener('resize', measure)
     }
   }, [])
+
+  const fills = room !== undefined
+  // The page then cannot scroll at all, whatever is on it, see style.css.
+  useLayoutEffect(() => {
+    if (!fills) return
+    const { dataset } = document.documentElement
+    dataset.fixed = ''
+    return () => {
+      delete dataset.fixed
+    }
+  }, [fills])
   return { element, room }
 }

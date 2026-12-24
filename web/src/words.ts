@@ -3,6 +3,7 @@ import { plural } from '@vocator/ui-kit'
 const en = {
   noPage: 'This page does not exist',
   screenFailed: (plugin: string) => `${plugin} could not be shown.`,
+  partFailed: 'Not available',
   screenFailedText: 'Reload the page, or ask the maker of this plugin for help.',
 
   // Used on many screens
@@ -51,6 +52,12 @@ const en = {
     'no-email-codes': 'This account cannot use codes by email.',
     'too-many-emails': 'Too many codes were sent. Try again in 15 minutes.',
     'not-sent': 'The email could not be sent. Try again later.',
+    'no-contact': 'This contact does not exist any more, or your role does not let you see it.',
+    'contact-not-known': 'A contact needs an email address or an external ID.',
+    'contact-email-taken':
+      'Another contact has this email address. Two contacts can only share one if each has its own external ID.',
+    'external-id-taken': 'Another contact has this external ID.',
+    'no-owner': 'This person cannot be the owner. Choose someone who can see contacts.',
     'no-email': 'This email does not exist any more.',
     'no-version': 'This version does not exist.',
     'no-theme': 'This theme does not exist any more.',
@@ -210,6 +217,11 @@ const en = {
   // The menus
   home: 'Vocator, go to the start',
   menu: 'Menu',
+  contacts: 'Contacts',
+  loseTitle: 'Discard what you typed?',
+  loseText: 'It is not saved yet.',
+  lose: 'Discard',
+  keepEditing: 'Keep editing',
   content: 'Content',
   emails: 'Emails',
   patterns: 'Patterns',
@@ -521,6 +533,7 @@ const en = {
 const nl: typeof en = {
   noPage: 'Deze pagina bestaat niet',
   screenFailed: (plugin) => `${plugin} kon niet worden getoond.`,
+  partFailed: 'Niet beschikbaar',
   screenFailedText: 'Herlaad de pagina, of vraag de maker van deze plugin om hulp.',
 
   name: 'Naam',
@@ -568,6 +581,12 @@ const nl: typeof en = {
     'no-email-codes': 'Dit account kan geen codes per e-mail gebruiken.',
     'too-many-emails': 'Er zijn te veel codes verstuurd. Probeer het over 15 minuten opnieuw.',
     'not-sent': 'De e-mail kon niet worden verstuurd. Probeer het later opnieuw.',
+    'no-contact': 'Dit contact bestaat niet meer, of je rol laat het je niet zien.',
+    'contact-not-known': 'Een contact heeft een e-mailadres of een extern ID nodig.',
+    'contact-email-taken':
+      'Een ander contact heeft dit e-mailadres. Twee contacten kunnen er alleen een delen als ze elk een eigen extern ID hebben.',
+    'external-id-taken': 'Een ander contact heeft dit externe ID.',
+    'no-owner': 'Deze persoon kan geen eigenaar zijn. Kies iemand die contacten kan zien.',
     'no-email': 'Deze e-mail bestaat niet meer.',
     'no-version': 'Deze versie bestaat niet.',
     'no-theme': 'Dit thema bestaat niet meer.',
@@ -732,6 +751,11 @@ const nl: typeof en = {
 
   home: 'Vocator, naar het begin',
   menu: 'Menu',
+  contacts: 'Contacten',
+  loseTitle: 'Weggooien wat je hebt getypt?',
+  loseText: 'Het is nog niet opgeslagen.',
+  lose: 'Weggooien',
+  keepEditing: 'Verder bewerken',
   content: 'Content',
   emails: 'E-mails',
   patterns: 'Patronen',

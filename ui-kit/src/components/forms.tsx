@@ -45,6 +45,8 @@ export interface FormErrorsProps {
   errors: { field: string; text: string }[]
   /** For when the field is somewhere else, such as on another tab. Normally it gets the focus. */
   onGo?: (field: string) => void
+  /** Above an editor that fills the window: a long list scrolls, so the editor keeps its room. */
+  compact?: boolean
 }
 
 /** Puts the focus on the field with this `name` or `data-name`. */
@@ -58,7 +60,7 @@ export function goTo(field: string) {
 }
 
 /** Shows above a form what is wrong, after someone tried to save it. Each line goes to its field. */
-export function FormErrors({ errors, onGo = goTo }: FormErrorsProps) {
+export function FormErrors({ errors, onGo = goTo, compact }: FormErrorsProps) {
   const text = useText()
   const { number } = useLanguage()
   const panel = useRef<HTMLDivElement>(null)
@@ -72,7 +74,10 @@ export function FormErrors({ errors, onGo = goTo }: FormErrorsProps) {
       ref={panel}
       tabIndex={-1}
       role="alert"
-      className="flex w-full gap-3 rounded-card bg-danger-tint px-4 py-3.5 text-on-danger-tint"
+      className={cx(
+        'flex w-full gap-3 rounded-card bg-danger-tint px-4 py-3.5 text-on-danger-tint',
+        compact && 'relative sm:max-h-[max(6rem,20dvh)] sm:overflow-y-auto',
+      )}
     >
       <Glyph icon={WarningOctagonIcon} size={19} />
       <div>

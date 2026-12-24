@@ -28,6 +28,56 @@ export interface EmailBlockScreen<Settings = unknown> {
   Settings?: ComponentType<{ settings: Settings; onChange(change: Partial<Settings>): void }>
 }
 
+/** One person, as the parts of a plugin get them. What is not known is empty. */
+export interface Contact {
+  id: string
+  email: string | null
+  externalId: string | null
+  firstName: string | null
+  lastName: string | null
+  phone: string | null
+  ownerId: string | null
+  /** The name of the owner. */
+  owner: string | null
+  tags: string[]
+  createdAt: string
+  /** When they last did something themselves. */
+  activeAt: string | null
+}
+
+export interface ContactPartProps {
+  contact: Contact
+  /** Loads the contact again, after a change. */
+  reload(): void
+}
+
+/**
+ * What a plugin adds to a page of Vocator, by its place. Export yours from `screen.tsx` as `parts`,
+ * with the keys under `parts` in the package.json:
+ *
+ *   export const parts: Parts = { orders: { Part } }
+ */
+export interface PartPlaces {
+  /** On the page of a contact, next to the details. Vocator shows the title above it. */
+  'contact.card': { Part: ComponentType<ContactPartProps> }
+  /** A tab on the page of a contact. */
+  'contact.tab': { Part: ComponentType<ContactPartProps> }
+  /** A choice in the menu of a contact. It opens your `Dialog` of the UI kit. */
+  'contact.action': {
+    /** An icon of Phosphor. */
+    icon?: ComponentType<any>
+    Dialog: ComponentType<ContactPartProps & { onClose(): void }>
+  }
+  /** A column in the list of contacts. People choose whether they see it. */
+  'contacts.column': {
+    /** Gets what the column needs for all contacts on the page at once, by their id. */
+    load?(ids: string[]): Promise<Record<string, unknown>>
+    Cell: ComponentType<{ contact: Contact; value: any }>
+  }
+}
+
+export type Parts = Record<string, PartPlaces[keyof PartPlaces]>
+
 export class ApiError extends Error {
   /** Such as 403, when someone may not see this. */
   readonly status: number
@@ -153,7 +203,7 @@ export function useApi<T>(path: string) {
 
   // An answer to the path before this one does not count.
   const { data, error } = answer?.path === path ? answer : {}
-  return { state: stateOf(data, error), data, onRetry, reload }
+  return { state: stateOf(data, error), data, error, onRetry, reload }
 }
 
 function stateOf(

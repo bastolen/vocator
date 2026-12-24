@@ -1,0 +1,352 @@
+import { DotsThreeIcon, TrashIcon, UsersIcon } from '@phosphor-icons/react'
+import { api, ApiError, useApi, type ContactPartProps } from '@vocator/plugin-kit/screen'
+import {
+  Avatar,
+  Button,
+  ChoiceField,
+  Content,
+  DeleteDialog,
+  Details,
+  Empty,
+  IconButton,
+  Menu,
+  Page,
+  Section,
+  Stack,
+  TagField,
+  Tabs,
+  toast,
+  useLanguage,
+  useWords,
+  type Icon,
+} from '@vocator/ui-kit'
+import { useState, type ComponentType, type ReactNode } from 'react'
+import { useNavigate, useParams } from 'react-router'
+import { lastAddress } from '../list-address.ts'
+import { PartFrame, usePluginParts } from '../plugin-parts.tsx'
+import { useQuickTask } from '../use-task.ts'
+import { words } from '../words.ts'
+import { Tags } from './columns.tsx'
+import { ContactForm } from './contact-form.tsx'
+import {
+  hasName,
+  useAboutContacts,
+  useNameOf,
+  type AboutContacts,
+  type OneContact,
+} from './use-contacts.ts'
+import { contactWords } from './words.ts'
+
+export function ContactPage() {
+  const { id } = useParams()
+  return <LoadedContact key={id} id={id!} />
+}
+
+function LoadedContact({ id }: { id: string }) {
+  const text = useWords(contactWords)
+  const own = useWords(words)
+  const navigate = useNavigate()
+  const { error, ...contact } = useApi<OneContact>(`/contacts/${id}`)
+  if (contact.data) return <Person contact={contact.data} reload={contact.reload} />
+  // An address that is not one of a contact is refused as wrong input.
+  const isGone = error instanceof ApiError && [400, 404].includes(error.status)
+  return (
+    <Page title={isGone ? text.gone : own.contacts} back={lastAddress('/contacts')}>
+      {isGone ? (
+        <Empty
+          icon={UsersIcon}
+          title={text.gone}
+          action={
+            <Button onClick={() => navigate(lastAddress('/contacts'))}>{text.toContacts}</Button>
+          }
+        >
+          {text.goneText}
+        </Empty>
+      ) : (
+        <Content {...contact} kind="text">
+          {() => null}
+        </Content>
+      )}
+    </Page>
+  )
+}
+
+/** What one card gets. A card of a plugin gets the first two. */
+interface CardProps extends ContactPartProps {
+  contact: OneContact
+  about?: AboutContacts
+  change: (json: object) => Promise<void>
+}
+
+/** The cards of Vocator next to the details. Those of plugins come after them, in the same way. */
+const ownCards: { id: 'tags' | 'owner'; Part: ComponentType<CardProps> }[] = [
+  { id: 'tags', Part: TagsCard },
+  { id: 'owner', Part: OwnerCard },
+]
+
+function Person({ contact, reload }: { contact: OneContact; reload: () => void }) {
+  const text = useWords(contactWords)
+  const own = useWords(words)
+  const navigate = useNavigate()
+  const quickly = useQuickTask()
+  const name = useNameOf()(contact)
+  const about = useAboutContacts()
+  const cards = usePluginParts('contact.card')
+  const tabs = usePluginParts('contact.tab')
+  const actions = usePluginParts('contact.action')
+  const [tab, setTab] = useState('overview')
+  const [open, setOpen] = useState<string>()
+  const close = () => setOpen(undefined)
+  const isolated = `\u2068${name}\u2069`
+
+  const change = (json: object) =>
+    quickly(async () => {
+      const { visible } = await api<{ visible: boolean }>(`/contacts/${contact.id}`, {
+        ...{ method: 'PATCH', json },
+      })
+      if (visible) {
+        reload()
+        return about.reload()
+      }
+      toast({ title: text.handedOver(isolated) })
+      navigate(lastAddress('/contacts'))
+    })
+
+  const items = [
+    ...actions.map(({ id, title, code }) => ({
+      ...{ label: title, icon: code?.icon as Icon | undefined, disabled: !code },
+      onSelect: () => setOpen(id),
+    })),
+    ...(actions.length && contact.mayDelete ? (['divider'] as const) : []),
+    ...(contact.mayDelete
+      ? [
+          {
+            ...{ label: text.deleteContact, icon: TrashIcon, danger: true },
+            onSelect: () => setOpen('delete'),
+          },
+        ]
+      : []),
+  ]
+  const parts = { contact, reload }
+  const action = actions.find(({ id }) => id === open)
+  const overview = (
+    <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">
+      <ContactDetails contact={contact} onEdit={() => setOpen('edit')} />
+      <Stack gap="large">
+        {ownCards.map(({ id, Part }) => (
+          <Section key={id} title={text[id]}>
+            <Part {...parts} about={about.data} change={change} />
+          </Section>
+        ))}
+        {cards.map((part) => (
+          <Section key={part.id} title={part.title}>
+            <PartFrame part={part} retryOn={contact}>
+              {part.code && <part.code.Part {...parts} />}
+            </PartFrame>
+          </Section>
+        ))}
+      </Stack>
+    </div>
+  )
+  return (
+    <Page
+      title={name}
+      intro={hasName(contact) && contact.email ? <bdi>{contact.email}</bdi> : undefined}
+      back={lastAddress('/contacts')}
+      before={<Avatar name={name} size={64} />}
+      actions={
+        items.length > 0 && (
+          <Menu
+            align="end"
+            items={items}
+            trigger={(open) => (
+              <IconButton {...open} icon={DotsThreeIcon} label={own.moreFor(isolated)} />
+            )}
+          />
+        )
+      }
+    >
+      {tabs.length ? (
+        <Tabs
+          label={text.parts}
+          value={tab}
+          onChange={setTab}
+          tabs={[{ id: 'overview', title: text.overview }, ...tabs]}
+        >
+          {tab === 'overview'
+            ? overview
+            : tabs.map(
+                (part) =>
+                  part.id === tab && (
+                    <PartFrame key={part.id} part={part} retryOn={contact}>
+                      {part.code && <part.code.Part {...parts} />}
+                    </PartFrame>
+                  ),
+              )}
+        </Tabs>
+      ) : (
+        overview
+      )}
+      {open === 'edit' && (
+        <ContactForm
+          contact={contact}
+          onClose={close}
+          onSaved={() => {
+            close()
+            reload()
+            toast({ title: own.saved })
+          }}
+        />
+      )}
+      {open === 'delete' && (
+        <DeleteContact
+          contact={contact}
+          name={isolated}
+          onClose={close}
+          onDeleted={() => {
+            toast({ title: own.deleted(isolated) })
+            navigate(lastAddress('/contacts'))
+          }}
+        />
+      )}
+      {action?.code && (
+        <PartFrame part={action} retryOn={contact}>
+          <action.code.Dialog {...parts} onClose={close} />
+        </PartFrame>
+      )}
+    </Page>
+  )
+}
+
+function ContactDetails({ contact, onEdit }: { contact: OneContact; onEdit: () => void }) {
+  const text = useWords(contactWords)
+  const own = useWords(words)
+  const { date } = useLanguage()
+  const value = (value: string | null, dir?: 'ltr'): ReactNode =>
+    value ? <bdi dir={dir}>{value}</bdi> : <span className="text-text-muted">{text.empty}</span>
+  return (
+    <Section
+      title={text.details}
+      actions={
+        contact.mayEdit && (
+          // The heading stays level with the one beside it.
+          <Button kind="second" onClick={onEdit} className="-my-1.5">
+            {text.edit}
+          </Button>
+        )
+      }
+    >
+      <Details
+        items={[
+          { name: text.firstName, value: value(contact.firstName) },
+          { name: text.lastName, value: value(contact.lastName) },
+          { name: own.email, value: value(contact.email, 'ltr') },
+          { name: text.phone, value: value(contact.phone, 'ltr') },
+          { name: text.externalId, value: value(contact.externalId, 'ltr') },
+          {
+            name: text.lastActivity,
+            value: contact.activeAt
+              ? date(contact.activeAt, { dateStyle: 'long', timeStyle: 'short' })
+              : text.noActivity,
+          },
+          { name: text.contactSince, value: date(contact.createdAt, { dateStyle: 'long' }) },
+          ...(contact.createdBy
+            ? [{ name: text.addedBy, value: <bdi>{contact.createdBy}</bdi> }]
+            : []),
+        ]}
+      />
+    </Section>
+  )
+}
+
+function TagsCard({ contact, about, change }: CardProps) {
+  const text = useWords(contactWords)
+  const { tags } = contact
+  // What someone just changed shows at once, and not only after the server has it.
+  const [now, setNow] = useState({ from: tags, tags })
+  const shown = now.from === tags ? now.tags : tags
+  if (!contact.mayEdit) {
+    if (!tags.length) return <p className="text-text-muted">{text.noTags}</p>
+    return <Tags contact={contact} />
+  }
+  return (
+    <TagField
+      hideLabel
+      label={text.tags}
+      hint={text.tagsHint}
+      values={shown}
+      suggestions={about?.tags}
+      onChange={(next) => {
+        setNow({ from: tags, tags: next })
+        void change({
+          addTags: next.filter((tag) => !shown.includes(tag)),
+          removeTags: shown.filter((tag) => !next.includes(tag)),
+        })
+      }}
+    />
+  )
+}
+
+function OwnerCard({ contact, about, change }: CardProps) {
+  const text = useWords(contactWords)
+  const { ownerId, owner } = contact
+  if (!contact.mayEdit) {
+    return <p className="text-text-muted">{owner ? <bdi>{owner}</bdi> : text.noOwner}</p>
+  }
+  const owners = about?.owners ?? []
+  // Someone who can no longer sign in stays the owner until there is another one.
+  const known = !ownerId || owners.some(({ id }) => id === ownerId)
+  return (
+    <ChoiceField
+      hideLabel
+      label={text.owner}
+      hint={text.ownerHint}
+      value={ownerId ?? ''}
+      options={[
+        { value: '', label: text.noOwner },
+        ...[...(known ? [] : [{ id: ownerId, name: owner! }]), ...owners].map(({ id, name }) => ({
+          ...{ value: id, label: name },
+          before: <Avatar name={name} size={24} />,
+        })),
+      ]}
+      onChange={(value) => value !== (ownerId ?? '') && void change({ ownerId: value || null })}
+    />
+  )
+}
+
+function DeleteContact({
+  contact,
+  name,
+  onClose,
+  onDeleted,
+}: {
+  contact: OneContact
+  name: string
+  onClose: () => void
+  onDeleted: () => void
+}) {
+  const text = useWords(contactWords)
+  const own = useWords(words)
+  const quickly = useQuickTask()
+  const [busy, setBusy] = useState(false)
+  return (
+    <DeleteDialog
+      open
+      busy={busy}
+      onClose={onClose}
+      title={own.deleteQuestion(name)}
+      deleteLabel={text.deleteContact}
+      keepLabel={own.cancel}
+      onDelete={async () => {
+        setBusy(true)
+        await quickly(async () => {
+          await api(`/contacts/${contact.id}`, { method: 'DELETE' })
+          onDeleted()
+        })
+        setBusy(false)
+      }}
+    >
+      {text.deleteText}
+    </DeleteDialog>
+  )
+}

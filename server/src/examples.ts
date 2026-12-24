@@ -1,5 +1,5 @@
-/** Fills the empty database of `pnpm dev` with a few people and roles: `pnpm dev:examples`. */
-import './development.ts'
+/** Fills the empty database of `pnpm dev` with a few people, roles and contacts: `pnpm dev:examples`. */
+import './development-database.ts'
 import type { Permissions } from '@vocator/plugin-kit/server'
 import { sql } from 'kysely'
 import { hashPassword } from './passwords.ts'
@@ -13,16 +13,26 @@ const roles: { name: string; description: string; permissions: Permissions }[] =
     name: 'Marketer',
     description: 'Builds campaigns and sends them',
     permissions: {
+      ...{ 'contacts.view': 'all', 'contacts.edit': 'all', 'contacts.delete': 'all' },
       ...{ 'emails.view': 'all', 'emails.edit': 'all', 'emails.delete': 'all' },
+      ...{ 'patterns.view': 'all', 'patterns.edit': 'all', 'patterns.delete': 'all' },
       'hello.greet': 'all',
     },
   },
   {
     name: 'Editor',
     description: 'Writes, but does not send',
-    permissions: { 'emails.view': 'all', 'emails.edit': 'all' },
+    permissions: {
+      ...{ 'contacts.view': 'own', 'contacts.edit': 'own' },
+      ...{ 'emails.view': 'all', 'emails.edit': 'all' },
+      ...{ 'patterns.view': 'all', 'patterns.edit': 'all' },
+    },
   },
-  { name: 'Reader', description: 'Looks at results', permissions: { 'emails.view': 'all' } },
+  {
+    name: 'Reader',
+    description: 'Looks at results',
+    permissions: { 'contacts.view': 'all', 'emails.view': 'all', 'patterns.view': 'all' },
+  },
 ]
 
 const people = [
@@ -33,6 +43,58 @@ const people = [
   { name: 'Ruben de Boer', role: 'Reader', invited: true },
   { name: 'Fleur Hendriks', role: 'Editor', hoursAgo: 1200, active: false },
 ]
+
+const firstNames = 'Sanne Joris Maud Youssef Eva Thijs Aylin Bram Chidi Femke Hugo Zainab'.split(' ')
+const lastNames = [
+  ...['de Wit', 'Bakker', 'Jansen', 'El Amrani', 'van den Berg', 'Kaya', 'Okafor', 'Mulder'],
+  ...['Peeters', 'Vermeulen', 'Nguyen'],
+]
+const tagNames = ['Student', 'Evening course', 'Ceramics', 'Life drawing', 'Teacher', 'Newsletter']
+
+/** Everyone is made up. There are enough of them for a second and a third page. */
+const contacts = Array.from({ length: 128 }, (_, n) => {
+  const first = firstNames[n % firstNames.length]!
+  const last = lastNames[n % lastNames.length]!
+  return {
+    firstName: first as string | null,
+    lastName: last as string | null,
+    email: `${first}.${last}@example.com`.toLowerCase().replaceAll(' ', '') as string | null,
+    externalId: n % 3 ? null : `AN-${1000 + n}`,
+    phone: n % 4 ? `+31 6 5550 ${String(1000 + n * 7).slice(-4)}` : null,
+    daysAgo: 130 - n,
+    // Some did something an hour ago and others months ago, but never before they were added. One in
+    // seven did nothing yet.
+    activeDaysAgo: n % 7 === 3 ? null : Math.min(130 - n, ((n * 37) % 90) ** 2 / 90 + 0.05),
+    owner: n % 5 < 3 ? n % 5 : undefined,
+    tags: tagNames.filter((_, at) => (n + at * 2) % 5 === 0),
+  }
+})
+contacts.push(
+  // A family with one email address, which works because each has an external ID.
+  ...['Karin', 'Tom', 'Lisa'].map((firstName, n) => ({
+    ...{ firstName, lastName: 'van Dijk', email: 'family.vandijk@example.com', phone: null },
+    ...{ externalId: `AN-${2000 + n}`, daysAgo: 1, activeDaysAgo: n ? n / 4 : null },
+    ...{ owner: 1, tags: n ? ['Student'] : [] },
+  })),
+  // Only an email address, only an external ID, a long name and a name from right to left.
+  ...[
+    { firstName: null, lastName: null, email: 'info@potterystudio.example', externalId: null },
+    { firstName: null, lastName: null, email: null, externalId: 'AN-2100' },
+    {
+      ...{ firstName: 'Maria-Magdalena Wilhelmina', lastName: 'van Oldenbarnevelt-Schimmelpenninck' },
+      ...{ email: 'maria-magdalena.vanoldenbarnevelt@example.com', externalId: null },
+    },
+    { firstName: 'ليلى', lastName: 'حداد', email: 'layla.haddad@example.com', externalId: null },
+  ].map((contact, n) => ({
+    ...{ ...contact, phone: null, daysAgo: 0.1, owner: undefined, tags: [] },
+    activeDaysAgo: n === 3 ? 0.005 : null,
+  })),
+  // Anonymous visitors.
+  ...Array.from({ length: 3 }, () => ({
+    ...{ firstName: null, lastName: null, email: null, externalId: null, phone: null },
+    ...{ daysAgo: 0, activeDaysAgo: 0, owner: undefined, tags: [] },
+  })),
+)
 
 const db = await openDatabase()
 if (await db.selectFrom('users').select('id').limit(1).executeTakeFirst()) {
@@ -60,6 +122,33 @@ if (await db.selectFrom('users').select('id').limit(1).executeTakeFirst()) {
     await sql`
       insert into user_logins (user_id, provider_id, account_id, password)
       values (${user.id}, 'credential', ${user.id}, ${password})`.execute(db)
+  }
+
+  const owners = await db.selectFrom('users').select('id').where('active', '=', true).execute()
+  const tags = await db
+    .insertInto('tags')
+    .values(tagNames.map((name) => ({ name })))
+    .returning(['id', 'name'])
+    .execute()
+  const ago = (days: number) => new Date(Date.now() - days * 86_400_000)
+  for (const { daysAgo, activeDaysAgo, owner, tags: chosen, ...contact } of contacts) {
+    const { id: contactId } = await db
+      .insertInto('contacts')
+      .values({
+        ...contact,
+        createdAt: ago(daysAgo),
+        activeAt: activeDaysAgo === null ? null : ago(activeDaysAgo),
+        ownerId: owner === undefined ? null : owners[owner]!.id,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow()
+    const its = tags.filter(({ name }) => chosen.includes(name))
+    if (its.length) {
+      await db
+        .insertInto('contactTags')
+        .values(its.map(({ id: tagId }) => ({ contactId, tagId })))
+        .execute()
+    }
   }
   console.log(`Sign in as noor@ateliernoord.example with the password: ${examplePassword}`)
 }

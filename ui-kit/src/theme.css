@@ -10,6 +10,9 @@
  *
  * The comment above a value says what it is for. The style guide is built from these.
  */
+/* A window with little height, such as the browser of a laptop. */
+@custom-variant low (@media (max-height: 760px));
+
 @theme static {
   --font-display:
     'Ysabeau Office Variable', 'Ysabeau Office', 'Gill Sans', 'Trebuchet MS',
