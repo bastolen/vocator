@@ -1,4 +1,6 @@
 import {
+  ArrowsMergeIcon,
+  ArrowsSplitIcon,
   CaretDownIcon,
   DotsThreeIcon,
   NoteIcon,
@@ -23,6 +25,7 @@ import {
   type TimelineEvent,
 } from '@vocator/ui-kit'
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { Match } from '../../../server/src/contact-events.ts'
 import type { FieldValue } from '../../../server/src/field-types.ts'
 import { ShownValue } from '../fields/field-value.tsx'
 import type { ContactField } from '../fields/use-fields.ts'
@@ -186,8 +189,15 @@ function useEvent(
 
   function shape(event: ContactEvent): Pick<TimelineEvent, 'title' | 'detail' | 'icon'> {
     const { kind, details, note, changedAt } = event
-    const who = event.userName === null ? '' : isolate(event.userName)
-    if (kind === 'contact.added') return { title: text.added(who), icon: UserPlusIcon }
+    const by = event.userName ?? details.plugin
+    const who = by ? isolate(by) : ''
+    const other = isolate(event.other || details.merged || text.anotherContact)
+    if (kind === 'contact.added') {
+      return {
+        ...{ title: text.added(who), icon: UserPlusIcon },
+        ...(details.match && { detail: <Long>{linesOf(event)}</Long> }),
+      }
+    }
     if (kind === 'note') {
       return {
         ...{ title: text.wroteNote(who), icon: NoteIcon },
@@ -200,6 +210,15 @@ function useEvent(
           </>
         ),
       }
+    }
+    if (kind === 'contact.merged') {
+      const detail = <Long>{linesOf(event)}</Long>
+      return { title: text.merged(who, other), detail, icon: ArrowsMergeIcon }
+    }
+    if (kind === 'contact.different') {
+      return details.different
+        ? { title: text.different(who, other), icon: ArrowsSplitIcon }
+        : { title: text.sameAfterAll(who, other), icon: ArrowsMergeIcon }
     }
     if (kind === 'contact.changed') {
       const detail = <Long>{linesOf(event)}</Long>
@@ -292,13 +311,26 @@ function useLines(fields: ContactField[]) {
       : text.change(isolate(name), from, to ?? text.empty)
   }
 
-  return ({ details }: ContactEvent) => {
+  const showMain = (name: string, value: string | null) =>
+    value && <bdi dir={name === 'firstName' || name === 'lastName' ? undefined : 'ltr'}>{value}</bdi>
+
+  /** Why it was this contact, or why another one was added. */
+  function matchText(isAdded: boolean, { by, fields: names = [] }: Match) {
+    const inRule: Record<string, string> = {
+      ...{ first_name: contact.firstName, last_name: contact.lastName },
+      ...{ email: own.email, phone: contact.phone },
+    }
+    const titles = names.map(
+      (name) => inRule[name] ?? fields.find((field) => field.name === name)?.title ?? text.deletedField,
+    )
+    const sentence = { ...text.matched, ...(isAdded && text.looksLike) }[by]
+    return typeof sentence === 'string' ? sentence : sentence(titles.map(isolate).join(' + '))
+  }
+
+  return ({ kind, details }: ContactEvent) => {
     const lines: ReactNode[][] = []
     for (const [name, [from, to]] of Object.entries(details.main ?? {})) {
-      const isWords = name === 'firstName' || name === 'lastName'
-      const show = (value: string | null) =>
-        value && <bdi dir={isWords ? undefined : 'ltr'}>{value}</bdi>
-      lines.push(change(main[name] ?? name, [show(from), show(to)]))
+      lines.push(change(main[name] ?? name, [showMain(name, from), showMain(name, to)]))
     }
     for (const [name, values] of Object.entries(details.fields ?? {})) {
       const field = fields.find((field) => field.name === name)
@@ -317,6 +349,20 @@ function useLines(fields: ContactField[]) {
     }
     if (details.addedTags?.length) lines.push([text.addedTags(listOf(details.addedTags))])
     if (details.removedTags?.length) lines.push([text.removedTags(listOf(details.removedTags))])
+    const { notKept, match } = details
+    for (const [name, value] of Object.entries(notKept?.main ?? {})) {
+      lines.push(text.notKept(main[name] ?? name, showMain(name, value)))
+    }
+    for (const [name, value] of Object.entries(notKept?.fields ?? {})) {
+      const field = fields.find((field) => field.name === name)
+      lines.push(
+        field && value !== null
+          ? text.notKept(isolate(field.title), <ShownValue field={field} value={value as FieldValue} />)
+          : [text.notKeptHidden(field ? isolate(field.title) : text.deletedField)],
+      )
+    }
+    if (notKept?.owner) lines.push(text.notKept(contact.owner, <bdi>{notKept.owner}</bdi>))
+    if (match) lines.push([matchText(kind === 'contact.added', match)])
     return lines.map((parts, line) => (
       <span key={line} className="block">
         <bdi>

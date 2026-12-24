@@ -410,10 +410,63 @@ test('the timeline shows what new details changed', async () => {
       details: {
         main: { firstName: ['Ada', 'Eva'] },
         fields: { city: [null, 'Delft'] },
-        ...{ addedTags: [], removedTags: ['VIP'] },
+        ...{ addedTags: [], removedTags: ['VIP'], match: { by: 'email' } },
       },
     },
   ])
+})
+
+test('the timeline says why it was this contact, or why another one was added', async () => {
+  const rule = {
+    action: 'update',
+    fields: [{ name: 'phone', match: 'exact', emptyIsSame: false }],
+  }
+  expect((await admin('/auth/api/duplicates/rules', { json: rule })).status).toBe(201)
+  const details = async (id?: string) =>
+    (
+      await db
+        .selectFrom('contactEvents')
+        .select('details')
+        .where('contactId', '=', id!)
+        .orderBy('id', 'desc')
+        .executeTakeFirstOrThrow()
+    ).details
+  const one = await save({ externalId: '1', phone: '1' })
+  expect(await details(one.id)).toEqual({})
+  await save({ externalId: '1', firstName: 'Ada' })
+  expect(await details(one.id)).toMatchObject({ match: { by: 'externalId' } })
+  const match = { by: 'rule', fields: ['phone'] }
+  expect(await save({ email: 'ada@example.com', phone: '1' })).toMatchObject({ id: one.id })
+  expect(await details(one.id)).toMatchObject({ main: { email: [null, 'ada@example.com'] }, match })
+  // The external ID says that this is someone else, so a person has to look.
+  const two = await save({ externalId: '2', phone: '1' })
+  expect(two).toMatchObject({ status: 'added', possibleDuplicates: [one.id] })
+  expect(await details(two.id)).toEqual({ match })
+})
+
+test('both timelines say that someone called two contacts different', async () => {
+  const one = await save({ externalId: '1', firstName: 'Ada', lastName: 'Bos' })
+  const two = await save({ externalId: '2', firstName: 'Eva' })
+  const ids = [one.id!, two.id!].toSorted()
+  await db
+    .insertInto('possibleDuplicates')
+    .values({ contactId: ids[0]!, otherId: ids[1]!, reasons: ['received'] })
+    .execute()
+  const decide = (different: boolean) =>
+    admin('/auth/api/duplicates/different', { method: 'PUT', json: { ids, different } })
+  // Saying the same twice is nothing that happened.
+  for (const different of [true, true, false]) expect((await decide(different)).status).toBe(200)
+  for (const [id, other] of [
+    [one.id, 'Eva'],
+    [two.id, 'Ada Bos'],
+  ]) {
+    const { events } = await (await admin(`/auth/api/contacts/${id}/events`)).json()
+    const kind = 'contact.different'
+    expect(events.slice(0, -1)).toMatchObject([
+      { kind, other, userName: 'Admin', details: { different: false } },
+      { kind, other, userName: 'Admin', details: { different: true } },
+    ])
+  }
 })
 
 test('when several contacts share an address, one new contact is for whoever has no ID', async () => {

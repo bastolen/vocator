@@ -4,7 +4,7 @@ import { sql, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { addEvent, type ContactChanges } from './contact-events.ts'
 import { readFields, type ContactField } from './contact-fields.ts'
-import { mayDo, noContact } from './contacts.ts'
+import { currentId, mayDo, noContact, titleOf } from './contacts.ts'
 import { Words } from './email-content.ts'
 import { fail } from './errors.ts'
 
@@ -34,7 +34,7 @@ export function timelineRouter({ db, allow }: Options) {
 
   router.get('/:id/events', allow('contacts.view'), async (request, response) => {
     const { user } = request
-    const { id } = Contact.parse(request.params)
+    const id = await currentId(db, Contact.parse(request.params).id)
     const { only, limit } = Filter.parse(request.query)
     const contact = await db
       .selectFrom('contacts')
@@ -56,10 +56,17 @@ export function timelineRouter({ db, allow }: Options) {
       .limit(limit + 1)
       .execute()
     const fields = await readFields(db)
+    const others = await namesOf(
+      db,
+      user,
+      events.flatMap(({ details }) => (details as ContactChanges).otherId ?? []),
+    )
     response.json({
       events: events.slice(0, limit).map(({ details, userId, ...event }) => ({
         ...event,
-        details: event.kind === 'contact.changed' ? withoutHidden(details, fields) : details,
+        details: event.kind.startsWith('contact.') ? withoutHidden(details, fields) : details,
+        /** The name of the other contact, for who may see it. */
+        other: others.get((details as ContactChanges).otherId ?? '') ?? null,
         mayEdit: event.kind === 'note' && contact.mayEdit && userId === user.id,
         mayDelete: event.kind === 'note' && contact.mayEdit && (userId === user.id || user.admin),
       })),
@@ -68,7 +75,7 @@ export function timelineRouter({ db, allow }: Options) {
   })
 
   router.post('/:id/notes', allow('contacts.edit'), async ({ user, params, body }, response) => {
-    const { id: contactId } = Contact.parse(params)
+    const contactId = await currentId(db, Contact.parse(params).id)
     const { text: note } = Note.parse(body)
     const id = await db.transaction().execute(async (transaction) => {
       const contact = await editable(transaction, user, contactId).forShare().executeTakeFirst()
@@ -83,7 +90,8 @@ export function timelineRouter({ db, allow }: Options) {
     '/:id/notes/:note',
     allow('contacts.edit'),
     async ({ user, params, body }, response) => {
-      const { id: contactId, note: id } = OneNote.parse(params)
+      const { id: oldId, note: id } = OneNote.parse(params)
+      const contactId = await currentId(db, oldId)
       const { text: note } = Note.parse(body)
       const changed = await db
         .updateTable('contactEvents')
@@ -100,7 +108,8 @@ export function timelineRouter({ db, allow }: Options) {
   )
 
   router.delete('/:id/notes/:note', allow('contacts.edit'), async ({ user, params }, response) => {
-    const { id: contactId, note: id } = OneNote.parse(params)
+    const { id: oldId, note: id } = OneNote.parse(params)
+    const contactId = await currentId(db, oldId)
     const deleted = await db
       .deleteFrom('contactEvents')
       .where('id', '=', id)
@@ -124,14 +133,27 @@ const editable = (db: Kysely<Database>, user: User, id: string) =>
     .where('contacts.id', '=', id)
     .where(user.reach('contacts.edit', 'contacts.ownerId'))
 
+async function namesOf(db: Kysely<Database>, user: User, ids: string[]) {
+  if (!ids.length) return new Map<string, string>()
+  const contacts = await db
+    .selectFrom('contacts')
+    .select(['id', 'firstName', 'lastName', 'email', 'externalId'])
+    .where('id', 'in', ids)
+    .where(user.reach('contacts.view', 'contacts.ownerId'))
+    .execute()
+  return new Map(contacts.map((contact) => [contact.id, titleOf(contact)]))
+}
+
 /** Nobody sees the values of a field that is sensitive or deleted, only that it changed. */
-function withoutHidden({ fields = {}, ...changes }: ContactChanges, known: ContactField[]) {
+function withoutHidden({ fields = {}, notKept, ...changes }: ContactChanges, known: ContactField[]) {
   const shown = new Set(known.filter(({ sensitive }) => !sensitive).map(({ name }) => name))
+  const hide = (fields: Record<string, unknown> = {}) =>
+    Object.fromEntries(
+      Object.entries(fields).map(([name, value]) => [name, shown.has(name) ? value : null]),
+    )
   return {
-    ...changes,
-    fields: Object.fromEntries(
-      Object.entries(fields).map(([name, change]) => [name, shown.has(name) ? change : null]),
-    ),
+    ...{ ...changes, fields: hide(fields) },
+    ...(notKept && { notKept: { ...notKept, fields: hide(notKept.fields) } }),
   }
 }
 

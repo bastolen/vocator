@@ -311,6 +311,12 @@ export interface Comparison {
   same(one: string, other: string): boolean
 }
 
+/** Moves what a plugin keeps about `oldId` to `contactId`. */
+export type ContactsMerged = (
+  db: Kysely<Database>,
+  contacts: { oldId: string; contactId: string },
+) => Promise<void>
+
 /** What Vocator gives to the server part of a plugin. */
 export interface PluginContext {
   /** An Express router. Its routes live under `/auth/api/plugins/<id>`, only for logged-in users. */
@@ -338,6 +344,16 @@ export interface PluginContext {
    * What a colleague does with a contact is no activity.
    */
   contactWasActive(db: Kysely<Database>, contactId: string, at?: Date): Promise<void>
+  /**
+   * The id of a contact now. After two contacts are merged, the old id leads to the one that stayed. Use
+   * it for an id that you got from elsewhere, or that you kept without a reference to `contacts`.
+   */
+  currentContactId(db: Kysely<Database>, id: string): Promise<string>
+  /**
+   * Runs when someone merges two contacts, before the old one goes away. Move what you keep about the old
+   * one to the contact that stays, with the `db` that you get. When it fails, the contacts are not merged.
+   */
+  whenContactsMerge(move: ContactsMerged): void
   /**
    * Adds a contact, or changes the one that is there already. The duplicate rules decide which. Give it
    * your transaction to save something of your own along with it, and keep that short, because others

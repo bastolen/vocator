@@ -7,6 +7,7 @@ import { contactWords } from './words.ts'
 /** What the page of one contact gets. */
 export interface OneContact extends Contact {
   createdBy: string | null
+  changedAt: string
   mayEdit: boolean
   mayDelete: boolean
 }

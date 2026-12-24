@@ -1,6 +1,6 @@
 ---
 title: Duplicates
-description: Find contacts that are the same person, and decide how Vocator sees that.
+description: Find contacts that are the same person, merge them, and decide how Vocator sees that.
 sidebar:
   order: 3
 ---
@@ -19,7 +19,28 @@ sensitive fields.
 
 **They are different** takes a pair out of the list, and it does not come back. You need to be allowed to edit both.
 
-Vocator cannot merge two contacts yet.
+## Merge two contacts
+
+Vocator never merges contacts by itself. Someone looks at both and chooses what stays:
+
+1. Choose **Merge** at a pair under **Possible duplicates**.
+2. Choose the value that stays for each field where the two are different. The values of the contact that changed last
+   are chosen already. **Choose all** takes everything of one of the two.
+3. Choose **Merge contacts**, and confirm it.
+
+Merging cannot be undone. Your [role](roles.md) has to let you edit and delete both contacts.
+
+| What | After merging |
+| --- | --- |
+| A field that only one of them has | Stays |
+| Tags, timeline and notes | Those of both stay |
+| Details that you did not choose | Only in the timeline. Of a sensitive field, the timeline only says that it changed |
+| Links to the old contact | Open the contact that stayed |
+| The old external ID | Still means this contact, because the other system may keep sending it. Nobody else can get it |
+| The old email address | Means nobody any more. New details with that address add a new contact |
+
+When both have another value in a [sensitive field](contact-fields.md#required-unique-searchable-and-sensitive) that you
+cannot see, ask a colleague who can see it to merge them.
 
 ## How Vocator compares
 

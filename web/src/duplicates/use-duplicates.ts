@@ -57,7 +57,7 @@ export interface PossiblePair {
   contacts: [PossibleContact, PossibleContact]
   reasons: Reason[]
 }
-export type PossibleContact = Contact & { mayEdit: boolean }
+export type PossibleContact = Contact & { mayEdit: boolean; mayDelete: boolean }
 
 interface Found {
   pairs: PossiblePair[]

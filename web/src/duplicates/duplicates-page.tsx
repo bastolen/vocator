@@ -1,4 +1,4 @@
-import { CopyIcon } from '@phosphor-icons/react'
+import { ArrowsMergeIcon, CopyIcon } from '@phosphor-icons/react'
 import { api } from '@vocator/plugin-kit/screen'
 import {
   Avatar,
@@ -136,13 +136,25 @@ function Pair({
       <Row className="mb-4 justify-between gap-3">
         <p className="min-w-0 font-medium">{explain(reasons).join('. ')}</p>
         {contacts.every(({ mayEdit }) => mayEdit) && (
-          <Button
-            kind="second"
-            aria-label={text.differentFor(...names)}
-            onClick={() => void decide(true)}
-          >
-            {text.different}
-          </Button>
+          <Row className="gap-2">
+            <Button
+              kind="second"
+              aria-label={text.differentFor(...names)}
+              onClick={() => void decide(true)}
+            >
+              {text.different}
+            </Button>
+            {contacts.every(({ mayDelete }) => mayDelete) && (
+              <Button
+                kind="second"
+                icon={ArrowsMergeIcon}
+                aria-label={text.mergeFor(...names)}
+                to={`/contacts/merge/${contacts.map(({ id }) => id).join('/')}`}
+              >
+                {text.merge}
+              </Button>
+            )}
+          </Row>
         )}
       </Row>
       <div className="grid gap-x-10 gap-y-6 sm:grid-cols-2">

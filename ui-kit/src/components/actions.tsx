@@ -64,7 +64,7 @@ export function Button({
   )
   if (to) {
     return (
-      <Link to={to} className={look}>
+      <Link to={to} aria-label={props['aria-label']} className={look}>
         {inside}
       </Link>
     )

@@ -3,8 +3,9 @@ import { Router, type Request } from 'express'
 import { sql, type Kysely, type SqlBool } from 'kysely'
 import { z } from 'zod'
 import { record, type Kind } from './activity.ts'
+import { addEvent } from './contact-events.ts'
 import { maySeeSensitive, readFields } from './contact-fields.ts'
-import { contactColumns, tagsOf, withVisible } from './contacts.ts'
+import { contactColumns, mayDo, tagsOf, withVisible } from './contacts.ts'
 import {
   areSame,
   comparable,
@@ -224,6 +225,7 @@ export function duplicatesRouter({ db, allow, ways, country }: Options) {
               'mayEdit',
             ),
           )
+          .select(mayDo(user, 'contacts.delete').as('mayDelete'))
           .where('contacts.id', 'in', ids)
           .where(user.reach('contacts.view', 'contacts.ownerId'))
           .execute()
@@ -260,13 +262,26 @@ export function duplicatesRouter({ db, allow, ways, country }: Options) {
         .execute()
       if (mine.length !== 2) throw noPair()
       const [contactId, otherId] = ids.toSorted()
-      const { numUpdatedRows } = await transaction
+      const pair = await transaction
+        .selectFrom('possibleDuplicates')
+        .select('different')
+        .where('contactId', '=', contactId!)
+        .where('otherId', '=', otherId!)
+        .executeTakeFirst()
+      if (!pair) throw noPair()
+      if (pair.different === different) return
+      await transaction
         .updateTable('possibleDuplicates')
         .set({ different })
         .where('contactId', '=', contactId!)
         .where('otherId', '=', otherId!)
-        .executeTakeFirstOrThrow()
-      if (!numUpdatedRows) throw noPair()
+        .execute()
+      for (const [id, otherId] of [ids, ids.toReversed()] as [string, string][]) {
+        await addEvent(transaction, {
+          ...{ contactId: id, kind: 'contact.different', userId: user.id },
+          details: { different, otherId },
+        })
+      }
       await forgetEmptyPairs(transaction)
     })
     response.json({ ids, different })

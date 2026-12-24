@@ -276,14 +276,14 @@ export function contactsRouter({ db, allow, fieldTypes, ways }: Options) {
   )
 
   router.get('/:id', allow('contacts.view'), async ({ user, params }, response) => {
-    const { id } = Id.parse(params)
+    const id = await currentId(db, Id.parse(params).id)
     const contact = await db
       .selectFrom('contacts')
       .leftJoin('users', 'users.id', 'contacts.ownerId')
       .leftJoin('users as maker', 'maker.id', 'contacts.createdBy')
       .select(contactColumns)
       .select(tagsOf)
-      .select('maker.name as createdBy')
+      .select(['maker.name as createdBy', 'contacts.changedAt'])
       .select(mayDo(user, 'contacts.edit').as('mayEdit'))
       .select(mayDo(user, 'contacts.delete').as('mayDelete'))
       .where('contacts.id', '=', id)
@@ -294,7 +294,7 @@ export function contactsRouter({ db, allow, fieldTypes, ways }: Options) {
   })
 
   router.patch('/:id', allow('contacts.edit'), async ({ user, params, body }, response) => {
-    const { id } = Id.parse(params)
+    const id = await currentId(db, Id.parse(params).id)
     const { addTags = [], removeTags = [], fields: given = {}, ...values } = Change.parse(body)
     await explain(() =>
       db.transaction().execute(async (transaction) => {
@@ -381,7 +381,8 @@ export function contactsRouter({ db, allow, fieldTypes, ways }: Options) {
  * colleague is no activity. Within a minute nothing is saved again, because a visitor who looks at ten
  * pages would otherwise change the contact ten times.
  */
-export async function contactWasActive(db: Kysely<Database>, contactId: string, at = new Date()) {
+export async function contactWasActive(db: Kysely<Database>, id: string, at = new Date()) {
+  const contactId = await currentId(db, id)
   await db
     .updateTable('contacts')
     .set({ activeAt: at })
@@ -459,7 +460,7 @@ const pattern = (word: string) => `%${word.replace(/[\\%_]/g, '\\$&')}%`
 const isOneOf = (names: string[]) =>
   sql<SqlBool>`lower(name) in (select lower(wanted) from unnest(${names}::text[]) wanted)`
 
-const mainFields = ['email', 'externalId', 'firstName', 'lastName', 'phone'] as const
+export const mainFields = ['email', 'externalId', 'firstName', 'lastName', 'phone'] as const
 type Main = Record<(typeof mainFields)[number], string | null>
 
 const pick = (values: Main) =>
@@ -482,9 +483,12 @@ export async function addChange(
   contactId: string,
   changed: ContactChanges,
   userId?: string,
+  /** Why it changed, when it was not a colleague. */
+  why: Pick<ContactChanges, 'match' | 'plugin'> = {},
 ) {
   if (!Object.values(changed).some((part) => Object.keys(part).length)) return
-  await addEvent(db, { contactId, kind: 'contact.changed', userId, details: changed })
+  const details = { ...changed, ...why }
+  await addEvent(db, { contactId, kind: 'contact.changed', userId, details })
 }
 
 /** What is different in the custom fields. Of a sensitive one, only that it changed. */
@@ -503,7 +507,19 @@ function changedFields(
   )
 }
 
-async function nameOf(db: Kysely<Database>, userId: string | null) {
+/** How people call a contact, such as in the timeline of another one. */
+export const titleOf = (contact: {
+  firstName: string | null
+  lastName: string | null
+  email: string | null
+  externalId: string | null
+}) =>
+  [contact.firstName, contact.lastName].filter(Boolean).join(' ') ||
+  contact.email ||
+  contact.externalId ||
+  ''
+
+export async function nameOf(db: Kysely<Database>, userId: string | null) {
   if (!userId) return null
   const user = await db.selectFrom('users').select('name').where('id', '=', userId).executeTakeFirst()
   return user?.name ?? null
@@ -582,7 +598,7 @@ export const withoutMissing = <Values extends object>(values: Values) =>
   ) as Partial<Values>
 
 /** Says which field another contact has already. */
-async function explain<Result>(work: () => Promise<Result>) {
+export async function explain<Result>(work: () => Promise<Result>) {
   try {
     return await work()
   } catch (error) {
@@ -603,6 +619,16 @@ const columnOf: Record<string, string> = {
 export const nobody: Comparable = {
   ...{ id: '00000000-0000-0000-0000-000000000000', email: null, externalId: null },
   ...{ firstName: null, lastName: null, phone: null, fields: {} },
+}
+
+/** The id of a contact now. When it was merged into another one, that is the id of the other. */
+export async function currentId(db: Kysely<Database>, id: string) {
+  const merged = await db
+    .selectFrom('mergedContacts')
+    .select('contactId')
+    .where('oldId', '=', id)
+    .executeTakeFirst()
+  return merged?.contactId ?? id
 }
 
 export const noContact = () => fail(404, 'This contact does not exist.', 'no-contact')
