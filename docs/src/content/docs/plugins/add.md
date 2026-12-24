@@ -12,7 +12,7 @@ docker compose exec vocator vocator plugin add <npm package or URL>
 docker compose restart vocator
 ```
 
-It is then in the menu, and in **Settings** under **Plugins**. Its permissions are under **Roles**.
+It is then in the menu, usually under **Plugins**, and in **Settings** under **Plugins**. Its permissions are under **Roles**.
 Until you give them to a role, only administrators have them.
 
 :::caution

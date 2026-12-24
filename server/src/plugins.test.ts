@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { afterAll, beforeAll, expect, onTestFinished, test, vi } from 'vitest'
-import { addPlugin, listPlugins, removePlugin } from './plugins.ts'
+import { addPlugin, listPlugins, removePlugin, type PluginMenu } from './plugins.ts'
 import { createTestDatabase, startVocator } from './testing.ts'
 
 const helloDir = resolve(import.meta.dirname, '../../examples/hello')
@@ -250,6 +250,16 @@ test.each([
   ['no title', { permissions: [{ ...greet, title: '' }] }, 'has no title'],
   ['no description', { permissions: [{ ...greet, description: '' }] }, 'has no description'],
   ['no such category', { permissions: [{ ...greet, category: 'typo' }] }, 'no category "typo"'],
+  ['no such menu', { menu: { category: 'typo' } }, 'no category "typo" in the menu'],
+  ['a menu without a name', { menu: { category: {} } }, 'in the menu has no title'],
+  ['a strange path', { menu: { items: [{ path: '../users', title: 'X' }] } }, 'cannot be a path'],
+  ['a path twice', { menu: { items: [{ title: 'X' }, { title: 'Y' }] } }, 'in the menu twice'],
+  ['an item without a title', { menu: { items: [{ path: 'x' }] } }, 'has no title in the menu'],
+  [
+    'an item for no permission',
+    { permissions: [greet], menu: { items: [{ title: 'X', permission: 'view' }] } },
+    'no permission "view" for the menu',
+  ],
   ['a category of Vocator', { categories: [{ id: 'users', title: 'Mine' }] }, 'already a category'],
 ])(
   'a plugin with %s is not installed, and does not stop Vocator',
@@ -275,6 +285,46 @@ test.each([
     expect(groups.map(({ id }: { id: string }) => id)).not.toContain('mistake')
   },
 )
+
+test('a plugin chooses where its screens are in the menu', async () => {
+  const menu = {
+    category: { title: 'Learning', titles: { nl: 'Leren' } },
+    items: [
+      { title: 'Courses', titles: { nl: 'Cursussen' } },
+      { path: 'people/teachers', title: 'Teachers', permission: 'greet' },
+    ],
+  }
+  const packages = [
+    ['courses', { menu, permissions: [greet] }],
+    ['cards', { menu: { category: 'content' } }],
+  ] as const
+  for (const [id, extra] of packages) {
+    addPlugin(pluginsDir, makePackage(id, { vocator: { id, title: 'Mine', ...extra } }))
+    onTestFinished(() => removePlugin(pluginsDir, id))
+  }
+  const plugins: { id: string; menu: PluginMenu }[] = await (
+    await (
+      await startApp()
+    )('/auth/api/plugins')
+  ).json()
+  const menuOf = (id: string) => plugins.find((plugin) => plugin.id === id)!.menu
+  expect(menuOf('courses')).toEqual({
+    category: menu.category,
+    items: [
+      { path: '', title: 'Courses', titles: { nl: 'Cursussen' } },
+      { path: 'people/teachers', title: 'Teachers', titles: {}, permission: 'courses.greet' },
+    ],
+  })
+  expect(menuOf('cards')).toEqual({
+    category: 'content',
+    items: [{ path: '', title: 'Mine', titles: {} }],
+  })
+  // One that says nothing about it is there too.
+  expect(menuOf('hello')).toEqual({
+    category: 'plugins',
+    items: [{ path: '', title: 'Hello', titles: { nl: 'Hallo' } }],
+  })
+})
 
 test('refuses packages that are not plugins and ids that are taken', () => {
   expect(() => addPlugin(pluginsDir, makePackage('other', {}))).toThrow('not a Vocator plugin')

@@ -5,6 +5,20 @@ import { pathToFileURL } from 'node:url'
 import type { ServerPlugin } from '@vocator/plugin-kit/server'
 import { corePermissions, usualTitles, type PluginPermissions } from './permissions.ts'
 
+/** Where the screens of a plugin are in the menu. */
+export interface PluginMenu {
+  /** One of Vocator, or one of its own. */
+  category: string | { title: string; titles: Record<string, string> }
+  items: {
+    /** After the address of the plugin. Nothing is its first screen. */
+    path: string
+    title: string
+    titles: Record<string, string>
+    /** Only for people with this permission, such as `hello.view`. */
+    permission?: string
+  }[]
+}
+
 export interface ActivityKind {
   /** For example `hello:greeted`. */
   kind: string
@@ -46,6 +60,17 @@ export interface ActivityKind {
  *     "sentence": "{who} greeted {what}", "sentences": { "nl": "{who} begroette {what}" }
  *   }]
  *
+ * Its screen is in the menu under Plugins. It can choose another category of Vocator, or bring its
+ * own. It can also have more than one item, each for a part of its screen:
+ *
+ *   "menu": {
+ *     "category": { "title": "Learning", "titles": { "nl": "Leren" } },
+ *     "items": [
+ *       { "title": "Courses", "titles": { "nl": "Cursussen" } },
+ *       { "path": "teachers", "title": "Teachers", "permission": "teachers.view" }
+ *     ]
+ *   }
+ *
  * It has one or both of these files:
  *
  *   dist/server.js         adds API routes, loaded when Vocator starts
@@ -59,6 +84,7 @@ export interface Plugin extends PluginPermissions {
   /** From the package.json of the plugin. */
   description: string
   activity: ActivityKind[]
+  menu: PluginMenu
   /** What is wrong in its package.json. It does not start then, and adds no permissions. */
   problem?: string
   serverFile?: string
@@ -142,6 +168,7 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
         sentences,
       }),
     ),
+    menu: problem ? { category: 'plugins', items: [] } : readMenu(vocator),
     serverFile: existsSync(serverFile) ? serverFile : undefined,
     screenDir: existsSync(join(screenDir, 'index.js')) ? screenDir : undefined,
   }
@@ -149,6 +176,12 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
 
 interface Manifest {
   id: string
+  title: string
+  titles?: Record<string, string>
+  menu?: {
+    category?: string | { title: string; titles?: Record<string, string> }
+    items?: { path?: string; title: string; titles?: Record<string, string>; permission?: string }[]
+  }
   categories?: { id: string; title: string; titles?: Record<string, string> }[]
   permissions?: {
     key: string
@@ -183,8 +216,42 @@ function readPermissions({ id, categories = [], permissions = [] }: Manifest) {
   }
 }
 
-/** Says what is wrong with the permissions in a package.json, for the one who makes the plugin. */
-function findMistake({ id, categories = [], permissions = [] }: Manifest) {
+/** The categories of the menu that a plugin can choose. */
+const menuCategories = ['content', 'plugins']
+
+function readMenu({ id, title, titles = {}, menu = {} }: Manifest): PluginMenu {
+  const { category = 'plugins', items = [{ title, titles }] } = menu
+  return {
+    category: typeof category === 'string' ? category : { titles: {}, ...category },
+    items: items.map(({ path = '', permission, ...item }) => ({
+      ...{ path, titles: {}, ...item },
+      ...(permission && { permission: `${id}.${permission}` }),
+    })),
+  }
+}
+
+function findMenuMistake({ menu = {}, permissions = [] }: Manifest) {
+  const { category = 'plugins', items = [] } = menu
+  if (typeof category !== 'string') {
+    if (!category?.title) return 'The category in the menu has no title.'
+  } else if (!menuCategories.includes(category)) {
+    return `There is no category "${category}" in the menu.`
+  }
+  const paths = new Set<string>()
+  for (const { path = '', title, permission } of items) {
+    if (!/^([\w-]+(\/[\w-]+)*)?$/.test(path)) return `"${path}" cannot be a path in the menu.`
+    if (paths.has(path)) return `The path "${path}" is in the menu twice.`
+    if (!title) return `The path "${path}" has no title in the menu.`
+    if (permission && !permissions.some(({ key }) => key === permission)) {
+      return `There is no permission "${permission}" for the menu.`
+    }
+    paths.add(path)
+  }
+}
+
+/** Says what is wrong in a package.json, for the one who makes the plugin. */
+function findMistake(manifest: Manifest) {
+  const { id, categories = [], permissions = [] } = manifest
   const isId = (id: unknown) => typeof id === 'string' && /^[a-z][\w-]*(\.[a-z][\w-]*)*$/i.test(id)
   const known = [id, ...corePermissions.map((group) => group.id)]
   for (const category of categories) {
@@ -202,6 +269,7 @@ function findMistake({ id, categories = [], permissions = [] }: Manifest) {
     if (category && !known.includes(category)) return `There is no category "${category}".`
     keys.add(key)
   }
+  return findMenuMistake(manifest)
 }
 
 const lastPart = (key: string) => key.slice(key.lastIndexOf('.') + 1)

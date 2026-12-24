@@ -13,7 +13,7 @@ import preview from '../.storybook/preview.tsx'
 /**
  * The menu at the bottom of a phone, instead of the `TopMenu`. It only shows on a small screen.
  *
- * - Vocator shows it itself. Screens of plugins are in the menu that the last button opens.
+ * - Vocator shows it itself. All screens are in the menu that the last button opens, under the same categories as in the `TopMenu`.
  * - Four screens at most next to that button, of one word each.
  * - The menu is a `Dialog`, which comes up from the bottom on a phone. Escape and a tap next to it close it, and the focus goes back to the button.
  */

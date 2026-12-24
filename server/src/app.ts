@@ -19,7 +19,7 @@ import { mailRouter } from './mail-routes.ts'
 import { adminOnly, createAllow, listPermissions } from './permissions.ts'
 import { patternsRouter } from './patterns.ts'
 import { mediaRouter, picturesRouter } from './pictures.ts'
-import { importServerPart, listPlugins } from './plugins.ts'
+import { importServerPart, listPlugins, type PluginMenu } from './plugins.ts'
 import { rolesRouter } from './roles.ts'
 import { createVault, useNewestSecret } from './secrets.ts'
 import { securityRouter } from './security.ts'
@@ -55,6 +55,7 @@ interface PluginInfo {
   titles: Record<string, string>
   description: string
   permissions: string[]
+  menu: PluginMenu
   error: string | null
   screen: string | null
   style: string | null
@@ -202,6 +203,7 @@ export async function createApp({
     description,
     permissions,
     activity,
+    menu,
     problem = null,
     serverFile,
     screenDir,
@@ -250,6 +252,7 @@ export async function createApp({
       titles,
       description,
       permissions: permissions.map(({ key }) => key),
+      menu,
       error,
       screen: screenDir ? `${files}/index.js` : null,
       style: screenDir && existsSync(join(screenDir, 'style.css')) ? `${files}/style.css` : null,

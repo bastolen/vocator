@@ -5,7 +5,7 @@ sidebar:
   order: 6
 ---
 
-You find your emails under **Emails** in the menu. What you can do there depends on your
+You find your emails in the menu, under **Content** and then **Emails**. What you can do there depends on your
 [role](roles.md). Vocator cannot send emails to contacts yet. You can send a test, or copy the finished
 HTML and use it somewhere else.
 

@@ -208,6 +208,7 @@ const en = {
   // The menus
   home: 'Vocator, go to the start',
   menu: 'Menu',
+  content: 'Content',
   emails: 'Emails',
   patterns: 'Patterns',
   settings: 'Settings',
@@ -727,6 +728,7 @@ const nl: typeof en = {
 
   home: 'Vocator, naar het begin',
   menu: 'Menu',
+  content: 'Content',
   emails: 'E-mails',
   patterns: 'Patronen',
   settings: 'Instellingen',

@@ -14,6 +14,7 @@ import {
   type Mode,
 } from '@vocator/ui-kit'
 import { useEffect, useRef } from 'react'
+import type { PluginMenu } from '../../server/src/plugins.ts'
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
 import { ConfirmPassword } from './confirm-password.tsx'
 import { ComparePage } from './emails/compare-page.tsx'
@@ -36,6 +37,7 @@ import { SettingsMenu } from './settings/settings-menu.tsx'
 import { ThemesPage } from './settings/themes-page.tsx'
 import { UsersPage } from './settings/users-page.tsx'
 import { useLogOut } from './use-log-out.ts'
+import { useMenu } from './use-menu.ts'
 import { usePhone } from './use-phone.ts'
 import { useRoleName } from './use-role-name.ts'
 import { useSavedMode } from './use-saved-mode.ts'
@@ -49,6 +51,7 @@ export interface Plugin {
   titles: Record<string, string>
   description: string
   permissions: string[]
+  menu: PluginMenu
   error: string | null
   screen: string | null
   style: string | null
@@ -108,7 +111,7 @@ function Workspace({
   }, [pathname])
 
   const settings = user.may('users.view') ? '/settings/users' : '/settings/account'
-  const pluginItems = withScreen.map(({ id, title }) => ({ to: `/plugins/${id}`, title }))
+  const menu = useMenu(withScreen)
   return (
     <div className="flex min-h-screen flex-col">
       <SkipLink to="content" />
@@ -119,11 +122,7 @@ function Workspace({
               <Mark />
             </Link>
           }
-          items={[
-            ...(user.may('emails.view') ? [{ to: '/emails', title: text.emails }] : []),
-            ...(user.may('patterns.view') ? [{ to: '/patterns', title: text.patterns }] : []),
-          ]}
-          pluginItems={pluginItems}
+          items={menu}
         >
           <IconButton to="/settings" icon={GearSixIcon} label={text.settings} />
           <AccountMenu />
@@ -197,7 +196,7 @@ function Workspace({
           )}
         </main>
       </div>
-      {phone && <PhoneMenu pluginItems={pluginItems} />}
+      {phone && <PhoneMenu categories={menu} />}
     </div>
   )
 }

@@ -18,7 +18,7 @@ What you can do with patterns depends on your [role](roles.md).
 
 ## Create a pattern
 
-Under **Patterns** in the menu, choose **New pattern**. Give it a name, and turn on **Synced** if it has to stay
+In the menu under **Content**, choose **Patterns** and then **New pattern**. Give it a name, and turn on **Synced** if it has to stay
 the same everywhere. You then fill it in with the same editor as an email. You can insert it in emails after
 you [publish](#publish-a-pattern) it for the first time.
 
@@ -62,7 +62,7 @@ A pattern takes the colors and fonts of the email that it is in.
 
 ## Change a pattern
 
-Under **Patterns** in the menu you see all patterns, with the number of emails that use a synced one. Choose a
+Under **Content**, **Patterns** in the menu you see all patterns, with the number of emails that use a synced one. Choose a
 pattern to change it in the same editor as an email. The menu with the three dots has **Rename** and
 **Delete**.
 
