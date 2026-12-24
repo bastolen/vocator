@@ -161,8 +161,11 @@ function EditEmail({ email, reload, canEmail }: Props) {
     if (name && (isColumns(block) || isGroup(block))) return text.nothingInside(name)
     return text.problem(problem, name)
   }
-  // Nobody has to see what is missing before they want to publish.
-  const shown = problems.filter(({ at }) => wanted?.problems.some((other) => other.at === at))
+  // Nobody has to see what is missing before they want to publish. But a picture that someone
+  // deleted was there before, so nobody expects that.
+  const shown = problems.filter(
+    ({ at, problem }) => problem === 'gone' || wanted?.problems.some((other) => other.at === at),
+  )
   const errorOf = (at: string) => shown.filter((problem) => problem.at === at).map(say)[0]
 
   /** The field to go to. It can be on another tab, which has to be there first. */

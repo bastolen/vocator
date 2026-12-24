@@ -106,6 +106,8 @@ export function newBlock(type: Kind, id: string, blocks: Block[] = []): Block {
         level: leavesOf(blocks).some(({ type }) => type === 'heading') ? 2 : 1,
         text: [],
       }
+    case 'image':
+      return { id, type }
     case 'columns':
       return { id, type, columns: [1, 1].map((width) => ({ width, blocks: [] })) }
     case 'spacer':
@@ -312,6 +314,7 @@ export function setFallback(block: Leaf, field: string, fallback: string): Leaf 
       part.type === 'field' && part.field === field ? { ...part, fallback } : part,
     )
   if (block.type === 'line' || block.type === 'spacer') return block
+  if (block.type === 'image') return block
   if (block.type === 'text' || block.type === 'quote') {
     const lines = block.lines.map((line): Line => ({ ...line, text: change(line.text) }))
     return { ...block, lines }

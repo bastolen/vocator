@@ -487,6 +487,65 @@ test('a picture in a published version stays, and one in a draft can go', async 
   expect((await send(`${path}/${kept.id}`, remove)).status).toBe(200)
 })
 
+/** An email with every block that has a picture. */
+const withBlocks = (...[image]: Picture[]): Content => {
+  const words = [{ type: 'text' as const, text: 'Clay' }]
+  return {
+    ...{ format: 3, subject: words, preview: [] },
+    blocks: [{ id: 'i', type: 'image', picture: image!.id, alt: '' }],
+  }
+}
+
+test('every block with a picture counts as a use, in drafts and versions', async () => {
+  const data = await blank().png().toBuffer()
+  const pictures = [await upload(data)]
+  const { id, revision } = await email('Blocks', withBlocks(...pictures))
+  const uses = async ({ id }: Picture) => (await send(`${path}/${id}/uses`)).json()
+  for (const picture of pictures) {
+    expect(await uses(picture)).toEqual({
+      versions: [],
+      drafts: [{ id, name: 'Blocks' }],
+    })
+  }
+
+  expect((await publish(id, revision)).status).toBe(201)
+  const { html } = await (await send(`/auth/api/emails/${id}/html`)).json()
+  for (const { id } of pictures) {
+    expect(html).toContain(`${vocator.publicUrl}/media/${id}.png`)
+    await expectRefused(send(`${path}/${id}`, remove), 409, 'picture-in-version')
+  }
+  expect((await send(`/auth/api/emails/${id}`, remove)).status).toBe(200)
+
+  expect(await uses(pictures[0]!)).toEqual({ versions: [], drafts: [] })
+  expect((await send(`${path}/${pictures[0]!.id}`, remove)).status).toBe(200)
+})
+
+test('a draft says right away which block lost its picture', async () => {
+  const data = await blank().png().toBuffer()
+  const pictures = [await upload(data)]
+  const content = withBlocks(...pictures)
+  const { id, revision } = await email('Gone', content)
+  const problems = async () => (await (await send(`/auth/api/emails/${id}`)).json()).problems
+  expect(await problems()).toEqual([])
+  for (const { id } of pictures) await send(`${path}/${id}`, remove)
+  const gone = [{ at: 'i', problem: 'gone' }]
+  expect(await problems()).toEqual(gone)
+  await expectRefused(publish(id, revision), 409, 'picture-gone')
+  // Saving says it too, and the preview still works.
+  const json = { name: 'Gone', content, from: [revision], to: 'a'.repeat(32) }
+  expect(await (await send(`/auth/api/emails/${id}`, put(json))).json()).toEqual({ problems: gone })
+  expect((await send(`/auth/api/emails/${id}/preview`)).status).toBe(200)
+  // In the order of the email, whatever is wrong.
+  const blocks = content.blocks.map((block) => ({ ...block, link: 'x', alt: 'A' }))
+  await save(id, 'Gone', { ...content, subject: [], blocks } as Content)
+  expect((await problems()).map(({ at }: { at: string }) => at)).toEqual([
+    ...['subject', 'i-link', 'i'],
+  ])
+  // The blocks behind code are not in the email.
+  await save(id, 'Gone', { ...content, mjml: '<mjml><mj-body></mj-body></mjml>' })
+  expect(await problems()).toEqual([])
+})
+
 test('publishing and deleting at the same moment never leaves a version without its picture', async () => {
   const data = await blank().png().toBuffer()
   for (let round = 0; round < 10; round++) {

@@ -25,6 +25,7 @@ import {
 } from './email-content.ts'
 import { boxGroups, withGroup } from './email-blocks/section.ts'
 import { drawSpacer, hideSpacers } from './email-blocks/spacer.ts'
+import { drawImage, plainImage, withHeights } from './email-blocks/image.ts'
 import { scopeCss, type Home } from './email-css.ts'
 import {
   colourOf,
@@ -75,7 +76,7 @@ export interface WebLink {
 
 export type Put = (part: Pick<FieldPart, 'field' | 'fallback'>) => string
 /** Gives a link to a website its place. Another link stays as it is. */
-type PutLink = (link: string) => string
+export type PutLink = (link: string) => string
 
 const options = {
   // A wrapper in a wrapper gives good HTML, but MJML only allows it when that is asked for. It is
@@ -86,6 +87,14 @@ const options = {
   // Without this, MJML can load fonts from another company.
   fonts: {},
 }
+
+/** What is known about the pictures in an email. One that is not in here is left out. */
+export interface Media {
+  /** The address of this Vocator, for in front of the path of a picture. */
+  publicUrl: string
+  pictures: Map<string, { path: string; width: number; height: number }>
+}
+const noMedia: Media = { publicUrl: '', pictures: new Map() }
 
 /** Gmail leaves out all CSS at the top of an email when it is more than this, in bytes. */
 export const mostHeadCss = 16 * 1024
@@ -107,7 +116,7 @@ function findWarnings(html: string): Warning[] {
 }
 
 /** Makes the HTML and the plain text. What is unfinished in a draft is left out. */
-export async function render(content: Content, theme: Theme = ownLook) {
+export async function render(content: Content, theme: Theme = ownLook, media = noMedia) {
   // Nobody can write this in an email, because it is different every time.
   const mark = crypto.randomUUID()
   const places: Pieces = []
@@ -135,11 +144,11 @@ export async function render(content: Content, theme: Theme = ownLook) {
     return { html: cut(html), plain: cut(toPlain(html)), warnings: findWarnings(html) }
   }
   // MJML gets a tree and no text to read, so nothing that someone writes can become a tag of MJML.
-  const { html: made } = await mjml(withDefaults(toTree(content, theme, put, escape)), {
+  const { html: made } = await mjml(withDefaults(toTree(content, theme, put, escape, media)), {
     ...options,
     validationLevel: 'strict',
   })
-  const html = placeLinks(hideSpacers(made), putLink)
+  const html = placeLinks(hideSpacers(withHeights(made, media)), putLink)
   // The links come in the same order as in the HTML.
   const left = [...links]
   const sameLink: PutLink = (link) => {
@@ -156,6 +165,7 @@ export async function render(content: Content, theme: Theme = ownLook) {
       }
       if (block.type === 'list') return plainList(block, put, sameLink)
       if (block.type === 'quote') return plainQuote(block, put, sameLink)
+      if (block.type === 'image') return plainImage(block, sameLink)
       const text = write(block.text, put)
       if (block.type !== 'button') return text
       return [text, sameLink(goodLink(block) ?? '')].filter(Boolean).join(': ')
@@ -166,7 +176,7 @@ export async function render(content: Content, theme: Theme = ownLook) {
 }
 
 /** The blocks as MJML, for someone who goes on in code. A field is `{{firstName|friend}}` there. */
-export function toMjml(content: Content, theme: Theme = ownLook) {
+export function toMjml(content: Content, theme: Theme = ownLook, media = noMedia) {
   const put: Put = ({ field, fallback }) =>
     `{{${field}${fallback.trim() && `|${inCode(fallback)}`}}}`
   const draw = ({ tagName, attributes = {}, children, content }: Node, space: string): string => {
@@ -177,7 +187,7 @@ export function toMjml(content: Content, theme: Theme = ownLook) {
       return `${start}>\n${children.map((child) => draw(child, `${space}  `)).join('\n')}\n${space}</${tagName}>`
     return content ? `${start}>${content}</${tagName}>` : `${start} />`
   }
-  return `${draw(toTree(content, theme, put, inCode), '')}\n`
+  return `${draw(toTree(content, theme, put, inCode, media), '')}\n`
 }
 
 /** What is wrong in the MJML that someone wrote. */
@@ -335,7 +345,7 @@ function collectCss(all: ReturnType<typeof stylesOf>) {
 type Css = ReturnType<typeof collectCss>
 
 export const px = (size: number) => `${Math.round(size * 100) / 100}px`
-const writeBorder = ({ width, style, color }: FinalBorder) =>
+export const writeBorder = ({ width, style, color }: FinalBorder) =>
   width ? `${px(width)} ${style} ${color}` : 'none'
 const writeSides = (sides: NonNullable<Final['padding']>, rightToLeft: boolean) => {
   const { top, end, bottom, start } = sides
@@ -372,6 +382,7 @@ function toTree(
   theme: Theme,
   put: Put,
   safe: (text: string) => string,
+  media: Media,
 ): Node {
   const leaves = leavesOf(blocks)
   const direction = readsRightToLeft([...subject, ...leaves.flatMap(textOf)]) ? 'rtl' : 'ltr'
@@ -380,7 +391,7 @@ function toTree(
   // What puts styles into the elements reads braces as code, and would skip what is in between.
   const inlines = css.used || leaves.some(isWide)
   const text = inlines ? inCode : safe
-  const tools: Tools = { put, safe: text, rightToLeft, theme, email: style, css }
+  const tools: Tools = { put, safe: text, rightToLeft, theme, email: style, css, media }
 
   /** The look of a group, and of that only what someone chose. */
   const lookOf = (groups: Group[], kind: 'section' | 'columns' | 'column', own?: Style) => {
@@ -593,7 +604,8 @@ const decode = (text: string) =>
 const inCode = (text: string) =>
   escape(text).replace(/[{}|]/g, (character) => `&#${character.charCodeAt(0)};`)
 
-const goodLink = ({ link }: { link: string }) => (isGoodLink(link.trim()) ? link.trim() : undefined)
+export const goodLink = ({ link }: { link: string }) =>
+  isGoodLink(link.trim()) ? link.trim() : undefined
 
 const isWebLink = (link: string) => /^https?:/i.test(link)
 
@@ -632,6 +644,7 @@ export interface Tools {
   theme: Theme
   email?: EmailStyle
   css: Css
+  media: Media
 }
 
 function draw(block: Leaf, groups: Group[], tools: Tools): Node {
@@ -661,6 +674,12 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
   const pixelsHigh = px(Math.round(fontSize * lineHeight))
 
   switch (block.type) {
+    case 'image':
+      return drawImage(block, final, tools, {
+        ...{ padding: '10px 25px', align },
+        ...box,
+        ...css.add('image', block.style),
+      })
     case 'heading': {
       const level = block.level ?? 1
       const weight = bold ? '' : ';font-weight:400'

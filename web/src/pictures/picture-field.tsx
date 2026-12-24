@@ -28,7 +28,7 @@ export interface PictureFieldProps {
  * Chooses a picture for an email: a new one, or one that is there already. Do not put it inside a
  * `<form>`, because its dialogs have forms of their own.
  */
-function PictureField({ label, value, onChange, error, linked }: PictureFieldProps) {
+export function PictureField({ label, value, onChange, error, linked }: PictureFieldProps) {
   const text = useWords(pictureWords)
   const [choosing, setChoosing] = useState(false)
   const frame = useRef<HTMLDivElement>(null)

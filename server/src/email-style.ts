@@ -204,6 +204,7 @@ const defaults: Record<string, Style> = {
     align: 'center',
   },
   spacer: { padding: { top: 0, end: 0, bottom: 0, start: 0 } },
+  image: { padding: { top: 10, end: 25, bottom: 10, start: 25 }, align: 'center' },
   ...{ section: {}, columns: {}, column: {} },
 }
 
@@ -219,6 +220,7 @@ const follows: Record<string, readonly (typeof passedOn)[number][]> = {
   pullQuote: ['color', 'linkColor', 'font'],
   line: ['align'],
   spacer: [],
+  image: ['align'],
   // The bullets of a list only make sense at the start.
   list: ['color', 'linkColor', 'font', 'fontSize', 'lineHeight'],
 }

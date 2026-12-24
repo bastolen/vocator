@@ -168,7 +168,7 @@ export async function createApp({
   api.put('/account', allow('signed-in'), auth.changeAccount)
   api.put('/account/mode', allow('signed-in'), auth.changeMode)
   api.use('/users', usersRouter({ db, auth, allow, mail }))
-  api.use('/emails', emailsRouter({ db, allow, mail }))
+  api.use('/emails', emailsRouter({ db, allow, publicUrl, mail }))
   api.use('/pictures', picturesRouter({ db, allow }))
   api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups))
   api.use('/addresses', adminOnly, auth.confirmChanges, addressesRouter(db, addresses))

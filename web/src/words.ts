@@ -67,6 +67,7 @@ const en = {
     'picture-too-heavy': 'This picture stays larger than 10 MB. Make it smaller first.',
     'too-many-pictures': 'Wait until your other pictures are uploaded.',
     'picture-in-version': 'A published version of an email has this picture, so it has to stay.',
+    'picture-gone': 'A picture in this email was deleted. Choose another one.',
     'start-again': 'Another code was made in the meantime. Close this and start again.',
     'last-step': 'Administrators need an app or a passkey. Add another one first.',
     'no-step': 'This is switched off already.',
@@ -572,6 +573,7 @@ const nl: typeof en = {
     'too-many-pictures': 'Wacht tot je andere afbeeldingen zijn geüpload.',
     'picture-in-version':
       'Deze afbeelding zit in een gepubliceerde versie van een e-mail en moet dus blijven.',
+    'picture-gone': 'Een afbeelding in deze e-mail is verwijderd. Kies een andere.',
     'start-again': 'Er is intussen een andere code gemaakt. Sluit dit en begin opnieuw.',
     'last-step': 'Beheerders hebben een app of passkey nodig. Voeg eerst een andere toe.',
     'no-step': 'Dit is al uitgeschakeld.',

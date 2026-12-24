@@ -8,6 +8,7 @@ import {
   Content,
   findProblems,
   isGoodAddress,
+  leavesOf,
   newContent,
   Words,
   type Part,
@@ -27,7 +28,7 @@ import {
 import { fail } from './errors.ts'
 import { previewHeaders } from './headers.ts'
 import type { Mail } from './mail.ts'
-import { keepPictures } from './pictures.ts'
+import { findGone, keepPictures, picturesOf } from './pictures.ts'
 
 // pg would turn a list into a list of PostgreSQL, so it has to be written as text.
 type List<T> = ColumnType<T, string, never>
@@ -90,12 +91,18 @@ const people: Record<'sample' | 'nobody', Person> = {
 interface Options {
   db: Kysely<Database>
   allow: PluginContext['allow']
+  /** The address of this Vocator, for the pictures in an email. */
+  publicUrl: string
   mail: Mail
 }
 
 /** The routes to write emails, at `/auth/api/emails`. The emails of Vocator itself are in `emails/`. */
-export function emailsRouter({ db, allow, mail }: Options) {
+export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
   const router = Router()
+  const mediaOf = async (db: Kysely<Database>, content: Content) => ({
+    publicUrl,
+    pictures: await picturesOf(db, content),
+  })
 
   router.get('/', allow('emails.view'), async (_request, response) => {
     const emails = await db
@@ -148,7 +155,8 @@ export function emailsRouter({ db, allow, mail }: Options) {
       .where('emailId', '=', id)
       .orderBy('number', 'desc')
       .execute()
-    response.json({ ...email, problems: await problemsOf(email.draft), versions, people })
+    const problems = await allProblemsOf(email.draft)
+    response.json({ ...email, problems, versions, people })
   })
 
   // The draft saves by itself, so this is not in the activity log.
@@ -172,7 +180,7 @@ export function emailsRouter({ db, allow, mail }: Options) {
         .executeTakeFirst()
       throw email ? draftChanged() : noEmail()
     }
-    response.json({ problems: await problemsOf(content) })
+    response.json({ problems: await allProblemsOf(content) })
   })
 
   router.post('/:id/copy', allow('emails.edit'), async (request, response) => {
@@ -209,7 +217,8 @@ export function emailsRouter({ db, allow, mail }: Options) {
       if ((await problemsOf(email.draft)).length) {
         throw fail(400, 'This email is not finished.', 'not-finished')
       }
-      const { html, plain } = await render(email.draft)
+      const media = await mediaOf(transaction, email.draft)
+      const { html, plain } = await render(email.draft, undefined, media)
       const version = await transaction
         .insertInto('emailVersions')
         .values({
@@ -320,7 +329,9 @@ export function emailsRouter({ db, allow, mail }: Options) {
       .where('id', '=', id)
       .executeTakeFirst()
     if (!email) throw noEmail()
-    response.json({ mjml: email.draft.mjml ?? toMjml(email.draft) })
+    const { draft } = email
+    if (draft.mjml !== undefined) return void response.json({ mjml: draft.mjml })
+    response.json({ mjml: toMjml(draft, undefined, await mediaOf(db, draft)) })
   })
 
   router.post('/:id/test', allow('emails.edit'), async (request, response) => {
@@ -378,7 +389,19 @@ export function emailsRouter({ db, allow, mail }: Options) {
     if (!email) throw noEmail()
     const { name, draft } = email
     const { subject, replyTo } = draft
-    return { name, number: undefined, subject, replyTo, ...(await render(draft)) }
+    const made = await render(draft, undefined, await mediaOf(db, draft))
+    return { name, number: undefined, subject, replyTo, ...made }
+  }
+
+  /** Also the pictures that are gone. Publishing finds those itself, see `keepPictures`. */
+  const allProblemsOf = async (content: Content) => {
+    const order = content.blocks.flatMap((block) =>
+      [block, ...leavesOf([block])].map(({ id }) => id),
+    )
+    // What is about the whole email has no block, so it comes first.
+    const placeOf = ({ at }: Problem) => order.findIndex((id) => at === id || at === `${id}-link`)
+    const problems = [...(await problemsOf(content)), ...(await findGone(db, content))]
+    return problems.sort((one, other) => placeOf(one) - placeOf(other))
   }
 
   return router

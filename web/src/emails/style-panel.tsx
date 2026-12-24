@@ -63,6 +63,13 @@ const passes: Options = {
   typography: { font: 'menu', fontSize: 'menu', lineHeight: 'menu', align: 'menu' },
 }
 
+const pictureOptions: Options = {
+  layout: { align: 'first', width: 'first' },
+  border: { borderRadius: 'first', border: 'menu' },
+  spacing: { padding: 'menu' },
+  color: { background: 'menu' },
+}
+
 /** The options of each kind of block. A kind that is not in here has none. */
 const optionsOf: Record<string, Options> = {
   text: words,
@@ -89,6 +96,7 @@ const optionsOf: Record<string, Options> = {
     spacing: { padding: 'menu' },
     color: { background: 'advanced' },
   },
+  image: pictureOptions,
   spacer: { color: { background: 'menu' }, border: { border: 'advanced' } },
   columns: {
     layout: { verticalAlign: 'first', gap: 'first', reverse: 'advanced' },
@@ -279,6 +287,7 @@ export function StylePanel({
             {now.width !== 'full' && (styled.type !== 'line' || now.width !== undefined) && (
               <Amount
                 label={label}
+                hint={isPicture ? text.ownWidth : undefined}
                 unit="px"
                 value={chosen.width as number}
                 {...{ min: 1, max: 900 }}
@@ -306,9 +315,11 @@ export function StylePanel({
   }
 
   const isButton = styled.type === 'button'
+  const isPicture = styled.type === 'image'
   const labelOf = (key: Key): string => {
     if (key === 'background' && isButton) return text.buttonColor
-    if (key === 'align' && !['button', 'line'].includes(styled.type)) return text.options.align
+    if (key === 'align' && !['button', 'line', 'image'].includes(styled.type))
+      return text.options.align
     if (key === 'align') return text.alignSelf
     if (key === 'border' && styled.type === 'line') return text.line
     return text.options[key]

@@ -15,8 +15,8 @@ HTML and use it somewhere else.
 2. Under **Details**, write the subject and the preview text. The inbox shows the preview text after the
    subject.
 3. Under **Editor**, add blocks: a heading, a text, a list, a quote, a button,
-   columns, a group, a divider or a
-   spacer. Choose one at the side, or drag it to its place.
+   columns, a group, a divider, a spacer, or an
+   [image](#pictures). Choose one at the side, or drag it to its place.
 
 Click a block to change it. The toolbar above the email then has what you can do with it: move, duplicate or
 delete it, make text bold or italic, or add a link. **Turn into** makes a text, a heading, a list or a quote
@@ -138,6 +138,54 @@ You cannot publish an email with an empty group. In the preview and in a test, a
 
 A **Spacer** is empty space, from 4 to 200 pixels high. Drag its bottom edge, or type the height in the
 settings. People with a screen reader do not notice it.
+
+## Pictures
+
+An **Image** shows one picture. Choose **Choose a picture** in the block, or drop a file on the field in its
+settings.
+
+An image is as wide as the picture itself, but never wider than the email or its column. Give it another
+**Width**, or turn on **Full width**. On a phone, a picture that does not fit gets smaller.
+
+With **Link**, the picture opens a page when someone clicks it.
+
+### Alt text
+
+Write in **Alt text** what someone misses who cannot see the picture. Turn on **Decorative** when the
+picture is only decoration, or when the text next to it says the same. Then a screen reader skips it.
+
+A picture with a link always needs an alt text that says where the link goes. You can only publish when
+every picture has an alt text or is decorative.
+
+### What happens to a file
+
+Vocator takes JPEG, PNG, GIF and WebP files of at most 10 MB and 50 million pixels. For an animation, all
+its frames count together. You can also choose a picture that is there already.
+
+Vocator makes a new picture of each file:
+
+- What was hidden in it is gone, such as where a photo was taken.
+- A picture that is wider than 1800 pixels becomes 1800 pixels wide.
+- WebP becomes JPEG, or PNG when it is partly transparent, because many inboxes do not show WebP.
+- An animated GIF keeps moving. An animated WebP becomes a GIF, and an animated PNG stands still.
+
+:::caution
+Inboxes have to load your pictures, so anyone who has the address of a picture can open it, without
+signing in. The address is too long to guess. Do not upload anything that has to stay secret.
+
+The address starts with the [address of your Vocator](../install/settings.md). Pictures in emails that you
+sent before stop working when you change it.
+:::
+
+### Delete a picture
+
+You cannot delete a picture that is in a published version, because a version never changes. Vocator
+shows which emails have it.
+
+Before you delete another picture, Vocator shows which drafts have it. A draft then says at the block that
+its picture was deleted, and you can only publish it after you choose another one. Emails that you sent or
+copied to somewhere else cannot show a deleted picture any more, although an inbox can keep its own copy
+for a long time.
 
 ## With the keyboard
 

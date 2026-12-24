@@ -58,6 +58,10 @@ const Item = z.object({ text: Parts, level: z.int().min(1).max(deepest).optional
 export const firstNumber = { least: 0, most: 9999 }
 /** The height of a spacer in pixels. */
 export const spacerHeight = { least: 4, most: 200, standard: 20 }
+/** A picture from the library, by its id. */
+const picture = z.uuid().toLowerCase()
+/** Without it, nobody said yet what is in the picture. Empty when it is only decoration. */
+const alt = Words(500).optional()
 const leaves = [
   z.object({
     id,
@@ -99,6 +103,10 @@ const leaves = [
     /** In pixels. */
     height: z.int().min(spacerHeight.least).max(spacerHeight.most),
     style,
+  }),
+  z.object({
+    ...{ id, type: z.literal('image'), align, style },
+    ...{ picture: picture.optional(), alt, link: Words(2000).optional() },
   }),
 ] as const
 const Leaf = z.discriminatedUnion('type', leaves)
@@ -204,7 +212,7 @@ export const isGoodAddress = (address: string) =>
 export interface Problem {
   /** `subject`, `replyTo`, `blocks`, `mjml`, the id of a block, or that id with `-link`. */
   at: string
-  problem: 'empty' | 'link' | 'address' | 'code'
+  problem: 'empty' | 'link' | 'address' | 'code' | 'picture' | 'gone' | 'alt'
   /** What MJML says about it, in English. */
   detail?: string
 }
@@ -242,9 +250,15 @@ export const stylesOf = (
   ...leavesOf(blocks).map(({ style }) => style),
 ]
 
+export type Image = Extract<Leaf, { type: 'image' }>
+
+/** The pictures that a block shows. */
+export const picturesIn = (block: Leaf): string[] =>
+  block.type === 'image' && block.picture ? [block.picture] : []
+
 /** What someone wrote in a block. */
 export const textOf = (block: Leaf): Part[] =>
-  block.type === 'line' || block.type === 'spacer'
+  block.type === 'line' || block.type === 'spacer' || block.type === 'image'
     ? []
     : block.type === 'text' || block.type === 'quote'
       ? block.lines.flatMap(({ text }) => text)
@@ -277,6 +291,16 @@ export function nest(items: Item[]): Branch[] {
 export const startOf = ({ items, start, reversed }: List) =>
   start ?? (reversed ? nest(items).length : 1)
 
+function imageProblems({ id: at, picture, alt, link = '' }: Image): Problem[] {
+  if (!picture) return [{ at, problem: 'picture' }]
+  const isLink = Boolean(link.trim())
+  return [
+    // A link has to say where it goes, so its picture is never only decoration.
+    ...(alt === undefined || (isLink && !alt.trim()) ? [{ at, problem: 'alt' as const }] : []),
+    ...(isLink && !isGoodLink(link.trim()) ? [{ at: `${at}-link`, problem: 'link' as const }] : []),
+  ]
+}
+
 /** What has to change before this can be published. A draft may be unfinished. */
 export function findProblems({ subject, replyTo, blocks, mjml }: Content): Problem[] {
   const problems: Problem[] = []
@@ -297,6 +321,10 @@ export function findProblems({ subject, replyTo, blocks, mjml }: Content): Probl
     }
     for (const leaf of leavesOf([block])) {
       if (leaf.type === 'line' || leaf.type === 'spacer') continue
+      if (leaf.type === 'image') {
+        problems.push(...imageProblems(leaf))
+        continue
+      }
       const text = textOf(leaf)
       if (isEmpty(text)) problems.push({ at: leaf.id, problem: 'empty' })
       else if (text.some(({ link }) => link !== undefined && !isGoodLink(link.trim())))

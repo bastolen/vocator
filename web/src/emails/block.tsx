@@ -12,6 +12,7 @@ import {
   CopyIcon,
   CursorClickIcon,
   DotsSixVerticalIcon,
+  ImageIcon,
   LinkIcon,
   ListBulletsIcon,
   ListNumbersIcon,
@@ -110,6 +111,7 @@ import {
 } from './blocks.ts'
 import { newId } from './draft.ts'
 import { GroupBlock } from './group.tsx'
+import { ImageBlock } from './image.tsx'
 import { boxCss, classesOf, groupsOf, mergeStyle, textCss, type Look } from './look.ts'
 import { canMove, EditText, moveItem, useTextEditor, type Written as Words } from './rich-text.tsx'
 import { SpacerBlock } from './spacer.tsx'
@@ -127,6 +129,7 @@ export const blockIcons = {
   line: MinusIcon,
   spacer: ArrowsVerticalIcon,
   section: BoundingBoxIcon,
+  image: ImageIcon,
 }
 
 export type Way = Parameters<typeof step>[2]
@@ -1280,6 +1283,7 @@ export function AnyBlock({ block, tools }: { block: Block; tools: Tools }) {
   if (block.type === 'columns') return <ColumnsBlock block={block} label={label} tools={tools} />
   if (block.type === 'section') return <GroupBlock block={block} label={label} tools={tools} />
   if (block.type === 'spacer') return <SpacerBlock block={block} label={label} tools={tools} />
+  if (block.type === 'image') return <ImageBlock block={block} label={label} tools={tools} />
   if (block.type !== 'line') {
     // Each kind has its own way of typing.
     return <WrittenBlock key={block.type} block={block} label={label} tools={tools} />

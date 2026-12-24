@@ -3,7 +3,7 @@ import express, { Router, type RequestHandler } from 'express'
 import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { changes, record } from './activity.ts'
-import { Words, type Content } from './email-content.ts'
+import { leavesOf, picturesIn, Words, type Content, type Problem } from './email-content.ts'
 import { fail, isLinked } from './errors.ts'
 import { mediaHeaders } from './headers.ts'
 import { pictureTypes, remakeInTurn, type PictureType } from './picture-file.ts'
@@ -38,6 +38,7 @@ const Search = z.object({
 
 const uuid = '[\\da-f]{8}(?:-[\\da-f]{4}){3}-[\\da-f]{12}'
 const fileName = new RegExp(`^(${uuid})\\.(\\w+)$`)
+const chosenPicture = new RegExp(`"picture":"(${uuid})"`, 'gi')
 const writtenPicture = new RegExp(`/media/(${uuid})\\.`, 'gi')
 
 /** Everything but the picture itself. */
@@ -215,17 +216,44 @@ export function mediaRouter(db: Kysely<Database>) {
   return router
 }
 
+/** What an email has to know about the pictures in its blocks. Deleted ones are not in it. */
+export async function picturesOf(db: Kysely<Database>, { blocks }: Content) {
+  const ids = leavesOf(blocks).flatMap((block) => picturesIn(block))
+  if (!ids.length) return new Map<string, never>()
+  const found = await db
+    .selectFrom('pictures')
+    .select(['id', 'type', 'width', 'height'])
+    .where(sql<boolean>`id = any(${ids}::uuid[])`)
+    .execute()
+  return new Map(found.map((picture) => [picture.id, withPath(picture)]))
+}
+
+/** The places in an email where a picture was that someone deleted. */
+export async function findGone(db: Kysely<Database>, content: Content): Promise<Problem[]> {
+  // The blocks behind code are not in the email.
+  if (content.mjml !== undefined) return []
+  const pictures = await picturesOf(db, content)
+  return leavesOf(content.blocks).flatMap((block) =>
+    picturesIn(block)
+      .filter((picture) => !pictures.has(picture))
+      .map((): Problem => ({ at: block.id, problem: 'gone' })),
+  )
+}
+
 /**
- * Writes down which pictures a new version needs, so nobody can delete them. It finds them by their
- * address in the code.
+ * Writes down which pictures a new version needs, so nobody can delete them. It also finds the ones
+ * that someone wrote as an address in code.
  */
 export async function keepPictures(
   transaction: Kysely<Database>,
   versionId: string,
   { content, html }: { content: Content; html: unknown },
 ) {
-  const written = JSON.stringify([content, html]).matchAll(writtenPicture)
-  const ids = [...new Set([...written].map(([, id]) => id!.toLowerCase()))]
+  const find = (pattern: RegExp, value: unknown) =>
+    [...JSON.stringify(value).matchAll(pattern)].map(([, id]) => id!.toLowerCase())
+  const chosen = find(chosenPicture, content)
+  const written = find(writtenPicture, [content, html])
+  const ids = [...new Set([...chosen, ...written])]
   if (!ids.length) return
   const found = await transaction
     .selectFrom('pictures')
@@ -233,6 +261,11 @@ export async function keepPictures(
     .where(sql<boolean>`id = any(${ids}::uuid[])`)
     .forKeyShare()
     .execute()
+  const there = new Set(found.map(({ id }) => id))
+  // An address in code can be of another website. The blocks behind code are not in the email.
+  if (content.mjml === undefined && chosen.some((id) => !there.has(id))) {
+    throw fail(409, 'A picture in this email was deleted. Choose another one.', 'picture-gone')
+  }
   if (!found.length) return
   await transaction
     .insertInto('emailVersionPictures')

@@ -1,0 +1,52 @@
+import { useWords } from '@vocator/ui-kit'
+import type { Image } from '../../../server/src/email-content.ts'
+import { PictureField } from '../pictures/picture-field.tsx'
+import { finalOf, Frame, type Tools } from './block.tsx'
+import { mediaWords } from './media-words.ts'
+import { PictureLook, enter, LinkField, NoPicture } from './media.tsx'
+import { emailWords } from './words.ts'
+
+export function ImageBlock({ block, label, tools }: { block: Image; label: string; tools: Tools }) {
+  const text = useWords(mediaWords)
+  const own = useWords(emailWords)
+  const { picture, alt, link } = block
+  return (
+    <Frame
+      block={block}
+      label={label}
+      tools={tools}
+      onEnter={picture ? undefined : () => enter(block.id)}
+      settings={
+        <>
+          <PictureField
+            label={text.image}
+            value={picture ? { picture, alt } : undefined}
+            linked={Boolean(link?.trim())}
+            onChange={(next) =>
+              tools.change(
+                { ...block, picture: next?.picture, alt: next?.alt },
+                next?.picture === picture ? undefined : '',
+              )
+            }
+          />
+          <LinkField
+            label={own.link}
+            hint={text.linkHint}
+            value={link}
+            onChange={(link) => tools.change({ ...block, link: link || undefined })}
+          />
+        </>
+      }
+    >
+      <PictureLook block={block} final={finalOf(block, tools)}>
+        {!picture && (
+          <NoPicture
+            onChoose={({ id, alt }) =>
+              tools.change({ ...block, picture: id, alt: alt || undefined }, '')
+            }
+          />
+        )}
+      </PictureLook>
+    </Frame>
+  )
+}

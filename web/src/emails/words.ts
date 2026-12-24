@@ -78,6 +78,7 @@ const en = {
     line: 'Divider',
     spacer: 'Spacer',
     section: 'Group',
+    image: 'Image',
   },
   addHere: 'Add',
   howToMove:
@@ -182,9 +183,15 @@ const en = {
           ? 'Give a full reply-to address, such as name@example.com'
           : at === 'blocks'
             ? 'Add at least one block.'
-            : problem === 'link'
-              ? `${block}: give a full address, such as https://example.com`
-              : `${block}: write something, or delete it.`,
+            : problem === 'picture'
+              ? `${block}: choose a picture, or delete it.`
+              : problem === 'gone'
+                ? `${block}: the picture was deleted. Choose another one.`
+                : problem === 'alt'
+                  ? `${block}: write an alt text. Without a link, you can also turn on Decorative.`
+                  : problem === 'link'
+                    ? `${block}: give a full address, such as https://example.com`
+                    : `${block}: write something, or delete it.`,
 
   nothingInside: (block: string) => `${block}: add a block to it, or delete it.`,
 
@@ -311,6 +318,7 @@ const nl: typeof en = {
     line: 'Scheidingslijn',
     spacer: 'Witruimte',
     section: 'Groep',
+    image: 'Afbeelding',
   },
   addHere: 'Toevoegen',
   howToMove:
@@ -409,9 +417,15 @@ const nl: typeof en = {
           ? 'Geef een volledig antwoordadres, zoals naam@example.com'
           : at === 'blocks'
             ? 'Voeg minstens één blok toe.'
-            : problem === 'link'
-              ? `${block}: geef een volledig adres, zoals https://example.com`
-              : `${block}: schrijf iets, of verwijder dit blok.`,
+            : problem === 'picture'
+              ? `${block}: kies een afbeelding, of verwijder dit blok.`
+              : problem === 'gone'
+                ? `${block}: de afbeelding is verwijderd. Kies een andere.`
+                : problem === 'alt'
+                  ? `${block}: schrijf een alt-tekst. Zonder link kun je ook Decoratief aanzetten.`
+                  : problem === 'link'
+                    ? `${block}: geef een volledig adres, zoals https://example.com`
+                    : `${block}: schrijf iets, of verwijder dit blok.`,
 
   nothingInside: (block) => `${block}: voeg er een blok aan toe, of verwijder dit blok.`,
 

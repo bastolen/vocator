@@ -355,3 +355,7 @@ test('a heading, a text and a list turn into each other with all their words', (
   expect(show([heading])).toBe('a')
   expect(tell([turnInto(heading as never, 'list', [])])).toEqual(['list(Hi firstName,Bye)'])
 })
+
+test('a new image is empty, and the server accepts it', () => {
+  expect(show([newBlock('image', 'i')])).toBe('i')
+})
