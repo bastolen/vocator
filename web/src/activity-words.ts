@@ -84,6 +84,7 @@ const en = {
     template: 'Templates',
     mail: 'Email',
     pattern: 'Patterns',
+    contact: 'Contacts',
     plugin: 'Plugins',
   } as Record<string, string>,
   kinds: {
@@ -283,6 +284,11 @@ const en = {
       label: 'Pattern deleted',
       sentence: (who, what) => `${who} deleted the pattern ${what}`,
     },
+    'contact.deleted': {
+      label: 'Contacts deleted',
+      sentence: (who, _what, { contacts }) =>
+        `${who} deleted ${plural('en', Number(contacts), { one: '1 contact', other: `${contacts} contacts` })}`,
+    },
     'plugin.added': {
       label: 'Plugin added',
       sentence: (_who, what) => `The plugin ${what} was added`,
@@ -368,6 +374,7 @@ const nl: typeof en = {
     template: 'Templates',
     mail: 'E-mail',
     pattern: 'Patronen',
+    contact: 'Contacten',
     plugin: 'Plugins',
   },
   kinds: {
@@ -587,6 +594,11 @@ const nl: typeof en = {
     'pattern.deleted': {
       label: 'Patroon verwijderd',
       sentence: (who, what) => `${who} heeft het patroon ${what} verwijderd`,
+    },
+    'contact.deleted': {
+      label: 'Contacten verwijderd',
+      sentence: (who, _what, { contacts }) =>
+        `${who} heeft ${plural('nl', Number(contacts), { one: '1 contact', other: `${contacts} contacten` })} verwijderd`,
     },
     'plugin.added': {
       label: 'Plugin toegevoegd',

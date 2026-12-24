@@ -77,6 +77,7 @@ export const kinds = [
   'pattern.published',
   'pattern.discarded',
   'pattern.deleted',
+  'contact.deleted',
   'plugin.added',
   'plugin.updated',
   'plugin.removed',

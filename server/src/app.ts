@@ -7,6 +7,7 @@ import { record, recordPlugins } from './activity.ts'
 import { activityRouter } from './activity-routes.ts'
 import { addressesRouter, createAddresses } from './addresses.ts'
 import { createAuth } from './auth.ts'
+import { contactsRouter } from './contacts.ts'
 import { emailsRouter } from './emails.ts'
 import { createRedirects, isPage } from './redirects.ts'
 import { migrate } from './database.ts'
@@ -174,6 +175,7 @@ export async function createApp({
   api.put('/account', allow('signed-in'), auth.changeAccount)
   api.put('/account/mode', allow('signed-in'), auth.changeMode)
   api.use('/users', usersRouter({ db, auth, allow, mail }))
+  api.use('/contacts', contactsRouter({ db, allow }))
   // Plugins start later, and add their blocks then.
   const maker = { publicUrl, plugins: createPluginBlocks() }
   api.use('/emails', emailsRouter({ db, allow, maker, mail }))

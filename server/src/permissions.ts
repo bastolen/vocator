@@ -42,6 +42,28 @@ export const usualTitles: Record<string, Titled> = {
 /** The permissions of Vocator itself. Each feature adds its category here. */
 export const corePermissions: PermissionGroup[] = [
   {
+    ...{ id: 'contacts', title: 'Contacts', titles: { nl: 'Contacten' }, plugin: false },
+    permissions: [
+      {
+        ...{ key: 'contacts.view', ...usualTitles.view!, owned: true },
+        description: 'See contacts with their details, tags and owner.',
+        descriptions: { nl: 'Contacten zien, met hun gegevens, tags en eigenaar.' },
+      },
+      {
+        ...{ key: 'contacts.edit', ...usualTitles.edit!, owned: true, needs: 'contacts.view' },
+        description: 'Add contacts, and change their details, tags and owner.',
+        descriptions: {
+          nl: 'Contacten toevoegen, en hun gegevens, tags en eigenaar wijzigen.',
+        },
+      },
+      {
+        ...{ key: 'contacts.delete', ...usualTitles.delete!, owned: true, needs: 'contacts.view' },
+        description: 'Delete contacts for good.',
+        descriptions: { nl: 'Contacten definitief verwijderen.' },
+      },
+    ],
+  },
+  {
     ...{ id: 'emails', title: 'Emails', titles: { nl: 'E-mails' }, plugin: false },
     permissions: [
       {

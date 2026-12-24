@@ -1,6 +1,6 @@
 import type { BlockLook } from './email.ts'
 import type { RequestHandler, Router } from 'express'
-import type { Expression, Generated, Kysely, SqlBool } from 'kysely'
+import type { ColumnType, Expression, Generated, Kysely, SqlBool } from 'kysely'
 
 /** The database tables. Vocator and plugins add theirs with `declare module`. */
 export interface Database {
@@ -26,6 +26,30 @@ export interface Database {
     admin: Generated<boolean>
     permissions: Permissions
   }
+  /** Read them with `reach('contacts.view', 'contacts.ownerId')`, because a role can be limited. */
+  contacts: {
+    id: Generated<string>
+    /** In small letters. Contacts can only share one if each has an external ID. */
+    email: string | null
+    /** The number or code that someone has in another system. */
+    externalId: string | null
+    firstName: string | null
+    lastName: string | null
+    phone: string | null
+    /** The colleague who looks after this person. */
+    ownerId: string | null
+    createdBy: string | null
+    createdAt: Generated<Date>
+    changedAt: Generated<Date>
+    /** When they last did something themselves. Change it only with `contactWasActive`. */
+    activeAt: ColumnType<Date | null, Date | null | undefined, Date>
+    /** False for an anonymous visitor, who has no email address and no external ID. */
+    known: ColumnType<boolean, never, never>
+    sortName: ColumnType<string | null, never, never>
+    search: ColumnType<string, never, never>
+  }
+  tags: { id: Generated<string>; name: string }
+  contactTags: { contactId: string; tagId: string }
 }
 
 /** Whose items a permission covers: your own, those of everyone with your role, or all. */
