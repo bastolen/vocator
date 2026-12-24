@@ -1,6 +1,6 @@
 # What Vocator needs while you work on it. `pnpm dev` starts it. It has nothing to do with the
-# Vocator that compose.yaml runs.
-name: vocator-dev
+# Vocator that compose.yaml runs. The database is in docker/database, which Git ignores.
+name: vocator
 
 services:
   db:
@@ -9,7 +9,7 @@ services:
       POSTGRES_USER: vocator
       POSTGRES_PASSWORD: vocator
     ports: ['127.0.0.1:5434:5432']
-    volumes: [database:/var/lib/postgresql]
+    volumes: ['./docker/database:/var/lib/postgresql']
     healthcheck:
       test: pg_isready -U vocator
       interval: 1s
@@ -23,6 +23,3 @@ services:
       test: ['CMD', '/mailpit', 'readyz']
       interval: 1s
       retries: 30
-
-volumes:
-  database:

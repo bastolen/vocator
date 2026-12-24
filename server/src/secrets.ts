@@ -45,7 +45,8 @@ const encrypted = ['secret', 'newSecret', 'backupCodes'] as const
 
 /**
  * Encrypts everything again that still has an older secret, so that one can go from SECRET. What
- * needs a secret that is not there stays as it is, for when someone puts that secret back.
+ * needs a secret that is not there stays as it is, for when someone puts that secret back. Vocator
+ * then says so, also when a different secret has the same version.
  */
 export async function useNewestSecret(db: Kysely<Database>, vault: Vault) {
   await renewSettings(db, vault)
@@ -57,12 +58,10 @@ export async function useNewestSecret(db: Kysely<Database>, vault: Vault) {
   for (const { userId, ...row } of rows) {
     for (const column of encrypted) {
       const old = row[column]
-      if (!old || vault.hasNewestSecret(old)) continue
+      if (!old) continue
       const text = await vault.decrypt(old).catch(() => undefined)
-      if (text === undefined) {
-        unreadable.add(userId)
-        continue
-      }
+      if (text === undefined) unreadable.add(userId)
+      if (text === undefined || vault.hasNewestSecret(old)) continue
       await db
         .updateTable('secondSteps')
         .set({ [column]: await vault.encrypt(text) })
@@ -86,10 +85,11 @@ async function renewSettings(db: Kysely<Database>, vault: Vault) {
     const renewed: Record<string, unknown> = {}
     for (const [key, setting] of Object.entries(value)) {
       const old = (setting as Partial<Encrypted> | null)?.encrypted
-      if (!old || vault.hasNewestSecret(old)) continue
+      if (!old) continue
       const text = await vault.decrypt(old).catch(() => undefined)
-      if (text !== undefined) renewed[key] = { encrypted: await vault.encrypt(text) }
-      else {
+      if (text !== undefined) {
+        if (!vault.hasNewestSecret(old)) renewed[key] = { encrypted: await vault.encrypt(text) }
+      } else {
         console.warn(
           `Vocator cannot read the saved setting "${name}", because the secret it was made with is not in SECRET.`,
         )

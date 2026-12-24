@@ -30,6 +30,24 @@ Emails go to an inbox on your own computer, at http://localhost:4103, unless you
 server in **Settings**, under **Email**. To try that page, use `127.0.0.1` with port `4102`. The
 database and the inbox have nothing to do with a Vocator that you really use.
 
+## Your data
+
+The files of the database are in `docker/database`, in the folder of the project. Git ignores
+everything in `docker`, so a new `git clone` does not have your data, and `git clean -fdx` deletes it.
+
+To continue on another computer:
+
+1. Stop `pnpm dev`, and run `docker compose --file compose.dev.yaml down`.
+2. Copy the whole folder of the project, with the hidden files.
+3. On the other computer, run `pnpm install` and `pnpm dev`.
+
+One of the hidden files is `.env`. When it has a `SECRET`, `pnpm dev` signs the login cookies with it and
+encrypts authenticator apps and passwords for email in the database. Without the same `SECRET`,
+Vocator cannot read those any more.
+
+Never copy the folder while the database runs, because the copy can be broken. The databases
+of your other worktrees are in the same place.
+
 ## Check your work
 
 ```bash

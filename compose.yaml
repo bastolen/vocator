@@ -1,5 +1,5 @@
 # The values in ${…} come from .env, which ./setup.sh makes. See .env.example.
-name: vocator
+name: vocator-server
 
 services:
   vocator:

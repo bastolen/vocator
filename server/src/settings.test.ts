@@ -71,5 +71,11 @@ test('a secret is encrypted, and stays readable with a new SECRET', async () => 
   expect(warn.mock.calls.join()).toContain('"post"')
   expect(await open({}, `3:${third}`).saved()).toEqual({ version: 1, broken: true })
   expect(await open({}, `3:${third},2:${second}`).read()).toEqual(saved)
+
+  // A different secret with the same number.
+  warn.mockClear()
+  await useNewestSecret(db, createVault(`2:${third}`))
+  expect(warn.mock.calls.join()).toContain('"post"')
+  expect(await open({}, `2:${second}`).read()).toEqual(saved)
   warn.mockRestore()
 })

@@ -87,6 +87,9 @@ test('with a new secret, apps and backup codes keep working and everyone signs i
   expect(await verify('backup-code', backupCodes[2])).toBe(false)
   expect((await stored()).backupCodes).toBe(before.backupCodes)
   expect(warn).toHaveBeenCalledOnce()
+  // A different secret with the same number.
+  await restart(`2:${third}`)
+  expect(warn).toHaveBeenCalledTimes(2)
   await restart(`3:${third},2:${second}`)
   expect(await verify('backup-code', backupCodes[2])).toBe(true)
   vocator.stop()

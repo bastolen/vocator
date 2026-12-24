@@ -132,7 +132,7 @@ test('someone who forgot their password gets a link, and unknown addresses get t
   }
   const before = mails.length
   expect(await ask('forgot@example.com')).toEqual(await ask('nobody@example.com'))
-  expect(mails.slice(before)).toHaveLength(1)
+  await vi.waitFor(() => expect(mails.slice(before)).toHaveLength(1))
   await vocator.logIn('forgot@example.com', mails.at(-1)!.text.match(/http\S+/)![0])
 })
 
