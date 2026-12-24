@@ -23,7 +23,7 @@ import {
   TextAlignRightIcon,
 } from '@phosphor-icons/react'
 import { useState, type ReactNode } from 'react'
-import type { Block, EmailStyle } from '../../../server/src/email-content.ts'
+import type { Block, EmailStyle, HeadingLevel } from '../../../server/src/email-content.ts'
 import {
   colourOf,
   contrast,
@@ -559,6 +559,287 @@ function Inner({
         ),
       ]}
     />
+  )
+}
+
+const levels = [1, 2, 3, 4, 5, 6] as const
+
+/** The look of the whole email, below its theme. */
+export function EmailStylePanel({
+  look,
+  style = {},
+  direction,
+  width,
+  onChange,
+}: {
+  look: Look
+  style?: EmailStyle
+  direction: 'ltr' | 'rtl'
+  /** The field for the width, which is not a style of a block. */
+  width: ReactNode
+  onChange: (change: EmailStyle) => void
+}) {
+  const text = useWords(styleWords)
+  const colors = useThemeColors(look)
+  const [level, setLevel] = useState<HeadingLevel>(1)
+  const around = resolveEmail(look, style)
+  const words = resolve(look, style, [], { type: 'text' })
+  const heading = resolve(look, style, [], { type: 'heading', level })
+  const button = resolve(look, style, [], { type: 'button' })
+  const { headings = {}, buttons = {} } = style
+  const own = headings[level] ?? {}
+  const setHeadings = (change: Partial<typeof headings>) =>
+    onChange({ headings: mergeStyle(headings, change) })
+  const setHeading = (change: Partial<typeof own>) =>
+    setHeadings({ [level]: mergeStyle(own, change) })
+  const setButtons = (change: Partial<typeof buttons>) =>
+    onChange({ buttons: mergeStyle(buttons, change) })
+  const hard = (final: Final, on: string) => {
+    const large = final.fontSize >= 24 || (final.bold && final.fontSize >= 18.66)
+    return contrast(final.color, on) < (large ? 3 : 4.5) ? text.hardToRead : undefined
+  }
+  /** One option of a part of the style. `part` is what someone chose in it. */
+  const option = <Part extends object>(
+    { part, set }: { part: Part; set: (change: Partial<Part>) => void },
+    key: keyof Part & string,
+    field: ReactNode,
+    { label = options[key as keyof typeof options], first = true } = {},
+  ): GroupOption => ({
+    ...{ key, label, first, children: field, used: part[key] !== undefined },
+    onReset: () => set({ [key]: undefined } as Partial<Part>),
+  })
+  const color = (
+    label: string,
+    value: string | undefined,
+    inherited: string | undefined,
+    onPick: (value: string) => void,
+    warning?: string,
+  ) => {
+    const use = [options.background, text.contentBackground, text.buttonColor].includes(label)
+    return (
+      <ColorField
+        {...{ label, colors, value, warning }}
+        inherited={named(look, inherited, use ? 'behind' : 'words')}
+        onChange={onPick}
+      />
+    )
+  }
+  const { options } = text
+  const { sizes } = look
+  const all = { part: style, set: onChange }
+  const ofHeadings = { part: headings, set: setHeadings }
+  const ofButtons = { part: buttons, set: setButtons }
+  const clear = (keys: (keyof EmailStyle)[]) => () =>
+    onChange(Object.fromEntries(keys.map((key) => [key, undefined])))
+  const rare = { first: false }
+  const on = around.contentBackground
+
+  return (
+    <Stack>
+      <OptionGroup
+        title={text.titles.color}
+        onResetAll={clear(['background', 'contentBackground', 'color', 'linkColor'])}
+        options={[
+          option(
+            all,
+            'background',
+            color(options.background, style.background, around.background, (background) =>
+              onChange({ background }),
+            ),
+          ),
+          option(
+            all,
+            'contentBackground',
+            color(text.contentBackground, style.contentBackground, on, (contentBackground) =>
+              onChange({ contentBackground }),
+            ),
+            { label: text.contentBackground },
+          ),
+          option(
+            all,
+            'color',
+            color(
+              options.color,
+              style.color,
+              words.color,
+              (color) => onChange({ color }),
+              hard(words, on),
+            ),
+          ),
+          option(
+            all,
+            'linkColor',
+            color(options.linkColor, style.linkColor, words.linkColor ?? words.color, (linkColor) =>
+              onChange({ linkColor }),
+            ),
+          ),
+        ]}
+      />
+      <OptionGroup
+        title={text.titles.typography}
+        onResetAll={clear(['font', 'fontSize', 'lineHeight'])}
+        options={[
+          option(
+            all,
+            'font',
+            <Font
+              {...{ label: options.font, look, value: style.font, now: words.font }}
+              onChange={(font) => onChange({ font })}
+            />,
+          ),
+          option(
+            all,
+            'fontSize',
+            <SizeField
+              {...{ label: options.fontSize, sizes, value: style.fontSize }}
+              inherited={words.fontSize}
+              onChange={(fontSize) => onChange({ fontSize })}
+            />,
+          ),
+          option(
+            all,
+            'lineHeight',
+            <Amount
+              {...{ label: options.lineHeight, value: style.lineHeight, now: words.lineHeight }}
+              {...{ min: 1, max: 3, step: 0.1 }}
+              onChange={(lineHeight) => onChange({ lineHeight })}
+            />,
+            rare,
+          ),
+        ]}
+      />
+      <OptionGroup
+        title={text.titles.headings}
+        onResetAll={clear(['headings'])}
+        options={[
+          option(
+            ofHeadings,
+            'font',
+            <Font
+              {...{ label: options.font, look, value: headings.font, now: heading.font }}
+              onChange={(font) => setHeadings({ font })}
+            />,
+          ),
+          {
+            ...{ key: 'level', label: text.level(level), first: true },
+            used: headings[level] !== undefined,
+            onReset: () => setHeadings({ [level]: undefined }),
+            children: (
+              <Stack>
+                <SelectField
+                  label={text.levelToStyle}
+                  options={levels.map((level) => ({
+                    value: String(level),
+                    label: text.level(level),
+                  }))}
+                  value={String(level)}
+                  onChange={(level) => setLevel(Number(level) as HeadingLevel)}
+                />
+                <SizeField
+                  {...{ label: options.fontSize, sizes, value: own.fontSize }}
+                  inherited={heading.fontSize}
+                  onChange={(fontSize) => setHeading({ fontSize })}
+                />
+                {color(
+                  options.color,
+                  own.color,
+                  heading.color,
+                  (color) => setHeading({ color }),
+                  hard(heading, on),
+                )}
+                <Amount
+                  key={level}
+                  {...{ label: options.lineHeight, value: own.lineHeight }}
+                  {...{ now: heading.lineHeight, min: 1, max: 3, step: 0.1 }}
+                  onChange={(lineHeight) => setHeading({ lineHeight })}
+                />
+                <Switch
+                  label={options.bold}
+                  on={Boolean(heading.bold)}
+                  onChange={(bold) => setHeading({ bold })}
+                />
+                <Switch
+                  label={options.uppercase}
+                  on={Boolean(heading.uppercase)}
+                  onChange={(uppercase) => setHeading({ uppercase })}
+                />
+              </Stack>
+            ),
+          },
+        ]}
+      />
+      <OptionGroup
+        title={text.titles.buttons}
+        onResetAll={clear(['buttons'])}
+        options={[
+          option(
+            ofButtons,
+            'background',
+            color(text.buttonColor, buttons.background, button.background, (background) =>
+              setButtons({ background }),
+            ),
+            { label: text.buttonColor },
+          ),
+          option(
+            ofButtons,
+            'color',
+            color(
+              options.color,
+              buttons.color,
+              button.color,
+              (color) => setButtons({ color }),
+              button.background && hard(button, button.background),
+            ),
+          ),
+          option(
+            ofButtons,
+            'font',
+            <Font
+              {...{ label: options.font, look, value: buttons.font, now: button.font }}
+              onChange={(font) => setButtons({ font })}
+            />,
+            rare,
+          ),
+        ]}
+      />
+      <OptionGroup
+        title={text.titles.layout}
+        onResetAll={clear(['width', 'padding', 'border', 'borderRadius'])}
+        options={[
+          option(all, 'width', width),
+          option(
+            all,
+            'padding',
+            <SidesField
+              {...{ label: options.padding, direction, value: style.padding }}
+              inherited={around.padding}
+              onChange={(padding) => onChange({ padding })}
+            />,
+            rare,
+          ),
+          option(
+            all,
+            'border',
+            <BorderField
+              {...{ label: options.border, colors, value: style.border }}
+              inherited={namedBorder(look, around.border)}
+              onChange={(border) => onChange({ border })}
+            />,
+            rare,
+          ),
+          option(
+            all,
+            'borderRadius',
+            <Amount
+              {...{ label: options.borderRadius, unit: 'px', value: style.borderRadius }}
+              {...{ now: around.borderRadius ?? 0, min: 0, max: 100 }}
+              onChange={(borderRadius) => onChange({ borderRadius })}
+            />,
+            rare,
+          ),
+        ]}
+      />
+    </Stack>
   )
 }
 

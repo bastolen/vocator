@@ -427,7 +427,9 @@ export function Editor({
     else if (event.key === 'ArrowUp' && !whole) focus()
   }
 
-  const emailSettings = <EmailSettings style={style} onChange={history.setStyle} />
+  const emailSettings = (
+    <EmailSettings {...{ style, direction }} look={ownLook} onChange={history.setStyle} />
+  )
 
   return (
     <section aria-label={text.blocks} onKeyDown={keys} className="flex flex-col gap-4">
