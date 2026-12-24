@@ -28,6 +28,7 @@ Your function in `server.ts` gets:
 | `record(…)` | Writes down in the [activity log](activity.md) what someone did |
 | `addMailProvider({ … })` | Adds [a service to send email with](email.md) |
 | `addEmailBlock('course', { … })` | Adds [a block to the email editor](email-blocks.md) |
+| `addEmailPattern('new-course', { … })` | Adds [a pattern to the email editor](email-blocks.md#patterns) |
 | `migrate({ … })` | Creates and changes [your own tables](tables.md) |
 
 Check input with [Zod](https://zod.dev). Vocator answers with status 400 when it does not match.

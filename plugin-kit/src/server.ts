@@ -177,6 +177,21 @@ export interface EmailBlock<Settings = unknown> {
   components?: unknown[]
 }
 
+/**
+ * A few blocks that are ready to insert in an email. The blocks are written as in a theme.
+ */
+export interface EmailPattern {
+  /** The version of how the blocks are written. */
+  format: number
+  name: string
+  names?: Record<string, string>
+  /** Such as "Headers". Patterns with the same category are together. */
+  category?: string
+  categories?: Record<string, string>
+  /** For a block of the plugin: `{ type: 'plugin', block: 'greeting', settings: { … } }`. */
+  blocks: object[]
+}
+
 /** What Vocator gives to the server part of a plugin. */
 export interface PluginContext {
   /** An Express router. Its routes live under `/auth/api/plugins/<id>`, only for logged-in users. */
@@ -205,6 +220,8 @@ export interface PluginContext {
   addMailProvider(provider: MailProvider): void
   /** Adds a block to the email editor. Its key is one under `blocks` in the package.json. */
   addEmailBlock<Settings>(key: string, block: EmailBlock<Settings>): void
+  /** Adds a pattern to the email editor. People insert it, and then change it as they like. */
+  addEmailPattern(key: string, pattern: EmailPattern): void
 }
 
 /** The default export of a plugin's `src/server.ts`. */

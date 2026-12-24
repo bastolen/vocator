@@ -1,13 +1,15 @@
 import type { EmailBlock } from '@vocator/plugin-kit/server'
 import type { Block, PluginBlock, Problem } from './email-content.ts'
 import { leavesOf } from './email-content.ts'
+import type { ReadyPattern } from './ready-patterns.ts'
 
-/** The blocks that plugins add to the email editor. */
+/** The blocks and patterns that plugins add to the email editor. */
 export interface PluginBlocks {
   add(plugin: string, key: string, block: EmailBlock): void
   find(block: PluginBlock): EmailBlock | undefined
   /** The MJML components that plugins bring. */
   components: () => unknown[]
+  patterns: ReadyPattern[]
 }
 
 export function createPluginBlocks(): PluginBlocks {
@@ -16,6 +18,7 @@ export function createPluginBlocks(): PluginBlocks {
     add: (plugin, key, block) => void known.set(`${plugin}/${key}`, block),
     find: ({ plugin, block }) => known.get(`${plugin}/${block}`),
     components: () => [...known.values()].flatMap(({ components = [] }) => components),
+    patterns: [],
   }
 }
 

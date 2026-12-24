@@ -13,7 +13,8 @@ do not have to be able to program, but you do write some [JSON](https://www.json
 | `theme.json` | The colours, fonts, sizes and styles. Every theme needs it |
 | `theme.css` | CSS for what the settings cannot do |
 | `templates/*.json` | Emails to start from |
-| `pictures/*` | Pictures for the templates, in JPG, PNG or GIF |
+| `patterns/*.json` | Parts of an email to insert |
+| `pictures/*` | Pictures for the templates and patterns, in JPG, PNG or GIF |
 
 Start with the theme in
 [`examples/theme`](https://github.com/bastolen/vocator/tree/main/examples/theme), or choose
@@ -116,6 +117,27 @@ its `id`, so you can leave that out.
 - People choose a template by its name and a small preview of the top. So put what makes it different there.
 
 A picture has its path in the zip, such as `"picture": "pictures/header.png"`.
+
+## Patterns
+
+Each file in `patterns` is one [pattern](../use/patterns.md): a few blocks that people insert in an email with your
+theme. The blocks are written as in a template, with the same rules.
+
+```json title="patterns/note.json"
+{
+  "format": 3,
+  "name": "Note",
+  "names": { "nl": "Notitie" },
+  "category": "Call to action",
+  "categories": { "nl": "Oproepen" },
+  "blocks": [
+    { "type": "text", "lines": [{ "text": [{ "type": "text", "text": "We are open on Saturday." }] }] }
+  ]
+}
+```
+
+Patterns with the same `category` are together, also with those that people made themselves. You can leave out
+`category`, `names` and `categories`. A pattern cannot be synced.
 
 ## Limits
 

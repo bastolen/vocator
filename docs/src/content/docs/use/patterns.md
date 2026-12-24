@@ -63,6 +63,12 @@ You cannot write in a synced pattern in an email. Its toolbar has:
 
 A pattern takes the colors and fonts of the email that it is in.
 
+### Patterns of a theme or a plugin
+
+A [theme](themes.md) and a plugin can bring patterns too. They are in the same list, with **From** and the name under
+them. You see those of a theme in emails that have the theme. You insert them like a normal pattern, and
+cannot change the pattern itself. To make your own version, insert it, change it and choose **Create pattern**.
+
 ## Change a pattern
 
 Under **Content**, **Patterns** in the menu you see all patterns, with the number of emails that use a synced one. Choose a

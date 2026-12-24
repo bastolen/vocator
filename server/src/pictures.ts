@@ -160,7 +160,13 @@ export function picturesRouter({ db, allow }: Options) {
       .where((row) => row.or([has('draft'), has('published')]))
       .orderBy('name')
       .execute()
-    response.json({ versions, drafts, templates, patterns })
+    const ofThemes = await db
+      .selectFrom('themePatterns')
+      .select(['id', sql<string>`about->>'name'`.as('name')])
+      .where(has('theme_patterns.content'))
+      .execute()
+    const ready = ofThemes.map((pattern) => ({ ...pattern, published: false }))
+    response.json({ versions, drafts, templates, patterns: [...patterns, ...ready] })
   })
 
   router.put('/:id', allow('emails.edit'), async (request, response) => {

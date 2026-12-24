@@ -727,6 +727,71 @@ test('a theme cannot bring a synced pattern', async () => {
   ])
 })
 
+test('a theme brings patterns of its own, which go with it', async () => {
+  const pack = (patterns: Record<string, unknown>) =>
+    writeZip({
+      'theme.json': JSON.stringify({ ...ownLook, name: 'Ready', names: { nl: 'Klaar' } }),
+      ...Object.fromEntries(
+        Object.entries(patterns).map(([key, value]) => [
+          `patterns/${key}.json`,
+          JSON.stringify(value),
+        ]),
+      ),
+    }) as BodyInit
+  const manager = await vocator.logInWithRole({ 'themes.manage': 'all' })
+  const upload = (body: BodyInit, at = '', method = 'POST') =>
+    manager(`/auth/api/themes${at}`, {
+      ...{ method, body },
+      headers: { 'Content-Type': 'application/zip' },
+    })
+  const about = { name: 'Banner', names: { nl: 'Spandoek' }, category: 'Headers' }
+  const banner = { format: 3, ...about, blocks: [text('Come in')] }
+
+  const wrong = await upload(
+    pack({
+      a: { ...banner, name: undefined, extra: 1 },
+      b: { ...banner, blocks: [] },
+      c: { ...banner, blocks: [use(crypto.randomUUID())] },
+    }),
+  )
+  expect(wrong.status).toBe(400)
+  expect((await wrong.json()).issues).toEqual([
+    { problem: 'missing', file: 'patterns/a.json', at: ['name'] },
+    { problem: 'unknown-key', file: 'patterns/a.json', at: ['extra'] },
+    { problem: 'missing', file: 'patterns/b.json', at: ['blocks', 0] },
+    { problem: 'wrong', file: 'patterns/c.json', at: ['blocks', 0, 'type'] },
+  ])
+
+  const { id: theme } = await answer(upload(pack({ banner })), 201)
+  const ready = `${path}/ready`
+  const list = async () =>
+    (await answer(send(ready))).filter((one: { theme: string }) => one.theme === theme)
+  const [made, ...others] = await list()
+  expect(others).toEqual([])
+  expect(made).toMatchObject({
+    ...{ ...about, from: 'Ready', fromNames: { nl: 'Klaar' } },
+    ...{ theme, types: ['text'] },
+  })
+  const { blocks, synced } = await answer(send(`${ready}/${made.id}/blocks`))
+  expect(synced).toBe(false)
+  expect(blocks).toMatchObject([{ type: 'text', id: expect.any(String) }])
+  expect(await (await send(`${ready}/${made.id}/preview`)).text()).toContain('Come in')
+  // It is not one of the patterns that people made.
+  const own = await answer(send(path))
+  expect(own.some(({ name }: { name: string }) => name === 'Banner')).toBe(false)
+  const outsider = await vocator.logInWithRole({ 'users.view': 'all' })
+  for (const at of ['', `/${made.id}/blocks`, `/${made.id}/preview`]) {
+    expect((await outsider(`${ready}${at}`)).status).toBe(403)
+  }
+
+  // Another file replaces them, and without the theme they are gone.
+  await answer(upload(pack({ other: { ...banner, name: 'Other' } }), `/${theme}`, 'PUT'))
+  expect((await list()).map(({ name }: { name: string }) => name)).toEqual(['Other'])
+  expect((await send(`${ready}/${made.id}/blocks`)).status).toBe(404)
+  await answer(manager(`/auth/api/themes/${theme}`, remove))
+  expect(await list()).toEqual([])
+})
+
 test('the pictures in a pattern count as used', async () => {
   const pictures = '/auth/api/pictures'
   const uses = ({ id }: { id: string }) => answer(send(`${pictures}/${id}/uses`))

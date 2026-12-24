@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { Content, isGoodLink } from './email-content.ts'
+import { Content, isGoodLink, PatternContent, Words } from './email-content.ts'
 import { findCssMistake, type CssMistake } from './email-css.ts'
 import { standardFonts, Theme, themeColors } from './email-style.ts'
 import { remakeInTurn, type Remade } from './picture-file.ts'
@@ -7,7 +7,7 @@ import { readZip, ZipError, type ZipMistake } from './zip.ts'
 
 /**
  * A theme is a zip file with `theme.json`, and optionally `theme.css`, emails to start from in
- * `templates/` and pictures for those in `pictures/`. It never has code.
+ * `templates/`, patterns in `patterns/` and pictures for both in `pictures/`. It never has code.
  */
 
 const megabyte = 1024 * 1024
@@ -65,12 +65,24 @@ export class ThemeError extends Error {
   }
 }
 
+const Name = Words(200).pipe(z.string().trim().min(1))
+const Category = Words(60).pipe(z.string().trim())
+/** What people see of a pattern that is ready to use, also in other languages. */
+export const AboutPattern = z.object({
+  name: Name,
+  names: z.record(z.string(), Name).optional(),
+  category: Category.optional(),
+  categories: z.record(z.string(), Category).optional(),
+})
+export type AboutPattern = z.infer<typeof AboutPattern>
+
 export interface ReadTheme {
   theme: Theme
   css: string
-  /** Ready to store, with the ids that are in the templates. */
+  /** Ready to store, with the ids that are in the templates and the patterns. */
   pictures: ({ id: string; name: string } & Remade)[]
   templates: { name: string; content: Content }[]
+  patterns: { about: AboutPattern; content: PatternContent }[]
 }
 
 /** Reads and checks a whole theme. The pictures come last, because those take the most time. */
@@ -78,10 +90,12 @@ export async function readTheme(zip: Buffer): Promise<ReadTheme> {
   const files = withoutExtras(await unpack(zip))
   const problems: ThemeProblem[] = []
   const templateFiles: string[] = []
+  const patternFiles: string[] = []
   const pictures = new Map<string, Buffer>()
   for (const [file, bytes] of files) {
     if (/^pictures\/[^/]+\.(jpe?g|png|gif)$/i.test(file)) pictures.set(file, bytes)
     else if (/^templates\/[^/]+\.json$/.test(file)) templateFiles.push(file)
+    else if (/^patterns\/[^/]+\.json$/.test(file)) patternFiles.push(file)
     else if (file !== 'theme.json' && file !== 'theme.css')
       problems.push({ problem: 'unknown-file', file })
   }
@@ -124,6 +138,11 @@ export async function readTheme(zip: Buffer): Promise<ReadTheme> {
     if (json) checkTemplate(json, file, theme, pictures, problems)
     return { file, json }
   })
+  const patterns = patternFiles.toSorted().flatMap((file) => {
+    const json = readJson(file)
+    const pattern = json ? readPattern(json, file, theme, pictures, problems) : undefined
+    return pattern ? [pattern] : []
+  })
   if (!theme || problems.length) throw new ThemeError(problems)
 
   const made = new Map<string, ReadTheme['pictures'][number]>()
@@ -136,13 +155,18 @@ export async function readTheme(zip: Buffer): Promise<ReadTheme> {
     const name = file.replace(/^pictures\/|\.\w+$/g, '').slice(0, 200)
     made.set(file, { id: crypto.randomUUID(), name, ...picture })
   }
+  const idOf = (path: string) => made.get(path)!.id
   return {
     theme,
     css,
     pictures: [...made.values()],
     templates: templates.map(({ file, json }) => ({
       name: nameOf(file),
-      content: Content.parse(prepare(json, (path) => made.get(path)!.id)),
+      content: Content.parse(prepare(json, idOf)),
+    })),
+    patterns: patterns.map(({ about, json }) => ({
+      about,
+      content: PatternContent.parse(prepare(json, idOf)),
     })),
   }
 }
@@ -207,6 +231,39 @@ function checkTemplate(
   pictures: Map<string, Buffer>,
   problems: ThemeProblem[],
 ) {
+  checkBlocks(json, Content, file, theme, pictures, problems)
+}
+
+/** A pattern has its name in the file, and otherwise only blocks. */
+export function readPattern(
+  file: unknown,
+  path: string,
+  theme: Theme | undefined,
+  pictures: Map<string, Buffer>,
+  problems: ThemeProblem[],
+) {
+  const { name, names, category, categories, ...json } = file as Record<string, unknown>
+  const given = Object.fromEntries(
+    Object.entries({ name, names, category, categories }).filter(
+      ([, value]) => value !== undefined,
+    ),
+  )
+  const { data: about, error } = AboutPattern.safeParse(given)
+  if (error) problems.push(...toProblems(error, given, path))
+  const content = checkBlocks(json, PatternContent, path, theme, pictures, problems)
+  if (content && !content.blocks.length)
+    problems.push({ problem: 'missing', file: path, at: ['blocks', 0] })
+  return about && content && { about, json, content }
+}
+
+function checkBlocks<Kind extends typeof Content | typeof PatternContent>(
+  json: unknown,
+  kind: Kind,
+  file: string,
+  theme: Theme | undefined,
+  pictures: Map<string, Buffer>,
+  problems: ThemeProblem[],
+): z.infer<Kind> | undefined {
   if (isTooDeep(json)) return void problems.push({ problem: 'too-deep', file })
   if ('mjml' in (json as object)) return void problems.push({ problem: 'code', file, at: ['mjml'] })
   // Vocator fills this in itself.
@@ -217,7 +274,7 @@ function checkTemplate(
     if (!pictures.has(path)) problems.push({ problem: 'no-picture', file, at, value: path })
     return crypto.randomUUID()
   })
-  const { data, error } = Content.safeParse(ready)
+  const { data, error } = kind.safeParse(ready)
   if (error) return void problems.push(...toProblems(error, ready, file))
   // Zod leaves out keys that it does not know, but a designer has to hear about a typing mistake.
   findExtra(ready, data, file, [], problems)
@@ -227,6 +284,7 @@ function checkTemplate(
   })
   // Without a theme, nothing is known about its names.
   if (theme) checkValues(data, file, [], theme, problems)
+  return data as z.infer<Kind>
 }
 
 /** So the functions below, which call themselves, cannot run out of room. */
@@ -289,6 +347,8 @@ function checkValues(
 ) {
   if (typeof value !== 'object' || !value) return
   for (const [name, inside] of Object.entries(value)) {
+    // Only a plugin knows what is in the settings of its block.
+    if (name === 'settings') continue
     const path = [...at, Array.isArray(value) ? Number(name) : name]
     if (typeof inside !== 'string') {
       checkValues(inside, file, path, theme, problems)

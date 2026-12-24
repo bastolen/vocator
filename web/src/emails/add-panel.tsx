@@ -11,7 +11,7 @@ import {
 } from '@vocator/ui-kit'
 import { useId, useState, type PointerEvent, type ReactNode } from 'react'
 import { findPatterns, PatternCards, PatternList } from '../patterns/choose-pattern.tsx'
-import type { PatternRow } from '../patterns/use-patterns.ts'
+import type { Choice } from '../patterns/use-patterns.ts'
 import { patternWords } from '../patterns/words.ts'
 import { blockIcons } from './block.tsx'
 import type { Added, NewKind, PluginKind } from './blocks.ts'
@@ -47,11 +47,11 @@ export function AddPanel({
   onGrab,
   className,
 }: {
-  patterns: PatternRow[]
+  patterns: Choice[]
   /** The blocks that plugins add. */
   pluginKinds: PluginKind[]
   onAdd: (type: Added) => void
-  onPattern: (pattern: PatternRow) => void
+  onPattern: (pattern: Choice) => void
   onGrab: (event: PointerEvent, what: Dragged, label: string) => void
   className?: string
 }) {
@@ -105,7 +105,7 @@ export function AddPanel({
   ))
   const ofPatterns = {
     onChoose: onPattern,
-    onGrab: (event: PointerEvent, { id, name, synced, types }: PatternRow) =>
+    onGrab: (event: PointerEvent, { id, name, synced, types }: Choice) =>
       event.pointerType === 'mouse' &&
       onGrab(event, { pattern: id, types: synced ? ['pattern'] : (types ?? []) }, name),
   }

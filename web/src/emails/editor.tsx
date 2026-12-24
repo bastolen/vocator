@@ -42,7 +42,7 @@ import {
 } from '../../../server/src/email-content.ts'
 import { CreatePattern } from '../patterns/create-pattern.tsx'
 import { ChoosePattern } from '../patterns/choose-pattern.tsx'
-import { usePatterns, type PatternRow } from '../patterns/use-patterns.ts'
+import { usePatterns, type Choice } from '../patterns/use-patterns.ts'
 import { patternWords } from '../patterns/words.ts'
 import { words } from '../words.ts'
 import { useQuickTask } from '../use-task.ts'
@@ -175,7 +175,7 @@ export function Editor({
   const { blocks, style } = content
   const { look, deleted } = useLook(content.theme)
   const around = useEmailLook(look, style)
-  const patterns = usePatterns(blocks, inPattern)
+  const patterns = usePatterns(blocks, content.theme, inPattern)
   const css = useMemo(
     () => canvasCss({ blocks: patterns.all, style }, look),
     [patterns.all, style, look],
@@ -344,7 +344,7 @@ export function Editor({
   }
 
   /** A normal pattern gives blocks of its own. A synced one stays the same everywhere. */
-  const addPattern = ({ id, name }: Pick<PatternRow, 'id' | 'name'>, to: Target = placeAfter()) =>
+  const addPattern = ({ id, name }: Pick<Choice, 'id' | 'name'>, to: Target = placeAfter()) =>
     quickly(async () => {
       const pattern = await patterns.load(id)
       const added: Block[] = pattern.synced

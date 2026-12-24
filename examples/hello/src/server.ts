@@ -2,6 +2,7 @@ import type { ServerPlugin } from '@vocator/plugin-kit/server'
 import { sql, type Generated } from 'kysely'
 import { z } from 'zod'
 import { greetingBlock } from './greeting-block.ts'
+import { welcomePattern } from './welcome-pattern.ts'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -11,8 +12,17 @@ declare module '@vocator/plugin-kit/server' {
 
 const Greeting = z.object({ name: z.string().min(1) })
 
-const plugin: ServerPlugin = async ({ router, db, migrate, allow, record, addEmailBlock }) => {
+const plugin: ServerPlugin = async ({
+  router,
+  db,
+  migrate,
+  allow,
+  record,
+  addEmailBlock,
+  addEmailPattern,
+}) => {
   addEmailBlock('greeting', greetingBlock)
+  addEmailPattern('welcome', welcomePattern)
 
   await migrate({
     async '0001-greetings'(db) {

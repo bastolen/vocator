@@ -1,6 +1,6 @@
 ---
-title: Email blocks
-description: Add your own blocks to the email editor.
+title: Email blocks and patterns
+description: Add your own blocks and patterns to the email editor.
 sidebar:
   order: 7
 ---
@@ -87,6 +87,29 @@ safe. `text` also fills in the personal fields. The attributes of an element are
 When you change the settings in a new version of your plugin, keep accepting the old ones. They are in emails that
 people made before.
 :::
+
+## Patterns
+
+A plugin can also bring [patterns](../use/patterns.md): a few blocks that people insert together, and then change as they
+like.
+
+```ts title="src/server.ts"
+addEmailPattern('new-course', {
+  format: 3,
+  name: 'New course',
+  names: { nl: 'Nieuwe cursus' },
+  category: 'Courses',
+  categories: { nl: 'Cursussen' },
+  blocks: [
+    { type: 'heading', level: 2, text: [{ type: 'text', text: 'New this month' }] },
+    { type: 'plugin', block: 'course', settings: { name: '' } },
+  ],
+})
+```
+
+The blocks are written as in [a theme](../develop/themes.md#patterns). The colors can be the ones that every theme has. A
+pattern of a plugin has no pictures, but an image block can be empty for people to fill in. When something is
+wrong in a pattern, the plugin does not start and the page **Plugins** says what it is.
 
 ## When something is wrong
 

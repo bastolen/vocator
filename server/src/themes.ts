@@ -224,6 +224,7 @@ export function themesRouter({ db, allow }: Options) {
         .where('id', '=', id)
         .execute()
       await transaction.deleteFrom('emailTemplates').where('themeId', '=', id).execute()
+      await transaction.deleteFrom('themePatterns').where('themeId', '=', id).execute()
       await addContents(transaction, id, read)
       const { name } = read.theme
       const details = old.name !== name ? { name: [old.name, name] } : {}
@@ -248,6 +249,7 @@ export function themesRouter({ db, allow }: Options) {
         .executeTakeFirst()
       if (!theme) return
       await transaction.deleteFrom('emailTemplates').where('themeId', '=', id).execute()
+      await transaction.deleteFrom('themePatterns').where('themeId', '=', id).execute()
       // Also the ones from before that nothing uses any more.
       await sql`
         delete from themes where deleted_at is not null
@@ -383,7 +385,7 @@ const columns = ({ theme, css }: ReadTheme) => ({ name: theme.name, theme, css }
 async function addContents(
   db: Kysely<Database>,
   themeId: string,
-  { templates, pictures }: ReadTheme,
+  { templates, patterns, pictures }: ReadTheme,
 ) {
   if (pictures.length) {
     await db
@@ -391,6 +393,12 @@ async function addContents(
       .values(
         pictures.map((picture) => ({ ...picture, size: picture.data.length, createdBy: null })),
       )
+      .execute()
+  }
+  if (patterns.length) {
+    await db
+      .insertInto('themePatterns')
+      .values(patterns.map((pattern) => ({ ...pattern, themeId })))
       .execute()
   }
   if (!templates.length) return

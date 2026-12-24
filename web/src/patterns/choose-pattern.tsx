@@ -4,21 +4,21 @@ import { useState, type PointerEvent } from 'react'
 import { matches } from '../emails/find.ts'
 import { SmallPreview } from '../emails/small-preview.tsx'
 import { words } from '../words.ts'
-import type { PatternRow } from './use-patterns.ts'
+import type { Choice } from './use-patterns.ts'
 import { patternWords } from './words.ts'
 
 /** Up to this many patterns, all categories are open. */
 const few = 12
 
-/** The patterns that have this in their name or category. */
-export const findPatterns = (patterns: PatternRow[], typed: string) =>
-  patterns.filter(({ name, category }) => matches(typed, name, category))
+/** The patterns that have this in their name or category, or in the name of who brought them. */
+export const findPatterns = (patterns: Choice[], typed: string) =>
+  patterns.filter(({ name, category, from = '' }) => matches(typed, name, category, from))
 
 interface ListProps {
-  patterns: PatternRow[]
-  onChoose: (pattern: PatternRow) => void
+  patterns: Choice[]
+  onChoose: (pattern: Choice) => void
   /** For where someone can drag them into the email. */
-  onGrab?: (event: PointerEvent, pattern: PatternRow) => void
+  onGrab?: (event: PointerEvent, pattern: Choice) => void
 }
 
 /** The patterns under their category, which someone can open and close. */
@@ -96,6 +96,11 @@ export function PatternCards({ patterns, onChoose, onGrab, label }: ListProps & 
                   {text.synced}
                 </span>
               )}
+              {pattern.from && (
+                <span className="mt-0.5 block text-small text-text-muted wrap-anywhere">
+                  {text.from(`\u2068${pattern.from}\u2069`)}
+                </span>
+              )}
             </span>
           </button>
         </li>
@@ -110,9 +115,9 @@ export function ChoosePattern({
   onClose,
   onChoose,
 }: {
-  patterns: PatternRow[]
+  patterns: Choice[]
   onClose: () => void
-  onChoose: (pattern: PatternRow) => void
+  onChoose: (pattern: Choice) => void
 }) {
   const text = useWords(patternWords)
   const own = useWords(words)

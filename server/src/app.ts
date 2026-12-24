@@ -21,6 +21,7 @@ import { patternsRouter } from './patterns.ts'
 import { mediaRouter, picturesRouter } from './pictures.ts'
 import { createPluginBlocks } from './plugin-blocks.ts'
 import { importServerPart, listPlugins, type PluginBlockInfo, type PluginMenu } from './plugins.ts'
+import { readPluginPattern, type ReadyPattern } from './ready-patterns.ts'
 import { rolesRouter } from './roles.ts'
 import { createVault, useNewestSecret } from './secrets.ts'
 import { securityRouter } from './security.ts'
@@ -221,6 +222,7 @@ export async function createApp({
         const router = express.Router()
         let provider: MailProvider | undefined
         const own = new Map<string, EmailBlock<any>>()
+        const patterns = new Map<string, ReadyPattern>()
         await start({
           router,
           db,
@@ -244,11 +246,15 @@ export async function createApp({
             }
             own.set(key, block)
           },
+          addEmailPattern(key, pattern) {
+            patterns.set(key, readPluginPattern(key, pattern, { id, title, titles, blocks }))
+          },
         })
         refuseOpenRoutes(router)
         const missing = blocks.find(({ key }) => !own.has(key))
         if (missing) throw new Error(`server.ts does not add the block "${missing.key}".`)
         for (const [key, block] of own) maker.plugins.add(id, key, block)
+        maker.plugins.patterns.push(...patterns.values())
         if (provider) mailSettings.add(pluginProvider(id, provider))
         api.use(`/plugins/${id}`, router)
       } catch (cause) {

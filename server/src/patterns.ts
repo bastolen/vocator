@@ -1,5 +1,5 @@
 import type { Database, PluginContext } from '@vocator/plugin-kit/server'
-import { Router, type Request } from 'express'
+import { Router, type Request, type Response } from 'express'
 import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { record, type Kind } from './activity.ts'
@@ -22,6 +22,7 @@ import { previewHeaders } from './headers.ts'
 import { notAllowed } from './permissions.ts'
 import { findGone, keepPatternPictures, keepPictures } from './pictures.ts'
 import type { Maker } from './plugin-blocks.ts'
+import { listReady } from './ready-patterns.ts'
 import { startContent, themeOf, type UsedTheme } from './themes.ts'
 
 declare module '@vocator/plugin-kit/server' {
@@ -53,6 +54,7 @@ const Named = z.object({
   name: Words(200).pipe(z.string().trim().min(1)),
   category: Words(60).pipe(z.string().trim()).optional(),
 })
+const Ready = z.object({ id: z.union([z.uuid(), z.string().regex(/^[\w-]+:[\w-]+$/)]) })
 const Revision = z.string().regex(/^[0-9a-f]{32}$/)
 const NewPattern = Named.extend({
   synced: z.boolean(),
@@ -142,6 +144,45 @@ export function patternsRouter({ db, allow, maker }: Options) {
     response.status(201).json({ id })
   })
 
+  // Before the routes with an id. These came with a theme or a plugin, and nobody can change them.
+  router.get('/ready', allow('patterns.view'), async ({ user }, response) => {
+    const patterns = await listReady(db, maker.plugins.patterns)
+    response.json(
+      patterns
+        .filter(({ needs }) => needs.every((permission) => user.may(permission)))
+        .map(({ id, about, from, fromNames, theme = null, blocks }) => ({
+          ...{ id, ...about, from, fromNames, theme },
+          types: blocks.map(({ type }) => type),
+        })),
+    )
+  })
+
+  async function findReady({ params }: Request) {
+    const { id } = Ready.parse(params)
+    const [pattern] = await listReady(db, maker.plugins.patterns, id)
+    if (!pattern) throw noPattern()
+    return pattern
+  }
+
+  router.get('/ready/:id/blocks', reader, async (request, response) => {
+    const { id, about, blocks } = await findReady(request)
+    response.json({ id, name: about.name, synced: false, blocks, deleted: false })
+  })
+
+  router.get('/ready/:id/preview', allow('patterns.view'), async (request, response) => {
+    const { blocks, theme } = await findReady(request)
+    await sendPreview(response, {
+      ...(await startContent(db)).content,
+      blocks,
+      ...(theme && { theme }),
+    })
+  })
+
+  async function sendPreview(response: Response, content: Content) {
+    const { html } = await finish(db, content, await themeOf(db, content), maker)
+    response.set(previewHeaders).type('html').send(fillHtml(html, {}))
+  }
+
   router.get('/:id', allow('patterns.view'), async (request, response) => {
     const { id } = Id.parse(request.params)
     const pattern = await db
@@ -188,9 +229,7 @@ export function patternsRouter({ db, allow, maker }: Options) {
     const shown = version ? pattern?.published : pattern?.draft
     if (!shown) throw noPattern()
     const { blocks } = await readContent(db, shown)
-    const content = { ...(await startContent(db)).content, blocks }
-    const { html } = await finish(db, content, await themeOf(db, content), maker)
-    response.set(previewHeaders).type('html').send(fillHtml(html, {}))
+    await sendPreview(response, { ...(await startContent(db)).content, blocks })
   })
 
   router.get('/:id/uses', allow('patterns.view'), async (request, response) => {

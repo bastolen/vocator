@@ -414,6 +414,43 @@ test('a plugin adds a block to the email editor', async () => {
   expect(answer.status).toBe(200)
 })
 
+test('a plugin brings patterns, also with its own blocks', async () => {
+  const send = await startApp()
+  const ready = '/auth/api/patterns/ready'
+  const list = await (await send(ready)).json()
+  expect(list).toContainEqual({
+    ...{ id: 'hello:welcome', name: 'Welcome', names: { nl: 'Welkom' }, category: 'Headers' },
+    ...{ categories: { nl: 'Kopteksten' }, from: 'Hello', fromNames: { nl: 'Hallo' }, theme: null },
+    types: ['plugin', 'text'],
+  })
+  const { blocks } = await (await send(`${ready}/hello:welcome/blocks`)).json()
+  expect(blocks[0]).toMatchObject({ plugin: 'hello', pluginName: 'Hello', name: 'Greeting' })
+  const preview = await (await send(`${ready}/hello:welcome/preview`)).text()
+  expect(preview).toContain('<strong>Welcome</strong>')
+  expect((await send(`${ready}/hello:nothing/blocks`)).status).toBe(404)
+})
+
+test('a plugin with a wrong pattern does not start, and says what is wrong', async () => {
+  const patterns = {
+    'wrong-type': { format: 3, name: 'X', blocks: [{ type: 'typo' }] },
+    'wrong-block': { format: 3, name: 'X', blocks: [{ type: 'plugin', block: 'none' }] },
+    'wrong-color': { format: 3, name: 'X', blocks: [{ type: 'line', style: { color: 'sun' } }] },
+  }
+  for (const [id, pattern] of Object.entries(patterns)) {
+    const code = `export default ({ addEmailPattern }) => addEmailPattern('one', ${JSON.stringify(pattern)})`
+    addPlugin(pluginsDir, makePackage(id, { vocator: { id, title: 'X' } }, code))
+    onTestFinished(() => removePlugin(pluginsDir, id))
+  }
+  const send = await startApp()
+  const plugins: { id: string; error: string }[] = await (await send('/auth/api/plugins')).json()
+  const errorOf = (id: string) => plugins.find((plugin) => plugin.id === id)!.error
+  expect(errorOf('wrong-type')).toContain('pattern "one": blocks.0.type')
+  expect(errorOf('wrong-block')).toContain('has a block "none" that is not there')
+  expect(errorOf('wrong-color')).toContain('no-color')
+  const list: { from: string }[] = await (await send('/auth/api/patterns/ready')).json()
+  expect(list.some(({ from }) => from === 'X')).toBe(false)
+})
+
 test('a plugin with a block needs the code for it', async () => {
   const blocks = [{ key: 'card', title: 'Card' }]
   const add = (id: string, server: string) => {

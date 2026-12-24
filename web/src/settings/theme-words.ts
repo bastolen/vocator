@@ -93,7 +93,7 @@ const en = {
     'file-twice': () => 'This file is in the zip twice. Capitals make no difference.',
     'no-theme': () => 'There is no theme.json in the zip.',
     'unknown-file': () =>
-      'This does not belong in a theme. Only theme.json, theme.css, templates/*.json and pictures/* in JPG, PNG or GIF do.',
+      'This does not belong in a theme. Only theme.json, theme.css, templates/*.json, patterns/*.json and pictures/* in JPG, PNG or GIF do.',
     'text-too-large': (most) => `This file is larger than ${most} MB.`,
     'not-text': () => 'This file is not saved as UTF-8 text.',
     'not-json': (line) =>
@@ -192,7 +192,7 @@ const nl: typeof en = {
     'file-twice': () => 'Dit bestand zit twee keer in de zip. Hoofdletters maken geen verschil.',
     'no-theme': () => 'Er zit geen theme.json in de zip.',
     'unknown-file': () =>
-      'Dit hoort niet in een thema. Alleen theme.json, theme.css, templates/*.json en pictures/* in JPG, PNG of GIF horen erin.',
+      'Dit hoort niet in een thema. Alleen theme.json, theme.css, templates/*.json, patterns/*.json en pictures/* in JPG, PNG of GIF horen erin.',
     'text-too-large': (most) => `Dit bestand is groter dan ${most} MB.`,
     'not-text': () => 'Dit bestand is niet opgeslagen als UTF-8-tekst.',
     'not-json': (line) =>

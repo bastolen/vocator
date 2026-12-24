@@ -1,0 +1,29 @@
+{
+  "format": 3,
+  "name": "Note with a button",
+  "names": { "nl": "Notitie met een knop" },
+  "category": "Call to action",
+  "categories": { "nl": "Oproepen" },
+  "blocks": [
+    {
+      "type": "section",
+      "style": { "background": "sun", "padding": { "top": 16, "bottom": 16 } },
+      "blocks": [
+        {
+          "type": "heading",
+          "level": 3,
+          "text": [{ "type": "text", "text": "Come and see the meadow" }]
+        },
+        {
+          "type": "text",
+          "lines": [{ "text": [{ "type": "text", "text": "We are open every Saturday." }] }]
+        },
+        {
+          "type": "button",
+          "text": [{ "type": "text", "text": "Plan your visit" }],
+          "link": "https://example.com/visit"
+        }
+      ]
+    }
+  ]
+}

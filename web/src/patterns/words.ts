@@ -14,6 +14,7 @@ const en = {
   normal: 'Normal',
   empty: 'There is nothing in this pattern yet.',
   inserted: (name: string) => `${name} is inserted`,
+  from: (name: string) => `From ${name}`,
 
   // Choosing several blocks, and making a pattern of them
   several: (count: string) => `${count} blocks selected`,
@@ -133,6 +134,7 @@ const nl: PatternWords = {
   normal: 'Normaal',
   empty: 'Er staat nog niets in dit patroon.',
   inserted: (name) => `${name} is ingevoegd`,
+  from: (name: string) => `Van ${name}`,
 
   several: (count) => `${count} blokken geselecteerd`,
   severalText: 'Je kunt ze samen verwijderen, of er een patroon van maken.',
