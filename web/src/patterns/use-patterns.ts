@@ -7,9 +7,9 @@ export interface PatternRow {
   id: string
   name: string
   synced: boolean
-  /** Whether a synced one was ever published. Until then, no email can have it. */
+  /** Whether it was ever published. Until then, nobody can insert it. */
   published: boolean
-  /** Whether a synced one has a draft that is not published. */
+  /** Whether it has a draft that is not published. */
   changed: boolean
   /** Whether there is a synced one in it. */
   hasSynced: boolean
@@ -72,9 +72,9 @@ export function usePatterns(blocks: Block[], inPattern?: 'synced' | 'normal') {
     [blocks, known],
   )
   return {
-    /** Without the synced ones that nobody published yet, and without any where none can be. */
-    list: list.filter((one) =>
-      inPattern === 'synced' ? !one.synced && !one.hasSynced : !one.synced || one.published,
+    /** Those with a live version, and without the synced ones where none can be. */
+    list: list.filter(
+      (one) => one.published && (inPattern !== 'synced' || (!one.synced && !one.hasSynced)),
     ),
     known,
     all,

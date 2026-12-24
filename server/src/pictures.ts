@@ -315,7 +315,7 @@ export async function keepPictures(
     .execute()
 }
 
-/** The same for what is published of a synced pattern. */
+/** The same for what is live of a pattern. */
 export async function keepPatternPictures(
   transaction: Kysely<Database>,
   patternId: string,

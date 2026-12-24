@@ -73,6 +73,12 @@ const en = {
   newerText: 'Emails still have the live version. They only change when you publish the draft.',
   liveText: 'This is what emails have. What you change stays a draft until you publish it.',
   liveOnly: 'This is what emails have now.',
+  copyNewer: 'Whoever inserts this pattern gets the live version, until you publish the draft.',
+  copyLive:
+    'Whoever inserts this pattern gets this. What you change stays a draft until you publish it.',
+  copyOnly: 'This is what someone gets who inserts this pattern now.',
+  copyPublish:
+    'Whoever inserts this pattern after this gets the new version. Emails that already have it keep their own copy, so they do not change.',
   saved: 'Saved',
   saving: 'Saving',
   draftSaved: 'The draft is saved',
@@ -175,6 +181,12 @@ const nl: PatternWords = {
   newerText: 'E-mails hebben nog de live versie. Ze wijzigen pas als je het concept publiceert.',
   liveText: 'Dit staat in de e-mails. Wat je wijzigt, blijft een concept tot je het publiceert.',
   liveOnly: 'Dit staat nu in de e-mails.',
+  copyNewer: 'Wie dit patroon invoegt, krijgt de live versie, tot je het concept publiceert.',
+  copyLive:
+    'Wie dit patroon invoegt, krijgt dit. Wat je wijzigt, blijft een concept tot je het publiceert.',
+  copyOnly: 'Dit krijgt iemand die dit patroon nu invoegt.',
+  copyPublish:
+    'Wie dit patroon hierna invoegt, krijgt de nieuwe versie. E-mails die het al hebben, houden hun eigen kopie en wijzigen dus niet.',
   saved: 'Opgeslagen',
   saving: 'Wordt opgeslagen',
   draftSaved: 'Het concept is opgeslagen',

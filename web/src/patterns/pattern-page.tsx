@@ -88,11 +88,9 @@ function ReadPattern({ pattern, reload }: Props) {
         <PatternMenu pattern={pattern} onRenamed={reload} onDeleted={() => navigate('/patterns')} />
       }
     >
-      {synced && (
-        <Which published={published && changed} which={which} onWhich={setWhich}>
-          {explain(text, { published, changed, live: which === 'live' })}
-        </Which>
-      )}
+      <Which published={published && changed} which={which} onWhich={setWhich}>
+        {explain(text, { synced, published, changed, live: which === 'live' })}
+      </Which>
       <Shown id={id} name={name} which={which} />
       <UsedIn pattern={pattern} />
     </Page>
@@ -126,9 +124,13 @@ function EditPattern({ pattern, reload }: Props) {
   async function publish() {
     if (!(await draft.flush())) return
     const { problems, revision } = draft.get()
-    if (problems.length) {
+    // Someone can fill in the rest of a normal one in each email.
+    const missing = problems.filter(
+      ({ at, problem }) => synced || at === 'blocks' || ['gone', 'pattern'].includes(problem),
+    )
+    if (missing.length) {
       setWhich('draft')
-      return setWanted((before) => ({ problems, round: (before?.round ?? 0) + 1 }))
+      return setWanted((before) => ({ problems: missing, round: (before?.round ?? 0) + 1 }))
     }
     if (revision === publishedRevision) {
       return void toast({ kind: 'info', title: text.nothingNew })
@@ -143,7 +145,7 @@ function EditPattern({ pattern, reload }: Props) {
       intro={
         <span className="flex flex-wrap items-center gap-x-4 text-small">
           <Kind {...{ synced, published, changed }} />
-          {status === 'saved' && (synced && changed ? text.draftSaved : text.saved)}
+          {status === 'saved' && (changed ? text.draftSaved : text.saved)}
           {status === 'saving' && text.saving}
         </span>
       }
@@ -162,16 +164,14 @@ function EditPattern({ pattern, reload }: Props) {
               {text.discard}
             </Button>
           )}
-          {synced && may('emails.edit') && <Button onClick={publish}>{text.publish}</Button>}
+          {(!synced || may('emails.edit')) && <Button onClick={publish}>{text.publish}</Button>}
         </>
       }
     >
       <NotSaved draft={draft} reload={reload} own={text} />
-      {synced && (
-        <Which published={published} which={which} onWhich={setWhich}>
-          {explain(text, { published, changed, live: which === 'live' })}
-        </Which>
-      )}
+      <Which published={published} which={which} onWhich={setWhich}>
+        {explain(text, { synced, published, changed, live: which === 'live' })}
+      </Which>
       {synced && !may('emails.edit') && <p className="text-text-muted">{text.cannotPublish}</p>}
       {wanted && problems.length > 0 && (
         <FormErrors
@@ -226,10 +226,14 @@ function EditPattern({ pattern, reload }: Props) {
 type Version = 'draft' | 'live'
 
 /** Says what this version means for emails. */
-function explain(text: PatternWords, is: { published: boolean; changed: boolean; live: boolean }) {
+function explain(
+  text: PatternWords,
+  is: { synced: boolean; published: boolean; changed: boolean; live: boolean },
+) {
   if (!is.published) return text.draftText
-  if (is.live) return text.liveOnly
-  return is.changed ? text.newerText : text.liveText
+  if (is.live) return is.synced ? text.liveOnly : text.copyOnly
+  if (is.changed) return is.synced ? text.newerText : text.copyNewer
+  return is.synced ? text.liveText : text.copyLive
 }
 
 /** Says what emails have of this pattern. Someone can look at the draft and at the live version. */
@@ -357,7 +361,7 @@ function UsedIn({ pattern: { id, synced } }: { pattern: Pattern }) {
 
 /** Says first which emails change. */
 function Publish({
-  pattern: { id, name },
+  pattern: { id, name, synced },
   revision,
   onClose,
   onDone,
@@ -400,7 +404,11 @@ function Publish({
       <Content {...uses} kind="form">
         {() => (
           <div>
-            <p>{text.publishText(changing.length, number(changing.length))}</p>
+            <p>
+              {synced
+                ? text.publishText(changing.length, number(changing.length))
+                : text.copyPublish}
+            </p>
             <Names names={changing} />
           </div>
         )}

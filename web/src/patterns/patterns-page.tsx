@@ -138,17 +138,16 @@ export function PatternsPage() {
   )
 }
 
-/** Normal or synced, and whether a synced one still has to be published. */
+/** Normal or synced, and whether there is something to publish. */
 export function Kind({
   synced,
   published,
   changed,
 }: Pick<PatternRow, 'synced' | 'published' | 'changed'>) {
   const text = useWords(patternWords)
-  if (!synced) return <span>{text.normal}</span>
   return (
     <span className="inline-flex flex-wrap items-center gap-x-3">
-      {text.synced}
+      {synced ? text.synced : text.normal}
       {published && !changed ? (
         <Status tone="good">{text.live}</Status>
       ) : (

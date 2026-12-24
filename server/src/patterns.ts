@@ -32,7 +32,7 @@ declare module '@vocator/plugin-kit/server' {
       synced: ColumnType<boolean, boolean, never>
       draft: PatternContent
       revision: string
-      /** What emails show. A normal pattern has no such thing. */
+      /** The live version: what emails show, or what someone inserts of a normal one. */
       published: PatternContent | null
       publishedRevision: string | null
       createdBy: string | null
@@ -80,9 +80,9 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
       .selectFrom('patterns')
       .leftJoin('users', 'users.id', 'patterns.changedBy')
       .select(['patterns.id', 'patterns.name', 'synced', 'changedAt', 'users.name as changedBy'])
-      .select(sql<boolean>`synced and published_revision is distinct from revision`.as('changed'))
+      .select(sql<boolean>`published_revision is distinct from revision`.as('changed'))
       .select(sql<boolean>`published is not null`.as('published'))
-      .select(sql<boolean>`${hasPattern('draft')}`.as('hasSynced'))
+      .select(sql<boolean>`coalesce(${hasPattern('published')}, false)`.as('hasSynced'))
       .where('deletedAt', 'is', null)
       .orderBy((row) => row.fn('lower', ['patterns.name']))
       .orderBy('patterns.id')
@@ -96,9 +96,9 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
   router.post('/', allow('patterns.edit'), async (request, response) => {
     const { name, synced, content } = NewPattern.parse(request.body)
     if (synced && !request.user.may('emails.edit')) throw notAllowed()
-    // Made of blocks in an email, it is published right away, because that email shows it now.
-    const published = synced && content ? content : null
-    if (published) checkSynced(published)
+    // Made of blocks in an email, it is live right away. That email shows a synced one now.
+    const published = content ?? null
+    if (synced && published) checkSynced(published)
     const revision = crypto.randomUUID().replaceAll('-', '')
     const id = await db.transaction().execute(async (transaction) => {
       const { id } = await transaction
@@ -235,38 +235,41 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
   })
 
   /**
-   * Makes new finished HTML for every email that people get now with this pattern. It is one
+   * Makes the draft the live version. Emails have their own copy of a normal pattern. For a synced one,
+   * this makes new finished HTML for every email that people get now with it. It is one
    * transaction, so all emails have the new one, or none has. Of two people who publish at the same
    * time, the second waits, and then hears that the draft is another one or that nothing is new.
    */
   router.post('/:id/publish', allow('patterns.edit'), async (request, response) => {
-    if (!request.user.may('emails.edit')) throw notAllowed()
     const { id } = Id.parse(request.params)
     const { revision } = z.object({ revision: Revision }).parse(request.body)
     const count = await db.transaction().execute(async (transaction) => {
       await lockHtml(transaction, 'all')
       const pattern = await transaction
         .selectFrom('patterns')
-        .select(['name', 'draft', 'revision', 'publishedRevision'])
+        .select(['name', 'synced', 'draft', 'revision', 'publishedRevision'])
         .where('id', '=', id)
         .where('deletedAt', 'is', null)
-        .where('synced', '=', true)
         .forUpdate()
         .executeTakeFirst()
       if (!pattern) throw noPattern()
+      const { synced } = pattern
+      if (synced && !request.user.may('emails.edit')) throw notAllowed()
       if (pattern.revision !== revision) throw draftChanged()
       if (pattern.publishedRevision === revision) {
         throw fail(409, 'Nothing changed since you published it.', 'nothing-new')
       }
       const content = pattern.draft
-      checkSynced(content)
+      if (synced) checkSynced(content)
+      // Someone can fill in the rest of a normal one in each email.
+      else if (!content.blocks.length) throw notFinished()
       await transaction
         .updateTable('patterns')
         .set({ published: content, publishedRevision: revision })
         .where('id', '=', id)
         .execute()
       await keepPatternPictures(transaction, id, content)
-      const count = await renew(transaction, id, publicUrl)
+      const count = synced ? await renew(transaction, id, publicUrl) : 0
       const details = count ? { emails: count } : {}
       await write(transaction, request, 'pattern.published', { id, name: pattern.name }, details)
       return count
@@ -329,7 +332,8 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
           and not exists (select from email_versions where ${uses('content')})
           and not exists (select from email_templates where ${uses('content')})
           and not exists (
-            select from patterns other where other.deleted_at is null and ${uses('other.draft')}
+            select from patterns other where other.deleted_at is null
+              and (${uses('other.draft')} or ${uses('other.published')})
           )`.execute(transaction)
       await write(transaction, request, 'pattern.deleted', { id, name: pattern.name })
     })
@@ -403,6 +407,8 @@ async function findUses(db: Kysely<Database>, id?: string) {
       from email_templates, ${inside('content')} where content->'mjml' is null
       union select 'pattern', id, name, null, place #>> '{}'
       from patterns, ${inside('draft')} where deleted_at is null
+      union select 'pattern', id, name, null, place #>> '{}'
+      from patterns, ${inside('published')} where deleted_at is null
     ) uses ${id ? sql`where pattern = ${id}` : sql``} order by lower(name), id`.execute(db)
   return rows
 }
@@ -422,6 +428,7 @@ async function findBlocks(db: Kysely<Database>, blocks: Block[], deleted?: 'dele
   let query = db
     .selectFrom('patterns')
     .select(['id', 'published'])
+    .where('synced', '=', true)
     .where(sql<boolean>`id = any(${ids}::uuid[])`)
   if (deleted) query = query.where('deletedAt', 'is not', null)
   const found = await query.execute()

@@ -19,8 +19,8 @@ What you can do with patterns depends on your [role](roles.md).
 ## Create a pattern
 
 Under **Patterns** in the menu, choose **New pattern**. Give it a name, and turn on **Synced** if it has to stay
-the same everywhere. You then fill it in with the same editor as an email. A synced pattern can be in emails
-after you [publish](#publish-a-synced-pattern) it for the first time.
+the same everywhere. You then fill it in with the same editor as an email. You can insert it in emails after
+you [publish](#publish-a-pattern) it for the first time.
 
 You can also make one of blocks that are in an email already:
 
@@ -67,12 +67,16 @@ pattern to change it in the same editor as an email. The menu with the three dot
 
 Vocator does not know which emails have the blocks of a normal pattern, because each email has its own copy.
 
-### Publish a synced pattern
+### Publish a pattern
 
-A synced pattern has a draft and a live version. Emails have the live version. What you change is saved in the
-draft, and emails only change after you choose **Publish**. Vocator first shows which published emails change. You also need permission to edit emails.
+A pattern has a draft and a live version. What you change is saved in the draft, and becomes the live version when
+you choose **Publish**.
 
-After that:
+- **Normal**: people insert the live version. Emails that already have the pattern never change.
+- **Synced**: all emails show the live version, so they change when you publish. Vocator first shows which
+  published emails change. You also need permission to edit emails for this.
+
+After you publish a synced pattern:
 
 - Every published email with this pattern has the new one. Only the pattern changes. The email keeps its version
   number.
@@ -80,7 +84,7 @@ After that:
 - Drafts show the new pattern too.
 - An email that you switched to [code](emails.md#edit-code) keeps the pattern as it was then.
 
-Choose **Live** above the pattern to see what emails have now. With **Discard draft**, the pattern is the same as
+Choose **Live** above the pattern to see that version. With **Discard draft**, the pattern is the same as
 the live version again, and you lose what you changed since you published it. Vocator does not keep older
 versions of a pattern.
 

@@ -12,10 +12,12 @@ import {
   type Leaf,
 } from './email-content.ts'
 import { ownLook } from './email-style.ts'
+import { connect, migrate } from './database.ts'
+import { migrations } from './migrations/index.ts'
 import { createTestDatabase, startVocator, type Send } from './testing.ts'
 import { writeZip } from './zip.ts'
 
-const { db, drop } = await createTestDatabase()
+const { db, url, drop } = await createTestDatabase()
 let vocator: Awaited<ReturnType<typeof startVocator>>
 let send: Send
 
@@ -233,25 +235,58 @@ test('a draft can be looked at next to the live version, and discarded', async (
     await expectRefused(send(address, put(late)), 409, 'draft-changed')
   }
 
-  // A normal pattern has no live version.
-  const normal = await make([text('Copy')], false)
-  const { revision } = await read(normal)
-  const refused = send(`${path}/${normal}/discard`, { json: { revision } })
+  // Without a live version there is nothing to go back to.
+  const { id: fresh } = await answer(send(path, { json: { name: 'X', synced: false } }), 201)
+  const { revision } = await read(fresh)
+  const refused = send(`${path}/${fresh}/discard`, { json: { revision } })
   await expectRefused(refused, 404, 'no-pattern')
-  await expectRefused(send(`${path}/${normal}/preview?version=live`), 404, 'no-pattern')
+  await expectRefused(send(`${path}/${fresh}/preview?version=live`), 404, 'no-pattern')
+})
+
+test('someone inserts the live version of a normal pattern, and nothing else changes', async () => {
+  const id = await make([text('Live')], false)
+  const synced = await make(footer('Clay'))
+  const address = `${path}/${id}`
+  const row = async () => {
+    const list = await answer(send(path))
+    return list.find((one: { id: string }) => one.id === id)
+  }
+  const inserted = async () => (await answer(send(`${address}/blocks`))).blocks
+  expect(await row()).toMatchObject({ published: true, changed: false })
+
+  const blocks = [text('', 'open'), use(synced)]
+  const revision = await save(address, { format: 3, blocks })
+  expect(await inserted()).toEqual([text('Live')])
+  expect(await row()).toMatchObject({ changed: true, hasSynced: false })
+
+  // Whoever may change patterns can do this, because it changes no email. It can be unfinished.
+  const designer = await vocator.logInWithRole({ 'patterns.edit': 'all' })
+  await db.deleteFrom('activity').execute()
+  const publishing = designer(`${address}/publish`, { json: { revision } })
+  expect(await answer(publishing)).toEqual({ emails: 0 })
+  expect(await inserted()).toEqual(blocks)
+  expect(await row()).toMatchObject({ changed: false, hasSynced: true })
+  expect(await entries()).toEqual([['pattern.published', 'Footer', {}]])
+
+  // The live version counts as a use, also when the draft does not have it any more.
+  const empty = await save(address, { format: 3, blocks: [] })
+  const { patterns } = await answer(send(`${path}/${synced}/uses`))
+  expect(patterns).toEqual([{ id, name: 'Footer' }])
+  const nothing = send(`${address}/publish`, { json: { revision: empty } })
+  await expectRefused(nothing, 400, 'pattern-not-finished')
 })
 
 test('make, change, rename and delete a normal pattern', async () => {
   await db.deleteFrom('activity').execute()
   const id = await make([text('Old')], false, ' Header ')
   expect(await read(id)).toMatchObject({
-    ...{ name: 'Header', synced: false, publishedRevision: null, problems: [] },
+    ...{ name: 'Header', synced: false, problems: [] },
     draft: { format: 3, blocks: [text('Old')] },
   })
   const { revision } = await read(id)
   await save(`${path}/${id}`, { format: 3, blocks: [text('')] })
   expect((await read(id)).problems).toEqual([{ at: 'text', problem: 'empty' }])
-  expect((await answer(send(`${path}/${id}/blocks`))).blocks).toEqual([text('')])
+  expect((await answer(send(`${path}/${id}/blocks`))).blocks).toEqual([text('Old')])
   const late = put({ content: { format: 3, blocks: [] }, from: [revision], to: newRevision() })
   await expectRefused(send(`${path}/${id}`, late), 409, 'draft-changed')
 
@@ -263,8 +298,8 @@ test('make, change, rename and delete a normal pattern', async () => {
     ...{
       name: 'Top',
       synced: false,
-      published: false,
-      changed: false,
+      published: true,
+      changed: true,
       hasSynced: false,
       emails: 0,
     },
@@ -517,10 +552,6 @@ test('nothing changes when a pattern cannot be published', async () => {
   await refuse([{ id: 'a', type: 'image', alt: 'A', picture } as Block], 'picture-gone', 409)
   expect((await answer(send(`${path}/${id}/blocks`))).blocks).toEqual([text('Hi')])
   expect(await htmlOf(version)).toHaveLength(1)
-  // A normal pattern has nothing to publish.
-  const normal = await make([text('Hi')], false)
-  const { revision } = await read(normal)
-  await expectRefused(send(`${path}/${normal}/publish`, { json: { revision } }), 404, 'no-pattern')
 })
 
 test('people who publish at the same time do not get in the way of each other', async () => {
@@ -673,22 +704,27 @@ test('the pictures in a pattern count as used', async () => {
   })
   const none = { versions: [], drafts: [], templates: [], patterns: [] }
 
-  const [shown, drafted] = [await upload(), await upload()]
+  const [shown, drafted, live] = [await upload(), await upload(), await upload()]
   const id = await make([image(shown.id)])
-  const normal = await make([image(drafted.id)], false, 'Row')
+  const normal = await make([image(live.id)], false, 'Row')
   const email = await makeEmail(content(use(id)), 'Spring')
   expect(await uses(shown)).toEqual({
     ...none,
     patterns: [{ id, name: 'Footer', published: true }],
   })
   await expectRefused(send(`${pictures}/${shown.id}`, remove), 409, 'picture-in-version')
-  // A normal pattern gives a warning, as a draft does.
+  expect((await uses(live)).patterns).toEqual([{ id: normal, name: 'Row', published: true }])
+  await expectRefused(send(`${pictures}/${live.id}`, remove), 409, 'picture-in-version')
+  // Only in the draft, it gives a warning.
+  const missing = await save(`${path}/${normal}`, { format: 3, blocks: [image(drafted.id)] })
   expect(await uses(drafted)).toEqual({
     ...none,
     patterns: [{ id: normal, name: 'Row', published: false }],
   })
   await answer(send(`${pictures}/${drafted.id}`, remove))
   expect((await read(normal)).problems).toEqual([{ at: 'image', problem: 'gone' }])
+  const withoutIt = send(`${path}/${normal}/publish`, { json: { revision: missing } })
+  await expectRefused(withoutIt, 409, 'picture-gone')
 
   // A version keeps it by itself, also after the pattern is gone.
   const { id: version } = await publish(`${emails}/${email}`)
@@ -716,4 +752,54 @@ test('the pictures in a pattern count as used', async () => {
     409,
     'picture-gone',
   )
+})
+
+test('normal patterns from before are live, and keep their pictures', async () => {
+  const name = `${new URL(url).pathname.slice(1)}_old`
+  await sql`create database ${sql.id(name)}`.execute(db)
+  const address = new URL(url)
+  address.pathname = name
+  const old = connect(address.href)
+  try {
+    const before = Object.entries(migrations).filter(([name]) => name < '0014')
+    await migrate(old, 'migrations', Object.fromEntries(before))
+    const { id: picture } = await old
+      .insertInto('pictures')
+      .values({
+        ...{ name: 'Clay', type: 'image/png', width: 1, height: 1, size: 1, createdBy: null },
+        data: Buffer.from('x'),
+      } as never)
+      .returning('id')
+      .executeTakeFirstOrThrow()
+    const image = { id: 'a', type: 'image', alt: 'Clay', picture } as Block
+    const row = { draft: { format: 3 as const, blocks: [image] }, createdBy: null, changedBy: null }
+    const live = { published: null, publishedRevision: null }
+    const { id } = await old
+      .insertInto('patterns')
+      .values({ ...row, ...live, name: 'Row', synced: false, revision: 'one' })
+      .returning('id')
+      .executeTakeFirstOrThrow()
+    const { id: fresh } = await old
+      .insertInto('patterns')
+      .values({ ...row, ...live, name: 'New', synced: true, revision: 'two' })
+      .returning('id')
+      .executeTakeFirstOrThrow()
+
+    await migrate(old, 'migrations', migrations)
+    const all = await old
+      .selectFrom('patterns')
+      .select(['id', 'published', 'publishedRevision'])
+      .orderBy('name', 'desc')
+      .execute()
+    expect(all).toEqual([
+      { id, published: row.draft, publishedRevision: 'one' },
+      { id: fresh, ...live },
+    ])
+    expect(await old.selectFrom('patternPictures').selectAll().execute()).toEqual([
+      { patternId: id, pictureId: picture },
+    ])
+  } finally {
+    await old.destroy()
+    await sql`drop database ${sql.id(name)}`.execute(db)
+  }
 })
