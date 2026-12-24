@@ -1,4 +1,4 @@
-import { DotsThreeIcon, TagIcon, TrashIcon, UserCircleIcon } from '@phosphor-icons/react'
+import { DotsThreeIcon, FileArrowDownIcon, TagIcon, TrashIcon, UserCircleIcon } from '@phosphor-icons/react'
 import { api, ApiError, useUser } from '@vocator/plugin-kit/screen'
 import {
   Avatar,
@@ -18,11 +18,13 @@ import {
 } from '@vocator/ui-kit'
 import { useRef, useState, type ReactNode } from 'react'
 import { useContactActions } from '../plugin-parts.tsx'
-import { useExplain, useTask } from '../use-task.ts'
+import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { bulkWords } from './bulk-words.ts'
-import { useBulkCount, type BulkChange, type BulkKind, type Target } from './use-bulk.ts'
-import type { AboutContacts } from './use-contacts.ts'
+import { ExportDialog } from './export.tsx'
+import { exportWords } from './export-words.ts'
+import { useAbout, type BulkChange, type BulkKind, type Target } from './use-bulk.ts'
+import type { AboutContacts, Search } from './use-contacts.ts'
 import { contactWords } from './words.ts'
 
 /** From here on, someone types the number before they delete. It is more than one page. */
@@ -30,13 +32,16 @@ const aLot = 51
 
 const look = { kind: 'second', size: 'small' } as const
 
-type Open = { kind: 'tags' | 'owner' | 'delete' } | { kind: 'plugin'; id: string; title: string }
+type Open =
+  | { kind: 'tags' | 'owner' | 'delete' | 'export' }
+  | { kind: 'plugin'; id: string; title: string }
 
 /** Whether someone can do anything with a selection. */
-export function useMayChangeMany() {
+export function useMaySelect() {
   const { may } = useUser()
   const actions = useContactActions()
-  return may('contacts.edit') || may('contacts.delete') || actions.length > 0
+  const known = ['contacts.edit', 'contacts.delete', 'contacts.export']
+  return known.some(may) || actions.length > 0
 }
 
 /** What someone can do with the contacts that they selected. */
@@ -45,6 +50,8 @@ export function BulkActions({
   label,
   selected,
   about,
+  order,
+  shown,
   onStarted,
   onClear,
 }: {
@@ -53,11 +60,15 @@ export function BulkActions({
   /** How many contacts are selected. */
   selected: number
   about?: AboutContacts
+  /** The order and the columns of the list, for an export. */
+  order: Pick<Search, 'sort' | 'down'>
+  shown: string[]
   onStarted: (change: BulkChange) => void
   onClear: () => void
 }) {
   const text = useWords(bulkWords)
   const own = useWords(words)
+  const file = useWords(exportWords)
   const { may } = useUser()
   const [open, setOpen] = useState<Open>()
   const more: MenuItem[] = useContactActions().map(({ id, title, pluginName }) => ({
@@ -92,6 +103,11 @@ export function BulkActions({
             </Button>
           </>
         )}
+        {may('contacts.export') && (
+          <Button {...look} icon={FileArrowDownIcon} onClick={() => setOpen({ kind: 'export' })}>
+            {file.export}
+          </Button>
+        )}
         {more.length > 0 ? (
           <Menu
             align="end"
@@ -114,6 +130,9 @@ export function BulkActions({
       {open?.kind === 'owner' && <OwnerDialog {...dialog} owners={about?.owners} />}
       {open?.kind === 'plugin' && <PluginDialog {...dialog} action={open.id} title={open.title} />}
       {open?.kind === 'delete' && <DeleteMany {...dialog} />}
+      {open?.kind === 'export' && (
+        <ExportDialog {...{ target, selected, order, shown }} name={own.contacts} onClose={dialog.onClose} />
+      )}
     </>
   )
 }
@@ -123,25 +142,6 @@ interface DialogProps {
   selected: number
   onClose: () => void
   onStarted: (change: BulkChange) => void
-}
-
-/** Says how many contacts it is for, which can be fewer than someone selected. */
-function useAbout({ target, selected }: DialogProps, kind: BulkKind) {
-  const text = useWords(bulkWords)
-  const { number } = useLanguage()
-  const explain = useExplain()
-  const { total, failed, again } = useBulkCount(target, kind)
-  const missing = total === undefined ? 0 : selected - total
-  const intro = failed
-    ? explain(failed)
-    : total === undefined
-      ? text.counting
-      : total === 0
-        ? text.nobody
-        : [text.about(total, number(total)), missing > 0 && text.notAll(missing, number(missing))]
-            .filter(Boolean)
-            .join(' ')
-  return { total, intro, missing, again }
 }
 
 function TagsDialog({ tags, ...props }: DialogProps & { tags?: string[] }) {

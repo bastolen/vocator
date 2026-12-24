@@ -85,6 +85,7 @@ const en = {
     'not-sent': 'The email could not be sent. Try again later.',
     'bulk-changed': 'There are more or fewer contacts now. Check the number and try again.',
     'no-bulk-change': 'This change does not exist any more.',
+    'no-format': 'The plugin for this kind of file does not run any more. Reload the page.',
     'no-action': 'The plugin for this does not run any more. Reload the page.',
     'no-contact': 'This contact does not exist any more, or your role does not let you see it.',
     'no-note': 'This note does not exist any more, or someone else wrote it.',
@@ -699,6 +700,7 @@ const nl: typeof en = {
     'bulk-changed':
       'Er zijn nu meer of minder contacten. Controleer het aantal en probeer het opnieuw.',
     'no-bulk-change': 'Deze wijziging bestaat niet meer.',
+    'no-format': 'De plugin voor dit soort bestand draait niet meer. Laad de pagina opnieuw.',
     'no-action': 'De plugin hiervoor draait niet meer. Laad de pagina opnieuw.',
     'no-contact': 'Dit contact bestaat niet meer, of je rol laat het je niet zien.',
     'no-note': 'Deze notitie bestaat niet meer, of iemand anders heeft hem geschreven.',

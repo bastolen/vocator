@@ -19,6 +19,7 @@ The newest entries are at the top, and you can filter on a person, a kind of ent
 - Requests for another email address, and who approved, declined or withdrew them
 - Changes to the list of [IP addresses](../install/ip-addresses.md)
 - Contacts that were deleted, but only how many and never who they were
+- Contacts that were [exported](export.md), but only how many and not who they were
 - Segments that were made, changed, copied or deleted, but not who was added or removed by hand
 - Emails that were made, copied, published, put back, tested or deleted, but not every change to a draft
 - Patterns that were made, renamed, published or deleted

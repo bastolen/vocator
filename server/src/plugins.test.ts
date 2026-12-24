@@ -880,6 +880,51 @@ test.each([
   expect(() => addPlugin(pluginsDir, makePackage('typo', { vocator }))).toThrow(message)
 })
 
+test('a plugin makes a file of contacts, without sensitive fields', async () => {
+  const send = await startApp()
+  const json = { title: 'Diet', name: 'export_diet', type: 'text', sensitive: true }
+  const field = await (await send('/auth/api/contact-fields', { json })).json()
+  const details = { externalId: 'file-1', firstName: 'Anna', addTags: ['One', 'Two'] }
+  const { id } = await (await send('/auth/api/contacts', { json: details })).json()
+  const file = (...columns: string[]) =>
+    send('/auth/api/contacts/export', {
+      json: {
+        ...{ target: { ids: [id] }, format: 'hello:json' },
+        columns: columns.map((column) => ({ id: column, title: column })),
+      },
+    })
+  const answer = await file('firstName', 'lastName', 'tags')
+  expect(answer.headers.get('content-disposition')).toBe('attachment')
+  expect(await answer.json()).toEqual([{ firstName: 'Anna', lastName: null, tags: ['One', 'Two'] }])
+  expect((await file('field:export_diet')).status).toBe(403)
+  await send(`/auth/api/contacts/${id}`, { method: 'DELETE' })
+  await send(`/auth/api/contact-fields/${field.id}`, { method: 'DELETE' })
+})
+
+test('a plugin has to add the export formats in its package.json', async () => {
+  const exportFormats = [{ key: 'cards', title: 'Contact cards', extension: 'vcf' }]
+  const vocator = { id: 'no-cards', title: 'No cards', exportFormats }
+  addPlugin(pluginsDir, makePackage('no-cards', { vocator }, 'export default () => {}'))
+  onTestFinished(() => removePlugin(pluginsDir, 'no-cards'))
+  const send = await startApp()
+  const plugins = await (await send('/auth/api/plugins')).json()
+  expect(plugins).toContainEqual(
+    expect.objectContaining({ id: 'no-cards', error: expect.stringContaining('"Contact cards"') }),
+  )
+})
+
+const format = { key: 'one', title: 'One', extension: 'one' }
+test.each([
+  ['a wrong key', [{ ...format, key: '1' }], 'cannot be the key'],
+  ['no title', [{ ...format, title: '' }], 'has no title'],
+  ['the same key twice', [format, format], 'is there twice'],
+  ['a wrong extension', [{ ...format, extension: '../x' }], 'needs an extension'],
+  ['an unknown permission', [{ ...format, permission: 'x' }], 'no permission "x"'],
+])('an export format with %s is not installed', (_name, exportFormats, message) => {
+  const vocator = { id: 'typo', title: 'Typo', exportFormats }
+  expect(() => addPlugin(pluginsDir, makePackage('typo', { vocator }))).toThrow(message)
+})
+
 const event = {
   ...{ key: 'event', title: 'Event', titles: { nl: 'Evenement' } },
   fields: [{ name: 'title', title: 'Event title', sample: 'Wheel throwing' }],

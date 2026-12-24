@@ -144,6 +144,12 @@ export const setAskPassword = (ask: typeof askPassword) => {
 
 /** Calls the Vocator API and returns the JSON answer. Throws an `ApiError` when the request fails. */
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
+  const response = await callApi(path, options)
+  return response.json().catch(() => ({}))
+}
+
+/** As `api`, for an answer that is not JSON, such as a file. */
+export async function callApi(path: string, options: ApiOptions = {}): Promise<Response> {
   const { json, reason, ...init } = options
   const response = await fetch(`/auth/api${path}`, {
     ...(json !== undefined && { method: 'POST', body: JSON.stringify(json) }),
@@ -154,8 +160,8 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
       ...(init.headers as Record<string, string>),
     },
   })
+  if (response.ok) return response
   const body = await response.json().catch(() => ({}))
-  if (response.ok) return body
   const wait = body.wait ?? (Number(response.headers.get('X-Retry-After')) || undefined)
   const code = body.code ?? (response.status === 429 ? 'too-many' : undefined)
   // The session ended, for example because someone logged out in another tab.
@@ -163,7 +169,7 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   // The address of this device may not open Vocator any more, and the page at /auth explains that.
   if (code === 'address-refused') location.replace('/auth')
   if (code === 'confirm-password') {
-    if (await askPassword(reason)) return api(path, options)
+    if (await askPassword(reason)) return callApi(path, options)
     throw new ApiError('Cancelled', 403, 'cancelled')
   }
   const message = body.message ?? response.statusText

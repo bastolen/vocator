@@ -41,8 +41,10 @@ const Change = z.discriminatedUnion('kind', [
 type Change = z.infer<typeof Change>
 
 /** Who it is about: the ticked contacts, or everyone in the list. */
-const Target = z.union([z.object({ ids: z.array(z.uuid()).min(1).max(1000) }), Matching])
-const Count = z.object({ target: Target, kind: z.enum(['tags', 'owner', 'plugin', 'delete']) })
+export const Target = z.union([z.object({ ids: z.array(z.uuid()).min(1).max(1000) }), Matching])
+/** An export changes nothing, but people also want to know how many contacts it is for. */
+const kinds = ['tags', 'owner', 'plugin', 'delete', 'export'] as const
+const Count = z.object({ target: Target, kind: z.enum(kinds) })
 const Start = z.object({ target: Target, change: Change })
 const Delete = z.object({
   target: Target,
@@ -65,15 +67,35 @@ interface Options {
   actions: ContactActions
 }
 
-const permissionFor = (kind: Change['kind']) =>
+const permissionFor = (kind: (typeof kinds)[number]) =>
   ({
     ...{ tags: 'contacts.edit', owner: 'contacts.edit' },
     ...{ plugin: 'contacts.view', delete: 'contacts.delete' },
+    export: 'contacts.export',
   })[kind]
+
+/** The contacts that someone chose, and may do this with. */
+export async function chosen(
+  db: Kysely<Database>,
+  user: User,
+  target: z.infer<typeof Target>,
+  permission: string,
+  { rules, timeZone }: Pick<Options, 'rules' | 'timeZone'>,
+) {
+  const query =
+    'ids' in target
+      ? db
+          .selectFrom('contacts')
+          .where('contacts.id', 'in', target.ids)
+          .where(user.reach('contacts.view', 'contacts.ownerId'))
+      : await matching(db, user, target, rules, timeZone)
+  // Someone can see contacts that they may not change.
+  return query.where(user.reach(permission, 'contacts.ownerId'))
+}
 
 /** Changes many contacts at once, at `/auth/api/contacts/bulk`. */
 export function createBulkChanges(options: Options) {
-  const { db, allow, confirmChanges, rules: plugins, timeZone, actions } = options
+  const { db, allow, confirmChanges, actions } = options
   const router = Router()
   const working = new Map<string, Promise<void>>()
   let stopped = false
@@ -98,25 +120,14 @@ export function createBulkChanges(options: Options) {
     return running
   }
 
-  const chosen = async (user: User, target: z.infer<typeof Target>, permission: string) => {
-    const query =
-      'ids' in target
-        ? db
-            .selectFrom('contacts')
-            .where('contacts.id', 'in', target.ids)
-            .where(user.reach('contacts.view', 'contacts.ownerId'))
-        : await matching(db, user, target, plugins, timeZone)
-    // Someone can see contacts that they may not change.
-    return query.where(user.reach(permission, 'contacts.ownerId'))
-  }
-
   async function start(
     user: User,
     { target, change }: z.infer<typeof Start>,
     address: string | undefined,
     expected?: number,
   ) {
-    const query = await chosen(user, target, permissionFor(change.kind))
+    const permission = permissionFor(change.kind)
+    const query = await chosen(db, user, target, permission, options)
     const id = await db.transaction().execute(async (transaction) => {
       const { id } = await transaction
         .insertInto('bulkChanges')
@@ -148,7 +159,7 @@ export function createBulkChanges(options: Options) {
   /** How many contacts someone may do this with. */
   router.post('/count', allow('contacts.view'), async ({ user, body }, response) => {
     const { target, kind } = Count.parse(body)
-    const query = await chosen(user, target, permissionFor(kind))
+    const query = await chosen(db, user, target, permissionFor(kind), options)
     const { total } = await query
       .select((row) => row.fn.countAll<string>().as('total'))
       .executeTakeFirstOrThrow()

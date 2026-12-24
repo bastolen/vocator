@@ -1,5 +1,6 @@
 import {
   ColumnsIcon,
+  FileArrowDownIcon,
   FunnelSimpleIcon,
   ListChecksIcon,
   PlusIcon,
@@ -41,9 +42,11 @@ import { useQuickTask } from '../use-task.ts'
 import { useWhen } from '../when.ts'
 import { words } from '../words.ts'
 import type { ContactField } from '../fields/use-fields.ts'
-import { BulkActions, BulkProgress, useMayChangeMany } from './bulk.tsx'
+import { BulkActions, BulkProgress, useMaySelect } from './bulk.tsx'
 import { bulkWords } from './bulk-words.ts'
 import { useColumns, useColumnValues, type ContactColumn } from './columns.tsx'
+import { ExportDialog } from './export.tsx'
+import { exportWords } from './export-words.ts'
 import { Filter } from './filter.tsx'
 import { useBulkChanges, useSelection } from './use-bulk.ts'
 import {
@@ -73,10 +76,13 @@ export function ContactsPage() {
   const own = useWords(words)
   const segment = useWords(segmentWords)
   const many = useWords(bulkWords)
+  const file = useWords(exportWords)
   const { number } = useLanguage()
   const phone = usePhone()
   const openOver = useOpenOver()
-  const mayEdit = useUser().may('contacts.edit')
+  const { may } = useUser()
+  const mayEdit = may('contacts.edit')
+  const [exports, setExports] = useState(false)
   const { values, words: query, typed, type, change, filter, changeFilter } = useListAddress()
   const filterId = useId()
   const [showsFilter, setShowsFilter] = useState(false)
@@ -85,9 +91,10 @@ export function ContactsPage() {
     changeFilter(noRules)
     document.getElementById(`${filterId}-button`)?.focus()
   }
-  const order = values.get('sort') ?? ''
+  const sort = values.get('sort') ?? ''
+  const order = Object.hasOwn(orders, sort) ? orders[sort]! : usual
   const search: Search = {
-    ...(Object.hasOwn(orders, order) ? orders[order]! : usual),
+    ...order,
     ...{ query, page: readPage(values), anonymous: values.get('anonymous') === 'yes' },
     ...(filter && { rules: filter }),
   }
@@ -114,7 +121,7 @@ export function ContactsPage() {
 
   const onPage = found.data?.contacts.map(({ id }) => id) ?? []
   const selection = useSelection(search, onPage)
-  const mayChangeMany = useMayChangeMany()
+  const maySelect = useMaySelect()
   // A phone has no room for a box in front of every contact, so there they come after a button.
   const [selects, setSelects] = useState(false)
   const list = useRef<HTMLDivElement>(null)
@@ -148,20 +155,37 @@ export function ContactsPage() {
         total === undefined || nothingYet ? undefined : text.count(total, number(total))
       }
       actions={
-        mayEdit &&
-        !nothingYet &&
-        (phone ? (
-          <IconButton
-            label={text.newContact}
-            icon={PlusIcon}
-            onClick={add}
-            className="bg-action! text-on-action"
-          />
-        ) : (
-          <Button icon={PlusIcon} onClick={add}>
-            {text.newContact}
-          </Button>
-        ))
+        !nothingYet && (
+          <>
+            {may('contacts.export') &&
+              total !== undefined &&
+              total > 0 &&
+              (phone ? (
+                <IconButton
+                  label={file.export}
+                  icon={FileArrowDownIcon}
+                  onClick={() => setExports(true)}
+                />
+              ) : (
+                <Button kind="second" icon={FileArrowDownIcon} onClick={() => setExports(true)}>
+                  {file.export}
+                </Button>
+              ))}
+            {mayEdit &&
+              (phone ? (
+                <IconButton
+                  label={text.newContact}
+                  icon={PlusIcon}
+                  onClick={add}
+                  className="bg-action! text-on-action"
+                />
+              ) : (
+                <Button icon={PlusIcon} onClick={add}>
+                  {text.newContact}
+                </Button>
+              ))}
+          </>
+        )
       }
     >
       {(!nothingYet || about.data?.hasAnonymous) && (
@@ -209,7 +233,7 @@ export function ContactsPage() {
               </span>
             )}
           </Button>
-          {phone && mayChangeMany && (
+          {phone && maySelect && (
             <Button
               type="button"
               kind="second"
@@ -295,7 +319,7 @@ export function ContactsPage() {
                 )
               ) : (
                 <Stack>
-                  {mayChangeMany && !selection.all && total > onPage.length && pageTicked && (
+                  {maySelect && !selection.all && total > onPage.length && pageTicked && (
                     <Row className="gap-x-3 gap-y-1">
                       <span>{many.pageSelected(onPage.length, number(onPage.length))}</span>
                       <Button
@@ -322,7 +346,7 @@ export function ContactsPage() {
                       columns={columns.filter(({ id }) => shown.includes(id))}
                       search={search}
                       selected={selection.ids}
-                      onSelect={mayChangeMany ? selection.select : undefined}
+                      onSelect={maySelect ? selection.select : undefined}
                       onSort={(order) => change({ sort: nameOfOrder(order), page: undefined })}
                     />
                   )}
@@ -334,12 +358,14 @@ export function ContactsPage() {
                       onPage={(page) => change({ page: page > 1 ? String(page) : undefined })}
                     />
                   )}
-                  {mayChangeMany && selection.any && (
+                  {maySelect && selection.any && (
                     <BulkActions
                       target={selection.target}
                       selected={chosen}
                       label={many[selection.all ? 'allSelected' : 'selected'](chosen, number(chosen))}
                       about={about.data}
+                      order={order}
+                      shown={shown}
                       onClear={clearSelection}
                       onStarted={(change) => {
                         clearSelection()
@@ -354,6 +380,16 @@ export function ContactsPage() {
             }
           </Content>
         </div>
+      )}
+      {exports && (
+        <ExportDialog
+          target={selection.everyone}
+          selected={total ?? 0}
+          name={own.contacts}
+          order={order}
+          shown={shown}
+          onClose={() => setExports(false)}
+        />
       )}
     </Page>
   )
