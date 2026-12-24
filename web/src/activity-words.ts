@@ -76,6 +76,7 @@ const en = {
     step: 'Second step',
     passkey: 'Passkeys',
     user: 'Users',
+    request: 'Email change requests',
     role: 'Roles',
     access: 'IP addresses',
     email: 'Emails',
@@ -176,6 +177,28 @@ const en = {
     'user.off': { label: 'Switched off', sentence: (who, what) => `${who} switched ${what} off` },
     'user.on': { label: 'Switched on', sentence: (who, what) => `${who} switched ${what} on` },
     'user.deleted': { label: 'User deleted', sentence: (who, what) => `${who} deleted ${what}` },
+    'request.made': {
+      label: 'Email change requested',
+      sentence: (who) => `${who} requested an email change`,
+    },
+    'request.withdrawn': {
+      label: 'Request withdrawn',
+      sentence: (who) => `${who} withdrew their request for an email change`,
+    },
+    'request.approved': {
+      label: 'Request approved',
+      sentence: (who, what) =>
+        what
+          ? `${who} approved the email change of ${what}`
+          : `${who} approved their own email change`,
+    },
+    'request.declined': {
+      label: 'Request declined',
+      sentence: (who, what) =>
+        what
+          ? `${who} declined the email change of ${what}`
+          : `${who} declined their own email change`,
+    },
     'role.made': {
       label: 'Role made',
       sentence: (who, what) => `${who} made the role ${what}`,
@@ -403,6 +426,7 @@ const nl: typeof en = {
     step: 'Tweede stap',
     passkey: 'Passkeys',
     user: 'Gebruikers',
+    request: 'Aanvragen voor een ander e-mailadres',
     role: 'Rollen',
     access: 'IP-adressen',
     email: 'E-mails',
@@ -519,6 +543,28 @@ const nl: typeof en = {
     'user.deleted': {
       label: 'Gebruiker verwijderd',
       sentence: (who, what) => `${who} heeft ${what} verwijderd`,
+    },
+    'request.made': {
+      label: 'Ander e-mailadres aangevraagd',
+      sentence: (who) => `${who} heeft een ander e-mailadres aangevraagd`,
+    },
+    'request.withdrawn': {
+      label: 'Aanvraag ingetrokken',
+      sentence: (who) => `${who} heeft de aanvraag voor een ander e-mailadres ingetrokken`,
+    },
+    'request.approved': {
+      label: 'Aanvraag goedgekeurd',
+      sentence: (who, what) =>
+        what
+          ? `${who} heeft het nieuwe e-mailadres van ${what} goedgekeurd`
+          : `${who} heeft het eigen nieuwe e-mailadres goedgekeurd`,
+    },
+    'request.declined': {
+      label: 'Aanvraag afgewezen',
+      sentence: (who, what) =>
+        what
+          ? `${who} heeft het nieuwe e-mailadres van ${what} afgewezen`
+          : `${who} heeft het eigen nieuwe e-mailadres afgewezen`,
     },
     'role.made': {
       label: 'Rol gemaakt',

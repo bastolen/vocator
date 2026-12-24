@@ -25,7 +25,7 @@ import { emailTaken, fail, isTaken } from './errors.ts'
 import { countFailure } from './failures.ts'
 import type { Mail } from './mail.ts'
 import { hashPassword, createVerifyPassword } from './passwords.ts'
-import { createUser } from './permissions.ts'
+import { createUser, notAllowed } from './permissions.ts'
 import { claimCode, findSteps, isStrong, type Step } from './second-step.ts'
 import { createVault, readSecrets } from './secrets.ts'
 import { createNotify } from './security-emails.ts'
@@ -42,6 +42,8 @@ export const Email = z.string().trim().toLowerCase().pipe(z.email())
 export const Password = z.string().min(12).max(128)
 const Account = z.object({ name: Name, email: Email })
 const FirstUser = Account.extend({ password: Password })
+/** Without an address it stays the same. */
+const ChangedAccount = Account.partial({ email: true })
 const Link = z.object({ token: z.string().max(200) })
 const UsedLink = Link.extend({ password: z.string(), name: Name.optional() })
 
@@ -577,9 +579,13 @@ export function createAuth({
     response.status(201).json({ email })
   }
 
-  /** Lets people change their own name and email address. */
+  /**
+   * Lets people change their own name, and their email address when they may edit users. Others ask for
+   * a new address, see `email-requests.ts`.
+   */
   const changeAccount: RequestHandler = async (request, response) => {
-    const { name, email } = Account.parse(request.body)
+    const { name, email = request.user.email } = ChangedAccount.parse(request.body)
+    if (email !== request.user.email && !request.user.may('users.edit')) throw notAllowed()
     // The address is what someone logs in with, so a borrowed computer is not enough to change it.
     if (email !== request.user.email) {
       await requireRecentPassword(response)
@@ -589,7 +595,8 @@ export function createAuth({
     await db.transaction().execute(async (transaction) => {
       await transaction
         .updateTable('users')
-        .set({ name, email })
+        // Only a new address, because someone can approve a request for one at this moment.
+        .set(email === oldEmail ? { name } : { name, email })
         .where('id', '=', id)
         .execute()
         .catch((error) => {

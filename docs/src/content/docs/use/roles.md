@@ -37,7 +37,7 @@ Whoever may edit or delete can also view.
 | **Duplicate rules** | See the [rules](duplicates.md#rules) that find duplicates | Add, change and order rules | Delete a rule |
 | **Emails** | See every email with its versions, copy the HTML, and see every picture | Make, change, copy and publish emails, send tests, and add pictures | Delete an email with all its versions, and pictures |
 | **Patterns** | See every pattern and where it is used, and insert them in emails | Make, change and rename patterns. To make or publish a synced one, someone also needs **Edit** for emails | Delete a pattern |
-| **Users** | See who can sign in, and with which role | Invite and change people, switch them off, and send a link for a new password | Delete anyone, except administrators |
+| **Users** | See who can sign in, and with which role | Invite and change people, also the email address of others and their own, decide about [email change requests](users.md#email-change-requests), switch people off, and send a link for a new password | Delete anyone, except administrators |
 | **Email** | See which [service and sender](email.md) Vocator uses for email | Change them. Whoever manages that service can read the links to sign in | |
 | **Plugins** | See which plugins there are, and what went wrong with one | | |
 | **Activity** | See what everyone did, and from which IP address | | |
@@ -52,6 +52,7 @@ These rules always count:
 
 - Only an administrator can change, switch off or delete an administrator, or make someone one.
 - Nobody can change a person whose role can do more than their own, or give such a role to anyone.
+- Without **Edit** for users, someone can only request another email address for themselves.
 - Whoever may delete users can delete everyone except administrators, also people whose role can do
   more than their own.
 

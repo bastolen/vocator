@@ -196,9 +196,9 @@ export const corePermissions: PermissionGroup[] = [
       {
         ...{ key: 'users.edit', ...usualTitles.edit!, owned: false, needs: 'users.view' },
         description:
-          'Invite people, change them, switch them off and send a link for a new password.',
+          'Invite people, change them and their email address, switch them off and send a link for a new password.',
         descriptions: {
-          nl: 'Mensen uitnodigen, wijzigen, uitschakelen en een link voor een nieuw wachtwoord sturen.',
+          nl: 'Mensen uitnodigen, hen en hun e-mailadres wijzigen, uitschakelen en een link voor een nieuw wachtwoord sturen.',
         },
       },
       {

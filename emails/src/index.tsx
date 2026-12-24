@@ -69,6 +69,18 @@ export function emails(acceptLanguage?: string | null) {
       return make(subject, { title: subject, surprise, preview: body, paragraphs })
     },
 
+    /** Asks an administrator to look at a request. The link only opens it, and changes nothing. */
+    emailRequest(about: { to: string; name: string; before: string; after: string; link: string }) {
+      const { to, name, before, after, link } = about
+      const { subject, title, text: body, next, button, surprise } = text.emailRequest
+      const what = body(name, before, after)
+      return make(subject(name), {
+        ...{ title, button, surprise: surprise(name), preview: what },
+        paragraphs: [text.hello(to), what, next],
+        link,
+      })
+    },
+
     /** Something about signing in changed. `link` goes to the page where people can look at it. */
     security(about: { name: string; event: SecurityEvent; address?: string; link: string }) {
       const { name, event, address, link } = about

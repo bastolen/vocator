@@ -286,7 +286,7 @@ const noUser = () => fail(404, 'This user does not exist.', 'no-user')
  * A role as the activity log keeps it. The name of the administrator role is translated. Refuses a
  * role that can do more than `user` can. It cannot change until the transaction is done.
  */
-async function findRole(transaction: Kysely<Database>, id: string, user: User) {
+export async function findRole(transaction: Kysely<Database>, id: string, user: User) {
   const role = await transaction
     .selectFrom('roles')
     .select(['id', 'name', 'admin', 'permissions'])
