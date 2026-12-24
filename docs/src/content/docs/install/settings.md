@@ -5,10 +5,9 @@ sidebar:
   order: 2
 ---
 
-Administrators set the [mail server](../use/email.md) in Vocator, under **Settings**. You can also put it
-in `.env`. **What is in `.env` always wins.** Vocator then shows
-it, but nobody can change it there. What was saved in Vocator stays, and counts again after you take
-the line out of `.env`.
+Administrators set how Vocator [sends email](../use/email.md) in Vocator, under **Settings**. You can
+also put it in `.env`. **What is in `.env` always wins.** Vocator then shows it, but nobody can change
+it there. What was saved in Vocator stays, and counts again after you take the line out of `.env`.
 
 The settings of the server are in the file `.env`, which `./setup.sh` makes. After a change, run:
 
@@ -23,6 +22,7 @@ docker compose up --detach
 | `PUBLIC_URL` | The address people open Vocator at. Passkeys belong to its domain, so with another domain people add new ones | `http://localhost` with the port |
 | `PORT` | The port on the server | `4000` |
 | `SMTP_URL` | The mail server. Needs `MAIL_FROM` too | The one in **Settings**, **Email** |
+| `SES_REGION`, `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY` | [Amazon SES](#amazon-ses), in the place of a mail server. Needs `MAIL_FROM` too | The one in **Settings**, **Email** |
 | `MAIL_FROM` | The sender of the emails | The one in **Settings**, **Email** |
 | `ACTIVITY_DAYS` | After how many days an entry of the [activity log](../use/activity.md) is deleted. 1 or more | `31` |
 
@@ -49,12 +49,11 @@ one.
 | | After a new secret |
 | --- | --- |
 | Passwords, passkeys and links in emails | Keep working |
-| Authenticator apps, backup codes and the saved password of the mail server | Keep working, if the old secret was still there at the first start |
+| Authenticator apps, backup codes and the saved password or key for email | Keep working, if the old secret was still there at the first start |
 | Everyone who is signed in | Signs in again |
 
 Without the old secret, authenticator apps and backup codes stop working, and an administrator fills in
-the mail server again. An administrator can then
-reset the second step of others, and [a command on the server](commands.md#take-away-a-second-step)
+the settings for email again. An administrator can then reset the second step of others, and [a command on the server](commands.md#take-away-a-second-step)
 does it for an administrator.
 
 ## Email
@@ -76,9 +75,23 @@ Nothing may come after the server and port, because settings there can switch of
 a `?`, `#` or `/` in the password as `%3F`, `%23` or `%2F`. If `SMTP_URL` or `MAIL_FROM` is not right,
 Vocator does not start, and its log says why.
 
-With only `MAIL_FROM`, Vocator uses that sender with the mail server from **Settings**.
+With only `MAIL_FROM`, Vocator uses that sender with the service from **Settings**.
 
-Without a mail server Vocator works too. Administrators then copy the links and pass them on
+### Amazon SES
+
+To send with [Amazon SES](../use/email.md#amazon-ses) in the place of a mail server, take out
+`SMTP_URL` and give all of these:
+
+```bash title=".env"
+SES_REGION='eu-central-1'
+SES_ACCESS_KEY_ID='AKIA…'
+SES_SECRET_ACCESS_KEY='the-secret-of-this-key'
+MAIL_FROM='Vocator <vocator@example.com>'
+```
+
+With settings for two services, or only a part of one, Vocator does not start.
+
+Vocator works without email too. Administrators then copy the links and pass them on
 themselves.
 
 ## The database

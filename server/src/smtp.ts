@@ -78,6 +78,9 @@ const isThisComputer = (host: string) =>
 
 export const smtp: MailService<{ url: { env: string; rule: typeof SmtpUrl; secret: true } }> = {
   id: 'smtp',
+  title: 'SMTP',
+  description: 'With any mail server, such as the one of your email provider.',
+  descriptions: { nl: 'Met elke mailserver, zoals die van je e-mailprovider.' },
   // The whole address is one setting, so its password never goes to another server.
   settings: { url: { env: 'SMTP_URL', rule: SmtpUrl, secret: true } },
 

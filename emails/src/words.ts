@@ -77,7 +77,7 @@ const en: Words = {
   },
   test: {
     subject: 'Test email from Vocator',
-    text: 'This mail server works: Vocator can send email with it.',
+    text: 'These settings work: Vocator can send email with them.',
     next: 'These settings are saved, and Vocator now uses them.',
     surprise: 'Did you not ask for this? Then tell an administrator of your Vocator.',
   },
@@ -172,7 +172,7 @@ const nl: Words = {
   },
   test: {
     subject: 'Testmail van Vocator',
-    text: 'Deze mailserver werkt: Vocator kan er e-mail mee versturen.',
+    text: 'Deze instellingen werken: Vocator kan er e-mail mee versturen.',
     next: 'Deze instellingen zijn opgeslagen, en Vocator gebruikt ze nu.',
     surprise: 'Heb je hier niet om gevraagd? Vertel het dan een beheerder van je Vocator.',
   },

@@ -63,3 +63,21 @@ test('a sender is an address, or a name with one', async () => {
     expect(() => openMail({ MAIL_FROM: wrong }), wrong).toThrow('MAIL_FROM has to be')
   }
 })
+
+const amazon = {
+  SES_REGION: 'eu-central-1',
+  SES_ACCESS_KEY_ID: 'AKIDEXAMPLE000000',
+  SES_SECRET_ACCESS_KEY: 'a-secret-that-is-made-up',
+}
+
+test('.env has one service, with everything that belongs to it', () => {
+  expect(() => openMail({ ...amazon, MAIL_FROM })).not.toThrow()
+  expect(() => openMail(amazon)).toThrow('Set MAIL_FROM')
+  const { SES_SECRET_ACCESS_KEY: _, ...without } = amazon
+  expect(() => openMail({ ...without, MAIL_FROM })).toThrow('Set SES_SECRET_ACCESS_KEY too')
+  const both = { ...amazon, MAIL_FROM, SMTP_URL: 'smtps://name:password@mail.example.com' }
+  expect(() => openMail(both)).toThrow('Set SMTP_URL or SES_REGION, not both')
+  // Without repeating what is there.
+  const typo = { ...amazon, MAIL_FROM, SES_SECRET_ACCESS_KEY: 'made up' }
+  expect(() => openMail(typo)).toThrow(/^SES_SECRET_ACCESS_KEY is not right\.$/)
+})

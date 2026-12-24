@@ -20,21 +20,50 @@ import { words } from '../words.ts'
 
 type Security = 'tls' | 'starttls'
 
+interface Server {
+  host: string
+  port: number
+  security: Security
+  user: string
+  hasPassword: boolean
+  /** Whether it is on the same computer as Vocator. */
+  local: boolean
+}
+
+/** A way to send email. Its texts come from the server, because a plugin can add one. */
+interface Service {
+  id: string
+  title: string
+  titles?: Titles
+  description: string
+  descriptions?: Titles
+  /** What to fill in. Only SMTP has none, because it has its own form here. */
+  fields?: {
+    key: string
+    title: string
+    titles?: Titles
+    hint?: string
+    hints?: Titles
+    secret?: boolean
+  }[]
+  /** What is set now, without anything secret. */
+  saved?: Record<string, string> | Server
+  /** What it is called in .env. */
+  env: string[]
+}
+
+type Titles = Record<string, string>
+
 interface MailSettings {
   version: number
-  /** Whether the mail server comes from .env, and whether the sender does. */
+  /** Whether the service comes from .env, and whether the sender does. */
   inEnv: boolean
   senderInEnv: boolean
-  /** Empty when nothing is set. */
-  server?: {
-    host: string
-    port: number
-    security: Security
-    user: string
-    hasPassword: boolean
-    /** Whether it is on the same computer as Vocator. */
-    local: boolean
-  }
+  /** The one that Vocator sends with. */
+  service: string
+  services: Service[]
+  /** It belongs to a plugin that is not there now. */
+  gone: boolean
   sender?: { name: string; address: string }
   /** Something is saved, but its password cannot be read any more. */
   broken: boolean
@@ -44,6 +73,10 @@ interface MailSettings {
 
 /** The usual port for each. */
 const ports = { tls: 465, starttls: 587 }
+
+const findService = ({ services }: MailSettings, id: string) =>
+  services.find((service) => service.id === id)
+const savedServer = (data: MailSettings) => findService(data, 'smtp')?.saved as Server | undefined
 
 export function MailPage({ reloadSession }: { reloadSession: () => void }) {
   const text = useWords(words)
@@ -75,12 +108,21 @@ export function MailPage({ reloadSession }: { reloadSession: () => void }) {
 }
 
 /** What someone has to know before they look at the settings themselves. */
-function State({ data: { inEnv, server, broken } }: { data: MailSettings }) {
+function State({ data }: { data: MailSettings }) {
   const text = useWords(words)
   const { locale } = useLanguage()
+  const { inEnv, broken, gone } = data
+  const service = findService(data, data.service)
   if (inEnv) {
-    const names = new Intl.ListFormat(locale).format(['SMTP_URL', 'MAIL_FROM'])
-    return <Notice>{text.fromEnv(names)}</Notice>
+    const names = [...(service?.env ?? []), 'MAIL_FROM']
+    return <Notice>{text.fromEnv(new Intl.ListFormat(locale).format(names))}</Notice>
+  }
+  if (gone) {
+    return (
+      <Notice tone="bad" title={text.mailGone}>
+        {text.mailGoneText}
+      </Notice>
+    )
   }
   if (broken) {
     return (
@@ -89,7 +131,7 @@ function State({ data: { inEnv, server, broken } }: { data: MailSettings }) {
       </Notice>
     )
   }
-  if (server) return null
+  if (service?.saved) return null
   return (
     <Notice tone="wait" title={text.noMail}>
       {text.noMailText}
@@ -100,18 +142,23 @@ function State({ data: { inEnv, server, broken } }: { data: MailSettings }) {
 const Code = ({ children }: { children: string | number }) => <bdi dir="ltr">{children}</bdi>
 
 /** For who may only look, and for what is in .env. */
-function Overview({ data: { server, sender } }: { data: MailSettings }) {
+function Overview({ data }: { data: MailSettings }) {
   const text = useWords(words)
-  if (!server) return null
-  const { host, port, security, user, hasPassword, local } = server
+  const { language } = useLanguage()
+  const { sender } = data
+  const service = findService(data, data.service)
+  if (!service?.saved) return null
+  const { title, titles, fields, saved } = service
   return (
     <Details
       items={[
-        { name: text.server, value: <Code>{host}</Code> },
-        { name: text.port, value: <Code>{port}</Code> },
-        { name: text.security, value: local ? text.serverLocal : <Code>{names[security]}</Code> },
-        { name: text.username, value: user ? <Code>{user}</Code> : text.none },
-        { name: text.password, value: hasPassword ? text.passwordSet : text.none },
+        { name: text.mailService, value: titles?.[language] ?? title },
+        ...(fields
+          ? fields.map(({ key, title, titles, secret }) => ({
+              name: titles?.[language] ?? title,
+              value: secret ? text.passwordSet : <Code>{(saved as Titles)[key]!}</Code>,
+            }))
+          : serverItems(saved as Server, text)),
         {
           name: text.sender,
           value: sender && (
@@ -126,6 +173,17 @@ function Overview({ data: { server, sender } }: { data: MailSettings }) {
   )
 }
 
+const serverItems = (server: Server, text: (typeof words)['en']) => {
+  const { host, port, security, user, hasPassword, local } = server
+  return [
+    { name: text.server, value: <Code>{host}</Code> },
+    { name: text.port, value: <Code>{port}</Code> },
+    { name: text.security, value: local ? text.serverLocal : <Code>{names[security]}</Code> },
+    { name: text.username, value: user ? <Code>{user}</Code> : text.none },
+    { name: text.password, value: hasPassword ? text.passwordSet : text.none },
+  ]
+}
+
 const names = { tls: 'TLS', starttls: 'STARTTLS' }
 
 const isLocal = (host: string) =>
@@ -133,8 +191,11 @@ const isLocal = (host: string) =>
 
 function MailForm({ data, reload }: { data: MailSettings; reload: () => void }) {
   const text = useWords(words)
-  const { server, sender, senderInEnv, version, to } = data
+  const { language } = useLanguage()
+  const { sender, senderInEnv, version, to } = data
+  const server = savedServer(data)
   const saved = {
+    service: data.gone ? 'smtp' : data.service,
     host: server?.host ?? '',
     // Only when it is an unusual one, so another choice for the security also changes it.
     port: server && server.port !== ports[server.security] ? String(server.port) : '',
@@ -148,16 +209,22 @@ function MailForm({ data, reload }: { data: MailSettings; reload: () => void }) 
   /** What is different from the saved settings. */
   const [changes, setChanges] = useState<Partial<typeof saved>>({})
   const [way, setWay] = useState<'fields' | 'url'>('fields')
+  /** The same for the services with their own fields, by service. */
+  const [typed, setTyped] = useState<Record<string, Titles>>({})
   /** Where the test email went, just after saving. */
   const [sentTo, setSentTo] = useState<string>()
   const [nothingNew, setNothingNew] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const { busy, run, error, problem, clear } = useTask()
   const form = { ...saved, ...changes }
+  const service = findService(data, form.service)!
+  const { id, fields } = service
+  const own = { ...(fields && service.saved), ...typed[id] } as Titles
 
   // After saving, or when someone else did.
   useEffect(() => {
     setChanges({})
+    setTyped({})
     setWay('fields')
   }, [version])
 
@@ -170,21 +237,29 @@ function MailForm({ data, reload }: { data: MailSettings; reload: () => void }) 
 
   function backToSaved() {
     setChanges({})
+    setTyped({})
     setWay('fields')
     clear()
     // This button goes away.
     button.current?.focus()
   }
 
+  /** Whether these fields are not what is saved. An empty one is the same as none. */
+  const isTyped = (service: Service, texts: Titles) =>
+    Object.entries(texts).some(
+      ([key, text]) => text !== ((service.saved as Titles | undefined)?.[key] ?? ''),
+    )
   const isChanged =
     way === 'url' ||
+    data.services.some((service) => isTyped(service, typed[service.id] ?? {})) ||
     Object.entries(form).some(([key, value]) => value !== saved[key as keyof typeof saved])
 
   const port = form.port ? Number(form.port) : ports[form.security]
   const { host, security, user, password } = form
+  const smtp = way === 'url' ? { url: form.url } : { host, port, security, user, password }
   const body = {
-    service: 'smtp',
-    typed: way === 'url' ? { url: form.url } : { host, port, security, user, password },
+    service: id,
+    typed: fields ? own : smtp,
     ...(!senderInEnv && { sender: { name: form.name, address: form.address } }),
   }
   const keepsPassword =
@@ -194,11 +269,15 @@ function MailForm({ data, reload }: { data: MailSettings; reload: () => void }) 
     server.security === security &&
     server.user === user
 
+  const keepsSecrets =
+    service.saved &&
+    fields?.every(({ key, secret }) => secret || own[key] === (service.saved as Titles)[key])
+
   const save = () =>
     run(async () => {
       setSentTo(undefined)
       setNothingNew(false)
-      if (server && !isChanged) return setNothingNew(true)
+      if (findService(data, data.service)?.saved && !isChanged) return setNothingNew(true)
       const reason = { text: text.reasonMail, action: text.save }
       try {
         const json = { ...body, version }
@@ -216,7 +295,9 @@ function MailForm({ data, reload }: { data: MailSettings; reload: () => void }) 
   /** Puts a mistake at the field that it is about. */
   const at = (code: string) => (error?.code === code ? problem : undefined)
   const notSent = error?.code?.startsWith('mail-') || error?.code === 'too-many-tests'
-  const atField = ['smtp-url', 'smtp-host', 'password-needed', 'bad-sender'].some(at)
+  /** The same for a field of a service, which is behind the code. */
+  const [kind, field] = error?.code?.split(':') ?? []
+  const atField = field || ['smtp-url', 'smtp-host', 'password-needed', 'bad-sender'].some(at)
   const technical = {
     dir: 'ltr',
     height: 44,
@@ -233,87 +314,125 @@ function MailForm({ data, reload }: { data: MailSettings; reload: () => void }) 
         void save()
       }}
     >
-      <div className="w-full">
-        <Section title={text.mailServer} intro={text.mailServerText}>
-          <Segmented
-            label={text.mailFillIn}
-            value={way}
-            onChange={(way) => {
-              setWay(way)
-              set({})
-            }}
-            options={[
-              { value: 'fields', label: text.mailFields },
-              { value: 'url', label: text.smtpUrl },
-            ]}
-          />
-          {way === 'url' ? (
-            <Field
-              {...technical}
-              label={text.smtpUrl}
-              hint={<bdi>{text.smtpUrlHint}</bdi>}
-              required
-              value={form.url}
-              error={at('smtp-url') ?? at('password-needed')}
-              onChange={(event) => set({ url: event.target.value })}
-            />
-          ) : (
-            <>
-              <Field
-                {...technical}
-                label={text.server}
-                hint={isLocal(host) ? text.serverOwn : text.serverHint}
-                maxLength={253}
-                required
-                value={host}
-                error={at('smtp-host')}
-                onChange={(event) => set({ host: event.target.value.trim() })}
-              />
-              <Radios
-                label={text.security}
-                value={security}
-                onChange={(security) => set({ security })}
-                options={[
-                  { value: 'tls', label: names.tls, detail: text.tlsText },
-                  { value: 'starttls', label: names.starttls, detail: text.startTlsText },
-                ]}
-              />
-              <Field
-                {...technical}
-                label={text.port}
-                hint={text.portHint(ports[security])}
-                className="max-w-32"
-                type="number"
-                min={1}
-                max={65535}
-                value={form.port}
-                onChange={(event) => set({ port: event.target.value })}
-              />
-              <Field
-                {...technical}
-                label={text.username}
-                hint={text.usernameHint}
-                maxLength={500}
-                value={user}
-                onChange={(event) => set({ user: event.target.value.trim() })}
-              />
-              {user && (
-                <PasswordField
+      <Radios
+        label={text.mailService}
+        value={id}
+        onChange={(service) => set({ service })}
+        options={data.services.map(({ id, title, titles, description, descriptions }) => ({
+          value: id,
+          label: titles?.[language] ?? title,
+          detail: descriptions?.[language] ?? description,
+        }))}
+      />
+
+      <div className="w-full border-t border-line pt-7">
+        {fields ? (
+          <Section title={service.titles?.[language] ?? service.title}>
+            {fields.map(({ key, title, titles, hint, hints, secret }) => {
+              const FieldOf = secret ? PasswordField : Field
+              const label = titles?.[language] ?? title
+              return (
+                <FieldOf
+                  key={`${id} ${key}`}
                   {...technical}
-                  // So a browser does not fill in the password for Vocator itself.
-                  autoComplete="new-password"
-                  label={text.password}
-                  hint={keepsPassword && text.keepPassword}
+                  autoComplete={secret ? 'new-password' : 'off'}
+                  label={label}
+                  hint={secret && keepsSecrets ? text.keepSecret : (hints?.[language] ?? hint)}
                   maxLength={1000}
-                  required={!keepsPassword}
-                  value={password}
-                  error={at('password-needed')}
-                  onChange={(event) => set({ password: event.target.value })}
+                  required={!(secret && keepsSecrets)}
+                  value={own[key] ?? ''}
+                  error={field === key ? text.errors[kind!] : undefined}
+                  onChange={(event) => {
+                    const value = event.target.value.trim()
+                    setTyped((all) => ({ ...all, [id]: { ...all[id], [key]: value } }))
+                    set({})
+                  }}
                 />
-              )}
-            </>
-          )}
-        </Section>
+              )
+            })}
+          </Section>
+        ) : (
+          <Section title={text.mailServer} intro={text.mailServerText}>
+            <Segmented
+              label={text.mailFillIn}
+              value={way}
+              onChange={(way) => {
+                setWay(way)
+                set({})
+              }}
+              options={[
+                { value: 'fields', label: text.mailFields },
+                { value: 'url', label: text.smtpUrl },
+              ]}
+            />
+            {way === 'url' ? (
+              <Field
+                {...technical}
+                label={text.smtpUrl}
+                hint={<bdi>{text.smtpUrlHint}</bdi>}
+                required
+                value={form.url}
+                error={at('smtp-url') ?? at('password-needed')}
+                onChange={(event) => set({ url: event.target.value })}
+              />
+            ) : (
+              <>
+                <Field
+                  {...technical}
+                  label={text.server}
+                  hint={isLocal(host) ? text.serverOwn : text.serverHint}
+                  maxLength={253}
+                  required
+                  value={host}
+                  error={at('smtp-host')}
+                  onChange={(event) => set({ host: event.target.value.trim() })}
+                />
+                <Radios
+                  label={text.security}
+                  value={security}
+                  onChange={(security) => set({ security })}
+                  options={[
+                    { value: 'tls', label: names.tls, detail: text.tlsText },
+                    { value: 'starttls', label: names.starttls, detail: text.startTlsText },
+                  ]}
+                />
+                <Field
+                  {...technical}
+                  label={text.port}
+                  hint={text.portHint(ports[security])}
+                  className="max-w-32"
+                  type="number"
+                  min={1}
+                  max={65535}
+                  value={form.port}
+                  onChange={(event) => set({ port: event.target.value })}
+                />
+                <Field
+                  {...technical}
+                  label={text.username}
+                  hint={text.usernameHint}
+                  maxLength={500}
+                  value={user}
+                  onChange={(event) => set({ user: event.target.value.trim() })}
+                />
+                {user && (
+                  <PasswordField
+                    {...technical}
+                    // So a browser does not fill in the password for Vocator itself.
+                    autoComplete="new-password"
+                    label={text.password}
+                    hint={keepsPassword && text.keepPassword}
+                    maxLength={1000}
+                    required={!keepsPassword}
+                    value={password}
+                    error={at('password-needed')}
+                    onChange={(event) => set({ password: event.target.value })}
+                  />
+                )}
+              </>
+            )}
+          </Section>
+        )}
       </div>
 
       <div className="w-full border-t border-line pt-7">
@@ -369,7 +488,7 @@ function MailForm({ data, reload }: { data: MailSettings; reload: () => void }) 
           <Button ref={button} busy={busy}>
             {text.save}
           </Button>
-          {server && isChanged && (
+          {findService(data, data.service)?.saved && isChanged && (
             <Button type="button" kind="second" disabled={busy} onClick={backToSaved}>
               {text.backToSaved}
             </Button>

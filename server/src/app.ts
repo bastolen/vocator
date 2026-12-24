@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
-import type { Database } from '@vocator/plugin-kit/server'
+import type { Database, MailProvider } from '@vocator/plugin-kit/server'
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { sql, type Kysely } from 'kysely'
 import { record, recordPlugins } from './activity.ts'
@@ -13,6 +13,7 @@ import { fail } from './errors.ts'
 import { checkAnswers, refuseOpenRoutes } from './guards.ts'
 import { securityHeaders } from './headers.ts'
 import { createMail, openMailSettings, type SendMail } from './mail.ts'
+import { pluginProvider } from './mail-providers.ts'
 import { mailRouter } from './mail-routes.ts'
 import { adminOnly, createAllow, listPermissions } from './permissions.ts'
 import { importServerPart, listPlugins } from './plugins.ts'
@@ -197,6 +198,7 @@ export async function createApp({
       try {
         const start = await importServerPart(serverFile)
         const router = express.Router()
+        let provider: MailProvider | undefined
         await start({
           router,
           db,
@@ -210,8 +212,13 @@ export async function createApp({
           },
           migrate: (migrations) =>
             migrate(db, `plugin_${id.replaceAll('-', '_')}_migrations`, migrations),
+          addMailProvider(own) {
+            if (provider) throw new Error('A plugin can add one mail provider.')
+            provider = own
+          },
         })
         refuseOpenRoutes(router)
+        if (provider) mailSettings.add(pluginProvider(id, provider))
         api.use(`/plugins/${id}`, router)
       } catch (cause) {
         // One broken plugin must not stop Vocator, so its error is kept and shown instead.

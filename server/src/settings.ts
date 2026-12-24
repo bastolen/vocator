@@ -12,8 +12,11 @@ declare module '@vocator/plugin-kit/server' {
 
 /** Something to set, in .env or in Vocator itself. It is text in both, as in .env. */
 export interface Setting<T = unknown> {
-  /** Its name in .env. A new one also goes in compose.yaml, .env.example and the documentation. */
-  env: string
+  /**
+   * Its name in .env. A new one also goes in compose.yaml, .env.example and the documentation.
+   * Without a name it is only in Vocator.
+   */
+  env?: string
   /**
    * Checks the text and makes the value of it, wherever it came from. The message of a mistake goes
    * after the name, as in "SMTP_URL has to start with smtp://", and never repeats the text.
@@ -113,8 +116,8 @@ export const inEnv = () =>
 
 function readEnv<S extends Record<string, Setting>>(settings: S, env: Env) {
   // Docker Compose passes on what is not in .env as an empty text.
-  const texts = Object.entries(settings).map(([key, { env: name }]) => [key, env[name]?.trim()])
-  const names = Object.values(settings).map(({ env }) => env)
+  const names = namesOf(settings)
+  const texts = Object.entries(settings).map(([key, { env: name }]) => [key, env[name!]?.trim()])
   const missing = names.filter((name) => !env[name]?.trim())
   if (missing.length === names.length) return
   if (missing.length) {
@@ -126,11 +129,15 @@ function readEnv<S extends Record<string, Setting>>(settings: S, env: Env) {
   return check(settings, Object.fromEntries(texts) as Texts<S>)
 }
 
+/** What the settings are called in .env. */
+export const namesOf = (settings: Record<string, Setting>) =>
+  Object.values(settings).flatMap(({ env }) => env ?? [])
+
 /** Makes the values of the texts. Throws at the first one that is not right. */
 export function check<S extends Record<string, Setting>>(settings: S, texts: Texts<S>) {
   const values = Object.entries(settings).map(([key, { env, rule }]) => {
     const { data, error } = rule.safeParse(texts[key])
-    if (error) throw new Error(`${env} ${error.issues[0]!.message}`)
+    if (error) throw new Error(`${env ?? key} ${error.issues[0]!.message}`)
     return [key, data]
   })
   return Object.fromEntries(values) as Values<S>

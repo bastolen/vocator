@@ -1,6 +1,15 @@
 import type { Email } from '@vocator/emails'
+import type { MailSetting, ProviderProblem } from '@vocator/plugin-kit/server'
 import { z } from 'zod'
-import type { Setting, Settings, SettingsGroup, Values } from './settings.ts'
+import { providerService } from './mail-providers.ts'
+import { ses } from './ses.ts'
+import {
+  namesOf,
+  type Setting,
+  type Settings,
+  type SettingsGroup,
+  type Values,
+} from './settings.ts'
 import { smtp } from './smtp.ts'
 
 export type SendMail = (mail: Email & { to: string }) => Promise<unknown>
@@ -18,13 +27,19 @@ export interface Sender {
 }
 
 /** What was wrong when an email could not be sent. The screens have a text for each. */
-export type MailProblem = 'unreachable' | 'timeout' | 'tls' | 'login' | 'address' | 'refused'
+export type MailProblem = ProviderProblem | 'unreachable' | 'timeout' | 'tls' | 'login' | 'address'
 
 /** A way to send emails, such as an SMTP server. */
 export interface MailService<S extends Record<string, Setting> = any> {
-  /** For example `smtp`. */
+  /** For example `smtp`. That of a plugin starts with `plugin.`, so it is never one of Vocator. */
   id: string
+  title: string
+  titles?: Record<string, string>
+  description: string
+  descriptions?: Record<string, string>
   settings: S
+  /** What the screen asks for. SMTP has its own form. */
+  fields?: (Omit<MailSetting, 'env' | 'pattern'> & { key: string })[]
   /** What the screen shows of it, without anything secret. */
   describe(values: Values<S>): object
   /**
@@ -36,7 +51,7 @@ export interface MailService<S extends Record<string, Setting> = any> {
   problemOf(error: unknown): MailProblem
 }
 
-const services: MailService[] = [smtp]
+const services: MailService[] = [smtp, providerService('ses', ses)]
 
 const address = '[^\\s<>"(),;:\\\\@]+@[^\\s<>"(),;:\\\\@]+'
 const Sender = z
@@ -62,6 +77,12 @@ const senderGroup = {
   settings: { from: { env: 'MAIL_FROM', rule: Sender } },
 } satisfies SettingsGroup
 
+/** The service that someone chose. In .env, it is the one that is there. */
+const chosenGroup = {
+  name: 'mail.service',
+  settings: { id: { rule: z.string() } },
+} satisfies SettingsGroup
+
 /** Writes a sender as in .env. */
 export const writeSender = ({ name, address }: Sender) =>
   name ? `"${name.replace(/["\\]/g, '\\$&')}" <${address}>` : address
@@ -74,27 +95,55 @@ export type MailSettings = ReturnType<typeof openMailSettings>
 /** Everything about sending email that can be set. Throws when .env is not right. */
 export function openMailSettings(open: Settings) {
   const sender = open(senderGroup)
-  const ways = services.map((service) => ({
+  const chosen = open(chosenGroup)
+  const openWay = (service: MailService) => ({
     service,
     store: open({ name: `mail.${service.id}`, settings: service.settings }),
-  }))
-  const inEnv = ways.filter(({ store }) => store.env)
-  if (inEnv.length && !sender.env) {
-    throw new Error('Set MAIL_FROM to the address that Vocator sends its emails from.')
+  })
+  const ways: ReturnType<typeof openWay>[] = []
+  /** The one in .env. What is saved in Vocator does not count then. */
+  const inEnv = () => ways.find(({ store }) => store.env)
+
+  /** Only adds: a plugin cannot take the place of another service, or read its settings. */
+  function add(service: MailService) {
+    const taken = ['MAIL_FROM', ...ways.flatMap(({ service }) => namesOf(service.settings))]
+    const twin = namesOf(service.settings).find((name) => taken.includes(name))
+    if (twin) throw new Error(`${twin} is already the name of another setting.`)
+    const way = openWay(service)
+    const other = inEnv()
+    if (way.store.env && other) {
+      const both = [other.service, service].map(({ settings }) => namesOf(settings)[0])
+      throw new Error(`Set ${both.join(' or ')}, not both: Vocator sends email in one way.`)
+    }
+    if (way.store.env && !sender.env) {
+      throw new Error('Set MAIL_FROM to the address that Vocator sends its emails from.')
+    }
+    ways.push(way)
   }
+  services.forEach(add)
+
+  /** The one in .env, or else the one that someone chose. */
+  async function current() {
+    const way = inEnv()
+    if (way) return { id: way.service.id, way }
+    const id = (await chosen.read())?.id ?? smtp.id
+    return { id, way: ways.find(({ service }) => service.id === id) }
+  }
+
   return {
     sender,
+    chosen,
     ways,
-    /** The one in .env. What is saved in Vocator does not count then. */
-    inEnv: inEnv[0],
+    add,
+    current,
+    inEnv,
     /** The one that counts, with its values. */
     async find() {
       const from = (await sender.read())?.from
       if (!from) return
-      for (const { service, store } of inEnv.length ? inEnv : ways) {
-        const values = await store.read()
-        if (values) return { service, values, from }
-      }
+      const { way } = await current()
+      const values = await way?.store.read()
+      if (way && values) return { service: way.service, values, from }
     },
   }
 }

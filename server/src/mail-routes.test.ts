@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import type { Env } from './settings.ts'
 import { startMailServer } from './testing-mail-server.ts'
+import { startProvider } from './testing-provider.ts'
 import { createTestDatabase, startVocator, testSecret, type Send } from './testing.ts'
 
 const { db, drop } = await createTestDatabase()
@@ -42,7 +43,12 @@ const ask = async (send: Send, path: string, json: unknown, method = 'POST') => 
   const response = await send(`/auth/api${path}`, { method, json })
   return { status: response.status, ...(await response.json()) }
 }
-const read = async (send = admin) => (await send('/auth/api/mail')).json()
+/** `server` is what the page shows of the mail server. */
+async function read(send = admin) {
+  const all = await (await send('/auth/api/mail')).json()
+  const saved = (id: string) => all.services?.find((one: { id: string }) => one.id === id)?.saved
+  return { ...all, server: saved('smtp'), ses: saved('ses') }
+}
 /** Saves as the screen does, which sends a test email first. */
 const saveIt = async (typed: unknown, change = {}, send = admin) => {
   const { version = 0 } = await read(send)
@@ -310,4 +316,105 @@ test('after a new SECRET email keeps working, and without the old one the page s
   expect(await saveIt(fields(server.port), {}, lost.send)).toMatchObject({ status: 200 })
   expect(await read(lost.send)).toMatchObject({ broken: false, server: { hasPassword: true } })
   lost.next.stop()
+})
+
+const keys = {
+  region: 'eu-central-1',
+  keyId: 'AKIDEXAMPLE000000',
+  secret: 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY',
+}
+const ses = { service: 'ses' }
+
+test('Amazon SES counts once it sent the test email, and its secret stays on the server', async () => {
+  const amazon = await startProvider()
+  expect(await saveIt(keys, ses)).toEqual({ status: 200, to: 'admin@example.com' })
+  expect(await canEmail()).toBe(true)
+  const now = await read()
+  const { secret, ...open } = keys
+  expect(now).toMatchObject({ service: 'ses', ses: open, broken: false, gone: false })
+  const rows = await db.selectFrom('settings').selectAll().execute()
+  const entries = await db.selectFrom('activity').selectAll().execute()
+  const calls = log.map(({ mock }) => mock.calls)
+  expect(JSON.stringify([now, rows, entries, calls])).not.toContain(secret)
+
+  // Without a change there is no email, also when someone types the same secret again.
+  amazon.got.length = 0
+  for (const same of [{ ...open, secret: '' }, keys]) {
+    expect(await saveIt(same, ses)).toEqual({ status: 200 })
+  }
+  expect(amazon.got).toEqual([])
+  expect(await read()).toEqual(now)
+
+  // Empty keeps it, but only with the same key in the same region.
+  const other = { ...ses, sender: { ...sender, name: 'Other' } }
+  await setUp({ ...open, secret: '' }, other)
+  expect(amazon.got).toHaveLength(1)
+  amazon.got.length = 0
+  for (const change of [{ region: 'us-east-1' }, { keyId: 'AKIDEXAMPLE000001' }]) {
+    const answer = await saveIt({ ...open, ...change, secret: '' }, ses)
+    expect(answer).toMatchObject({ status: 400, code: 'secret-needed:secret' })
+  }
+  // Nobody can send the key to another address.
+  for (const region of ['evil.example.com/', 'eu-central-1.evil.com#', 'x@evil-1', '']) {
+    const answer = await saveIt({ ...keys, region }, ses)
+    expect(answer).toMatchObject({ status: 400, code: 'check-setting:region' })
+  }
+  expect(amazon.got).toEqual([])
+})
+
+test('another service keeps the settings of the first one', async () => {
+  const server = await startMailServer({ login })
+  const amazon = await startProvider()
+  await setUp(fields(server.port))
+  await saveIt(keys, ses)
+  expect(await read()).toMatchObject({
+    service: 'ses',
+    server: { port: server.port, hasPassword: true },
+  })
+  // When this does not work, the one that did stays.
+  expect(await saveIt(fields(1, { password: 'wrong' }))).toMatchObject({ code: 'mail-unreachable' })
+  expect(await read()).toMatchObject({ service: 'ses', server: { port: server.port } })
+
+  amazon.got.length = 0
+  server.got.length = 0
+  // Going back is a change, so there is a test email again.
+  await setUp(fields(server.port, { password: '' }))
+  expect(server.got).toContain('RCPT TO:<admin@example.com>')
+  expect(await read()).toMatchObject({ service: 'smtp', ses: { keyId: keys.keyId } })
+  expect(amazon.got).toEqual([])
+  await setUp({ ...keys, secret: '' }, ses)
+  expect(amazon.got).toHaveLength(1)
+})
+
+test('Amazon SES in .env wins from a mail server that was saved', async () => {
+  const [server, amazon] = [await startMailServer({ login }), await startProvider()]
+  await setUp(fields(server.port))
+  const inEnv = {
+    SES_REGION: keys.region,
+    SES_ACCESS_KEY_ID: keys.keyId,
+    SES_SECRET_ACCESS_KEY: keys.secret,
+    MAIL_FROM: 'env@example.com',
+  }
+  const { next, send } = await restart(inEnv)
+  const seen = await read(send)
+  expect(seen).toMatchObject({ inEnv: true, service: 'ses', ses: { keyId: keys.keyId } })
+  // What is saved does not count now, so the page does not show it either.
+  expect(seen.server).toBeUndefined()
+  expect(JSON.stringify(seen)).not.toContain(keys.secret)
+  for (const [typed, change] of [
+    [fields(server.port), {}],
+    [keys, ses],
+  ] as const) {
+    expect(await saveIt(typed, change, send)).toMatchObject({ code: 'set-in-env' })
+  }
+  server.got.length = 0
+  await next.browser()('/auth/api/auth/request-password-reset', {
+    json: { email: 'admin@example.com' },
+  })
+  await vi.waitFor(() => expect(amazon.got).toHaveLength(1))
+  expect(amazon.got[0]!.body.FromEmailAddress).toBe('env@example.com')
+  expect(server.got).toEqual([])
+  next.stop()
+  await signIn()
+  expect(await read()).toMatchObject({ service: 'smtp', server: { port: server.port } })
 })

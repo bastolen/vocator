@@ -9,7 +9,7 @@ import type { Auth } from './auth.ts'
 import { mayEmail } from './email-limits.ts'
 import { fail } from './errors.ts'
 import { readSender, writeSender, type MailSettings } from './mail.ts'
-import { changedMeanwhile, check, inEnv } from './settings.ts'
+import { changedMeanwhile, check, inEnv, namesOf } from './settings.ts'
 
 const Change = z.object({
   service: z.string(),
@@ -30,20 +30,34 @@ interface Options {
 /** The routes for how Vocator sends email, at `/auth/api/mail`. */
 export function mailRouter({ db, auth, allow, settings }: Options) {
   const router = Router()
-  const { sender, ways } = settings
+  const { sender, chosen, ways } = settings
 
   router.get('/', allow('mail.view'), async (request, response) => {
     const { version, values } = await sender.saved()
-    const found = await settings.find()
-    const saved = await Promise.all(ways.map(({ store }) => store.saved()))
+    const { id, way } = await settings.current()
+    const inEnv = settings.inEnv()
+    const services = await Promise.all(
+      ways.map(async ({ service, store }) => {
+        const { settings, describe, id, title, titles, description, descriptions, fields } = service
+        const saved = inEnv ? store.env : (await store.saved()).values
+        return {
+          ...{ id, title, titles, description, descriptions },
+          fields,
+          saved: saved && describe(saved),
+          env: namesOf(settings),
+        }
+      }),
+    )
     response.json({
       version,
-      inEnv: Boolean(settings.inEnv),
+      inEnv: Boolean(inEnv),
       senderInEnv: Boolean(sender.env),
-      service: found?.service.id,
-      server: found?.service.describe(found.values),
+      service: id,
+      services,
       // Something is saved, but its secret is not in SECRET any more.
-      broken: !found && saved.some(({ broken }) => broken),
+      broken: Boolean(!inEnv && (await way?.store.saved())?.broken),
+      // The plugin that sent the emails is not there any more, or did not start.
+      gone: !way,
       sender: sender.env?.from ?? values?.from,
       // Where the test email goes.
       to: request.user.email,
@@ -82,6 +96,7 @@ export function mailRouter({ db, auth, allow, settings }: Options) {
       // The sender goes first: its version is the one of this whole page.
       await sender.save(transaction, { from: writeSender(kept) }, change.version)
       await store.save(transaction, texts)
+      await chosen.save(transaction, { id: service.id })
       await record(transaction, { kind: 'mail.changed', userId, address: request.ip })
     })
     response.json({ to })
@@ -89,7 +104,7 @@ export function mailRouter({ db, auth, allow, settings }: Options) {
 
   /** The settings of what someone typed, with the saved password when they left it empty. */
   async function readChange({ service: id, typed, sender: other }: z.output<typeof Change>) {
-    if (settings.inEnv) throw inEnv()
+    if (settings.inEnv()) throw inEnv()
     const way = ways.find(({ service }) => service.id === id)
     if (!way) throw fail(400, 'Vocator cannot send email in this way.', 'check-input')
     const { service, store } = way

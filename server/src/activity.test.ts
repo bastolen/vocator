@@ -120,14 +120,16 @@ test('passwords: changed, forgotten and chosen with a link', async () => {
   const changed = 'another long password'
   secrets.push(changed)
   const json = { currentPassword: password, newPassword: changed, revokeOtherSessions: true }
-  expect((await send('/auth/api/auth/change-password', { json })).status).toBe(200)
-
   const before = mails.length
+  expect((await send('/auth/api/auth/change-password', { json })).status).toBe(200)
+  // This email comes after the answer, and has a link too.
+  await vi.waitFor(() => expect(mails).toHaveLength(before + 1))
+
   const ask = (email: string) =>
     vocator.browser()('/auth/api/auth/request-password-reset', { json: { email } })
   await ask('nobody@example.com')
   await ask(email)
-  await vi.waitFor(() => expect(mails).toHaveLength(before + 1))
+  await vi.waitFor(() => expect(mails).toHaveLength(before + 2))
   const link = mails.at(-1)!.match(/http\S+/)![0]
   links.push(link)
   await vocator.logIn(email, link)
