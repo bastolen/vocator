@@ -61,7 +61,7 @@ Life drawing). Groups can be in other groups, up to five levels deep.
 Vocator does not count while you change rules. A command on the server finds out who fits:
 
 ```bash
-docker compose exec vocator vocator segments:update
+docker compose exec vocator vocator segment:update
 ```
 
 Until it runs, the rules of a new segment add nobody. The page shows when the segment was last updated, and says so

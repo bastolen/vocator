@@ -585,7 +585,7 @@ test('only administrators see who has a second step, and can reset it', async ()
 test('the server resets the second step of an administrator', async () => {
   const { email, send } = await withApp(adminRole)
   const run = (...args: string[]) =>
-    promisify(execFile)('node', ['server/src/cli.ts', 'reset:two-step', ...args], {
+    promisify(execFile)('node', ['server/src/cli.ts', 'user:two-step:reset', ...args], {
       env: { ...process.env, DATABASE_URL: url, SECRET: 'x'.repeat(32), SMTP_URL: '' },
     })
   await expect(run()).rejects.toThrow('--email')

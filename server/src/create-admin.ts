@@ -26,11 +26,11 @@ Options:
   -h, --help         Show this text
 
 Examples:
-  create:admin
-  create:admin --email you@example.com --name "Your Name" -p
-  create:admin --email you@example.com --name "Your Name" --link`
+  admin:create
+  admin:create --email you@example.com --name "Your Name" -p
+  admin:create --email you@example.com --name "Your Name" --link`
 
-/** The command `create:admin`. */
+/** The command `admin:create`. */
 export async function createAdmin(args: string[]) {
   const { values } = parseArgs({
     args,
@@ -103,7 +103,7 @@ async function find(
     if (!data) throw new Error(`"${given}" does not work for --${option}.`)
     return data
   }
-  if (!process.stdin.isTTY) throw new Error(`Add --${option}. See create:admin --help.`)
+  if (!process.stdin.isTTY) throw new Error(`Add --${option}. See admin:create --help.`)
   for (;;) {
     const { data } = schema.safeParse(await ask(question))
     if (data) return data

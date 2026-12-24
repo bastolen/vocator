@@ -10,9 +10,9 @@ Options:
   -h, --help  Show this text
 
 Example:
-  allow:all-addresses`
+  ip-list:disable`
 
-/** The command `allow:all-addresses`. */
+/** The command `ip-list:disable`. */
 export async function allowAllAddresses(args: string[]) {
   const { values } = parseArgs({ args, options: { help: { type: 'boolean', short: 'h' } } })
   if (values.help) return console.log(help)

@@ -72,7 +72,7 @@ jobs:
 
       # With Storybook in it. Also fails on a broken link between pages.
       - name: Build the documentation
-        run: pnpm build:docs
+        run: pnpm docs:build
 
   # In four parts on four machines, side by side.
   tests:

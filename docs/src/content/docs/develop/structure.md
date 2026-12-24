@@ -31,7 +31,6 @@ sidebar:
   a few fields, such as `ses.ts`, looks just like [that of a plugin](../plugins/email.md).
 - **Addresses.** Everything for users is under `/auth`, with its data under `/auth/api`. `/api` is for
   the public API that comes later. `redirects.ts` decides what a visitor sees first.
-
 - **Contacts.** `contacts.ts` has the routes, and the rules for a shared email address are in the database
   itself, in the migration, so an import cannot go around them. Searching is a `POST`, because names and email
   addresses do not belong in an address or a log.
@@ -41,6 +40,15 @@ sidebar:
   notes. Everything that changes a contact, or happens to one, goes in it: what it was, and who did it or what caused
   it, in a few words. That also counts for what Vocator does by itself, and for many contacts at once. Add it in the same
   transaction, with `addEvent` or in the same query. The value of a sensitive field is never in it.
+- **Filters and segments.** Both use the same rules. `rules.ts` has their shape and is also for the screens, and
+  `rule-query.ts` makes a query of them. `segments.ts` has the routes. `segment-updates.ts` finds out who is in a
+  segment, and only runs from the command `segment:update`.
+- **Many contacts at once.** `bulk-changes.ts` works in small parts in the background and keeps in the database how
+  far it is, so it goes on after a restart.
+- **Duplicates.** `duplicates.ts` compares contacts, with `fuzzy.ts` for what does not matter, such as accents,
+  and `duplicates-routes.ts` has the routes. `merge-contacts.ts` makes one contact of two. A new table with something
+  about a contact also needs a place there, or merging loses it. Details from another system come in through
+  `save-contact.ts`.
 - **Pictures.** `pictures.ts` keeps them in PostgreSQL, so one copy of the database has everything. A
   file from outside always goes through `picture-file.ts` first, which makes a new picture of it.
 - **Patterns.** An email points to a synced pattern, and `withPatterns` in `patterns.ts` puts its blocks in

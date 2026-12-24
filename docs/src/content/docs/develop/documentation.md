@@ -21,4 +21,4 @@ The site is now at http://localhost:4110. **Edit page** under a page leads to it
 - Use the words that people see on the screen, in **bold**.
 - Say something in one place, and link to it from the others.
 
-`pnpm build:docs` builds the site with Storybook in it, in `docs/dist`.
+`pnpm docs:build` builds the site with Storybook in it, in `docs/dist`.
