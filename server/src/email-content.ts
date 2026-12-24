@@ -303,9 +303,31 @@ export const newContent = (): Content => ({
   ],
 })
 
-/** Only addresses that are safe to open from an email. So never `javascript:`. */
-export const isGoodLink = (link: string) =>
-  /^(https?:\/\/[^\s/]\S*|mailto:[^\s@]+@\S+|tel:\+?\d[\d().-]*)$/i.test(link) && URL.canParse(link)
+/**
+ * A personal field in code and in the address of a link: `{{firstName|there}}`, with the id of the
+ * field, and after the | what comes there when it is empty. An id never has a dot, so something such
+ * as `{{country.value}}` can have a meaning later.
+ */
+export const fieldInText = new RegExp(
+  `\\{\\{\\s*(${fields.join('|')})\\s*(?:\\|([^{}]{0,200}))?\\}\\}`,
+  'g',
+)
+
+/** The address as it looks for someone, to check it. */
+export const withoutFields = (link: string) => link.replace(fieldInText, 'x')
+
+/**
+ * What is wrong with an address. Only those that are safe to open from an email are good, so never
+ * `javascript:`. A personal field cannot change to which website a link goes.
+ */
+export function linkProblem(link: string): 'link' | 'link-field' | undefined {
+  const [start] = link.split(fieldInText, 1)
+  if (start !== link && !/^https?:\/\/[^\s/?#\\]+[/?#]/i.test(start!)) return 'link-field'
+  const bare = withoutFields(link)
+  const isGood = /^(https?:\/\/[^\s/]\S*|mailto:[^\s@]+@\S+|tel:\+?\d[\d().-]*)$/i.test(bare)
+  return isGood && URL.canParse(bare) ? undefined : 'link'
+}
+export const isGoodLink = (link: string) => !linkProblem(link)
 
 /** One email address, without a name. */
 export const isGoodAddress = (address: string) =>
@@ -317,6 +339,8 @@ export interface Problem {
   problem:
     | 'empty'
     | 'link'
+    /** A personal field in the wrong place of an address. */
+    | 'link-field'
     | 'address'
     | 'code'
     | 'picture'
@@ -332,6 +356,10 @@ export interface Problem {
   /** What MJML says about it, in English. */
   detail?: string
 }
+
+/** What is wrong with the first link that is not good. */
+const firstWrong = (parts: { link?: string }[]) =>
+  parts.flatMap(({ link }) => (link === undefined ? [] : (linkProblem(link.trim()) ?? []))).at(0)
 
 const isEmpty = (parts: Part[]) =>
   parts.every((part) => part.type === 'text' && part.text.trim() === '')
@@ -473,19 +501,19 @@ function pictureProblems(block: Image | Gallery | Cover | Video): Problem[] {
   if (type === 'cover') {
     const { button, link } = block
     if (isEmpty(button)) return link.trim() ? [{ at, problem: 'button' }] : []
-    return isGoodLink(link.trim()) ? [] : [{ at: `${at}-link`, problem: 'link' }]
+    const problem = linkProblem(link.trim())
+    return problem ? [{ at: `${at}-link`, problem }] : []
   }
   return pictures.flatMap(({ alt, link }, index): Problem[] => {
     const place = type === 'gallery' ? { place: index + 1 } : {}
     const isLink = type === 'video' || Boolean(link?.trim())
+    const wrong = isLink && linkProblem((link ?? '').trim())
     return [
       // A link has to say where it goes, so its picture is never only decoration.
       ...(alt === undefined || (isLink && !alt.trim())
         ? [{ at, problem: 'alt' as const, ...place }]
         : []),
-      ...(isLink && !isGoodLink((link ?? '').trim())
-        ? [{ at: `${at}-link`, problem: 'link' as const, ...place }]
-        : []),
+      ...(wrong ? [{ at: `${at}-link`, problem: wrong, ...place }] : []),
     ]
   })
 }
@@ -522,21 +550,21 @@ export function findBlockProblems(blocks: Block[]): Problem[] {
         if (!leaf.links.length) problems.push({ at: leaf.id, problem: 'network' })
         if (leaf.links.some(({ name }) => !name.trim()))
           problems.push({ at: leaf.id, problem: 'name' })
-        if (leaf.links.some(({ link }) => !isGoodLink(link.trim())))
-          problems.push({ at: `${leaf.id}-link`, problem: 'link' })
+        const problem = firstWrong(leaf.links)
+        if (problem) problems.push({ at: `${leaf.id}-link`, problem })
         continue
       }
       const text = textOf(leaf)
+      const inText = firstWrong(text)
       if (isEmpty(text)) problems.push({ at: leaf.id, problem: 'empty' })
       else if (
         leaf.type === 'details' &&
         (isEmpty(leaf.summary) || isEmpty(leaf.lines.flatMap(({ text }) => text)))
       )
         problems.push({ at: leaf.id, problem: 'summary' })
-      else if (text.some(({ link }) => link !== undefined && !isGoodLink(link.trim())))
-        problems.push({ at: leaf.id, problem: 'link' })
-      if (leaf.type === 'button' && !isGoodLink(leaf.link.trim()))
-        problems.push({ at: `${leaf.id}-link`, problem: 'link' })
+      else if (inText) problems.push({ at: leaf.id, problem: inText })
+      const ofButton = leaf.type === 'button' && firstWrong([leaf])
+      if (ofButton) problems.push({ at: `${leaf.id}-link`, problem: ofButton })
     }
   }
   return problems

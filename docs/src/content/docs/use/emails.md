@@ -350,6 +350,13 @@ name then reads “Hi there”. You can also type `|` while the list is open, to
 You can change it later in the settings of the block, and below the subject and the preview text. Point at a personal field to
 see what it is. If you leave it out, a field gets the same words as the same field before it in that text.
 
+### In a link
+
+A personal field also works in the address of a link, a button, a picture or an icon, such as
+`https://example.com/?name={{first name|friend}}`. It can only come after the domain, so nobody ends up on another
+website, and it does not work in `mailto:` and `tel:`. Vocator encodes what it fills in, so a space or `&` in a name does not break the address. UTM
+tags come after it as usual. In the **Preview** you see the address filled in.
+
 ## Edit code
 
 **Edit code** turns the email into [MJML](https://documentation.mjml.io), a language for emails that

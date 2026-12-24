@@ -50,6 +50,52 @@ test('every kind of block becomes HTML and plain text', async () => {
   )
 })
 
+test('a personal field in the address of a link is encoded, and never changes the website', async () => {
+  const link = 'https://example.com/{{lastName}}?name={{firstName|dear friend}}&b=2#{{email|none}}'
+  const blocks: Block[] = [
+    { id: 'a', type: 'button', text: [text('Join')], link },
+    {
+      id: 'b',
+      type: 'text',
+      lines: [line({ type: 'text', text: 'Here', link }, text(' {{email}}'))],
+    },
+  ]
+  const content = { ...email(blocks), utm: { source: 'news' } }
+  expect(findProblems(content)).toEqual([])
+  const { html, plain } = await render(content)
+  const person = { firstName: 'Ada & "Bo"?', lastName: '../x', email: 'a@example.com' }
+  const filled =
+    'https://example.com/..%2Fx?name=Ada%20%26%20%22Bo%22%3F&b=2&utm_source=news#a%40example.com'
+  const empty = 'https://example.com/?name=dear%20friend&b=2&utm_source=news#none'
+  // Only in an address. In a text, someone wrote the braces themselves.
+  expect(fill(plain, person)).toBe(`Join: ${filled}\n\nHere (${filled}) {{email}}`)
+  expect(fill(plain, {})).toBe(`Join: ${empty}\n\nHere (${empty}) {{email}}`)
+  expect(fillHtml(html, person).split(`href="${filled.replaceAll('&', '&#38;')}"`)).toHaveLength(3)
+  // Whoever sends it can put another address in its place, and still knows the whole one.
+  expect(html.filter((piece) => typeof piece === 'object' && 'address' in piece)).toHaveLength(2)
+
+  // The same as code.
+  const mjml = toMjml(content)
+  expect(mjml).toContain('?name={{firstName|dear friend}}&#38;b=2#{{email|none}}"')
+  const coded = await render({ ...content, mjml })
+  expect(fill(coded.plain, person)).toContain(filled)
+  expect(fill(coded.plain, person)).toContain('{{email}}')
+
+  const problemOf = (link: string) =>
+    findProblems(email([{ id: 'a', type: 'button', text: [text('Join')], link }]))[0]?.problem
+  for (const bad of [
+    '{{email}}',
+    'https://{{firstName}}.example.com/',
+    'https://example.com{{firstName}}',
+    'https://example.com\\{{firstName}}',
+    'mailto:{{email}}',
+    'javascript:alert({{firstName}})',
+  ]) {
+    expect([bad, problemOf(bad)]).toEqual([bad, 'link-field'])
+  }
+  expect(problemOf('example.com')).toBe('link')
+})
+
 test('nothing that someone writes becomes a tag, also not one of MJML', async () => {
   const bad = [
     '<script>alert(1)</script>',

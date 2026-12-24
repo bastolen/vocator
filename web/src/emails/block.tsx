@@ -77,7 +77,7 @@ import {
 } from 'react'
 import {
   firstNumber,
-  isGoodLink,
+  linkProblem,
   layouts,
   startOf,
   type Block,
@@ -126,6 +126,8 @@ import { GalleryBlock } from './gallery.tsx'
 import { GroupBlock } from './group.tsx'
 import { ImageBlock } from './image.tsx'
 import { boxCss, classesOf, groupsOf, mergeStyle, textCss, type Look } from './look.ts'
+import { LinkField } from './link-field.tsx'
+import { complete } from './link-parts.ts'
 import { Fallbacks } from './text-part.tsx'
 import {
   canMove,
@@ -213,13 +215,6 @@ export interface Tools {
   direction: 'ltr' | 'rtl'
   /** The button that adds a block to an empty column or group. */
   adder: (row: string, column?: number) => ReactNode
-}
-
-/** Finishes an address that someone typed without the start. */
-export const complete = (link: string) => {
-  const typed = link.trim()
-  if (/^[^\s@:/]+@[^\s@:/]+\.\w+$/.test(typed)) return `mailto:${typed}`
-  return /^[\w-]+(\.[\w-]+)+([/?#]\S*)?$/.test(typed) ? `https://${typed}` : typed
 }
 
 /** How a block looks, with what its groups, the email and the theme give it. */
@@ -345,7 +340,8 @@ export function Frame({
 
   function keys(event: KeyboardEvent<HTMLElement>) {
     const here = event.target === event.currentTarget
-    const inText = (event.target as HTMLElement).isContentEditable
+    // Not in the address of a link, which has its own keys.
+    const inText = (event.target as HTMLElement).matches('.tiptap')
     if (!here && !inText) return
     if (event.altKey && !event.metaKey && !event.ctrlKey) {
       const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
@@ -692,40 +688,40 @@ export function TextButtons({
   )
 }
 
+/** What an address is called in the text: without the start, and without its personal fields. */
+const shortLink = (href: string) => {
+  const [start] = href.split('{{', 1)
+  return start === href ? href.replace(/^(mailto|tel):/, '') : start!.replace(/[?#&][^?#&]*$/, '')
+}
+
 function LinkForm({ editor, link, empty }: { editor: Editor; link?: string; empty: boolean }) {
   const text = useWords(emailWords)
   const [typed, setTyped] = useState(link ?? '')
-  const [wrong, setWrong] = useState(false)
+  const [wrong, setWrong] = useState<ReturnType<typeof linkProblem>>()
   const field = useRef<HTMLDivElement>(null)
   const close = () => field.current?.closest<HTMLElement>('[popover]')?.hidePopover()
   function save() {
     const href = complete(typed)
-    if (!isGoodLink(href)) return setWrong(true)
+    const problem = linkProblem(href)
+    if (problem) return setWrong(problem)
     close()
     const chain = editor.chain().focus().extendMarkRange('link')
     // Without a selection, the address itself becomes the text.
     if (empty && link === undefined) {
       const marks = [{ type: 'link', attrs: { href } }]
-      chain.insertContent({ type: 'text', text: href.replace(/^(mailto|tel):/, ''), marks }).run()
+      chain.insertContent({ type: 'text', text: shortLink(href), marks }).run()
     } else chain.setLink({ href }).run()
   }
   return (
     <div ref={field}>
       <Stack>
-        <Field
-          type="url"
+        <LinkField
           label={text.linkTo}
           hint={text.linkHint}
-          error={wrong ? text.badLink : undefined}
-          autoComplete="off"
-          maxLength={2000}
+          error={wrong && text.wrongLink(wrong)}
           value={typed}
-          onChange={({ target }) => setTyped(target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter') return
-            event.preventDefault()
-            save()
-          }}
+          onChange={setTyped}
+          onEnter={save}
         />
         <div className="flex gap-2">
           <Button type="button" size="small" onClick={save}>
@@ -939,18 +935,11 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
   const settings = (
     <>
       {type === 'button' && (
-        <Field
-          type="url"
+        <LinkField
           label={text.link}
           hint={text.linkHint}
-          autoComplete="off"
-          maxLength={2000}
           value={block.link}
-          onChange={({ target }) => tools.change({ ...block, link: target.value })}
-          onBlur={() => {
-            const link = complete(block.link)
-            if (link !== block.link) tools.change({ ...block, link })
-          }}
+          onChange={(link) => tools.change({ ...block, link })}
         />
       )}
       {type === 'heading' && (

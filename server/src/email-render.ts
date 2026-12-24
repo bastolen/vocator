@@ -1,6 +1,7 @@
 import { createRequire } from 'node:module'
 import {
   fields,
+  fieldInText,
   isGoodLink,
   leavesOf,
   stylesOf,
@@ -144,7 +145,10 @@ export async function render(content: Content, theme: Look = ownLook, media = no
   const putLink: PutLink = (link) => {
     if (!isWebLink(link)) return link
     const number = links.length + 1
-    const place = `${mark}:${places.push({ number, address: cut(link), utm }) - 1};`
+    const filled = link.replace(fieldInText, (_, field: FieldName, fallback = '') =>
+      put({ field, fallback: fallback.trim() }),
+    )
+    const place = `${mark}:${places.push({ number, address: cut(filled), utm }) - 1};`
     links.push({ link, place })
     return place
   }
@@ -204,8 +208,16 @@ export function toMjml(content: Content, theme: Look = ownLook, media = noMedia)
       return `${start}>\n${children.map((child) => draw(child, `${space}  `)).join('\n')}\n${space}</${tagName}>`
     return content ? `${start}>${content}</${tagName}>` : `${start} />`
   }
-  return `${draw(toTree(content, theme, put, inCode, media), '')}\n`
+  const code = draw(toTree(content, theme, put, inCode, media), '')
+  // `inCode` makes braces safe, but in an address they are a field.
+  return `${code.replace(/ href="[^"]*"/g, (link) => link.replace(safeField, '{{$1$2}}').replace(/(\{\{\w+)&#124;/g, '$1|'))}\n`
 }
+
+/** `fieldInText` after `inCode`. */
+const safeField = new RegExp(
+  `&#123;&#123;\\s*(${fields.join('|')})\\s*(&#124;(?:(?!&#12[35];)[^"])*)?&#125;&#125;`,
+  'g',
+)
 
 /** What is wrong in the MJML that someone wrote. */
 export async function findMistake({ mjml }: Content): Promise<string | undefined> {
@@ -214,11 +226,9 @@ export async function findMistake({ mjml }: Content): Promise<string | undefined
   return errors[0]
 }
 
-const place = new RegExp(`\\{\\{\\s*(${fields.join('|')})\\s*(?:\\|([^{}]{0,200}))?\\}\\}`, 'g')
-
 /** Code can be unfinished at any moment, so a mistake is an answer and not an error. */
 async function compile(code: string, put: Put) {
-  const marked = code.replace(place, (_, field: FieldName, fallback = '') =>
+  const marked = code.replace(fieldInText, (_, field: FieldName, fallback = '') =>
     put({ field, fallback: decode(fallback).trim() }),
   )
   try {

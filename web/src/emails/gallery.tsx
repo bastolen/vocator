@@ -9,7 +9,8 @@ import { Buttons, finalOf, Frame, type Tools } from './block.tsx'
 import { movePicture } from './blocks.ts'
 import { boxCss, classesOf } from './look.ts'
 import { mediaWords } from './media-words.ts'
-import { ChoosePicture, EmailPicture, enter, LinkField, NoPicture } from './media.tsx'
+import { LinkField } from './link-field.tsx'
+import { ChoosePicture, EmailPicture, enter, NoPicture } from './media.tsx'
 import { emailWords } from './words.ts'
 
 const most = 50

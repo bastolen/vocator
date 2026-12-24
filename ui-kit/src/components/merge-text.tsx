@@ -1,6 +1,6 @@
 import { PlusIcon } from '@phosphor-icons/react'
 import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react'
-import { Button } from './actions.tsx'
+import { Button, IconButton } from './actions.tsx'
 import { cx } from './base.tsx'
 import { box, edge, Field, FieldFrame, mergeLook, mergeTip, type FieldProps } from './fields.tsx'
 import { Menu } from './menus.tsx'
@@ -20,6 +20,11 @@ export interface MergeTextFieldProps extends Omit<FieldProps, 'height' | 'invali
   fields: { id: string; label: string }[]
   /** For more than one line. */
   multiline?: boolean
+  /** For where there is little room: the button to add a field is only a plus. */
+  compact?: boolean
+  onBlur?: () => void
+  /** Enter in a field of one line. */
+  onEnter?: () => void
   /** So `FormErrors` can go to it. */
   name?: string
 }
@@ -30,6 +35,9 @@ export function MergeTextField({
   onChange,
   fields,
   multiline,
+  compact,
+  onBlur,
+  onEnter,
   name,
   ...frame
 }: MergeTextFieldProps) {
@@ -139,19 +147,29 @@ export function MergeTextField({
           <Menu
             align="end"
             items={fields.map(({ id, label }) => ({ label, onSelect: () => add(id) }))}
-            trigger={(open) => (
-              <Button
-                {...open}
-                type="button"
-                kind="quiet"
-                size="small"
-                icon={PlusIcon}
-                aria-label={`${text.addMergeField}: ${frame.label}`}
-                className="-my-1.5"
-              >
-                {text.addMergeField}
-              </Button>
-            )}
+            trigger={(open) =>
+              compact ? (
+                <IconButton
+                  {...open}
+                  type="button"
+                  icon={PlusIcon}
+                  label={`${text.addMergeField}: ${frame.label}`}
+                  className="-my-2.5"
+                />
+              ) : (
+                <Button
+                  {...open}
+                  type="button"
+                  kind="quiet"
+                  size="small"
+                  icon={PlusIcon}
+                  aria-label={`${text.addMergeField}: ${frame.label}`}
+                  className="-my-1.5"
+                >
+                  {text.addMergeField}
+                </Button>
+              )
+            }
           />
         }
       >
@@ -174,8 +192,11 @@ export function MergeTextField({
               if (!multiline && typed === '\n') event.preventDefault()
             }}
             onKeyDown={(event) => {
-              if (!multiline && event.key === 'Enter') event.preventDefault()
+              if (multiline || event.key !== 'Enter') return
+              event.preventDefault()
+              onEnter?.()
             }}
+            onBlur={onBlur}
             className={cx(
               box,
               edge(frame.error),
@@ -195,7 +216,7 @@ export function MergeTextField({
         {news}
       </span>
       {value.some(({ type }) => type === 'field') && (
-        <div className="grid gap-3 ps-4 sm:grid-cols-2">
+        <div className={cx('grid gap-3 ps-4', !compact && 'sm:grid-cols-2')}>
           {value
             .filter((part) => part.type === 'field')
             .map(({ field, fallback }, index) => (

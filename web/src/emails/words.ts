@@ -221,7 +221,10 @@ const en = {
   quoteByHint: 'Who said it. You can leave it empty.',
   linkInText: 'Link',
   linkTo: 'URL',
-  badLink: 'Give a full address, such as https://example.com',
+  wrongLink: (problem: 'link' | 'link-field'): string =>
+    problem === 'link'
+      ? 'Give a full address, such as https://example.com'
+      : 'A personal field can only come after the domain, as in https://example.com/?name=',
   saveLink: 'Save link',
   removeLink: 'Remove link',
   addField: 'Add a personal field',
@@ -291,7 +294,9 @@ const en = {
                             ? `${block}: give every icon a name.`
                             : problem === 'link'
                               ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
-                              : `${block}: write something, or delete it.`,
+                              : problem === 'link-field'
+                                ? `${block}${place ? `, picture ${place}` : ''}: a personal field in a link can only come after the domain, as in https://example.com/?name=`
+                                : `${block}: write something, or delete it.`,
 
   nothingInside: (block: string) => `${block}: add a block to it, or delete it.`,
 
@@ -543,7 +548,10 @@ const nl: typeof en = {
   quoteByHint: 'Wie het zei. Je mag dit leeg laten.',
   linkInText: 'Link',
   linkTo: 'URL',
-  badLink: 'Geef een volledig adres, zoals https://example.com',
+  wrongLink: (problem) =>
+    problem === 'link'
+      ? 'Geef een volledig adres, zoals https://example.com'
+      : 'Een persoonlijk veld kan alleen na het domein komen, zoals in https://example.com/?naam=',
   saveLink: 'Link opslaan',
   removeLink: 'Link verwijderen',
   addField: 'Persoonlijk veld toevoegen',
@@ -606,7 +614,9 @@ const nl: typeof en = {
                             ? `${block}: geef elk icoon een naam.`
                             : problem === 'link'
                               ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
-                              : `${block}: schrijf iets, of verwijder dit blok.`,
+                              : problem === 'link-field'
+                                ? `${block}${place ? `, afbeelding ${place}` : ''}: een persoonlijk veld in een link kan alleen na het domein komen, zoals in https://example.com/?naam=`
+                                : `${block}: schrijf iets, of verwijder dit blok.`,
 
   nothingInside: (block) => `${block}: voeg er een blok aan toe, of verwijder dit blok.`,
 

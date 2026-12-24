@@ -12,13 +12,14 @@ import {
 import { useRef, useState } from 'react'
 import { iconPath, sizesOf } from '../../../server/src/email-blocks/social-icon.ts'
 import {
-  isGoodLink,
+  linkProblem,
   networks,
   socialLimits,
   type Network,
   type Social,
 } from '../../../server/src/email-content.ts'
-import { complete, finalOf, Frame, type Tools } from './block.tsx'
+import { finalOf, Frame, type Tools } from './block.tsx'
+import { LinkField } from './link-field.tsx'
 import { boxCss, classesOf, textCss } from './look.ts'
 import { emailWords } from './words.ts'
 
@@ -55,7 +56,7 @@ export function SocialBlock({
     })
   function add(network: Network) {
     put([...links, { network, link: '', name: text.networks[network] }])
-    focus(links.length, 'input')
+    focus(links.length, '[role=textbox]')
   }
   function move(from: number, by: number) {
     put(links.toSpliced(from, 1).toSpliced(from + by, 0, links[from]!))
@@ -81,6 +82,7 @@ export function SocialBlock({
             <ol ref={list} className="flex flex-col gap-5">
               {links.map(({ network, link, name }, index) => {
                 const title = `${number(index + 1)}. ${text.networks[network]}`
+                const wrong = hasError ? linkProblem(link.trim()) : undefined
                 return (
                   <li key={index}>
                     <div role="group" aria-label={title} className="flex flex-col gap-3">
@@ -103,22 +105,16 @@ export function SocialBlock({
                           label={`${text.remove}: ${title}`}
                           onClick={() => {
                             put(links.toSpliced(index, 1))
-                            focus(Math.min(index, links.length - 2), 'input')
+                            focus(Math.min(index, links.length - 2), '[role=textbox]')
                           }}
                         />
                       </div>
-                      <Field
-                        type="url"
+                      <LinkField
                         label={text.link}
                         hint={index ? undefined : text.linkHint}
-                        error={hasError && !isGoodLink(link.trim()) ? text.badLink : undefined}
-                        autoComplete="off"
-                        maxLength={2000}
+                        error={wrong && text.wrongLink(wrong)}
                         value={link}
-                        onChange={({ target }) => write(index, { link: target.value })}
-                        onBlur={() => {
-                          if (complete(link) !== link) write(index, { link: complete(link) })
-                        }}
+                        onChange={(link) => write(index, { link })}
                       />
                       <Field
                         label={text.networkName}

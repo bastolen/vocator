@@ -334,7 +334,7 @@ export function Editor({
     // Someone who adds text wants to type. The menu gives the focus back to its button first.
     requestAnimationFrame(() => {
       const element = canvas.current?.querySelector<HTMLElement>(`[data-block="${block.id}"]`)
-      ;(element?.querySelector<HTMLElement>('[role=textbox]') ?? element)?.focus()
+      ;(element?.querySelector<HTMLElement>('.tiptap') ?? element)?.focus()
     })
   }
 
@@ -377,9 +377,7 @@ export function Editor({
 
   /** Goes on typing in a block. Says whether that has a text. */
   function write(id: string, caret?: 'end') {
-    const element = canvas.current?.querySelector<HTMLElement>(
-      `[data-block="${id}"] [role=textbox]`,
-    )
+    const element = canvas.current?.querySelector<HTMLElement>(`[data-block="${id}"] .tiptap`)
     if (!element) return false
     element.focus()
     element.scrollIntoView({ block: 'nearest' })
@@ -512,7 +510,7 @@ export function Editor({
   function takeStep(way: 'undo' | 'redo') {
     const last = selected?.id
     const before = document.activeElement
-    const typing = document.activeElement?.matches('[role=textbox]')
+    const typing = document.activeElement?.matches('.tiptap')
     let done = false
     flushSync(() => {
       done = history[way]()

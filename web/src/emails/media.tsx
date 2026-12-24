@@ -1,6 +1,6 @@
 import { ImageBrokenIcon, ImageIcon } from '@phosphor-icons/react'
 import { useApi } from '@vocator/plugin-kit/screen'
-import { cx, Field, Glyph, NumberField, useWords } from '@vocator/ui-kit'
+import { cx, Glyph, NumberField, useWords } from '@vocator/ui-kit'
 import { useState, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
 import type { Image, Video } from '../../../server/src/email-content.ts'
@@ -9,7 +9,6 @@ import { playPath } from '../../../server/src/picture-limits.ts'
 import { PictureDialog } from '../pictures/picture-dialog.tsx'
 import type { Picture } from '../pictures/use-upload.ts'
 import { pictureWords } from '../pictures/words.ts'
-import { complete } from './block.tsx'
 import { boxCss, classesOf } from './look.ts'
 import { mediaWords } from './media-words.ts'
 
@@ -123,34 +122,6 @@ export const enter = (id: string) =>
       `[data-block="${id}"] :is([data-tile][tabindex="0"], [data-choose])`,
     )
     ?.focus()
-
-export function LinkField({
-  label,
-  hint,
-  value = '',
-  onChange,
-}: {
-  label: string
-  hint: string
-  value?: string
-  onChange: (link: string) => void
-}) {
-  return (
-    <Field
-      type="url"
-      label={label}
-      hint={hint}
-      autoComplete="off"
-      maxLength={2000}
-      value={value}
-      onChange={({ target }) => onChange(target.value)}
-      onBlur={() => {
-        const link = complete(value)
-        if (link !== value) onChange(link)
-      }}
-    />
-  )
-}
 
 /** A whole number. What someone types only counts when it fits. */
 export function Amount({
