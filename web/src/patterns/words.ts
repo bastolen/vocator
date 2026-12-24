@@ -10,6 +10,7 @@ const en = {
 
   // Choosing several blocks, and making a pattern of them
   several: (count: string) => `${count} blocks selected`,
+  severalText: 'You can delete them together, or create a pattern of them.',
   isSelected: (block: string) => `${block}, selected`,
   selectNext: 'Also select the next block',
   create: 'Create pattern',
@@ -22,6 +23,7 @@ const en = {
     'The pattern stays the same in every email that has it. When you publish a change, it reaches all of them.',
   cannotEdit: 'You need permission to edit emails for this.',
   cannotInBlock: 'This only works for blocks that are not in a group or in columns.',
+  cannotInSynced: 'A synced pattern cannot have another synced pattern in it.',
   cannotTwice: 'This does not work, because there is a synced pattern in what you selected.',
   made: (name: string) => `The pattern ${name} is ready to use`,
 
@@ -31,8 +33,60 @@ const en = {
     'This is the same in every email that has it. To change it only here, detach it first.',
   loading: 'Loading the pattern',
   gone: 'This pattern was deleted.',
+  edit: 'Edit pattern',
   detach: 'Detach',
   detached: (name: string) => `${name} is normal blocks now`,
+
+  // The page with all patterns
+  intro: 'Parts of an email that you use more than once, such as a header or a footer.',
+  none: 'No patterns yet',
+  noneText: 'Select one or more blocks in an email, and choose Create pattern.',
+  kind: 'Kind',
+  usedIn: 'Used in',
+  emails: (count: number, shown: string): string => (count === 1 ? '1 email' : `${shown} emails`),
+  copies: 'Not tracked',
+  lastChanged: 'Last changed',
+  rename: 'Rename',
+  renamed: (name: string) => `The pattern is called ${name} now`,
+  save: 'Save',
+  deletePattern: 'Delete pattern',
+  deleteNormal: 'Emails that have its blocks keep them. This cannot be undone.',
+  deleteUnused: 'Nothing uses this pattern. This cannot be undone.',
+  deleteUsed: 'These keep the content as normal blocks. This cannot be undone.',
+  inTemplate: (name: string) => `the template ${name}`,
+  inPattern: (name: string) => `the pattern ${name}`,
+  usedText: 'These emails have this pattern:',
+  usedNowhere: 'No email has this pattern yet.',
+  normalText:
+    'Emails get their own copy of a normal pattern. Vocator does not keep track of those, and a change here does not reach them.',
+
+  // One pattern
+  pattern: 'Pattern',
+  look: 'A pattern has the look of the email that it is in. Here you see the look of a new email.',
+  previewOf: (name: string) => `Preview of ${name}`,
+  live: 'Live',
+  newerDraft: 'Live, with a newer draft',
+  saved: 'Saved',
+  saving: 'Saving',
+  draftSaved: 'The draft is saved',
+  notSaved: 'Your last changes are not saved.',
+  otherChange: 'This pattern was changed somewhere else.',
+  publish: 'Publish',
+  publishTitle: (name: string) => `Publish ${name}?`,
+  publishText: (count: number, shown: string): string =>
+    count === 0
+      ? 'No published email has this pattern yet.'
+      : count === 1
+        ? 'One published email changes too. Whoever gets it from now on, gets the new pattern:'
+        : `${shown} published emails change too. Whoever gets them from now on, gets the new pattern:`,
+  published: (count: number, shown: string): string =>
+    count === 0
+      ? 'The pattern is published'
+      : count === 1
+        ? 'The pattern is published, also in 1 email'
+        : `The pattern is published, also in ${shown} emails`,
+  nothingNew: 'Nothing has changed since you published it',
+  cannotPublish: 'To publish a synced pattern, you also need permission to edit emails.',
 }
 
 type PatternWords = typeof en
@@ -48,6 +102,7 @@ const nl: PatternWords = {
   inserted: (name) => `${name} is ingevoegd`,
 
   several: (count) => `${count} blokken geselecteerd`,
+  severalText: 'Je kunt ze samen verwijderen, of er een patroon van maken.',
   isSelected: (block) => `${block}, geselecteerd`,
   selectNext: 'Ook het volgende blok selecteren',
   create: 'Patroon maken',
@@ -60,6 +115,7 @@ const nl: PatternWords = {
     'Het patroon blijft hetzelfde in elke e-mail die het heeft. Publiceer je een wijziging, dan komt die in al die e-mails.',
   cannotEdit: 'Hiervoor moet je e-mails mogen bewerken.',
   cannotInBlock: 'Dit kan alleen met blokken die niet in een groep of in kolommen staan.',
+  cannotInSynced: 'In een gesynchroniseerd patroon kan geen ander gesynchroniseerd patroon.',
   cannotTwice: 'Dit kan niet, omdat er een gesynchroniseerd patroon in je selectie zit.',
   made: (name) => `Het patroon ${name} is klaar voor gebruik`,
 
@@ -68,8 +124,59 @@ const nl: PatternWords = {
     'Dit is hetzelfde in elke e-mail die het heeft. Wil je het alleen hier wijzigen, koppel het dan eerst los.',
   loading: 'Het patroon wordt geladen',
   gone: 'Dit patroon is verwijderd.',
+  edit: 'Patroon bewerken',
   detach: 'Loskoppelen',
   detached: (name) => `${name} bestaat nu uit gewone blokken`,
+
+  intro: 'Delen van een e-mail die je vaker gebruikt, zoals een kop of een voettekst.',
+  none: 'Nog geen patronen',
+  noneText: 'Selecteer een of meer blokken in een e-mail en kies Patroon maken.',
+  kind: 'Soort',
+  usedIn: 'Gebruikt in',
+  emails: (count, shown) => (count === 1 ? '1 e-mail' : `${shown} e-mails`),
+  copies: 'Niet bijgehouden',
+  lastChanged: 'Laatst gewijzigd',
+  rename: 'Naam wijzigen',
+  renamed: (name) => `Het patroon heet nu ${name}`,
+  save: 'Opslaan',
+  deletePattern: 'Patroon verwijderen',
+  deleteNormal: 'E-mails met de blokken ervan houden die. Je kunt dit niet ongedaan maken.',
+  deleteUnused: 'Niets gebruikt dit patroon. Je kunt dit niet ongedaan maken.',
+  deleteUsed: 'Deze houden de inhoud als gewone blokken. Je kunt dit niet ongedaan maken.',
+  inTemplate: (name) => `het sjabloon ${name}`,
+  inPattern: (name) => `het patroon ${name}`,
+  usedText: 'Deze e-mails hebben dit patroon:',
+  usedNowhere: 'Nog geen e-mail heeft dit patroon.',
+  normalText:
+    'E-mails krijgen een eigen kopie van een normaal patroon. Vocator houdt die niet bij, en een wijziging hier komt daar niet in.',
+
+  pattern: 'Patroon',
+  look: 'Een patroon krijgt de stijl van de e-mail waar het in zit. Hier zie je de stijl van een nieuwe e-mail.',
+  previewOf: (name) => `Voorbeeld van ${name}`,
+  live: 'Live',
+  newerDraft: 'Live, met een nieuwer concept',
+  saved: 'Opgeslagen',
+  saving: 'Wordt opgeslagen',
+  draftSaved: 'Het concept is opgeslagen',
+  notSaved: 'Je laatste wijzigingen zijn niet opgeslagen.',
+  otherChange: 'Dit patroon is ergens anders gewijzigd.',
+  publish: 'Publiceren',
+  publishTitle: (name) => `${name} publiceren?`,
+  publishText: (count, shown) =>
+    count === 0
+      ? 'Nog geen gepubliceerde e-mail heeft dit patroon.'
+      : count === 1
+        ? 'Eén gepubliceerde e-mail wijzigt mee. Wie die vanaf nu krijgt, krijgt het nieuwe patroon:'
+        : `${shown} gepubliceerde e-mails wijzigen mee. Wie die vanaf nu krijgt, krijgt het nieuwe patroon:`,
+  published: (count, shown) =>
+    count === 0
+      ? 'Het patroon is gepubliceerd'
+      : count === 1
+        ? 'Het patroon is gepubliceerd, ook in 1 e-mail'
+        : `Het patroon is gepubliceerd, ook in ${shown} e-mails`,
+  nothingNew: 'Er is niets gewijzigd sinds je het publiceerde',
+  cannotPublish:
+    'Om een gesynchroniseerd patroon te publiceren, moet je ook e-mails mogen bewerken.',
 }
 
 export const patternWords = { en, nl }

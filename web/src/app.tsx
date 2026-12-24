@@ -20,6 +20,8 @@ import { ComparePage } from './emails/compare-page.tsx'
 import { EmailPage } from './emails/email-page.tsx'
 import { EmailsPage } from './emails/emails-page.tsx'
 import { Mark } from './mark.tsx'
+import { PatternPage } from './patterns/pattern-page.tsx'
+import { PatternsPage } from './patterns/patterns-page.tsx'
 import { PhoneMenu } from './phone-menu.tsx'
 import { PluginScreen } from './plugin-screen.tsx'
 import { ActivityPage } from './settings/activity-page.tsx'
@@ -117,7 +119,10 @@ function Workspace({
               <Mark />
             </Link>
           }
-          items={user.may('emails.view') ? [{ to: '/emails', title: text.emails }] : []}
+          items={[
+            ...(user.may('emails.view') ? [{ to: '/emails', title: text.emails }] : []),
+            ...(user.may('patterns.view') ? [{ to: '/patterns', title: text.patterns }] : []),
+          ]}
           pluginItems={pluginItems}
         >
           <IconButton to="/settings" icon={GearSixIcon} label={text.settings} />
@@ -143,6 +148,12 @@ function Workspace({
                   <Route path="/emails" element={<EmailsPage />} />
                   <Route path="/emails/:id" element={<EmailPage canEmail={canEmail} />} />
                   <Route path="/emails/:id/compare" element={<ComparePage />} />
+                </>
+              )}
+              {user.may('patterns.view') && (
+                <>
+                  <Route path="/patterns" element={<PatternsPage />} />
+                  <Route path="/patterns/:id" element={<PatternPage />} />
                 </>
               )}
               {user.may('users.view') && (

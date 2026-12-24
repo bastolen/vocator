@@ -38,9 +38,16 @@ export function useSay(blocks: Block[]) {
   }
 }
 
-/** Says why the draft is not saved, and what to do about it. */
-export function NotSaved({ draft, reload }: { draft: Draft; reload: () => void }) {
-  const text = useWords(emailWords)
+interface Props {
+  draft: Draft
+  reload: () => void
+  /** For what is not the draft of an email. */
+  own?: { notSaved: string; otherChange: string }
+}
+
+/** Says why the last changes are not saved, and what to do about it. */
+export function NotSaved({ draft, reload, own }: Props) {
+  const text = { ...useWords(emailWords), ...own }
   const explain = useExplain()
   const { status, error } = draft.get()
   if (status === 'offline') {
@@ -49,12 +56,12 @@ export function NotSaved({ draft, reload }: { draft: Draft; reload: () => void }
   if (status === 'refused') {
     return <Notice tone="bad" title={text.notSaved} children={explain(error)} />
   }
-  return status === 'conflict' && <Conflict draft={draft} reload={reload} />
+  return status === 'conflict' && <Conflict {...{ draft, reload, own }} />
 }
 
 /** Someone else saved while this person was writing, so they choose what stays. */
-function Conflict({ draft, reload }: { draft: Draft; reload: () => void }) {
-  const text = useWords(emailWords)
+function Conflict({ draft, reload, own }: Props) {
+  const text = { ...useWords(emailWords), ...own }
   const me = useUser()
   const { busy, run, problem } = useTask()
   const other = useApi<{ changedById: string | null; changedBy: string | null }>(draft.path).data

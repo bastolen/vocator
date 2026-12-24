@@ -126,7 +126,10 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
       .executeTakeFirst()
     if (!pattern) throw noPattern()
     const draft = await readContent(db, pattern.draft)
-    response.json({ ...pattern, draft, problems: await problemsOf(draft) })
+    // What someone sees while they write: the look of a new email.
+    const { theme, style } = (await startContent(db)).content
+    const look = { theme, style }
+    response.json({ ...pattern, draft, look, problems: await problemsOf(draft) })
   })
 
   /** What an email gets. Also of a deleted one, for an editor that was open already. */

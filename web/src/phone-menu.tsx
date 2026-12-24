@@ -1,4 +1,9 @@
-import { CaretRightIcon, EnvelopeSimpleIcon, PuzzlePieceIcon } from '@phosphor-icons/react'
+import {
+  CaretRightIcon,
+  EnvelopeSimpleIcon,
+  PuzzlePieceIcon,
+  SquaresFourIcon,
+} from '@phosphor-icons/react'
 import { useApi, useUser } from '@vocator/plugin-kit/screen'
 import { Avatar, Dialog, Glyph, TabBar, useLanguage, useWords, type Icon } from '@vocator/ui-kit'
 import type { ReactNode } from 'react'
@@ -24,10 +29,19 @@ export function PhoneMenu({ pluginItems }: { pluginItems: { to: string; title: s
     icon: EnvelopeSimpleIcon,
     on: pathname.startsWith('/emails'),
   }
+  const patterns = {
+    to: '/patterns',
+    title: text.patterns,
+    icon: SquaresFourIcon,
+    on: pathname.startsWith('/patterns'),
+  }
   return (
     <>
       <TabBar
-        items={may('emails.view') ? [emails] : []}
+        items={[
+          ...(may('emails.view') ? [emails] : []),
+          ...(may('patterns.view') ? [patterns] : []),
+        ]}
         menu={{ open, onOpen: () => navigate({ pathname, search }, { state: openMenu }) }}
       />
       {/* After choosing a screen the menu is closed already, and the dialog only says so. */}

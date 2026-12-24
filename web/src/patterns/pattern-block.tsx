@@ -1,5 +1,6 @@
+import { LinkBreakIcon, PencilSimpleIcon } from '@phosphor-icons/react'
+import { useUser } from '@vocator/plugin-kit/screen'
 import { Button, IconButton, useWords } from '@vocator/ui-kit'
-import { LinkBreakIcon } from '@phosphor-icons/react'
 import {
   expand,
   leavesOf,
@@ -20,6 +21,7 @@ export function PatternBlock({
   tools: Tools
 }) {
   const text = useWords(patternWords)
+  const { may } = useUser()
   const pattern = tools.patterns.get(block.pattern)
   if (!pattern) {
     return (
@@ -37,19 +39,31 @@ export function PatternBlock({
       .map((part) => (part.type === 'text' ? part.text : part.fallback))
       .join(''),
   )
+  const mayEdit = may('patterns.edit')
+  const page = `/patterns/${id}`
   const detach = () => tools.detach(block.id)
   return (
     <Frame
       block={block}
       label={text.blockName(label, name)}
       tools={tools}
-      extra={<IconButton icon={LinkBreakIcon} label={text.detach} onClick={detach} />}
+      extra={
+        <>
+          {mayEdit && <IconButton icon={PencilSimpleIcon} label={text.edit} to={page} />}
+          <IconButton icon={LinkBreakIcon} label={text.detach} onClick={detach} />
+        </>
+      }
       settings={
         <>
           <p className="font-semibold">
             <bdi>{name}</bdi>
           </p>
           <p className="text-small text-text-muted">{text.blockText}</p>
+          {mayEdit && (
+            <Button kind="second" icon={PencilSimpleIcon} to={page}>
+              {text.edit}
+            </Button>
+          )}
           <Button type="button" kind="second" icon={LinkBreakIcon} onClick={detach}>
             {text.detach}
           </Button>

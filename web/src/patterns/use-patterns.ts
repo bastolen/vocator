@@ -29,7 +29,7 @@ export interface Inside {
 export type Patterns = ReturnType<typeof usePatterns>
 
 /** The patterns to choose from, and what is in the synced ones that are in these blocks. */
-export function usePatterns(blocks: Block[]) {
+export function usePatterns(blocks: Block[], inPattern?: 'synced' | 'normal') {
   const { may } = useUser()
   const mayView = may('patterns.view')
   const [list, setList] = useState<PatternRow[]>([])
@@ -70,7 +70,8 @@ export function usePatterns(blocks: Block[]) {
     [blocks, known],
   )
   return {
-    list,
+    /** Without the synced ones where none can be. */
+    list: inPattern === 'synced' ? list.filter((one) => !one.synced && !one.hasSynced) : list,
     known,
     all,
     load,

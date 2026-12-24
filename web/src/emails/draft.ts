@@ -31,8 +31,8 @@ export interface Email {
   people: { sample: Person; nobody: Person }
 }
 
-/** What has a draft that saves by itself. */
-interface Doc {
+/** What has a draft that saves by itself: an email or a pattern. */
+export interface Doc {
   id: string
   name: string
   draft: Content
@@ -41,7 +41,7 @@ interface Doc {
 }
 
 /** Where a kind of draft is on the server. */
-interface Home {
+export interface Home {
   path: string
   load: (id: string) => Promise<Doc>
   /** What a save sends, next to the revisions. */
@@ -205,7 +205,7 @@ const stateOf = ({ name, draft, revision, problems }: Doc): State => ({
   error: undefined,
 })
 
-/** The draft of this email. It goes on with what is not saved yet from an earlier visit. */
+/** The draft of this email or pattern. It goes on with what is not saved yet from an earlier visit. */
 export function useDraft(email: Doc, home = emails) {
   const [draft] = useState(() => drafts.get(email.id) ?? createDraft(email, home))
   return { draft, state: useSyncExternalStore(draft.subscribe, draft.get) }

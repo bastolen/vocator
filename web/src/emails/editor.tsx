@@ -159,13 +159,16 @@ export function Editor({
   problems,
   say,
   onCode,
+  inPattern,
 }: {
   content: Content
   onChange: (made: Made) => void
   /** What to show at the blocks. */
   problems: Problem[]
   say: (problem: Problem) => string
-  onCode: () => void
+  onCode?: () => void
+  /** For the content of a pattern, which has the look of the email that it is in. */
+  inPattern?: 'synced' | 'normal'
 }) {
   const text = useWords(emailWords)
   const own = useWords(words)
@@ -176,7 +179,7 @@ export function Editor({
   const { blocks, style } = content
   const { look, deleted } = useLook(content.theme)
   const around = useEmailLook(look, style)
-  const patterns = usePatterns(blocks)
+  const patterns = usePatterns(blocks, inPattern)
   const css = useMemo(
     () => canvasCss({ blocks: patterns.all, style }, look),
     [patterns.all, style, look],
@@ -216,6 +219,7 @@ export function Editor({
   // The space below it is that of `Page`.
   const { element: desk, room } = useRoom({ least: 380, below: 28 })
   const history = useHistory(content, onChange)
+  const rootName = inPattern ? ofPattern.pattern : text.email
   const { now } = history
   const nameOfKind = (block: Block) => text.kinds[kindOf(block)]
   const all = inOrder(blocks)
@@ -575,7 +579,9 @@ export function Editor({
     else if (event.key === 'ArrowUp' && !whole) focus()
   }
 
-  const emailSettings = (
+  const emailSettings = inPattern ? (
+    <p className="text-text-muted">{ofPattern.look}</p>
+  ) : (
     <EmailSettings
       {...{ content, look, deleted, direction }}
       onChange={history.setStyle}
@@ -652,7 +658,7 @@ export function Editor({
               onClick={() => setSheet(true)}
               className="@4xl/desk:hidden"
             />
-            <IconButton icon={CodeIcon} label={text.toCode} onClick={onCode} />
+            {onCode && <IconButton icon={CodeIcon} label={text.toCode} onClick={onCode} />}
             <IconButton
               icon={ArrowCounterClockwiseIcon}
               mirror
@@ -686,7 +692,7 @@ export function Editor({
               data-canvas
               role="group"
               tabIndex={0}
-              aria-label={text.email}
+              aria-label={rootName}
               onFocus={(event) => event.target === event.currentTarget && select()}
               dir={direction}
               className="v-email mx-auto font-[Arial,Helvetica,sans-serif] text-[#1f1f1f] outline-none [color-scheme:light]"
@@ -709,7 +715,9 @@ export function Editor({
                 ))}
               </ol>
               {!blocks.length && (
-                <p className="v-tools p-6 text-center text-[#6b6b6b]">{text.blocksEmpty}</p>
+                <p className="v-tools p-6 text-center text-[#6b6b6b]">
+                  {inPattern ? ofPattern.empty : text.blocksEmpty}
+                </p>
               )}
             </div>
             {/* Follows the last block, but is not on the paper: it is a part of the editor. */}
@@ -727,7 +735,12 @@ export function Editor({
               />
             </div>
           </div>
-          <Path path={path} blocks={blocks} onSelect={(step) => focus(step?.id, step?.column)} />
+          <Path
+            root={rootName}
+            path={path}
+            blocks={blocks}
+            onSelect={(step) => focus(step?.id, step?.column)}
+          />
         </div>
         <SidePanel
           label={text.settings}
@@ -735,12 +748,18 @@ export function Editor({
             several
               ? ofPattern.several(number(several.length))
               : !chosen
-                ? text.email
+                ? rootName
                 : column === undefined
                   ? nameOf(chosen)
                   : text.columnAt(number(column + 1))
           }
-          icon={chosen ? blockIcons[kindOf(chosen)] : EnvelopeSimpleIcon}
+          icon={
+            chosen
+              ? blockIcons[kindOf(chosen)]
+              : inPattern
+                ? blockIcons.pattern
+                : EnvelopeSimpleIcon
+          }
           above={
             blocks.length > 0 && (
               <Segmented
@@ -754,7 +773,7 @@ export function Editor({
                   )
                 }
                 options={[
-                  { value: 'email', label: text.email },
+                  { value: 'email', label: rootName },
                   { value: 'block', label: text.block },
                 ]}
               />
@@ -785,6 +804,7 @@ export function Editor({
         <CreatePattern
           blocks={creating}
           inBlock={find(blocks, creating[0]!.id)?.place.row !== undefined}
+          inSynced={inPattern === 'synced'}
           onClose={() => setCreating(undefined)}
           onMade={(pattern) => {
             setCreating(undefined)
@@ -829,10 +849,13 @@ export function Editor({
 
 /** Shows where someone is in the email. Every step selects what is around it. */
 function Path({
+  root,
   path,
   blocks,
   onSelect,
 }: {
+  /** What everything is in: the email or a pattern. */
+  root: string
   path: Step[]
   blocks: Block[]
   onSelect: (step?: Step) => void
@@ -841,7 +864,7 @@ function Path({
   const { number } = useLanguage()
   const steps = [undefined, ...path]
   const nameOf = (step?: Step) => {
-    if (!step) return text.email
+    if (!step) return root
     if (step.column !== undefined) return text.columnAt(number(step.column + 1))
     return text.kinds[kindOf(find(blocks, step.id)!.block)]
   }

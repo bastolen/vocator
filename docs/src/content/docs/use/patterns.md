@@ -46,6 +46,37 @@ You find your patterns below the blocks at the side of the editor. In every menu
 All blocks of a pattern stay together. If one of them cannot be in the group or column where you are, they all
 come after it. A synced pattern is never in a group or in columns.
 
-You cannot write in a synced pattern in an email. Its toolbar has **Detach**, which puts normal blocks in its place, so you can change them in this email only.
+You cannot write in a synced pattern in an email. Its toolbar has:
+
+- **Edit pattern**: goes to the pattern itself.
+- **Detach**: puts normal blocks in its place, so you can change them in this email only.
 
 A pattern takes the colors and fonts of the email that it is in.
+
+## Change a pattern
+
+Under **Patterns** in the menu you see all patterns, with the number of emails that use a synced one. Choose a
+pattern to change it in the same editor as an email. The menu with the three dots has **Rename** and
+**Delete**.
+
+Vocator does not know which emails have the blocks of a normal pattern, because each email has its own copy.
+
+### Publish a synced pattern
+
+The draft of a pattern saves by itself, but emails only change after you choose **Publish**. Vocator first
+shows which published emails change. You also need permission to edit emails.
+
+After that:
+
+- Every published email with this pattern has the new one. Only the pattern changes. The email keeps its version
+  number.
+- What someone changed in the draft of an email does not go along.
+- Drafts show the new pattern too.
+- An email that you switched to [code](emails.md#edit-code) keeps the pattern as it was then.
+
+A synced pattern cannot have another synced pattern in it. A normal one can.
+
+## Delete a pattern
+
+Before you delete a synced pattern, Vocator shows which emails, templates and other patterns have it. They keep
+the content as normal blocks, also in published versions. You cannot undo this.

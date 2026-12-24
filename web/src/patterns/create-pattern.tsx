@@ -11,12 +11,15 @@ import { patternWords } from './words.ts'
 export function CreatePattern({
   blocks,
   inBlock,
+  inSynced,
   onClose,
   onMade,
 }: {
   blocks: Block[]
   /** Whether they are in a group or a column, where no synced pattern can be. */
   inBlock: boolean
+  /** Whether they are in a synced pattern, where no other one can be. */
+  inSynced: boolean
   onClose: () => void
   onMade: (pattern: Inside) => void
 }) {
@@ -30,9 +33,11 @@ export function CreatePattern({
     ? text.cannotEdit
     : inBlock
       ? text.cannotInBlock
-      : patternsIn(blocks).length
-        ? text.cannotTwice
-        : undefined
+      : inSynced
+        ? text.cannotInSynced
+        : patternsIn(blocks).length
+          ? text.cannotTwice
+          : undefined
   const create = () =>
     run(async () => {
       const json = { name, synced, content: { format: 3, blocks } }

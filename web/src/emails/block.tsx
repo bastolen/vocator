@@ -469,7 +469,7 @@ export function Frame({
             }}
           >
             {together ? (
-              <p className="text-text-muted">{ofPattern.several(number(tools.several.size))}</p>
+              <p className="text-text-muted">{ofPattern.severalText}</p>
             ) : (
               all || <p className="text-text-muted">{text.noSettings}</p>
             )}
