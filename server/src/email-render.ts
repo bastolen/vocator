@@ -167,7 +167,7 @@ export async function render(content: Content, theme: Theme = ownLook, media = n
       }
       if (block.type === 'list') return plainList(block, put, sameLink)
       if (block.type === 'quote') return plainQuote(block, put, sameLink)
-      if (block.type === 'image') return plainImage(block, sameLink)
+      if (block.type === 'image' || block.type === 'video') return plainImage(block, sameLink)
       if (block.type === 'gallery') return plainGallery(block, sameLink)
       if (block.type === 'cover') return plainCover(block, put, sameLink)
       const text = write(block.text, put)
@@ -684,10 +684,11 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
 
   switch (block.type) {
     case 'image':
+    case 'video':
       return drawImage(block, final, tools, {
         ...{ padding: '10px 25px', align },
         ...box,
-        ...css.add('image', block.style),
+        ...css.add(block.type, block.style),
       })
     case 'gallery':
       return drawGallery(block, final, groups, tools, {

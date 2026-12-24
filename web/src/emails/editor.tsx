@@ -69,7 +69,7 @@ import { emailWords } from './words.ts'
 
 const kinds = [
   ...(['heading', 'text', 'list', 'quote', 'pullQuote', 'button'] as const),
-  ...(['image', 'gallery', 'cover'] as const),
+  ...(['image', 'gallery', 'cover', 'video'] as const),
   ...(['columns', 'section', 'line', 'spacer'] as const),
 ]
 

@@ -50,13 +50,49 @@ async function remakePicture(file: Buffer) {
   return { type, data, width: info.width, height: info.pageHeight ?? info.height }
 }
 
+/** How large the play button is, before it gets the size of the picture. */
+const playSize = 480
+/** A white triangle in a dark circle with a white edge, so it shows on every picture. */
+function drawPlay() {
+  const pixels = Buffer.alloc(playSize * playSize * 4)
+  const half = playSize / 2
+  for (let at = 0; at < playSize * playSize; at++) {
+    const x = ((at % playSize) + 0.5) / half - 1
+    const y = (Math.floor(at / playSize) + 0.5) / half - 1
+    const far = Math.hypot(x, y)
+    if (far > 1) continue
+    const white = far > 0.93 || (x > -0.28 && Math.abs(y) < (0.5 - x) * 0.58)
+    pixels.set(white ? [255, 255, 255, 255] : [20, 20, 20, 217], at * 4)
+  }
+  return sharp(pixels, { raw: { width: playSize, height: playSize, channels: 4 } })
+}
+
+/** Draws a play button in a picture, because an email cannot play the video itself. */
+export function addPlayButton(file: Buffer): Promise<Buffer> {
+  return inTurn(async () => {
+    const { data, info } = await sharp(file)
+      .resize({ width: 1200, withoutEnlargement: true })
+      .flatten({ background: '#ffffff' })
+      .toBuffer({ resolveWithObject: true })
+    // A strip has less room above and below than at the sides.
+    const size = Math.max(1, Math.round(Math.min(info.width * 0.18, info.height * 0.5)))
+    const button = await drawPlay().resize(size).png().toBuffer()
+    return sharp(data)
+      .composite([{ input: button }])
+      .jpeg({ quality: 85 })
+      .toBuffer()
+  })
+}
+
 type Remade = Awaited<ReturnType<typeof remakePicture>>
 
 let last: Promise<unknown> = Promise.resolve()
 
 /** Makes one picture at a time, because one can need 500 MB of memory. */
-export function remakeInTurn(file: Buffer): Promise<Remade> {
-  const mine = last.then(() => remakePicture(file))
+export const remakeInTurn = (file: Buffer): Promise<Remade> => inTurn(() => remakePicture(file))
+
+function inTurn<T>(work: () => Promise<T>): Promise<T> {
+  const mine = last.then(work)
   last = mine.catch(() => {})
   return mine
 }

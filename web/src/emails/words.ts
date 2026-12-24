@@ -81,6 +81,7 @@ const en = {
     image: 'Image',
     gallery: 'Gallery',
     cover: 'Cover',
+    video: 'Video',
   },
   addHere: 'Add',
   howToMove:
@@ -325,6 +326,7 @@ const nl: typeof en = {
     image: 'Afbeelding',
     gallery: 'Galerij',
     cover: 'Omslag',
+    video: 'Video',
   },
   addHere: 'Toevoegen',
   howToMove:

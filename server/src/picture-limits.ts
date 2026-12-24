@@ -8,5 +8,8 @@ export const pictureLimits = {
   width: 1800,
 }
 
+/** The same picture with a play button in it, for a video. */
+export const playPath = (path: string) => path.replace(/\.\w+$/, '-play.jpg')
+
 /** How many pictures are on one page of the list. */
 export const picturesPerPage = 20

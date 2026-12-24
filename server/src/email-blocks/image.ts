@@ -1,4 +1,4 @@
-import type { Image } from '../email-content.ts'
+import type { Image, Video } from '../email-content.ts'
 import {
   goodLink,
   only,
@@ -9,12 +9,17 @@ import {
   type PutLink,
 } from '../email-render.ts'
 import type { Final } from '../email-style.ts'
+import { playPath } from '../picture-limits.ts'
 
 /** For a block that has nothing to show yet. */
 export const nothing: Node = { tagName: 'mj-raw' }
 
+/**
+ * A picture. That of a video has a play button drawn in it, so every email program that shows
+ * pictures shows the button too.
+ */
 export function drawImage(
-  block: Image,
+  block: Image | Video,
   { width, borderRadius, border }: Final,
   { media, safe }: { media: Media; safe: (text: string) => string },
   attributes: Record<string, string>,
@@ -22,11 +27,12 @@ export function drawImage(
   const found = media.pictures.get(block.picture ?? '')
   if (!found) return nothing
   const link = goodLink({ link: block.link ?? '' })
+  const path = block.type === 'video' ? playPath(found.path) : found.path
   return {
     tagName: 'mj-image',
     attributes: {
       ...attributes,
-      src: safe(media.publicUrl + found.path),
+      src: safe(media.publicUrl + path),
       alt: safe(block.alt?.trim() ?? ''),
       ...only({
         href: link && safe(link),
@@ -49,7 +55,7 @@ export const plainImage = ({ alt, link }: { alt?: string; link?: string }, putLi
  */
 export const withHeights = (html: string, { pictures }: Media) =>
   html.replace(/<img\b[^>]*>/g, (img) => {
-    const found = pictures.get(img.match(/\/media\/([\da-f-]{36})\./)?.[1] ?? '')
+    const found = pictures.get(img.match(/\/media\/([\da-f-]{36})[.-]/)?.[1] ?? '')
     const width = Number(img.match(/\swidth="(\d+)"/)?.[1])
     if (!found || !width) return img
     return (

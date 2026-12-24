@@ -488,7 +488,7 @@ test('a picture in a published version stays, and one in a draft can go', async 
 })
 
 /** An email with every block that has a picture. */
-const withBlocks = (...[image, gallery, cover]: Picture[]): Content => {
+const withBlocks = (...[image, gallery, cover, video]: Picture[]): Content => {
   const link = 'https://example.com/'
   const words = [{ type: 'text' as const, text: 'Clay' }]
   return {
@@ -500,13 +500,14 @@ const withBlocks = (...[image, gallery, cover]: Picture[]): Content => {
         ...{ id: 'c', type: 'cover', picture: cover!.id, level: 1, link },
         ...{ heading: words, text: [], button: words },
       },
+      { id: 'v', type: 'video', picture: video!.id, alt: 'Watch the video', link },
     ],
   }
 }
 
 test('every block with a picture counts as a use, in drafts and versions', async () => {
   const data = await blank().png().toBuffer()
-  const pictures = [await upload(data), await upload(data), await upload(data)]
+  const pictures = [await upload(data), await upload(data), await upload(data), await upload(data)]
   const { id, revision } = await email('Blocks', withBlocks(...pictures))
   const uses = async ({ id }: Picture) => (await send(`${path}/${id}/uses`)).json()
   for (const picture of pictures) {
@@ -518,8 +519,8 @@ test('every block with a picture counts as a use, in drafts and versions', async
 
   expect((await publish(id, revision)).status).toBe(201)
   const { html } = await (await send(`/auth/api/emails/${id}/html`)).json()
-  for (const { id } of pictures) {
-    expect(html).toContain(`${vocator.publicUrl}/media/${id}.png`)
+  for (const [index, { id }] of pictures.entries()) {
+    expect(html).toContain(`${vocator.publicUrl}/media/${id}${index === 3 ? '-play.jpg' : '.png'}`)
     await expectRefused(send(`${path}/${id}`, remove), 409, 'picture-in-version')
   }
   expect((await send(`/auth/api/emails/${id}`, remove)).status).toBe(200)
@@ -530,7 +531,7 @@ test('every block with a picture counts as a use, in drafts and versions', async
 
 test('a draft says right away which block lost its picture', async () => {
   const data = await blank().png().toBuffer()
-  const pictures = [await upload(data), await upload(data), await upload(data)]
+  const pictures = [await upload(data), await upload(data), await upload(data), await upload(data)]
   const content = withBlocks(...pictures)
   const { id, revision } = await email('Gone', content)
   const problems = async () => (await (await send(`/auth/api/emails/${id}`)).json()).problems
@@ -540,6 +541,7 @@ test('a draft says right away which block lost its picture', async () => {
     { at: 'i', problem: 'gone' },
     { at: 'g', problem: 'gone', place: 1 },
     { at: 'c', problem: 'gone' },
+    { at: 'v', problem: 'gone' },
   ]
   expect(await problems()).toEqual(gone)
   await expectRefused(publish(id, revision), 409, 'picture-gone')
@@ -549,15 +551,57 @@ test('a draft says right away which block lost its picture', async () => {
   expect((await send(`/auth/api/emails/${id}/preview`)).status).toBe(200)
   // In the order of the email, whatever is wrong.
   const blocks = content.blocks.map((block) =>
-    block.type === 'cover' ? { ...block, link: 'x' } : block,
+    block.type === 'gallery' || block.type === 'video' ? { ...block, link: 'x' } : block,
   )
   await save(id, 'Gone', { ...content, subject: [], blocks } as Content)
   expect((await problems()).map(({ at }: { at: string }) => at)).toEqual([
-    ...['subject', 'i', 'g', 'c-link', 'c'],
+    ...['subject', 'i', 'g', 'c', 'v-link', 'v'],
   ])
   // The blocks behind code are not in the email.
   await save(id, 'Gone', { ...content, mjml: '<mjml><mj-body></mj-body></mjml>' })
   expect(await problems()).toEqual([])
+})
+
+test('a picture with a play button, as long as the picture is there', async () => {
+  const wide = await upload(await blank(1800, 900, '#808080').jpeg().toBuffer())
+  const play = `/media/${wide.id}-play.jpg`
+  const [one, other] = await Promise.all([load(play), load(play)])
+  expect(one.equals(other)).toBe(true)
+  const { data, info } = await sharp(one).raw().toBuffer({ resolveWithObject: true })
+  expect(info).toMatchObject({ width: 1200, height: 600 })
+  const at = (x: number, y: number) => data[(y * info.width + x) * info.channels]!
+  // White in the triangle, dark next to it, and the picture itself further away.
+  expect(at(600, 300)).toBeGreaterThan(240)
+  expect(at(600 - 70, 300)).toBeLessThan(80)
+  expect(Math.abs(at(200, 300) - 128)).toBeLessThan(4)
+
+  const answer = await fetch(vocator.publicUrl + play)
+  expect(answer.headers.get('content-type')).toBe('image/jpeg')
+  expect(answer.headers.get('cache-control')).toBe('public, max-age=31536000, immutable')
+  for (const made of [
+    await upload(await animation('gif')),
+    await upload(await blank(60, 40, '#0000', 4).png().toBuffer()),
+    await upload(await blank(1, 1).png().toBuffer()),
+  ]) {
+    const { format } = await sharp(await load(`/media/${made.id}-play.jpg`)).metadata()
+    expect(format).toBe('jpeg')
+  }
+
+  // The kept copy goes away with the picture.
+  expect((await send(`${path}/${wide.id}`, remove)).status).toBe(200)
+  for (const address of [
+    play,
+    `/media/${wide.id}-play.png`,
+    `/media/${crypto.randomUUID()}-play.jpg`,
+  ])
+    expect((await fetch(vocator.publicUrl + address)).status).toBe(404)
+})
+
+test('code with the address of a play button keeps the picture too', async () => {
+  const picture = await upload(await blank().png().toBuffer())
+  const { id, revision } = await email('Play', content(`/media/${picture.id}-play.jpg`))
+  expect((await publish(id, revision)).status).toBe(201)
+  await expectRefused(send(`${path}/${picture.id}`, remove), 409, 'picture-in-version')
 })
 
 test('publishing and deleting at the same moment never leaves a version without its picture', async () => {

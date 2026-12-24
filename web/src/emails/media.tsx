@@ -3,8 +3,9 @@ import { useApi } from '@vocator/plugin-kit/screen'
 import { cx, Field, Glyph, NumberField, useWords } from '@vocator/ui-kit'
 import { useState, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
-import type { Image } from '../../../server/src/email-content.ts'
+import type { Image, Video } from '../../../server/src/email-content.ts'
 import type { Final } from '../../../server/src/email-style.ts'
+import { playPath } from '../../../server/src/picture-limits.ts'
 import { PictureDialog } from '../pictures/picture-dialog.tsx'
 import type { Picture } from '../pictures/use-upload.ts'
 import { pictureWords } from '../pictures/words.ts'
@@ -18,11 +19,14 @@ import { mediaWords } from './media-words.ts'
 export function EmailPicture({
   id,
   alt = '',
+  play,
   width,
   style,
 }: {
   id: string
   alt?: string
+  /** With the play button of a video. */
+  play?: boolean
   /** In pixels. Without it, that is the width of the picture itself. */
   width?: number | 'full'
   style?: CSSProperties
@@ -44,7 +48,7 @@ export function EmailPicture({
   }
   return (
     <img
-      src={data.path}
+      src={play ? playPath(data.path) : data.path}
       alt={alt}
       width={data.width}
       height={data.height}
@@ -193,14 +197,16 @@ export function Amount({
 
 const sides = { start: 'justify-start', center: 'justify-center', end: 'justify-end' }
 
-/** The values are those of server/src/email-blocks/image.ts. */
+/** An image or the still of a video. The values are those of server/src/email-blocks/image.ts. */
 export function PictureLook({
   block: { type, id, picture, alt, style },
   final: { align, width, border, borderRadius, background, padding },
+  play,
   children,
 }: {
-  block: Image
+  block: Image | Video
   final: Final
+  play?: boolean
   /** In the place of a picture that is not there yet. */
   children: ReactNode
 }) {
@@ -208,7 +214,10 @@ export function PictureLook({
     <div className={classesOf(type, id, style)} style={boxCss({ background, padding })}>
       {picture ? (
         <div className={`flex ${sides[align]}`}>
-          <EmailPicture {...{ id: picture, alt, width }} style={boxCss({ border, borderRadius })} />
+          <EmailPicture
+            {...{ id: picture, alt, play, width }}
+            style={boxCss({ border, borderRadius })}
+          />
         </div>
       ) : (
         children

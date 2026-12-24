@@ -29,6 +29,15 @@ const en = {
   buttonLink: 'Button link',
   parts: { heading: 'Heading', text: 'Text', button: 'Button' },
   writeHere: { heading: 'Write a heading', text: 'Write your text', button: 'Button' },
+
+  // Video
+  videoLink: 'Video URL',
+  videoLinkHint: 'The page where someone can watch it, such as https://example.com/video',
+  thumbnail: 'Thumbnail',
+  videoText:
+    'An email cannot play a video. People see the thumbnail with a play button, and it opens the video.',
+  watch: 'Watch the video',
+  watchThis: (title: string) => `Watch the video: ${title}`,
 }
 
 const nl: typeof en = {
@@ -59,6 +68,14 @@ const nl: typeof en = {
   buttonLink: 'Link van de knop',
   parts: { heading: 'Kop', text: 'Tekst', button: 'Knop' },
   writeHere: { heading: 'Schrijf een kop', text: 'Schrijf je tekst', button: 'Knop' },
+
+  videoLink: 'URL van de video',
+  videoLinkHint: 'De pagina waar iemand de video kan bekijken, zoals https://example.com/video',
+  thumbnail: 'Thumbnail',
+  videoText:
+    'Een e-mail kan geen video afspelen. Mensen zien de thumbnail met een afspeelknop, en die opent de video.',
+  watch: 'Bekijk de video',
+  watchThis: (title) => `Bekijk de video: ${title}`,
 }
 
 export const mediaWords = { en, nl }

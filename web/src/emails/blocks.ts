@@ -118,6 +118,8 @@ export function newBlock(type: Kind, id: string, blocks: Block[] = []): Block {
       const level = nextLevel(blocks)
       return { id, type, level, heading: [], text: [], button: [], link: '' }
     }
+    case 'video':
+      return { id, type, link: '' }
     case 'columns':
       return { id, type, columns: [1, 1].map((width) => ({ width, blocks: [] })) }
     case 'spacer':
@@ -329,7 +331,7 @@ export function setFallback(block: Leaf, field: string, fallback: string): Leaf 
     return { ...block, heading: change(heading), text: change(text), button: change(button) }
   }
   if (block.type === 'image') return block
-  if (block.type === 'gallery') return block
+  if (block.type === 'gallery' || block.type === 'video') return block
   if (block.type === 'text' || block.type === 'quote') {
     const lines = block.lines.map((line): Line => ({ ...line, text: change(line.text) }))
     return { ...block, lines }

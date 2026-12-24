@@ -51,13 +51,15 @@ const cover = {
   text: [text('Every\nTuesday')],
   button: [text('Join')],
 }
+const video = { id: 'v', type: 'video', picture: wide, alt: 'Watch the video: Clay', link }
 
 test('the blocks refuse what does not fit', () => {
-  for (const block of [image, gallery, cover]) expect(accepts(block), block.type).toBe(true)
+  for (const block of [image, gallery, cover, video]) expect(accepts(block), block.type).toBe(true)
   for (const block of [
     { id: 'i', type: 'image' },
     { ...gallery, pictures: [] },
     { ...cover, picture: undefined },
+    { ...video, picture: undefined },
   ])
     expect(accepts(block)).toBe(true)
   for (const block of [
@@ -73,6 +75,7 @@ test('the blocks refuse what does not fit', () => {
     { ...cover, overlay: 1.5 },
     { ...cover, level: 7 },
     { ...cover, heading: 'Clay' },
+    { ...video, link: undefined },
   ])
     expect(accepts(block), JSON.stringify(block).slice(0, 200)).toBe(false)
   const [block] = email({ ...image, picture: wide.toUpperCase() }).blocks
@@ -129,6 +132,7 @@ test('what someone writes about a picture stays text', async () => {
       { ...image, alt, link: bad },
       { ...gallery, pictures: [{ picture: wide, alt, link: bad }] },
       { ...cover, heading: [text(alt)], text: [text(alt)], button: [text(alt)], link: bad },
+      { ...video, alt, link: bad },
     ),
   )
   expect(html).not.toContain('<script')
@@ -201,18 +205,28 @@ test('a cover keeps its own colours in a column with others', async () => {
   expect((await draw(email(row))).html).not.toContain('#ff0000')
 })
 
+test('a video is a picture with a play button that opens it', async () => {
+  const { html, plain } = await draw(email(video))
+  expect(imagesOf(html)[0]).toContain(`src="${publicUrl}/media/${wide}-play.jpg"`)
+  expect(sizeOf(imagesOf(html)[0]!)).toEqual([550, 275])
+  expect(html).toMatch(/<a\s+href="https:\/\/example\.com\/clay[^>]*>\s*<img/)
+  expect(plain).toBe(`Watch the video: Clay: ${link}`)
+  // Nothing is loaded from the website of the video.
+  expect(html.match(/(?:src="|url\()https?:\/\/[^/"]+/g)).toEqual([`src="${publicUrl}`])
+})
+
 test('every link of these blocks gets the UTM tags', async () => {
-  const content = { ...email({ ...image, link }, gallery, cover), utm: { source: 'clay' } }
+  const content = { ...email({ ...image, link }, gallery, cover, video), utm: { source: 'clay' } }
   const { html, plain } = await draw(content)
   const links = [...html.matchAll(/href="([^"]*)"/g)].map(([, link]) => link)
-  expect(links).toHaveLength(3)
+  expect(links).toHaveLength(4)
   expect(links.every((link) => link!.endsWith('&#38;utm_source=clay'))).toBe(true)
-  expect(plain.match(/utm_source=clay/g)).toHaveLength(3)
+  expect(plain.match(/utm_source=clay/g)).toHaveLength(4)
 })
 
 test('a link has the same place in the HTML and in the plain text', async () => {
   const other = `${link}&c=3`
-  const blocks = [{ ...image, link }, gallery, { ...cover, link: other }]
+  const blocks = [{ ...image, link }, gallery, { ...cover, link: other }, video]
   const { html, plain } = await render(email(...blocks), ownLook, media)
   const placesOf = (pieces: typeof html) =>
     pieces.flatMap((piece) =>
@@ -222,6 +236,7 @@ test('a link has the same place in the HTML and in the plain text', async () => 
     [1, link],
     [2, link],
     [3, other],
+    [4, link],
   ])
   expect(placesOf(plain)).toEqual(placesOf(html))
 })
@@ -231,6 +246,7 @@ test('a picture that is gone or not chosen is left out of a draft', async () => 
     email(
       { ...image, picture: gone },
       { id: 'j', type: 'image' },
+      { ...video, picture: undefined },
       { ...gallery, pictures: [{ picture: gone }, { picture: small }] },
       { id: 'h', type: 'gallery', perRow: 2, pictures: [] },
     ),
@@ -239,7 +255,7 @@ test('a picture that is gone or not chosen is left out of a draft', async () => 
 })
 
 test('the code of these blocks gives the same pictures', async () => {
-  const content = email({ ...image, link }, gallery, cover)
+  const content = email({ ...image, link }, gallery, cover, video)
   const mjml = toMjml(content, ownLook, media)
   const code = await draw({ ...content, mjml })
   const sources = (html: string) => html.match(/(src="|url\()[^")]*/g)
@@ -249,7 +265,7 @@ test('the code of these blocks gives the same pictures', async () => {
 test('what is missing in these blocks', () => {
   const problems = (block: object) =>
     findProblems(email(block)).map(({ at, ...rest }) => [at, rest])
-  for (const block of [image, gallery, cover, { ...image, alt: '' }, { ...image, link }])
+  for (const block of [image, gallery, cover, video, { ...image, alt: '' }, { ...image, link }])
     expect(problems(block), JSON.stringify(block)).toEqual([])
   expect(problems({ id: 'i', type: 'image' })).toEqual([['i', { problem: 'picture' }]])
   expect(problems({ ...gallery, pictures: [] })).toEqual([['g', { problem: 'picture' }]])
@@ -275,6 +291,9 @@ test('what is missing in these blocks', () => {
   expect(problems({ ...cover, button: [] })).toEqual([['c', { problem: 'button' }]])
   expect(problems({ ...cover, button: [], link: '' })).toEqual([])
   expect(problems({ ...cover, link: '' })).toEqual([['c-link', { problem: 'link' }]])
+  expect(problems({ ...video, link: '' })).toEqual([['v-link', { problem: 'link' }]])
+  expect(problems({ ...video, alt: undefined })).toEqual([['v', { problem: 'alt' }]])
+  expect(problems({ ...video, picture: undefined })).toEqual([['v', { problem: 'picture' }]])
 })
 
 test('a personal field in a cover is filled in for each person', async () => {

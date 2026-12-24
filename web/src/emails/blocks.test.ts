@@ -359,10 +359,10 @@ test('a heading, a text and a list turn into each other with all their words', (
 
 test('new blocks with pictures are empty, and the server accepts them', () => {
   const heading: Leaf = { id: 'h', type: 'heading', text: [] }
-  const made = (['image', 'gallery', 'cover'] as const).map((type) =>
+  const made = (['image', 'gallery', 'cover', 'video'] as const).map((type) =>
     newBlock(type, type, [heading]),
   )
-  expect(show(made)).toBe('image gallery cover')
+  expect(show(made)).toBe('image gallery cover video')
   expect(made[2]).toMatchObject({ level: 2 })
   expect(newBlock('cover', 'c')).toMatchObject({ level: 1 })
   // A cover has the title of the email too.

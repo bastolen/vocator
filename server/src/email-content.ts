@@ -125,6 +125,11 @@ const leaves = [
     level: z.literal([1, 2, 3, 4, 5, 6]),
     ...{ heading: PlainParts, text: PlainParts, button: PlainParts, link: Words(2000) },
   }),
+  z.object({
+    ...{ id, type: z.literal('video'), align, style },
+    /** What people see until they open the video. */
+    ...{ picture: picture.optional(), alt, link: Words(2000) },
+  }),
 ] as const
 const Leaf = z.discriminatedUnion('type', leaves)
 
@@ -272,9 +277,11 @@ export const stylesOf = (
 export type Image = Extract<Leaf, { type: 'image' }>
 export type Gallery = Extract<Leaf, { type: 'gallery' }>
 export type Cover = Extract<Leaf, { type: 'cover' }>
+export type Video = Extract<Leaf, { type: 'video' }>
 
 /** Blocks with pictures and no text in the email itself. */
-const isPicture = (block: Leaf) => block.type === 'image' || block.type === 'gallery'
+const isPicture = (block: Leaf) =>
+  block.type === 'image' || block.type === 'gallery' || block.type === 'video'
 
 /** The pictures that a block shows, with what someone says about each. */
 export const picturesIn = (block: Leaf): { picture: string; alt?: string; link?: string }[] => {
@@ -321,7 +328,7 @@ export function nest(items: Item[]): Branch[] {
 export const startOf = ({ items, start, reversed }: List) =>
   start ?? (reversed ? nest(items).length : 1)
 
-function pictureProblems(block: Image | Gallery | Cover): Problem[] {
+function pictureProblems(block: Image | Gallery | Cover | Video): Problem[] {
   const { id: at, type } = block
   const pictures = picturesIn(block)
   if (!pictures.length) return [{ at, problem: 'picture' }]
@@ -332,7 +339,7 @@ function pictureProblems(block: Image | Gallery | Cover): Problem[] {
   }
   return pictures.flatMap(({ alt, link }, index): Problem[] => {
     const place = type === 'gallery' ? { place: index + 1 } : {}
-    const isLink = Boolean(link?.trim())
+    const isLink = type === 'video' || Boolean(link?.trim())
     return [
       // A link has to say where it goes, so its picture is never only decoration.
       ...(alt === undefined || (isLink && !alt.trim())

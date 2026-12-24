@@ -1,12 +1,12 @@
 import type { Database, PluginContext } from '@vocator/plugin-kit/server'
-import express, { Router, type RequestHandler } from 'express'
+import express, { Router, type NextFunction, type RequestHandler, type Response } from 'express'
 import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { changes, record } from './activity.ts'
 import { leavesOf, picturesIn, Words, type Content, type Problem } from './email-content.ts'
 import { fail, isLinked } from './errors.ts'
 import { mediaHeaders } from './headers.ts'
-import { pictureTypes, remakeInTurn, type PictureType } from './picture-file.ts'
+import { addPlayButton, pictureTypes, remakeInTurn, type PictureType } from './picture-file.ts'
 import { pictureLimits, picturesPerPage } from './picture-limits.ts'
 
 declare module '@vocator/plugin-kit/server' {
@@ -37,9 +37,9 @@ const Search = z.object({
 })
 
 const uuid = '[\\da-f]{8}(?:-[\\da-f]{4}){3}-[\\da-f]{12}'
-const fileName = new RegExp(`^(${uuid})\\.(\\w+)$`)
+const fileName = new RegExp(`^(${uuid})(-play)?\\.(\\w+)$`)
 const chosenPicture = new RegExp(`"picture":"(${uuid})"`, 'gi')
-const writtenPicture = new RegExp(`/media/(${uuid})\\.`, 'gi')
+const writtenPicture = new RegExp(`/media/(${uuid})(?:-play)?\\.`, 'gi')
 
 /** Everything but the picture itself. */
 const columns = ['id', 'name', 'alt', 'type', 'width', 'height', 'size', 'createdAt'] as const
@@ -192,8 +192,9 @@ export function picturesRouter({ db, allow }: Options) {
 export function mediaRouter(db: Kysely<Database>) {
   const router = Router()
   router.get('/:file', async (request, response, next) => {
-    const [, id, type] = request.params.file.match(fileName) ?? []
+    const [, id, play, type] = request.params.file.match(fileName) ?? []
     if (!id || !type) return next()
+    if (play) return sendPlay(id, type, response, next)
     const picture = await db
       .selectFrom('pictures')
       .select(['type', 'data'])
@@ -208,6 +209,28 @@ export function mediaRouter(db: Kysely<Database>) {
       .send(picture.data)
   })
 
+  /** Many people open an email at the same time, so the last ones that were made stay here. */
+  const made = new Map<string, Promise<Buffer>>()
+  async function sendPlay(id: string, type: string, response: Response, next: NextFunction) {
+    const picture = () => db.selectFrom('pictures').where('id', '=', id)
+    if (type !== 'jpg' || !(await picture().select('id').executeTakeFirst())) return next()
+    let play = made.get(id)
+    if (!play) {
+      play = picture()
+        .select('data')
+        .executeTakeFirstOrThrow()
+        .then(({ data }) => addPlayButton(data))
+      made.set(id, play)
+      play.catch(() => made.delete(id))
+      if (made.size > 100) made.delete(made.keys().next().value!)
+    }
+    const data = await play
+    response
+      .set(mediaHeaders)
+      .set({ 'Cache-Control': 'public, max-age=31536000, immutable', ETag: `"${id}-play"` })
+      .type(pictureTypes.jpg)
+      .send(data)
+  }
   // One answer for everything else, so it says nothing about which pictures there are.
   router.use((_request, response) => {
     response.set({ ...mediaHeaders, 'Cache-Control': 'no-store' })

@@ -18,6 +18,7 @@ import {
   ListBulletsIcon,
   ListNumbersIcon,
   MinusIcon,
+  MonitorPlayIcon,
   PanoramaIcon,
   QuotesIcon,
   SelectionSlashIcon,
@@ -120,6 +121,7 @@ import { boxCss, classesOf, groupsOf, mergeStyle, textCss, type Look } from './l
 import { canMove, EditText, moveItem, useTextEditor, type Written as Words } from './rich-text.tsx'
 import { SpacerBlock } from './spacer.tsx'
 import { hasStyle, StylePanel } from './style-panel.tsx'
+import { VideoBlock } from './video.tsx'
 import { emailWords } from './words.ts'
 
 export const blockIcons = {
@@ -136,6 +138,7 @@ export const blockIcons = {
   image: ImageIcon,
   gallery: ImagesIcon,
   cover: PanoramaIcon,
+  video: MonitorPlayIcon,
 }
 
 export type Way = Parameters<typeof step>[2]
@@ -1292,6 +1295,7 @@ export function AnyBlock({ block, tools }: { block: Block; tools: Tools }) {
   if (block.type === 'image') return <ImageBlock block={block} label={label} tools={tools} />
   if (block.type === 'gallery') return <GalleryBlock block={block} label={label} tools={tools} />
   if (block.type === 'cover') return <CoverBlock block={block} label={label} tools={tools} />
+  if (block.type === 'video') return <VideoBlock block={block} label={label} tools={tools} />
   if (block.type !== 'line') {
     // Each kind has its own way of typing.
     return <WrittenBlock key={block.type} block={block} label={label} tools={tools} />

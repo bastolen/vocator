@@ -141,7 +141,7 @@ settings. People with a screen reader do not notice it.
 
 ## Pictures
 
-Three blocks have a picture in them. Choose **Choose a picture** in the block, or drop a file on the field in
+Four blocks have a picture in them. Choose **Choose a picture** in the block, or drop a file on the field in
 its settings.
 
 | Block       | What it is                                                                  |
@@ -149,6 +149,7 @@ its settings.
 | **Image**   | One picture                                                                 |
 | **Gallery** | Two, three or four pictures next to each other, in as many rows as you need |
 | **Cover**   | A heading, a text and a button on a picture                                 |
+| **Video**   | A picture with a play button, which opens a video                           |
 
 ### Alt text
 
@@ -193,6 +194,15 @@ around.
 A part that you leave empty is not in the email. The picture of a cover has no alt text, because it is only
 a background. Write everything that matters in the text.
 
+### Video
+
+An email cannot play a video. So people see a picture with a play button, and that opens the address in
+**Video URL**. Choose the **Thumbnail** yourself: Vocator never loads anything from the website of the
+video. Vocator draws the play button in the picture, so people see it in every inbox that shows pictures.
+
+The alt text starts as “Watch the video”, with the alt text of the picture behind it. Someone who does not
+load pictures reads this and can still open the video.
+
 ### What happens to a file
 
 Vocator takes JPEG, PNG, GIF and WebP files of at most 10 MB and 50 million pixels. For an animation, all
@@ -203,7 +213,8 @@ Vocator makes a new picture of each file:
 - What was hidden in it is gone, such as where a photo was taken.
 - A picture that is wider than 1800 pixels becomes 1800 pixels wide.
 - WebP becomes JPEG, or PNG when it is partly transparent, because many inboxes do not show WebP.
-- An animated GIF keeps moving. An animated WebP becomes a GIF, and an animated PNG stands still.
+- An animated GIF keeps moving. An animated WebP becomes a GIF, and an animated PNG stands still. In a
+  video block, only the first frame of an animation shows.
 
 :::caution
 Inboxes have to load your pictures, so anyone who has the address of a picture can open it, without

@@ -97,6 +97,7 @@ const optionsOf: Record<string, Options> = {
     color: { background: 'advanced' },
   },
   image: pictureOptions,
+  video: pictureOptions,
   gallery: {
     layout: { gap: 'first' },
     border: { borderRadius: 'first' },
@@ -332,10 +333,10 @@ export function StylePanel({
   }
 
   const isButton = styled.type === 'button'
-  const isPicture = styled.type === 'image'
+  const isPicture = styled.type === 'image' || styled.type === 'video'
   const labelOf = (key: Key): string => {
     if (key === 'background' && isButton) return text.buttonColor
-    if (key === 'align' && !['button', 'line', 'image'].includes(styled.type))
+    if (key === 'align' && !['button', 'line', 'image', 'video'].includes(styled.type))
       return text.options.align
     if (key === 'align') return text.alignSelf
     if (key === 'border' && styled.type === 'line') return text.line
