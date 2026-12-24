@@ -1,5 +1,5 @@
 /** Fills the empty database of `pnpm dev` with a few people and roles: `pnpm dev:examples`. */
-import './development.ts'
+import './development-database.ts'
 import type { Permissions } from '@vocator/plugin-kit/server'
 import { sql } from 'kysely'
 import { hashPassword } from './passwords.ts'

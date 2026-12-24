@@ -24,7 +24,7 @@ terminal:
 | --- | --- |
 | `pnpm dev:examples` | Adds a few example people and roles to an empty database |
 | `pnpm create:admin` | Makes an administrator |
-| `pnpm dev:reset` | Deletes the database and the inbox, so the next `pnpm dev` begins empty |
+| `pnpm dev:reset` | Deletes the database of this folder, so the next `pnpm dev` begins empty |
 
 Emails go to an inbox on your own computer, at http://localhost:4103, unless you save another mail
 server in **Settings**, under **Email**. To try that page, use `127.0.0.1` with port `4102`. The
@@ -47,6 +47,21 @@ Vocator cannot read those any more.
 
 Never copy the folder while the database runs, because the copy can be broken. The databases
 of your other worktrees are in the same place.
+
+## Work on two things at once
+
+Give each its own folder with `git worktree`. They all use the PostgreSQL and the inbox of the main
+folder, but each has a database of its own. Choose its name and another port in the `.env` of the second
+folder:
+
+```bash
+DEV_DATABASE=vocator_contacts
+DEV_PORT=4110
+```
+
+`pnpm dev` then makes that database when it is not there yet, and opens Vocator at
+http://localhost:4110. The server uses the port after it. The other commands use the same database, so
+`pnpm dev:reset` leaves those of your other folders alone.
 
 ## Check your work
 

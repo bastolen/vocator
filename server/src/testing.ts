@@ -5,7 +5,7 @@ import { sql, type Kysely } from 'kysely'
 import { createApp } from './app.ts'
 import { createAuth } from './auth.ts'
 import { connect, migrate } from './database.ts'
-import { developmentDatabase } from './development.ts'
+import { server as postgres } from './development.ts'
 import type { SendMail } from './mail.ts'
 import { migrations } from './migrations/index.ts'
 import type { Env } from './settings.ts'
@@ -14,9 +14,9 @@ import { makeAdmin } from './users.ts'
 /** Makes an empty database next to the one you work with, which is left alone. */
 export async function createTestDatabase() {
   const name = `vocator_test_${crypto.randomUUID().replaceAll('-', '')}`
-  const url = new URL(developmentDatabase)
+  const url = new URL(postgres)
   url.pathname = name
-  const main = connect(developmentDatabase)
+  const main = connect(postgres)
   await sql`create database ${sql.id(name)}`.execute(main)
   const db = connect(url.href)
   await migrate(db, 'migrations', migrations)

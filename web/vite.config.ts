@@ -1,10 +1,11 @@
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
+import { place } from '../server/src/development-place.ts'
 import { sharedModules } from './shared-modules.ts'
 
 // The server that `pnpm dev` starts next to this one.
-const server = 'http://127.0.0.1:4101'
+const server = `http://127.0.0.1:${place.serverPort}`
 
 /** Vite serves the screens here, so ask the server first whether there is one, or a redirect. */
 const redirects: Plugin = {
@@ -43,7 +44,7 @@ export default defineConfig({
     cssTarget: ['chrome123', 'firefox120', 'safari17.5'],
   },
   server: {
-    port: 4100,
+    port: place.port,
     strictPort: true,
     proxy: { '/api': server, '/auth/api': server, '/auth/plugin-files': server, '/media': server },
   },
