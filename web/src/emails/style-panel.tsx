@@ -115,6 +115,12 @@ const optionsOf: Record<string, Options> = {
     spacing: { padding: 'menu' },
     border: { border: 'menu', borderRadius: 'menu' },
   },
+  // Its border and its inner padding are those of every cell.
+  table: {
+    ...words,
+    border: { border: 'first' },
+    spacing: { innerPadding: 'menu', padding: 'menu' },
+  },
   spacer: { color: { background: 'menu' }, border: { border: 'advanced' } },
   columns: {
     layout: { verticalAlign: 'first', gap: 'first', reverse: 'advanced' },
@@ -336,6 +342,10 @@ export function StylePanel({
   const isPicture = styled.type === 'image' || styled.type === 'video'
   const labelOf = (key: Key): string => {
     if (key === 'background' && isButton) return text.buttonColor
+    if (styled.type === 'table') {
+      if (key === 'border') return text.cellBorder
+      if (key === 'innerPadding') return text.cellPadding
+    }
     if (key === 'align' && !['button', 'line', 'image', 'video'].includes(styled.type))
       return text.options.align
     if (key === 'align') return text.alignSelf
@@ -394,7 +404,7 @@ export function StylePanel({
 }
 
 /** What the text is on. Nothing when that is not a colour. */
-function behindOf(look: Look, email: EmailStyle | undefined, groups: Group[], now: Final) {
+export function behindOf(look: Look, email: EmailStyle | undefined, groups: Group[], now: Final) {
   if (now.background) return now.background
   const around = groups.findLast(({ style }) => style?.background)?.style?.background
   return colourOf(look, around) ?? resolveEmail(look, email).contentBackground

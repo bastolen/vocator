@@ -14,7 +14,7 @@ HTML and use it somewhere else.
 1. Choose **New email** and give it a name. Only people who work in your Vocator see the name.
 2. Under **Details**, write the subject and the preview text. The inbox shows the preview text after the
    subject.
-3. Under **Editor**, add blocks: a heading, a text, a list, a quote, a button,
+3. Under **Editor**, add blocks: a heading, a text, a list, a quote, a button, a table,
    columns, a group, a divider, a spacer, or one of the
    [blocks with pictures](#pictures). Choose one at the side, or drag it to its place.
 
@@ -51,6 +51,34 @@ comes below the quote. Press Enter twice at the end to go on with a normal text.
 
 A **Pull quote** is large and in the middle, to draw attention to one sentence. In the settings you can change
 a quote into a pull quote and back.
+
+## Tables
+
+Add a **Table** for data such as prices or times. To put things next to each other, use
+[columns](#columns) instead.
+
+Click a cell to write in it. The toolbar then has a menu for its row and one for its column. There you
+insert, move and delete them. In the settings you choose:
+
+- **Header row** and **Header column**: the first row or column says what the others are. A screen reader
+  says it with every cell.
+- **Striped rows**: every other row has a light background.
+- **Caption**: a line above the table that says what it is about.
+- **Text align** of the column that you are in. For numbers, right is the easiest to read.
+
+| Key | What it does |
+| --- | --- |
+| Tab | Goes to the next cell. In the last cell, it adds a row |
+| Shift+Tab | Goes to the previous cell |
+| Up and down | Go to the cell above or below |
+| Enter | Starts a new line in the cell |
+| Escape | Leaves the table |
+
+Copy cells in a spreadsheet and paste them in a cell. They fill the table from there, and it grows when it
+has to. A table has at most 100 rows and 10 columns.
+
+On a phone a table stays a table, and long texts go on on the next line. Words do not break, so with more
+than four columns the table can be wider than the screen. People then have to scroll sideways.
 
 ## The whole email
 

@@ -212,6 +212,12 @@ const defaults: Record<string, Style> = {
     padding: { top: 40, end: 25, bottom: 40, start: 25 },
     ...{ background: 'main', color: 'on-main', align: 'center', height: 300 },
   },
+  // Of a table, `border` and `innerPadding` are those of every cell.
+  table: {
+    padding: { top: 10, end: 25, bottom: 10, start: 25 },
+    innerPadding: { top: 8, end: 12, bottom: 8, start: 12 },
+    border: { width: 1, style: 'solid', color: 'line' },
+  },
   ...{ section: {}, columns: {}, column: {} },
 }
 
@@ -442,3 +448,14 @@ export function contrast(one: string, other: string): number {
   const [dark, bright] = [light(one), light(other)].sort((a, b) => a - b)
   return (bright! + 0.05) / (dark! + 0.05)
 }
+
+/** A colour with a little of another one in it. */
+export const mix = (behind: string, front: string, share: number) =>
+  `#${[1, 3, 5]
+    .map((at) => {
+      const [from, to] = [behind, front].map((colour) => parseInt(colour.slice(at, at + 2), 16))
+      return Math.round(from! + (to! - from!) * share)
+        .toString(16)
+        .padStart(2, '0')
+    })
+    .join('')}`

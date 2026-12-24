@@ -207,7 +207,8 @@ const off = {
   undoRedo: false,
 } as const
 
-type Kind = 'text' | 'heading' | 'button' | 'list' | 'quote'
+/** `cell` is one paragraph with bold, italic and links. */
+export type Kind = 'text' | 'heading' | 'button' | 'list' | 'quote' | 'cell'
 
 function extensions(
   kind: Kind,
@@ -240,6 +241,14 @@ function extensions(
     return [
       StarterKit.configure({ ...off, ...lists, link }),
       LeaveQuote.configure({ onLeave }),
+      field,
+    ]
+  }
+  if (kind === 'cell') {
+    return [
+      StarterKit.configure({ ...off, ...lists, link, document: false }),
+      OneParagraph,
+      Enter.configure({ breaks: true }),
       field,
     ]
   }
@@ -365,6 +374,7 @@ export function useTextEditor({
   onPieces,
   onStart,
   onLeave,
+  onPaste,
 }: {
   kind: Kind
   written: Written
@@ -375,14 +385,16 @@ export function useTextEditor({
   fields: Labels
   onLines: (lines: Item[]) => void
   /** Someone pasted a list between paragraphs. */
-  onPieces: (pieces: Piece[]) => void
+  onPieces?: (pieces: Piece[]) => void
   /** Someone typed the start of a list in this paragraph. */
-  onStart: (index: number, list: { ordered?: true; start?: number }) => void
+  onStart?: (index: number, list: { ordered?: true; start?: number }) => void
   /** Someone wants to go on without the list or the quote here. */
-  onLeave: (index: number) => void
+  onLeave?: (index: number) => void
+  /** Says whether it did something with what someone pastes. */
+  onPaste?: (data: DataTransfer) => boolean
 }): Editor {
-  const now = useRef({ fields, written, onLines, onPieces, onStart, onLeave })
-  now.current = { fields, written, onLines, onPieces, onStart, onLeave }
+  const now = useRef({ fields, written, onLines, onPieces, onStart, onLeave, onPaste })
+  now.current = { fields, written, onLines, onPieces, onStart, onLeave, onPaste }
   /** What the editor shows, to notice a change from outside, such as Undo. */
   const shown = useRef(JSON.stringify(written))
   const attributes = {
@@ -392,24 +404,27 @@ export function useTextEditor({
     ...(hintId && { 'aria-describedby': hintId }),
     class: 'min-h-[1em] whitespace-pre-wrap break-words outline-none',
   }
-  const editor = useEditor({
+  const handlePaste = (_view: unknown, { clipboardData: data }: ClipboardEvent) => {
+    return data ? Boolean(now.current.onPaste?.(data)) : false
+  }
+  const editor: Editor = useEditor({
     extensions: extensions(
       kind,
       () => now.current.fields,
-      (index, list) => now.current.onStart(index, list),
-      (index) => now.current.onLeave(index),
+      (index, list) => now.current.onStart?.(index, list),
+      (index) => now.current.onLeave?.(index),
     ),
     content: toDoc(kind, written),
     // The ones of the lists would keep a list in the text.
     enableInputRules: ['bold', 'italic', 'startList'],
     // The security headers refuse styles from a script.
     injectCSS: false,
-    editorProps: { attributes },
+    editorProps: { attributes, handlePaste },
     onUpdate({ editor }) {
       const pieces = fromDoc(editor.getJSON())
       if (kind === 'text' && pieces.some((piece) => 'items' in piece)) {
         // The editor goes away with this, so it first has to be ready.
-        setTimeout(() => now.current.onPieces(pieces))
+        setTimeout(() => now.current.onPieces?.(pieces))
         return
       }
       const [piece] = pieces
@@ -428,7 +443,7 @@ export function useTextEditor({
     editor.commands.setTextSelection({ from: Math.min(from, end), to: Math.min(to, end) })
   }, [wanted, kind, editor])
   useEffect(() => {
-    editor.setOptions({ editorProps: { attributes } })
+    editor.setOptions({ editorProps: { attributes, handlePaste } })
   }, [label, editor])
   return editor
 }

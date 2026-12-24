@@ -24,6 +24,7 @@ import {
   SelectionSlashIcon,
   SlidersHorizontalIcon,
   SwapIcon,
+  TableIcon,
   TextAaIcon,
   TextBIcon,
   TextHFiveIcon,
@@ -122,6 +123,7 @@ import { canMove, EditText, moveItem, useTextEditor, type Written as Words } fro
 import { SpacerBlock } from './spacer.tsx'
 import { hasStyle, StylePanel } from './style-panel.tsx'
 import { VideoBlock } from './video.tsx'
+import { TableBlock } from './table.tsx'
 import { emailWords } from './words.ts'
 
 export const blockIcons = {
@@ -131,6 +133,7 @@ export const blockIcons = {
   quote: QuotesIcon,
   pullQuote: ChatTextIcon,
   button: CursorClickIcon,
+  table: TableIcon,
   columns: ColumnsIcon,
   line: MinusIcon,
   spacer: ArrowsVerticalIcon,
@@ -1296,6 +1299,7 @@ export function AnyBlock({ block, tools }: { block: Block; tools: Tools }) {
   if (block.type === 'gallery') return <GalleryBlock block={block} label={label} tools={tools} />
   if (block.type === 'cover') return <CoverBlock block={block} label={label} tools={tools} />
   if (block.type === 'video') return <VideoBlock block={block} label={label} tools={tools} />
+  if (block.type === 'table') return <TableBlock block={block} label={label} tools={tools} />
   if (block.type !== 'line') {
     // Each kind has its own way of typing.
     return <WrittenBlock key={block.type} block={block} label={label} tools={tools} />

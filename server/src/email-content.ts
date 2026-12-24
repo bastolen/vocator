@@ -66,6 +66,8 @@ const alt = Words(500).optional()
 export const perRow = [2, 3, 4] as const
 /** How much the colour of a cover hides its picture, in percent. */
 export const standardOverlay = 60
+/** How large a table can be. */
+export const tableLimits = { rows: 100, columns: 10 }
 const leaves = [
   z.object({
     id,
@@ -129,6 +131,23 @@ const leaves = [
     ...{ id, type: z.literal('video'), align, style },
     /** What people see until they open the video. */
     ...{ picture: picture.optional(), alt, link: Words(2000) },
+  }),
+  z.object({
+    id,
+    type: z.literal('table'),
+    /** The cells of each row. Every row has as many. */
+    rows: z
+      .array(z.array(Parts).min(1).max(tableLimits.columns))
+      .min(1)
+      .max(tableLimits.rows)
+      .refine((rows) => rows.every(({ length }) => length === rows[0]!.length)),
+    /** The text align of each column. */
+    aligns: z.array(align.unwrap()).max(tableLimits.columns).optional(),
+    headerRow: z.literal(true).optional(),
+    headerColumn: z.literal(true).optional(),
+    striped: z.literal(true).optional(),
+    caption: PlainParts.optional(),
+    style,
   }),
 ] as const
 const Leaf = z.discriminatedUnion('type', leaves)
@@ -301,10 +320,13 @@ export const textOf = (block: Leaf): Part[] =>
         ? block.lines.flatMap(({ text }) => text)
         : block.type === 'list'
           ? block.items.flatMap(({ text }) => text)
-          : block.text
+          : block.type === 'table'
+            ? [...(block.caption ?? []), ...block.rows.flat(2)]
+            : block.text
 
 export type List = Extract<Leaf, { type: 'list' }>
 export type Quote = Extract<Leaf, { type: 'quote' }>
+export type Table = Extract<Leaf, { type: 'table' }>
 
 /** An item with the items below it. */
 export interface Branch {

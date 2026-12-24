@@ -120,6 +120,11 @@ export function newBlock(type: Kind, id: string, blocks: Block[] = []): Block {
     }
     case 'video':
       return { id, type, link: '' }
+    case 'table':
+      return {
+        ...{ id, type, headerRow: true },
+        rows: Array.from({ length: 3 }, () => Array.from({ length: 3 }, () => [])),
+      }
     case 'columns':
       return { id, type, columns: [1, 1].map((width) => ({ width, blocks: [] })) }
     case 'spacer':
@@ -338,6 +343,14 @@ export function setFallback(block: Leaf, field: string, fallback: string): Leaf 
   }
   if (block.type === 'list') {
     return { ...block, items: block.items.map((item) => ({ ...item, text: change(item.text) })) }
+  }
+  if (block.type === 'table') {
+    const { rows, caption } = block
+    return {
+      ...block,
+      rows: rows.map((cells) => cells.map(change)),
+      ...(caption && { caption: change(caption) }),
+    }
   }
   return { ...block, text: change(block.text) }
 }

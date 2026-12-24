@@ -1,0 +1,133 @@
+import { expect, test } from 'vitest'
+import { Content, findProblems, type Block, type Part } from '../email-content.ts'
+import { fill, fillHtml, render, type Media, type Pieces } from '../email-render.ts'
+import { mix } from '../email-style.ts'
+
+const text = (text: string, look = {}): Part => ({ type: 'text', text, ...look })
+const firstName: Part = { type: 'field', field: 'firstName', fallback: 'friend' }
+const email = (...blocks: Block[]) =>
+  Content.parse({ format: 3, subject: [text('Hello')], preview: [], blocks })
+const accepts = (block: object) =>
+  Content.safeParse({ format: 3, subject: [], preview: [], blocks: [block] }).success
+async function show(content: Content, options?: Media) {
+  const { html, plain } = await render(content, undefined, options)
+  return { page: fillHtml(html, {}), plain: fill(plain, {}) }
+}
+
+const table: Block = {
+  id: 't',
+  type: 'table',
+  headerRow: true,
+  aligns: ['start', 'end'],
+  rows: [
+    [[text('Class')], [text('Price')]],
+    [[text('Clay', { bold: true })], [text('€ 20')]],
+    [[text('Glaze', { link: 'https://example.com' })], [firstName]],
+    [[text('Kiln')], []],
+  ],
+}
+
+test('a table has headers that a screen reader understands', async () => {
+  const { page, plain } = await show(email(table))
+  const [made] = page.match(/<table[^>]*>\s*<thead>[^]*?<\/table>/)!
+  expect(made).not.toMatch(/^<table[^>]*role=/)
+  expect(made.match(/<th scope="col"/g)).toHaveLength(2)
+  expect(made).not.toContain('scope="row"')
+  expect(made).toMatch(/<td style="[^"]*text-align:right[^"]*">€ 20<\/td>/)
+  expect(made).toContain('<strong>Clay</strong>')
+  expect(made).toMatch(/<a href="https:\/\/example.com"[^>]*>Glaze<\/a>/)
+  expect(made).toContain('>friend</td>')
+  expect(plain).toBe(
+    'Class | Price\n--- | ---\nClay | € 20\nGlaze (https://example.com) | friend\nKiln |',
+  )
+})
+
+test('a table can have a header column, stripes and a caption', async () => {
+  const { headerRow, ...rest } = table as Extract<Block, { type: 'table' }>
+  const caption = [text('Prices for '), firstName] as never
+  const all = await show(email({ ...rest, headerRow, headerColumn: true, striped: true, caption }))
+  expect(all.page.match(/<th scope="row"/g)).toHaveLength(3)
+  expect(all.page.match(/<th scope="col"/g)).toHaveLength(2)
+  expect(all.page).toMatch(/<caption style="[^"]*">Prices for friend<\/caption>/)
+  // Only the second row under the header.
+  expect(all.page.match(/bgcolor="#f2f2f2"/g)).toHaveLength(2)
+  expect(all.plain).toMatch(/^Prices for friend\nClass/)
+  const { page } = await show(email(rest))
+  expect(page).not.toMatch(/<th|<thead|<caption|bgcolor/)
+  // An empty corner is not a header.
+  const corner = { ...table, headerColumn: true, rows: [[[], [text('Price')]]] } as Block
+  expect((await show(email(corner))).page).toMatch(/<thead><tr><td /)
+})
+
+test('a table in an email from right to left', async () => {
+  const block = { ...table, rows: [[[text('مرحبا')], [text('ب')]]] } as Block
+  const { page } = await show({ ...email(block), subject: [] })
+  expect(page).toMatch(/text-align:right[^"]*">مرحبا/)
+  expect(page).toMatch(/text-align:left[^"]*">ب/)
+})
+
+test('a table of the wrong shape is refused', () => {
+  const cell = [text('a')]
+  const rows = (count: number, columns: number) =>
+    Array.from({ length: count }, () => Array.from({ length: columns }, () => cell))
+  const make = (more: object) => ({ id: 't', type: 'table', ...more })
+  expect(accepts(make({ rows: rows(100, 10) }))).toBe(true)
+  expect(accepts(make({ rows: rows(101, 1) }))).toBe(false)
+  expect(accepts(make({ rows: rows(1, 11) }))).toBe(false)
+  expect(accepts(make({ rows: [] }))).toBe(false)
+  expect(accepts(make({ rows: [[]] }))).toBe(false)
+  expect(accepts(make({ rows: [[cell], [cell, cell]] }))).toBe(false)
+  expect(accepts(make({ rows: rows(1, 1), aligns: ['left'] }))).toBe(false)
+})
+
+test('two colours mix', () => {
+  expect(mix('#ffffff', '#000000', 0.5)).toBe('#808080')
+})
+
+test('each block says what is missing', () => {
+  const problems = (block: object) =>
+    findProblems(email({ id: 'a', ...block } as Block)).map(({ at, problem }) => `${at} ${problem}`)
+  expect(problems({ type: 'table', rows: [[[], []]] })).toEqual(['a empty'])
+  expect(problems({ type: 'table', rows: [[[text('b', { link: 'x' })]]] })).toEqual(['a link'])
+})
+
+test('nothing that someone writes becomes a tag', async () => {
+  const bad = '"><script>alert(1)</script>{{firstName}}'
+  const { page } = await show(
+    email({ id: 'a', type: 'table', rows: [[[text(bad)]]], caption: [text(bad)] as never }),
+  )
+  expect(page).not.toMatch(/<script/)
+  expect(page.replace(/"[^"]*"/g, '')).not.toMatch(/alert\(1\)[^<]*>\s*$/)
+})
+
+test('the blocks work in a column, and with CSS', async () => {
+  const blocks = [table, { ...table, id: 'u', style: { css: '& th { color: #ff0000 }' } }]
+  const { page } = await show(
+    email({
+      id: 'r',
+      type: 'columns',
+      columns: [
+        { width: 1, blocks },
+        { width: 1, blocks: [] },
+      ],
+    } as Block),
+  )
+  expect(page.match(/<thead>/g)).toHaveLength(2)
+  expect(page).toMatch(/<th [^>]*color:\s*#ff0000/)
+})
+
+test('links in these blocks have their own place, the same in the HTML and the plain text', async () => {
+  const link = 'https://example.com/a'
+  const { html, plain } = await render(
+    email({ id: 'a', type: 'table', rows: [[[text('One', { link })], [text('Two', { link })]]] }),
+  )
+  const linksIn = (pieces: Pieces) =>
+    pieces.flatMap((piece) =>
+      typeof piece === 'object' && 'address' in piece ? [[piece.number, ...piece.address]] : [],
+    )
+  expect(linksIn(html)).toEqual([
+    [1, link],
+    [2, link],
+  ])
+  expect(linksIn(plain)).toEqual(linksIn(html))
+})

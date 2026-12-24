@@ -28,6 +28,7 @@ import { drawSpacer, hideSpacers } from './email-blocks/spacer.ts'
 import { drawCover, plainCover } from './email-blocks/cover.ts'
 import { drawGallery, plainGallery } from './email-blocks/gallery.ts'
 import { drawImage, plainImage, withHeights } from './email-blocks/image.ts'
+import { drawTable, plainTable } from './email-blocks/table.ts'
 import { scopeCss, type Home } from './email-css.ts'
 import {
   colourOf,
@@ -170,6 +171,8 @@ export async function render(content: Content, theme: Theme = ownLook, media = n
       if (block.type === 'image' || block.type === 'video') return plainImage(block, sameLink)
       if (block.type === 'gallery') return plainGallery(block, sameLink)
       if (block.type === 'cover') return plainCover(block, put, sameLink)
+      if (block.type === 'table')
+        return plainTable(block, (parts) => plainRich(parts, put, sameLink))
       const text = write(block.text, put)
       if (block.type !== 'button') return text
       return [text, sameLink(goodLink(block) ?? '')].filter(Boolean).join(': ')
@@ -290,6 +293,7 @@ const homes: Home[] = [
       ['heading', ' > div'],
       ['heading', ' > div > *'],
       ['button', `${cell} > *`],
+      ['table', ' > table'],
     ],
   },
   {
@@ -656,6 +660,23 @@ export interface Tools {
   media: Media
 }
 
+/** What a block in `email-blocks/` needs to draw itself. */
+export interface Drawing extends Tools {
+  final: Final
+  /** The typography, as attributes of MJML. */
+  words: Record<string, string>
+  /** The space around the block and what is behind it, as attributes of MJML. */
+  box: Record<string, string>
+  /** `left`, `right` or `center`. */
+  side: Record<NonNullable<Style['align']>, string>
+  /** The colour behind the text. */
+  surface: string
+  pixelsHigh: string
+  html: (parts: Part[]) => string
+  /** Text without bold, italic and links. */
+  plain: (parts: Part[]) => string
+}
+
 function draw(block: Leaf, groups: Group[], tools: Tools): Node {
   const { put, safe, rightToLeft, theme, email, css } = tools
   const final = resolve(theme, email, groups, block)
@@ -681,6 +702,17 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
     'text-transform': final.uppercase && 'uppercase',
   })
   const pixelsHigh = px(Math.round(fontSize * lineHeight))
+  const own = (): Drawing => ({
+    ...tools,
+    ...{ final, words, box, pixelsHigh },
+    side: { start: start!, end: end!, center: 'center' },
+    surface:
+      final.background ??
+      groups.map(({ style }) => colourOf(theme, style?.background)).findLast(Boolean) ??
+      resolveEmail(theme, email).contentBackground,
+    html: (parts) => writeRich(parts, put, safe, linkColor),
+    plain: (parts) => breaks(write(parts, put, safe)),
+  })
 
   switch (block.type) {
     case 'image':
@@ -697,6 +729,8 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
       })
     case 'cover':
       return drawCover(block, final, groups, tools, css.add('cover', block.style))
+    case 'table':
+      return drawTable(block, own())
     case 'heading': {
       const level = block.level ?? 1
       const weight = bold ? '' : ';font-weight:400'
