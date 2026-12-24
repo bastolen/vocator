@@ -18,6 +18,12 @@ What you can do with patterns depends on your [role](roles.md).
 
 ## Create a pattern
 
+Under **Patterns** in the menu, choose **New pattern**. Give it a name, and turn on **Synced** if it has to stay
+the same everywhere. You then fill it in with the same editor as an email. A synced pattern can be in emails
+after you [publish](#publish-a-synced-pattern) it for the first time.
+
+You can also make one of blocks that are in an email already:
+
 1. Select one or more blocks in an [email](emails.md).
 2. Choose **Create pattern** in the toolbar. For one block, it is under **Move**.
 3. Give it a name, and turn on **Synced** if it has to stay the same everywhere.

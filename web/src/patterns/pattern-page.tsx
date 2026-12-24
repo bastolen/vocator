@@ -79,7 +79,13 @@ function ReadPattern({ pattern, reload }: Props) {
     <Page
       title={name}
       back="/patterns"
-      intro={<Kind synced={synced} changed={revision !== publishedRevision} />}
+      intro={
+        <Kind
+          synced={synced}
+          published={publishedRevision !== null}
+          changed={revision !== publishedRevision}
+        />
+      }
       actions={
         <PatternMenu pattern={pattern} onRenamed={reload} onDeleted={() => navigate('/patterns')} />
       }
@@ -137,7 +143,7 @@ function EditPattern({ pattern, reload }: Props) {
       back="/patterns"
       intro={
         <span className="flex flex-wrap items-center gap-x-4 text-small">
-          <Kind synced={synced} changed={changed} />
+          <Kind synced={synced} published={publishedRevision !== null} changed={changed} />
           {status === 'saved' && (synced && changed ? text.draftSaved : text.saved)}
           {status === 'saving' && text.saving}
         </span>

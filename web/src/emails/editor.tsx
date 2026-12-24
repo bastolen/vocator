@@ -811,7 +811,7 @@ export function Editor({
             patterns.reload()
             toast({ title: ofPattern.made(pattern.name) })
             if (!pattern.synced) return
-            patterns.keep(pattern)
+            patterns.keep({ ...pattern, blocks: creating })
             const block: Block = { id: newId(), type: 'pattern', pattern: pattern.id }
             const ids = creating.map(({ id }) => id)
             // The dialog gives the focus back first.

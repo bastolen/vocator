@@ -1,6 +1,7 @@
-import { SquaresFourIcon } from '@phosphor-icons/react'
-import { useApi } from '@vocator/plugin-kit/screen'
+import { PlusIcon, SquaresFourIcon } from '@phosphor-icons/react'
+import { useApi, useUser } from '@vocator/plugin-kit/screen'
 import {
+  Button,
   Content,
   Empty,
   List,
@@ -12,15 +13,18 @@ import {
   useLanguage,
   useWords,
 } from '@vocator/ui-kit'
+import { useState } from 'react'
+import { useNavigate } from 'react-router'
 import { emailWords } from '../emails/words.ts'
 import { usePhone } from '../use-phone.ts'
 import { useWhen } from '../when.ts'
 import { words } from '../words.ts'
+import { CreatePattern } from './create-pattern.tsx'
 import { PatternMenu } from './pattern-menu.tsx'
 import type { PatternRow } from './use-patterns.ts'
 import { patternWords } from './words.ts'
 
-/** All patterns. Making one starts in an email, where the blocks are. */
+/** All patterns. A new one starts empty here, or with blocks that someone selects in an email. */
 export function PatternsPage() {
   const text = useWords(patternWords)
   const own = useWords(words)
@@ -28,17 +32,29 @@ export function PatternsPage() {
   const { number } = useLanguage()
   const phone = usePhone()
   const when = useWhen()
+  const navigate = useNavigate()
+  const mayEdit = useUser().may('patterns.edit')
   const patterns = useApi<PatternRow[]>('/patterns')
+  const [making, setMaking] = useState(false)
+  const make = (
+    <Button icon={PlusIcon} onClick={() => setMaking(true)}>
+      {text.newPattern}
+    </Button>
+  )
   const lastChange = ({ changedAt, changedBy }: PatternRow) =>
     by(when.moment(changedAt, phone), `\u2068${changedBy ?? someone}\u2069`)
   const usedIn = ({ synced, emails }: PatternRow) =>
     synced ? text.emails(emails, number(emails)) : text.copies
   return (
-    <Page title={own.patterns} intro={phone ? undefined : text.intro}>
+    <Page
+      title={own.patterns}
+      intro={phone ? undefined : text.intro}
+      actions={mayEdit && patterns.state !== 'empty' && make}
+    >
       <Content
         {...patterns}
         empty={
-          <Empty icon={SquaresFourIcon} title={text.none}>
+          <Empty icon={SquaresFourIcon} title={text.none} action={mayEdit && make}>
             {text.noneText}
           </Empty>
         }
@@ -112,21 +128,31 @@ export function PatternsPage() {
           )
         }
       </Content>
+      {making && (
+        <CreatePattern
+          onClose={() => setMaking(false)}
+          onMade={({ id }) => navigate(`/patterns/${id}`)}
+        />
+      )}
     </Page>
   )
 }
 
 /** Normal or synced, and whether a synced one still has to be published. */
-export function Kind({ synced, changed }: Pick<PatternRow, 'synced' | 'changed'>) {
+export function Kind({
+  synced,
+  published,
+  changed,
+}: Pick<PatternRow, 'synced' | 'published' | 'changed'>) {
   const text = useWords(patternWords)
   if (!synced) return <span>{text.normal}</span>
   return (
     <span className="inline-flex flex-wrap items-center gap-x-3">
       {text.synced}
-      {changed ? (
-        <Status tone="draft">{text.newerDraft}</Status>
-      ) : (
+      {published && !changed ? (
         <Status tone="good">{text.live}</Status>
+      ) : (
+        <Status tone="draft">{published ? text.newerDraft : text.draft}</Status>
       )}
     </span>
   )

@@ -50,7 +50,8 @@ const Named = z.object({ name: Words(200).pipe(z.string().trim().min(1)) })
 const Revision = z.string().regex(/^[0-9a-f]{32}$/)
 const NewPattern = Named.extend({
   synced: z.boolean(),
-  content: PatternContent.refine(({ blocks }) => blocks.length > 0),
+  /** Without it, the pattern starts empty. */
+  content: PatternContent.refine(({ blocks }) => blocks.length > 0).optional(),
 })
 /** The same as for the draft of an email. */
 const Draft = z.object({
@@ -80,6 +81,7 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
       .leftJoin('users', 'users.id', 'patterns.changedBy')
       .select(['patterns.id', 'patterns.name', 'synced', 'changedAt', 'users.name as changedBy'])
       .select(sql<boolean>`synced and published_revision is distinct from revision`.as('changed'))
+      .select(sql<boolean>`published is not null`.as('published'))
       .select(sql<boolean>`${hasPattern('draft')}`.as('hasSynced'))
       .where('deletedAt', 'is', null)
       .orderBy((row) => row.fn('lower', ['patterns.name']))
@@ -93,21 +95,22 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
 
   router.post('/', allow('patterns.edit'), async (request, response) => {
     const { name, synced, content } = NewPattern.parse(request.body)
-    // It is published right away, because an email shows it from now on.
     if (synced && !request.user.may('emails.edit')) throw notAllowed()
-    if (synced) checkSynced(content)
+    // Made of blocks in an email, it is published right away, because that email shows it now.
+    const published = synced && content ? content : null
+    if (published) checkSynced(published)
     const revision = crypto.randomUUID().replaceAll('-', '')
     const id = await db.transaction().execute(async (transaction) => {
       const { id } = await transaction
         .insertInto('patterns')
         .values({
-          ...{ name, synced, draft: content, revision },
-          ...{ published: synced ? content : null, publishedRevision: synced ? revision : null },
+          ...{ name, synced, draft: content ?? emptyPattern(), revision },
+          ...{ published, publishedRevision: published && revision },
           ...{ createdBy: request.user.id, changedBy: request.user.id },
         })
         .returning('id')
         .executeTakeFirstOrThrow()
-      if (synced) await keepPatternPictures(transaction, id, content)
+      if (published) await keepPatternPictures(transaction, id, published)
       await write(transaction, request, 'pattern.made', { id, name }, { synced })
       return id
     })
@@ -428,6 +431,11 @@ export async function findNoPattern(
       : [],
   )
 }
+
+const emptyPattern = (): PatternContent => ({
+  format: 3,
+  blocks: [{ id: crypto.randomUUID(), type: 'text', lines: [{ text: [] }] }],
+})
 
 const hasInside = ({ blocks }: PatternContent) => patternsIn(blocks).length > 0
 

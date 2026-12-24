@@ -14,6 +14,7 @@ const en = {
   isSelected: (block: string) => `${block}, selected`,
   selectNext: 'Also select the next block',
   create: 'Create pattern',
+  newPattern: 'New pattern',
   createText: (count: number): string =>
     count === 1
       ? 'You can then insert this block in every email.'
@@ -40,7 +41,7 @@ const en = {
   // The page with all patterns
   intro: 'Parts of an email that you use more than once, such as a header or a footer.',
   none: 'No patterns yet',
-  noneText: 'Select one or more blocks in an email, and choose Create pattern.',
+  noneText: 'Make one here, or select one or more blocks in an email and choose Create pattern.',
   kind: 'Kind',
   usedIn: 'Used in',
   emails: (count: number, shown: string): string => (count === 1 ? '1 email' : `${shown} emails`),
@@ -65,6 +66,7 @@ const en = {
   look: 'A pattern has the look of the email that it is in. Here you see the look of a new email.',
   previewOf: (name: string) => `Preview of ${name}`,
   live: 'Live',
+  draft: 'Draft',
   newerDraft: 'Live, with a newer draft',
   saved: 'Saved',
   saving: 'Saving',
@@ -106,6 +108,7 @@ const nl: PatternWords = {
   isSelected: (block) => `${block}, geselecteerd`,
   selectNext: 'Ook het volgende blok selecteren',
   create: 'Patroon maken',
+  newPattern: 'Nieuw patroon',
   createText: (count) =>
     count === 1
       ? 'Je kunt dit blok daarna in elke e-mail invoegen.'
@@ -130,7 +133,8 @@ const nl: PatternWords = {
 
   intro: 'Delen van een e-mail die je vaker gebruikt, zoals een kop of een voettekst.',
   none: 'Nog geen patronen',
-  noneText: 'Selecteer een of meer blokken in een e-mail en kies Patroon maken.',
+  noneText:
+    'Maak er hier een, of selecteer een of meer blokken in een e-mail en kies Patroon maken.',
   kind: 'Soort',
   usedIn: 'Gebruikt in',
   emails: (count, shown) => (count === 1 ? '1 e-mail' : `${shown} e-mails`),
@@ -154,6 +158,7 @@ const nl: PatternWords = {
   look: 'Een patroon krijgt de stijl van de e-mail waar het in zit. Hier zie je de stijl van een nieuwe e-mail.',
   previewOf: (name) => `Voorbeeld van ${name}`,
   live: 'Live',
+  draft: 'Concept',
   newerDraft: 'Live, met een nieuwer concept',
   saved: 'Opgeslagen',
   saving: 'Wordt opgeslagen',

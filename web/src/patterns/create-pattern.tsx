@@ -7,21 +7,21 @@ import { words } from '../words.ts'
 import type { Inside } from './use-patterns.ts'
 import { patternWords } from './words.ts'
 
-/** Asks how the pattern is called, and whether it stays the same everywhere. */
+/** Asks how the pattern is called, and whether it stays the same everywhere. Without blocks, it starts empty. */
 export function CreatePattern({
   blocks,
-  inBlock,
-  inSynced,
+  inBlock = false,
+  inSynced = false,
   onClose,
   onMade,
 }: {
-  blocks: Block[]
+  blocks?: Block[]
   /** Whether they are in a group or a column, where no synced pattern can be. */
-  inBlock: boolean
+  inBlock?: boolean
   /** Whether they are in a synced pattern, where no other one can be. */
-  inSynced: boolean
+  inSynced?: boolean
   onClose: () => void
-  onMade: (pattern: Inside) => void
+  onMade: (pattern: Omit<Inside, 'blocks'>) => void
 }) {
   const text = useWords(patternWords)
   const own = useWords(words)
@@ -35,14 +35,14 @@ export function CreatePattern({
       ? text.cannotInBlock
       : inSynced
         ? text.cannotInSynced
-        : patternsIn(blocks).length
+        : blocks && patternsIn(blocks).length
           ? text.cannotTwice
           : undefined
   const create = () =>
     run(async () => {
-      const json = { name, synced, content: { format: 3, blocks } }
+      const json = { name, synced, ...(blocks && { content: { format: 3, blocks } }) }
       const { id } = await api<{ id: string }>('/patterns', { json })
-      onMade({ id, name: name.trim(), synced, blocks })
+      onMade({ id, name: name.trim(), synced })
     })
   return (
     <Dialog
@@ -50,8 +50,8 @@ export function CreatePattern({
       open
       onClose={onClose}
       onSubmit={create}
-      title={text.create}
-      intro={text.createText(blocks.length)}
+      title={blocks ? text.create : text.newPattern}
+      intro={blocks && text.createText(blocks.length)}
       actions={
         <>
           <Button type="button" kind="second" onClick={onClose}>

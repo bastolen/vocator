@@ -170,6 +170,41 @@ test('every route needs its permission', async () => {
   })
 })
 
+test('a new pattern without blocks starts empty, and a synced one is not published yet', async () => {
+  await db.deleteFrom('activity').execute()
+  const start = async (synced: boolean): Promise<string> =>
+    (await answer(send(path, { json: { name: 'New', synced } }), 201)).id
+  const row = async (id: string) =>
+    (await answer(send(path))).find((one: { id: string }) => one.id === id)
+  const normal = await read(await start(false))
+  expect(normal.draft.blocks).toMatchObject([{ type: 'text', lines: [{ text: [] }] }])
+
+  const id = await start(true)
+  expect(await row(id)).toMatchObject({ synced: true, published: false, changed: true })
+  const { revision, publishedRevision } = await read(id)
+  expect(publishedRevision).toBeNull()
+  const early = send(`${path}/${id}/publish`, { json: { revision } })
+  await expectRefused(early, 400, 'pattern-not-finished')
+
+  await save(`${path}/${id}`, { format: 3, blocks: footer('First') })
+  const next = await read(id)
+  await answer(send(`${path}/${id}/publish`, { json: { revision: next.revision } }))
+  expect(await row(id)).toMatchObject({ published: true, changed: false })
+  const email = await makeEmail(content(use(id)))
+  expect(await preview(email)).toContain('First for')
+
+  const empty = { name: 'New', synced: false, content: { format: 3, blocks: [] } }
+  await expectRefused(send(path, { json: empty }), 400, 'check-input')
+  const writer = await vocator.logInWithRole({ 'patterns.edit': 'all' })
+  const json = { name: 'New', synced: true }
+  await expectRefused(writer(path, { json }), 403, 'not-allowed')
+  expect(await entries()).toEqual([
+    ['pattern.made', 'New', { synced: false }],
+    ['pattern.made', 'New', { synced: true }],
+    ['pattern.published', 'New', {}],
+  ])
+})
+
 test('make, change, rename and delete a normal pattern', async () => {
   await db.deleteFrom('activity').execute()
   const id = await make([text('Old')], false, ' Header ')
@@ -189,7 +224,14 @@ test('make, change, rename and delete a normal pattern', async () => {
   await expectRefused(send(`${path}/${id}/name`, put({ name: ' ' })), 400, 'check-input')
   const list = await answer(send(path))
   expect(list.find((pattern: { id: string }) => pattern.id === id)).toMatchObject({
-    ...{ name: 'Top', synced: false, changed: false, hasSynced: false, emails: 0 },
+    ...{
+      name: 'Top',
+      synced: false,
+      published: false,
+      changed: false,
+      hasSynced: false,
+      emails: 0,
+    },
     changedBy: 'Someone',
   })
 
