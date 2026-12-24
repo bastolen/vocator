@@ -69,8 +69,8 @@ Vocator does not know which emails have the blocks of a normal pattern, because 
 
 ### Publish a synced pattern
 
-The draft of a pattern saves by itself, but emails only change after you choose **Publish**. Vocator first
-shows which published emails change. You also need permission to edit emails.
+A synced pattern has a draft and a live version. Emails have the live version. What you change is saved in the
+draft, and emails only change after you choose **Publish**. Vocator first shows which published emails change. You also need permission to edit emails.
 
 After that:
 
@@ -79,6 +79,10 @@ After that:
 - What someone changed in the draft of an email does not go along.
 - Drafts show the new pattern too.
 - An email that you switched to [code](emails.md#edit-code) keeps the pattern as it was then.
+
+Choose **Live** above the pattern to see what emails have now. With **Discard draft**, the pattern is the same as
+the live version again, and you lose what you changed since you published it. Vocator does not keep older
+versions of a pattern.
 
 A synced pattern cannot have another synced pattern in it. A normal one can.
 

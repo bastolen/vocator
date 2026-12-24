@@ -275,6 +275,10 @@ const en = {
       label: 'Pattern published',
       sentence: (who, what) => `${who} published the pattern ${what}`,
     },
+    'pattern.discarded': {
+      label: 'Changes to a pattern discarded',
+      sentence: (who, what) => `${who} discarded the draft of the pattern ${what}`,
+    },
     'pattern.deleted': {
       label: 'Pattern deleted',
       sentence: (who, what) => `${who} deleted the pattern ${what}`,
@@ -575,6 +579,10 @@ const nl: typeof en = {
     'pattern.published': {
       label: 'Patroon gepubliceerd',
       sentence: (who, what) => `${who} heeft het patroon ${what} gepubliceerd`,
+    },
+    'pattern.discarded': {
+      label: 'Wijzigingen in een patroon weggegooid',
+      sentence: (who, what) => `${who} heeft het concept van het patroon ${what} weggegooid`,
     },
     'pattern.deleted': {
       label: 'Patroon verwijderd',

@@ -137,6 +137,7 @@ test('every route needs its permission', async () => {
     ['patterns.edit', `${path}/${id}`, put({ content: draft, from: ['x'], to: 'x' })],
     ['patterns.edit', `${path}/${id}/name`, put({ name: 'X' })],
     ['patterns.edit', `${path}/${id}/publish`, { json: { revision } }],
+    ['patterns.edit', `${path}/${id}/discard`, { json: { revision } }],
     ['patterns.delete', `${path}/${id}`, remove],
   ]
   for (const permission of [undefined, 'emails.edit', 'patterns.view', 'patterns.edit']) {
@@ -203,6 +204,41 @@ test('a new pattern without blocks starts empty, and a synced one is not publish
     ['pattern.made', 'New', { synced: true }],
     ['pattern.published', 'New', {}],
   ])
+})
+
+test('a draft can be looked at next to the live version, and discarded', async () => {
+  const id = await make(footer('Live'))
+  await db.deleteFrom('activity').execute()
+  const address = `${path}/${id}`
+  const email = await makeEmail(content(use(id)))
+  const discard = (revision: string) => send(`${address}/discard`, { json: { revision } })
+  const first = await read(id)
+  await answer(discard(first.revision))
+  expect(await read(id)).toEqual(first)
+
+  const changed = await save(address, { format: 3, blocks: footer('Draft') })
+  expect(await answer(send(`${address}/preview`))).toContain('Draft for')
+  expect(await answer(send(`${address}/preview?version=live`))).toContain('Live for')
+  await expectRefused(discard(first.revision), 409, 'draft-changed')
+  await answer(discard(changed))
+  const now = await read(id)
+  expect(now.draft).toEqual(first.draft)
+  expect(now.revision).toBe(now.publishedRevision)
+  expect(await preview(email)).toContain('Live for')
+  expect(await entries()).toEqual([['pattern.discarded', 'Footer', {}]])
+
+  // Whoever still had it open hears it, whichever version they had.
+  for (const from of [changed, first.revision]) {
+    const late = { content: { format: 3, blocks: footer('Late') }, from: [from], to: newRevision() }
+    await expectRefused(send(address, put(late)), 409, 'draft-changed')
+  }
+
+  // A normal pattern has no live version.
+  const normal = await make([text('Copy')], false)
+  const { revision } = await read(normal)
+  const refused = send(`${path}/${normal}/discard`, { json: { revision } })
+  await expectRefused(refused, 404, 'no-pattern')
+  await expectRefused(send(`${path}/${normal}/preview?version=live`), 404, 'no-pattern')
 })
 
 test('make, change, rename and delete a normal pattern', async () => {

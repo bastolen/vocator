@@ -6,6 +6,7 @@ import {
   FormErrors,
   goTo,
   Page,
+  Segmented,
   TextLink,
   toast,
   useLanguage,
@@ -14,14 +15,14 @@ import {
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router'
 import type { Content as EmailContent, PatternContent } from '../../../server/src/email-content.ts'
-import { useDraft, type Doc, type Home, type Problem } from '../emails/draft.ts'
+import { useDraft, type Doc, type Draft, type Home, type Problem } from '../emails/draft.ts'
 import { Editor } from '../emails/editor.tsx'
 import { NotSaved, useLeave, useSay } from '../emails/not-saved.tsx'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { Names, PatternMenu, type Uses } from './pattern-menu.tsx'
 import { Kind } from './patterns-page.tsx'
-import { patternWords } from './words.ts'
+import { patternWords, type PatternWords } from './words.ts'
 
 interface Pattern {
   id: string
@@ -61,8 +62,8 @@ export function PatternPage() {
       </Page>
     )
   }
-  const Shown = may('patterns.edit') ? EditPattern : ReadPattern
-  return <Shown key={id} pattern={data} reload={answer.reload} />
+  const Pattern = may('patterns.edit') ? EditPattern : ReadPattern
+  return <Pattern key={id} pattern={data} reload={answer.reload} />
 }
 
 interface Props {
@@ -75,29 +76,24 @@ function ReadPattern({ pattern, reload }: Props) {
   const text = useWords(patternWords)
   const navigate = useNavigate()
   const { id, name, synced, revision, publishedRevision } = pattern
+  const [which, setWhich] = useState<Version>(publishedRevision ? 'live' : 'draft')
+  const published = publishedRevision !== null
+  const changed = revision !== publishedRevision
   return (
     <Page
       title={name}
       back="/patterns"
-      intro={
-        <Kind
-          synced={synced}
-          published={publishedRevision !== null}
-          changed={revision !== publishedRevision}
-        />
-      }
+      intro={<Kind {...{ synced, published, changed }} />}
       actions={
         <PatternMenu pattern={pattern} onRenamed={reload} onDeleted={() => navigate('/patterns')} />
       }
     >
-      <div className="overflow-x-auto rounded-card bg-surface-strong p-3">
-        <iframe
-          title={text.previewOf(name)}
-          src={`/auth/api/patterns/${id}/preview`}
-          sandbox=""
-          className="block h-[480px] w-full min-w-[660px] rounded-control bg-white"
-        />
-      </div>
+      {synced && (
+        <Which published={published && changed} which={which} onWhich={setWhich}>
+          {explain(text, { published, changed, live: which === 'live' })}
+        </Which>
+      )}
+      <Shown id={id} name={name} which={which} />
       <UsedIn pattern={pattern} />
     </Page>
   )
@@ -108,14 +104,16 @@ function EditPattern({ pattern, reload }: Props) {
   const { may } = useUser()
   const navigate = useNavigate()
   const { draft, state } = useDraft(toDoc(pattern), home)
-  const { name, synced, publishedRevision } = pattern
+  const { id, name, synced, publishedRevision } = pattern
   const { content, problems, status } = state
-  const [publishing, setPublishing] = useState(false)
+  const [asking, setAsking] = useState<'publish' | 'discard'>()
+  const [which, setWhich] = useState<Version>('draft')
   /** What was still missing when someone wanted to publish. `round` makes the list come back. */
   const [wanted, setWanted] = useState<{ problems: Problem[]; round: number }>()
   const say = useSay(content.blocks)
   useLeave(draft)
 
+  const published = publishedRevision !== null
   // While something is not saved, the revision is still the one before it.
   const changed = state.revision !== publishedRevision || !draft.isSaved()
 
@@ -129,12 +127,13 @@ function EditPattern({ pattern, reload }: Props) {
     if (!(await draft.flush())) return
     const { problems, revision } = draft.get()
     if (problems.length) {
+      setWhich('draft')
       return setWanted((before) => ({ problems, round: (before?.round ?? 0) + 1 }))
     }
     if (revision === publishedRevision) {
       return void toast({ kind: 'info', title: text.nothingNew })
     }
-    setPublishing(true)
+    setAsking('publish')
   }
 
   return (
@@ -143,7 +142,7 @@ function EditPattern({ pattern, reload }: Props) {
       back="/patterns"
       intro={
         <span className="flex flex-wrap items-center gap-x-4 text-small">
-          <Kind synced={synced} published={publishedRevision !== null} changed={changed} />
+          <Kind {...{ synced, published, changed }} />
           {status === 'saved' && (synced && changed ? text.draftSaved : text.saved)}
           {status === 'saving' && text.saving}
         </span>
@@ -158,11 +157,21 @@ function EditPattern({ pattern, reload }: Props) {
               navigate('/patterns')
             }}
           />
+          {published && changed && (
+            <Button kind="second" onClick={() => setAsking('discard')}>
+              {text.discard}
+            </Button>
+          )}
           {synced && may('emails.edit') && <Button onClick={publish}>{text.publish}</Button>}
         </>
       }
     >
       <NotSaved draft={draft} reload={reload} own={text} />
+      {synced && (
+        <Which published={published} which={which} onWhich={setWhich}>
+          {explain(text, { published, changed, live: which === 'live' })}
+        </Which>
+      )}
       {synced && !may('emails.edit') && <p className="text-text-muted">{text.cannotPublish}</p>}
       {wanted && problems.length > 0 && (
         <FormErrors
@@ -174,27 +183,142 @@ function EditPattern({ pattern, reload }: Props) {
           onGo={goTo}
         />
       )}
-      <Editor
-        content={content}
-        onChange={(change) => draft.change({ content: { ...draft.get().content, ...change } })}
-        problems={shown}
-        say={say}
-        inPattern={synced ? 'synced' : 'normal'}
-      />
+      {which === 'live' ? (
+        <Shown id={id} name={name} which="live" />
+      ) : (
+        <Editor
+          content={content}
+          onChange={(change) => draft.change({ content: { ...draft.get().content, ...change } })}
+          problems={shown}
+          say={say}
+          inPattern={synced ? 'synced' : 'normal'}
+        />
+      )}
       <UsedIn pattern={pattern} />
-      {publishing && (
+      {asking === 'discard' && (
+        <Discard
+          draft={draft}
+          onClose={() => setAsking(undefined)}
+          onDone={() => {
+            setAsking(undefined)
+            setWanted(undefined)
+            setWhich('draft')
+            reload()
+          }}
+        />
+      )}
+      {asking === 'publish' && (
         <Publish
           pattern={pattern}
           revision={state.revision}
-          onClose={() => setPublishing(false)}
+          onClose={() => setAsking(undefined)}
           onDone={() => {
-            setPublishing(false)
+            setAsking(undefined)
             setWanted(undefined)
             reload()
           }}
         />
       )}
     </Page>
+  )
+}
+
+type Version = 'draft' | 'live'
+
+/** Says what this version means for emails. */
+function explain(text: PatternWords, is: { published: boolean; changed: boolean; live: boolean }) {
+  if (!is.published) return text.draftText
+  if (is.live) return text.liveOnly
+  return is.changed ? text.newerText : text.liveText
+}
+
+/** Says what emails have of this pattern. Someone can look at the draft and at the live version. */
+function Which({
+  published,
+  which,
+  onWhich,
+  children,
+}: {
+  published: boolean
+  which: Version
+  onWhich: (which: Version) => void
+  children: string
+}) {
+  const text = useWords(patternWords)
+  return (
+    <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+      {published && (
+        <Segmented
+          label={text.version}
+          value={which}
+          onChange={onWhich}
+          options={[
+            { value: 'draft', label: text.draft },
+            { value: 'live', label: text.live },
+          ]}
+        />
+      )}
+      <p className="text-text-muted">{children}</p>
+    </div>
+  )
+}
+
+function Shown({ id, name, which }: { id: string; name: string; which: Version }) {
+  const text = useWords(patternWords)
+  return (
+    <div className="overflow-x-auto rounded-card bg-surface-strong p-3">
+      <iframe
+        title={text.previewOf(name)}
+        src={`/auth/api/patterns/${id}/preview${which === 'live' ? '?version=live' : ''}`}
+        sandbox=""
+        className="block h-[480px] w-full min-w-[660px] rounded-control bg-white"
+      />
+    </div>
+  )
+}
+
+function Discard({
+  draft,
+  onClose,
+  onDone,
+}: {
+  draft: Draft
+  onClose: () => void
+  onDone: () => void
+}) {
+  const text = useWords(patternWords)
+  const own = useWords(words)
+  const { busy, run, problem } = useTask()
+  const discard = () =>
+    run(async () => {
+      // The page says why when this does not work.
+      if (!(await draft.flush())) return onClose()
+      const json = { revision: draft.get().revision }
+      await api(`${draft.path}/discard`, { json })
+      draft.reset(await draft.load())
+      toast({ title: text.discarded })
+      onDone()
+    })
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      onSubmit={discard}
+      title={text.discardTitle}
+      actions={
+        <>
+          <Button type="button" kind="second" onClick={onClose}>
+            {own.cancel}
+          </Button>
+          <Button kind="danger" busy={busy}>
+            {text.discard}
+          </Button>
+        </>
+      }
+    >
+      <p>{text.discardText}</p>
+      {problem && <p className="text-danger">{problem}</p>}
+    </Dialog>
   )
 }
 

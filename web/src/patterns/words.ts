@@ -68,11 +68,21 @@ const en = {
   live: 'Live',
   draft: 'Draft',
   newerDraft: 'Live, with a newer draft',
+  version: 'Version',
+  draftText: 'Nobody can insert this pattern in an email until you publish it.',
+  newerText: 'Emails still have the live version. They only change when you publish the draft.',
+  liveText: 'This is what emails have. What you change stays a draft until you publish it.',
+  liveOnly: 'This is what emails have now.',
   saved: 'Saved',
   saving: 'Saving',
   draftSaved: 'The draft is saved',
   notSaved: 'Your last changes are not saved.',
   otherChange: 'This pattern was changed somewhere else.',
+  discard: 'Discard draft',
+  discardTitle: 'Discard the draft?',
+  discardText:
+    'The pattern is then the same as the live version again. You lose what you changed since you published it.',
+  discarded: 'The pattern is the same as the live version again',
   publish: 'Publish',
   publishTitle: (name: string) => `Publish ${name}?`,
   publishText: (count: number, shown: string): string =>
@@ -91,7 +101,7 @@ const en = {
   cannotPublish: 'To publish a synced pattern, you also need permission to edit emails.',
 }
 
-type PatternWords = typeof en
+export type PatternWords = typeof en
 
 const nl: PatternWords = {
   patterns: 'Patronen',
@@ -160,11 +170,21 @@ const nl: PatternWords = {
   live: 'Live',
   draft: 'Concept',
   newerDraft: 'Live, met een nieuwer concept',
+  version: 'Versie',
+  draftText: 'Niemand kan dit patroon in een e-mail invoegen tot je het publiceert.',
+  newerText: 'E-mails hebben nog de live versie. Ze wijzigen pas als je het concept publiceert.',
+  liveText: 'Dit staat in de e-mails. Wat je wijzigt, blijft een concept tot je het publiceert.',
+  liveOnly: 'Dit staat nu in de e-mails.',
   saved: 'Opgeslagen',
   saving: 'Wordt opgeslagen',
   draftSaved: 'Het concept is opgeslagen',
   notSaved: 'Je laatste wijzigingen zijn niet opgeslagen.',
   otherChange: 'Dit patroon is ergens anders gewijzigd.',
+  discard: 'Concept weggooien',
+  discardTitle: 'Het concept weggooien?',
+  discardText:
+    'Het patroon is dan weer hetzelfde als de live versie. Wat je hebt gewijzigd sinds je het publiceerde, ben je kwijt.',
+  discarded: 'Het patroon is weer hetzelfde als de live versie',
   publish: 'Publiceren',
   publishTitle: (name) => `${name} publiceren?`,
   publishText: (count, shown) =>

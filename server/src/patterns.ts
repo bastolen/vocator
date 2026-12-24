@@ -152,14 +152,16 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
   /** A page of its own, for in a frame. A pattern has no theme, so this is the one of new emails. */
   router.get('/:id/preview', allow('patterns.view'), async (request, response) => {
     const { id } = Id.parse(request.params)
+    const { version } = z.object({ version: z.literal('live').optional() }).parse(request.query)
     const pattern = await db
       .selectFrom('patterns')
-      .select('draft')
+      .select(['draft', 'published'])
       .where('id', '=', id)
       .where('deletedAt', 'is', null)
       .executeTakeFirst()
-    if (!pattern) throw noPattern()
-    const { blocks } = await readContent(db, pattern.draft)
+    const shown = version ? pattern?.published : pattern?.draft
+    if (!shown) throw noPattern()
+    const { blocks } = await readContent(db, shown)
     const content = { ...(await startContent(db)).content, blocks }
     const { html } = await finish(db, content, await themeOf(db, content), publicUrl)
     response.set(previewHeaders).type('html').send(fillHtml(html, {}))
@@ -270,6 +272,34 @@ export function patternsRouter({ db, allow, publicUrl }: Options) {
       return count
     })
     response.json({ emails: count })
+  })
+
+  /** Throws the draft away, and starts again from what emails show. */
+  router.post('/:id/discard', allow('patterns.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { revision } = z.object({ revision: Revision }).parse(request.body)
+    await db.transaction().execute(async (transaction) => {
+      const pattern = await transaction
+        .selectFrom('patterns')
+        .select(['name', 'published', 'revision', 'publishedRevision'])
+        .where('id', '=', id)
+        .where('deletedAt', 'is', null)
+        .forUpdate()
+        .executeTakeFirst()
+      if (!pattern?.published) throw noPattern()
+      if (pattern.revision !== revision) throw draftChanged()
+      if (pattern.publishedRevision === revision) return
+      // A new one for both, so an editor that is still open cannot save over it without knowing.
+      const next = crypto.randomUUID().replaceAll('-', '')
+      await transaction
+        .updateTable('patterns')
+        .set({ draft: pattern.published, revision: next, publishedRevision: next })
+        .set({ changedBy: request.user.id, changedAt: sql`now()` })
+        .where('id', '=', id)
+        .execute()
+      await write(transaction, request, 'pattern.discarded', { id, name: pattern.name })
+    })
+    response.json({ id })
   })
 
   /**
