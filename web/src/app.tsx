@@ -15,13 +15,17 @@ import {
 } from '@vocator/ui-kit'
 import { useEffect, useRef } from 'react'
 import type { PluginBlockInfo, PluginMenu, PluginPart } from '../../server/src/plugins.ts'
-import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router'
+import { Link, Navigate, Route, Routes, useNavigate } from 'react-router'
 import { ConfirmPassword } from './confirm-password.tsx'
+import { ContactPage } from './contacts/contact-page.tsx'
+import { ContactsPage } from './contacts/contacts-page.tsx'
+import { NewContact } from './contacts/new-contact.tsx'
 import { ComparePage } from './emails/compare-page.tsx'
 import { EmailPage } from './emails/email-page.tsx'
 import { EmailsPage } from './emails/emails-page.tsx'
 import { PluginBlocksProvider } from './emails/plugin-blocks.tsx'
 import { Mark } from './mark.tsx'
+import { Covered, useOver } from './over.ts'
 import { PatternPage } from './patterns/pattern-page.tsx'
 import { PatternsPage } from './patterns/patterns-page.tsx'
 import { PhoneMenu } from './phone-menu.tsx'
@@ -39,7 +43,7 @@ import { SettingsMenu } from './settings/settings-menu.tsx'
 import { ThemesPage } from './settings/themes-page.tsx'
 import { UsersPage } from './settings/users-page.tsx'
 import { useLogOut } from './use-log-out.ts'
-import { useMenu } from './use-menu.ts'
+import { isOneScreen, useMenu } from './use-menu.ts'
 import { usePhone } from './use-phone.ts'
 import { useRoleName } from './use-role-name.ts'
 import { useSavedMode } from './use-saved-mode.ts'
@@ -107,7 +111,8 @@ function Workspace({
 
   // On a new screen, start reading at its top instead of at the link that is gone.
   const content = useRef<HTMLElement>(null)
-  const { pathname } = useLocation()
+  const { page, isOver } = useOver()
+  const { pathname } = page
   const shown = useRef(pathname)
   useEffect(() => {
     if (shown.current !== pathname) content.current?.focus()
@@ -126,7 +131,8 @@ function Workspace({
               <Mark />
             </Link>
           }
-          items={menu}
+          // A category with only the screen it is called after needs no submenu.
+          items={menu.map((category) => (isOneScreen(category) ? category.items[0]! : category))}
         >
           <IconButton to="/settings" icon={GearSixIcon} label={text.settings} />
           <AccountMenu />
@@ -143,58 +149,73 @@ function Workspace({
           {plugins ? (
             <PluginPartsProvider plugins={plugins}>
               <PluginBlocksProvider plugins={plugins}>
-                <Routes>
-                  <Route index element={<Navigate to={settings} replace />} />
-                  <Route path="/settings" element={<Navigate to={settings} replace />} />
-                  <Route path="/settings/account" element={<AccountPage reload={reload} />} />
-                  <Route path="/settings/security" element={<SecurityPage />} />
-                  {user.may('emails.view') && (
-                    <>
-                      <Route path="/emails" element={<EmailsPage />} />
-                      <Route path="/emails/:id" element={<EmailPage canEmail={canEmail} />} />
-                      <Route path="/emails/:id/compare" element={<ComparePage />} />
-                    </>
-                  )}
-                  {user.may('patterns.view') && (
-                    <>
-                      <Route path="/patterns" element={<PatternsPage />} />
-                      <Route path="/patterns/:id" element={<PatternPage />} />
-                    </>
-                  )}
-                  {user.may('users.view') && (
-                    <Route
-                      path="/settings/users"
-                      element={<UsersPage canEmail={canEmail} reloadSession={reload} />}
-                    />
-                  )}
-                  {user.admin && (
-                    <>
-                      <Route path="/settings/roles" element={phone ? <RolesPage /> : <RolePage />} />
-                      <Route path="/settings/roles/:id" element={<RolePage />} />
-                      <Route path="/settings/ip-addresses" element={<AddressesPage />} />
-                    </>
-                  )}
-                  {user.may('themes.manage') && (
-                    <Route path="/settings/themes" element={<ThemesPage />} />
-                  )}
-                  {user.may('mail.view') && (
-                    <Route path="/settings/email" element={<MailPage reloadSession={reload} />} />
-                  )}
-                  {user.may('plugins.view') && (
-                    <Route path="/settings/plugins" element={<PluginsPage plugins={plugins} />} />
-                  )}
-                  {user.may('activity.view') && (
-                    <Route path="/settings/activity" element={<ActivityPage />} />
-                  )}
-                  {withScreen.map((plugin) => (
-                    <Route
-                      key={plugin.id}
-                      path={`/plugins/${plugin.id}/*`}
-                      element={<PluginScreen key={plugin.id} plugin={plugin} />}
-                    />
-                  ))}
-                  <Route path="*" element={<Page title={text.noPage} back="/" />} />
-                </Routes>
+                <Covered value={isOver}>
+                  <Routes location={page}>
+                    <Route index element={<Navigate to={settings} replace />} />
+                    <Route path="/settings" element={<Navigate to={settings} replace />} />
+                    <Route path="/settings/account" element={<AccountPage reload={reload} />} />
+                    <Route path="/settings/security" element={<SecurityPage />} />
+                    {user.may('contacts.view') && (
+                      <>
+                        <Route path="/contacts" element={<ContactsPage />} />
+                        <Route path="/contacts/new" element={<NewContact asPage />} />
+                        <Route path="/contacts/:id" element={<ContactPage />} />
+                      </>
+                    )}
+                    {user.may('emails.view') && (
+                      <>
+                        <Route path="/emails" element={<EmailsPage />} />
+                        <Route path="/emails/:id" element={<EmailPage canEmail={canEmail} />} />
+                        <Route path="/emails/:id/compare" element={<ComparePage />} />
+                      </>
+                    )}
+                    {user.may('patterns.view') && (
+                      <>
+                        <Route path="/patterns" element={<PatternsPage />} />
+                        <Route path="/patterns/:id" element={<PatternPage />} />
+                      </>
+                    )}
+                    {user.may('users.view') && (
+                      <Route
+                        path="/settings/users"
+                        element={<UsersPage canEmail={canEmail} reloadSession={reload} />}
+                      />
+                    )}
+                    {user.admin && (
+                      <>
+                        <Route path="/settings/roles" element={phone ? <RolesPage /> : <RolePage />} />
+                        <Route path="/settings/roles/:id" element={<RolePage />} />
+                        <Route path="/settings/ip-addresses" element={<AddressesPage />} />
+                      </>
+                    )}
+                    {user.may('themes.manage') && (
+                      <Route path="/settings/themes" element={<ThemesPage />} />
+                    )}
+                    {user.may('mail.view') && (
+                      <Route path="/settings/email" element={<MailPage reloadSession={reload} />} />
+                    )}
+                    {user.may('plugins.view') && (
+                      <Route path="/settings/plugins" element={<PluginsPage plugins={plugins} />} />
+                    )}
+                    {user.may('activity.view') && (
+                      <Route path="/settings/activity" element={<ActivityPage />} />
+                    )}
+                    {withScreen.map((plugin) => (
+                      <Route
+                        key={plugin.id}
+                        path={`/plugins/${plugin.id}/*`}
+                        element={<PluginScreen key={plugin.id} plugin={plugin} />}
+                      />
+                    ))}
+                    <Route path="*" element={<Page title={text.noPage} back="/" />} />
+                  </Routes>
+                </Covered>
+                {/* What opens as a dialog over the page. Opened by itself, it is a page above. */}
+                {isOver && (
+                  <Routes>
+                    <Route path="/contacts/new" element={<NewContact />} />
+                  </Routes>
+                )}
               </PluginBlocksProvider>
             </PluginPartsProvider>
           ) : (

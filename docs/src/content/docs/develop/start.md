@@ -22,7 +22,7 @@ terminal:
 
 | Command | What it does |
 | --- | --- |
-| `pnpm dev:examples` | Adds a few example people and roles to an empty database |
+| `pnpm dev:examples` | Adds a few example people, roles and contacts to an empty database |
 | `pnpm create:admin` | Makes an administrator |
 | `pnpm dev:reset` | Deletes the database of this folder, so the next `pnpm dev` begins empty |
 

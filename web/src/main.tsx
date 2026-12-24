@@ -1,7 +1,8 @@
 import { LanguageProvider, Toasts } from '@vocator/ui-kit'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter } from 'react-router'
+import { createBrowserRouter } from 'react-router'
+import { RouterProvider } from 'react-router/dom'
 import { App } from './app.tsx'
 import { LoginApp } from './login/app.tsx'
 import { isWorkspace } from './session.tsx'
@@ -12,13 +13,26 @@ import './style.css'
 const basename = '/auth'
 const loggedIn = isWorkspace(location.pathname)
 
+// One route for all, because the apps have their own. This router can ask before someone leaves a page.
+const router = createBrowserRouter(
+  [
+    {
+      path: '*',
+      element: (
+        <>
+          {loggedIn ? <App /> : <LoginApp />}
+          <Toasts />
+        </>
+      ),
+    },
+  ],
+  { basename: loggedIn ? basename : undefined },
+)
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <LanguageProvider>
-      <BrowserRouter basename={loggedIn ? basename : undefined}>
-        {loggedIn ? <App /> : <LoginApp />}
-        <Toasts />
-      </BrowserRouter>
+      <RouterProvider router={router} />
     </LanguageProvider>
   </StrictMode>,
 )

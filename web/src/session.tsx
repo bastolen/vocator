@@ -47,9 +47,12 @@ export function Leave({ to }: { to: string }) {
   return null
 }
 
-/** The login, which remembers the page that is open now. */
+/**
+ * The login, which remembers the page that is open now. What is after the `#` stays there, because it
+ * can have a name in it that should not go to the server.
+ */
 export const loginAddress = () =>
-  `/auth/login?to=${encodeURIComponent(location.pathname + location.search)}`
+  `/auth/login?to=${encodeURIComponent(location.pathname + location.search)}${location.hash}`
 
 /** The page someone wanted to see before the login. */
 export function wantedPage() {
@@ -57,5 +60,5 @@ export function wantedPage() {
   // Only a screen of Vocator itself, because anyone can make a link to the login.
   const known = URL.canParse(to, location.origin) && new URL(to, location.origin)
   const own = known && known.origin === location.origin && isWorkspace(known.pathname)
-  return own ? known.pathname + known.search : '/auth'
+  return own ? known.pathname + known.search + location.hash : '/auth'
 }

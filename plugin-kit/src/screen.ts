@@ -203,7 +203,7 @@ export function useApi<T>(path: string) {
 
   // An answer to the path before this one does not count.
   const { data, error } = answer?.path === path ? answer : {}
-  return { state: stateOf(data, error), data, onRetry, reload }
+  return { state: stateOf(data, error), data, error, onRetry, reload }
 }
 
 function stateOf(

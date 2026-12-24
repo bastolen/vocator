@@ -53,5 +53,10 @@ sidebar:
   own parts, such as the columns of contacts.
 - **Data** comes in through `useApi` and `Content`, which show loading, empty, failed and no access in
   the same way everywhere.
+- **Lists** keep their order, filters and page in the address with `useListAddress`, so people can share them.
+  What someone searches for goes after the `#`, which a browser never sends to a server.
+- **A form** can have an address of its own and still open as a dialog over the page where someone was. Open it with
+  `useOpenOver`, and give it a route for the dialog and one for the page in `app.tsx`. `FormScreen` shows both, and
+  `useKeepTyped` asks before someone loses what they typed.
 - **Everything** works with the keyboard and a screen reader, from right to left, in light and dark,
   and on a phone.
