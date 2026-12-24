@@ -16,7 +16,7 @@ import { useText } from './language.tsx'
 
 export interface DialogProps {
   open: boolean
-  /** Called on Escape, on a click outside and on the close button. */
+  /** Called on Escape, on a click outside and on the close button. It stays while `open` does. */
   onClose: () => void
   /** Asks the question or names the task. */
   title: string
@@ -89,8 +89,29 @@ export function Dialog({
       data-surface="white"
       aria-labelledby={id}
       aria-describedby={intro ? `${id}-intro` : undefined}
-      // This comes a moment late, when it may already be open again.
-      onClose={(event) => !event.currentTarget.open && onClose()}
+      // `onClose` decides whether it closes, so it can ask something first. Escape closes what is open
+      // inside before that, such as a list of choices.
+      onKeyDown={(event) => {
+        const { target, currentTarget: own } = event
+        if (event.key !== 'Escape' || event.defaultPrevented) return
+        if ((target as Element).closest('dialog') !== own || own.querySelector(':popover-open')) return
+        event.preventDefault()
+        onClose()
+      }}
+      // The back gesture of a phone. A field for a file has this event too.
+      onCancel={(event) => {
+        if (event.target !== event.currentTarget) return
+        event.preventDefault()
+        onClose()
+      }}
+      // A browser can also close it without asking. Then it comes back first, so a question about it is
+      // on top. This event comes a moment late, when it may already be open again.
+      onClose={(event) => {
+        const { target, currentTarget: own } = event
+        if (target !== own || own.open || !open) return
+        own.showModal()
+        onClose()
+      }}
       onClick={(event) => event.target === event.currentTarget && onClose()}
       className={cx(
         floating,

@@ -14,17 +14,20 @@ import {
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ComponentProps,
   type KeyboardEvent,
   type ReactNode,
+  type RefObject,
 } from 'react'
 import { flushSync } from 'react-dom'
 import { IconButton } from './actions.tsx'
 import { cx, Glyph, type Icon } from './base.tsx'
 import { Count, PersonChip, Tag } from './labels.tsx'
-import { Floating, FoundCount } from './menus.tsx'
+import { floating, Floating, FoundCount, useActiveInView } from './menus.tsx'
+import { Options, optionId } from './select.tsx'
 import { readsRightToLeft, useLanguage, useText } from './language.tsx'
 
 /** What every field has. */
@@ -1014,6 +1017,8 @@ export interface TagFieldProps extends FieldProps {
   onChange: (values: string[]) => void
   /** Shows the values as people, fully round. */
   people?: boolean
+  /** What was used before. Someone sees what fits while typing, and can still write a new one. */
+  suggestions?: string[]
 }
 
 /** Several short words, or several people. Enter or a comma adds one. */
@@ -1025,25 +1030,70 @@ export function TagField({
   values,
   onChange,
   people,
+  suggestions = [],
 }: TagFieldProps) {
   const [typed, setTyped] = useState('')
   const text = useText()
   const [news, setNews] = useState('')
+  const list = useId()
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(-1)
+  const frame = useRef<HTMLSpanElement>(null)
   const Chip = people ? PersonChip : undefined
 
-  function add() {
-    const value = typed.trim()
-    if (value && !values.includes(value)) {
+  const same = (one: string, other: string) => one.toLowerCase() === other.toLowerCase()
+  const has = (value: string) => values.some((other) => same(other, value))
+  const query = typed.trim().toLowerCase()
+  const found = suggestions
+    .filter((value) => !has(value) && value.toLowerCase().includes(query))
+    .slice(0, 50)
+  const shown = open && found.length > 0
+  const at = shown ? Math.min(active, found.length - 1) : -1
+  useActiveInView(at >= 0 ? optionId(list, at) : undefined)
+
+  function add(wanted = typed) {
+    const words = wanted.trim()
+    const value = suggestions.find((known) => same(known, words)) ?? words
+    if (value && !has(value)) {
       onChange([...values, value])
       setNews(text.added(value))
     }
     setTyped('')
+    close()
+  }
+
+  function close() {
+    setOpen(false)
+    setActive(-1)
+  }
+
+  function pressed(event: KeyboardEvent) {
+    const { key } = event
+    if (event.nativeEvent.isComposing) return
+    if (key === 'Enter' || key === ',') {
+      event.preventDefault()
+      add(key === 'Enter' ? found[at] : undefined)
+    } else if (key === 'Backspace' && !typed && values.length) {
+      onChange(values.slice(0, -1))
+      setNews(text.removed(values.at(-1)!))
+    } else if (key === 'Escape' && shown) {
+      // Only the list closes, not the dialog it is in.
+      event.preventDefault()
+      close()
+    } else if ((key === 'ArrowDown' || key === 'ArrowUp') && found.length) {
+      event.preventDefault()
+      const last = found.length - 1
+      setOpen(true)
+      if (key === 'ArrowDown') setActive(at === last ? 0 : at + 1)
+      else setActive(at > 0 ? at - 1 : last)
+    }
   }
 
   return (
     <FieldFrame label={label} hint={hint} error={error} hideLabel={hideLabel}>
       {(field) => (
         <span
+          ref={frame}
           className={cx(
             box,
             edge(error),
@@ -1066,26 +1116,96 @@ export function TagField({
           })}
           <input
             {...field}
+            {...(suggestions.length > 0 && {
+              role: 'combobox',
+              'aria-autocomplete': 'list',
+              'aria-expanded': shown,
+              'aria-controls': shown ? list : undefined,
+              'aria-activedescendant': at >= 0 ? optionId(list, at) : undefined,
+            })}
+            autoComplete="off"
             value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-            onBlur={add}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter' || event.key === ',') {
-                event.preventDefault()
-                add()
-              } else if (event.key === 'Backspace' && !typed && values.length) {
-                onChange(values.slice(0, -1))
-                setNews(text.removed(values.at(-1)!))
-              }
+            onChange={(event) => {
+              setTyped(event.target.value)
+              setActive(-1)
+              setOpen(event.target.value.trim() !== '')
             }}
+            onBlur={() => add()}
+            onKeyDown={pressed}
             className="h-7 min-w-24 grow bg-transparent px-1.5 outline-none"
           />
+          {shown && (
+            <Suggestions id={list} label={label} frame={frame}>
+              <Options
+                id={list}
+                options={found.map((value) => ({ value, label: value }))}
+                value=""
+                active={at}
+                onActive={setActive}
+                onChoose={({ value }) => add(value)}
+              />
+            </Suggestions>
+          )}
+          {open && query && <FoundCount count={found.length} />}
           <span role="status" className="sr-only">
             {news}
           </span>
         </span>
       )}
     </FieldFrame>
+  )
+}
+
+/** A list under a field, above everything else. The focus stays in the field. */
+function Suggestions({
+  id,
+  label,
+  frame,
+  children,
+}: {
+  id: string
+  label: string
+  frame: RefObject<HTMLElement | null>
+  children: ReactNode
+}) {
+  const list = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const element = list.current!
+    element.showPopover()
+    const place = () => {
+      const around = frame.current!.getBoundingClientRect()
+      const below = around.bottom + 6
+      const { offsetHeight: height, style } = element
+      const fits = below + height <= innerHeight - 8 || around.top < height + 14
+      style.width = `${around.width}px`
+      style.left = `${around.left}px`
+      style.top = `${fits ? below : around.top - height - 6}px`
+    }
+    place()
+    const watcher = new ResizeObserver(place)
+    watcher.observe(element)
+    watcher.observe(frame.current!)
+    addEventListener('scroll', place, true)
+    addEventListener('resize', place)
+    return () => {
+      watcher.disconnect()
+      removeEventListener('scroll', place, true)
+      removeEventListener('resize', place)
+    }
+  }, [frame])
+  return (
+    <div
+      ref={list}
+      id={id}
+      popover="manual"
+      role="listbox"
+      aria-label={label}
+      data-surface="white"
+      onMouseDown={(event) => event.preventDefault()}
+      className={cx(floating, 'fixed inset-auto max-h-64 overflow-y-auto p-1.5')}
+    >
+      {children}
+    </div>
   )
 }
 
