@@ -302,6 +302,43 @@ export function step(
   return target && { row, column: next, index: target.blocks.length }
 }
 
+/** Where a selection of several blocks starts, and where it goes on. */
+interface Range {
+  blocks: Block[]
+  start: string
+  end: string
+}
+
+/**
+ * The blocks from one to another. They are always next to each other in one list, so for blocks in
+ * other lists it takes what is around them.
+ */
+export function rangeOf(blocks: Block[], start: string, end: string): Range | undefined {
+  const at = (id: string) => blocks.findIndex((block) => has(inOrder([block]), id))
+  const [from, to] = [at(start), at(end)]
+  if (from < 0 || to < 0) return
+  if (from === to) {
+    for (const [list] of listsIn(blocks[from]!)) {
+      const inside = rangeOf(list, start, end)
+      if (inside) return inside
+    }
+  }
+  return {
+    blocks: blocks.slice(Math.min(from, to), Math.max(from, to) + 1),
+    start: blocks[from]!.id,
+    end: blocks[to]!.id,
+  }
+}
+
+/** The block after or before one, in the same list. */
+export function beside(blocks: Block[], id: string, by: 1 | -1): string | undefined {
+  const at = blocks.findIndex((block) => block.id === id)
+  if (at >= 0) return blocks[at + by]?.id
+  for (const [list] of blocks.flatMap(listsIn)) {
+    if (has(inOrder(list), id)) return beside(list, id, by)
+  }
+}
+
 /** Puts others in the place of blocks that are next to each other. */
 export const replaceAll = (blocks: Block[], ids: string[], next: Block[]): Block[] =>
   change(blocks, (list, spot) => {

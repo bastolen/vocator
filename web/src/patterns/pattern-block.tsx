@@ -72,6 +72,7 @@ const still: Partial<Tools> = {
   selected: undefined,
   side: null,
   dragged: undefined,
+  several: new Set(),
   errorOf: () => [],
   change: () => {},
 }

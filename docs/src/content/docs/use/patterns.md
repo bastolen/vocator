@@ -16,6 +16,28 @@ There are two kinds:
 
 What you can do with patterns depends on your [role](roles.md).
 
+## Create a pattern
+
+1. Select one or more blocks in an [email](emails.md).
+2. Choose **Create pattern** in the toolbar. For one block, it is under **Move**.
+3. Give it a name, and turn on **Synced** if it has to stay the same everywhere.
+
+The blocks of a synced pattern become one block in your email. With a normal pattern, nothing changes there.
+
+You cannot turn on **Synced** for blocks that are in a group or in columns, or when there is a synced pattern
+between them. The blocks also have to be finished, because emails show a synced pattern right away.
+
+### Select several blocks
+
+The blocks are always next to each other. If you start in a group and end outside it, you select the whole
+group.
+
+- **Mouse**: click the first block, and then the last one while you hold Shift.
+- **Keyboard**: go to a block and press Shift with up or down. Escape stops it.
+- **Touch**: choose **Also select the next block** under **Move**.
+
+You can also delete the selected blocks together.
+
 ## Insert a pattern
 
 You find your patterns below the blocks at the side of the editor. In every menu that adds a block, choose

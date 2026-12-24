@@ -8,6 +8,23 @@ const en = {
   empty: 'There is nothing in this pattern yet.',
   inserted: (name: string) => `${name} is inserted`,
 
+  // Choosing several blocks, and making a pattern of them
+  several: (count: string) => `${count} blocks selected`,
+  isSelected: (block: string) => `${block}, selected`,
+  selectNext: 'Also select the next block',
+  create: 'Create pattern',
+  createText: (count: number): string =>
+    count === 1
+      ? 'You can then insert this block in every email.'
+      : 'You can then insert these blocks in every email.',
+  name: 'Name',
+  syncedHint:
+    'The pattern stays the same in every email that has it. When you publish a change, it reaches all of them.',
+  cannotEdit: 'You need permission to edit emails for this.',
+  cannotInBlock: 'This only works for blocks that are not in a group or in columns.',
+  cannotTwice: 'This does not work, because there is a synced pattern in what you selected.',
+  made: (name: string) => `The pattern ${name} is ready to use`,
+
   // A synced pattern in an email
   blockName: (block: string, name: string) => `${block}: ${name}`,
   blockText:
@@ -29,6 +46,22 @@ const nl: PatternWords = {
   normal: 'Normaal',
   empty: 'Er staat nog niets in dit patroon.',
   inserted: (name) => `${name} is ingevoegd`,
+
+  several: (count) => `${count} blokken geselecteerd`,
+  isSelected: (block) => `${block}, geselecteerd`,
+  selectNext: 'Ook het volgende blok selecteren',
+  create: 'Patroon maken',
+  createText: (count) =>
+    count === 1
+      ? 'Je kunt dit blok daarna in elke e-mail invoegen.'
+      : 'Je kunt deze blokken daarna in elke e-mail invoegen.',
+  name: 'Naam',
+  syncedHint:
+    'Het patroon blijft hetzelfde in elke e-mail die het heeft. Publiceer je een wijziging, dan komt die in al die e-mails.',
+  cannotEdit: 'Hiervoor moet je e-mails mogen bewerken.',
+  cannotInBlock: 'Dit kan alleen met blokken die niet in een groep of in kolommen staan.',
+  cannotTwice: 'Dit kan niet, omdat er een gesynchroniseerd patroon in je selectie zit.',
+  made: (name) => `Het patroon ${name} is klaar voor gebruik`,
 
   blockName: (block, name) => `${block}: ${name}`,
   blockText:

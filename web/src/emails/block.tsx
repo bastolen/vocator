@@ -23,6 +23,7 @@ import {
   MonitorPlayIcon,
   PanoramaIcon,
   QuotesIcon,
+  SelectionPlusIcon,
   SelectionSlashIcon,
   ShareNetworkIcon,
   SlidersHorizontalIcon,
@@ -98,6 +99,7 @@ import {
 import { createPortal } from 'react-dom'
 import { PatternBlock } from '../patterns/pattern-block.tsx'
 import type { Inside } from '../patterns/use-patterns.ts'
+import { patternWords } from '../patterns/words.ts'
 import { words } from '../words.ts'
 import { placeBar, type Around } from './bar-place.ts'
 import {
@@ -187,6 +189,12 @@ export interface Tools {
   patterns: ReadonlyMap<string, Inside | undefined>
   /** Puts normal blocks in the place of a synced pattern. */
   detach: (id: string) => void
+  /** The blocks that someone selected together. Empty for one block. */
+  several: ReadonlySet<string>
+  /** Selects the next block too. */
+  extend?: () => void
+  /** Makes a pattern of what is selected, for whoever may do that. */
+  createPattern?: () => void
   copy: (id: string) => void
   remove: (id: string) => void
   grab: (event: PointerEvent, id: string) => void
@@ -272,6 +280,9 @@ export function Frame({
   const bar = useRef<HTMLDivElement>(null)
   const inside = tools.selected?.id === block.id
   const selected = inside && tools.selected?.column === undefined
+  const together = tools.several.has(block.id)
+  const { number } = useLanguage()
+  const ofPattern = useWords(patternWords)
   const errors = tools.errorOf(block.id)
   const { id } = block
   const errorId = `${id}-error`
@@ -303,7 +314,7 @@ export function Frame({
     ],
   ]
   if (step(tools.blocks, id, 'in')) ways.push(['in', text.intoGroup, ArrowLineRightIcon])
-  const moves = ways.map(([way, label, icon]): MenuItem => ({
+  const moves: MenuItem[] = ways.map(([way, label, icon]) => ({
     label,
     icon,
     disabled: !step(tools.blocks, id, way),
@@ -315,6 +326,14 @@ export function Frame({
   } else if (place?.row === undefined && block.type !== 'pattern') {
     const onSelect = () => tools.group(id)
     moves.push({ label: text.putInGroup, icon: BoundingBoxIcon, onSelect })
+  }
+
+  if (tools.extend || tools.createPattern) moves.push('divider')
+  if (tools.extend) {
+    moves.push({ label: ofPattern.selectNext, icon: SelectionPlusIcon, onSelect: tools.extend })
+  }
+  if (tools.createPattern) {
+    moves.push({ label: ofPattern.create, icon: SquaresFourIcon, onSelect: tools.createPattern })
   }
 
   function keys(event: KeyboardEvent<HTMLElement>) {
@@ -332,7 +351,8 @@ export function Frame({
       if (!way) return
       event.preventDefault()
       event.stopPropagation()
-      return tools.move(id, way)
+      // Several blocks stay where they are.
+      return together ? undefined : tools.move(id, way)
     }
     if (inText && event.key === 'Escape') {
       event.preventDefault()
@@ -356,7 +376,7 @@ export function Frame({
     <div
       role="group"
       tabIndex={0}
-      aria-label={label}
+      aria-label={together ? ofPattern.isSelected(label) : label}
       aria-describedby={errors.length ? errorId : undefined}
       data-block={id}
       data-name={id}
@@ -375,7 +395,7 @@ export function Frame({
       className={cx(
         'scroll-my-2 rounded-[4px] outline-offset-0 hover:shadow-[0_0_0_1px_#b9a3ad]',
         // The white is for an email with a dark background.
-        selected && 'shadow-[0_0_0_2px_#7a1f45,0_0_0_4px_#ffffff]!',
+        (selected || together) && 'shadow-[0_0_0_2px_#7a1f45,0_0_0_4px_#ffffff]!',
         errors.length > 0 && 'shadow-[0_0_0_2px_#b3310f,0_0_0_4px_#ffffff]',
         tools.dragged === id && 'opacity-40',
       )}
@@ -387,29 +407,53 @@ export function Frame({
           around={tools.around}
           hidden={tools.dragged === id}
         >
-          <Menu
-            items={moves}
-            trigger={(open) => (
-              <IconButton
-                {...open}
-                icon={DotsSixVerticalIcon}
-                label={text.move}
-                className="cursor-grab touch-none"
-                onPointerDown={(event) => tools.grab(event, id)}
+          {together ? (
+            <>
+              <span className="self-center px-2 text-small font-semibold">
+                {ofPattern.several(number(tools.several.size))}
+              </span>
+              {tools.extend && (
+                <IconButton
+                  icon={SelectionPlusIcon}
+                  label={ofPattern.selectNext}
+                  onClick={tools.extend}
+                />
+              )}
+              {tools.createPattern && (
+                <IconButton
+                  icon={SquaresFourIcon}
+                  label={ofPattern.create}
+                  onClick={tools.createPattern}
+                />
+              )}
+            </>
+          ) : (
+            <>
+              <Menu
+                items={moves}
+                trigger={(open) => (
+                  <IconButton
+                    {...open}
+                    icon={DotsSixVerticalIcon}
+                    label={text.move}
+                    className="cursor-grab touch-none"
+                    onPointerDown={(event) => tools.grab(event, id)}
+                  />
+                )}
               />
-            )}
-          />
-          {extra}
-          {all && (
-            <IconButton
-              icon={SlidersHorizontalIcon}
-              label={text.settings}
-              onClick={openSettings}
-              // Next to the settings themselves, this is only a shortcut for the keyboard.
-              className="@4xl/desk:not-focus:sr-only"
-            />
+              {extra}
+              {all && (
+                <IconButton
+                  icon={SlidersHorizontalIcon}
+                  label={text.settings}
+                  onClick={openSettings}
+                  // Next to the settings themselves, this is only a shortcut for the keyboard.
+                  className="@4xl/desk:not-focus:sr-only"
+                />
+              )}
+              <IconButton icon={CopyIcon} label={text.copyBlock} onClick={() => tools.copy(id)} />
+            </>
           )}
-          <IconButton icon={CopyIcon} label={text.copyBlock} onClick={() => tools.copy(id)} />
           <IconButton icon={TrashIcon} label={text.remove} onClick={() => tools.remove(id)} />
         </Toolbar>
       )}
@@ -424,7 +468,11 @@ export function Frame({
               tools.focus()
             }}
           >
-            {all || <p className="text-text-muted">{text.noSettings}</p>}
+            {together ? (
+              <p className="text-text-muted">{ofPattern.several(number(tools.several.size))}</p>
+            ) : (
+              all || <p className="text-text-muted">{text.noSettings}</p>
+            )}
           </div>,
           tools.side,
         )}

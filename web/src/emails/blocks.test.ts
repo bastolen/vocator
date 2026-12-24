@@ -8,6 +8,7 @@ import {
   type Section,
 } from '../../../server/src/email-content.ts'
 import {
+  beside,
   closest,
   closestPlace,
   find,
@@ -26,6 +27,7 @@ import {
   pathTo,
   putBeside,
   putInGroup,
+  rangeOf,
   remove,
   replace,
   replaceAll,
@@ -447,4 +449,24 @@ test('blocks take the place of others, unless they do not fit there', () => {
   expect(show(replaceAll(blocks, ['a', 'b'], [line('x')]))).toBe('(x c) p')
   expect(show(replaceAll(blocks, ['p'], [line('x'), line('y')]))).toBe('(a b c) x y')
   expect(replaceAll(blocks, ['a', 'b'], [pattern('x')])).toBe(blocks)
+})
+
+test('a selection is always of blocks next to each other', () => {
+  const blocks = [line('a'), group('g', line('b'), row('r', ['c', 'd'], ['e'])), line('f')]
+  const select = (start: string, end: string) => {
+    const range = rangeOf(blocks, start, end)
+    return range && `${range.blocks.map(({ id }) => id).join(' ')}, ${range.start} to ${range.end}`
+  }
+  expect(select('a', 'f')).toBe('a g f, a to f')
+  expect(select('f', 'a')).toBe('a g f, f to a')
+  expect(select('c', 'd')).toBe('c d, c to d')
+  // What is around them, when they are not in the same list.
+  expect(select('a', 'd')).toBe('a g, a to g')
+  expect(select('b', 'e')).toBe('b r, b to r')
+  expect(select('c', 'e')).toBe('r, r to r')
+  expect(select('c', 'g')).toBe('g, g to g')
+  expect(select('a', 'x')).toBeUndefined()
+  const next = (by: 1 | -1) => ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => beside(blocks, id, by))
+  expect(next(1)).toEqual(['g', 'r', 'd', undefined, undefined, undefined])
+  expect(next(-1)).toEqual([undefined, undefined, undefined, 'c', undefined, 'g'])
 })

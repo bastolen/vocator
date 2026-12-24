@@ -328,6 +328,7 @@ cannot show a deleted picture any more, although an inbox can keep its own copy 
 | Alt with left or right                     | Move the block to another column                                                                                               |
 | Up and down on the bottom edge of a spacer | Make it lower or higher. With Shift, 10 pixels at a time                                                                       |
 | Enter on a gallery                         | Go to its pictures. The arrow keys go to another one, with Alt they move it, and Delete takes it out                           |
+| Shift with up or down                      | Select several blocks, to create a [pattern](patterns.md) or delete them. Escape stops it                                      |
 | Delete                                     | Delete the block                                                                                                               |
 | Ctrl+Z, or Cmd+Z on a Mac                  | Undo. With Shift, do it again                                                                                                  |
 

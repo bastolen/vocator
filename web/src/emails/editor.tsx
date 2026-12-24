@@ -8,6 +8,7 @@ import {
   PlusIcon,
   SlidersHorizontalIcon,
 } from '@phosphor-icons/react'
+import { useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
   cx,
@@ -30,6 +31,7 @@ import {
   useState,
   type KeyboardEvent,
   type MouseEvent,
+  type PointerEvent,
 } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import {
@@ -40,6 +42,7 @@ import {
   type Content,
   type EmailStyle,
 } from '../../../server/src/email-content.ts'
+import { CreatePattern } from '../patterns/create-pattern.tsx'
 import { ChoosePattern, PatternList } from '../patterns/choose-pattern.tsx'
 import { usePatterns, type PatternRow } from '../patterns/use-patterns.ts'
 import { patternWords } from '../patterns/words.ts'
@@ -49,6 +52,7 @@ import { usePhone } from '../use-phone.ts'
 import { useRoom } from '../use-room.ts'
 import { AnyBlock, blockIcons, type Tools, type Way } from './block.tsx'
 import {
+  beside,
   closestPlace,
   find,
   fits,
@@ -63,6 +67,7 @@ import {
   pathTo,
   putBeside,
   putInGroup,
+  rangeOf,
   remove,
   replace,
   replaceAll,
@@ -166,6 +171,7 @@ export function Editor({
   const own = useWords(words)
   const ofPattern = useWords(patternWords)
   const quickly = useQuickTask()
+  const { may } = useUser()
   const { number } = useLanguage()
   const { blocks, style } = content
   const { look, deleted } = useLook(content.theme)
@@ -189,6 +195,9 @@ export function Editor({
   const paper = useRef<HTMLDivElement>(null)
   /** Nothing is the whole email. */
   const [selected, setSelected] = useState<Step>()
+  /** Where a selection of several blocks started. It goes on until `selected`. */
+  const [start, setStart] = useState<string>()
+  const starting = useRef<string>(undefined)
   /** Whether someone chose the whole email. Nobody did when it just opened. */
   const [whole, setWhole] = useState(false)
   /** The block that the switch in the panel goes back to. */
@@ -197,6 +206,8 @@ export function Editor({
   const [news, setNews] = useState('')
   /** Where the pattern comes that someone chooses now. */
   const [choosing, setChoosing] = useState<{ place: Place }>()
+  /** The blocks that someone makes a pattern of now. */
+  const [creating, setCreating] = useState<Block[]>()
   const patternsTitle = useId()
   const [side, setSide] = useState<HTMLElement | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -211,6 +222,9 @@ export function Editor({
   const path = pathTo(blocks, selected)
   const chosen = path.length ? all.find(({ id }) => id === path.at(-1)!.id) : undefined
   const column = path.at(-1)?.column
+  const range = start && selected ? rangeOf(blocks, start, selected.id) : undefined
+  const several = range && range.blocks.length > 1 ? range.blocks : undefined
+  const after = selected && column === undefined ? beside(blocks, selected.id, 1) : undefined
   const nameOf = (block: Block) => text.blockAt(nameOfKind(block), number(all.indexOf(block) + 1))
 
   function barRoom(): Around {
@@ -227,6 +241,40 @@ export function Editor({
     if (selected) setLast(selected)
     setWhole(!next)
     setSelected(next)
+    setStart(starting.current)
+  }
+
+  /** Selects everything from where someone started until this block. */
+  function selectTo(id: string) {
+    const from = start ?? selected?.id
+    const next = from && rangeOf(now.current, from, id)
+    if (!next) return focus(id)
+    const isMore = next.blocks.length > 1
+    // The focus selects the block, and that would be the start of something new.
+    starting.current = isMore ? next.start : undefined
+    flushSync(() => {
+      focus(next.end)
+      setSelected({ id: next.end })
+      setStart(starting.current)
+      setNews(isMore ? ofPattern.several(number(next.blocks.length)) : nameOf(next.blocks[0]!))
+    })
+    starting.current = undefined
+  }
+
+  /** With Shift, a click selects until there. In the text of the same block it selects text. */
+  function pressWithShift(event: MouseEvent | PointerEvent) {
+    const target = event.target as HTMLElement
+    // What is in a dialog or a menu is somewhere else on the page.
+    if (event.button || !canvas.current?.contains(target)) return
+    if (target.closest('[role=toolbar], [popover], dialog')) return
+    if (!event.shiftKey) return setStart(undefined)
+    const id = target.closest<HTMLElement>('[data-block]')?.dataset.block
+    const from = selected && find(now.current, selected.id)?.block
+    if (!id || !from || (!start && inOrder([from]).some((one) => one.id === id))) return
+    event.stopPropagation()
+    if (event.type !== 'mousedown') return
+    event.preventDefault()
+    selectTo(id)
   }
 
   function focus(id?: string, column?: number) {
@@ -270,6 +318,7 @@ export function Editor({
     flushSync(() => {
       history.set(next)
       setSelected({ id })
+      setStart(undefined)
     })
     focus(id)
     flushSync(() => tell(id))
@@ -398,24 +447,35 @@ export function Editor({
       const place = { ...found.place, index: found.place.index + 1 }
       show(insert(now.current, block, place), block.id)
     },
+    several: new Set(several?.map(({ id }) => id)),
+    // The menu gives the focus back to its button first.
+    extend: after ? () => requestAnimationFrame(() => selectTo(after)) : undefined,
+    createPattern: may('patterns.edit')
+      ? () => requestAnimationFrame(() => setCreating(several ?? (chosen && [chosen])))
+      : undefined,
     remove(id) {
-      const found = find(now.current, id)
+      const gone = several ?? [find(now.current, id)?.block].filter((block) => !!block)
+      const found = gone[0] && find(now.current, gone[0].id)
       if (!found) return
       const all = inOrder(now.current).map(({ id }) => id)
-      const next = remove(now.current, id)
+      const next = gone.reduce((left, { id }) => remove(left, id), now.current)
       const left = new Set(inOrder(next).map(({ id }) => id))
-      const at = all.indexOf(id)
+      const at = all.indexOf(found.block.id)
       const near =
         all.slice(at).find((id) => left.has(id)) ?? all.slice(0, at).findLast((id) => left.has(id))
       flushSync(() => {
         history.set(next)
         setSelected(near ? { id: near } : undefined)
+        setStart(undefined)
       })
       if (near) focus(near)
       else adder.current?.querySelector('button')?.focus()
       toast({
-        title: text.blockRemoved(nameOfKind(found.block)),
-        action: { label: text.undo, onClick: () => putBack.current(found.block, found.place) },
+        title:
+          gone.length > 1
+            ? text.blocksRemoved(number(gone.length))
+            : text.blockRemoved(nameOfKind(found.block)),
+        action: { label: text.undo, onClick: () => putBack.current(gone, found.place) },
       })
     },
     grab: (event, id) => {
@@ -433,13 +493,13 @@ export function Editor({
   }
 
   // The toast stays while someone goes on writing, so it needs what is there by then.
-  const putBack = useRef((_block: Block, _place: Place) => {})
-  putBack.current = (block, place) => {
-    if (find(now.current, block.id)) return
+  const putBack = useRef((_blocks: Block[], _place: Place) => {})
+  putBack.current = (gone, place) => {
+    if (gone.some(({ id }) => find(now.current, id))) return
     const row = place.row !== undefined && find(now.current, place.row)
     show(
-      insert(now.current, block, row ? place : { index: Math.min(place.index, blocks.length) }),
-      block.id,
+      insertAll(now.current, gone, row ? place : { index: Math.min(place.index, blocks.length) }),
+      gone[0]!.id,
     )
   }
   const adder = useRef<HTMLDivElement>(null)
@@ -487,6 +547,11 @@ export function Editor({
     const { block: id, row, column } = target.dataset
     const whole = target === paper.current
     if (!(id || row || whole) || event.altKey) return
+    if (event.key === 'Escape' && several) {
+      event.preventDefault()
+      setStart(undefined)
+      return setNews(nameOf(chosen!))
+    }
     if (event.key === 'Escape' && !whole) {
       event.preventDefault()
       const up = path.at(-2)
@@ -498,6 +563,10 @@ export function Editor({
     }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     event.preventDefault()
+    if (event.shiftKey && id) {
+      const next = beside(blocks, id, event.key === 'ArrowDown' ? 1 : -1)
+      return next && selectTo(next)
+    }
     const all = inOrder(blocks)
     // From a column, the arrows go to the blocks around the start of its row.
     const at = all.findIndex((block) => block.id === (id ?? row))
@@ -531,7 +600,7 @@ export function Editor({
         <SidePanel
           title={text.addBlock}
           width={196}
-          className={cx('hidden @2xl/desk:flex', room ? filled : beside)}
+          className={cx('hidden @2xl/desk:flex', room ? filled : sticky)}
         >
           <div role="group" aria-label={text.addBlock} className="-mx-2 flex flex-col gap-0.5">
             {kinds.map((type) => (
@@ -626,7 +695,13 @@ export function Editor({
                 maxWidth: around.width,
               }}
             >
-              <ol ref={canvas} aria-label={text.blocks} className="min-h-10">
+              <ol
+                ref={canvas}
+                aria-label={text.blocks}
+                onPointerDownCapture={pressWithShift}
+                onMouseDownCapture={pressWithShift}
+                className="min-h-10"
+              >
                 {blocks.map((block) => (
                   <li key={block.id}>
                     <AnyBlock block={block} tools={tools} />
@@ -657,11 +732,13 @@ export function Editor({
         <SidePanel
           label={text.settings}
           title={
-            !chosen
-              ? text.email
-              : column === undefined
-                ? nameOf(chosen)
-                : text.columnAt(number(column + 1))
+            several
+              ? ofPattern.several(number(several.length))
+              : !chosen
+                ? text.email
+                : column === undefined
+                  ? nameOf(chosen)
+                  : text.columnAt(number(column + 1))
           }
           icon={chosen ? blockIcons[kindOf(chosen)] : EnvelopeSimpleIcon}
           above={
@@ -684,7 +761,7 @@ export function Editor({
             )
           }
           width={248}
-          className={cx('hidden @4xl/desk:flex', room ? filled : beside)}
+          className={cx('hidden @4xl/desk:flex', room ? filled : sticky)}
         >
           <div ref={setSide} className="empty:hidden" />
           {!chosen && (
@@ -704,6 +781,24 @@ export function Editor({
       >
         {sheet && emailSettings}
       </Dialog>
+      {creating && (
+        <CreatePattern
+          blocks={creating}
+          inBlock={find(blocks, creating[0]!.id)?.place.row !== undefined}
+          onClose={() => setCreating(undefined)}
+          onMade={(pattern) => {
+            setCreating(undefined)
+            patterns.reload()
+            toast({ title: ofPattern.made(pattern.name) })
+            if (!pattern.synced) return
+            patterns.keep(pattern)
+            const block: Block = { id: newId(), type: 'pattern', pattern: pattern.id }
+            const ids = creating.map(({ id }) => id)
+            // The dialog gives the focus back first.
+            requestAnimationFrame(() => show(replaceAll(now.current, ids, [block]), block.id))
+          }}
+        />
+      )}
       {choosing && (
         <ChoosePattern
           patterns={patterns.list}
@@ -775,7 +870,7 @@ function Path({
 
 /** A panel is as high as the editor. When the whole page scrolls, it stays in view. */
 const filled = 'shrink-0 overflow-y-auto'
-const beside = 'sticky top-20 max-h-[calc(100dvh-6rem)] shrink-0 overflow-y-auto'
+const sticky = 'sticky top-20 max-h-[calc(100dvh-6rem)] shrink-0 overflow-y-auto'
 
 function Adder({
   onAdd,
