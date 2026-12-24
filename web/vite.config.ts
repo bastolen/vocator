@@ -34,7 +34,9 @@ const redirects: Plugin = {
   },
 }
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  // True for `pnpm dev`, and never for a build, whatever NODE_ENV is.
+  define: { 'import.meta.env.VITE_DEV_TOOLS': JSON.stringify(command === 'serve') },
   plugins: [redirects, react(), tailwindcss(), sharedModules()],
   // Fonts stay files, so a page can refuse everything that does not come from Vocator itself.
   // For older browsers, `light-dark()` would be rewritten in a way that breaks the colours on wine.
@@ -46,6 +48,10 @@ export default defineConfig({
   server: {
     port: place.port,
     strictPort: true,
-    proxy: { '/api': server, '/auth/api': server, '/auth/plugin-files': server, '/media': server },
+    proxy: {
+      ...{ '/api': server, '/auth/api': server, '/auth/plugin-files': server, '/media': server },
+      // The developer tools only answer on this computer, so tell the server who asks.
+      '/dev-tools': { target: server, xfwd: true },
+    },
   },
-})
+}))

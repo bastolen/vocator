@@ -29,9 +29,12 @@ interface Options {
   log?: RequestHandler
   /** The folder with the screens. */
   webDir?: string
+  /** What the names of the cookies start with. */
+  cookiePrefix?: string
 }
 
-export async function start({ env, sendMail, log, webDir = config.webDir }: Options = {}) {
+export async function start(options: Options = {}) {
+  const { env, sendMail, log, webDir = config.webDir, cookiePrefix } = options
   const { activityDays } = config
   checkActivityDays(activityDays)
   const db = await openDatabase()
@@ -50,7 +53,8 @@ export async function start({ env, sendMail, log, webDir = config.webDir }: Opti
     60 * 60 * 1000,
   )
 
-  const app = await createApp({ ...config, ...(env && { env }), db, sendMail, log, webDir })
+  const given = { ...config, ...(env && { env }), db, sendMail, log, webDir, cookiePrefix }
+  const app = await createApp(given)
   const duplicates = watchDuplicates(app.checkContacts)
   const server = app.listen(config.port, config.host, (error) => {
     if (error) throw error

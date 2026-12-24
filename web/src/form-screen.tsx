@@ -102,7 +102,6 @@ export function FormScreen({
         <Dialog
           large
           open
-          width={560}
           title={title}
           intro={intro}
           actions={actions}

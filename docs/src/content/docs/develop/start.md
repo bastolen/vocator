@@ -63,6 +63,39 @@ DEV_PORT=4110
 http://localhost:4110. The server uses the port after it. The other commands use the same database, so
 `pnpm dev:reset` leaves those of your other folders alone.
 
+Each folder has its own cookies, so being signed in at one does not sign you out at another.
+
+## Developer tools
+
+`pnpm dev` shows a small button with a wrench at the bottom left of every page. **Ctrl** + **.** opens it too,
+also after you hide it. There you can:
+
+- see the branch, the database and the address, and open the inbox
+- sign in as any user with one click, without a password or a second step
+- add as many example contacts, anonymous visitors, emails and patterns as you want
+
+The tools only add, and never change or delete what is there. When you made users yourself in this database,
+they first ask whether you really want examples in it.
+
+To add your own kind of example data, put a file in `server/src/dev-tools/tools`. The panel finds it by itself, and
+shows it after the others. Give it an `order` for another place:
+
+```ts
+import { past, type Tool } from '../tool.ts'
+
+export default {
+  title: 'Notes',
+  description: 'On existing contacts.',
+  count: 100,
+  async add(db, count) {
+    // Insert `count` rows. For more than 1,000 this runs several times.
+  },
+} satisfies Tool
+```
+
+Anyone who can open the tools can sign in as anyone. So they only answer on `localhost`, `vocator start` never
+loads them, and they are not in the Docker image or in a build of the screens.
+
 ## Check your work
 
 ```bash

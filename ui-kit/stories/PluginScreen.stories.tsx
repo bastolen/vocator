@@ -115,6 +115,7 @@ export const Examples = meta.story(function Example() {
         />
       </Section>
       <Dialog
+        width="medium"
         open={adding}
         onClose={() => setAdding(false)}
         onSubmit={add}

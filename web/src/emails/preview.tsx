@@ -189,7 +189,7 @@ function CopyHtml({ id, which }: { id: string; which: string }) {
         onClose={() => setShown(undefined)}
         title={text.htmlOf}
         intro={text.htmlCopiedText}
-        width={720}
+        width="wide"
         actions={<Button onClick={() => setShown(undefined)}>{done}</Button>}
       >
         <Code>{shown ?? ''}</Code>

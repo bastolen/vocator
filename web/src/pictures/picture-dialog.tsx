@@ -89,7 +89,7 @@ export function PictureDialog({
       <Dialog
         large
         open
-        width={860}
+        width="wide"
         onClose={onClose}
         title={text.choose}
         actions={
@@ -336,6 +336,7 @@ function EditPicture({
 
   return (
     <Dialog
+      width="medium"
       open
       onClose={onClose}
       onSubmit={save}
@@ -421,6 +422,7 @@ function DeletePicture({
   }
   return (
     <Dialog
+      width={uses.data && 'medium'}
       open
       onClose={onClose}
       title={uses.data ? text.cannotDelete(name) : own.deleteQuestion(name)}

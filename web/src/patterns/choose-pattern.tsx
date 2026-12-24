@@ -128,7 +128,7 @@ export function ChoosePattern({
   return (
     <Dialog
       large
-      width={680}
+      width="wide"
       open
       onClose={onClose}
       title={text.insert}
