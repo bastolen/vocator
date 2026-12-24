@@ -20,6 +20,35 @@ permissions:
   contents: read
 
 jobs:
+  # A push to main runs every test. A pull request skips the tests that its files can't affect.
+  changes:
+    name: Choose the tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    outputs:
+      tests: ${{ steps.choose.outputs.tests }}
+      ui-kit: ${{ steps.choose.outputs.ui-kit }}
+    steps:
+      # A pull request is checked out as a merge into its base branch, so the commit before it is
+      # that branch.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+
+      - name: Choose the tests
+        id: choose
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [[ "$EVENT" == pull_request ]]; then
+            # Without renames, a file that moved counts in both its old and its new folder.
+            git diff --name-only --no-renames HEAD^1 HEAD > "$RUNNER_TEMP/files"
+            .github/tests-to-run.sh < "$RUNNER_TEMP/files" | tee -a "$GITHUB_OUTPUT"
+          else
+            printf 'tests=true\nui-kit=true\n' | tee -a "$GITHUB_OUTPUT"
+          fi
+
   checks:
     name: Static checks
     runs-on: ubuntu-latest
@@ -45,16 +74,18 @@ jobs:
       - name: Build the documentation
         run: pnpm build:docs
 
-  # In two parts on two machines, because one slow machine can need more than the time limit.
+  # In four parts on four machines, side by side.
   tests:
-    name: Tests, part ${{ matrix.part }} of 2
+    name: Tests, part ${{ matrix.part }} of 4
+    needs: changes
+    if: ${{ needs.changes.outputs.tests != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
-      # When a test fails in one part, the other still shows what fails there.
+      # When a test fails in one part, the others still show what fails there.
       fail-fast: false
       matrix:
-        part: [1, 2]
+        part: [1, 2, 3, 4]
 
     # The same database, on the same port, as compose.dev.yaml gives you.
     services:
@@ -82,21 +113,26 @@ jobs:
         run: pnpm --filter @vocator/ui-kit exec playwright install --with-deps --only-shell chromium
 
       - name: Tests
-        run: pnpm test --shard=${{ matrix.part }}/2
+        # Without the UI kit, only the other two projects of vitest.config.ts.
+        run: >-
+          pnpm test --shard=${{ matrix.part }}/4
+          ${{ needs.changes.outputs.ui-kit == 'false' && '--project server --project web' || '' }}
 
   # Runs whatever the other jobs did, because a required check that is skipped counts as passed.
+  # The tests may only be skipped when the first job chose that.
   passed:
     name: CI passed
     if: ${{ always() }}
-    needs: [checks, tests]
+    needs: [changes, checks, tests]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
       - name: Check every job passed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          CHANGES: ${{ needs.changes.result }}
+          CHECKS: ${{ needs.checks.result }}
+          TESTS: ${{ needs.tests.result }}
+          EXPECTED: ${{ needs.changes.outputs.tests == 'false' && 'skipped' || 'success' }}
         run: |
-          echo "Job results: $RESULTS"
-          for result in $RESULTS; do
-            [[ "$result" == success ]] || exit 1
-          done
+          echo "Choose the tests: $CHANGES, static checks: $CHECKS, tests: $TESTS (expected: $EXPECTED)"
+          [[ "$CHANGES" == success && "$CHECKS" == success && "$TESTS" == "$EXPECTED" ]]
