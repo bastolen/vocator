@@ -37,6 +37,9 @@ sidebar:
   addresses do not belong in an address or a log.
 - **Contact fields.** `contact-fields.ts` has the routes, `field-values.ts` checks what someone fills in, and
   `field-types.ts` is also for the screens. The values are in `contacts.fields`, as JSON by the name of the field.
+- **Timeline.** `contact-events.ts` adds what happens with a contact, and `timeline.ts` has the routes for it and for
+  notes. Everything that changes a contact calls `addEvent` in the same transaction. The value of a sensitive field is
+  never in it.
 - **Pictures.** `pictures.ts` keeps them in PostgreSQL, so one copy of the database has everything. A
   file from outside always goes through `picture-file.ts` first, which makes a new picture of it.
 - **Patterns.** An email points to a synced pattern, and `withPatterns` in `patterns.ts` puts its blocks in

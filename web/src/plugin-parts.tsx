@@ -122,6 +122,18 @@ export function useComparisons() {
     )
 }
 
+/** What plugins can add to the timeline of a contact. */
+export function useContactEventTypes() {
+  const { plugins } = useContext(PartsContext)
+  const { language } = useLanguage()
+  return plugins.flatMap(({ id, title: pluginName, titles: names, contactEvents }) =>
+    contactEvents.map(({ key, title, titles }) => ({
+      ...{ id: `${id}:${key}`, title: titles[language] ?? title },
+      pluginName: names[language] ?? pluginName,
+    })),
+  )
+}
+
 /** What a plugin shows for a type of field. Nothing when the plugin is not there or did not load. */
 export function useFieldType(type: string | null) {
   const { plugins, loaded, load } = useContext(PartsContext)

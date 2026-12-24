@@ -391,6 +391,31 @@ test('new details change the contact with the same external ID or email address'
   expect(fifth).toMatchObject({ status: 'added', possibleDuplicates: [] })
 })
 
+test('the timeline shows what new details changed', async () => {
+  const { id } = await save({ email: 'ada@example.com', firstName: 'Ada', addTags: ['VIP'] })
+  await save({ email: 'ada@example.com', firstName: 'Ada', addTags: ['vip'] })
+  const fields = { city: 'Delft' }
+  await save({ email: 'ada@example.com', firstName: 'Eva', removeTags: ['VIP'], fields })
+  const events = await db
+    .selectFrom('contactEvents')
+    .select(['kind', 'userName', 'details'])
+    .where('contactId', '=', id!)
+    .orderBy('id')
+    .execute()
+  // Saving the same details again is nothing that happened.
+  expect(events).toEqual([
+    { kind: 'contact.added', userName: null, details: {} },
+    {
+      ...{ kind: 'contact.changed', userName: null },
+      details: {
+        main: { firstName: ['Ada', 'Eva'] },
+        fields: { city: [null, 'Delft'] },
+        ...{ addedTags: [], removedTags: ['VIP'] },
+      },
+    },
+  ])
+})
+
 test('when several contacts share an address, one new contact is for whoever has no ID', async () => {
   const karin = await save({ externalId: '1', email: 'family@example.com' })
   const tom = await save({ externalId: '2', email: 'family@example.com' })

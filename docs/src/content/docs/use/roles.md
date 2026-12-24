@@ -32,7 +32,7 @@ Whoever may edit or delete can also view.
 
 | Part | View | Edit | Delete |
 | --- | --- | --- | --- |
-| **Contacts** | See [contacts](contacts.md) with their details, tags and owner | Add and change contacts | Delete a contact for good |
+| **Contacts** | See [contacts](contacts.md) with their details, tags, owner, notes and timeline | Add and change contacts, and write notes | Delete a contact for good |
 | **Contact fields** | See the settings of [contact fields](contact-fields.md) | Add, change and order fields | Delete, restore and erase fields |
 | **Duplicate rules** | See the [rules](duplicates.md#rules) that find duplicates | Add, change and order rules | Delete a rule |
 | **Emails** | See every email with its versions, copy the HTML, and see every picture | Make, change, copy and publish emails, send tests, and add pictures | Delete an email with all its versions, and pictures |

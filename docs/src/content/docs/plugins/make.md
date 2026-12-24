@@ -30,6 +30,7 @@ Your function in `server.ts` gets:
 | `addEmailBlock('course', { … })` | Adds [a block to the email editor](email-blocks.md) |
 | `addEmailPattern('new-course', { … })` | Adds [a pattern to the email editor](email-blocks.md#patterns) |
 | `addContactField({ … })` | Adds [a field to contacts](contacts.md#add-a-field) |
+| `addContactEvent(db, { … })` | Adds something to [the timeline of a contact](contacts.md#add-to-the-timeline) |
 | `checkFieldType('stars', …)` | Checks the values of [a type of field](contacts.md#add-a-type-of-field) |
 | `saveContact(…)` | Adds or changes [a contact](contacts.md#save-a-contact), by the duplicate rules |
 | `addComparison('words', { … })` | Adds [a way to compare](contacts.md#add-a-way-to-compare) in duplicate rules |

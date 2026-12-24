@@ -18,6 +18,7 @@ import { themePatterns } from './0016-theme-patterns.ts'
 import { contacts } from './0017-contacts.ts'
 import { contactFields } from './0018-contact-fields.ts'
 import { mergeSources } from './0019-merge-sources.ts'
+import { contactEvents } from './0020-contact-events.ts'
 import { duplicateRules } from './0022-duplicate-rules.ts'
 
 /**
@@ -44,5 +45,6 @@ export const migrations: Migrations = {
   '0017-contacts': contacts,
   '0018-contact-fields': contactFields,
   '0019-merge-sources': mergeSources,
+  '0020-contact-events': contactEvents,
   '0022-duplicate-rules': duplicateRules,
 }

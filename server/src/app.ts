@@ -14,6 +14,7 @@ import { activityRouter } from './activity-routes.ts'
 import { addressesRouter, createAddresses } from './addresses.ts'
 import { createAuth } from './auth.ts'
 import { addPluginField, contactFieldsRouter, type FieldTypes } from './contact-fields.ts'
+import { addEvent } from './contact-events.ts'
 import { contactsRouter, contactWasActive } from './contacts.ts'
 import { openCountry } from './default-country.ts'
 import { checkSomeContacts, type PluginWays, type Way } from './duplicates.ts'
@@ -38,6 +39,7 @@ import {
   listPlugins,
   type PluginBlockInfo,
   type PluginComparison,
+  type PluginContactEvent,
   type PluginFieldType,
   type PluginMenu,
   type PluginPart,
@@ -48,6 +50,7 @@ import { createVault, useNewestSecret } from './secrets.ts'
 import { securityRouter } from './security.ts'
 import { templatesRouter, themesRouter } from './themes.ts'
 import { createSettings, type Env } from './settings.ts'
+import { timelineRouter } from './timeline.ts'
 import { usersRouter } from './users.ts'
 import { trustProxy } from './visitor.ts'
 
@@ -83,6 +86,7 @@ interface PluginInfo {
   parts: PluginPart[]
   fieldTypes: PluginFieldType[]
   comparisons: PluginComparison[]
+  contactEvents: PluginContactEvent[]
   error: string | null
   screen: string | null
   style: string | null
@@ -204,6 +208,7 @@ export async function createApp({
   const ways: PluginWays = new Map()
   api.use('/contacts', contactsRouter({ db, allow, fieldTypes, ways }))
   api.use('/duplicates', duplicatesRouter({ db, allow, ways, country: country.current }))
+  api.use('/contacts', timelineRouter({ db, allow }))
   api.use('/contact-fields', contactFieldsRouter({ db, allow, fieldTypes }))
   // Plugins start later, and add their blocks then.
   const maker = { publicUrl, plugins: createPluginBlocks() }
@@ -244,6 +249,7 @@ export async function createApp({
     blocks,
     parts,
     fieldTypes: ownTypes,
+    contactEvents,
     mergeSources,
     comparisons,
     problem = null,
@@ -272,6 +278,13 @@ export async function createApp({
               throw new Error(`"${key}" is not under "comparisons" in the package.json.`)
             }
             ownWays.set(key, comparison)
+          },
+          async addContactEvent(db, { contactId, kind, userId, at, what, detail }) {
+            if (!contactEvents.some(({ key }) => key === kind)) {
+              throw new Error(`"${kind}" is not under "contactEvents" in the package.json.`)
+            }
+            const details = { what, detail }
+            await addEvent(db, { contactId, kind: `${id}:${kind}`, userId, at, details })
           },
           addContactField: (field) => addPluginField(db, { id, title, types: ownTypes }, field),
           checkFieldType(key, check) {
@@ -342,6 +355,7 @@ export async function createApp({
       parts,
       fieldTypes: ownTypes,
       comparisons,
+      contactEvents,
       error,
       screen: screenDir ? `${files}/index.js` : null,
       style: screenDir && existsSync(join(screenDir, 'style.css')) ? `${files}/style.css` : null,

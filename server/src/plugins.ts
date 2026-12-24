@@ -67,6 +67,14 @@ export interface PluginComparison {
   types: FieldType[]
 }
 
+/** Something that can happen with a contact. The plugin adds it to the timeline when it does. */
+export interface PluginContactEvent {
+  key: string
+  /** A sentence with a place for `{who}` did it, and for `{what}` it was about. */
+  title: string
+  titles: Record<string, string>
+}
+
 export interface ActivityKind {
   /** For example `hello:greeted`. */
   kind: string
@@ -135,6 +143,10 @@ export interface ActivityKind {
  *
  *   "comparisons": [{ "key": "initials", "title": "Initials", "types": ["text"] }]
  *
+ * It can add events to the timeline of a contact, which can have the same places as a sentence:
+ *
+ *   "contactEvents": [{ "key": "ordered", "title": "Ordered {what}" }]
+ *
  * It can add a source of merge tags, for what emails can fill in. This one is `{{event:title}}`:
  *
  *   "mergeSources": [{
@@ -159,6 +171,7 @@ export interface Plugin extends PluginPermissions {
   blocks: PluginBlockInfo[]
   parts: PluginPart[]
   fieldTypes: PluginFieldType[]
+  contactEvents: PluginContactEvent[]
   mergeSources: MergeSource[]
   comparisons: PluginComparison[]
   /** What is wrong in its package.json. It does not start then, and adds no permissions. */
@@ -280,6 +293,9 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
     fieldTypes: (problem ? [] : ((vocator as Manifest).fieldTypes ?? [])).map(
       ({ key, title, titles = {}, base }) => ({ key, title, titles, base: base as FieldType }),
     ),
+    contactEvents: (problem ? [] : ((vocator as Manifest).contactEvents ?? [])).map(
+      ({ key, title, titles = {} }) => ({ key, title, titles }),
+    ),
     mergeSources: (problem ? [] : ((vocator as Manifest).mergeSources ?? [])).map(
       ({ key, title, titles = {}, fields }) => ({
         ...{ id: key, title, titles },
@@ -314,6 +330,7 @@ interface Manifest {
   }[]
   fieldTypes?: { key: string; title: string; titles?: Record<string, string>; base: string }[]
   comparisons?: { key: string; title: string; titles?: Record<string, string>; types: string[] }[]
+  contactEvents?: { key: string; title: string; titles?: Record<string, string> }[]
   mergeSources?: {
     key: string
     title: string
@@ -453,6 +470,18 @@ function findComparisonMistake({ comparisons = [] }: Manifest) {
   }
 }
 
+function findContactEventMistake({ contactEvents = [] }: Manifest) {
+  const keys = new Set<string>()
+  for (const { key, title } of contactEvents) {
+    if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
+      return `"${key}" cannot be the key of a contact event.`
+    }
+    if (keys.has(key)) return `The contact event "${key}" is there twice.`
+    if (!title) return `The contact event "${key}" has no title.`
+    keys.add(key)
+  }
+}
+
 function findSourceMistake({ mergeSources = [] }: Manifest) {
   const keys = new Set(['contact'])
   for (const { key, title, fields } of mergeSources) {
@@ -500,6 +529,7 @@ function findMistake(manifest: Manifest) {
     findBlockMistake(manifest) ??
     findPartMistake(manifest) ??
     findFieldTypeMistake(manifest) ??
+    findContactEventMistake(manifest) ??
     findSourceMistake(manifest) ??
     findComparisonMistake(manifest)
   )

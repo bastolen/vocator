@@ -96,6 +96,15 @@
         ]
       }
     ],
+    "contactEvents": [
+      {
+        "key": "greeted",
+        "title": "{who} said hello",
+        "titles": {
+          "nl": "{who} heeft hallo gezegd"
+        }
+      }
+    ],
     "parts": [
       {
         "place": "contact.card",

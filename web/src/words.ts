@@ -69,6 +69,7 @@ const en = {
     'too-many-emails': 'Too many codes were sent. Try again in 15 minutes.',
     'not-sent': 'The email could not be sent. Try again later.',
     'no-contact': 'This contact does not exist any more, or your role does not let you see it.',
+    'no-note': 'This note does not exist any more, or someone else wrote it.',
     'contact-not-known': 'A contact needs an email address or an external ID.',
     'contact-email-taken':
       'Another contact has this email address. Two contacts can only share one if each has its own external ID.',
@@ -617,6 +618,7 @@ const nl: typeof en = {
     'too-many-emails': 'Er zijn te veel codes verstuurd. Probeer het over 15 minuten opnieuw.',
     'not-sent': 'De e-mail kon niet worden verstuurd. Probeer het later opnieuw.',
     'no-contact': 'Dit contact bestaat niet meer, of je rol laat het je niet zien.',
+    'no-note': 'Deze notitie bestaat niet meer, of iemand anders heeft hem geschreven.',
     'contact-not-known': 'Een contact heeft een e-mailadres of een extern ID nodig.',
     'contact-email-taken':
       'Een ander contact heeft dit e-mailadres. Twee contacten kunnen er alleen een delen als ze elk een eigen extern ID hebben.',

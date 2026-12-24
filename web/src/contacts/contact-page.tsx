@@ -28,10 +28,12 @@ import { bySection, type ContactField } from '../fields/use-fields.ts'
 import { fieldWords } from '../fields/words.ts'
 import { lastAddress } from '../list-address.ts'
 import { PartFrame, usePluginParts } from '../plugin-parts.tsx'
+import { useWide } from '../use-phone.ts'
 import { useQuickTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { Tags } from './columns.tsx'
 import { ContactForm } from './contact-form.tsx'
+import { ContactTimeline } from './timeline.tsx'
 import {
   forPlugins,
   hasName,
@@ -102,6 +104,7 @@ function Person({ contact, reload }: { contact: OneContact; reload: () => void }
   const [tab, setTab] = useState('overview')
   const [open, setOpen] = useState<string>()
   const close = () => setOpen(undefined)
+  const isWide = useWide()
   const isolated = `\u2068${name}\u2069`
 
   const change = (json: object) =>
@@ -135,10 +138,15 @@ function Person({ contact, reload }: { contact: OneContact; reload: () => void }
   const parts = { contact, reload }
   const forPlugin = { contact: forPlugins(contact, about.data?.fields), reload }
   const action = actions.find(({ id }) => id === open)
+  const timeline = <ContactTimeline key="timeline" contact={contact} fields={about.data?.fields} />
   const overview = (
     <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">
-      <Stack gap="large">
+      {/* In one column the details come first, because the timeline can be long. The keyboard and a
+          screen reader follow the same order. */}
+      {isWide && timeline}
+      <Stack key="details" gap="large">
         <ContactDetails contact={contact} about={about.data} onEdit={() => setOpen('edit')} />
+        <ContactDuplicates contact={contact} about={about.data} />
         {bySection(about.data?.fields.filter(({ section }) => section) ?? []).map(
           ([section, fields]) => (
             <Section key={section} title={section}>
@@ -146,9 +154,6 @@ function Person({ contact, reload }: { contact: OneContact; reload: () => void }
             </Section>
           ),
         )}
-      </Stack>
-      <Stack gap="large">
-        <ContactDuplicates contact={contact} about={about.data} />
         {ownCards.map(({ id, Part }) => (
           <Section key={id} title={text[id]}>
             <Part {...parts} about={about.data} change={change} />
@@ -162,6 +167,7 @@ function Person({ contact, reload }: { contact: OneContact; reload: () => void }
           </Section>
         ))}
       </Stack>
+      {!isWide && timeline}
     </div>
   )
   return (

@@ -2,13 +2,15 @@ import type { Database, PluginContext, User } from '@vocator/plugin-kit/server'
 import { Router } from 'express'
 import { sql, type Kysely, type SelectQueryBuilder, type SqlBool } from 'kysely'
 import { z } from 'zod'
-import { record } from './activity.ts'
+import { changes, record } from './activity.ts'
 import { Email } from './auth.ts'
+import { addEvent, type Change as Changed, type ContactChanges } from './contact-events.ts'
 import {
   maySeeSensitive,
   readFields,
   readValues,
   visibleValues,
+  type ContactField,
   type FieldTypes,
 } from './contact-fields.ts'
 import {
@@ -200,6 +202,7 @@ export function contactsRouter({ db, allow, fieldTypes, ways }: Options) {
           .returning('id')
           .executeTakeFirstOrThrow()
         await addTagsTo(transaction, id, addTags)
+        await addEvent(transaction, { contactId: id, kind: 'contact.added', userId: user.id })
         await findDuplicates(transaction, [id], ways)
         return id
       }),
@@ -300,7 +303,7 @@ export function contactsRouter({ db, allow, fieldTypes, ways }: Options) {
         const custom = await lockFields(transaction)
         const old = await transaction
           .selectFrom('contacts')
-          .select(['email', 'externalId'])
+          .select([...mainFields, 'ownerId', 'fields'])
           .where('id', '=', id)
           .where(user.reach('contacts.edit', 'contacts.ownerId'))
           .forUpdate()
@@ -326,16 +329,17 @@ export function contactsRouter({ db, allow, fieldTypes, ways }: Options) {
           )
           .where('id', '=', id)
           .execute()
-        if (removeTags.length) {
-          await transaction
-            .deleteFrom('contactTags')
-            .where('contactId', '=', id)
-            .where('tagId', 'in', (row) =>
-              row.selectFrom('tags').select('id').where(isOneOf(removeTags)),
-            )
-            .execute()
+        const removedTags = await removeTagsFrom(transaction, id, removeTags)
+        const addedTags = await addTagsTo(transaction, id, addTags)
+        const newOwner = ownerId === undefined ? old.ownerId : ownerId
+        const changed: ContactChanges = {
+          ...changedDetails(custom, old, details, filled),
+          ...(newOwner !== old.ownerId && {
+            owner: [await nameOf(transaction, old.ownerId), await nameOf(transaction, newOwner)],
+          }),
+          ...{ addedTags, removedTags },
         }
-        await addTagsTo(transaction, id, addTags)
+        await addChange(transaction, id, changed, user.id)
         await findDuplicates(transaction, [id], ways)
       }),
     )
@@ -434,7 +438,7 @@ export const withVisible = <Contact extends { fields: Record<string, unknown> }>
 })
 
 /** Whether someone may do this with the contact in the row. Without an owner, it is of nobody. */
-const mayDo = (user: User, permission: string) =>
+export const mayDo = (user: User, permission: string) =>
   sql<boolean>`coalesce(${user.reach(permission, 'contacts.ownerId')}, false)`
 
 /**
@@ -455,16 +459,94 @@ const pattern = (word: string) => `%${word.replace(/[\\%_]/g, '\\$&')}%`
 const isOneOf = (names: string[]) =>
   sql<SqlBool>`lower(name) in (select lower(wanted) from unnest(${names}::text[]) wanted)`
 
-/** Uses a tag that is there already, also when it has other capitals. */
+const mainFields = ['email', 'externalId', 'firstName', 'lastName', 'phone'] as const
+type Main = Record<(typeof mainFields)[number], string | null>
+
+const pick = (values: Main) =>
+  Object.fromEntries(mainFields.map((name) => [name, values[name]])) as Main
+
+/** What is different in the main and the custom fields. */
+export const changedDetails = (
+  custom: ContactField[],
+  old: Main & { fields: object },
+  details: Partial<Main>,
+  filled: Record<string, FieldValue | null>,
+): ContactChanges => ({
+  main: changes(pick(old), pick({ ...old, ...details })) as Record<string, Changed<string>>,
+  fields: changedFields(custom, old.fields as Record<string, FieldValue>, filled),
+})
+
+/** Adds a change to the timeline. Saving the same details again is nothing that happened. */
+export async function addChange(
+  db: Kysely<Database>,
+  contactId: string,
+  changed: ContactChanges,
+  userId?: string,
+) {
+  if (!Object.values(changed).some((part) => Object.keys(part).length)) return
+  await addEvent(db, { contactId, kind: 'contact.changed', userId, details: changed })
+}
+
+/** What is different in the custom fields. Of a sensitive one, only that it changed. */
+function changedFields(
+  fields: ContactField[],
+  before: Record<string, FieldValue>,
+  after: Record<string, FieldValue | null>,
+): ContactChanges['fields'] {
+  return Object.fromEntries(
+    fields.flatMap(({ name, sensitive }) => {
+      if (after[name] === undefined) return []
+      const change: Changed = [before[name] ?? null, after[name]]
+      if (JSON.stringify(change[0]) === JSON.stringify(change[1])) return []
+      return [[name, sensitive ? null : change]]
+    }),
+  )
+}
+
+async function nameOf(db: Kysely<Database>, userId: string | null) {
+  if (!userId) return null
+  const user = await db.selectFrom('users').select('name').where('id', '=', userId).executeTakeFirst()
+  return user?.name ?? null
+}
+
+/** The names of these tags, in the order of the alphabet. */
+async function namesOfTags(db: Kysely<Database>, tags: { tagId: string }[]) {
+  if (!tags.length) return []
+  const ids = tags.map(({ tagId }) => tagId)
+  const named = await db
+    .selectFrom('tags')
+    .select('name')
+    .where('id', 'in', ids)
+    .orderBy((row) => row.fn('lower', ['name']))
+    .execute()
+  return named.map(({ name }) => name)
+}
+
+/** Gives the names of the tags that the contact had. */
+export async function removeTagsFrom(db: Kysely<Database>, contactId: string, names: string[]) {
+  if (!names.length) return []
+  const removed = await db
+    .deleteFrom('contactTags')
+    .where('contactId', '=', contactId)
+    .where('tagId', 'in', (row) => row.selectFrom('tags').select('id').where(isOneOf(names)))
+    .returning('tagId')
+    .execute()
+  return namesOfTags(db, removed)
+}
+
+/**
+ * Uses a tag that is there already, also when it has other capitals. Gives the names of the tags that
+ * the contact did not have yet.
+ */
 export async function addTagsTo(db: Kysely<Database>, contactId: string, names: string[]) {
-  if (!names.length) return
+  if (!names.length) return []
   // In one order, so two people who add the same new tags never wait for each other.
   await sql`
     insert into tags (name)
     select distinct on (lower(wanted)) wanted from unnest(${names}::text[]) wanted
     order by lower(wanted)
     on conflict do nothing`.execute(db)
-  await db
+  const added = await db
     .insertInto('contactTags')
     .columns(['contactId', 'tagId'])
     .expression((row) =>
@@ -474,7 +556,9 @@ export async function addTagsTo(db: Kysely<Database>, contactId: string, names: 
         .where(isOneOf(names)),
     )
     .onConflict((conflict) => conflict.doNothing())
+    .returning('tagId')
     .execute()
+  return namesOfTags(db, added)
 }
 
 /** Colleagues who can sign in, and whose role lets them see contacts. */

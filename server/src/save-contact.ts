@@ -1,14 +1,18 @@
 import type { Database, NewContactDetails, SavedContact, User } from '@vocator/plugin-kit/server'
 import { sql, type Kysely } from 'kysely'
 import {
+  addChange,
   addTagsTo,
   Change,
+  changedDetails,
   lockFields,
   nobody,
   notKnown,
+  removeTagsFrom,
   withoutEmpty,
   withoutMissing,
 } from './contacts.ts'
+import { addEvent } from './contact-events.ts'
 import { readValues, type FieldTypes } from './contact-fields.ts'
 import {
   checkChanged,
@@ -93,6 +97,8 @@ async function save(
         })
         .returning('id')
         .executeTakeFirstOrThrow()
+      await addTagsTo(db, id, addTags)
+      await addEvent(db, { contactId: id, kind: 'contact.added' })
       return finish(id, 'added')
     }
 
@@ -122,6 +128,12 @@ async function save(
       })
       .where('id', '=', contact.id)
       .execute()
+    const removedTags = await removeTagsFrom(db, contact.id, removeTags)
+    const addedTags = await addTagsTo(db, contact.id, addTags)
+    await addChange(db, contact.id, {
+      ...changedDetails(fields, contact, values, filled),
+      ...{ addedTags, removedTags },
+    })
     return finish(contact.id, 'updated')
   } catch (error) {
     const { status, code, field } = error as { status?: number; code?: string; field?: string }
@@ -130,8 +142,6 @@ async function save(
   }
 
   async function finish(id: string, status: 'added' | 'updated'): Promise<SavedContact> {
-    if (removeTags.length) await removeTagsFrom(db, id, removeTags)
-    await addTagsTo(db, id, addTags)
     await findDuplicates(db, [id], ways)
     return { status, id, possibleDuplicates: await duplicatesOf(db, id) }
   }
@@ -233,9 +243,3 @@ async function othersWithEmail(
     .filter((other) => !(!isNew && other.id > id ? other.sharesEmail : sharesEmail))
     .map((other) => other.id)
 }
-
-const removeTagsFrom = (db: Kysely<Database>, contactId: string, names: string[]) =>
-  sql`
-    delete from contact_tags using tags
-    where tag_id = tags.id and contact_id = ${contactId}
-      and lower(name) in (select lower(gone) from unnest(${names}::text[]) gone)`.execute(db)
