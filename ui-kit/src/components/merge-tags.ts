@@ -1,43 +1,63 @@
-/** Personal fields as people see and write them: {{first name|there}}. */
+/** Personal fields as people see and write them: {{contact:first_name|there}}. */
 
 export interface MergeFieldName {
+  /** Where the data comes from and the field, such as `contact:first_name`. */
   id: string
   label: string
+  /** The heading above the fields of the same source, such as "Contact". */
+  group?: string
 }
 
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 const letters = (text: string) => plain(text).replace(/[\s_-]/g, '')
 
-/** The fields with these letters in their name. */
+/** The fields with these letters in their name, or else those of a source with these letters. */
 export function searchFields(fields: MergeFieldName[], words: string) {
   const wanted = letters(words)
-  return fields.filter(
-    ({ id, label }) => letters(label).includes(wanted) || letters(id).startsWith(wanted),
+  const found = fields.filter(
+    ({ id, label }) =>
+      letters(label).includes(wanted) || letters(nameOf(id)).startsWith(wanted),
   )
+  return found.length ? found : fields.filter(({ id }) => letters(id).startsWith(wanted))
 }
 
-/** The only field with this name, or with this id, as in {{firstName}}. */
+/** Without the source. */
+const nameOf = (id: string) => id.slice(id.indexOf(':') + 1)
+
+/**
+ * The field with this id. Someone can leave out the source, or write what the field is called, as in
+ * {{first name}}, as long as it can only be one.
+ */
 export function findField(fields: MergeFieldName[], words: string) {
   const wanted = letters(words)
-  const same = fields.filter(({ id, label }) => [letters(label), letters(id)].includes(wanted))
-  return same.length === 1 ? same[0]!.id : undefined
+  const ways = [
+    ({ id }: MergeFieldName) => id,
+    ({ id }: MergeFieldName) => nameOf(id),
+    ({ label }: MergeFieldName) => label,
+  ]
+  for (const way of ways) {
+    const same = fields.filter((field) => letters(way(field)) === wanted)
+    if (same.length) return same.length === 1 ? same[0]!.id : undefined
+  }
 }
+
+/** Something that is written as a field, also when nobody knows it now. */
+const isWhole = (name: string) => /^[a-z][a-z0-9-]*:[a-z][a-z0-9_]*(\.value)?$/.test(name)
 
 /** The longest text for when a field is empty. */
 const most = 200
 
-export function tagOf(fields: MergeFieldName[], field: string, fallback = '') {
-  const name = (fields.find(({ id }) => id === field)?.label ?? field).toLowerCase()
+export function tagOf(field: string, fallback = '') {
   // These would end the tag too early.
   const rest = fallback.replace(/[{}]/g, '').replace(/\s+/g, ' ')
-  return `{{${name}${rest && `|${rest}`}}}`
+  return `{{${field}${rest && `|${rest}`}}}`
 }
 
 /** A new tag, always with its |, and the place after that. Someone goes on typing there. */
-export function openTag(fields: MergeFieldName[], field: string, fallback = '') {
-  const start = tagOf(fields, field).slice(0, -2)
+export function openTag(field: string, fallback = '') {
+  const start = tagOf(field).slice(0, -2)
   const rest = fallback.trim()
-    ? tagOf(fields, field, fallback.trim()).slice(start.length + 1, -2)
+    ? tagOf(field, fallback.trim()).slice(start.length + 1, -2)
     : ''
   const from = start.length + 1
   return { tag: `${start}|${rest}}}`, from, to: from + rest.length }
@@ -47,8 +67,10 @@ export interface MergeTag {
   start: number
   end: number
   text: string
-  /** Without it, there is no such field, or the tag has no end. */
+  /** Without it, this is no field, or the tag has no end. */
   field?: string
+  /** False for a field that is not there now, for example because its plugin is gone. */
+  isKnown: boolean
   fallback: string
   /** Where the text for when it is empty starts and ends. */
   from: number
@@ -64,9 +86,12 @@ export function readTags(text: string, fields: MergeFieldName[]): MergeTag[] {
     const end = start + all.length
     const isClosed = name !== undefined
     const fallback = rest.slice(1).trim()
-    const field = isClosed && fallback.length <= most ? findField(fields, name) : undefined
+    const known = isClosed && fallback.length <= most ? findField(fields, name) : undefined
+    const whole = isClosed && fallback.length <= most && isWhole(name.trim())
+    const field = known ?? (whole ? name.trim() : undefined)
     const from = isClosed ? start + 2 + name.length + (rest ? 1 : 0) : end
-    return { start, end, text: all, field, fallback, isClosed, from, to: isClosed ? end - 2 : end }
+    const to = isClosed ? end - 2 : end
+    return { start, end, text: all, field, isKnown: Boolean(known), fallback, isClosed, from, to }
   })
 }
 

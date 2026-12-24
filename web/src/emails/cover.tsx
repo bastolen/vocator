@@ -25,14 +25,12 @@ const nothing = () => {}
 
 /** Someone types in a part of the cover as in a heading or a button. */
 function usePart(part: Part, block: Cover, label: string, tools: Tools) {
-  const { fields } = useWords(emailWords)
   const now = useRef(block)
   now.current = block
   return useTextEditor({
     kind: part === 'button' ? 'button' : 'heading',
     written: { lines: [{ text: block[part] }] },
     label,
-    fields,
     onLines: (lines: Item[]) => tools.change({ ...now.current, [part]: lines[0]?.text ?? [] }),
     ...{ onPieces: nothing, onStart: nothing, onLeave: nothing },
   })

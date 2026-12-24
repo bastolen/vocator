@@ -58,6 +58,7 @@ export {
   Tip,
   type FindAnythingProps,
   type FoundItem,
+  type MenuGroup,
   type MenuItem,
   type MenuProps,
   type MenuRow,
@@ -66,6 +67,7 @@ export {
   type TriggerProps,
 } from './components/menus.tsx'
 export {
+  fieldItems,
   MergeTextField,
   type MergeTextFieldProps,
   type TextPart,

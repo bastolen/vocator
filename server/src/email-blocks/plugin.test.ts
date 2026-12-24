@@ -42,7 +42,7 @@ test('a plugin draws its block, and Vocator adds what someone chose', async () =
       plain: ({ text }, tools) => `${tools.text(text)} ${tools.link('https://a.test')}`,
     },
     {
-      settings: { text: [{ type: 'field', field: 'firstName', fallback: '<friend>' }] },
+      settings: { text: [{ type: 'field', field: 'contact:first_name', fallback: '<friend>' }] },
       align: 'center',
       style: {
         background: '#112233',

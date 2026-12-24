@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from
 import { Button, IconButton } from './actions.tsx'
 import { cx } from './base.tsx'
 import { box, edge, FieldFrame, type FieldProps } from './fields.tsx'
-import { Menu } from './menus.tsx'
+import { Menu, type MenuGroup, type MenuItem } from './menus.tsx'
 import { useText } from './language.tsx'
 import { clearPaint, paintTags } from './merge-paint.ts'
 import { openTag, rangeOf, readTags, readText, tagAt, tagOf } from './merge-tags.ts'
@@ -32,7 +32,7 @@ export interface MergeTextFieldProps extends Omit<FieldProps, 'height' | 'invali
   name?: string
 }
 
-/** Text with personal fields in it, written as {{first name|there}}. */
+/** Text with personal fields in it, written as {{contact:first_name|there}}. */
 export function MergeTextField({
   value,
   onChange,
@@ -47,23 +47,24 @@ export function MergeTextField({
   const text = useText()
   const editor = useRef<HTMLDivElement>(null)
   /** What the editor shows now, to notice a new value from outside. */
-  const shown = useRef<{ value: TextPart[]; names: string }>(undefined)
+  const shown = useRef<TextPart[]>(undefined)
   /** Where someone was typing, because the menu takes the focus away. */
   const caret = useRef<number>(undefined)
   const [news, setNews] = useState('')
-  // Another language has other names for the fields.
-  const names = fields.map(({ label }) => label).join()
+  // The colors depend on which fields there are.
+  const known = fields.map(({ id }) => id).join()
 
   // The browser changes the text itself while someone types, so React stays out of it.
   useEffect(() => {
-    if (value === shown.current?.value && names === shown.current.names) return
-    shown.current = { value, names }
+    if (value === shown.current) return
+    shown.current = value
     caret.current = undefined
     editor.current!.textContent = value
-      .map((part) => (part.type === 'text' ? part.text : tagOf(fields, part.field, part.fallback)))
+      .map((part) => (part.type === 'text' ? part.text : tagOf(part.field, part.fallback)))
       .join('')
     paint()
   })
+  useEffect(paint, [known])
   useEffect(() => {
     const element = editor.current!
     return () => clearPaint(element)
@@ -74,9 +75,9 @@ export function MergeTextField({
     const read = readText(editor.current!)
     paintTags(
       editor.current!,
-      readTags(read.text, fields).map(({ start, end, field }) => ({
+      readTags(read.text, fields).map(({ start, end, isKnown }) => ({
         range: rangeOf(read, start, end),
-        isKnown: Boolean(field),
+        isKnown,
       })),
     )
   }
@@ -96,7 +97,7 @@ export function MergeTextField({
     // An empty editor still has one line break.
     const written = text === '\n' ? '' : text
     const value = partsOf(multiline ? written : written.replace(/\n/g, ' '), fields)
-    shown.current = { value, names }
+    shown.current = value
     paint()
     onChange(value)
   }
@@ -115,7 +116,7 @@ export function MergeTextField({
       start ??= Math.min(caret.current ?? Infinity, read.text.length)
       if (!typed) start = tagAt(readTags(read.text, fields), start)?.end ?? start
       select(rangeOf(read, start, end ?? start))
-      const { tag, from, to } = openTag(fields, field, fallback)
+      const { tag, from, to } = openTag(field, fallback)
       // The only way that Undo knows about.
       document.execCommand('insertText', false, tag)
       select(rangeOf(readText(element), start + from, start + to))
@@ -135,8 +136,8 @@ export function MergeTextField({
   }
 
   const wrong = value
-    .flatMap((part) => (part.type === 'text' ? readTags(part.text, fields) : []))
-    .find(({ isClosed }) => isClosed)
+    .flatMap((part) => readTags(part.type === 'text' ? part.text : tagOf(part.field), fields))
+    .find(({ isClosed, isKnown }) => isClosed && !isKnown)
   const error = frame.error ?? (wrong && text.unknownTag(wrong.text))
 
   return (
@@ -147,7 +148,7 @@ export function MergeTextField({
         aside={
           <Menu
             align="end"
-            items={fields.map(({ id, label }) => ({ label, onSelect: () => add(id) }))}
+            items={fieldItems(fields, add)}
             trigger={(open) =>
               compact ? (
                 <IconButton
@@ -217,6 +218,22 @@ export function MergeTextField({
         {news}
       </span>
     </div>
+  )
+}
+
+/** The fields for in a menu. With more than one source, each has its own heading. */
+export function fieldItems(
+  fields: MergeFieldName[],
+  onSelect: (field: string) => void,
+): (MenuItem | MenuGroup)[] {
+  const groups = new Map<string, MenuItem[]>()
+  for (const { id, label, group = '' } of fields) {
+    const items = groups.get(group) ?? []
+    groups.set(group, [...items, { label, onSelect: () => onSelect(id) }])
+  }
+  if (groups.size < 2) return [...groups.values()].flat()
+  return [...groups].flatMap(([group, items]): (MenuItem | MenuGroup)[] =>
+    group ? [{ group, items }] : items,
   )
 }
 

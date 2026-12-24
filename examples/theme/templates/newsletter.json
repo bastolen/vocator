@@ -14,7 +14,7 @@
         {
           "text": [
             { "type": "text", "text": "Hello " },
-            { "type": "field", "field": "firstName", "fallback": "there" },
+            { "type": "field", "field": "contact:first_name", "fallback": "there" },
             { "type": "text", "text": ", the first flowers are out." }
           ]
         }

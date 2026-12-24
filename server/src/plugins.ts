@@ -3,7 +3,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ServerPlugin } from '@vocator/plugin-kit/server'
-import { FieldType } from './field-types.ts'
+import { FieldName, FieldType } from './field-types.ts'
+import type { MergeSource } from './merge-sources.ts'
 import { corePermissions, usualTitles, type PluginPermissions } from './permissions.ts'
 
 /** Where the screens of a plugin are in the menu. */
@@ -121,6 +122,13 @@ export interface ActivityKind {
  *
  *   "fieldTypes": [{ "key": "stars", "title": "Stars", "base": "number" }]
  *
+ * It can add a source of merge tags, for what emails can fill in. This one is `{{event:title}}`:
+ *
+ *   "mergeSources": [{
+ *     "key": "event", "title": "Event", "titles": { "nl": "Evenement" },
+ *     "fields": [{ "name": "title", "title": "Event title", "sample": "Wheel throwing" }]
+ *   }]
+ *
  * It has one or both of these files:
  *
  *   dist/server.js         adds API routes, loaded when Vocator starts
@@ -138,6 +146,7 @@ export interface Plugin extends PluginPermissions {
   blocks: PluginBlockInfo[]
   parts: PluginPart[]
   fieldTypes: PluginFieldType[]
+  mergeSources: MergeSource[]
   /** What is wrong in its package.json. It does not start then, and adds no permissions. */
   problem?: string
   serverFile?: string
@@ -174,6 +183,15 @@ function findProblem(pluginsDir: string, before: string[]) {
       return { packageName, message: `${twin.packageName} already uses the id "${added.id}".` }
     }
     if (added.problem) return { packageName, message: added.problem }
+    for (const { id } of added.mergeSources) {
+      const other = plugins.find(
+        (plugin) => plugin !== added && plugin.mergeSources.some((source) => source.id === id),
+      )
+      if (other) {
+        const message = `${other.packageName} already has the source of merge tags "${id}".`
+        return { packageName, message }
+      }
+    }
   }
 }
 
@@ -246,6 +264,14 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
     fieldTypes: (problem ? [] : ((vocator as Manifest).fieldTypes ?? [])).map(
       ({ key, title, titles = {}, base }) => ({ key, title, titles, base: base as FieldType }),
     ),
+    mergeSources: (problem ? [] : ((vocator as Manifest).mergeSources ?? [])).map(
+      ({ key, title, titles = {}, fields }) => ({
+        ...{ id: key, title, titles },
+        fields: fields.map(({ name, title, titles = {}, sample = title }) => ({
+          ...{ id: `${key}:${name}`, title, titles, sample },
+        })),
+      }),
+    ),
     serverFile: existsSync(serverFile) ? serverFile : undefined,
     screenDir: existsSync(join(screenDir, 'index.js')) ? screenDir : undefined,
   }
@@ -268,6 +294,12 @@ interface Manifest {
     permission?: string
   }[]
   fieldTypes?: { key: string; title: string; titles?: Record<string, string>; base: string }[]
+  mergeSources?: {
+    key: string
+    title: string
+    titles?: Record<string, string>
+    fields: { name: string; title: string; titles?: Record<string, string>; sample?: string }[]
+  }[]
   categories?: { id: string; title: string; titles?: Record<string, string> }[]
   permissions?: {
     key: string
@@ -383,6 +415,28 @@ function findFieldTypeMistake({ fieldTypes = [] }: Manifest) {
   }
 }
 
+function findSourceMistake({ mergeSources = [] }: Manifest) {
+  const keys = new Set(['contact'])
+  for (const { key, title, fields } of mergeSources) {
+    if (typeof key !== 'string' || !/^[a-z][a-z0-9-]{0,59}$/.test(key)) {
+      return `"${key}" cannot be the key of a source of merge tags.`
+    }
+    if (keys.has(key)) return `There is already a source of merge tags "${key}".`
+    if (!title) return `The source of merge tags "${key}" has no title.`
+    if (!Array.isArray(fields) || !fields.length) return `The source "${key}" has no fields.`
+    const names = new Set<string>()
+    for (const { name, title } of fields) {
+      if (!FieldName.safeParse(name).success) {
+        return `"${name}" cannot be the name of a field of the source "${key}".`
+      }
+      if (names.has(name)) return `The field "${name}" is in the source "${key}" twice.`
+      if (!title) return `The field "${name}" of the source "${key}" has no title.`
+      names.add(name)
+    }
+    keys.add(key)
+  }
+}
+
 /** Says what is wrong in a package.json, for the one who makes the plugin. */
 function findMistake(manifest: Manifest) {
   const { id, categories = [], permissions = [] } = manifest
@@ -407,7 +461,8 @@ function findMistake(manifest: Manifest) {
     findMenuMistake(manifest) ??
     findBlockMistake(manifest) ??
     findPartMistake(manifest) ??
-    findFieldTypeMistake(manifest)
+    findFieldTypeMistake(manifest) ??
+    findSourceMistake(manifest)
   )
 }
 

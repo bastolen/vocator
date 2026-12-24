@@ -11,8 +11,8 @@ import {
   leavesOf,
   patternsIn,
   Words,
+  type KnownFields,
   type Part,
-  type Person,
   type Problem,
 } from './email-content.ts'
 import { mayEmail } from './email-limits.ts'
@@ -28,6 +28,8 @@ import { fail } from './errors.ts'
 import { dropHtml, findHtml, finish, keepHtml, listHtml, lockHtml } from './finished-html.ts'
 import { previewHeaders } from './headers.ts'
 import type { Mail } from './mail.ts'
+import { readKnown, readSample } from './merge-sources.ts'
+import { withSources } from './old-fields.ts'
 import { findPatternProblems, readContent, withPatterns } from './patterns.ts'
 import { findGone, keepPictures, picturesOf } from './pictures.ts'
 import type { Maker } from './plugin-blocks.ts'
@@ -83,12 +85,6 @@ const Which = z.object({ version: z.uuid().optional() })
 const Preview = Which.extend({ person: z.enum(['sample', 'nobody']).default('sample') })
 const Test = Which.extend({ to: Email })
 
-/** Who an email is shown for until there are contacts. With `nobody`, only the fallbacks show. */
-const people: Record<'sample' | 'nobody', Person> = {
-  sample: { firstName: 'Noor', lastName: 'Bakker', email: 'noor@example.com' },
-  nobody: {},
-}
-
 interface Options {
   db: Kysely<Database>
   allow: PluginContext['allow']
@@ -100,6 +96,9 @@ interface Options {
 /** The routes to write emails, at `/auth/api/emails`. The emails of Vocator itself are in `emails/`. */
 export function emailsRouter({ db, allow, maker, mail }: Options) {
   const router = Router()
+  const { sources } = maker.plugins
+  /** Who an email is shown for. With `nobody`, only the words for an empty field show. */
+  const findPeople = async () => ({ sample: await readSample(db, sources), nobody: {} })
 
   router.get('/', allow('emails.view'), async (_request, response) => {
     const emails = await db
@@ -155,7 +154,15 @@ export function emailsRouter({ db, allow, maker, mail }: Options) {
       .orderBy('number', 'desc')
       .execute()
     const draft = await readContent(db, email.draft)
-    response.json({ ...email, draft, problems: await allProblemsOf(draft), versions, people })
+    const problems = await allProblemsOf(draft)
+    response.json({
+      ...{ ...email, draft, problems },
+      versions: versions.map(({ subject, preview, ...version }) => ({
+        ...version,
+        ...withSources({ subject, preview }),
+      })),
+      people: await findPeople(),
+    })
   })
 
   // The draft saves by itself, so this is not in the activity log.
@@ -216,7 +223,7 @@ export function emailsRouter({ db, allow, maker, mail }: Options) {
         throw fail(409, 'Nothing changed since the last version.', 'nothing-new')
       }
       const problems = [
-        ...(await problemsOf(email.draft, maker)),
+        ...(await problemsOf(email.draft, maker, await readKnown(transaction, sources))),
         ...(await findPatternProblems(transaction, email.draft, maker)),
       ]
       if (problems.length) throw fail(400, 'This email is not finished.', 'not-finished')
@@ -271,7 +278,7 @@ export function emailsRouter({ db, allow, maker, mail }: Options) {
       const isNewest = old.number === (await newestNumber(transaction, id))
       await transaction
         .updateTable('emails')
-        .set({ draft: old.content, revision: next })
+        .set({ draft: withSources(old.content), revision: next })
         .set({ changedBy: request.user.id, changedAt: sql`now()` })
         // Then the draft is the same as what was published last, so there is nothing to publish.
         .set(isNewest ? { publishedRevision: next } : {})
@@ -315,7 +322,7 @@ export function emailsRouter({ db, allow, maker, mail }: Options) {
     const { id } = Id.parse(request.params)
     const { version, person } = Preview.parse(request.query)
     const { html } = await find(id, version)
-    response.set(previewHeaders).type('html').send(fillHtml(html, people[person]))
+    response.set(previewHeaders).type('html').send(fillHtml(html, (await findPeople())[person]))
   })
 
   /** To use somewhere else, where nobody fills in the fields. So it has the fallbacks. */
@@ -323,7 +330,7 @@ export function emailsRouter({ db, allow, maker, mail }: Options) {
     const { id } = Id.parse(request.params)
     const { version } = Which.parse(request.query)
     const { html } = await find(id, version)
-    response.json({ html: fillHtml(html, people.nobody) })
+    response.json({ html: fillHtml(html, {}) })
   })
 
   /** The saved draft as MJML, to go on in code. */
@@ -354,12 +361,13 @@ export function emailsRouter({ db, allow, maker, mail }: Options) {
     if (!(await mayEmail(db, request.user.id, 'test'))) {
       throw fail(429, 'You can send 20 tests in an hour.', 'too-many-tests')
     }
+    const { sample } = await findPeople()
     try {
       await mail.send({
         to,
-        subject: `[Test] ${fillSubject(subject, people.sample)}`.trim(),
-        html: fillHtml(html, people.sample),
-        text: fill(plain, people.sample),
+        subject: `[Test] ${fillSubject(subject, sample)}`.trim(),
+        html: fillHtml(html, sample),
+        text: fill(plain, sample),
         attachments: [],
         // A draft can have half an address.
         ...(replyTo && isGoodAddress(replyTo.trim()) && { replyTo: replyTo.trim() }),
@@ -413,7 +421,7 @@ export function emailsRouter({ db, allow, maker, mail }: Options) {
     // What is about the whole email has no block, so it comes first.
     const placeOf = ({ at }: Problem) => order.findIndex((id) => at === id || at === `${id}-link`)
     const problems = [
-      ...(await problemsOf(content, maker)),
+      ...(await problemsOf(content, maker, await readKnown(db, sources))),
       ...(await findPatternProblems(db, content, maker)),
       ...(await findGone(db, content)),
     ]
@@ -424,8 +432,15 @@ export function emailsRouter({ db, allow, maker, mail }: Options) {
 }
 
 /** Also what MJML says about code that someone wrote. */
-async function problemsOf(content: Content, { plugins }: Maker): Promise<Problem[]> {
-  const problems = [...findProblems(content), ...(await findPluginProblems(content, plugins))]
+async function problemsOf(
+  content: Content,
+  { plugins }: Maker,
+  known: KnownFields,
+): Promise<Problem[]> {
+  const problems = [
+    ...findProblems(content, known),
+    ...(await findPluginProblems(content, plugins)),
+  ]
   const detail = await findMistake(content, plugins)
   return detail ? [...problems, { at: 'mjml', problem: 'code', detail }] : problems
 }

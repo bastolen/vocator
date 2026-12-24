@@ -1,5 +1,5 @@
 import { PaperPlaneTiltIcon } from '@phosphor-icons/react'
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+import { api, MergeFieldsContext, useApi, useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
   Content,
@@ -19,9 +19,10 @@ import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { Details } from './details.tsx'
-import { useDraft, type Email, type Problem, type Version } from './draft.ts'
+import { nameOf, useDraft, type Email, type Problem, type Version } from './draft.ts'
 import { EmailMenu } from './email-menu.tsx'
 import { State } from './emails-page.tsx'
+import { useMergeSources } from './merge-fields.ts'
 import { NotSaved, useLeave, useSay } from './not-saved.tsx'
 import { isDraft, Preview, useVersions } from './preview.tsx'
 import { Versions } from './versions.tsx'
@@ -41,17 +42,23 @@ export function EmailPage({ canEmail }: { canEmail: boolean }) {
   const { may } = useUser()
   const { id } = useParams()
   const answer = useApi<Email>(`/emails/${id}`)
-  if (!answer.data) {
+  const { isLoading, fields } = useMergeSources()
+  if (!answer.data || isLoading) {
     return (
       <Page title={own.emails} back="/emails">
-        <Content {...answer} kind="form">
+        <Content {...answer} {...(answer.data && { state: 'loading' })} kind="form">
           {() => null}
         </Content>
       </Page>
     )
   }
   const props = { email: answer.data, reload: answer.reload, canEmail }
-  return may('emails.edit') ? <EditEmail key={id} {...props} /> : <ReadEmail key={id} {...props} />
+  if (!may('emails.edit')) return <ReadEmail key={id} {...props} />
+  return (
+    <MergeFieldsContext value={fields}>
+      <EditEmail key={id} {...props} />
+    </MergeFieldsContext>
+  )
 }
 
 /** The tab and the version are in the address, so Back and a reload keep them. */
@@ -371,7 +378,7 @@ function SendTest({
       onClose={onClose}
       onSubmit={send}
       title={text.sendTest}
-      intro={text.testText(`${sample.firstName} ${sample.lastName}`)}
+      intro={text.testText(nameOf(sample))}
       actions={
         <>
           <Button type="button" kind="second" onClick={onClose}>

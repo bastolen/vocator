@@ -50,6 +50,7 @@ import {
 } from '@phosphor-icons/react'
 import type { Editor } from '@tiptap/core'
 import { useEditorState } from '@tiptap/react'
+import { useMergeFields } from '@vocator/plugin-kit/screen'
 import {
   Button,
   ColorChoices,
@@ -58,6 +59,7 @@ import {
   Field,
   IconButton,
   Key,
+  fieldItems,
   Menu,
   NumberField,
   Popover,
@@ -713,9 +715,10 @@ export function TextButtons({
       className={active ? 'bg-surface-strong text-link' : undefined}
     />
   )
+  const fields = useMergeFields()
   function add(field: string) {
     // The menu gives the focus back to its button first.
-    requestAnimationFrame(() => insertField(editor, text.fields, field))
+    requestAnimationFrame(() => insertField(editor, fields, field))
   }
   return (
     <>
@@ -764,10 +767,7 @@ export function TextButtons({
         </>
       )}
       <Menu
-        items={Object.entries(text.fields).map(([field, label]) => ({
-          label,
-          onSelect: () => add(field),
-        }))}
+        items={fieldItems(fields, add)}
         trigger={(open) => <IconButton {...open} icon={UserIcon} label={text.addField} />}
       />
     </>
@@ -1058,7 +1058,6 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
     written: wordsOf(block),
     label,
     hintId: type === 'list' ? `${block.id}-keys` : undefined,
-    fields: text.fields,
     onLines(lines) {
       const block = now.current
       if (block.type === 'text' || block.type === 'quote') tools.change({ ...block, lines })

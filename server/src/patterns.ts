@@ -19,6 +19,8 @@ import { fail } from './errors.ts'
 import { finish, keepHtml, lockHtml } from './finished-html.ts'
 import { guard } from './guards.ts'
 import { previewHeaders } from './headers.ts'
+import { readKnown } from './merge-sources.ts'
+import { withSources } from './old-fields.ts'
 import { notAllowed } from './permissions.ts'
 import { findGone, keepPatternPictures, keepPictures } from './pictures.ts'
 import type { Maker } from './plugin-blocks.ts'
@@ -124,7 +126,7 @@ export function patternsRouter({ db, allow, maker }: Options) {
     if (synced && !request.user.may('emails.edit')) throw notAllowed()
     // Made of blocks in an email, it is live right away. That email shows a synced one now.
     const published = content ?? null
-    if (synced && published) await checkSynced(published, maker)
+    if (synced && published) await checkSynced(db, published, maker)
     const revision = crypto.randomUUID().replaceAll('-', '')
     const id = await db.transaction().execute(async (transaction) => {
       const { id } = await transaction
@@ -328,7 +330,7 @@ export function patternsRouter({ db, allow, maker }: Options) {
         throw fail(409, 'Nothing changed since you published it.', 'nothing-new')
       }
       const content = pattern.draft
-      if (synced) await checkSynced(content, maker)
+      if (synced) await checkSynced(transaction, content, maker)
       // Someone can fill in the rest of a normal one in each email.
       else if (!content.blocks.length) throw notFinished()
       await transaction
@@ -409,7 +411,7 @@ export function patternsRouter({ db, allow, maker }: Options) {
   })
 
   const problemsOf = async ({ blocks }: PatternContent) => [
-    ...findBlockProblems(blocks),
+    ...findBlockProblems(blocks, await readKnown(db, maker.plugins.sources)),
     ...(await findPluginProblems({ blocks }, maker.plugins)),
     ...(await findPatternProblems(db, { blocks }, maker)),
     ...(await findGone(db, { blocks })),
@@ -436,7 +438,7 @@ async function renew(transaction: Kysely<Database>, id: string, maker: Maker) {
   let count = 0
   for (const version of versions) {
     const theme = version.theme ?? { theme: ownLook, css: '' }
-    const made = await finish(transaction, version.content, theme, maker)
+    const made = await finish(transaction, withSources(version.content), theme, maker)
     // Its live version still has the block, so the new one would lose it.
     if (made.leftOut.length) throw pluginGone()
     checkLimits(made.content)
@@ -527,7 +529,7 @@ export async function readContent<Any extends { blocks: Block[] }>(
 
 /**
  * The places of synced patterns that are not there any more, not even as a deleted one, and of those
- * with a block of a plugin that does not work.
+ * with a block of a plugin that does not work, or a personal field that is gone.
  */
 export async function findPatternProblems(
   db: Kysely<Database>,
@@ -536,19 +538,25 @@ export async function findPatternProblems(
 ): Promise<Problem[]> {
   // The blocks behind code are not in the email.
   if (mjml !== undefined) return []
-  const known = await findBlocks(db, blocks)
+  const patterns = await findBlocks(db, blocks)
+  const known = patterns.size ? await readKnown(db, plugins.sources) : undefined
   const problems: Problem[] = []
   for (const block of blocks) {
     if (block.type !== 'pattern') continue
-    const inside = known.get(block.pattern)
+    const inside = patterns.get(block.pattern)
     if (!inside) problems.push({ at: block.id, problem: 'pattern' })
     else {
-      const [first] = await findPluginProblems({ blocks: inside }, plugins, 'drawing')
+      const [first] = [
+        ...(await findPluginProblems({ blocks: inside }, plugins, 'drawing')),
+        ...findBlockProblems(inside, known).filter(isAboutField),
+      ]
       if (first) problems.push({ ...first, at: block.id })
     }
   }
   return problems
 }
+
+const isAboutField = ({ problem }: Problem) => problem === 'tag' || problem === 'source'
 
 const emptyPattern = (): PatternContent => ({
   format: 3,
@@ -558,9 +566,10 @@ const emptyPattern = (): PatternContent => ({
 const hasInside = ({ blocks }: PatternContent) => patternsIn(blocks).length > 0
 
 /** What everyone can get has to be finished, and never has another synced pattern in it. */
-async function checkSynced(content: PatternContent, { plugins }: Maker) {
+async function checkSynced(db: Kysely<Database>, content: PatternContent, { plugins }: Maker) {
   if (hasInside(content)) throw patternInside()
-  if (findBlockProblems(content.blocks).length) throw notFinished()
+  const known = await readKnown(db, plugins.sources)
+  if (findBlockProblems(content.blocks, known).length) throw notFinished()
   if ((await findPluginProblems(content, plugins)).length) throw notFinished()
 }
 

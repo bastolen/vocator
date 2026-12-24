@@ -19,7 +19,10 @@ import {
 import { ownLook } from './email-style.ts'
 
 const text = (text: string): Part => ({ type: 'text', text })
-const firstName = (fallback: string): Part => ({ type: 'field', field: 'firstName', fallback })
+const firstName = (fallback: string): Part => ({
+  ...{ type: 'field', field: 'contact:first_name' },
+  fallback,
+})
 const line = (...text: Part[]): Line => ({ text })
 const email = (blocks: Block[], subject = [text('Hello')], preview: Part[] = []) =>
   Content.parse({ format: 3, subject, preview, blocks })
@@ -52,46 +55,51 @@ test('every kind of block becomes HTML and plain text', async () => {
 })
 
 test('a personal field in the address of a link is encoded, and never changes the website', async () => {
-  const link = 'https://example.com/{{lastName}}?name={{firstName|dear friend}}&b=2#{{email|none}}'
+  const query = '?name={{contact:first_name|dear friend}}&b=2#{{contact:email|none}}'
+  const link = `https://example.com/{{contact:last_name}}${query}`
   const blocks: Block[] = [
     { id: 'a', type: 'button', text: [text('Join')], link },
     {
       id: 'b',
       type: 'text',
-      lines: [line({ type: 'text', text: 'Here', link }, text(' {{email}}'))],
+      lines: [line({ type: 'text', text: 'Here', link }, text(' {{contact:email}}'))],
     },
   ]
   const content = { ...email(blocks), utm: { source: 'news' } }
   // The editor makes a field of this one, but it is still here as text.
-  expect(findProblems(content)).toMatchObject([{ problem: 'tag', detail: '{{email}}' }])
+  expect(findProblems(content)).toMatchObject([{ problem: 'tag', detail: '{{contact:email}}' }])
   const { html, plain } = await render(content)
-  const person = { firstName: 'Ada & "Bo"?', lastName: '../x', email: 'a@example.com' }
+  const person = {
+    'contact:first_name': 'Ada & "Bo"?',
+    'contact:last_name': '../x',
+    'contact:email': 'a@example.com',
+  }
   const filled =
     'https://example.com/..%2Fx?name=Ada%20%26%20%22Bo%22%3F&b=2&utm_source=news#a%40example.com'
   const empty = 'https://example.com/?name=dear%20friend&b=2&utm_source=news#none'
   // Only in an address. In a text, someone wrote the braces themselves.
-  expect(fill(plain, person)).toBe(`Join: ${filled}\n\nHere (${filled}) {{email}}`)
-  expect(fill(plain, {})).toBe(`Join: ${empty}\n\nHere (${empty}) {{email}}`)
+  expect(fill(plain, person)).toBe(`Join: ${filled}\n\nHere (${filled}) {{contact:email}}`)
+  expect(fill(plain, {})).toBe(`Join: ${empty}\n\nHere (${empty}) {{contact:email}}`)
   expect(fillHtml(html, person).split(`href="${filled.replaceAll('&', '&#38;')}"`)).toHaveLength(3)
   // Whoever sends it can put another address in its place, and still knows the whole one.
   expect(html.filter((piece) => typeof piece === 'object' && 'address' in piece)).toHaveLength(2)
 
   // The same as code.
   const mjml = await toMjml(content)
-  expect(mjml).toContain('?name={{firstName|dear friend}}&#38;b=2#{{email|none}}"')
+  expect(mjml).toContain('?name={{contact:first_name|dear friend}}&#38;b=2#{{contact:email|none}}"')
   const coded = await render({ ...content, mjml })
   expect(fill(coded.plain, person)).toContain(filled)
-  expect(fill(coded.plain, person)).toContain('{{email}}')
+  expect(fill(coded.plain, person)).toContain('{{contact:email}}')
 
   const problemOf = (link: string) =>
     findProblems(email([{ id: 'a', type: 'button', text: [text('Join')], link }]))[0]?.problem
   for (const bad of [
-    '{{email}}',
-    'https://{{firstName}}.example.com/',
-    'https://example.com{{firstName}}',
-    'https://example.com\\{{firstName}}',
-    'mailto:{{email}}',
-    'javascript:alert({{firstName}})',
+    '{{contact:email}}',
+    'https://{{contact:first_name}}.example.com/',
+    'https://example.com{{contact:first_name}}',
+    'https://example.com\\{{contact:first_name}}',
+    'mailto:{{contact:email}}',
+    'javascript:alert({{contact:first_name}})',
   ]) {
     expect([bad, problemOf(bad)]).toEqual([bad, 'link-field'])
   }
@@ -107,7 +115,7 @@ test('nothing that someone writes becomes a tag, also not one of MJML', async ()
     '<mj-include path="./package.json" />',
     '<!--[if mso]><b>office</b><![endif]-->',
     '"><img src=x onerror=alert(1)>',
-    '{{ firstName }} [[ firstName ]]',
+    '{{contact:first_name }} [[ firstName ]]',
   ].join('\n')
   const { html, plain } = await render(
     email(
@@ -120,12 +128,12 @@ test('nothing that someone writes becomes a tag, also not one of MJML', async ()
       [text(bad)],
     ),
   )
-  for (const page of [fillHtml(html, {}), fillHtml(html, { firstName: bad })]) {
+  for (const page of [fillHtml(html, {}), fillHtml(html, { 'contact:first_name': bad })]) {
     expect(page).not.toMatch(/<(script|mj-|img|b>)/)
     expect(page).not.toContain('denied')
     expect(page).not.toContain('"private"')
     expect(page).toContain('&#60;mj-include path=&#34;/etc/passwd&#34;')
-    expect(page).toContain('{{ firstName }}')
+    expect(page).toContain('{{contact:first_name }}')
     // Outside the quotes of an attribute there is nothing either.
     expect(page.replace(/"[^"]*"/g, '')).not.toMatch(/<[^>]* onerror/)
   }
@@ -138,19 +146,19 @@ test('a field is a place that each person fills in, with a fallback', async () =
     [text('For\n'), firstName('you')],
   )
   const { html, plain } = await render(content)
-  expect(plain).toEqual(['Hi ', { field: 'firstName', fallback: 'there' }, '!'])
+  expect(plain).toEqual(['Hi ', { field: 'contact:first_name', fallback: 'there' }, '!'])
   expect(html.filter((piece) => typeof piece !== 'string').length).toBeGreaterThan(1)
 
-  expect(fill(plain, { firstName: 'Ada' })).toBe('Hi Ada!')
-  expect(fill(plain, { firstName: '  ' })).toBe('Hi there!')
-  expect(fillHtml(html, { firstName: '<b>Ada</b> & "co"' })).toContain(
+  expect(fill(plain, { 'contact:first_name': 'Ada' })).toBe('Hi Ada!')
+  expect(fill(plain, { 'contact:first_name': '  ' })).toBe('Hi there!')
+  expect(fillHtml(html, { 'contact:first_name': '<b>Ada</b> & "co"' })).toContain(
     'Hi &#60;b&#62;Ada&#60;/b&#62; &#38; &#34;co&#34;!',
   )
   // A name that looks like a place stays a name.
   const mark = '00000000-0000-0000-0000-000000000000:0;'
-  expect(fill(plain, { firstName: mark })).toBe(`Hi ${mark}!`)
+  expect(fill(plain, { 'contact:first_name': mark })).toBe(`Hi ${mark}!`)
   // Always one line, so nothing can add a header to the email.
-  expect(fillSubject(content.subject, { firstName: 'Ada\r\nBcc: x@example.com' })).toBe(
+  expect(fillSubject(content.subject, { 'contact:first_name': 'Ada\r\nBcc: x@example.com' })).toBe(
     'For Ada Bcc: x@example.com',
   )
 })
@@ -238,7 +246,7 @@ const rich: Block[] = [
   },
   { id: 'e', type: 'list', items: [line(text('Clay')), line(firstName('you {x} | y'))] },
   { id: 'q', type: 'quote', lines: [line(text('Go <on>'))], by: 'Ada {x}', look: 'pull' },
-  { id: 'f', type: 'list', ordered: true, items: [line(text('{{firstName}}'))] },
+  { id: 'f', type: 'list', ordered: true, items: [line(text('{{contact:first_name}}'))] },
   {
     id: 'b',
     type: 'columns',
@@ -266,8 +274,8 @@ test('text has bold, links and lists, and columns have widths', async () => {
   expect(page).toContain('mj-column-per-25')
   expect(page).toContain('mj-column-per-75')
   expect(page).not.toContain('javascript')
-  expect(fill(plain, { firstName: 'Ada' })).toBe(
-    'Read all about it (https://example.com/?a=1&b=2)!\n\n- Clay\n- Ada\n\n> Go <on>\nAda {x}\n\n1. {{firstName}}\n\nWhen\n\nGo: https://example.com',
+  expect(fill(plain, { 'contact:first_name': 'Ada' })).toBe(
+    'Read all about it (https://example.com/?a=1&b=2)!\n\n- Clay\n- Ada\n\n> Go <on>\nAda {x}\n\n1. {{contact:first_name}}\n\nWhen\n\nGo: https://example.com',
   )
 })
 
@@ -308,7 +316,7 @@ test('blocks go on as MJML with the same result', async () => {
   expect(await findMistake(code)).toBeUndefined()
   const letters = (html: string) =>
     html.replace(/&#(\d+);|\s+/g, (_, n) => (n ? String.fromCharCode(n) : ''))
-  for (const person of [{}, { firstName: '<b>Ada</b>' }]) {
+  for (const person of [{}, { 'contact:first_name': '<b>Ada</b>' }]) {
     const [one, other] = [await render(content), await render(code)]
     expect(letters(fillHtml(other.html, person))).toBe(letters(fillHtml(one.html, person)))
   }
@@ -454,18 +462,18 @@ test('every link to a website has its own place, the same in the HTML and the pl
   expect(JSON.stringify(html.filter((piece) => typeof piece === 'string'))).not.toContain('utm_')
 
   const mjml =
-    '<mjml><mj-body><mj-raw><a href="https://example.com/{{firstName|you}}?b=2">Go</a></mj-raw></mj-body></mjml>'
+    '<mjml><mj-body><mj-raw><a href="https://example.com/{{contact:first_name|you}}?b=2">Go</a></mj-raw></mj-body></mjml>'
   const code = await render({ ...content, mjml })
   expect(linksIn(code.html)).toEqual([
     {
       number: 1,
-      address: ['https://example.com/', { field: 'firstName', fallback: 'you' }, '?b=2'],
+      address: ['https://example.com/', { field: 'contact:first_name', fallback: 'you' }, '?b=2'],
       utm: { source: 'news' },
     },
   ])
   expect(linksIn(code.plain)).toEqual(linksIn(code.html))
   // A name cannot change where a link goes.
-  expect(fill(code.plain, { firstName: '../x?y=&#1' })).toBe(
+  expect(fill(code.plain, { 'contact:first_name': '../x?y=&#1' })).toBe(
     'Go (https://example.com/..%2Fx%3Fy%3D%26%231?b=2&utm_source=news)',
   )
 })
@@ -473,10 +481,10 @@ test('every link to a website has its own place, the same in the HTML and the pl
 test('a version from before links had their own place still works', () => {
   const old = [
     '<a href="https://example.com?utm_source=news">',
-    { field: 'firstName', fallback: 'you' },
+    { field: 'contact:first_name', fallback: 'you' },
     '</a>',
   ] as Pieces
-  expect(fillHtml(old, { firstName: '<Ada>' })).toBe(
+  expect(fillHtml(old, { 'contact:first_name': '<Ada>' })).toBe(
     '<a href="https://example.com?utm_source=news">&#60;Ada&#62;</a>',
   )
 })
@@ -501,16 +509,16 @@ test('UTM tags also come behind links in code that someone wrote in another way'
     mjml: `<mjml><mj-body><mj-raw>
       <a class='x > y' href='https://example.com/one'>One</a>
       <a href=https://example.com/two?a=1&amp;b=2#top>Two</a>
-      <A HREF = "https://example.com/three?name={{firstName|friend}}">Three</A>
+      <A HREF = "https://example.com/three?name={{contact:first_name|friend}}">Three</A>
       <map name="m"><area alt="Four" href="https://example.com/four"></map>
-      <a href="{{email}}">Five</a>
-      <a href="mailto:{{email}}">Six</a>
+      <a href="{{contact:email}}">Five</a>
+      <a href="mailto:{{contact:email}}">Six</a>
       <a href="tel:+31201234567">Seven</a>
       <a href="#top">Eight</a>
       <a data-href="https://example.com/nine">Nine</a>
     </mj-raw></mj-body></mjml>`,
   })
-  const made = fillHtml(html, { email: 'noor@example.com' }).replaceAll('&#38;', '&')
+  const made = fillHtml(html, { 'contact:email': 'noor@example.com' }).replaceAll('&#38;', '&')
   for (const link of [
     'href="https://example.com/one?utm_source=news"',
     'href="https://example.com/two?a=1&b=2&utm_source=news#top"',

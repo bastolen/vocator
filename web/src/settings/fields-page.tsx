@@ -12,6 +12,7 @@ import {
   Button,
   Content,
   DeleteDialog,
+  Dialog,
   Empty,
   IconButton,
   Label,
@@ -33,6 +34,14 @@ import { useFieldTypes } from '../plugin-parts.tsx'
 import { useQuickTask, useTask } from '../use-task.ts'
 import { useWhen } from '../when.ts'
 import { words } from '../words.ts'
+
+/** Where a field is used. What this person may not see is only in `total`. */
+interface Use {
+  contacts: number
+  emails: { id: string; name: string }[]
+  patterns: { id: string; name: string }[]
+  total: number
+}
 
 /** Isolated, so a title in another direction does not turn the sentence around it. */
 const isolate = (title: string) => `\u2068${title}\u2069`
@@ -280,9 +289,25 @@ function DeleteField({
   const text = useWords(fieldWords)
   const own = useWords(words)
   const { number } = useLanguage()
-  const use = useApi<{ contacts: number }>(`/contact-fields/${field.id}/use`)
+  const use = useApi<Use>(`/contact-fields/${field.id}/use`)
   const { busy, run, problem } = useTask()
   const title = isolate(field.title)
+  if (!use.data) {
+    return (
+      <Dialog
+        open
+        onClose={onClose}
+        title={own.deleteQuestion(title)}
+        actions={<Button onClick={onClose}>{own.cancel}</Button>}
+      >
+        <Content {...use} kind="form">
+          {() => null}
+        </Content>
+      </Dialog>
+    )
+  }
+  const { contacts, total } = use.data
+  if (total) return <InUse title={title} use={use.data} onClose={onClose} />
   return (
     <DeleteDialog
       open
@@ -300,11 +325,38 @@ function DeleteField({
     >
       {problem ?? (
         <>
-          {use.data && `${text.filled(use.data.contacts, number(use.data.contacts))} `}
-          {text.deleteText(number(days))}
+          {text.filled(contacts, number(contacts))} {text.deleteText(number(days))}
         </>
       )}
     </DeleteDialog>
+  )
+}
+
+/** What has a merge tag of the field, with a link to each. */
+function InUse({ title, use, onClose }: { title: string; use: Use; onClose: () => void }) {
+  const text = useWords(fieldWords)
+  const own = useWords(words)
+  const { number } = useLanguage()
+  const { emails, patterns, total } = use
+  const hidden = total - emails.length - patterns.length
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={text.inUseTitle(title)}
+      intro={text.inUse}
+      actions={<Button onClick={onClose}>{text.close}</Button>}
+    >
+      <List>
+        {emails.map(({ id, name }) => (
+          <ListItem key={id} title={name} detail={text.usesEmail} to={`/emails/${id}`} />
+        ))}
+        {patterns.map(({ id, name }) => (
+          <ListItem key={id} title={name} detail={text.usesPattern} to={`/patterns/${id}`} />
+        ))}
+        {hidden > 0 && <ListItem title={text.inUseHidden(hidden, number(hidden))} />}
+      </List>
+    </Dialog>
   )
 }
 

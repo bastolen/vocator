@@ -705,3 +705,54 @@ test.each([
   const vocator = { id: 'typo', title: 'Typo', fieldTypes: [type] }
   expect(() => addPlugin(pluginsDir, makePackage('typo', { vocator }))).toThrow(message)
 })
+
+const event = {
+  ...{ key: 'event', title: 'Event', titles: { nl: 'Evenement' } },
+  fields: [{ name: 'title', title: 'Event title', sample: 'Wheel throwing' }],
+}
+
+test('a plugin adds a source of merge tags, and emails know when it is gone', async () => {
+  addPlugin(
+    pluginsDir,
+    makePackage('events', { vocator: { id: 'events', title: 'Events', mergeSources: [event] } }),
+  )
+  onTestFinished(() => {
+    if (existsSync(join(pluginsDir, 'node_modules/events'))) removePlugin(pluginsDir, 'events')
+  })
+  const send = await startApp()
+  const sources = await (await send('/auth/api/merge-sources')).json()
+  expect(sources.find(({ id }: { id: string }) => id === 'event')).toEqual({
+    ...{ id: 'event', title: 'Event', titles: { nl: 'Evenement' } },
+    fields: [{ id: 'event:title', title: 'Event title', titles: {} }],
+  })
+
+  const { id } = await (await send('/auth/api/emails', { json: { name: 'Invitation' } })).json()
+  const email = async (one = send) => (await one(`/auth/api/emails/${id}`)).json()
+  const { draft, revision } = await email()
+  const text = [{ type: 'field', field: 'event:title', fallback: '' }]
+  const content = { ...draft, subject: text, blocks: [{ id: 'a', type: 'heading', text }] }
+  const json = { name: 'Invitation', content, from: [revision], to: 'a'.repeat(32) }
+  expect(await (await send(`/auth/api/emails/${id}`, { method: 'PUT', json })).json()).toEqual({
+    problems: [],
+  })
+  const page = await send(`/auth/api/emails/${id}/preview?person=sample`)
+  expect(await page.text()).toContain('Wheel throwing')
+
+  removePlugin(pluginsDir, 'events')
+  const detail = '{{event:title}}'
+  expect((await email(await startApp())).problems).toEqual([
+    { at: 'subject', problem: 'source', detail },
+    { at: 'a', problem: 'source', detail },
+  ])
+})
+
+test.each([
+  ['the key of Vocator', { ...event, key: 'contact' }, 'There is already a source'],
+  ['a key of another plugin', { ...event, key: 'greeting' }, 'already has the source'],
+  ['a wrong key', { ...event, key: 'My event' }, 'cannot be the key'],
+  ['no fields', { ...event, fields: [] }, 'has no fields'],
+  ['a wrong field', { ...event, fields: [{ name: 'a.value', title: 'A' }] }, 'cannot be the name'],
+])('a source of merge tags with %s is not installed', (_name, source, message) => {
+  const vocator = { id: 'typo', title: 'Typo', mergeSources: [source] }
+  expect(() => addPlugin(pluginsDir, makePackage('typo', { vocator }))).toThrow(message)
+})

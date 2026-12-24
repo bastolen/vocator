@@ -191,7 +191,7 @@ export function contactFieldsRouter({ db, allow, fieldTypes }: RouterOptions) {
   })
 
   /** What someone has to know before they delete a field. */
-  router.get('/:id/use', allow('fields.view'), async ({ params }, response) => {
+  router.get('/:id/use', allow('fields.view'), async ({ params, user }, response) => {
     const { id } = Id.parse(params)
     const field = await db
       .selectFrom('contactFields')
@@ -199,7 +199,14 @@ export function contactFieldsRouter({ db, allow, fieldTypes }: RouterOptions) {
       .where('id', '=', id)
       .executeTakeFirst()
     if (!field) throw noField()
-    response.json({ contacts: await countFilled(db, field.name) })
+    const uses = await findUses(db, field.name)
+    response.json({
+      contacts: await countFilled(db, field.name),
+      // Someone who may not see emails only hears how many there are.
+      emails: user.may('emails.view') ? uses.emails : [],
+      patterns: user.may('patterns.view') ? uses.patterns : [],
+      total: uses.emails.length + uses.patterns.length,
+    })
   })
 
   router.delete('/:id', allow('fields.delete'), async (request, response) => {
@@ -213,6 +220,10 @@ export function contactFieldsRouter({ db, allow, fieldTypes }: RouterOptions) {
         .returning(['name', 'title', 'searchable'])
         .executeTakeFirst()
       if (!field) throw noField()
+      const { emails, patterns } = await findUses(transaction, field.name)
+      if (emails.length + patterns.length) {
+        throw fail(409, 'An email or a pattern uses this field.', 'field-in-use')
+      }
       if (field.searchable) await refreshSearch(transaction, field.name)
       await write(transaction, request, 'field.deleted', { id, name: field.title })
     })
@@ -470,6 +481,28 @@ async function countFilled(db: Kysely<Database>, name: string) {
     .where(sql<boolean>`fields ? ${name}`)
     .executeTakeFirstOrThrow()
   return Number(total)
+}
+
+/**
+ * The emails and patterns with a merge tag of this field: in the draft, or in what people get now.
+ * Older versions do not count, because putting one back gives a warning.
+ */
+async function findUses(db: Kysely<Database>, name: string) {
+  // As a field in a text, and as a tag in a link or in code.
+  const tag = `("field": "|\\{\\{\\s*)contact:${name}(\\.value)?\\s*["|}]`
+  type Use = { id: string; name: string }
+  const { rows: emails } = await sql<Use>`
+    select id, name from emails
+    where draft::text ~ ${tag} or (
+      select content::text from email_versions where email_id = emails.id
+      order by number desc limit 1
+    ) ~ ${tag}
+    order by lower(name), id`.execute(db)
+  const { rows: patterns } = await sql<Use>`
+    select id, name from patterns
+    where deleted_at is null and (draft::text ~ ${tag} or published::text ~ ${tag})
+    order by lower(name), id`.execute(db)
+  return { emails, patterns }
 }
 
 const write = (

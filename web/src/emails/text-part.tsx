@@ -52,7 +52,6 @@ export function TextPart({
     written: { lines },
     label,
     hintId,
-    fields: text.fields,
     onLines,
     onEmpty,
     onPaste,

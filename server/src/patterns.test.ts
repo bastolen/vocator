@@ -65,7 +65,7 @@ const footer = (words: string, link = 'https://example.com/stop'): Block[] => [
       {
         text: [
           { type: 'text', text: `${words} for ` },
-          { type: 'field', field: 'firstName', fallback: 'you' },
+          { type: 'field', field: 'contact:first_name', fallback: 'you' },
         ],
       },
     ],
@@ -427,7 +427,7 @@ test('an email has what was published of a synced pattern, with its links and fi
 
   // As code it stands alone.
   const { mjml } = await answer(send(`${emails}/${email}/mjml`))
-  expect(mjml).toContain('Clay for {{firstName|you}}')
+  expect(mjml).toContain('Clay for {{contact:first_name|you}}')
   expect(mjml).toContain('href="https://example.com/stop"')
 
   const { id: version } = await publish(`${emails}/${email}`)
@@ -441,7 +441,7 @@ test('an email has what was published of a synced pattern, with its links and fi
   expect(html).toContainEqual(link)
   expect(plain).toEqual([
     'Hi\n\nClay for ',
-    { field: 'firstName', fallback: 'you' },
+    { field: 'contact:first_name', fallback: 'you' },
     '\n\nStop: ',
     link,
   ])
@@ -538,7 +538,7 @@ test('publishing a synced pattern changes only the pattern in published emails',
   expect(now!.plain).toBe(swap(first!.plain))
   const link = { number: 1, address: ['https://example.com/new'], utm: {} }
   expect(JSON.parse(now!.html)).toContainEqual(link)
-  expect(JSON.parse(now!.html)).toContainEqual({ field: 'firstName', fallback: 'you' })
+  expect(JSON.parse(now!.html)).toContainEqual({ field: 'contact:first_name', fallback: 'you' })
   expect(await htmlOf(newest)).toHaveLength(2)
   expect(await Promise.all(quiet.map(htmlOf))).toEqual(before)
   expect((await readEmail(email)).versions).toEqual(versions)

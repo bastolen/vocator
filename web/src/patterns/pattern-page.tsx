@@ -1,4 +1,4 @@
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+import { api, MergeFieldsContext, useApi, useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
   Content,
@@ -17,6 +17,7 @@ import { useNavigate, useParams } from 'react-router'
 import type { Content as EmailContent, PatternContent } from '../../../server/src/email-content.ts'
 import { useDraft, type Doc, type Draft, type Home, type Problem } from '../emails/draft.ts'
 import { Editor } from '../emails/editor.tsx'
+import { useMergeSources } from '../emails/merge-fields.ts'
 import { NotSaved, useLeave, useSay } from '../emails/not-saved.tsx'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
@@ -54,17 +55,22 @@ export function PatternPage() {
   const { may } = useUser()
   const { id } = useParams()
   const { data, ...answer } = useApi<Pattern>(`/patterns/${id}`)
-  if (!data) {
+  const { isLoading, fields } = useMergeSources()
+  if (!data || isLoading) {
     return (
       <Page title={own.patterns} back="/patterns">
-        <Content {...answer} data={data} kind="form">
+        <Content {...answer} data={data} {...(data && { state: 'loading' })} kind="form">
           {() => null}
         </Content>
       </Page>
     )
   }
   const Pattern = may('patterns.edit') ? EditPattern : ReadPattern
-  return <Pattern key={id} pattern={data} reload={answer.reload} />
+  return (
+    <MergeFieldsContext value={fields}>
+      <Pattern key={id} pattern={data} reload={answer.reload} />
+    </MergeFieldsContext>
+  )
 }
 
 interface Props {

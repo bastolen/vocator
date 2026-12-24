@@ -388,7 +388,7 @@ test('an email in MJML can be a template too, also with a mistake in it', async 
     expect(response.status).toBe(200)
     return response.text()
   }
-  const text = '<mj-section><mj-column><mj-text>Hi {{firstName|friend}}</mj-text></mj-column>'
+  const text = '<mj-section><mj-column><mj-text>Hi {{contact:first_name|friend}}</mj-text></mj-column>'
   expect(await start('Code', code(`${text}</mj-section>`))).toContain('Hi friend')
   await start('Mistake', code(text))
   await start('Nothing', '')

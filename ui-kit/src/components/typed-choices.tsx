@@ -27,8 +27,7 @@ function findTyped(editor: HTMLElement) {
   const read = readText(line && editor.contains(line) ? line : editor)
   const caret = read.indexOf(node, selection.anchorOffset)
   const tag = tagAt(readTags(read.text, []), caret)
-  // A dot is not in a name, so it stays free for a choice such as {{country.value}}.
-  const name = /\{\{([\p{L}\p{M}\p{N} _-]{0,60})(\|?)$/u.exec(read.text.slice(0, caret))
+  const name = /\{\{([\p{L}\p{M}\p{N} _:.-]{0,120})(\|?)$/u.exec(read.text.slice(0, caret))
   const typed = name && {
     words: name[1]!,
     /** Someone just wrote the | as well. */
@@ -56,7 +55,17 @@ export function TypedChoices({ editor, label, choices, onChoose }: TypedChoicesP
   const open = options.length > 0
 
   function find(words: string) {
-    return searchFields(choices, words).map(({ id, label }) => ({ value: id, label }))
+    const found = searchFields(choices, words).map(({ id, label, group }) => ({
+      ...{ value: id, label, group },
+    }))
+    // One source needs no heading of its own.
+    const groups = new Set(choices.map(({ group }) => group))
+    // Those of one source are together, in the order of the sources.
+    return [...groups].flatMap((group) =>
+      found
+        .filter((option) => option.group === group)
+        .map((option) => (groups.size > 1 ? option : { ...option, group: undefined })),
+    )
   }
 
   function choose(field: string) {

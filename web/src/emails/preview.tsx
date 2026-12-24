@@ -16,7 +16,7 @@ import { useState } from 'react'
 import { usePhone } from '../use-phone.ts'
 import { useQuickTask } from '../use-task.ts'
 import { words } from '../words.ts'
-import { fillIn, type Content, type Email, type Person } from './draft.ts'
+import { fillIn, nameOf, type Content, type Email, type Person } from './draft.ts'
 import { emailWords } from './words.ts'
 
 /** A version by its id, or the draft. */
@@ -141,7 +141,7 @@ export function Preview({
             value={person}
             onChange={(person) => setPerson(person as 'sample')}
             options={[
-              { value: 'sample', label: text.sample(`${sample.firstName} ${sample.lastName}`) },
+              { value: 'sample', label: text.sample(nameOf(sample)) },
               { value: 'nobody', label: text.nobody },
             ]}
           />

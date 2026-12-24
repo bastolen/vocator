@@ -53,7 +53,17 @@ export const emailBlocks = { course }
 | `Look` | How the block looks in the email. Leave out buttons and fields. `look` has the colors, font and align that apply |
 | `Settings` | The fields next to the email. Leave it out when there is nothing to choose |
 
-`MergeTextField` of the UI kit is a text with personal fields, such as a first name.
+`MergeTextField` of the UI kit is a text with personal fields, such as a first name. Give it the fields that people can
+choose:
+
+```tsx title="src/screen.tsx"
+import { useMergeFields } from '@vocator/plugin-kit/screen'
+
+const fields = useMergeFields()
+return <MergeTextField label="Text" value={text} onChange={onText} fields={fields} />
+```
+
+A field in the value has an id such as `contact:first_name`.
 
 ## In the email
 
@@ -86,6 +96,44 @@ safe. `text` also fills in the personal fields. The attributes of an element are
 :::caution
 When you change the settings in a new version of your plugin, keep accepting the old ones. They are in emails that
 people made before.
+:::
+
+## Merge tags
+
+Emails can fill in [personal fields](../use/emails.md#personal-fields) from contacts, such as
+`{{contact:first_name}}`. Your plugin can add a source of its own, such as an event:
+
+```json title="package.json"
+"vocator": {
+  "id": "events",
+  "title": "Events",
+  "mergeSources": [
+    {
+      "key": "event",
+      "title": "Event",
+      "titles": { "nl": "Evenement" },
+      "fields": [
+        {
+          "name": "title",
+          "title": "Event title",
+          "titles": { "nl": "Titel van het evenement" },
+          "sample": "Wheel throwing"
+        }
+      ]
+    }
+  ]
+}
+```
+
+People find **Event title** in the list under **Event**, and the tag is `{{event:title}}`. The `sample` is what the
+preview and a test show. A key has small letters, numbers and `-`, and a name has small letters, numbers and `_`. Both
+start with a letter. You cannot use `contact` or the key of another plugin.
+
+When someone removes your plugin, emails keep the tag. Nobody can publish them until your plugin is back or the tag is
+gone.
+
+:::note
+Vocator does not send emails to contacts yet. Until then, only the preview and a test fill in the fields of your source.
 :::
 
 ## Patterns

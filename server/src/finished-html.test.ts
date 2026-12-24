@@ -10,7 +10,7 @@ const { db, url, drop } = await createTestDatabase()
 afterAll(drop)
 
 const finished = (words: string): Finished => ({
-  html: [`<p>${words}</p>`, { field: 'firstName', fallback: 'you' }],
+  html: [`<p>${words}</p>`, { field: 'contact:first_name', fallback: 'you' }],
   plain: [words],
 })
 

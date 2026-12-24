@@ -85,6 +85,16 @@ const en = {
           other: `${shown} contacts have this field filled in.`,
         })
       : 'No contact has this field filled in.',
+  inUseTitle: (title: string) => `${title} is in use`,
+  inUse: 'You cannot delete it while these use it. Take the merge tag out of them first:',
+  inUseHidden: (count: number, shown: string) =>
+    plural('en', count, {
+      one: '1 email or pattern that you may not see',
+      other: `${shown} emails and patterns that you may not see`,
+    }),
+  close: 'Close',
+  usesEmail: 'Email',
+  usesPattern: 'Pattern',
   deleteText: (days: string) =>
     `You can restore it for ${days} days. After that, its values are erased.`,
   deleted: 'Deleted fields',
@@ -180,6 +190,16 @@ const nl: typeof en = {
           other: `Bij ${shown} contacten is dit veld ingevuld.`,
         })
       : 'Bij geen enkel contact is dit veld ingevuld.',
+  inUseTitle: (title) => `${title} is in gebruik`,
+  inUse: 'Je kunt het niet verwijderen zolang deze het gebruiken. Haal de merge tag er eerst uit:',
+  inUseHidden: (count, shown) =>
+    plural('nl', count, {
+      one: '1 e-mail of patroon dat je niet mag zien',
+      other: `${shown} e-mails en patronen die je niet mag zien`,
+    }),
+  close: 'Sluiten',
+  usesEmail: 'E-mail',
+  usesPattern: 'Patroon',
   deleteText: (days) =>
     `Je kunt het ${days} dagen lang terugzetten. Daarna worden de waarden gewist.`,
   deleted: 'Verwijderde velden',

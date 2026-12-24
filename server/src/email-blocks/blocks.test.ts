@@ -13,7 +13,7 @@ import { contrast, mix, ownLook } from '../email-style.ts'
 import { iconColour } from '../social-icons.ts'
 
 const text = (text: string, look = {}): Part => ({ type: 'text', text, ...look })
-const firstName: Part = { type: 'field', field: 'firstName', fallback: 'friend' }
+const firstName: Part = { type: 'field', field: 'contact:first_name', fallback: 'friend' }
 const email = (...blocks: Block[]) =>
   Content.parse({ format: 3, subject: [text('Hello')], preview: [], blocks })
 const accepts = (block: object) =>
@@ -218,7 +218,7 @@ test('each block says what is missing', () => {
 })
 
 test('nothing that someone writes becomes a tag', async () => {
-  const bad = '"><script>alert(1)</script>{{firstName}}'
+  const bad = '"><script>alert(1)</script>{{contact:first_name}}'
   const { page } = await show(
     email(
       { id: 'a', type: 'table', rows: [[[text(bad)]]], caption: [text(bad)] as never },
