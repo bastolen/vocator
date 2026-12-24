@@ -18,7 +18,7 @@ import {
 export type Dragged = { id: string } | { type: Added } | { pattern: string; types: Kind[] }
 export type Target = Place | Beside
 
-interface Drop {
+export interface Drop {
   to: Target
   /** The line that shows where it lands, in the window. */
   line: { left: number; top: number; width: number; height: number }
@@ -36,8 +36,14 @@ interface Drag {
 
 const blocksIn = (list: Element) => [...list.querySelectorAll(':scope > li > [data-block]')]
 
-/** What is under the pointer. */
-function look(canvas: HTMLElement, blocks: Block[], { what, x: from }: Drag, x: number, y: number) {
+/** What is under the pointer. `from` is where it started. */
+export function look(
+  canvas: HTMLElement,
+  blocks: Block[],
+  { what, x: from }: Pick<Drag, 'what' | 'x'>,
+  x: number,
+  y: number,
+): Drop | undefined {
   const end = document.elementFromPoint(x, y)?.closest('[data-end]')?.getBoundingClientRect()
   if (end) {
     // Over the dashed line that is there.

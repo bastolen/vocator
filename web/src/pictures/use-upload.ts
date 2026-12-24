@@ -46,8 +46,16 @@ export function useUpload(onDone: (picture: Picture) => void) {
   return { progress, upload, problem: error ? explain(error) : undefined }
 }
 
+/** The code of what is wrong with a file, as far as that shows before it is sent. */
+export const problemOf = ({ type, size }: File) =>
+  !accept.split(',').includes(type)
+    ? 'no-picture-file'
+    : size > pictureLimits.bytes
+      ? 'picture-too-large'
+      : undefined
+
 /** Not with `api`, because `fetch` does not say how far it is. */
-function send(
+export function send(
   file: File,
   onProgress: (part: number) => void,
   onStart: (request: XMLHttpRequest) => void,

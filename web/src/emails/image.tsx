@@ -4,33 +4,37 @@ import { PictureField } from '../pictures/picture-field.tsx'
 import { finalOf, Frame, type Tools } from './block.tsx'
 import { mediaWords } from './media-words.ts'
 import { LinkField } from './link-field.tsx'
-import { PictureLook, enter, NoPicture } from './media.tsx'
+import { PictureLook, enter, NoPicture, Uploading } from './media.tsx'
 import { emailWords } from './words.ts'
 
 export function ImageBlock({ block, label, tools }: { block: Image; label: string; tools: Tools }) {
   const text = useWords(mediaWords)
   const own = useWords(emailWords)
   const { picture, alt, link } = block
+  const progress = picture ? undefined : tools.uploads.get(block.id)
+  const isUploading = progress !== undefined
   return (
     <Frame
       block={block}
       label={label}
       tools={tools}
       enterTo="picture"
-      onEnter={picture ? undefined : () => enter(block.id)}
+      onEnter={picture || isUploading ? undefined : () => enter(block.id)}
       settings={
         <>
-          <PictureField
-            label={text.image}
-            value={picture ? { picture, alt } : undefined}
-            linked={Boolean(link?.trim())}
-            onChange={(next) =>
-              tools.change(
-                { ...block, picture: next?.picture, alt: next?.alt },
-                next?.picture === picture ? undefined : '',
-              )
-            }
-          />
+          {!isUploading && (
+            <PictureField
+              label={text.image}
+              value={picture ? { picture, alt } : undefined}
+              linked={Boolean(link?.trim())}
+              onChange={(next) =>
+                tools.change(
+                  { ...block, picture: next?.picture, alt: next?.alt },
+                  next?.picture === picture ? undefined : '',
+                )
+              }
+            />
+          )}
           <LinkField
             label={own.link}
             hint={text.linkHint}
@@ -41,7 +45,9 @@ export function ImageBlock({ block, label, tools }: { block: Image; label: strin
       }
     >
       <PictureLook block={block} final={finalOf(block, tools)}>
-        {!picture && (
+        {isUploading ? (
+          <Uploading progress={progress} />
+        ) : (
           <NoPicture
             onChoose={({ id, alt }) =>
               tools.change({ ...block, picture: id, alt: alt || undefined }, '')

@@ -253,6 +253,14 @@ settings. People with a screen reader do not notice it.
 Four blocks have a picture in them. Choose **Choose a picture** in the block, or drop a file on the field in
 its settings.
 
+You can also paste a picture in the email, or drop one or more files on it from your computer. Each picture
+gets an **Image** block. While you drag, a line shows where they land. Drop a file on an image block without a
+picture to put it in that block. A pasted picture comes after the block that you are in, or in the place of
+an empty paragraph.
+
+The block shows how far the upload is, and you can go on with the email. Stay in the editor until the
+pictures are there. Vocator says it when a file does not fit, and does not add that one.
+
 | Block       | What it is                                                                  |
 | ----------- | --------------------------------------------------------------------------- |
 | **Image**   | One picture                                                                 |

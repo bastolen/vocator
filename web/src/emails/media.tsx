@@ -117,6 +117,32 @@ export function NoPicture({
   )
 }
 
+/** In the place of a picture that someone pasted or dropped, until it is there. */
+export function Uploading({ progress }: { progress: number }) {
+  const text = useWords(mediaWords)
+  return (
+    <div
+      dir={document.documentElement.dir}
+      className="grid min-h-36 place-items-center rounded-[4px] border-[1.5px] border-dashed border-[#957886] p-3 font-sans text-small text-[#4a1530]"
+    >
+      <span className="flex w-full max-w-60 flex-col gap-2 text-center">
+        {text.uploading}
+        <span
+          role="progressbar"
+          aria-label={text.uploading}
+          aria-valuenow={Math.round(100 * progress)}
+          className="h-2.5 overflow-hidden rounded-[3px] bg-[#f1e7ea] forced-colors:border"
+        >
+          <span
+            className="block h-full bg-mulberry transition-[width] forced-colors:bg-[Highlight]"
+            style={{ width: `${100 * progress}%` }}
+          />
+        </span>
+      </span>
+    </div>
+  )
+}
+
 /** Goes from the block to what someone can do in it. */
 export const enter = (id: string) =>
   document
