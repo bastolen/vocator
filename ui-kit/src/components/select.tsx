@@ -374,6 +374,8 @@ export function ChoiceField({
               id={list}
               role="listbox"
               aria-label={frame.label}
+              // The focus stays in the search. In a dialog it would go there, and close the list.
+              onMouseDown={(event) => event.preventDefault()}
               className="max-h-64 overflow-y-auto"
             >
               {found.length === 0 && (

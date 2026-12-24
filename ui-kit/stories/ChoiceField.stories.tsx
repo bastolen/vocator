@@ -56,3 +56,18 @@ export const WithTheKeyboard = Examples.extend({
     await waitFor(() => expect(button).toHaveFocus())
   },
 })
+
+export const WithAMouse = Examples.extend({
+  tags: ['!autodocs'],
+  play: async ({ canvas, userEvent }) => {
+    const button = canvas.getByRole('button', { name: /Starts when someone/ })
+    await userEvent.click(button)
+    const page = await screen.findByRole('option', { name: 'Visits a page' })
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveFocus())
+    // Pressing the button of the mouse must not move the focus, because that closes the list.
+    await userEvent.pointer({ keys: '[MouseLeft>]', target: page })
+    await expect(screen.getByRole('combobox')).toHaveFocus()
+    await userEvent.pointer({ keys: '[/MouseLeft]', target: page })
+    await expect(button).toHaveAccessibleName('Starts when someone Visits a page')
+  },
+})
