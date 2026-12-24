@@ -62,28 +62,39 @@ export function FieldFrame({
   invalid,
   aside,
   warning,
+  group,
   children,
 }: FieldProps & {
   /** A link at the other end of the label, such as "Forgot it?". */
   aside?: ReactNode
   /** What someone may want to change, but does not have to. Stands next to the hint. */
   warning?: string
+  /** For several controls that are one answer. Each of them then needs a name of its own. */
+  group?: boolean
   children: (field: { id: string; 'aria-describedby'?: string; 'aria-invalid'?: true }) => ReactNode
 }) {
   const id = useId()
   const note = error ?? hint
   const notes = [note && `${id}-note`, warning && `${id}-warning`].filter(Boolean).join(' ')
+  const Name = group ? 'span' : 'label'
   const name = (
-    <label
+    <Name
       id={`${id}-label`}
-      htmlFor={id}
+      htmlFor={group ? undefined : id}
       className={hideLabel ? 'sr-only' : 'text-[13.5px] leading-[18px] font-semibold'}
     >
       {label}
-    </label>
+    </Name>
   )
   return (
-    <div className={cx('flex flex-col gap-1.5', hideLabel ? 'min-w-0' : 'w-full')}>
+    <div
+      {...(group && {
+        role: 'group',
+        'aria-labelledby': `${id}-label`,
+        'aria-describedby': notes || undefined,
+      })}
+      className={cx('flex flex-col gap-1.5', hideLabel ? 'min-w-0' : 'w-full')}
+    >
       {aside ? (
         <span className="flex items-center justify-between gap-3">
           {name}

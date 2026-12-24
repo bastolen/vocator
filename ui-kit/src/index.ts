@@ -74,3 +74,14 @@ export {
   type Option,
   type SelectFieldProps,
 } from './components/select.tsx'
+export {
+  BorderField,
+  SidesField,
+  SizeField,
+  type Border,
+  type BorderFieldProps,
+  type Sides,
+  type SidesFieldProps,
+  type Size,
+  type SizeFieldProps,
+} from './components/styling.tsx'

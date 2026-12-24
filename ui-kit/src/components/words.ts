@@ -72,6 +72,13 @@ const en = {
   hue: 'Hue',
   hexCode: 'Hex code',
   hexWrong: 'Use six digits or letters from A to F, such as #1d6a5c.',
+  customSize: 'Custom size',
+  sides: { top: 'Top', bottom: 'Bottom', left: 'Left', right: 'Right' },
+  sameSides: 'Same on all sides',
+  width: 'Width',
+  lineStyle: 'Style',
+  lineStyles: { solid: 'Solid', dashed: 'Dashed', dotted: 'Dotted' },
+  color: 'Color',
 
   // Forms
   thingsToChange: (count: number, shown: string) =>
@@ -184,6 +191,13 @@ const nl: Words = {
   hue: 'Kleurtoon',
   hexCode: 'Hexcode',
   hexWrong: 'Gebruik zes cijfers of letters van A tot en met F, zoals #1d6a5c.',
+  customSize: 'Eigen grootte',
+  sides: { top: 'Boven', bottom: 'Onder', left: 'Links', right: 'Rechts' },
+  sameSides: 'Gelijk aan alle kanten',
+  width: 'Breedte',
+  lineStyle: 'Stijl',
+  lineStyles: { solid: 'Effen', dashed: 'Gestreept', dotted: 'Gestippeld' },
+  color: 'Kleur',
 
   thingsToChange: (count, shown) =>
     plural('nl', count, { one: 'Pas nog één ding aan', other: `Pas nog ${shown} dingen aan` }),
