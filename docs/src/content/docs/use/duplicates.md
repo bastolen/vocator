@@ -34,6 +34,7 @@ Merging cannot be undone. Your [role](roles.md) has to let you edit and delete b
 | --- | --- |
 | A field that only one of them has | Stays |
 | Tags, timeline and notes | Those of both stay |
+| [Segments](segments.md) | The contact is in those of both, until the next update looks at the rules. What someone added or removed by hand stays that way. When one was added and the other removed, removed counts |
 | Details that you did not choose | Only in the timeline. Of a sensitive field, the timeline only says that it changed |
 | Links to the old contact | Open the contact that stayed |
 | The old external ID | Still means this contact, because the other system may keep sending it. Nobody else can get it |
@@ -90,8 +91,9 @@ A typing mistake, an initial or a short form is something else: Jon is not John,
 
 For a phone number, Vocator makes the international format of both. A number without a country code gets the one of
 the **Country** of the contact. Without a country there, it gets the
-[default country](../install/settings.md) of this Vocator. A number that does not exist only matches when it is written
-in the same way.
+default country of this Vocator. Choose that under **Settings**, then **General**, or set `DEFAULT_COUNTRY` in
+[`.env`](../install/settings.md). After a change, Vocator goes through all contacts again. A number that does not exist only
+matches when it is written in the same way.
 
 Fields that are not text, such as a date, are always exact. [Plugins](../plugins/contacts.md#add-a-way-to-compare) can
 add more ways to compare.

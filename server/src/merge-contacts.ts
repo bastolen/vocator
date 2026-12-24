@@ -17,6 +17,8 @@ import {
 import { findDuplicates, lockDuplicates, type PluginWays } from './duplicates.ts'
 import { fail } from './errors.ts'
 import { notAllowed } from './permissions.ts'
+import type { PluginRules } from './rule-query.ts'
+import { lockSegmentsOf, mergeSegments } from './segment-merge.ts'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -50,10 +52,11 @@ interface Options {
   allow: PluginContext['allow']
   ways: PluginWays
   movers: Movers
+  rules: PluginRules
 }
 
 /** Merges two contacts, at `/auth/api/contacts/merge`. Only a person does this. */
-export function mergeRouter({ db, allow, ways, movers }: Options) {
+export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
   const router = Router()
 
   router.post('/merge', allow('contacts.edit'), async ({ user, body, ip }, response) => {
@@ -62,6 +65,7 @@ export function mergeRouter({ db, allow, ways, movers }: Options) {
       db.transaction().execute(async (transaction) => {
         await lockDuplicates(transaction)
         const custom = await lockFields(transaction)
+        await lockSegmentsOf(transaction, [seen[0].id, seen[1].id])
         const [older, newer] = await transaction
           .selectFrom('contacts')
           .select([...mainFields, 'id', 'ownerId', 'fields', 'activeAt'])
@@ -154,6 +158,7 @@ export function mergeRouter({ db, allow, ways, movers }: Options) {
         }
 
         happened.addedTags = await moveOwn(transaction, ids)
+        await mergeSegments(transaction, { ...ids, userId: user.id }, rules)
         for (const move of movers.values()) await move(transaction, ids)
         await transaction.deleteFrom('contacts').where('id', '=', goes.id).execute()
 

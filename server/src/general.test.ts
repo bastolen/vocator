@@ -1,0 +1,81 @@
+import { afterAll, expect, onTestFinished, test } from 'vitest'
+import { createTestDatabase, startVocator, type Send } from './testing.ts'
+
+const { db, drop } = await createTestDatabase()
+afterAll(drop)
+
+const address = '/auth/api/general'
+const start = async (env = {}) => {
+  const vocator = await startVocator({ db, env })
+  onTestFinished(vocator.stop)
+  return vocator
+}
+const read = async (send: Send) => (await send(address)).json()
+const put = (send: Send, json: object) => send(address, { method: 'PUT', json })
+const save = (send: Send, timeZone: string, version = 0) =>
+  put(send, { timeZone: { value: timeZone, version } })
+
+test('an administrator chooses the time zone, and .env wins', async () => {
+  const { logInAsAdmin } = await start()
+  const admin = await logInAsAdmin()
+  expect(await read(admin)).toMatchObject({
+    timeZone: { value: 'UTC', version: 0, inEnv: false },
+    country: { value: '', version: 0, inEnv: false },
+  })
+  expect((await save(admin, 'Europe/Nowhere')).status).toBe(400)
+  expect((await save(admin, 'Europe/Amsterdam')).status).toBe(200)
+  expect(await read(admin)).toMatchObject({ timeZone: { value: 'Europe/Amsterdam' } })
+  // Someone else who still sees the old one.
+  expect((await save(admin, 'Asia/Tokyo')).status).toBe(409)
+  const entry = await db
+    .selectFrom('activity')
+    .select('details')
+    .where('kind', '=', 'general.time-zone')
+    .executeTakeFirstOrThrow()
+  expect(entry.details).toEqual({ from: 'UTC', to: 'Europe/Amsterdam' })
+
+  const later = await (await start({ TIME_ZONE: 'Asia/Tokyo' })).logInAsAdmin()
+  expect(await read(later)).toMatchObject({ timeZone: { inEnv: true, value: 'Asia/Tokyo' } })
+  const refused = await save(later, 'UTC', 1)
+  expect([refused.status, (await refused.json()).code]).toEqual([409, 'set-in-env'])
+})
+
+test('the default country can be chosen and removed, also when the time zone is in .env', async () => {
+  const admin = await (await start({ TIME_ZONE: 'Asia/Tokyo' })).logInAsAdmin()
+  const { countries } = await read(admin)
+  expect(countries).toContain('NL')
+  const choose = (value: string, version: number) => put(admin, { country: { value, version } })
+  expect((await choose('XX', 0)).status).toBe(400)
+  expect((await choose('NL', 0)).status).toBe(200)
+  expect(await read(admin)).toMatchObject({ country: { value: 'NL', version: 1 } })
+  expect((await choose('', 1)).status).toBe(200)
+  expect(await read(admin)).toMatchObject({ country: { value: '' } })
+  const entries = await db
+    .selectFrom('activity')
+    .select('details')
+    .where('kind', '=', 'general.country')
+    .orderBy('at')
+    .execute()
+  expect(entries.map(({ details }) => details)).toEqual([
+    { from: '', to: 'NL' },
+    { from: 'NL', to: '' },
+  ])
+
+  const later = await (await start({ DEFAULT_COUNTRY: 'be' })).logInAsAdmin()
+  expect(await read(later)).toMatchObject({ country: { inEnv: true, value: 'BE' } })
+  expect((await put(later, { country: { value: 'NL', version: 2 } })).status).toBe(409)
+})
+
+test('only for people with the permission', async () => {
+  const { logInWithRole } = await start()
+  expect((await (await logInWithRole({ 'segments.view': 'all' }))(address)).status).toBe(403)
+  const viewer = await logInWithRole({ 'general.view': 'all' })
+  expect((await viewer(address)).status).toBe(200)
+  expect((await save(viewer, 'UTC')).status).toBe(403)
+})
+
+test('Vocator does not start with a time zone in .env that does not exist', async () => {
+  await expect(startVocator({ db, env: { TIME_ZONE: 'Mars' } })).rejects.toThrow(
+    'TIME_ZONE has to be a time zone, such as Europe/Amsterdam',
+  )
+})

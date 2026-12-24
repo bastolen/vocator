@@ -3,8 +3,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ServerPlugin } from '@vocator/plugin-kit/server'
-import { FieldName, FieldType } from './field-types.ts'
+import { FieldName, FieldType, type Option } from './field-types.ts'
 import type { MergeSource } from './merge-sources.ts'
+import { kindOf } from './rule-query.ts'
+import type { Subject } from './rules.ts'
 import { corePermissions, usualTitles, type PluginPermissions } from './permissions.ts'
 
 /** Where the screens of a plugin are in the menu. */
@@ -74,6 +76,9 @@ export interface PluginContactEvent {
   title: string
   titles: Record<string, string>
 }
+
+/** Something of a plugin that a rule can be about. The value comes from the code of the plugin. */
+export type PluginRule = Omit<Subject, 'sensitive' | 'plugin'>
 
 export interface ActivityKind {
   /** For example `hello:greeted`. */
@@ -154,6 +159,10 @@ export interface ActivityKind {
  *     "fields": [{ "name": "title", "title": "Event title", "sample": "Wheel throwing" }]
  *   }]
  *
+ * It can add rules for segments. The type is one of a contact field, but not several choices:
+ *
+ *   "rules": [{ "key": "orders", "title": "Orders", "titles": { "nl": "Bestellingen" }, "type": "number" }]
+ *
  * It has one or both of these files:
  *
  *   dist/server.js         adds API routes, loaded when Vocator starts
@@ -174,6 +183,7 @@ export interface Plugin extends PluginPermissions {
   contactEvents: PluginContactEvent[]
   mergeSources: MergeSource[]
   comparisons: PluginComparison[]
+  rules: PluginRule[]
   /** What is wrong in its package.json. It does not start then, and adds no permissions. */
   problem?: string
   serverFile?: string
@@ -259,6 +269,8 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
           ? 'A plugin with types of fields needs screen.tsx.'
           : vocator.comparisons?.length && !existsSync(serverFile)
             ? 'A plugin with comparisons needs server.ts.'
+            : vocator.rules?.length && !existsSync(serverFile)
+              ? 'A plugin with rules needs server.ts.'
             : undefined)
   return {
     packageName,
@@ -307,6 +319,11 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
     comparisons: (problem ? [] : ((vocator as Manifest).comparisons ?? [])).map(
       ({ key, title, titles = {}, types }) => ({ key, title, titles, types: types as FieldType[] }),
     ),
+    rules: (problem ? [] : ((vocator as Manifest).rules ?? [])).map(
+      ({ key, title, titles = {}, type, options = [] }) => ({
+        ...{ on: `${vocator.id}:${key}`, kind: kindOf(type as FieldType), title, titles, options },
+      }),
+    ),
     serverFile: existsSync(serverFile) ? serverFile : undefined,
     screenDir: existsSync(join(screenDir, 'index.js')) ? screenDir : undefined,
   }
@@ -336,6 +353,13 @@ interface Manifest {
     title: string
     titles?: Record<string, string>
     fields: { name: string; title: string; titles?: Record<string, string>; sample?: string }[]
+  }[]
+  rules?: {
+    key: string
+    title: string
+    titles?: Record<string, string>
+    type: string
+    options?: Option[]
   }[]
   categories?: { id: string; title: string; titles?: Record<string, string> }[]
   permissions?: {
@@ -504,6 +528,28 @@ function findSourceMistake({ mergeSources = [] }: Manifest) {
   }
 }
 
+function findRuleMistake({ id, rules = [] }: Manifest) {
+  if (rules.length && id === 'contact') return 'A plugin with rules cannot have the id "contact".'
+  const keys = new Set<string>()
+  for (const { key, title, type, options = [] } of rules) {
+    if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
+      return `"${key}" cannot be the key of a rule.`
+    }
+    if (keys.has(key)) return `The rule "${key}" is there twice.`
+    if (!title) return `The rule "${key}" has no title.`
+    if (type === 'choices' || !FieldType.safeParse(type).success) {
+      return `There is no type "${type}" for the rule "${key}".`
+    }
+    if ((type === 'choice') !== options.length > 0) {
+      return `The rule "${key}" needs options only when its type is "choice".`
+    }
+    if (options.some(({ label, value }) => !label || !value)) {
+      return `An option of the rule "${key}" has no label or no value.`
+    }
+    keys.add(key)
+  }
+}
+
 /** Says what is wrong in a package.json, for the one who makes the plugin. */
 function findMistake(manifest: Manifest) {
   const { id, categories = [], permissions = [] } = manifest
@@ -531,7 +577,8 @@ function findMistake(manifest: Manifest) {
     findFieldTypeMistake(manifest) ??
     findContactEventMistake(manifest) ??
     findSourceMistake(manifest) ??
-    findComparisonMistake(manifest)
+    findComparisonMistake(manifest) ??
+    findRuleMistake(manifest)
   )
 }
 

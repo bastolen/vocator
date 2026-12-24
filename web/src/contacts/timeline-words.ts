@@ -8,6 +8,7 @@ const en = {
     '': 'Everything',
     notes: 'Notes',
     changes: 'Changes',
+    segments: 'Segments',
     plugins: 'From plugins',
   },
   nothing: 'Nothing here yet.',
@@ -23,6 +24,17 @@ const en = {
   changedDetails: (who: string) => (who ? `${who} changed the details` : 'Details changed'),
   changedTags: (who: string) => (who ? `${who} changed the tags` : 'Tags changed'),
   changedOwner: (who: string) => (who ? `${who} changed the owner` : 'Owner changed'),
+  joined: (segment: string) => `Joined the segment ${segment}`,
+  left: (segment: string) => `Left the segment ${segment}`,
+  /** What made them join or leave. */
+  causes: {
+    rules: { joined: () => 'Fits the rules', left: () => 'No longer fits the rules' },
+    user: {
+      joined: (who: string) => (who ? `Added by ${who}` : 'Added by hand'),
+      left: (who: string) => (who ? `Removed by ${who}` : 'Removed by hand'),
+    },
+    merge: { joined: (who: string) => `Merged by ${who}`, left: (who: string) => `Merged by ${who}` },
+  },
   wroteNote: (who: string) => (who ? `${who} wrote a note` : 'Note'),
   /** Around two values that can be more than text. */
   change: (field: string, from: ReactNode, to: ReactNode): ReactNode[] => [
@@ -85,6 +97,7 @@ const nl: typeof en = {
     '': 'Alles',
     notes: 'Notities',
     changes: 'Wijzigingen',
+    segments: 'Segmenten',
     plugins: 'Van plugins',
   },
   nothing: 'Hier staat nog niets.',
@@ -99,6 +112,16 @@ const nl: typeof en = {
   changedDetails: (who) => (who ? `${who} heeft de gegevens gewijzigd` : 'Gegevens gewijzigd'),
   changedTags: (who) => (who ? `${who} heeft de tags gewijzigd` : 'Tags gewijzigd'),
   changedOwner: (who) => (who ? `${who} heeft de eigenaar gewijzigd` : 'Eigenaar gewijzigd'),
+  joined: (segment) => `Zit nu in het segment ${segment}`,
+  left: (segment) => `Zit niet meer in het segment ${segment}`,
+  causes: {
+    rules: { joined: () => 'Past bij de regels', left: () => 'Past niet meer bij de regels' },
+    user: {
+      joined: (who) => (who ? `Toegevoegd door ${who}` : 'Met de hand toegevoegd'),
+      left: (who) => (who ? `Verwijderd door ${who}` : 'Met de hand verwijderd'),
+    },
+    merge: { joined: (who) => `Samengevoegd door ${who}`, left: (who) => `Samengevoegd door ${who}` },
+  },
   wroteNote: (who) => (who ? `${who} heeft een notitie geschreven` : 'Notitie'),
   change: (field, from, to) => [`${field}: van `, from, ' naar ', to],
   merged: (who, other) =>

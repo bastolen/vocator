@@ -1,0 +1,114 @@
+---
+title: Segments
+description: Group people by rules, by hand, or both.
+sidebar:
+  order: 4
+---
+
+A segment is a group of contacts, such as everyone in the Netherlands who is not a student. Rules decide who is in
+it, you add people yourself, or both. You find them under **Segments** in the menu.
+
+Choose **New segment** and give it a name. After that, you add the rules on its page, on the tab **Rules**.
+
+## Overview
+
+A segment opens on its overview. To change the name or the description, choose **Edit segment** in the menu with the
+three dots.
+
+The graph shows how many people were in the segment, and how many joined and left. In a large segment the lines for
+joined and left run near the bottom. Point at the graph to see the exact numbers of that moment, or use the arrow keys.
+**Show the numbers** has all of them in a table.
+
+At first the graph has a point for every hour. For a longer time that becomes a day, a week or a month. With the first
+update, everyone who fits the rules joins at once.
+
+## Rules
+
+A rule has three parts: what it is about, what it says, and a value. For example **Country**, **is one of**,
+**Netherlands**. A rule can be about:
+
+- The name, email address, phone number and external ID
+- Every [contact field](contact-fields.md)
+- Tags and the owner
+- When someone was added, and their last activity
+- Other segments
+- What a [plugin](../plugins/contacts.md#add-a-rule-for-segments) adds
+
+Rules about dates can move along with today, such as **is in the next** 30 days. For a birthday, choose **is today, in
+any year**. Someone born on 29 February has their birthday on 28 February in other years.
+
+### Time zone
+
+The time zone decides when a day starts, so also what **is today** means. Choose it under **Settings**, then **General**.
+Without a choice it is UTC. It counts from the next update.
+
+It can also be in [`.env`](../install/settings.md), as `TIME_ZONE`. Then you see it in Vocator, but cannot change it there.
+
+### Not
+
+A rule with **not** also fits people who have nothing filled in. Someone without a city is also not from Amsterdam.
+
+### And, or, and not
+
+The word between two rules says how they go together. Press it to change it. **Or** counts for the whole group.
+**And not** only counts for the rule or group after it.
+
+Use **Add a group** for rules that belong together, such as: lives in the Netherlands, and (has the tag Ceramics or
+Life drawing). Groups can be in other groups, up to five levels deep.
+
+## When people come in
+
+Vocator does not count while you change rules. A command on the server finds out who fits:
+
+```bash
+docker compose exec vocator vocator segments:update
+```
+
+Until it runs, the rules of a new segment add nobody. The page shows when the segment was last updated, and says so
+when the rules changed after that. [Commands](../install/commands.md#update-segments) explains how to run it by
+itself, for example every hour.
+
+### How many people
+
+You see how many people are in a segment, and how many of them have an email address and a phone number. It only
+says that these are filled in, and nothing about whether someone wants to hear from you. A custom field for a phone
+number does not count.
+
+Vocator counts them in each update, and when you add or remove someone by hand. When an email address or a phone
+number of a contact changes, the numbers follow with the next update.
+
+Anonymous visitors are never in a segment.
+
+## Add or remove someone by hand
+
+On the tab **People**, choose **Add someone**, or remove someone in the menu with the three dots. You can also do it on
+the page of a contact. It works right away.
+
+The page of a contact shows its segments as tags. Point at one to see when and why someone is in it, or press it to
+remove them or to go to the segment. With many segments, choose **Show all** to see the rest.
+
+What you choose by hand stays that way, whatever the rules say. **Added by hand** and **Removed by hand** show whom that
+is about. With **Leave it to the rules**, the next update decides again.
+
+When you [merge two contacts](duplicates.md#merge-two-contacts), what someone chose by hand for either of them stays.
+When one was added and the other removed, the contact stays out of the segment.
+
+The [timeline](contacts.md#timeline-and-notes) of a contact says when they joined or left a segment, and what caused it:
+the rules, or the name of the colleague who did it by hand. Vocator does not keep a list of who was in a segment before.
+
+## Copy or delete a segment
+
+Both are in the menu with the three dots. A copy has the same rules and the same
+choices by hand. The people that the rules choose come in with the next update.
+
+You cannot delete a segment while another one has a rule about it. Vocator shows which ones. Deleting a segment does
+not delete contacts.
+
+## Who sees what
+
+The [role](roles.md) of someone decides if they can see, change and delete segments. Without access to contacts,
+someone sees the name of a segment and how many people are in it, but not who. Someone who only sees their own contacts
+sees only those in the lists.
+
+When a rule is about a sensitive field, the segment is closed for people whose role does not have **See sensitive
+fields**. Otherwise, who is in it would give the value away. They do not see it in the timeline of a contact either.

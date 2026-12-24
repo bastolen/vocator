@@ -42,6 +42,28 @@ For when nobody on [the list of IP addresses](ip-addresses.md) can open Vocator 
 list off and works within a few seconds, without a restart. People still have to sign in. The list
 itself stays, so you can correct it and switch it on again.
 
+## Update segments
+
+```bash
+docker compose exec vocator vocator segments:update
+```
+
+It finds out who fits the rules of each [segment](../use/segments.md) now, and says how many people joined and left.
+Vocator does not do this by itself, so run it as often as you like. With cron, this does it every hour:
+
+```bash
+0 * * * * cd /path/to/vocator && docker compose exec -T vocator vocator segments:update
+```
+
+For one segment, add its name or ID: `segments:update "Active in the Netherlands"`. The segments that it has a rule
+about are updated first.
+
+When two updates run at the same time, the second one skips a segment that the first one is busy with. When the rule of
+a plugin is not there, because the plugin is off, the people in that segment stay as they are and the command ends with
+an error.
+
+Rules such as **is today** follow the [time zone](../use/segments.md#time-zone) in the settings.
+
 ## Plugins
 
 ```bash

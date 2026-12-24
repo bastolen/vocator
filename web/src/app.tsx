@@ -41,11 +41,15 @@ import { PatternsPage } from './patterns/patterns-page.tsx'
 import { PhoneMenu } from './phone-menu.tsx'
 import { PluginPartsProvider } from './plugin-parts.tsx'
 import { PluginScreen } from './plugin-screen.tsx'
+import { NewSegment } from './segments/new-segment.tsx'
+import { SegmentPage } from './segments/segment-page.tsx'
+import { SegmentsPage } from './segments/segments-page.tsx'
 import { ActivityPage } from './settings/activity-page.tsx'
 import { AccountPage } from './settings/account-page.tsx'
 import { AddressesPage } from './settings/addresses-page.tsx'
 import { Leave, loginAddress, WithSession } from './session.tsx'
 import { FieldsPage } from './settings/fields-page.tsx'
+import { GeneralPage } from './settings/general-page.tsx'
 import { MailPage } from './settings/mail-page.tsx'
 import { PluginsPage } from './settings/plugins-page.tsx'
 import { RolePage, RolesPage } from './settings/roles-page.tsx'
@@ -178,6 +182,13 @@ function Workspace({
                         <Route path="/contacts/:id" element={<ContactPage />} />
                       </>
                     )}
+                    {user.may('segments.view') && (
+                      <>
+                        <Route path="/segments" element={<SegmentsPage />} />
+                        <Route path="/segments/new" element={<NewSegment asPage />} />
+                        <Route path="/segments/:id" element={<SegmentPage />} />
+                      </>
+                    )}
                     {user.may('emails.view') && (
                       <>
                         <Route path="/emails" element={<EmailsPage />} />
@@ -213,6 +224,9 @@ function Workspace({
                     {user.may('themes.manage') && (
                       <Route path="/settings/themes" element={<ThemesPage />} />
                     )}
+                    {user.may('general.view') && (
+                      <Route path="/settings/general" element={<GeneralPage />} />
+                    )}
                     {user.may('mail.view') && (
                       <Route path="/settings/email" element={<MailPage reloadSession={reload} />} />
                     )}
@@ -236,6 +250,7 @@ function Workspace({
                 {isOver && (
                   <Routes>
                     <Route path="/contacts/new" element={<NewContact />} />
+                    <Route path="/segments/new" element={<NewSegment />} />
                   </Routes>
                 )}
               </PluginBlocksProvider>

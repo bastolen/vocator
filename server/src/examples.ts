@@ -18,6 +18,7 @@ const roles: { name: string; description: string; permissions: Permissions }[] =
       ...{ 'fields.view': 'all', 'fields.edit': 'all', 'fields.delete': 'all' },
       'contacts.sensitive': 'all',
       ...{ 'duplicates.view': 'all', 'duplicates.edit': 'all', 'duplicates.delete': 'all' },
+      ...{ 'segments.view': 'all', 'segments.edit': 'all', 'segments.delete': 'all' },
       ...{ 'emails.view': 'all', 'emails.edit': 'all', 'emails.delete': 'all' },
       ...{ 'patterns.view': 'all', 'patterns.edit': 'all', 'patterns.delete': 'all' },
       'hello.greet': 'all',
@@ -35,7 +36,10 @@ const roles: { name: string; description: string; permissions: Permissions }[] =
   {
     name: 'Reader',
     description: 'Looks at results',
-    permissions: { 'contacts.view': 'all', 'emails.view': 'all', 'patterns.view': 'all' },
+    permissions: {
+      ...{ 'contacts.view': 'all', 'segments.view': 'all' },
+      ...{ 'emails.view': 'all', 'patterns.view': 'all' },
+    },
   },
 ]
 

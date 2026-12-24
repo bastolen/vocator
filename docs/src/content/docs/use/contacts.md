@@ -85,6 +85,7 @@ change them.
   use already. Press Enter to add one.
 - **Owner** is the colleague who looks after the contact. A role can be limited to someone's own contacts, and
   then the owner decides who sees it.
+- **Segments** shows the [segments](segments.md) that someone is in. You can add or remove them here too.
 
 ## Timeline and notes
 
@@ -97,6 +98,7 @@ The page of a contact has a timeline, with the newest first. It shows:
 - which contact was merged into this one, by whom, and what changed or did not stay
 - who said that a possible duplicate is another person
 - the notes of you and your colleagues
+- which [segments](segments.md) the contact joined and left and what caused it, if your role lets you see segments
 - what [plugins](../plugins/contacts.md#add-to-the-timeline) add
 
 With the button above it you choose what you see, such as only the notes.

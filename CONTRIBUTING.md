@@ -21,7 +21,9 @@ screens and API.
 3. Make your change, and add or update tests and the
    [documentation](docs/src/content/docs/develop/documentation.md). A new or changed component also needs its story in
    `ui-kit/stories`. Everything has to work with the keyboard and a screen reader, and in every
-   language: see Accessibility and Languages in `pnpm storybook`.
+   language: see Accessibility and Languages in `pnpm storybook`. What happens with a contact always goes in their
+   timeline, with who did it or what caused it: see
+   [Where the code is](docs/src/content/docs/develop/structure.md#the-server).
 4. Commit using [Conventional Commits](https://www.conventionalcommits.org) (see below).
 5. Open a pull request and fill in the template. CI must pass before it can be merged.
 

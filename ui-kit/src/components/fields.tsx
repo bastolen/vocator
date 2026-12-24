@@ -788,7 +788,11 @@ export function DateField({
             className={cx(box, edge(error), 'flex max-w-64 items-center gap-2 text-start')}
           >
             <Glyph icon={CalendarBlankIcon} size={17} className="text-text-muted" />
-            <span id={`${field.id}-value`} className={cx('grow', !value && 'text-text-muted')}>
+            {/* Next to other fields, it is on the line of the text and not of the icon. */}
+            <span
+              id={`${field.id}-value`}
+              className={cx('grow self-baseline', !value && 'text-text-muted')}
+            >
               {value
                 ? date(
                     `${value}T12:00:00`,

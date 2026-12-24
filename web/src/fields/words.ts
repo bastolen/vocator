@@ -89,14 +89,15 @@ const en = {
   inUse: 'You cannot delete it while these use it. Take the field out of them first:',
   inUseHidden: (count: number, shown: string) =>
     plural('en', count, {
-      one: '1 email or pattern that you may not see',
-      other: `${shown} emails and patterns that you may not see`,
+      one: '1 more that you may not see',
+      other: `${shown} more that you may not see`,
     }),
   close: 'Close',
   usesEmail: 'Email',
   usesPattern: 'Pattern',
   usesRules: (count: number, shown: string) =>
     plural('en', count, { one: '1 duplicate rule', other: `${shown} duplicate rules` }),
+  usesSegment: 'Segment',
   deleteText: (days: string) =>
     `You can restore it for ${days} days. After that, its values are erased.`,
   deleted: 'Deleted fields',
@@ -196,8 +197,8 @@ const nl: typeof en = {
   inUse: 'Je kunt het niet verwijderen zolang deze het gebruiken. Haal het veld er eerst uit:',
   inUseHidden: (count, shown) =>
     plural('nl', count, {
-      one: '1 e-mail of patroon dat je niet mag zien',
-      other: `${shown} e-mails en patronen die je niet mag zien`,
+      one: 'Nog 1 die je niet mag zien',
+      other: `Nog ${shown} die je niet mag zien`,
     }),
   close: 'Sluiten',
   usesEmail: 'E-mail',
@@ -207,6 +208,7 @@ const nl: typeof en = {
       one: '1 regel voor dubbele contacten',
       other: `${shown} regels voor dubbele contacten`,
     }),
+  usesSegment: 'Segment',
   deleteText: (days) =>
     `Je kunt het ${days} dagen lang terugzetten. Daarna worden de waarden gewist.`,
   deleted: 'Verwijderde velden',

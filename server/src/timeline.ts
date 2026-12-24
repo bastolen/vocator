@@ -1,19 +1,21 @@
 import type { Database, PluginContext, User } from '@vocator/plugin-kit/server'
 import { Router } from 'express'
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely, type SqlBool } from 'kysely'
 import { z } from 'zod'
 import { addEvent, type ContactChanges } from './contact-events.ts'
-import { readFields, type ContactField } from './contact-fields.ts'
+import { maySeeSensitive, readFields, type ContactField } from './contact-fields.ts'
 import { currentId, mayDo, noContact, titleOf } from './contacts.ts'
 import { Words } from './email-content.ts'
 import { fail } from './errors.ts'
+import { findClosed } from './rule-access.ts'
+import type { PluginRules } from './rule-query.ts'
 
 /** How long a note can be. The screen has the same number. */
 const mostText = 10_000
 
 const Note = z.object({ text: Words(mostText).pipe(z.string().trim().min(1)) })
 const Filter = z.object({
-  only: z.enum(['notes', 'changes', 'plugins']).optional(),
+  only: z.enum(['notes', 'changes', 'segments', 'plugins']).optional(),
   /** A longer list is always the whole list, so nothing is in it twice after a change. */
   limit: z.coerce.number().int().min(1).max(10_000).default(25),
 })
@@ -21,15 +23,16 @@ const Contact = z.object({ id: z.uuid() })
 const OneNote = Contact.extend({ note: z.uuid() })
 
 /** The kinds of events for each choice in the filter, as a pattern of PostgreSQL. */
-const kinds = { notes: 'note', changes: 'contact.%', plugins: '%:%' }
+const kinds = { notes: 'note', changes: 'contact.%', segments: 'segment.%', plugins: '%:%' }
 
 interface Options {
   db: Kysely<Database>
   allow: PluginContext['allow']
+  rules: PluginRules
 }
 
 /** The routes of what happened with a contact, at `/auth/api/contacts/<id>`. */
-export function timelineRouter({ db, allow }: Options) {
+export function timelineRouter({ db, allow, rules }: Options) {
   const router = Router()
 
   router.get('/:id/events', allow('contacts.view'), async (request, response) => {
@@ -49,6 +52,7 @@ export function timelineRouter({ db, allow }: Options) {
       .select(['contactEvents.id', 'at', 'kind', 'details', 'note', 'changedAt', 'userId'])
       .select((row) => row.fn.coalesce('users.name', 'userName').as('userName'))
       .where('contactId', '=', id)
+      .where(await visibleKinds(db, user, rules))
       .$if(only !== undefined, (query) => query.where('kind', 'like', kinds[only!]))
       .orderBy('at', 'desc')
       .orderBy('contactEvents.id', 'desc')
@@ -159,3 +163,13 @@ function withoutHidden({ fields = {}, notKept, ...changes }: ContactChanges, kno
 
 const noNote = () =>
   fail(404, 'This note does not exist, or someone else wrote it.', 'no-note')
+
+/** Leaves out the segments that someone may not see, as on the page of a contact. */
+async function visibleKinds(db: Kysely<Database>, user: User, rules: PluginRules) {
+  if (!user.may('segments.view')) return sql<SqlBool>`kind not like 'segment.%'`
+  if (maySeeSensitive(user)) return sql<SqlBool>`true`
+  const closed = [...(await findClosed(db, user, rules))]
+  return sql<SqlBool>`(kind not like 'segment.%' or not (
+    details ? 'sensitive' or details ->> 'segmentId' = any(${closed}::text[])
+  ))`
+}

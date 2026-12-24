@@ -1,5 +1,11 @@
 import { DotsThreeIcon, TrashIcon, UsersIcon } from '@phosphor-icons/react'
-import { api, ApiError, useApi, type ContactPartProps } from '@vocator/plugin-kit/screen'
+import {
+  api,
+  ApiError,
+  useApi,
+  useUser,
+  type ContactPartProps,
+} from '@vocator/plugin-kit/screen'
 import {
   Avatar,
   Button,
@@ -29,6 +35,7 @@ import { fieldWords } from '../fields/words.ts'
 import { lastAddress } from '../list-address.ts'
 import { PartFrame, usePluginParts } from '../plugin-parts.tsx'
 import { useWide } from '../use-phone.ts'
+import { ContactSegments } from '../segments/contact-segments.tsx'
 import { useQuickTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { Tags } from './columns.tsx'
@@ -100,6 +107,7 @@ function Person({ contact, reload }: { contact: OneContact; reload: () => void }
   const own = useWords(words)
   const navigate = useNavigate()
   const quickly = useQuickTask()
+  const { may } = useUser()
   const name = useNameOf()(contact)
   const about = useAboutContacts()
   const cards = usePluginParts('contact.card')
@@ -163,6 +171,11 @@ function Person({ contact, reload }: { contact: OneContact; reload: () => void }
             <Part {...parts} about={about.data} change={change} />
           </Section>
         ))}
+        {may('segments.view') && (
+          <Section title={own.segments}>
+            <ContactSegments contact={contact} onChanged={reload} />
+          </Section>
+        )}
         {cards.map((part) => (
           <Section key={part.id} title={part.title}>
             <PartFrame part={part} retryOn={contact}>

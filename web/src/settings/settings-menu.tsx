@@ -2,6 +2,7 @@ import {
   ClockCounterClockwiseIcon,
   CopyIcon,
   EnvelopeSimpleIcon,
+  GlobeIcon,
   KeyIcon,
   NetworkIcon,
   PaletteIcon,
@@ -39,6 +40,7 @@ export function useSettings() {
     {
       title: text.thisVocator,
       items: [
+        may('general.view') && { to: '/settings/general', title: text.general, icon: GlobeIcon },
         may('fields.view') && {
           to: '/settings/contact-fields',
           title: fields.title,

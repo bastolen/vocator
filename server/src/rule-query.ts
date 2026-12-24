@@ -1,0 +1,255 @@
+import type { ContactRuleValue, Database } from '@vocator/plugin-kit/server'
+import { sql, type Expression, type Kysely, type RawBuilder, type SqlBool } from 'kysely'
+import { readFields } from './contact-fields.ts'
+import type { FieldType } from './field-types.ts'
+import {
+  isComplete,
+  isGroup,
+  type Kind,
+  type Rule,
+  type RuleGroup,
+  type Subject,
+} from './rules.ts'
+import { dayIn, startOfDay } from './time-zone.ts'
+
+/** The rules that plugins added, by `hello:greetings`. They come in when a plugin starts. */
+export type PluginRules = Map<string, { subject: Subject; value: ContactRuleValue }>
+
+type Sql = RawBuilder<unknown>
+
+const kinds: Partial<Record<FieldType, Kind>> = {
+  ...{ 'long-text': 'text', email: 'text', phone: 'text', url: 'text' },
+}
+export const kindOf = (type: FieldType) => kinds[type] ?? (type as Kind)
+
+const plain = { title: '', titles: {}, options: [], sensitive: false }
+const standard: Subject[] = [
+  ...['first_name', 'last_name', 'email', 'phone', 'external_id'].map((name) => ({
+    ...{ ...plain, on: `contact:${name}`, kind: 'text' as const },
+  })),
+  { ...plain, on: 'tags', kind: 'tags' },
+  { ...plain, on: 'owner', kind: 'owner' },
+  { ...plain, on: 'added', kind: 'date-time', past: true, always: true },
+  { ...plain, on: 'activity', kind: 'date-time', past: true },
+  { ...plain, on: 'segment', kind: 'segment' },
+]
+
+/** Everything that a rule can be about now. */
+export async function readSubjects(db: Kysely<Database>, plugins: PluginRules): Promise<Subject[]> {
+  const fields = await readFields(db)
+  return [
+    ...standard,
+    ...fields.map(({ name, title, type, options, sensitive }) => ({
+      ...{ on: `contact:${name}`, kind: kindOf(type), title, titles: {}, options, sensitive },
+    })),
+    ...[...plugins.values()].map(({ subject }) => subject),
+  ]
+}
+
+/** The rules of one segment cannot be used, for example because the plugin of a rule is off. */
+export class UnknownRule extends Error {
+  readonly on: string
+  constructor(on: string) {
+    super(`Nothing knows the rule "${on}".`)
+    this.on = on
+  }
+}
+
+/**
+ * Turns rules into a condition on `contacts`. It is always true or false, never unknown, so "not" also
+ * finds who has nothing filled in. A group without rules has nobody.
+ */
+export function toCondition(
+  group: RuleGroup,
+  subjects: Subject[],
+  plugins: PluginRules,
+  timeZone: string,
+  now = new Date(),
+): Expression<SqlBool> {
+  const about = new Map(subjects.map((subject) => [subject.on, subject]))
+  const today = dayIn(timeZone, now)
+
+  function ofGroup({ match, rules }: RuleGroup): RawBuilder<SqlBool> {
+    if (!rules.length) return sql`false`
+    const parts = rules.map((item) => {
+      const found = isGroup(item) ? ofGroup(item) : ofRule(item)
+      return item.not ? sql`not ${found}` : found
+    })
+    return sql`(${sql.join(parts, match === 'all' ? sql` and ` : sql` or `)})`
+  }
+
+  function ofRule(rule: Rule): RawBuilder<SqlBool> {
+    const subject = about.get(rule.on)
+    if (!subject || !isComplete(rule, subject)) throw new UnknownRule(rule.on)
+    return sql`coalesce(${conditionOf(rule, subject, valueOf(rule.on, plugins), today, timeZone)}, false)`
+  }
+  return ofGroup(group)
+}
+
+const columns: Record<string, string> = {
+  ...{ 'contact:first_name': 'firstName', 'contact:last_name': 'lastName' },
+  ...{ 'contact:email': 'email', 'contact:phone': 'phone' },
+  ...{ 'contact:external_id': 'externalId', owner: 'ownerId' },
+  ...{ added: 'createdAt', activity: 'activeAt' },
+}
+
+/** Where the value of a contact is. `inFields` is for the values of custom fields, which are JSON. */
+function valueOf(on: string, plugins: PluginRules): { value: Sql; inFields?: string } {
+  if (Object.hasOwn(columns, on)) return { value: sql`${sql.ref(`contacts.${columns[on]}`)}` }
+  const plugin = plugins.get(on)
+  if (plugin) return { value: sql`(${plugin.value(sql.ref<string>('contacts.id'))})` }
+  const name = on.slice(on.indexOf(':') + 1)
+  return { value: sql`(contacts.fields ->> ${name}::text)`, inFields: name }
+}
+
+function conditionOf(
+  { on, is, value: given }: Rule,
+  { kind }: Subject,
+  { value, inFields }: ReturnType<typeof valueOf>,
+  today: string,
+  timeZone: string,
+): Sql {
+  if (kind === 'tags') return ofList(is, given as string[], 'contact_tags', 'tag_id')
+  if (kind === 'segment') return ofList(is, given as string[], 'segment_members', 'segment_id')
+  if (is === 'empty' || is === 'filled') {
+    // The code of a plugin can also give an empty text.
+    const empty = sql`coalesce(${value}::text, '') = ''`
+    return is === 'empty' ? empty : sql`not ${empty}`
+  }
+  switch (kind) {
+    case 'text':
+      return ofText(is, value, (given as string).trim())
+    case 'number':
+      return ofNumber(is, sql`${value}::numeric`, given as number | [number, number])
+    case 'yes-no':
+      return sql`${value}::boolean = ${given as boolean}`
+    case 'owner':
+      return without(is, sql`${value}::text = any(${given as string[]}::text[])`)
+    case 'choice':
+      return without(is, sql`${value} = any(${given as string[]}::text[])`)
+    case 'choices': {
+      const list = sql`contacts.fields -> ${inFields}::text`
+      const wanted = sql`${given as string[]}::text[]`
+      if (is === 'all') return sql`${list} ?& ${wanted}`
+      return without(is, sql`${list} ?| ${wanted}`)
+    }
+    case 'date':
+      if (is.startsWith('yearly')) {
+        const count = is === 'yearly-next' ? (given as number) : 0
+        return sql`substring(${value}::text from 6 for 5) = any(${birthdays(today, count)}::text[])`
+      }
+      // Days as text have the right order, and no day that PostgreSQL does not know can stop it.
+      return within(sql`${value}::text collate "C"`, rangeOf(is, given, today), (day) => sql`${day}`)
+    case 'date-time': {
+      const range = rangeOf(is, given, today)
+      const startOf = (day: string) => startOfDay(timeZone, day)
+      return inFields
+        ? within(sql`${value} collate "C"`, range, (day) => sql`${startOf(day).toISOString()}`)
+        : within(value, range, (day) => sql`${startOf(day)}::timestamptz`)
+    }
+  }
+  throw new UnknownRule(on)
+}
+
+/** `none` is the opposite of `any`, also for someone without a value. */
+const without = (is: Rule['is'], any: Sql) =>
+  is === 'none' ? sql`not coalesce(${any}, false)` : any
+
+function ofList(is: Rule['is'], ids: string[] = [], table: string, column: string): Sql {
+  const own = sql`select from ${sql.table(table)} where contact_id = contacts.id`
+  if (is === 'empty') return sql`not exists (${own})`
+  if (is === 'filled') return sql`exists (${own})`
+  // An id that is gone, such as a deleted tag, is text that no other one is the same as.
+  const one = (id: Sql) => sql`exists (${own} and ${sql.ref(column)} = ${id})`
+  if (is === 'all') return sql`(${sql.join(ids.map((id) => one(sql`${id}::uuid`)), sql` and `)})`
+  return without(is, one(sql`any(${ids}::uuid[])`))
+}
+
+function ofText(is: Rule['is'], value: Sql, given: string): Sql {
+  const escaped = given.replace(/[\\%_]/g, '\\$&')
+  // An "é" can be one character, or an "e" with an accent after it. Nobody sees the difference.
+  const seen = (text: Sql) => sql`lower(normalize(${text}))`
+  const like = (pattern: string) => sql`${seen(value)} like ${seen(sql`${pattern}::text`)}`
+  const same = sql`${seen(value)} = ${seen(sql`${given}::text`)}`
+  switch (is) {
+    case 'is-not':
+      return sql`not coalesce(${same}, false)`
+    case 'contains':
+      return like(`%${escaped}%`)
+    case 'contains-not':
+      return sql`not coalesce(${like(`%${escaped}%`)}, false)`
+    case 'starts':
+      return like(`${escaped}%`)
+    case 'ends':
+      return like(`%${escaped}`)
+    default:
+      return same
+  }
+}
+
+function ofNumber(is: Rule['is'], value: Sql, given: number | [number, number]): Sql {
+  if (Array.isArray(given)) {
+    return sql`${value} between ${given[0]}::numeric and ${given[1]}::numeric`
+  }
+  const wanted = sql`${given}::numeric`
+  if (is === 'more') return sql`${value} > ${wanted}`
+  if (is === 'less') return sql`${value} < ${wanted}`
+  return is === 'is-not' ? sql`${value} is distinct from ${wanted}` : sql`${value} = ${wanted}`
+}
+
+/** From the first day until the day after the last one. Without one of them, it has no end there. */
+interface Range {
+  from?: string
+  until?: string
+}
+
+function rangeOf(is: Rule['is'], given: Rule['value'], today: string): Range {
+  const tomorrow = moved(today, 1)
+  switch (is) {
+    case 'today':
+      return { from: today, until: tomorrow }
+    case 'last':
+      return { from: moved(today, -(given as number)), until: tomorrow }
+    case 'next':
+      return { from: today, until: moved(today, (given as number) + 1) }
+    case 'longer-ago':
+      return { until: moved(today, -(given as number)) }
+    case 'before':
+      return { until: given as string }
+    case 'after':
+      return { from: moved(given as string, 1) }
+    case 'between': {
+      const [from, last] = given as unknown as [string, string]
+      return { from, until: moved(last, 1) }
+    }
+    default:
+      return { from: given as string, until: moved(given as string, 1) }
+  }
+}
+
+function within(value: Sql, { from, until }: Range, toSql: (day: string) => Sql): Sql {
+  const parts = [
+    ...(from ? [sql`${value} >= ${toSql(from)}`] : []),
+    ...(until ? [sql`${value} < ${toSql(until)}`] : []),
+  ]
+  return sql`(${sql.join(parts, sql` and `)})`
+}
+
+/** Another day. The calendar ends with the year 9999. */
+function moved(day: string, days: number) {
+  const date = new Date(`${day}T00:00:00Z`)
+  date.setUTCDate(date.getUTCDate() + days)
+  const text = date.toISOString().slice(0, 10)
+  return /^\d{4}-/.test(text) ? text : '9999-12-31'
+}
+
+/** Today and the days after it, without the year. In a normal year, February 29 is on the 28th. */
+function birthdays(today: string, days: number) {
+  const found = new Set<string>()
+  for (let index = 0; index <= Math.min(days, 366); index++) {
+    const day = moved(today, index)
+    found.add(day.slice(5))
+    if (day.endsWith('02-28') && moved(day, 1).endsWith('03-01')) found.add('02-29')
+  }
+  return [...found]
+}

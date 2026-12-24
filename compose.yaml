@@ -21,6 +21,7 @@ services:
       MAIL_FROM: ${MAIL_FROM:-}
       ACTIVITY_DAYS: ${ACTIVITY_DAYS:-31}
       DEFAULT_COUNTRY: ${DEFAULT_COUNTRY:-}
+      TIME_ZONE: ${TIME_ZONE:-}
     # Only reachable from this computer. For visitors from elsewhere, see
     # docs/src/content/docs/install/domain.md.
     ports: ['127.0.0.1:${PORT:-4000}:4000']

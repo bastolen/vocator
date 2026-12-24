@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { afterAll, beforeAll, expect, onTestFinished, test, vi } from 'vitest'
 import { addPlugin, listPlugins, removePlugin, type PluginMenu } from './plugins.ts'
+import type { PluginRules } from './rule-query.ts'
+import { updateAll } from './segment-updates.ts'
 import { createTestDatabase, startVocator } from './testing.ts'
 
 const helloDir = resolve(import.meta.dirname, '../../examples/hello')
@@ -604,6 +606,46 @@ test('a plugin adds a card and a column to contacts', async () => {
   await send(`/auth/api/contacts/${id}`, { method: 'DELETE' })
   expect(await greeted()).toEqual({})
   expect((await greet()).status).toBe(404)
+})
+
+test('a plugin adds a rule for segments', async () => {
+  const rules: PluginRules = new Map()
+  const vocator = await startVocator({ db, pluginsDir, rules })
+  onTestFinished(vocator.stop)
+  const send = await vocator.logInAsAdmin()
+  const add = async (email: string) =>
+    (await (await send('/auth/api/contacts', { json: { email } })).json()).id
+  const [greeted] = [await add('greeted@example.com'), await add('quiet@example.com')]
+  await send(`/auth/api/plugins/hello/contacts/${greeted}/greet`, { method: 'POST' })
+
+  const { subjects } = await (await send('/auth/api/segments/about')).json()
+  expect(subjects.find(({ on }: { on: string }) => on === 'hello:greetings')).toMatchObject({
+    ...{ kind: 'number', title: 'Greetings', titles: { nl: 'Groeten' } },
+    plugin: { title: 'Hello' },
+  })
+  const rule = { on: 'hello:greetings', is: 'more', value: 0 }
+  const json = { name: 'Greeted', rules: { match: 'all', rules: [rule] } }
+  const { id } = await (await send('/auth/api/segments', { json })).json()
+  for await (const updated of updateAll(db, rules, 'UTC')) {
+    expect(updated).not.toHaveProperty('problem')
+  }
+  const found = await send(`/auth/api/segments/${id}/people`, { json: {} })
+  expect((await found.json()).people).toMatchObject([{ email: 'greeted@example.com' }])
+})
+
+test.each([
+  ['a key with a space', [{ key: 'my orders', title: 'Orders', type: 'number' }], 'cannot be'],
+  [
+    'the same key twice',
+    Array(2).fill({ key: 'orders', title: 'Orders', type: 'number' }),
+    'there twice',
+  ],
+  ['no title', [{ key: 'orders', type: 'number' }], 'no title'],
+  ['a type that is not there', [{ key: 'orders', title: 'Orders', type: 'map' }], 'no type "map"'],
+  ['a choice without options', [{ key: 'size', title: 'Size', type: 'choice' }], 'needs options'],
+])('refuses a plugin with %s in its rules', (_, rules, message) => {
+  const orders = makePackage('orders', { vocator: { id: 'orders', title: 'Orders', rules } })
+  expect(() => addPlugin(pluginsDir, orders)).toThrow(message)
 })
 
 test('a field of a plugin is only added once, and stays when the plugin is gone', async () => {

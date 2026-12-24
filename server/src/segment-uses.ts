@@ -1,0 +1,93 @@
+import type { Database } from '@vocator/plugin-kit/server'
+import { sql, type Kysely } from 'kysely'
+import { allRules, type RuleGroup } from './rules.ts'
+
+/** The segments that a rule is about. */
+export const segmentsIn = (rules: RuleGroup) =>
+  allRules(rules).flatMap(({ on, value }) => (on === 'segment' ? (value as string[]) : []))
+
+/** The other segments with a rule about this one. */
+export const usersOf = async (db: Kysely<Database>, id: string) =>
+  (await db.selectFrom('segments').select(['id', 'name', 'rules']).orderBy('name').execute())
+    .filter(({ rules }) => segmentsIn(rules).includes(id))
+    .map(({ id, name }) => ({ id, name }))
+
+/** The segments with a rule about a contact field. With `option`, only about that option of it. */
+export async function segmentsWithField(db: Kysely<Database>, name: string, option?: string) {
+  const segments = await db
+    .selectFrom('segments')
+    .select(['id', 'name', 'rules'])
+    .orderBy((row) => row.fn('lower', ['name']))
+    .execute()
+  return segments
+    .filter(({ rules }) =>
+      allRules(rules).some(
+        ({ on, value }) =>
+          on === `contact:${name}` &&
+          (option === undefined || (Array.isArray(value) && value.some((one) => one === option))),
+      ),
+    )
+    .map(({ id, name }) => ({ id, name }))
+}
+
+/**
+ * Changes the numbers of a segment for one person who joins or leaves it between two updates. Without
+ * `segmentId`, that is every segment they are in. One that is being updated now counts for itself.
+ */
+export const recount = (
+  db: Kysely<Database>,
+  contactId: string,
+  change: 1 | -1,
+  segmentId?: string,
+) =>
+  sql`
+    with contact as (
+      select (email is not null)::int as email, (phone is not null)::int as phone
+      from contacts where id = ${contactId}
+    ), found as materialized (
+      select id from segments where ${
+        segmentId
+          ? sql`id = ${segmentId}`
+          : sql`id in (select segment_id from segment_members where contact_id = ${contactId})`
+      } for update skip locked
+    ), changed as (
+      update segments set
+        people = greatest(people + ${change}::int, 0),
+        with_email = greatest(with_email + ${change}::int * contact.email, 0),
+        with_phone = greatest(with_phone + ${change}::int * contact.phone, 0)
+      from contact, found where segments.id = found.id
+      returning segments.id, segments.people
+    )
+    insert into segment_counts (segment_id, people, joined, "left")
+    select id, people, ${change === 1 ? 1 : 0}::int, ${change === 1 ? 0 : 1}::int from changed`.execute(db)
+
+/** What the timeline of a contact keeps about joining or leaving a segment. */
+export interface SegmentMove {
+  segmentId: string
+  /** The name at that time, which stays when someone deletes the segment. */
+  segment: string
+  cause: Cause
+  /** The rules gave the value of a sensitive field away then. */
+  sensitive?: true
+}
+
+/**
+ * What made someone join or leave: an update that looked at the rules, a colleague, or a colleague who
+ * merged two contacts. Who that was is in the event. Something else that adds people gets a cause of its own here, and words in `timeline-words.ts`.
+ */
+export type Cause = 'rules' | 'user' | 'merge'
+
+export const movedDetails = (
+  { id, name }: { id: string; name: string },
+  sensitive: Set<string>,
+  cause: Cause,
+): SegmentMove => ({
+  ...{ segmentId: id, segment: name, cause },
+  ...(sensitive.has(id) && { sensitive: true }),
+})
+
+/** For a sensitive segment that goes away. Nobody can look up what its rules were after that. */
+export const hideMoves = (db: Kysely<Database>, id: string) =>
+  sql`
+    update contact_events set details = details || '{"sensitive": true}'
+    where kind in ('segment.joined', 'segment.left') and details ->> 'segmentId' = ${id}`.execute(db)
