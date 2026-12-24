@@ -12,7 +12,7 @@ A plugin is an npm package. Copy
 | --- | --- |
 | `package.json` | `"vocator"` holds the id of the plugin, its title, its place in [the menu](#the-menu), its [permissions](permissions.md) and its [activity](activity.md) |
 | `src/server.ts` | Exports a function that adds routes to an [Express](https://expressjs.com) router, at `/auth/api/plugins/<id>` |
-| `src/screen.tsx` | Exports a React component, shown at `/auth/plugins/<id>`, and [parts for contacts](contacts.md) |
+| `src/screen.tsx` | Exports a React component, shown at `/auth/plugins/<id>`, and [parts and types of fields for contacts](contacts.md) |
 
 Leave out the file you do not need. `vite build` turns them into the `dist` folder that Vocator loads.
 
@@ -29,6 +29,8 @@ Your function in `server.ts` gets:
 | `addMailProvider({ … })` | Adds [a service to send email with](email.md) |
 | `addEmailBlock('course', { … })` | Adds [a block to the email editor](email-blocks.md) |
 | `addEmailPattern('new-course', { … })` | Adds [a pattern to the email editor](email-blocks.md#patterns) |
+| `addContactField({ … })` | Adds [a field to contacts](contacts.md#add-a-field) |
+| `checkFieldType('stars', …)` | Checks the values of [a type of field](contacts.md#add-a-type-of-field) |
 | `migrate({ … })` | Creates and changes [your own tables](tables.md) |
 
 Check input with [Zod](https://zod.dev). Vocator answers with status 400 when it does not match.

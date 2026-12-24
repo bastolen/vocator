@@ -54,3 +54,27 @@ export const WithTheKeyboard = Examples.extend({
     await expect(button).toHaveAccessibleName(/21 February/)
   },
 })
+
+/** `anyYear` is for a day long ago. `canClear` is for a field that may stay empty. */
+export const LongAgo = meta.story({
+  render: function LongAgo() {
+    const [day, setDay] = useState('2027-01-31')
+    return (
+      <DateField anyYear canClear label="Birthdate" value={day} onChange={setDay} today="2027-01-12" />
+    )
+  },
+  play: async ({ canvas, userEvent }) => {
+    const button = canvas.getByRole('button', { name: /Birthdate/ })
+    await userEvent.click(button)
+    const year = await screen.findByRole('textbox', { name: 'Year' })
+    await userEvent.clear(year)
+    await userEvent.type(year, '1988')
+    // From 31 January to the last day of February.
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Month' }), 'February')
+    await userEvent.click(screen.getByRole('button', { name: 'Monday 29 February' }))
+    await expect(button).toHaveAccessibleName(/29 February 1988/)
+    await userEvent.click(button)
+    await userEvent.click(await screen.findByRole('button', { name: 'Clear' }))
+    await expect(button).toHaveAccessibleName(/Choose a day/)
+  },
+})

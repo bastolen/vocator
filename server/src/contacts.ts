@@ -4,8 +4,10 @@ import { sql, type Kysely, type SelectQueryBuilder, type SqlBool } from 'kysely'
 import { z } from 'zod'
 import { record } from './activity.ts'
 import { Email } from './auth.ts'
+import { readFields, readValues, visibleValues, type FieldTypes } from './contact-fields.ts'
 import { Words } from './email-content.ts'
 import { fail, isTaken } from './errors.ts'
+import type { FieldValue } from './field-types.ts'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -36,6 +38,8 @@ const Change = z.object({
   /** Only what is different, so two people can add a tag at the same time. */
   addTags: TagNames.optional(),
   removeTags: TagNames.optional(),
+  /** The values of custom fields, by name. `null` empties one, and the others stay. */
+  fields: z.record(z.string(), z.unknown()).optional(),
 })
 
 const Search = z.object({
@@ -46,16 +50,21 @@ const Search = z.object({
   anonymous: z.boolean().default(false),
 })
 
+const Unique = z.object({
+  id: z.uuid().optional(),
+  fields: z.record(z.string(), z.unknown()),
+})
 const Id = z.object({ id: z.uuid() })
 const Columns = z.object({ columns: z.array(z.string().max(200)).max(200) })
 
 interface Options {
   db: Kysely<Database>
   allow: PluginContext['allow']
+  fieldTypes: FieldTypes
 }
 
 /** The routes of contacts, at `/auth/api/contacts`. What someone types is never in an address. */
-export function contactsRouter({ db, allow }: Options) {
+export function contactsRouter({ db, allow, fieldTypes }: Options) {
   const router = Router()
 
   // Also the number of the page is in here, so this is a POST that changes nothing.
@@ -68,7 +77,12 @@ export function contactsRouter({ db, allow }: Options) {
     let found = anonymous ? visible : known
     for (const words of wordsOf(query)) {
       found = found.where((row) =>
-        row.or(words.map((word) => row('search', 'like', sql<string>`lower(${pattern(word)})`))),
+        row.or(
+          words.flatMap((word) => {
+            const wanted = sql<string>`lower(${pattern(word)})`
+            return [row('search', 'like', wanted), row('fieldsSearch', 'like', wanted)]
+          }),
+        ),
       )
     }
     const direction = down ? 'desc' : 'asc'
@@ -93,7 +107,11 @@ export function contactsRouter({ db, allow }: Options) {
     const total = await count(found)
     // Anonymous visitors do not count as contacts.
     const all = query.trim() || anonymous ? await count(known) : total
-    response.json({ contacts, total, all, pageSize })
+    const custom = await readFields(db)
+    response.json({
+      contacts: contacts.map((contact) => withVisible(contact, custom, user)),
+      ...{ total, all, pageSize },
+    })
   })
 
   /** What the screens need to know once. It has nothing about a contact. */
@@ -122,6 +140,8 @@ export function contactsRouter({ db, allow }: Options) {
     response.json({
       owners,
       tags: tags.map(({ name }) => name),
+      fields: await readFields(db),
+      maySeeSensitive: user.may('contacts.sensitive'),
       /** Nothing until someone chooses. */
       columns: chosen?.columns ?? null,
       hasAnonymous: Boolean(visitor),
@@ -139,7 +159,7 @@ export function contactsRouter({ db, allow }: Options) {
   })
 
   router.post('/', allow('contacts.edit', { reach: false }), async ({ user, body }, response) => {
-    const { addTags = [], removeTags: _, ...values } = Change.parse(body)
+    const { addTags = [], removeTags: _, fields: given = {}, ...values } = Change.parse(body)
     // An anonymous visitor only comes from a website.
     if (!values.email && !values.externalId) throw notKnown()
     // Someone who only sees some contacts would otherwise lose sight of the new one.
@@ -149,9 +169,14 @@ export function contactsRouter({ db, allow }: Options) {
     const id = await explain(() =>
       db.transaction().execute(async (transaction) => {
         await checkOwner(transaction, values.ownerId)
+        const filled = readValues(await lockFields(transaction), given, user, true, fieldTypes)
         const { id } = await transaction
           .insertInto('contacts')
-          .values({ ...values, createdBy: user.id })
+          .values({
+            ...values,
+            createdBy: user.id,
+            fields: JSON.stringify(withoutEmpty(filled)),
+          })
           .returning('id')
           .executeTakeFirstOrThrow()
         await addTagsTo(transaction, id, addTags)
@@ -160,6 +185,31 @@ export function contactsRouter({ db, allow }: Options) {
     )
     response.status(201).json({ id })
   })
+
+  // A unique field does not refuse a value that is used twice, but the form warns about it. Like a
+  // taken email address, it only says that the value is used, and not by whom.
+  router.post(
+    '/used-values',
+    allow('contacts.edit', { reach: false }),
+    async ({ user, body }, response) => {
+      const { id, fields: given } = Unique.parse(body)
+      const unique = (await readFields(db)).filter(({ name, isUnique }) => isUnique && name in given)
+      const wanted = Object.fromEntries(unique.map(({ name }) => [name, given[name]]))
+      const values = withoutEmpty(readValues(unique, wanted, user, false, fieldTypes))
+      const used: string[] = []
+      for (const [name, value] of Object.entries(values)) {
+        const other = await db
+          .selectFrom('contacts')
+          .select('id')
+          .where(sql<boolean>`fields @> ${JSON.stringify({ [name]: value })}::jsonb`)
+          .$if(id !== undefined, (query) => query.where('id', '<>', id!))
+          .limit(1)
+          .executeTakeFirst()
+        if (other) used.push(name)
+      }
+      response.json({ used })
+    },
+  )
 
   router.get('/:id', allow('contacts.view'), async ({ user, params }, response) => {
     const { id } = Id.parse(params)
@@ -176,14 +226,16 @@ export function contactsRouter({ db, allow }: Options) {
       .where(user.reach('contacts.view', 'contacts.ownerId'))
       .executeTakeFirst()
     if (!contact) throw noContact()
-    response.json(contact)
+    response.json(withVisible(contact, await readFields(db), user))
   })
 
   router.patch('/:id', allow('contacts.edit'), async ({ user, params, body }, response) => {
     const { id } = Id.parse(params)
-    const { addTags = [], removeTags = [], ...values } = Change.parse(body)
+    const { addTags = [], removeTags = [], fields: given = {}, ...values } = Change.parse(body)
     await explain(() =>
       db.transaction().execute(async (transaction) => {
+        // Before the contact, in the same order as a change of a field, so they never block each other.
+        const custom = await lockFields(transaction)
         const old = await transaction
           .selectFrom('contacts')
           .select(['email', 'externalId', 'known'])
@@ -195,9 +247,18 @@ export function contactsRouter({ db, allow }: Options) {
         const { email, externalId } = { ...old, ...withoutMissing(values) }
         if (old.known && !email && !externalId) throw notKnown()
         await checkOwner(transaction, values.ownerId)
+        const filled = readValues(custom, given, user, false, fieldTypes)
+        const emptied = Object.keys(filled).filter((name) => filled[name] === null)
         await transaction
           .updateTable('contacts')
           .set({ ...withoutMissing(values), changedAt: sql`now()` })
+          // Only what is different, so two people can change another field at the same time.
+          .$if(Object.keys(filled).length > 0, (query) =>
+            query.set({
+              fields: sql<string>`(fields || ${JSON.stringify(withoutEmpty(filled))}::jsonb)
+                - ${emptied}::text[]`,
+            }),
+          )
           .where('id', '=', id)
           .execute()
         if (removeTags.length) {
@@ -282,12 +343,31 @@ const fields = [
   'users.name as owner',
   'contacts.createdAt',
   'contacts.activeAt',
+  'contacts.fields',
 ] as const
 
 const tagsOf = sql<string[]>`array(
   select tags.name from contact_tags join tags on tags.id = tag_id
   where contact_id = contacts.id order by lower(tags.name)
 )`.as('tags')
+
+/** A field cannot change or go away until the values are saved. */
+async function lockFields(db: Kysely<Database>) {
+  await sql`lock table contact_fields in share mode`.execute(db)
+  return readFields(db)
+}
+
+const withoutEmpty = (values: Record<string, FieldValue | null>) =>
+  Object.fromEntries(Object.entries(values).filter(([, value]) => value !== null))
+
+const withVisible = <Contact extends { fields: Record<string, unknown> }>(
+  contact: Contact,
+  fields: Awaited<ReturnType<typeof readFields>>,
+  user: User,
+) => ({
+  ...contact,
+  fields: visibleValues(fields, contact.fields as Record<string, FieldValue>, user),
+})
 
 /** Whether someone may do this with the contact in the row. Without an owner, it is of nobody. */
 const mayDo = (user: User, permission: string) =>

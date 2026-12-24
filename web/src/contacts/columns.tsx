@@ -1,6 +1,8 @@
 import type { Contact } from '@vocator/plugin-kit/screen'
 import { Tag, useLanguage, useWords } from '@vocator/ui-kit'
-import { useEffect, useState, type ComponentType } from 'react'
+import { useEffect, useMemo, useState, type ComponentType } from 'react'
+import { ShownValue } from '../fields/field-value.tsx'
+import type { ContactField } from '../fields/use-fields.ts'
 import { usePluginParts, type AddedPart } from '../plugin-parts.tsx'
 import { useWhen } from '../when.ts'
 import { words } from '../words.ts'
@@ -66,11 +68,23 @@ const ExternalId = ({ contact }: { contact: Contact }) => (
 )
 const Owner = ({ contact }: { contact: Contact }) => <Quiet>{contact.owner}</Quiet>
 
+const columnOf = (field: ContactField): ContactColumn => ({
+  ...{ id: `field:${field.name}`, title: field.title },
+  Cell: ({ contact }) => (
+    <span className="text-text-muted">
+      <ShownValue field={field} value={contact.fields[field.name]} />
+    </span>
+  ),
+})
+
 /** Every column besides the name, which is always there. */
-export function useColumns(): ContactColumn[] {
+export function useColumns(fields?: ContactField[]): ContactColumn[] {
   const text = useWords(contactWords)
   const { email } = useWords(words)
   const added = usePluginParts('contacts.column')
+  // The same component every time, or React would make every cell again.
+  const about = JSON.stringify(fields ?? [])
+  const custom = useMemo(() => (JSON.parse(about) as ContactField[]).map(columnOf), [about])
   return [
     { id: 'email', title: email, Cell: Email },
     { id: 'phone', title: text.phone, atFirst: true, Cell: Phone },
@@ -79,6 +93,7 @@ export function useColumns(): ContactColumn[] {
     { id: 'owner', title: text.owner, atFirst: true, Cell: Owner },
     { id: 'activity', title: text.lastActivity, atFirst: true, Cell: LastActivity },
     { id: 'added', title: text.added, atFirst: true, Cell: Added },
+    ...custom,
     ...added.map((part) => ({
       ...{ id: part.id, title: part.title, part },
       ...(part.code && { load: part.code.load, Cell: part.code.Cell }),

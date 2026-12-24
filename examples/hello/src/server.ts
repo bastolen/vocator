@@ -23,9 +23,14 @@ const plugin: ServerPlugin = async ({
   record,
   addEmailBlock,
   addEmailPattern,
+  checkFieldType,
 }) => {
   addEmailBlock('greeting', greetingBlock)
   addEmailPattern('welcome', welcomePattern)
+  checkFieldType('stars', (stars: number) => {
+    if (![1, 2, 3, 4, 5].includes(stars)) throw new Error('Choose one to five stars.')
+    return stars
+  })
 
   await migrate({
     async '0001-greetings'(db) {

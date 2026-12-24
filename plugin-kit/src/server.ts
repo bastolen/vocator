@@ -47,6 +47,10 @@ export interface Database {
     known: ColumnType<boolean, never, never>
     sortName: ColumnType<string | null, never, never>
     search: ColumnType<string, never, never>
+    /** The values of custom fields, by the name of the field, also of sensitive ones. */
+    fields: ColumnType<Record<string, unknown>, string | undefined, string>
+    /** What the search box finds in `fields`. */
+    fieldsSearch: ColumnType<string, never, never>
   }
   tags: { id: Generated<string>; name: string }
   contactTags: { contactId: string; tagId: string }
@@ -216,6 +220,42 @@ export interface EmailPattern {
   blocks: object[]
 }
 
+/** A field that a plugin adds to contacts. People can change it, except its name and type. */
+export interface NewContactField {
+  /** Starts with the id of the plugin: `webshop_last_order`. Only a-z, 0-9 and underscores. */
+  name: string
+  title: string
+  type:
+    | 'text'
+    | 'long-text'
+    | 'number'
+    | 'date'
+    | 'date-time'
+    | 'yes-no'
+    | 'choice'
+    | 'choices'
+    | 'email'
+    | 'phone'
+    | 'url'
+  /** A type of your own, by its key under `fieldTypes`. Then `type` is the base of it. */
+  fieldType?: string
+  /** Shows below the field when someone fills it in. */
+  description?: string
+  /** A heading on the contact page. */
+  section?: string
+  /** For one choice and several choices. People read the label. */
+  options?: { label: string; value: string }[]
+  /** Helps to find duplicates, for example for the number of a customer in another system. */
+  isUnique?: boolean
+  searchable?: boolean
+}
+
+/**
+ * Gets a value that fits the base of the type, and gives what to save. Throw an error when it is not
+ * right. It cannot wait for something else.
+ */
+export type FieldCheck = (value: any) => string | number | boolean | string[]
+
 /** What Vocator gives to the server part of a plugin. */
 export interface PluginContext {
   /** An Express router. Its routes live under `/auth/api/plugins/<id>`, only for logged-in users. */
@@ -243,6 +283,17 @@ export interface PluginContext {
    * What a colleague does with a contact is no activity.
    */
   contactWasActive(db: Kysely<Database>, contactId: string, at?: Date): Promise<void>
+  /**
+   * Adds a field to contacts, the first time that the plugin starts. The field and its values stay
+   * when the plugin is gone, and a field that people deleted does not come back. The values are in
+   * `contacts.fields`, by the name of the field. Leave the fields that are sensitive alone.
+   */
+  addContactField(field: NewContactField): Promise<void>
+  /**
+   * Checks what someone fills in for a type of field, by its key under `fieldTypes` in the
+   * package.json. Values of sensitive fields do not come here.
+   */
+  checkFieldType(key: string, check: FieldCheck): void
   /**
    * Adds a way to send email to the page about email, next to those of Vocator. One for each plugin.
    * It is used once an administrator chooses it.

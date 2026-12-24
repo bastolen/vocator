@@ -2,6 +2,7 @@ import type { RequestHandler } from 'express'
 import { checkActivityDays, forgetActivity } from './activity.ts'
 import { createApp } from './app.ts'
 import { config } from './config.ts'
+import { eraseOldFields } from './contact-fields.ts'
 import { connect, migrate } from './database.ts'
 import type { SendMail } from './mail.ts'
 import { migrations } from './migrations/index.ts'
@@ -35,11 +36,16 @@ export async function start({ env, sendMail, log, webDir = config.webDir }: Opti
   const db = await openDatabase()
   await db.deleteFrom('userSessions').where('expiresAt', '<', new Date()).execute()
   await forgetActivity(db, activityDays)
+  await eraseOldFields(db)
   const cleaning = setInterval(
-    () =>
+    () => {
       forgetActivity(db, activityDays).catch((error) =>
         console.error('Could not delete old entries of the activity log.', error),
-      ),
+      )
+      eraseOldFields(db).catch((error) =>
+        console.error('Could not erase the values of deleted contact fields.', error),
+      )
+    },
     60 * 60 * 1000,
   )
 

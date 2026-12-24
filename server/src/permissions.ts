@@ -61,6 +61,36 @@ export const corePermissions: PermissionGroup[] = [
         description: 'Delete contacts for good.',
         descriptions: { nl: 'Contacten definitief verwijderen.' },
       },
+      {
+        ...{ key: 'contacts.sensitive', title: 'See sensitive fields' },
+        ...{ titles: { nl: 'Gevoelige velden zien' }, owned: false, needs: 'contacts.view' },
+        description: 'See and change the values of fields that are marked as sensitive.',
+        descriptions: {
+          nl: 'De waarden zien en wijzigen van velden die als gevoelig zijn gemarkeerd.',
+        },
+      },
+    ],
+  },
+  {
+    ...{ id: 'fields', title: 'Contact fields', titles: { nl: 'Contactvelden' }, plugin: false },
+    permissions: [
+      {
+        ...{ key: 'fields.view', ...usualTitles.view!, owned: false },
+        description: 'See the settings of contact fields.',
+        descriptions: { nl: 'De instellingen van contactvelden zien.' },
+      },
+      {
+        ...{ key: 'fields.edit', ...usualTitles.edit!, owned: false, needs: 'fields.view' },
+        description: 'Add, change and order contact fields.',
+        descriptions: { nl: 'Contactvelden toevoegen, wijzigen en ordenen.' },
+      },
+      {
+        ...{ key: 'fields.delete', ...usualTitles.delete!, owned: false, needs: 'fields.view' },
+        description: 'Delete contact fields, bring them back and erase their values.',
+        descriptions: {
+          nl: 'Contactvelden verwijderen, terugzetten en hun waarden wissen.',
+        },
+      },
     ],
   },
   {

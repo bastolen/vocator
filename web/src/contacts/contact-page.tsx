@@ -22,6 +22,9 @@ import {
 } from '@vocator/ui-kit'
 import { useState, type ComponentType, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
+import { ShownValue } from '../fields/field-value.tsx'
+import { bySection, type ContactField } from '../fields/use-fields.ts'
+import { fieldWords } from '../fields/words.ts'
 import { lastAddress } from '../list-address.ts'
 import { PartFrame, usePluginParts } from '../plugin-parts.tsx'
 import { useQuickTask } from '../use-task.ts'
@@ -29,6 +32,7 @@ import { words } from '../words.ts'
 import { Tags } from './columns.tsx'
 import { ContactForm } from './contact-form.tsx'
 import {
+  forPlugins,
   hasName,
   useAboutContacts,
   useNameOf,
@@ -128,10 +132,20 @@ function Person({ contact, reload }: { contact: OneContact; reload: () => void }
       : []),
   ]
   const parts = { contact, reload }
+  const forPlugin = { contact: forPlugins(contact, about.data?.fields), reload }
   const action = actions.find(({ id }) => id === open)
   const overview = (
     <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">
-      <ContactDetails contact={contact} onEdit={() => setOpen('edit')} />
+      <Stack gap="large">
+        <ContactDetails contact={contact} about={about.data} onEdit={() => setOpen('edit')} />
+        {bySection(about.data?.fields.filter(({ section }) => section) ?? []).map(
+          ([section, fields]) => (
+            <Section key={section} title={section}>
+              <Details items={fields.map((field) => customLine(field, contact, about.data!))} />
+            </Section>
+          ),
+        )}
+      </Stack>
       <Stack gap="large">
         {ownCards.map(({ id, Part }) => (
           <Section key={id} title={text[id]}>
@@ -141,7 +155,7 @@ function Person({ contact, reload }: { contact: OneContact; reload: () => void }
         {cards.map((part) => (
           <Section key={part.id} title={part.title}>
             <PartFrame part={part} retryOn={contact}>
-              {part.code && <part.code.Part {...parts} />}
+              {part.code && <part.code.Part {...forPlugin} />}
             </PartFrame>
           </Section>
         ))}
@@ -179,7 +193,7 @@ function Person({ contact, reload }: { contact: OneContact; reload: () => void }
                 (part) =>
                   part.id === tab && (
                     <PartFrame key={part.id} part={part} retryOn={contact}>
-                      {part.code && <part.code.Part {...parts} />}
+                      {part.code && <part.code.Part {...forPlugin} />}
                     </PartFrame>
                   ),
               )}
@@ -211,14 +225,50 @@ function Person({ contact, reload }: { contact: OneContact; reload: () => void }
       )}
       {action?.code && (
         <PartFrame part={action} retryOn={contact}>
-          <action.code.Dialog {...parts} onClose={close} />
+          <action.code.Dialog {...forPlugin} onClose={close} />
         </PartFrame>
       )}
     </Page>
   )
 }
 
-function ContactDetails({ contact, onEdit }: { contact: OneContact; onEdit: () => void }) {
+/** A custom field on the page. Someone sees that a sensitive one exists, but not what is in it. */
+const customLine = (field: ContactField, contact: OneContact, about: AboutContacts) => ({
+  name: field.title,
+  value: <CustomValue field={field} contact={contact} about={about} />,
+})
+
+function CustomValue({
+  field,
+  contact,
+  about,
+}: {
+  field: ContactField
+  contact: OneContact
+  about: AboutContacts
+}) {
+  const text = useWords(fieldWords)
+  const value = contact.fields[field.name]
+  if (field.sensitive && !about.maySeeSensitive) {
+    return (
+      <span className="text-text-muted" title={text.hiddenHint}>
+        {text.hidden}
+      </span>
+    )
+  }
+  if (value === undefined) return <span className="text-text-muted">{text.notSet}</span>
+  return <ShownValue field={field} value={value} />
+}
+
+function ContactDetails({
+  contact,
+  about,
+  onEdit,
+}: {
+  contact: OneContact
+  about?: AboutContacts
+  onEdit: () => void
+}) {
   const text = useWords(contactWords)
   const own = useWords(words)
   const { date } = useLanguage()
@@ -243,6 +293,9 @@ function ContactDetails({ contact, onEdit }: { contact: OneContact; onEdit: () =
           { name: own.email, value: value(contact.email, 'ltr') },
           { name: text.phone, value: value(contact.phone, 'ltr') },
           { name: text.externalId, value: value(contact.externalId, 'ltr') },
+          ...(about?.fields ?? [])
+            .filter(({ section }) => !section)
+            .map((field) => customLine(field, contact, about!)),
           {
             name: text.lastActivity,
             value: contact.activeAt

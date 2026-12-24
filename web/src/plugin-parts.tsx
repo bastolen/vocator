@@ -1,4 +1,4 @@
-import { useUser, type PartPlaces, type Parts } from '@vocator/plugin-kit/screen'
+import { useUser, type FieldTypes, type PartPlaces, type Parts } from '@vocator/plugin-kit/screen'
 import { Loading, Notice, useLanguage, useWords } from '@vocator/ui-kit'
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Plugin } from './app.tsx'
@@ -17,9 +17,15 @@ export interface AddedPart<Place extends keyof PartPlaces> {
   failed: boolean
 }
 
+/** What a plugin exports for pages that Vocator already has. */
+interface Loaded {
+  parts: Parts
+  fieldTypes: FieldTypes
+}
+
 interface Known {
   plugins: Plugin[]
-  loaded: Record<string, Parts | 'failed'>
+  loaded: Record<string, Loaded | 'failed'>
   load: (plugin: Plugin) => void
 }
 
@@ -40,7 +46,8 @@ export function PluginPartsProvider({
       if (started.has(id)) return
       started.add(id)
       import(/* @vite-ignore */ screen!).then(
-        ({ parts = {} }) => setLoaded((all) => ({ ...all, [id]: parts })),
+        ({ parts = {}, fieldTypes = {} }) =>
+          setLoaded((all) => ({ ...all, [id]: { parts, fieldTypes } })),
         () => setLoaded((all) => ({ ...all, [id]: 'failed' })),
       )
     }
@@ -78,13 +85,46 @@ export function usePluginParts<Place extends keyof PartPlaces>(place: Place): Ad
   return here.flatMap(({ plugin, parts }) =>
     parts.map(({ key, title, titles }) => {
       const all = loaded[plugin.id]
-      const code = all === 'failed' ? undefined : (all?.[key] as PartPlaces[Place] | undefined)
+      const code = all === 'failed' ? undefined : (all?.parts[key] as PartPlaces[Place] | undefined)
       return {
         ...{ id: `${plugin.id}:${key}`, title: titles[language] ?? title },
         ...{ pluginName: plugin.title, code, failed: Boolean(all) && !code },
       }
     }),
   )
+}
+
+/** The types of contact fields of the plugins that run now. */
+export function useFieldTypes() {
+  const { plugins } = useContext(PartsContext)
+  const { language } = useLanguage()
+  return plugins
+    .filter(({ screen, error }) => screen && !error)
+    .flatMap(({ id, title: pluginName, titles: names, fieldTypes }) =>
+      fieldTypes.map(({ key, title, titles, base }) => ({
+        ...{ id: `${id}:${key}`, title: titles[language] ?? title, base },
+        pluginName: names[language] ?? pluginName,
+      })),
+    )
+}
+
+/** What a plugin shows for a type of field. Nothing when the plugin is not there or did not load. */
+export function useFieldType(type: string | null) {
+  const { plugins, loaded, load } = useContext(PartsContext)
+  const [id, key = ''] = type?.split(':') ?? []
+  const plugin = plugins.find(
+    (one) =>
+      one.id === id &&
+      one.screen &&
+      !one.error &&
+      one.fieldTypes.some((known) => known.key === key),
+  )
+  useEffect(() => {
+    if (plugin) load(plugin)
+  }, [plugin, load])
+  if (!plugin) return {}
+  const all = loaded[plugin.id]
+  return { loading: !all, code: all === 'failed' ? undefined : all?.fieldTypes[key] }
 }
 
 /** Goes around what a plugin shows, so a mistake in it never takes the rest of the page along. */

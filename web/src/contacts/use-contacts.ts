@@ -1,6 +1,7 @@
 import { api, useApi, type Contact } from '@vocator/plugin-kit/screen'
 import { useWords } from '@vocator/ui-kit'
 import { useCallback, useEffect, useState } from 'react'
+import { useTranslated, type ContactField } from '../fields/use-fields.ts'
 import { contactWords } from './words.ts'
 
 /** What the page of one contact gets. */
@@ -17,9 +18,16 @@ export interface AboutContacts {
   /** The ones that this person chose. */
   columns: string[] | null
   hasAnonymous: boolean
+  /** The fields that people added themselves. */
+  fields: ContactField[]
+  maySeeSensitive: boolean
 }
 
-export const useAboutContacts = () => useApi<AboutContacts>('/contacts/about')
+export function useAboutContacts() {
+  const { data, ...answer } = useApi<AboutContacts>('/contacts/about')
+  const fields = useTranslated(data?.fields)
+  return { ...answer, data: data && { ...data, fields: fields! } }
+}
 
 export interface Search {
   query: string
@@ -68,6 +76,16 @@ export function useSearch(search: Search) {
     state: failed ? ('failed' as const) : data ? ('ready' as const) : ('loading' as const),
   }
 }
+
+/** What a plugin gets. Sensitive fields are not for plugins, also when this person may see them. */
+export const forPlugins = <One extends Contact>(contact: One, fields: ContactField[] = []): One => ({
+  ...contact,
+  fields: Object.fromEntries(
+    Object.entries(contact.fields).filter(([name]) =>
+      fields.some((field) => field.name === name && !field.sensitive),
+    ),
+  ),
+})
 
 /** The name of a contact, or what else is known. */
 export function useNameOf() {

@@ -14,7 +14,12 @@ import {
   type Mode,
 } from '@vocator/ui-kit'
 import { useEffect, useRef } from 'react'
-import type { PluginBlockInfo, PluginMenu, PluginPart } from '../../server/src/plugins.ts'
+import type {
+  PluginBlockInfo,
+  PluginFieldType,
+  PluginMenu,
+  PluginPart,
+} from '../../server/src/plugins.ts'
 import { Link, Navigate, Route, Routes, useNavigate } from 'react-router'
 import { ConfirmPassword } from './confirm-password.tsx'
 import { ContactPage } from './contacts/contact-page.tsx'
@@ -35,6 +40,7 @@ import { ActivityPage } from './settings/activity-page.tsx'
 import { AccountPage } from './settings/account-page.tsx'
 import { AddressesPage } from './settings/addresses-page.tsx'
 import { Leave, loginAddress, WithSession } from './session.tsx'
+import { FieldsPage } from './settings/fields-page.tsx'
 import { MailPage } from './settings/mail-page.tsx'
 import { PluginsPage } from './settings/plugins-page.tsx'
 import { RolePage, RolesPage } from './settings/roles-page.tsx'
@@ -60,6 +66,7 @@ export interface Plugin {
   menu: PluginMenu
   blocks: PluginBlockInfo[]
   parts: PluginPart[]
+  fieldTypes: PluginFieldType[]
   error: string | null
   screen: string | null
   style: string | null
@@ -187,6 +194,9 @@ function Workspace({
                         <Route path="/settings/roles/:id" element={<RolePage />} />
                         <Route path="/settings/ip-addresses" element={<AddressesPage />} />
                       </>
+                    )}
+                    {user.may('fields.view') && (
+                      <Route path="/settings/contact-fields" element={<FieldsPage />} />
                     )}
                     {user.may('themes.manage') && (
                       <Route path="/settings/themes" element={<ThemesPage />} />

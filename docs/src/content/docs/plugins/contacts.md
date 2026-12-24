@@ -1,6 +1,6 @@
 ---
 title: Contacts
-description: Add columns, cards, tabs and actions to the contacts of Vocator.
+description: Add columns, cards, tabs, actions and fields to the contacts of Vocator.
 sidebar:
   order: 6
 ---
@@ -67,6 +67,86 @@ row.
 
 The [example plugin](https://github.com/bastolen/vocator/tree/main/examples/hello) has a card and a column. When
 something in a part goes wrong, only that part shows a message.
+
+The `contact` that a part gets has the values of [contact fields](../use/contact-fields.md) in `contact.fields`, by
+the name of the field. Sensitive fields are never in it.
+
+## Add a field
+
+```ts title="src/server.ts"
+await vocator.addContactField({
+  name: 'webshop_last_order',
+  title: 'Last order',
+  type: 'date',
+})
+```
+
+The name has to start with the id of your plugin, with `_` in the place of `-`. People see which plugin the field is
+from.
+
+Vocator adds the field the first time that your plugin starts. After that it belongs to the people who use it: they
+can change or delete it, and your plugin does not bring it back. The field and its values stay when someone removes
+your plugin.
+
+The values are in `contacts.fields`. To set one, keep the others:
+
+```ts title="src/server.ts"
+await db
+  .updateTable('contacts')
+  .set({ fields: sql`fields || ${JSON.stringify({ webshop_last_order: '2027-01-14' })}::jsonb` })
+  .where('id', '=', contactId)
+  .execute()
+```
+
+A choice has the value of the option and not the label. Several choices are a list of values. Do not use fields that
+are sensitive: `contactFields` has a column `sensitive` for that.
+
+## Add a type of field
+
+People choose from types such as a text or a date when they add a field. Your plugin can add more types, such as
+stars. Each one builds on a type of Vocator, its `base`:
+
+```json title="package.json"
+"vocator": {
+  "id": "hello",
+  "title": "Hello",
+  "fieldTypes": [
+    { "key": "stars", "title": "Stars", "titles": { "nl": "Sterren" }, "base": "number" }
+  ]
+}
+```
+
+The base decides how Vocator keeps the value. It is `text`, `long-text`, `number`, `date`, `date-time`, `yes-no`,
+`choice`, `choices`, `email`, `phone` or `url`. Without your plugin, the field looks and works like its base, so
+nobody loses a value.
+
+Export how it looks from `screen.tsx`. What you leave out looks like the base:
+
+```tsx title="src/screen.tsx"
+import type { FieldTypes } from '@vocator/plugin-kit/screen'
+
+export const fieldTypes: FieldTypes = {
+  stars: { Value: Stars, Input: StarsField },
+}
+```
+
+`Value` gets the `value`. `Input` gets `name`, `label`, `hint`, `error`, `required`, `value` and `onChange`, which you
+can give to a field of the UI kit. An empty field is `null`.
+
+Vocator checks that a value fits the base. Check the rest on the server, where you can also change the value before
+Vocator saves it:
+
+```ts title="src/server.ts"
+checkFieldType('stars', (stars: number) => {
+  if (stars > 5) throw new Error('Choose one to five stars.')
+  return stars
+})
+```
+
+To add a field with your own type, give `addContactField` the base as `type`, and the key as `fieldType`.
+
+When a field is sensitive, your plugin does not get its values. It then looks like its base, and `checkFieldType`
+does not check it.
 
 ## Contacts on the server
 

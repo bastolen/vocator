@@ -6,10 +6,12 @@ import {
   PaletteIcon,
   PuzzlePieceIcon,
   ShieldCheckIcon,
+  TextboxIcon,
   UsersIcon,
 } from '@phosphor-icons/react'
 import { useUser } from '@vocator/plugin-kit/screen'
 import { Avatar, SideMenu, useWords } from '@vocator/ui-kit'
+import { fieldWords } from '../fields/words.ts'
 import { words } from '../words.ts'
 
 /** For everyone, next to their account. */
@@ -21,6 +23,7 @@ export function useSecurityItem() {
 /** The screens of the settings that this person may open. */
 export function useSettings() {
   const text = useWords(words)
+  const fields = useWords(fieldWords)
   const { admin, may } = useUser()
   return [
     {
@@ -33,6 +36,11 @@ export function useSettings() {
     {
       title: text.thisVocator,
       items: [
+        may('fields.view') && {
+          to: '/settings/contact-fields',
+          title: fields.title,
+          icon: TextboxIcon,
+        },
         may('themes.manage') && { to: '/settings/themes', title: text.themes, icon: PaletteIcon },
         may('mail.view') && { to: '/settings/email', title: text.mail, icon: EnvelopeSimpleIcon },
         may('plugins.view') && {

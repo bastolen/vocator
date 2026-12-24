@@ -28,8 +28,16 @@ import { usePhone } from '../use-phone.ts'
 import { useQuickTask } from '../use-task.ts'
 import { useWhen } from '../when.ts'
 import { words } from '../words.ts'
+import type { ContactField } from '../fields/use-fields.ts'
 import { useColumns, useColumnValues, type ContactColumn } from './columns.tsx'
-import { hasName, useAboutContacts, useNameOf, useSearch, type Search } from './use-contacts.ts'
+import {
+  forPlugins,
+  hasName,
+  useAboutContacts,
+  useNameOf,
+  useSearch,
+  type Search,
+} from './use-contacts.ts'
 import { contactWords } from './words.ts'
 
 /** The order in the address. Without one, who did something last is first. */
@@ -60,7 +68,9 @@ export function ContactsPage() {
   const about = useAboutContacts()
   const found = useSearch(search)
   const all = found.data?.all
-  const columns = useColumns()
+  const columns = useColumns(
+    about.data?.fields.filter(({ sensitive }) => !sensitive || about.data!.maySeeSensitive),
+  )
   // Of the address, then what this person chose, and else what everyone starts with.
   const [justChosen, setJustChosen] = useState<string[]>()
   const atFirst = columns.filter((column) => column.atFirst).map(({ id }) => id)
@@ -189,6 +199,7 @@ export function ContactsPage() {
               ) : (
                 <ContactTable
                   contacts={contacts}
+                  fields={about.data?.fields}
                   columns={columns.filter(({ id }) => shown.includes(id))}
                   search={search}
                   onSort={(order) => change({ sort: nameOfOrder(order), page: undefined })}
@@ -215,11 +226,13 @@ const detailOf = (contact: Contact) => (hasName(contact) ? contact.email : null)
 
 function ContactTable({
   contacts,
+  fields,
   columns,
   search,
   onSort,
 }: {
   contacts: Contact[]
+  fields?: ContactField[]
   columns: ContactColumn[]
   search: Search
   onSort: (change: Pick<Search, 'sort' | 'down'>) => void
@@ -275,7 +288,10 @@ function ContactTable({
             if (!Cell || (load && !known)) return null
             return (
               <ErrorBoundary instead={problem} retryOn={contact}>
-                <Cell contact={contact} value={known?.[contact.id]} />
+                <Cell
+                  contact={part ? forPlugins(contact, fields) : contact}
+                  value={known?.[contact.id]}
+                />
               </ErrorBoundary>
             )
           },
