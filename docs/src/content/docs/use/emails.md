@@ -59,10 +59,11 @@ Choose **Email** at the top of the settings to change the background, the backgr
 width. Below the email you see where you are, for example **Email** > **Columns** > **Text**. Choose a part
 of it to select that part.
 
-## Colors
+## Colors, fonts and space
 
-Below the settings of a block you choose its colors. You see the ones that people use most. The button with
-three dots has the other ones, and **Reset** to go back. What is rare is under **Advanced**.
+Below the settings of a block you choose how it looks. The options are in groups, such as **Color** and
+**Typography**. You see the ones that people use most. The button with three dots next to a group has the
+other ones, and **Reset** to go back. What is rare is under **Advanced**.
 
 What you do not choose comes from what is around the block: first its column, then its row. A hint tells where a value
 comes from, such as **From the columns**.

@@ -17,9 +17,6 @@ import {
   SlidersHorizontalIcon,
   SwapIcon,
   TextAaIcon,
-  TextAlignCenterIcon,
-  TextAlignLeftIcon,
-  TextAlignRightIcon,
   TextBIcon,
   TextHFiveIcon,
   TextHFourIcon,
@@ -108,7 +105,7 @@ import {
 import { newId } from './draft.ts'
 import { boxCss, groupsOf, mergeStyle, textCss, type Look } from './look.ts'
 import { canMove, EditText, moveItem, useTextEditor, type Written as Words } from './rich-text.tsx'
-import { hasStyle, StylePanel } from './style-panel.tsx'
+import { Align, hasStyle, StylePanel } from './style-panel.tsx'
 import { emailWords } from './words.ts'
 
 export const blockIcons = {
@@ -171,7 +168,7 @@ const finalOf = (block: Block, { blocks, look, email }: Tools): Final =>
 
 /** The settings for the look of a block, or of the column that is selected in it. */
 function LookSettings({ block, tools }: { block: Block; tools: Tools }) {
-  const { blocks, look, email, selected } = tools
+  const { blocks, look, email, direction, selected } = tools
   const { id } = block
   const column = block.type === 'columns' ? selected?.column : undefined
   const own = column === undefined ? undefined : (block as Columns).columns[column]
@@ -185,13 +182,19 @@ function LookSettings({ block, tools }: { block: Block; tools: Tools }) {
       )
       return tools.change({ ...block, columns }, typing)
     }
+    // For these, the align was there before there was a style.
+    if ('align' in change && !['columns', 'list'].includes(block.type)) {
+      const { align, ...rest } = change
+      const style = mergeStyle(block.style, { ...rest, align: undefined })
+      return tools.change({ ...block, align, style } as Block, typing)
+    }
     tools.change({ ...block, style: mergeStyle(block.style, change) }, typing)
   }
   return (
     <StylePanel
       key={`${id} ${column}`}
       id={`${id} ${column}`}
-      {...{ styled, look, email, groups }}
+      {...{ styled, look, email, groups, direction }}
       onChange={change}
     />
   )
@@ -648,39 +651,6 @@ function wordsOf(block: Written): Words {
   return block.ordered ? { lines: items, start, reversed } : { lines: items }
 }
 
-type Side = NonNullable<Extract<Leaf, { type: 'text' }>['align']>
-
-/** Left and right are what people see. An email keeps the start and the end, for any language. */
-function Align({
-  label,
-  direction,
-  value,
-  onChange,
-}: {
-  label: string
-  direction: Tools['direction']
-  value: Side
-  onChange: (value: Side) => void
-}) {
-  const { aligns } = useWords(emailWords)
-  const [left, right]: Side[] = direction === 'rtl' ? ['end', 'start'] : ['start', 'end']
-  return (
-    <Buttons label={label}>
-      <Segmented
-        iconsOnly
-        label={label}
-        value={value}
-        onChange={onChange}
-        options={[
-          { value: left!, label: aligns.left, icon: TextAlignLeftIcon },
-          { value: 'center', label: aligns.center, icon: TextAlignCenterIcon },
-          { value: right!, label: aligns.right, icon: TextAlignRightIcon },
-        ]}
-      />
-    </Buttons>
-  )
-}
-
 const headingIcons = [
   TextHOneIcon,
   TextHTwoIcon,
@@ -930,9 +900,9 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
           />
         </>
       )}
-      {block.type !== 'list' && !wide && (
+      {block.type === 'button' && !wide && (
         <Align
-          label={type === 'button' ? text.alignButton : text.align}
+          label={text.alignButton}
           direction={tools.direction}
           value={final.align}
           onChange={(align) => tools.change({ ...block, align })}

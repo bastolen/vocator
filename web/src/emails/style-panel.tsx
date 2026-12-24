@@ -1,12 +1,18 @@
 import {
   ColorField,
   More,
+  NumberField,
   OptionGroup,
+  Segmented,
+  SelectField,
+  SizeField,
   Stack,
+  Switch,
   useLanguage,
   useWords,
   type GroupOption,
 } from '@vocator/ui-kit'
+import { TextAlignCenterIcon, TextAlignLeftIcon, TextAlignRightIcon } from '@phosphor-icons/react'
 import { useState, type ReactNode } from 'react'
 import type { Block, EmailStyle } from '../../../server/src/email-content.ts'
 import {
@@ -15,6 +21,7 @@ import {
   originOf,
   resolve,
   resolveEmail,
+  standardFonts,
   type Final,
   type Group,
   type Style,
@@ -25,26 +32,48 @@ import { styleWords } from './style-words.ts'
 
 /** What someone can choose. */
 type Key = keyof typeof styleWords.en.options
-type Title = 'color'
+type Title = 'color' | 'typography'
 /** Where an option is: always there, in the menu with three dots, or under Advanced. */
 type Where = 'first' | 'menu' | 'advanced'
 type Options = Partial<Record<Title, Partial<Record<Key, Where>>>>
 
-const words: Options = { color: { color: 'first', background: 'first', linkColor: 'menu' } }
+const rare = { underline: 'advanced', letterSpacing: 'advanced', uppercase: 'advanced' } as const
+const words: Options = {
+  color: { color: 'first', background: 'first', linkColor: 'menu' },
+  typography: {
+    ...{ fontSize: 'first', align: 'first', font: 'menu', bold: 'menu', italic: 'menu' },
+    ...{ lineHeight: 'menu', ...rare },
+  },
+}
+/** What everything inside columns takes over. */
+const passes: Options = {
+  color: { background: 'first', color: 'first', linkColor: 'menu' },
+  typography: { font: 'menu', fontSize: 'menu', lineHeight: 'menu', align: 'menu' },
+}
 
 /** The options of each kind of block. A kind that is not in here has none. */
 const optionsOf: Record<string, Options> = {
   text: words,
   quote: words,
-  list: words,
-  heading: { color: { color: 'first', background: 'menu' } },
-  button: { color: { color: 'first', background: 'first', containerBackground: 'advanced' } },
+  list: { ...words, typography: { ...words.typography, align: undefined } },
+  heading: {
+    ...words,
+    color: { color: 'first', background: 'menu' },
+    typography: { ...words.typography, fontSize: 'menu' },
+  },
+  button: {
+    color: { color: 'first', background: 'first', containerBackground: 'advanced' },
+    typography: {
+      ...{ font: 'menu', fontSize: 'menu', bold: 'menu', italic: 'advanced' },
+      ...{ lineHeight: 'advanced', ...rare },
+    },
+  },
   line: { color: { background: 'advanced' } },
-  columns: words,
-  column: words,
+  columns: passes,
+  column: passes,
 }
 
-const titles: Title[] = ['color']
+const titles: Title[] = ['color', 'typography']
 
 /** The colours of a theme, in the language of the screen. */
 function useThemeColors(look: Look) {
@@ -71,6 +100,7 @@ export function StylePanel({
   look,
   email,
   groups,
+  direction,
   onChange,
 }: {
   /** Of what this is about. The options that someone opened are of this one only. */
@@ -79,6 +109,7 @@ export function StylePanel({
   look: Look
   email?: EmailStyle
   groups: Group[]
+  direction: 'ltr' | 'rtl'
   /** `what` is what changed, so typing in one field is one step for Undo. */
   onChange: (change: Partial<Style>, what: string) => void
 }) {
@@ -86,7 +117,9 @@ export function StylePanel({
   const colors = useThemeColors(look)
   const options = optionsOf[styled.type]
   if (!options) return null
-  const chosen: Style = styled.style ?? {}
+  const style = styled.style ?? {}
+  // Text align is next to the style, for the blocks that had it before there was a style.
+  const chosen: Style = { ...style, ...(styled.align && { align: styled.align }) }
   const now = resolve(look, email, groups, styled)
   const behind = behindOf(look, email, groups, now)
 
@@ -95,6 +128,7 @@ export function StylePanel({
     const origin = originOf(look, email, groups, styled, key)
     return origin === 'theme' || origin === 'block' ? undefined : text.from[origin]
   }
+  const sizes = look.sizes
   const field = (key: Key): ReactNode => {
     const label = labelOf(key)
     const hint = from(key)
@@ -114,6 +148,45 @@ export function StylePanel({
                 ? warn(now[key]!, behind, now)
                 : undefined
             }
+            onChange={set}
+          />
+        )
+      case 'font':
+        return <Font {...{ label, hint, look }} value={chosen.font} now={now.font} onChange={set} />
+      case 'fontSize':
+        return (
+          <SizeField
+            {...{ label, hint, sizes }}
+            value={chosen.fontSize}
+            inherited={now.fontSize}
+            onChange={set}
+          />
+        )
+      case 'align':
+        return <Align {...{ label, hint, direction }} value={now.align} onChange={set} />
+      case 'bold':
+      case 'italic':
+      case 'underline':
+      case 'uppercase':
+        return <Switch label={label} hint={hint} on={Boolean(now[key])} onChange={set} />
+      case 'lineHeight':
+        return (
+          <Amount
+            {...{ label, hint }}
+            value={chosen.lineHeight}
+            now={now.lineHeight}
+            {...{ min: 1, max: 3, step: 0.1 }}
+            onChange={set}
+          />
+        )
+      case 'letterSpacing':
+        return (
+          <Amount
+            {...{ label, hint }}
+            unit="px"
+            value={chosen.letterSpacing}
+            now={now.letterSpacing ?? 0}
+            {...{ min: -2, max: 20, step: 0.5 }}
             onChange={set}
           />
         )
@@ -187,6 +260,142 @@ function Advanced({ open, children }: { open: boolean; children: ReactNode }) {
     <More title={text.advanced} open={first} flush>
       <Stack>{children}</Stack>
     </More>
+  )
+}
+
+/** Left and right are what people see. An email keeps the start and the end, for any language. */
+export function Align({
+  label,
+  hint,
+  direction,
+  value,
+  onChange,
+}: {
+  label: string
+  hint?: string
+  direction: 'ltr' | 'rtl'
+  value: Final['align']
+  onChange: (value: Final['align']) => void
+}) {
+  const { aligns } = useWords(styleWords)
+  const [left, right] = (
+    direction === 'rtl' ? ['end', 'start'] : ['start', 'end']
+  ) as Final['align'][]
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span aria-hidden className="text-[13.5px] leading-[18px] font-semibold">
+        {label}
+      </span>
+      <div dir="ltr" className="rtl:text-end">
+        <Segmented
+          iconsOnly
+          label={hint ? `${label}, ${hint}` : label}
+          value={value}
+          onChange={onChange}
+          options={[
+            { value: left!, label: aligns.left, icon: TextAlignLeftIcon },
+            { value: 'center', label: aligns.center, icon: TextAlignCenterIcon },
+            { value: right!, label: aligns.right, icon: TextAlignRightIcon },
+          ]}
+        />
+      </div>
+      {hint && (
+        <span aria-hidden className="text-small text-text-muted">
+          {hint}
+        </span>
+      )}
+    </div>
+  )
+}
+
+function Font({
+  label,
+  hint,
+  look,
+  value,
+  now,
+  onChange,
+}: {
+  label: string
+  hint?: string
+  look: Look
+  value?: string
+  /** As in `font-family`. */
+  now: string
+  onChange: (value: string) => void
+}) {
+  const all = [
+    ...look.fonts.map(({ key, name }) => ({ value: key, label: name })),
+    ...Object.entries(standardFonts).map(([value, { name }]) => ({ value, label: name })),
+  ]
+  const first = now.split(',')[0]!.replaceAll("'", '')
+  return (
+    <SelectField
+      label={label}
+      hint={hint}
+      options={all}
+      value={value ?? ''}
+      placeholder={first}
+      onChange={onChange}
+    />
+  )
+}
+
+/** A number that can have a part behind the comma. Empty means nothing chosen. */
+function Amount({
+  label,
+  hint,
+  unit,
+  value,
+  now,
+  min,
+  max,
+  step = 1,
+  onChange,
+}: {
+  label: string
+  hint?: string
+  unit?: string
+  value?: number
+  /** What applies while it is empty. */
+  now?: number
+  min: number
+  max: number
+  step?: number
+  onChange: (value?: number) => void
+}) {
+  const text = useWords(styleWords)
+  const { number } = useLanguage()
+  const [typed, setTyped] = useState<string>()
+  const fits = (typed: string) => {
+    const amount = Number(typed)
+    return typed !== '' && amount >= min && amount <= max && (step < 1 || Number.isInteger(amount))
+  }
+  const round = (amount: number) => Math.round(amount * 100) / 100
+  return (
+    <div onBlur={() => setTyped(undefined)}>
+      <NumberField
+        {...{ label, hint, unit, min, max }}
+        step={step < 1 ? 'any' : 1}
+        placeholder={now === undefined ? undefined : String(round(now))}
+        value={typed ?? value ?? ''}
+        error={typed && !fits(typed) ? text.between(number(min), number(max)) : undefined}
+        onChange={({ target }) => {
+          setTyped(target.value)
+          if (!target.value && !target.validity.badInput) onChange(undefined)
+          else if (fits(target.value)) onChange(Number(target.value))
+        }}
+        onKeyDown={(event) => {
+          const by = { ArrowUp: step, ArrowDown: -step }[event.key]
+          if (!by) return
+          // Goes on from the value that applies, not from the lowest one.
+          event.preventDefault()
+          const from = Number(event.currentTarget.value || (now ?? min))
+          setTyped(undefined)
+          onChange(round(Math.min(max, Math.max(min, from + by))))
+        }}
+      />
+    </div>
   )
 }
 
