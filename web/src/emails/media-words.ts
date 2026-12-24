@@ -2,6 +2,15 @@ const en = {
   image: 'Image',
   choose: 'Choose a picture',
   add: 'Add a picture',
+  uploading: 'Uploading the picture',
+  uploadingAll: (count: string, isOne: boolean) =>
+    isOne ? 'Uploading the picture' : `Uploading ${count} pictures`,
+  uploaded: (name: string) => `${name} is in the email`,
+  notAdded: (name: string) => `${name} is not added`,
+  severalNotAdded: (count: string) => `${count} files are not added`,
+  mayNotAdd: 'You cannot add pictures. Someone who may edit emails can.',
+  stopped: 'Not all pictures are added',
+  stoppedText: 'You left the editor before they were uploaded. Add them again.',
   linkHint: 'Opens when someone clicks the picture. It can stay empty.',
 
   // Gallery
@@ -44,6 +53,15 @@ const nl: typeof en = {
   image: 'Afbeelding',
   choose: 'Afbeelding kiezen',
   add: 'Afbeelding toevoegen',
+  uploading: 'Afbeelding uploaden',
+  uploadingAll: (count, isOne) =>
+    isOne ? 'Afbeelding uploaden' : `${count} afbeeldingen uploaden`,
+  uploaded: (name) => `${name} staat in de e-mail`,
+  notAdded: (name) => `${name} is niet toegevoegd`,
+  severalNotAdded: (count) => `${count} bestanden zijn niet toegevoegd`,
+  mayNotAdd: 'Je kunt geen afbeeldingen toevoegen. Iemand die e-mails mag bewerken kan dat wel.',
+  stopped: 'Niet alle afbeeldingen zijn toegevoegd',
+  stoppedText: 'Je verliet de editor voordat ze geüpload waren. Voeg ze opnieuw toe.',
   linkHint: 'Opent als iemand op de afbeelding klikt. Dit mag leeg blijven.',
 
   perRow: 'Afbeeldingen per rij',

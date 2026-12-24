@@ -222,6 +222,8 @@ export interface Tools {
   around: () => Around
   /** How the email reads. */
   direction: 'ltr' | 'rtl'
+  /** How far the pictures are that someone pasted or dropped, by the id of their block. */
+  uploads: ReadonlyMap<string, number>
   /** The button that adds a block to an empty column or group. */
   adder: (row: string, column?: number) => ReactNode
 }

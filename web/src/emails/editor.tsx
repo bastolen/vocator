@@ -44,7 +44,8 @@ import { ChoosePattern } from '../patterns/choose-pattern.tsx'
 import { usePatterns, type Choice } from '../patterns/use-patterns.ts'
 import { patternWords } from '../patterns/words.ts'
 import { words } from '../words.ts'
-import { useQuickTask } from '../use-task.ts'
+import { useExplain, useQuickTask } from '../use-task.ts'
+import { problemOf } from '../pictures/use-upload.ts'
 import { usePhone } from '../use-phone.ts'
 import { useRoom } from '../use-room.ts'
 import { AnyBlock, blockIcons, type Tools, type Way } from './block.tsx'
@@ -88,7 +89,10 @@ import type { Choice as SlashChoice } from './slash-list.tsx'
 import { typeAtEnd } from './rich-text.tsx'
 import { useNameOfKind, usePluginBlocks } from './plugin-blocks.tsx'
 import { boxCss, canvasCss, colorNames, mergeStyle, useEmailLook, useLook } from './look.ts'
-import { useDrag, type Dragged, type Target } from './use-drag.ts'
+import { look as lookFor, useDrag, type Dragged, type Drop, type Target } from './use-drag.ts'
+import { useFiles } from './use-files.ts'
+import { usePictures, type Upload } from './use-pictures.ts'
+import { mediaWords } from './media-words.ts'
 import { emailWords } from './words.ts'
 
 /** What Undo can change. */
@@ -135,6 +139,16 @@ function useHistory({ blocks, style, theme }: Made, onChange: (made: Made) => vo
     },
     /** Another theme, and the colours that someone replaced because of it, in one step. */
     setAll: (next: Made) => save(next, ''),
+    /** For what belongs to an earlier step, such as a picture that is there now. No step itself. */
+    amend(change: (blocks: Block[]) => Block[]) {
+      const { current } = steps
+      const inAll = (all: Made[]) => all.map((one) => ({ ...one, blocks: change(one.blocks) }))
+      put({ ...made(), blocks: change(now.current) })
+      Object.assign(current, { past: inAll(current.past), future: inAll(current.future) })
+      // Without what it was about, the last step can be nothing.
+      const last = current.past.at(-1)
+      if (last && JSON.stringify(last) === JSON.stringify(made())) current.past.pop()
+    },
     undo: () => go('past', 'future'),
     redo: () => go('future', 'past'),
     canUndo: steps.current.past.length > 0,
@@ -148,6 +162,12 @@ function stepOf(event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'shif
   if (!(event.metaKey || event.ctrlKey) || (key !== 'z' && key !== 'y')) return
   return key === 'y' || event.shiftKey ? 'redo' : 'undo'
 }
+
+/** Keeps a name from mixing up the direction of the sentence around it, as `<bdi>` does. */
+const isolate = (name: string) => `\u2068${name}\u2069`
+
+/** Where a file lands: between the blocks, or in a block that waits for a picture. */
+type Landing = Pick<Drop, 'line'> & { to: Target | { into: string } }
 
 const rightToLeft = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}]/u
 
@@ -172,6 +192,8 @@ export function Editor({
   const text = useWords(emailWords)
   const own = useWords(words)
   const ofPattern = useWords(patternWords)
+  const ofMedia = useWords(mediaWords)
+  const explain = useExplain()
   const quickly = useQuickTask()
   const { may } = useUser()
   const { number } = useLanguage()
@@ -409,6 +431,145 @@ export function Editor({
 
   const { grab, shown } = useDrag({ canvas, scroller, blocks, onDrop: drop })
 
+  /** Whether a picture can come in this block, in the place of another one. */
+  const isEmptyImage = (block?: Block) =>
+    block?.type === 'image' && !block.picture && !pictures.uploads.has(block.id)
+
+  const pictures = usePictures({
+    onDone({ id, file, isNew }, picture) {
+      const fill = (blocks: Block[]) => {
+        const block = find(blocks, id)?.block
+        // Someone can have deleted it by now, or chosen another picture.
+        if (block?.type !== 'image' || block.picture) return blocks
+        return replace(blocks, { ...block, picture: picture.id, alt: picture.alt || undefined })
+      }
+      if (isNew) history.amend(fill)
+      else history.set(fill(now.current))
+      setNews(ofMedia.uploaded(isolate(file.name)))
+    },
+    onFailed(upload, error) {
+      takeOut(upload)
+      toast({
+        kind: 'failed',
+        title: ofMedia.notAdded(isolate(upload.file.name)),
+        detail: explain(error),
+      })
+    },
+    onStop(left) {
+      history.amend(without(left))
+      toast({ kind: 'wait', title: ofMedia.stopped, detail: ofMedia.stoppedText })
+    },
+  })
+
+  /** Takes blocks away that were only there for a picture that did not come. */
+  const without = (uploads: Upload[]) => (blocks: Block[]) =>
+    uploads.reduce((left, { id, isNew }) => {
+      const block = isNew && find(left, id)?.block
+      return block && block.type === 'image' && !block.picture ? remove(left, id) : left
+    }, blocks)
+  function takeOut(upload: Upload) {
+    if (!upload.isNew) return
+    const before = document.activeElement?.closest<HTMLElement>('[data-block]')?.dataset.block
+    flushSync(() => history.amend(without([upload])))
+    // The browser forgot where someone was.
+    if (before && !find(now.current, before)) focus()
+  }
+
+  /** Every picture gets a block. The first one can go in a block that waits for a picture. */
+  function addPictures(
+    files: File[],
+    to: Target | { into: string } | ((added: Block[]) => Block[]),
+  ) {
+    if (!may('emails.edit')) return void toast({ kind: 'failed', title: ofMedia.mayNotAdd })
+    const bad = files.filter(problemOf)
+    if (bad.length) {
+      const codes = [...new Set(bad.map((file) => problemOf(file)!))]
+      const namesOf = (code: string) =>
+        bad
+          .filter((file) => problemOf(file) === code)
+          .map(({ name }) => isolate(name))
+          .join(', ')
+      toast({
+        kind: 'failed',
+        title:
+          bad.length > 1
+            ? ofMedia.severalNotAdded(number(bad.length))
+            : ofMedia.notAdded(isolate(bad[0]!.name)),
+        detail: codes
+          .map((code) => (bad.length > 1 ? `${namesOf(code)}: ` : '') + own.errors[code])
+          .join(' '),
+      })
+    }
+    const good = files.filter((file) => !problemOf(file))
+    if (!good.length) return
+    const { current } = now
+    const into = typeof to !== 'function' && 'into' in to ? find(current, to.into) : undefined
+    const added = good.slice(into ? 1 : 0).map(() => newBlock('image', newId()))
+    const next =
+      typeof to === 'function'
+        ? to(added)
+        : 'beside' in to
+          ? insertBeside(current, added, to, newId())
+          : 'into' in to
+            ? insertAll(current, added, { ...into!.place, index: into!.place.index + 1 })
+            : insertAll(current, added, to)
+    if (added.length && next === current) return
+    const ids = [...(into ? [into.block.id] : []), ...added.map(({ id }) => id)]
+    if (added.length) show(next, ids[0]!)
+    else focus(ids[0])
+    setNews(ofMedia.uploadingAll(number(ids.length), ids.length === 1))
+    void pictures.start(
+      ids.map((id, index) => ({ id, file: good[index]!, isNew: id !== into?.block.id })),
+    )
+  }
+
+  /** Where files land that someone drags from the computer. */
+  const [landing, setLanding] = useState<Landing>()
+  function landingAt(x: number, y: number): Landing | undefined {
+    const under = document.elementFromPoint(x, y)
+    if (!under || !scroller.current?.contains(under)) return
+    const box = under.closest<HTMLElement>('[data-block]')
+    if (box && isEmptyImage(find(now.current, box.dataset.block!)?.block)) {
+      const { left, top, width, height } = box.getBoundingClientRect()
+      return { to: { into: box.dataset.block! }, line: { left, top, width, height } }
+    }
+    return lookFor(canvas.current!, now.current, { what: { type: 'image' }, x }, x, y)
+  }
+  useFiles({
+    onOver(x, y) {
+      const landing = landingAt(x, y)
+      setLanding(landing)
+      return Boolean(landing)
+    },
+    onLeave: () => setLanding(undefined),
+    onDrop(files, x, y) {
+      const landing = landingAt(x, y)
+      if (landing) addPictures(files, landing.to)
+    },
+    onPaste(files, target) {
+      const isHere = target === document.body || scroller.current?.contains(target)
+      if (!isHere || target.closest('input, textarea, [popover]')) return false
+      const block = selected && find(now.current, selected.id)?.block
+      if (block && isEmptyImage(block)) addPictures(files, { into: block.id })
+      else addPictures(files, emptyLineAt(target) ?? placeAfter())
+      return true
+    },
+  })
+
+  /** In an empty paragraph, the pictures come in its place. */
+  function emptyLineAt(target: HTMLElement) {
+    const id = target.closest<HTMLElement>('[data-block]')?.dataset.block
+    const block = id && find(now.current, id)?.block
+    const { anchorNode: at } = getSelection() ?? {}
+    const line = (at instanceof Element ? at : at?.parentElement)?.closest('.tiptap > p')
+    if (!block || (block.type !== 'text' && block.type !== 'heading')) return
+    if (!line || line.textContent || !target.contains(line)) return
+    const index = [...line.parentElement!.children].indexOf(line)
+    const { before, after } = aroundLine(block, index, newId)
+    return (added: Block[]) =>
+      replaceAll(now.current, [block.id], [...before, ...added, ...after])
+  }
+
   const written = [...content.subject, ...leavesOf(patterns.all).flatMap(textOf)].map((part) =>
     part.type === 'text' ? part.text : '',
   )
@@ -557,6 +718,7 @@ export function Editor({
       const block = newBlock(type, newId(), remove(now.current, id))
       showNew(put([block]), block.id)
     },
+    uploads: pictures.uploads,
     grab: (event, id) => {
       const block = find(now.current, id)?.block
       if (block) grab(event, { id }, nameOfKind(block))
@@ -791,7 +953,7 @@ export function Editor({
               ref={adder}
               data-end
               // While someone drags, only the line matters.
-              className={cx('mx-auto py-3', shown && '[&_button]:invisible')}
+              className={cx('mx-auto py-3', (shown || landing) && '[&_button]:invisible')}
               style={{ maxWidth: around.width }}
             >
               <Adder
@@ -894,6 +1056,19 @@ export function Editor({
             void addPattern(pattern, choosing.place)
           }}
         />
+      )}
+      {landing && (
+        <div aria-hidden className="pointer-events-none fixed inset-0 z-50">
+          <span
+            className={cx(
+              'absolute',
+              'into' in landing.to
+                ? 'rounded-tag border-4 border-[#7a1f45]'
+                : 'rounded-full bg-[#7a1f45]',
+            )}
+            style={landing.line}
+          />
+        </div>
       )}
       {shown && (
         <div aria-hidden className="pointer-events-none fixed inset-0 z-50 cursor-grabbing">
