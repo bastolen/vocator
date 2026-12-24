@@ -7,6 +7,7 @@ import {
   type Block,
   type Branch,
   type Columns,
+  type Gallery,
   type Item,
   type Leaf,
   type Line,
@@ -108,6 +109,8 @@ export function newBlock(type: Kind, id: string, blocks: Block[] = []): Block {
       }
     case 'image':
       return { id, type }
+    case 'gallery':
+      return { id, type, perRow: 3, pictures: [] }
     case 'columns':
       return { id, type, columns: [1, 1].map((width) => ({ width, blocks: [] })) }
     case 'spacer':
@@ -315,6 +318,7 @@ export function setFallback(block: Leaf, field: string, fallback: string): Leaf 
     )
   if (block.type === 'line' || block.type === 'spacer') return block
   if (block.type === 'image') return block
+  if (block.type === 'gallery') return block
   if (block.type === 'text' || block.type === 'quote') {
     const lines = block.lines.map((line): Line => ({ ...line, text: change(line.text) }))
     return { ...block, lines }
@@ -324,6 +328,12 @@ export function setFallback(block: Leaf, field: string, fallback: string): Leaf 
   }
   return { ...block, text: change(block.text) }
 }
+
+/** Puts a picture of a gallery in another place. */
+export const movePicture = (block: Gallery, from: number, to: number): Gallery => ({
+  ...block,
+  pictures: block.pictures.toSpliced(from, 1).toSpliced(to, 0, block.pictures[from]!),
+})
 
 /** The steps to what someone selected, from the outside in. Empty for the whole email. */
 export function pathTo(blocks: Block[], selected?: Step): Step[] {

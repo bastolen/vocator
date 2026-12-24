@@ -1,6 +1,6 @@
 import { ImageBrokenIcon, ImageIcon } from '@phosphor-icons/react'
 import { useApi } from '@vocator/plugin-kit/screen'
-import { Field, Glyph, useWords } from '@vocator/ui-kit'
+import { Field, Glyph, NumberField, useWords } from '@vocator/ui-kit'
 import { useState, type CSSProperties, type ReactNode, type SyntheticEvent } from 'react'
 import { createPortal } from 'react-dom'
 import type { Image } from '../../../server/src/email-content.ts'
@@ -15,7 +15,7 @@ import { mediaWords } from './media-words.ts'
 /** What the blocks with pictures share. */
 
 /** A picture as it is in the email. */
-function EmailPicture({
+export function EmailPicture({
   id,
   alt = '',
   width,
@@ -58,7 +58,7 @@ function EmailPicture({
 const stop = (event: SyntheticEvent) => event.stopPropagation()
 
 /** Chooses a picture from a block. What happens in the dialog is not for the block behind it. */
-function ChoosePicture({
+export function ChoosePicture({
   onClose,
   onChoose,
 }: {
@@ -104,7 +104,11 @@ export function NoPicture({ onChoose }: { onChoose: (picture: Picture) => void }
 
 /** Goes from the block to what someone can do in it. */
 export const enter = (id: string) =>
-  document.querySelector<HTMLElement>(`[data-block="${id}"] [data-choose]`)?.focus()
+  document
+    .querySelector<HTMLElement>(
+      `[data-block="${id}"] :is([data-tile][tabindex="0"], [data-choose])`,
+    )
+    ?.focus()
 
 export function LinkField({
   label,
@@ -131,6 +135,49 @@ export function LinkField({
         if (link !== value) onChange(link)
       }}
     />
+  )
+}
+
+/** A whole number. What someone types only counts when it fits. */
+export function Amount({
+  label,
+  hint,
+  bad,
+  unit,
+  least,
+  most,
+  value,
+  onChange,
+}: {
+  label: string
+  hint?: string
+  /** What to say when it does not fit. */
+  bad: string
+  unit: string
+  least: number
+  most: number
+  value?: number
+  /** Gives nothing when someone makes it empty. */
+  onChange: (value?: number) => void
+}) {
+  const [typed, setTyped] = useState<string>()
+  const fits = (typed: string) =>
+    /^\d+$/.test(typed) && Number(typed) >= least && Number(typed) <= most
+  return (
+    <div onBlur={() => setTyped(undefined)}>
+      <NumberField
+        {...{ label, hint, unit }}
+        min={least}
+        max={most}
+        value={typed ?? value ?? ''}
+        error={typed && !fits(typed) ? bad : undefined}
+        onChange={({ target }) => {
+          setTyped(target.value)
+          if (!target.value) onChange(undefined)
+          else if (fits(target.value)) onChange(Number(target.value))
+        }}
+      />
+    </div>
   )
 }
 

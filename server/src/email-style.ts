@@ -205,6 +205,7 @@ const defaults: Record<string, Style> = {
   },
   spacer: { padding: { top: 0, end: 0, bottom: 0, start: 0 } },
   image: { padding: { top: 10, end: 25, bottom: 10, start: 25 }, align: 'center' },
+  gallery: { padding: { top: 10, end: 25, bottom: 10, start: 25 }, gap: 10 },
   ...{ section: {}, columns: {}, column: {} },
 }
 
@@ -220,7 +221,7 @@ const follows: Record<string, readonly (typeof passedOn)[number][]> = {
   pullQuote: ['color', 'linkColor', 'font'],
   line: ['align'],
   spacer: [],
-  image: ['align'],
+  ...{ image: ['align'], gallery: ['color', 'font'] },
   // The bullets of a list only make sense at the start.
   list: ['color', 'linkColor', 'font', 'fontSize', 'lineHeight'],
 }
@@ -230,6 +231,8 @@ export type Origin = 'theme' | 'email' | Group['kind'] | 'block'
 export interface Group {
   kind: 'section' | 'columns' | 'column'
   style?: Style
+  /** Which part of the width of its row a column has, from 0 to 1. */
+  share?: number
 }
 /** A block, or a group to know how that looks itself. */
 export interface Styled {

@@ -19,6 +19,7 @@ import {
   kindOf,
   leaveList,
   leaveQuote,
+  movePicture,
   moveTo,
   newBlock,
   pathTo,
@@ -356,6 +357,21 @@ test('a heading, a text and a list turn into each other with all their words', (
   expect(tell([turnInto(heading as never, 'list', [])])).toEqual(['list(Hi firstName,Bye)'])
 })
 
-test('a new image is empty, and the server accepts it', () => {
-  expect(show([newBlock('image', 'i')])).toBe('i')
+test('new blocks with pictures are empty, and the server accepts them', () => {
+  const made = (['image', 'gallery'] as const).map((type) => newBlock(type, type))
+  expect(show(made)).toBe('image gallery')
+})
+
+test('the pictures of a gallery change places', () => {
+  const [a, b, c] = ['1', '2', '3'].map((end) => ({
+    picture: `6f1c1f0e-5b0a-4c57-9d3e-0a4f6f1f0a0${end}`,
+    alt: end,
+  }))
+  const gallery = { id: 'g', type: 'gallery', perRow: 2, pictures: [a!, b!, c!] } as const
+  const order = (from: number, to: number) => {
+    const next = movePicture({ ...gallery, pictures: [...gallery.pictures] }, from, to)
+    show([next])
+    return next.pictures.map(({ alt }) => alt).join('')
+  }
+  expect([order(0, 2), order(2, 0), order(1, 2), order(1, 1)]).toEqual(['231', '312', '132', '123'])
 })

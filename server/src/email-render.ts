@@ -25,6 +25,7 @@ import {
 } from './email-content.ts'
 import { boxGroups, withGroup } from './email-blocks/section.ts'
 import { drawSpacer, hideSpacers } from './email-blocks/spacer.ts'
+import { drawGallery, plainGallery } from './email-blocks/gallery.ts'
 import { drawImage, plainImage, withHeights } from './email-blocks/image.ts'
 import { scopeCss, type Home } from './email-css.ts'
 import {
@@ -166,6 +167,7 @@ export async function render(content: Content, theme: Theme = ownLook, media = n
       if (block.type === 'list') return plainList(block, put, sameLink)
       if (block.type === 'quote') return plainQuote(block, put, sameLink)
       if (block.type === 'image') return plainImage(block, sameLink)
+      if (block.type === 'gallery') return plainGallery(block, sameLink)
       const text = write(block.text, put)
       if (block.type !== 'button') return text
       return [text, sameLink(goodLink(block) ?? '')].filter(Boolean).join(': ')
@@ -370,6 +372,11 @@ const writeBox = (
     padding: padding && writeSides(padding, rightToLeft),
   })
 
+export const writeCss = (properties: Record<string, string>) =>
+  Object.entries(properties)
+    .map(([name, value]) => `${name}:${value};`)
+    .join('')
+
 function plainQuote({ lines, by }: Quote, put: Put, putLink: PutLink) {
   const words = lines.map(({ text }) => plainRich(text, put, putLink)).filter(Boolean)
   const quote = words.join('\n\n').replace(/^/gm, '> ').replace(/ +$/gm, '')
@@ -454,7 +461,7 @@ function toTree(
         return column(blocks, equal ? undefined : `${(width / whole) * 100}%`, more, [
           ...around,
           row,
-          { kind: 'column', style: own },
+          { kind: 'column', style: own, share: width / whole },
         ])
       }),
     })
@@ -679,6 +686,11 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
         ...{ padding: '10px 25px', align },
         ...box,
         ...css.add('image', block.style),
+      })
+    case 'gallery':
+      return drawGallery(block, final, groups, tools, {
+        ...box,
+        ...css.add('gallery', block.style),
       })
     case 'heading': {
       const level = block.level ?? 1

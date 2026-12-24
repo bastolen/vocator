@@ -60,5 +60,5 @@ export const withHeights = (html: string, { pictures }: Media) =>
     )
   })
 
-const heightOf = (picture: { width: number; height: number }, width: number) =>
+export const heightOf = (picture: { width: number; height: number }, width: number) =>
   Math.max(1, Math.round((width * picture.height) / picture.width))

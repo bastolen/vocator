@@ -218,7 +218,7 @@ export function mediaRouter(db: Kysely<Database>) {
 
 /** What an email has to know about the pictures in its blocks. Deleted ones are not in it. */
 export async function picturesOf(db: Kysely<Database>, { blocks }: Content) {
-  const ids = leavesOf(blocks).flatMap((block) => picturesIn(block))
+  const ids = leavesOf(blocks).flatMap((block) => picturesIn(block).map(({ picture }) => picture))
   if (!ids.length) return new Map<string, never>()
   const found = await db
     .selectFrom('pictures')
@@ -234,9 +234,11 @@ export async function findGone(db: Kysely<Database>, content: Content): Promise<
   if (content.mjml !== undefined) return []
   const pictures = await picturesOf(db, content)
   return leavesOf(content.blocks).flatMap((block) =>
-    picturesIn(block)
-      .filter((picture) => !pictures.has(picture))
-      .map((): Problem => ({ at: block.id, problem: 'gone' })),
+    picturesIn(block).flatMap(({ picture }, index): Problem[] => {
+      if (pictures.has(picture)) return []
+      const place = block.type === 'gallery' ? { place: index + 1 } : {}
+      return [{ at: block.id, problem: 'gone', ...place }]
+    }),
   )
 }
 

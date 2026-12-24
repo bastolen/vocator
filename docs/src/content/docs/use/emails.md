@@ -15,8 +15,8 @@ HTML and use it somewhere else.
 2. Under **Details**, write the subject and the preview text. The inbox shows the preview text after the
    subject.
 3. Under **Editor**, add blocks: a heading, a text, a list, a quote, a button,
-   columns, a group, a divider, a spacer, or an
-   [image](#pictures). Choose one at the side, or drag it to its place.
+   columns, a group, a divider, a spacer, or one of the
+   [blocks with pictures](#pictures). Choose one at the side, or drag it to its place.
 
 Click a block to change it. The toolbar above the email then has what you can do with it: move, duplicate or
 delete it, make text bold or italic, or add a link. **Turn into** makes a text, a heading, a list or a quote
@@ -141,13 +141,13 @@ settings. People with a screen reader do not notice it.
 
 ## Pictures
 
-An **Image** shows one picture. Choose **Choose a picture** in the block, or drop a file on the field in its
-settings.
+Two blocks have a picture in them. Choose **Choose a picture** in the block, or drop a file on the field in
+its settings.
 
-An image is as wide as the picture itself, but never wider than the email or its column. Give it another
-**Width**, or turn on **Full width**. On a phone, a picture that does not fit gets smaller.
-
-With **Link**, the picture opens a page when someone clicks it.
+| Block       | What it is                                                                  |
+| ----------- | --------------------------------------------------------------------------- |
+| **Image**   | One picture                                                                 |
+| **Gallery** | Two, three or four pictures next to each other, in as many rows as you need |
 
 ### Alt text
 
@@ -156,6 +156,25 @@ picture is only decoration, or when the text next to it says the same. Then a sc
 
 A picture with a link always needs an alt text that says where the link goes. You can only publish when
 every picture has an alt text or is decorative.
+
+### Image
+
+An image is as wide as the picture itself, but never wider than the email or its column. Give it another
+**Width**, or turn on **Full width**. On a phone, a picture that does not fit gets smaller.
+
+With **Link**, the picture opens a page when someone clicks it.
+
+### Gallery
+
+Click a picture in the gallery to change its alt text or link. The plus in the toolbar adds another one. A
+gallery has at most 50 pictures.
+
+To change the order, drag a picture with the mouse. You can also choose a picture and use **Move earlier**
+and **Move later** in the settings, or press Alt with an arrow key.
+
+A phone shows as many pictures next to each other as a computer, only smaller. This works in every email
+program, and the email does not become very long. Four next to each other are small on a phone, so choose
+two when people have to see details.
 
 ### What happens to a file
 
@@ -197,6 +216,7 @@ for a long time.
 | Alt with up or down                        | Move the block                                                                                                                 |
 | Alt with left or right                     | Move the block to another column                                                                                               |
 | Up and down on the bottom edge of a spacer | Make it lower or higher. With Shift, 10 pixels at a time                                                                       |
+| Enter on a gallery                         | Go to its pictures. The arrow keys go to another one, with Alt they move it, and Delete takes it out                           |
 | Delete                                     | Delete the block                                                                                                               |
 | Ctrl+Z, or Cmd+Z on a Mac                  | Undo. With Shift, do it again                                                                                                  |
 

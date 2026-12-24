@@ -35,15 +35,31 @@ const sizeOf = (img: string) => [
 ]
 
 const image = { id: 'i', type: 'image', picture: wide, alt: 'A wheel' }
+const gallery = {
+  ...{ id: 'g', type: 'gallery', perRow: 3 },
+  pictures: [
+    { picture: wide, alt: 'A wheel', link },
+    { picture: small, alt: '' },
+    { picture: wide, alt: 'A kiln' },
+    { picture: small, alt: 'A cup' },
+  ],
+}
 
 test('the blocks refuse what does not fit', () => {
-  expect(accepts(image)).toBe(true)
-  expect(accepts({ id: 'i', type: 'image' })).toBe(true)
+  for (const block of [image, gallery]) expect(accepts(block), block.type).toBe(true)
+  for (const block of [
+    { id: 'i', type: 'image' },
+    { ...gallery, pictures: [] },
+  ])
+    expect(accepts(block)).toBe(true)
   for (const block of [
     { ...image, picture: `https://example.com/a.jpg` },
     { ...image, picture: `${wide}.jpg` },
     { ...image, alt: 'x'.repeat(501) },
     { ...image, link: 'x'.repeat(2001) },
+    { ...gallery, perRow: 5 },
+    { ...gallery, pictures: [{ alt: 'No picture' }] },
+    { ...gallery, pictures: Array(51).fill({ picture: wide }) },
   ])
     expect(accepts(block), JSON.stringify(block).slice(0, 200)).toBe(false)
   const [block] = email({ ...image, picture: wide.toUpperCase() }).blocks
@@ -95,28 +111,63 @@ test('decoration has an empty alt text, and nothing in the plain text', async ()
 test('what someone writes about a picture stays text', async () => {
   const alt = '"><script>alert(1)</script> {{firstName}}'
   const bad = 'javascript:alert(1)'
-  const { html } = await draw(email({ ...image, alt, link: bad }))
+  const { html } = await draw(
+    email(
+      { ...image, alt, link: bad },
+      { ...gallery, pictures: [{ picture: wide, alt, link: bad }] },
+    ),
+  )
   expect(html).not.toContain('<script')
   expect(html).not.toContain('javascript:')
   expect(html).not.toContain('href')
   expect(html).toContain('&#60;script&#62;')
 })
 
+test('a gallery is a table with as many pictures next to each other', async () => {
+  const { html, plain } = await draw(email(gallery))
+  const images = imagesOf(html)
+  expect(images.map(sizeOf)).toEqual([
+    [176, 88],
+    [176, 88],
+    [176, 88],
+    [176, 88],
+  ])
+  const table = html.match(/<table[^>]*table-layout:fixed[^]*?<\/table>/)![0]
+  const rows = table.split('<tr>').slice(1)
+  expect(rows.map((row) => row.match(/<img/g)?.length)).toEqual([3, 1])
+  // Also the empty places have a cell, so the last picture does not get wider.
+  expect(rows.map((row) => row.match(/<td valign/g)?.length)).toEqual([3, 3])
+  expect(table).toContain('role="presentation"')
+  expect(html.match(/<a /g)?.length).toBe(1)
+  expect(plain).toBe(`A wheel: ${link}\nA kiln\nA cup`)
+  expect((await draw(email({ ...gallery, perRow: 4 }))).html).toContain('width="130"')
+})
+
+test('pictures in columns know how much room they have', async () => {
+  const columns = {
+    ...{ id: 'r', type: 'columns' },
+    columns: [
+      { width: 1, blocks: [{ ...gallery, perRow: 2 }] },
+      { width: 3, blocks: [image] },
+    ],
+  }
+  const { html } = await draw(email(columns))
+  // A quarter of 600 is 150. Without the space at the sides that is 100, for two and what is between.
+  expect(imagesOf(html).map(sizeOf)).toEqual([...Array(4).fill([45, 23]), [400, 200]])
+})
+
 test('every link of these blocks gets the UTM tags', async () => {
-  const content = { ...email({ ...image, link }), utm: { source: 'clay' } }
+  const content = { ...email({ ...image, link }, gallery), utm: { source: 'clay' } }
   const { html, plain } = await draw(content)
   const links = [...html.matchAll(/href="([^"]*)"/g)].map(([, link]) => link)
-  expect(links).toHaveLength(1)
+  expect(links).toHaveLength(2)
   expect(links.every((link) => link!.endsWith('&#38;utm_source=clay'))).toBe(true)
-  expect(plain.match(/utm_source=clay/g)).toHaveLength(1)
+  expect(plain.match(/utm_source=clay/g)).toHaveLength(2)
 })
 
 test('a link has the same place in the HTML and in the plain text', async () => {
   const other = `${link}&c=3`
-  const blocks = [
-    { ...image, link },
-    { ...image, link: other },
-  ]
+  const blocks = [{ ...image, link }, gallery, { ...image, link: other }]
   const { html, plain } = await render(email(...blocks), ownLook, media)
   const placesOf = (pieces: typeof html) =>
     pieces.flatMap((piece) =>
@@ -124,7 +175,8 @@ test('a link has the same place in the HTML and in the plain text', async () => 
     )
   expect(placesOf(html)).toEqual([
     [1, link],
-    [2, other],
+    [2, link],
+    [3, other],
   ])
   expect(placesOf(plain)).toEqual(placesOf(html))
 })
@@ -134,14 +186,15 @@ test('a picture that is gone or not chosen is left out of a draft', async () => 
     email(
       { ...image, picture: gone },
       { id: 'j', type: 'image' },
-      { ...image, id: 'k', picture: small },
+      { ...gallery, pictures: [{ picture: gone }, { picture: small }] },
+      { id: 'h', type: 'gallery', perRow: 2, pictures: [] },
     ),
   )
   expect(imagesOf(html)).toHaveLength(1)
 })
 
 test('the code of these blocks gives the same pictures', async () => {
-  const content = email({ ...image, link })
+  const content = email({ ...image, link }, gallery)
   const mjml = toMjml(content, ownLook, media)
   const code = await draw({ ...content, mjml })
   const sources = (html: string) => html.match(/src="[^"]*/g)
@@ -151,13 +204,26 @@ test('the code of these blocks gives the same pictures', async () => {
 test('what is missing in these blocks', () => {
   const problems = (block: object) =>
     findProblems(email(block)).map(({ at, ...rest }) => [at, rest])
-  for (const block of [image, { ...image, alt: '' }, { ...image, link }])
+  for (const block of [image, gallery, { ...image, alt: '' }, { ...image, link }])
     expect(problems(block), JSON.stringify(block)).toEqual([])
   expect(problems({ id: 'i', type: 'image' })).toEqual([['i', { problem: 'picture' }]])
+  expect(problems({ ...gallery, pictures: [] })).toEqual([['g', { problem: 'picture' }]])
   expect(problems({ ...image, alt: undefined })).toEqual([['i', { problem: 'alt' }]])
   // A link that says nothing.
   expect(problems({ ...image, alt: '', link })).toEqual([['i', { problem: 'alt' }]])
   expect(problems({ ...image, link: 'example' })).toEqual([['i-link', { problem: 'link' }]])
+  expect(
+    problems({
+      ...gallery,
+      pictures: [
+        { picture: wide, alt: 'A' },
+        { picture: wide, link: 'x' },
+      ],
+    }),
+  ).toEqual([
+    ['g', { problem: 'alt', place: 2 }],
+    ['g-link', { problem: 'link', place: 2 }],
+  ])
 })
 
 test('a border stays inside the width of an image', async () => {

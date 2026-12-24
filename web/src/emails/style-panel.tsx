@@ -97,6 +97,12 @@ const optionsOf: Record<string, Options> = {
     color: { background: 'advanced' },
   },
   image: pictureOptions,
+  gallery: {
+    layout: { gap: 'first' },
+    border: { borderRadius: 'first' },
+    spacing: { padding: 'menu' },
+    color: { background: 'menu', color: 'advanced' },
+  },
   spacer: { color: { background: 'menu' }, border: { border: 'advanced' } },
   columns: {
     layout: { verticalAlign: 'first', gap: 'first', reverse: 'advanced' },
@@ -322,6 +328,7 @@ export function StylePanel({
       return text.options.align
     if (key === 'align') return text.alignSelf
     if (key === 'border' && styled.type === 'line') return text.line
+    if (key === 'gap' && styled.type === 'gallery') return text.gapOfPictures
     return text.options[key]
   }
   const large = (size: Final) => size.fontSize >= 24 || (size.bold && size.fontSize >= 18.66)

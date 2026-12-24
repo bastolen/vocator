@@ -62,6 +62,8 @@ export const spacerHeight = { least: 4, most: 200, standard: 20 }
 const picture = z.uuid().toLowerCase()
 /** Without it, nobody said yet what is in the picture. Empty when it is only decoration. */
 const alt = Words(500).optional()
+/** How many pictures of a gallery are next to each other. */
+export const perRow = [2, 3, 4] as const
 const leaves = [
   z.object({
     id,
@@ -107,6 +109,11 @@ const leaves = [
   z.object({
     ...{ id, type: z.literal('image'), align, style },
     ...{ picture: picture.optional(), alt, link: Words(2000).optional() },
+  }),
+  z.object({
+    ...{ id, type: z.literal('gallery'), style },
+    perRow: z.literal(perRow),
+    pictures: z.array(z.object({ picture, alt, link: Words(2000).optional() })).max(50),
   }),
 ] as const
 const Leaf = z.discriminatedUnion('type', leaves)
@@ -213,6 +220,8 @@ export interface Problem {
   /** `subject`, `replyTo`, `blocks`, `mjml`, the id of a block, or that id with `-link`. */
   at: string
   problem: 'empty' | 'link' | 'address' | 'code' | 'picture' | 'gone' | 'alt'
+  /** Which picture of a gallery, from 1. */
+  place?: number
   /** What MJML says about it, in English. */
   detail?: string
 }
@@ -251,14 +260,23 @@ export const stylesOf = (
 ]
 
 export type Image = Extract<Leaf, { type: 'image' }>
+export type Gallery = Extract<Leaf, { type: 'gallery' }>
 
-/** The pictures that a block shows. */
-export const picturesIn = (block: Leaf): string[] =>
-  block.type === 'image' && block.picture ? [block.picture] : []
+/** Blocks with pictures and no text in the email itself. */
+const isPicture = (block: Leaf): block is Image | Gallery =>
+  block.type === 'image' || block.type === 'gallery'
+
+/** The pictures that a block shows, with what someone says about each. */
+export const picturesIn = (block: Leaf): { picture: string; alt?: string; link?: string }[] => {
+  if (block.type === 'gallery') return block.pictures
+  if (block.type !== 'image') return []
+  const { picture } = block
+  return picture ? [{ ...block, picture }] : []
+}
 
 /** What someone wrote in a block. */
 export const textOf = (block: Leaf): Part[] =>
-  block.type === 'line' || block.type === 'spacer' || block.type === 'image'
+  block.type === 'line' || block.type === 'spacer' || isPicture(block)
     ? []
     : block.type === 'text' || block.type === 'quote'
       ? block.lines.flatMap(({ text }) => text)
@@ -291,14 +309,23 @@ export function nest(items: Item[]): Branch[] {
 export const startOf = ({ items, start, reversed }: List) =>
   start ?? (reversed ? nest(items).length : 1)
 
-function imageProblems({ id: at, picture, alt, link = '' }: Image): Problem[] {
-  if (!picture) return [{ at, problem: 'picture' }]
-  const isLink = Boolean(link.trim())
-  return [
-    // A link has to say where it goes, so its picture is never only decoration.
-    ...(alt === undefined || (isLink && !alt.trim()) ? [{ at, problem: 'alt' as const }] : []),
-    ...(isLink && !isGoodLink(link.trim()) ? [{ at: `${at}-link`, problem: 'link' as const }] : []),
-  ]
+function pictureProblems(block: Image | Gallery): Problem[] {
+  const { id: at, type } = block
+  const pictures = picturesIn(block)
+  if (!pictures.length) return [{ at, problem: 'picture' }]
+  return pictures.flatMap(({ alt, link }, index): Problem[] => {
+    const place = type === 'gallery' ? { place: index + 1 } : {}
+    const isLink = Boolean(link?.trim())
+    return [
+      // A link has to say where it goes, so its picture is never only decoration.
+      ...(alt === undefined || (isLink && !alt.trim())
+        ? [{ at, problem: 'alt' as const, ...place }]
+        : []),
+      ...(isLink && !isGoodLink((link ?? '').trim())
+        ? [{ at: `${at}-link`, problem: 'link' as const, ...place }]
+        : []),
+    ]
+  })
 }
 
 /** What has to change before this can be published. A draft may be unfinished. */
@@ -321,8 +348,8 @@ export function findProblems({ subject, replyTo, blocks, mjml }: Content): Probl
     }
     for (const leaf of leavesOf([block])) {
       if (leaf.type === 'line' || leaf.type === 'spacer') continue
-      if (leaf.type === 'image') {
-        problems.push(...imageProblems(leaf))
+      if (isPicture(leaf)) {
+        problems.push(...pictureProblems(leaf))
         continue
       }
       const text = textOf(leaf)

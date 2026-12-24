@@ -79,6 +79,7 @@ const en = {
     spacer: 'Spacer',
     section: 'Group',
     image: 'Image',
+    gallery: 'Gallery',
   },
   addHere: 'Add',
   howToMove:
@@ -174,7 +175,7 @@ const en = {
   } satisfies Record<FieldName, string> as Record<FieldName, string>,
 
   // What has to change before publishing
-  problem: ({ at, problem, detail }: Problem, block?: string) =>
+  problem: ({ at, problem, detail, place }: Problem, block?: string) =>
     at === 'mjml'
       ? (detail ?? 'Write some MJML.')
       : at === 'subject'
@@ -186,11 +187,11 @@ const en = {
             : problem === 'picture'
               ? `${block}: choose a picture, or delete it.`
               : problem === 'gone'
-                ? `${block}: the picture was deleted. Choose another one.`
+                ? `${block}: ${place ? `picture ${place}` : 'the picture'} was deleted. Choose another one.`
                 : problem === 'alt'
-                  ? `${block}: write an alt text. Without a link, you can also turn on Decorative.`
+                  ? `${block}: write an alt text${place ? ` for picture ${place}` : ''}. Without a link, you can also turn on Decorative.`
                   : problem === 'link'
-                    ? `${block}: give a full address, such as https://example.com`
+                    ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
                     : `${block}: write something, or delete it.`,
 
   nothingInside: (block: string) => `${block}: add a block to it, or delete it.`,
@@ -319,6 +320,7 @@ const nl: typeof en = {
     spacer: 'Witruimte',
     section: 'Groep',
     image: 'Afbeelding',
+    gallery: 'Galerij',
   },
   addHere: 'Toevoegen',
   howToMove:
@@ -408,7 +410,7 @@ const nl: typeof en = {
   redone: 'De wijziging is terug',
   fields: { firstName: 'Voornaam', lastName: 'Achternaam', email: 'E-mailadres' },
 
-  problem: ({ at, problem, detail }, block) =>
+  problem: ({ at, problem, detail, place }, block) =>
     at === 'mjml'
       ? (detail ?? 'Schrijf MJML.')
       : at === 'subject'
@@ -420,11 +422,11 @@ const nl: typeof en = {
             : problem === 'picture'
               ? `${block}: kies een afbeelding, of verwijder dit blok.`
               : problem === 'gone'
-                ? `${block}: de afbeelding is verwijderd. Kies een andere.`
+                ? `${block}: ${place ? `afbeelding ${place}` : 'de afbeelding'} is verwijderd. Kies een andere.`
                 : problem === 'alt'
-                  ? `${block}: schrijf een alt-tekst. Zonder link kun je ook Decoratief aanzetten.`
+                  ? `${block}: schrijf een alt-tekst${place ? ` voor afbeelding ${place}` : ''}. Zonder link kun je ook Decoratief aanzetten.`
                   : problem === 'link'
-                    ? `${block}: geef een volledig adres, zoals https://example.com`
+                    ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
                     : `${block}: schrijf iets, of verwijder dit blok.`,
 
   nothingInside: (block) => `${block}: voeg er een blok aan toe, of verwijder dit blok.`,
