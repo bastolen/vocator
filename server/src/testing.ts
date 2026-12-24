@@ -1,5 +1,8 @@
 import { once } from 'node:events'
 import { createServer, type AddressInfo } from 'node:net'
+import { setTimeout } from 'node:timers/promises'
+import { base32 } from '@better-auth/utils/base32'
+import { createOTP } from '@better-auth/utils/otp'
 import type { Database, Permissions } from '@vocator/plugin-kit/server'
 import { sql, type Kysely } from 'kysely'
 import { createApp } from './app.ts'
@@ -160,4 +163,12 @@ export async function freePort() {
   server.close()
   await once(server, 'close')
   return port
+}
+
+/** A code of an authenticator app. `later` is for the one of 30 seconds after this one. */
+export const codeOf = async (secret: string, later = 0) => {
+  // An older code can expire on the way to Vocator, so it is made in the next 30 seconds then.
+  const left = 30_000 - (Date.now() % 30_000)
+  if (later < 0 && left < 3000) await setTimeout(left)
+  return createOTP(base32.decode(secret)).hotp(Math.floor(Date.now() / 30_000) + later)
 }
