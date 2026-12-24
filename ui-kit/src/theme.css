@@ -294,6 +294,17 @@
   }
 }
 
+/* A personal field in a text, such as {{first name|there}}. */
+::highlight(merge-tag) {
+  background-color: #fae1ea;
+  color: #7a1f45;
+}
+::highlight(merge-tag-wrong) {
+  background-color: #fde8df;
+  color: #8f2400;
+  text-decoration: underline wavy;
+}
+
 @keyframes drain {
   to {
     scale: 0 1;

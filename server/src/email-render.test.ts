@@ -61,7 +61,8 @@ test('a personal field in the address of a link is encoded, and never changes th
     },
   ]
   const content = { ...email(blocks), utm: { source: 'news' } }
-  expect(findProblems(content)).toEqual([])
+  // The editor makes a field of this one, but it is still here as text.
+  expect(findProblems(content)).toMatchObject([{ problem: 'tag', detail: '{{email}}' }])
   const { html, plain } = await render(content)
   const person = { firstName: 'Ada & "Bo"?', lastName: '../x', email: 'a@example.com' }
   const filled =
@@ -93,6 +94,7 @@ test('a personal field in the address of a link is encoded, and never changes th
   ]) {
     expect([bad, problemOf(bad)]).toEqual([bad, 'link-field'])
   }
+  expect(problemOf('https://example.com/{{town}}')).toBe('tag')
   expect(problemOf('example.com')).toBe('link')
 })
 

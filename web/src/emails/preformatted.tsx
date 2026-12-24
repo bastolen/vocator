@@ -3,7 +3,7 @@ import { useRef } from 'react'
 import type { Leaf } from '../../../server/src/email-content.ts'
 import { finalOf, Frame, type Tools } from './block.tsx'
 import { boxCss, classesOf, textCss } from './look.ts'
-import { Fallbacks, TextPart, useTextButtons } from './text-part.tsx'
+import { TextPart, useTextButtons } from './text-part.tsx'
 import { emailWords } from './words.ts'
 
 type Preformatted = Extract<Leaf, { type: 'preformatted' }>
@@ -21,14 +21,12 @@ export function PreformattedBlock({
   const inside = useRef<HTMLDivElement>(null)
   const { onActive, buttons } = useTextButtons()
   const final = finalOf(block, tools)
-  const hasFields = block.text.some(({ type }) => type === 'field')
   return (
     <Frame
       block={block}
       label={label}
       tools={tools}
       extra={buttons}
-      settings={hasFields && <Fallbacks block={block} onChange={tools.change} />}
       onEnter={() => inside.current?.querySelector<HTMLElement>('[role=textbox]')?.focus()}
     >
       <div

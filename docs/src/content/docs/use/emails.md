@@ -339,16 +339,17 @@ On a Mac, Alt is the Option key.
 ## Personal fields
 
 Type `{{` in a text, the subject or the preview text to put a first name, last name or email address there. The list
-gets shorter as you type, **Enter** takes the one that is marked, and **Escape** closes the list. You can also write all
-of it, such as `{{first name}}`. The button **Add a personal field** does the same. Each person gets their own.
+gets shorter as you type, **Enter** takes the one that is marked, and **Escape** closes the list. The button
+**Add a personal field** does the same. Each person gets their own.
 
 ### When it is empty
 
-You do not always know someone's name. After a `|` you write what to use then: `{{first name|there}}`. Someone without a
-name then reads “Hi there”. You can also type `|` while the list is open, to go on with the one that is marked.
+You do not always know someone's name. After the `|` you write what to use then: `{{first name|there}}`. Someone without a
+name then reads “Hi there”. When you choose a field, the cursor is already at that place. Type the words, or leave it
+empty, and press **Enter**, **Tab** or `}}` to go on after it. If the text has the same field already, its words are filled in.
 
-You can change it later in the settings of the block, and below the subject and the preview text. Point at a personal field to
-see what it is. If you leave it out, a field gets the same words as the same field before it in that text.
+A personal field is normal text, so you can change it at any time: click in it and type. When it is not a personal field
+any more, such as `{{frist name}}`, it gets a wavy line, and you have to correct it before you can publish.
 
 ### In a link
 

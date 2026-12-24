@@ -1,65 +1,67 @@
-import {
-  Extension,
-  InputRule,
-  mergeAttributes,
-  Node,
-  type Editor,
-  type JSONContent,
-} from '@tiptap/core'
+import { Extension, InputRule, Node, type Editor } from '@tiptap/core'
+import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
+import { Plugin } from '@tiptap/pm/state'
+import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { cx, mergeTip, TypedChoices, useWords } from '@vocator/ui-kit'
+import { cx, TypedChoices, useWords } from '@vocator/ui-kit'
+import { openTag, readTags, tagAt } from '@vocator/ui-kit/merge-tags'
 import { useEffect, useRef, type CSSProperties } from 'react'
-import {
-  deepest,
-  nest,
-  type Branch,
-  type Item,
-  type Part,
-} from '../../../server/src/email-content.ts'
+import { deepest, type Item } from '../../../server/src/email-content.ts'
 import type { Piece } from './blocks.ts'
+import {
+  fromDoc,
+  listOf,
+  toDoc,
+  toInline,
+  type Kind,
+  type Labels,
+  type Written,
+} from './text-doc.ts'
 import { emailWords } from './words.ts'
 
 /** The text of a block, right in the email. Tiptap does the typing, and this turns it into lines. */
 
-type Labels = Record<string, string>
-
-/** A first name and so on, as one thing that you cannot type in. */
-const FieldNode = Node.create<{ labels: () => Labels; whenEmpty: (fallback: string) => string }>({
-  name: 'field',
-  group: 'inline',
-  inline: true,
-  atom: true,
-  addOptions: () => ({ labels: () => ({}), whenEmpty: String }),
-  addAttributes: () => ({
-    field: {
-      default: 'firstName',
-      parseHTML: (element) => element.dataset.field,
-      renderHTML: ({ field }) => ({ 'data-field': field }),
-    },
-    fallback: {
-      default: '',
-      parseHTML: (element) => element.dataset.fallback ?? '',
-      renderHTML: ({ fallback }) => ({ 'data-fallback': fallback }),
-    },
-  }),
-  parseHTML() {
-    // Text from another page can have something that looks like it.
-    const known = (element: HTMLElement) =>
-      Object.hasOwn(this.options.labels(), element.dataset.field ?? '') && null
-    return [{ tag: 'span[data-field]', getAttrs: known }]
-  },
-  renderHTML({ node, HTMLAttributes }) {
-    const look = 'group/merge relative rounded-[5px] bg-[#fae1ea] px-1 font-semibold text-[#7a1f45]'
-    const fallback = node.attrs.fallback.trim()
+/**
+ * A first name and so on is text that people can change, such as {{first name|there}}. This gives it
+ * its color.
+ */
+const Tags = Extension.create<{ labels: () => Labels; unknown: (tag: string) => string }>({
+  name: 'tags',
+  addOptions: () => ({ labels: () => ({}), unknown: String }),
+  addProseMirrorPlugins() {
+    const { labels, unknown } = this.options
     return [
-      'span',
-      mergeAttributes(HTMLAttributes, { class: look }),
-      this.options.labels()[node.attrs.field] ?? node.attrs.field,
-      ...(fallback ? [['span', { class: mergeTip }, ` ${this.options.whenEmpty(fallback)}`]] : []),
+      new Plugin({
+        props: {
+          decorations({ doc }) {
+            const found: Decoration[] = []
+            doc.descendants((node, at) => {
+              if (!node.isTextblock) return
+              for (const { start, end, text, field } of tagsIn(node, labels())) {
+                const look = field
+                  ? 'bg-[#fae1ea] text-[#7a1f45]'
+                  : 'bg-[#fde8df] text-[#8f2400] underline decoration-wavy'
+                found.push(
+                  Decoration.inline(at + 1 + start, at + 1 + end, {
+                    class: `rounded-[4px] box-decoration-clone ${look}`,
+                    ...(!field && { title: unknown(text) }),
+                  }),
+                )
+              }
+              return false
+            })
+            return DecorationSet.create(doc, found)
+          },
+        },
+      }),
     ]
   },
 })
+
+/** Everything in a paragraph that is not text counts as one letter, as in its positions. */
+const tagsIn = (paragraph: ProseMirrorNode, labels: Labels) =>
+  readTags(paragraph.textBetween(0, paragraph.content.size, '\n', '\n'), listOf(labels))
 
 const OneParagraph = Node.create({ name: 'doc', topNode: true, content: 'paragraph' })
 
@@ -210,21 +212,14 @@ const off = {
   undoRedo: false,
 } as const
 
-/**
- * `paragraphs` is a text without lists, `cell` is one paragraph with bold, italic and links, and
- * `preformatted` keeps every space.
- */
-export type Kind =
-  'text' | 'heading' | 'button' | 'list' | 'quote' | 'paragraphs' | 'cell' | 'preformatted'
-
 function extensions(
   kind: Kind,
   labels: () => Labels,
-  whenEmpty: (fallback: string) => string,
+  unknown: (tag: string) => string,
   onStart: (index: number, list: { ordered?: true; start?: number }) => void,
   onLeave: (index: number) => void,
 ) {
-  const field = FieldNode.configure({ labels, whenEmpty })
+  const tags = Tags.configure({ labels, unknown })
   const link = { openOnClick: false, autolink: false, protocols: ['mailto', 'tel'] }
   const lists = {
     bulletList: false,
@@ -234,7 +229,7 @@ function extensions(
   } as const
   if (kind === 'text') {
     // It knows lists for when someone pastes one, and then it becomes a block of its own.
-    return [StarterKit.configure({ ...off, link }), StartList.configure({ onStart }), field]
+    return [StarterKit.configure({ ...off, link }), StartList.configure({ onStart }), tags]
   }
   if (kind === 'list') {
     return [
@@ -242,23 +237,23 @@ function extensions(
       OneList,
       ListNode,
       ItemNode.configure({ onLeave }),
-      field,
+      tags,
     ]
   }
   if (kind === 'quote') {
     return [
       StarterKit.configure({ ...off, ...lists, link }),
       LeaveQuote.configure({ onLeave }),
-      field,
+      tags,
     ]
   }
-  if (kind === 'paragraphs') return [StarterKit.configure({ ...off, ...lists, link }), field]
+  if (kind === 'paragraphs') return [StarterKit.configure({ ...off, ...lists, link }), tags]
   if (kind === 'cell') {
     return [
       StarterKit.configure({ ...off, ...lists, link, document: false }),
       OneParagraph,
       Enter.configure({ breaks: true }),
-      field,
+      tags,
     ]
   }
   const plain = { bold: false, italic: false, link: false } as const
@@ -266,111 +261,8 @@ function extensions(
     StarterKit.configure({ ...off, ...plain, ...lists, document: false }),
     OneParagraph,
     Enter.configure({ breaks: kind !== 'button' }),
-    field,
+    tags,
   ]
-}
-
-const toInline = (parts: Part[]): JSONContent[] =>
-  parts.flatMap((part): JSONContent[] => {
-    const marks = [
-      ...(part.bold ? [{ type: 'bold' }] : []),
-      ...(part.italic ? [{ type: 'italic' }] : []),
-      ...(part.link !== undefined ? [{ type: 'link', attrs: { href: part.link } }] : []),
-    ]
-    if (part.type === 'field') {
-      return [{ type: 'field', attrs: { field: part.field, fallback: part.fallback }, marks }]
-    }
-    return part.text
-      .split(/\r?\n/)
-      .flatMap((text, index) => [
-        ...(index ? [{ type: 'hardBreak' }] : []),
-        ...(text ? [{ type: 'text', text, marks }] : []),
-      ])
-  })
-
-const toParagraph = (text: Part[]): JSONContent => ({ type: 'paragraph', content: toInline(text) })
-
-/** What someone writes in a block: paragraphs, or the items of a list. */
-export interface Written {
-  lines: Item[]
-  start?: number
-  reversed?: boolean
-}
-
-function toDoc(kind: Kind, { lines, start, reversed }: Written): JSONContent {
-  if (kind !== 'list') return { type: 'doc', content: lines.map(({ text }) => toParagraph(text)) }
-  const toList = (branches: Branch[], attrs?: object): JSONContent => ({
-    type: 'list',
-    attrs,
-    content: branches.map(({ text, items }) => ({
-      type: 'listItem',
-      content: [toParagraph(text), ...(items.length ? [toList(items)] : [])],
-    })),
-  })
-  const items = nest(lines)
-  const attrs = { start: start ?? null, reversed: reversed ? '' : null }
-  return { type: 'doc', content: [toList(items.length ? items : [{ text: [], items: [] }], attrs)] }
-}
-
-function fromInline(nodes: JSONContent[] = []): Part[] {
-  const parts: Part[] = []
-  for (const node of nodes) {
-    const link = node.marks?.find(({ type }) => type === 'link')?.attrs?.href as string | undefined
-    const has = (type: string) => node.marks?.some((mark) => mark.type === type)
-    const look = {
-      ...(has('bold') && { bold: true as const }),
-      ...(has('italic') && { italic: true as const }),
-      ...(link !== undefined && { link }),
-    }
-    if (node.type === 'field') {
-      const { field, fallback } = node.attrs as { field: 'firstName'; fallback: string }
-      parts.push({ type: 'field', field, fallback, ...look })
-      continue
-    }
-    const text = node.type === 'hardBreak' ? '\n' : (node.text ?? '')
-    const last = parts.at(-1)
-    const same =
-      last?.type === 'text' &&
-      (node.type === 'hardBreak' ||
-        (last.bold === look.bold && last.italic === look.italic && last.link === look.link))
-    if (same) last.text += text
-    else parts.push({ type: 'text', text, ...look })
-  }
-  return parts
-}
-
-const isList = ({ type }: JSONContent) => /list$/i.test(type ?? '')
-
-/** The items of a list. More than one paragraph in an item become more items. */
-function fromList(list: JSONContent, level = 0): Item[] {
-  return (list.content ?? []).flatMap((item) =>
-    (item.content ?? []).flatMap((node) =>
-      isList(node)
-        ? fromList(node, Math.min(level + 1, deepest))
-        : [{ text: fromInline(node.content), ...(level && { level }) }],
-    ),
-  )
-}
-
-export function fromDoc(doc: JSONContent): Piece[] {
-  const pieces: Piece[] = []
-  for (const node of doc.content ?? []) {
-    if (isList(node)) {
-      const { start } = node.attrs ?? {}
-      const ordered = node.type === 'orderedList'
-      pieces.push({
-        items: fromList(node),
-        ...(ordered && { ordered: true }),
-        ...(ordered && start > 1 && start < 10_000 && { start }),
-      })
-      continue
-    }
-    const last = pieces.at(-1)
-    const line = { text: fromInline(node.content) }
-    if (last && 'lines' in last) last.lines.push(line)
-    else pieces.push({ lines: [line] })
-  }
-  return pieces
 }
 
 export function useTextEditor({
@@ -402,12 +294,15 @@ export function useTextEditor({
   /** Says whether it did something with what someone pastes. */
   onPaste?: (data: DataTransfer) => boolean
 }): Editor {
-  const { isWhenEmpty } = useWords(emailWords)
-  const latest = { fields, isWhenEmpty, written, onLines, onPieces, onStart, onLeave, onPaste }
+  const { unknownTag } = useWords(emailWords)
+  const latest = { fields, unknownTag, written, onLines, onPieces, onStart, onLeave, onPaste }
   const now = useRef(latest)
   now.current = latest
   /** What the editor shows, to notice a change from outside, such as Undo. */
+  const names = Object.values(fields).join()
   const shown = useRef(JSON.stringify(written))
+  /** Another language has other names for the fields. */
+  const shownNames = useRef(names)
   const attributes = {
     role: 'textbox',
     'aria-label': label,
@@ -421,24 +316,24 @@ export function useTextEditor({
     const text = data.getData('text/plain').replaceAll('\r\n', '\n').replaceAll('\t', '    ')
     // As HTML, a browser would take spaces and empty lines away.
     if (kind !== 'preformatted' || !text) return false
-    return editor.commands.insertContent(toInline([{ type: 'text', text }]))
+    return editor.commands.insertContent(toInline([{ type: 'text', text }], now.current.fields))
   }
   const editor: Editor = useEditor({
     extensions: extensions(
       kind,
       () => now.current.fields,
-      (fallback) => now.current.isWhenEmpty(fallback),
+      (tag) => now.current.unknownTag(tag),
       (index, list) => now.current.onStart?.(index, list),
       (index) => now.current.onLeave?.(index),
     ),
-    content: toDoc(kind, written),
+    content: toDoc(kind, written, fields),
     // The ones of the lists would keep a list in the text.
     enableInputRules: ['bold', 'italic', 'startList'],
     // The security headers refuse styles from a script.
     injectCSS: false,
     editorProps: { attributes, handlePaste },
     onUpdate({ editor }) {
-      const pieces = fromDoc(editor.getJSON())
+      const pieces = fromDoc(editor.getJSON(), now.current.fields)
       if (kind === 'text' && pieces.some((piece) => 'items' in piece)) {
         // The editor goes away with this, so it first has to be ready.
         setTimeout(() => now.current.onPieces?.(pieces))
@@ -452,13 +347,16 @@ export function useTextEditor({
   })
   const wanted = JSON.stringify(written)
   useEffect(() => {
-    if (wanted === shown.current) return
+    if (wanted === shown.current && names === shownNames.current) return
     shown.current = wanted
+    shownNames.current = names
     const { from, to } = editor.state.selection
-    editor.commands.setContent(toDoc(kind, JSON.parse(wanted)), { emitUpdate: false })
+    editor.commands.setContent(toDoc(kind, JSON.parse(wanted), now.current.fields), {
+      emitUpdate: false,
+    })
     const end = editor.state.doc.content.size - 1
     editor.commands.setTextSelection({ from: Math.min(from, end), to: Math.min(to, end) })
-  }, [wanted, kind, editor])
+  }, [wanted, names, kind, editor])
   useEffect(() => {
     editor.setOptions({ editorProps: { attributes, handlePaste } })
   }, [label, editor])
@@ -466,24 +364,39 @@ export function useTextEditor({
 }
 
 /**
- * Adds a personal field. Without words for when it is empty, it gets those of the same field in this
- * text.
+ * Adds a personal field, and goes to its text for when it is empty. Without `given`, that is the text
+ * of the same field before it.
  */
 export function insertField(
   editor: Editor,
+  labels: Labels,
   field: string,
   at?: { from: number; to: number },
   given?: string,
 ) {
   let fallback = given ?? ''
-  editor.state.doc.descendants(({ type, attrs }) => {
-    if (type.name === 'field' && attrs.field === field) fallback ||= attrs.fallback
+  const { doc, selection } = editor.state
+  doc.descendants((node) => {
+    if (!node.isTextblock) return
+    for (const tag of tagsIn(node, labels)) if (tag.field === field) fallback ||= tag.fallback
+    return false
   })
-  const { from, to } = at ?? editor.state.selection
+  let { from, to } = at ?? selection
+  const { $from } = selection
+  // Never in another tag.
+  const around = at ? undefined : tagAt(tagsIn($from.parent, labels), $from.parentOffset)
+  if (around) from = to = $from.start() + around.end
+  const { tag, ...inside } = openTag(listOf(labels), field, fallback)
+  const marks = doc.resolve(from).marks()
   editor
     .chain()
     .focus()
-    .insertContentAt({ from, to }, { type: 'field', attrs: { field, fallback } })
+    .insertContentAt(
+      { from, to },
+      { type: 'text', text: tag, marks: marks.map((mark) => mark.toJSON()) },
+      { updateSelection: false },
+    )
+    .setTextSelection({ from: from + inside.from, to: from + inside.to })
     .run()
 }
 
@@ -520,12 +433,12 @@ export function EditText({
       <TypedChoices
         editor={() => editor.view.dom}
         label={text.personalFields}
-        choices={Object.entries(text.fields).map(([id, label]) => ({ id, label }))}
+        choices={listOf(text.fields)}
         onChoose={(field, typed, fallback) => {
           const { view } = editor
           const from = view.posAtDOM(typed.startContainer, typed.startOffset)
           const to = view.posAtDOM(typed.endContainer, typed.endOffset)
-          insertField(editor, field, { from, to }, fallback)
+          insertField(editor, text.fields, field, { from, to }, fallback)
         }}
       />
     </div>

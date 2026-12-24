@@ -386,43 +386,6 @@ export const inOrder = (blocks: Block[]): Block[] =>
 export const partsOf = (block: Block): Part[] =>
   isColumns(block) || isGroup(block) || block.type === 'pattern' ? [] : textOf(block)
 
-/** Changes the fallback of one field in the block, everywhere that it has the `old` one. */
-export function setFallback(block: Leaf, field: string, fallback: string, old: string): Leaf {
-  const change = <T extends Part>(parts: T[]) =>
-    parts.map((part) =>
-      part.type === 'field' && part.field === field && part.fallback === old
-        ? { ...part, fallback }
-        : part,
-    )
-  if (block.type === 'line' || block.type === 'spacer' || block.type === 'social') return block
-  if (block.type === 'cover') {
-    const { heading, text, button } = block
-    return { ...block, heading: change(heading), text: change(text), button: change(button) }
-  }
-  if (block.type === 'image') return block
-  if (block.type === 'gallery' || block.type === 'video') return block
-  if (block.type === 'text' || block.type === 'quote') {
-    const lines = block.lines.map((line): Line => ({ ...line, text: change(line.text) }))
-    return { ...block, lines }
-  }
-  if (block.type === 'list') {
-    return { ...block, items: block.items.map((item) => ({ ...item, text: change(item.text) })) }
-  }
-  if (block.type === 'table') {
-    const { rows, caption } = block
-    return {
-      ...block,
-      rows: rows.map((cells) => cells.map(change)),
-      ...(caption && { caption: change(caption) }),
-    }
-  }
-  if (block.type === 'details') {
-    const lines = block.lines.map((line): Line => ({ ...line, text: change(line.text) }))
-    return { ...block, summary: change(block.summary), lines }
-  }
-  return { ...block, text: change(block.text) }
-}
-
 /** Puts a picture of a gallery in another place. */
 export const movePicture = (block: Gallery, from: number, to: number): Gallery => ({
   ...block,

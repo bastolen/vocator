@@ -128,16 +128,9 @@ import { ImageBlock } from './image.tsx'
 import { boxCss, classesOf, groupsOf, mergeStyle, textCss, type Look } from './look.ts'
 import { LinkField } from './link-field.tsx'
 import { complete } from './link-parts.ts'
-import { Fallbacks } from './text-part.tsx'
-import {
-  canMove,
-  EditText,
-  insertField,
-  moveItem,
-  useTextEditor,
-  type Written as Words,
-} from './rich-text.tsx'
+import { canMove, EditText, insertField, moveItem, useTextEditor } from './rich-text.tsx'
 import { SpacerBlock } from './spacer.tsx'
+import type { Written as Words } from './text-doc.ts'
 import { hasStyle, StylePanel } from './style-panel.tsx'
 import { VideoBlock } from './video.tsx'
 import { DetailsBlock } from './details-block.tsx'
@@ -641,7 +634,7 @@ export function TextButtons({
   )
   function add(field: string) {
     // The menu gives the focus back to its button first.
-    requestAnimationFrame(() => insertField(editor, field))
+    requestAnimationFrame(() => insertField(editor, text.fields, field))
   }
   return (
     <>
@@ -982,7 +975,6 @@ function WrittenBlock({ block, label, tools }: { block: Written; label: string; 
           />
         </>
       )}
-      <Fallbacks block={block} onChange={tools.change} />
     </>
   )
   const empty = parts.length ? undefined : text.writeHere[type]

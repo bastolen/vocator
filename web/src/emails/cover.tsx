@@ -18,7 +18,6 @@ import { LinkField } from './link-field.tsx'
 import { Amount, NoPicture } from './media.tsx'
 import { EditText, useTextEditor } from './rich-text.tsx'
 import { useThemeColors } from './style-panel.tsx'
-import { Fallbacks } from './text-part.tsx'
 import { emailWords } from './words.ts'
 
 type Part = 'heading' | 'text' | 'button'
@@ -140,7 +139,6 @@ export function CoverBlock({ block, label, tools }: { block: Cover; label: strin
             value={link}
             onChange={(link) => tools.change({ ...block, link })}
           />
-          <Fallbacks block={block} onChange={tools.change} />
         </>
       }
     >

@@ -42,7 +42,7 @@ import {
   setAlign,
   setCell,
 } from './table-cells.ts'
-import { Fallbacks, TextPart, useTextButtons } from './text-part.tsx'
+import { TextPart, useTextButtons } from './text-part.tsx'
 import { emailWords } from './words.ts'
 
 interface Spot {
@@ -337,7 +337,6 @@ export function TableBlock({ block, label, tools }: { block: Table; label: strin
             value={aligns?.[column] ?? final.align}
             onChange={(align) => tools.change(setAlign(block, column, align), '')}
           />
-          <Fallbacks block={block} onChange={tools.change} />
           {count > 4 && <p className="text-small text-text-muted">{text.manyColumns}</p>}
           <p id={hintId} className="text-small text-text-muted">
             {text.tableKeys}

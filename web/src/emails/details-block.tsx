@@ -4,7 +4,7 @@ import { useRef } from 'react'
 import type { Details } from '../../../server/src/email-content.ts'
 import { finalOf, Frame, type Tools } from './block.tsx'
 import { boxCss, classesOf, textCss } from './look.ts'
-import { Fallbacks, TextPart, useTextButtons } from './text-part.tsx'
+import { TextPart, useTextButtons } from './text-part.tsx'
 import { emailWords } from './words.ts'
 
 /** Always open here, so someone can write in it. */
@@ -43,7 +43,6 @@ export function DetailsBlock({
             }}
           />
           <p className="text-small text-text-muted">{text.detailsLimit}</p>
-          <Fallbacks block={block} onChange={tools.change} />
         </>
       }
       onEnter={() => go(0)}

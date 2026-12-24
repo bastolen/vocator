@@ -1,6 +1,8 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { cx } from './base.tsx'
 import { useText } from './language.tsx'
+import { findField, rangeOf, readTags, readText, searchFields, tagAt } from './merge-tags.ts'
+import type { MergeFieldName } from './merge-tags.ts'
 import { FoundCount, useActiveInView } from './menus.tsx'
 import { Options, optionId } from './select.tsx'
 
@@ -9,155 +11,147 @@ export interface TypedChoicesProps {
   editor: () => HTMLElement | null
   /** What the list has, such as "Personal fields". */
   label: string
-  choices: { id: string; label: string }[]
+  choices: MergeFieldName[]
   /**
-   * `typed` is the {{ with what someone wrote after it, to put the choice in its place. `fallback` is
-   * what they wrote after a |, for when it is empty.
+   * `typed` is the tag so far, from its {{ to the cursor, or to its }}. The choice goes in its place.
+   * `fallback` is what the tag had already after a |.
    */
   onChoose: (id: string, typed: Range, fallback?: string) => void
 }
 
-const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-const letters = (text: string) => plain(text).replace(/[\s_-]/g, '')
-
-/** The {{ before the cursor and what is after it. `isDone` is whether }} closes it. */
+/** The paragraph with the cursor, and the tag that someone is writing there. */
 function findTyped(editor: HTMLElement) {
   const selection = getSelection()
-  if (!selection?.isCollapsed || !selection.anchorNode || !editor.contains(selection.anchorNode)) {
-    return
-  }
-  let node: Node | null = selection.anchorNode
-  let end = selection.anchorOffset
-  if (!(node instanceof Text)) {
-    node = node.childNodes[end - 1] ?? null
-    if (!(node instanceof Text)) return
-    end = node.length
-  }
-  // The browser can have one text in several pieces.
-  const pieces = [{ node, text: node.data.slice(0, end) }]
-  for (let before = node.previousSibling; before instanceof Text; before = before.previousSibling) {
-    pieces.unshift({ node: before, text: before.data })
-  }
-  const all = pieces.map(({ text }) => text).join('')
+  const node = selection?.anchorNode
+  if (!selection?.isCollapsed || !node || !editor.contains(node)) return
+  const element = node instanceof Element ? node : node.parentElement!
+  const line = element.closest('p')
+  const read = readText(line && editor.contains(line) ? line : editor)
+  const caret = read.indexOf(node, selection.anchorOffset)
+  const tag = tagAt(readTags(read.text, []), caret)
   // A dot is not in a name, so it stays free for a choice such as {{country.value}}.
-  const found = /\{\{([\p{L}\p{M}\p{N} _-]{0,60})(?:\|([^{}\n]{0,200}))?(\}{0,2})$/u.exec(all)
-  if (!found) return
-  const words = found[1]!
-  const range = document.createRange()
-  let from = all.length - found[0].length
-  for (const piece of pieces) {
-    if (from < piece.text.length) {
-      range.setStart(piece.node, from)
-      break
-    }
-    from -= piece.text.length
+  const name = /\{\{([\p{L}\p{M}\p{N} _-]{0,60})(\|?)$/u.exec(read.text.slice(0, caret))
+  const typed = name && {
+    words: name[1]!,
+    /** Someone just wrote the | as well. */
+    hasBar: Boolean(name[2]),
+    range: rangeOf(read, name.index, tag?.end ?? caret),
+    fallback: tag?.fallback.replace(/^\|/, ''),
   }
-  range.setEnd(node, end)
-  return { range, words, fallback: found[2], braces: found[3]!.length }
+  return { read, caret, tag, typed }
 }
 
 /**
  * A list that opens when someone types {{ in a text, and gets shorter as they go on. The focus stays
- * in the text, which says which choice is active.
+ * in the text, which says which choice is active. It also has the keys to leave a tag.
  */
 export function TypedChoices({ editor, label, choices, onChoose }: TypedChoicesProps) {
   const id = useId()
   const list = useRef<HTMLDivElement>(null)
   const text = useText()
-  const [typed, setTyped] = useState<NonNullable<ReturnType<typeof findTyped>>>()
+  const [typed, setTyped] =
+    useState<NonNullable<NonNullable<ReturnType<typeof findTyped>>['typed']>>()
   const [active, setActive] = useState(0)
   /** Someone closed the list with Escape, and goes on with the same word. */
   const closed = useRef(false)
-  const found = typed ? find(typed.words) : []
-  const chosen = found[Math.min(active, found.length - 1)]
-  // After a |, someone goes on with the one that was marked.
-  const isTaken = typed?.fallback !== undefined
-  const options = isTaken && chosen ? [chosen] : found
-  const at = isTaken ? 0 : Math.min(active, options.length - 1)
+  const options = typed ? find(typed.words) : []
+  const at = Math.min(active, options.length - 1)
   const open = options.length > 0
   const activeId = open ? optionId(id, at) : undefined
   useActiveInView(activeId)
 
   function find(words: string) {
-    const wanted = letters(words)
-    return choices
-      .filter(({ id, label }) => letters(label).includes(wanted) || letters(id).startsWith(wanted))
-      .map(({ id, label }) => ({ value: id, label }))
+    return searchFields(choices, words).map(({ id, label }) => ({ value: id, label }))
   }
-
-  /** The only choice with this name, or with this id, as in {{firstName}}. */
-  function exact(words: string) {
-    const wanted = letters(words)
-    const same = choices.filter(({ id, label }) => [letters(label), letters(id)].includes(wanted))
-    return same.length === 1 ? same[0]!.id : undefined
-  }
-
-  /** The field that closing it gives. */
-  const fieldOf = (words: string) => (isTaken ? chosen?.value : undefined) ?? exact(words)
 
   function choose(field: string) {
     const element = editor()
-    const place = element && findTyped(element)
+    const place = element && findTyped(element)?.typed
     setTyped(undefined)
-    if (place) onChoose(field, place.range, place.fallback?.trim() || undefined)
+    if (place) onChoose(field, place.range, place.fallback)
   }
 
-  const now = useRef({ find, exact, fieldOf, choose, options, at, typed, isTaken })
-  now.current = { find, exact, fieldOf, choose, options, at, typed, isTaken }
+  const now = useRef({ choices, find, choose, options, at, typed })
+  now.current = { choices, find, choose, options, at, typed }
 
   useEffect(() => {
     const element = editor()
     if (!element) return
     function look(wrote: boolean) {
-      const next = findTyped(element!)
+      const next = findTyped(element!)?.typed
       if (!next) closed.current = false
       // Only typing opens it, and not going past a {{ that is there.
       if (!next || closed.current || (!wrote && !now.current.typed)) return setTyped(undefined)
-      // Some keyboards on a phone skip `close`. The editor still has to read what came.
-      if (next.braces === 2) {
-        setTyped(undefined)
-        const field = now.current.fieldOf(next.words)
-        if (field) setTimeout(() => now.current.choose(field))
-        return
-      }
+      if (next.hasBar) return setTyped(undefined)
       if (next.words !== now.current.typed?.words) {
-        const { find, exact } = now.current
-        const same = exact(next.words)
-        setActive(
-          Math.max(
-            0,
-            find(next.words).findIndex(({ value }) => value === same),
-          ),
-        )
+        const { choices, find } = now.current
+        const same = findField(choices, next.words)
+        const index = find(next.words).findIndex(({ value }) => value === same)
+        setActive(Math.max(0, index))
       }
       setTyped(next)
     }
-    /** The last } makes the field, before it is in the text itself. */
-    function close(event: InputEvent) {
-      if (event.data !== '}' || event.isComposing || closed.current) return
-      const next = findTyped(element!)
-      if (next?.braces !== 1) return
-      const field = now.current.fieldOf(next.words)
-      if (!field) return
+    const stop = (event: Event) => {
       event.preventDefault()
       event.stopImmediatePropagation()
-      now.current.choose(field)
     }
-    const write = () => look(true)
+    function before(event: InputEvent) {
+      if (event.isComposing) return
+      const { typed, options, at, choose } = now.current
+      // A | goes on with the choice that is marked.
+      if (event.data === '|' && typed && options.length) {
+        stop(event)
+        return choose(options[at]!.value)
+      }
+      if (event.data !== '}') return
+      const found = findTyped(element!)
+      if (!found?.tag || found.read.text[found.caret] !== '}') return
+      // The } is there already.
+      stop(event)
+      getSelection()!.collapse(...found.read.at(found.caret + 1))
+    }
+    // Some keyboards on a phone skip `before`, so this does the same after it. The editor first has
+    // to read what came.
+    function write(event: Event) {
+      const { data } = event as InputEvent
+      const { typed, options, at, choose } = now.current
+      if (data === '|' && typed && options.length) setTimeout(() => choose(options[at]!.value))
+      if (data === '}') setTimeout(dropBraces)
+      look(true)
+    }
+    /** Takes away the }} that were there already, after someone typed them. */
+    function dropBraces() {
+      const found = findTyped(element!)
+      if (!found) return
+      const { read, caret } = found
+      const before = /\{\{[^{}\n]*(\}{1,2})$/.exec(read.text.slice(0, caret))
+      const after = /^\}*/.exec(read.text.slice(caret))![0].length
+      const extra = before ? Math.min(after, before[1]!.length + after - 2) : 0
+      if (extra <= 0) return
+      const selection = getSelection()!
+      selection.removeAllRanges()
+      selection.addRange(rangeOf(read, caret, caret + extra))
+      document.execCommand('delete')
+    }
     const move = () => now.current.typed && look(false)
     const leave = () => setTyped(undefined)
     // Before the editor itself, which has its own Enter and arrow keys.
     function press(event: KeyboardEvent) {
-      const { options, at, typed, isTaken, choose } = now.current
-      if (!typed || !options.length || event.isComposing) return
-      const last = options.length - 1
+      if (event.isComposing) return
+      if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
+      const { options, at, typed, choose } = now.current
       const { key } = event
+      if (!typed || !options.length) {
+        if (key !== 'Enter' && key !== 'Tab') return
+        const found = findTyped(element!)
+        if (!found?.tag) return
+        stop(event)
+        return getSelection()!.collapse(...found.read.at(found.tag.end))
+      }
+      const last = options.length - 1
       if (key === 'Tab') return leave()
       if (!['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(key)) return
-      if (isTaken && key.startsWith('Arrow')) return
-      if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
-      event.preventDefault()
-      event.stopImmediatePropagation()
+      stop(event)
       if (key === 'ArrowDown') setActive(at === last ? 0 : at + 1)
       if (key === 'ArrowUp') setActive(at ? at - 1 : last)
       if (key === 'Enter') choose(options[at]!.value)
@@ -166,13 +160,13 @@ export function TypedChoices({ editor, label, choices, onChoose }: TypedChoicesP
         leave()
       }
     }
-    element.addEventListener('beforeinput', close, true)
+    element.addEventListener('beforeinput', before, true)
     element.addEventListener('input', write)
     element.addEventListener('keydown', press, true)
     element.addEventListener('blur', leave)
     document.addEventListener('selectionchange', move)
     return () => {
-      element.removeEventListener('beforeinput', close, true)
+      element.removeEventListener('beforeinput', before, true)
       element.removeEventListener('input', write)
       element.removeEventListener('keydown', press, true)
       element.removeEventListener('blur', leave)
@@ -214,8 +208,6 @@ export function TypedChoices({ editor, label, choices, onChoose }: TypedChoicesP
     }
   }, [typed, options.length])
 
-  const hint = isTaken && chosen ? text.typeFallback(chosen.label) : text.typeBar
-
   return (
     <>
       {open && (
@@ -250,16 +242,14 @@ export function TypedChoices({ editor, label, choices, onChoose }: TypedChoicesP
             aria-hidden
             className="mt-1 border-t border-line px-3 pt-2 pb-1.5 text-small font-normal text-text-muted wrap-anywhere"
           >
-            {typed?.fallback?.trim()
-              ? text.isWhenEmpty(`\u2068${typed.fallback.trim()}\u2069`)
-              : hint}
+            {text.typeBar}
           </p>
         </div>
       )}
-      {open && !isTaken && <FoundCount count={options.length} />}
+      {open && <FoundCount count={options.length} />}
       {open && (
         <span role="status" className="sr-only">
-          {hint}
+          {text.typeBar}
         </span>
       )}
     </>

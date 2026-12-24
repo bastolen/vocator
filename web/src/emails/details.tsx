@@ -43,7 +43,9 @@ export function Details({
           onChange={(subject) => set({ subject: known(subject) })}
         />
         <MergeTextField
+          name="preview"
           label={text.previewLine}
+          error={errorOf('preview')}
           hint={text.previewLineHint}
           fields={fields}
           value={preview}

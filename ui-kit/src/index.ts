@@ -16,7 +16,6 @@ export {
   FieldFrame,
   FileField,
   MergeField,
-  mergeTip,
   NewPasswordField,
   NumberField,
   PasswordField,

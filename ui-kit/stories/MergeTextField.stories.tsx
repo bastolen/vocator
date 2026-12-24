@@ -11,16 +11,16 @@ const fields = [
 /**
  * Text with places that are filled in for each person, such as a first name.
  *
- * - The value is a list of texts and fields, so a field is never a code inside the text.
- * - Each field gets a line under the text, for people of whom you do not know it.
+ * - The value is a list of texts and fields. In the text, a field is a tag: {{first name|there}}.
+ * - What comes after the | is for people of whom you do not know it.
  *
  * **With the keyboard and a screen reader**
  *
  * - Type {{ to choose a field from a list, which gets shorter as you type. The arrow keys and Enter
- *   choose, and Escape closes the list. Writing all of it, such as {{city}}, also works.
- * - What comes after a | is for when the field is empty: {{city|town}}.
- * - The button above the text adds a field where you were typing. After that you type on.
- * - Backspace removes a field in one go.
+ *   choose, and Escape closes the list. The button above the text does the same.
+ * - After that, you type what to use when it is empty. Enter, Tab or }} goes on after the tag.
+ * - A tag is normal text, so you change it, copy it and undo it like any other text.
+ * - A tag that is not a field gets another look, and a message below the text.
  * - A field that you add is read aloud.
  */
 const meta = preview.meta({
@@ -56,17 +56,27 @@ export const Examples = meta.story(function Example() {
   )
 })
 
+// `userEvent` does not type in this kind of field, so the browser does it.
+const type = (text: string) => document.execCommand('insertText', false, text)
+const goTo = (element: HTMLElement, at = element.textContent.length) => {
+  element.focus()
+  getSelection()!.collapse(element.firstChild ?? element, at)
+}
+
 export const AddsAField = Examples.extend({
   tags: ['!autodocs'],
   play: async ({ canvas, userEvent }) => {
     const subject = canvas.getByRole('textbox', { name: 'Subject' })
     await userEvent.click(canvas.getByRole('button', { name: 'Add a personal field: Subject' }))
     await userEvent.click(canvas.getAllByRole('menuitem', { name: 'City' })[0]!)
-    await expect(subject).toHaveTextContent('Clay eveningsCity')
+    await waitFor(() => expect(subject).toHaveTextContent('Clay evenings{{city|}}'))
     await expect(canvas.getAllByRole('status')[0]).toHaveTextContent('City added')
-    await waitFor(() => expect(subject).toHaveFocus())
-    await userEvent.type(canvas.getByRole('textbox', { name: 'When “City” is empty' }), 'town')
-    await expect(canvas.getByRole('textbox', { name: 'When “City” is empty' })).toHaveValue('town')
+    await expect(subject).toHaveFocus()
+    // The cursor is at the text for when it is empty.
+    type('town')
+    await userEvent.keyboard('{Enter}')
+    type('!')
+    await expect(subject).toHaveTextContent('Clay evenings{{city|town}}!')
   },
 })
 
@@ -74,14 +84,7 @@ export const TypesAField = Examples.extend({
   tags: ['!autodocs'],
   play: async ({ canvas, userEvent }) => {
     const subject = canvas.getByRole('textbox', { name: 'Subject' })
-    // `userEvent` does not type in this kind of field, so the browser does it.
-    const type = (text: string) => document.execCommand('insertText', false, text)
-    const goToEnd = () => {
-      subject.focus()
-      getSelection()!.selectAllChildren(subject)
-      getSelection()!.collapseToEnd()
-    }
-    goToEnd()
+    goTo(subject)
     type(' me@ {')
     await expect(canvas.queryByRole('listbox')).toBeNull()
     type('{')
@@ -91,42 +94,50 @@ export const TypesAField = Examples.extend({
     const option = canvas.getByRole('option', { name: 'City' })
     await expect(subject).toHaveAttribute('aria-activedescendant', option.id)
     await userEvent.keyboard('{Enter}')
-    await expect(subject).toHaveTextContent('Clay evenings me@ City')
-    await expect(subject).not.toHaveTextContent('{')
-    await expect(subject).toHaveFocus()
+    await expect(subject).toHaveTextContent('Clay evenings me@ {{city|}}')
     await expect(canvas.queryByRole('listbox')).toBeNull()
+    type('town')
+    type('}')
+    type('}')
+    await waitFor(() => expect(subject.textContent).toMatch(/town}}$/))
 
-    // What comes after a | is for when it is empty.
+    // A | also takes the one that is marked.
     type(' {{fi')
     await waitFor(() => expect(canvas.getAllByRole('option')).toHaveLength(1))
     type('|')
+    await waitFor(() => expect(subject).toHaveTextContent('{{first name|}}'))
     type('dear friend')
-    await expect(canvas.getByRole('option', { name: 'First name' })).toBeVisible()
-    type('}')
-    type('}')
-    await waitFor(() =>
-      expect(canvas.getAllByRole('textbox', { name: 'When “First name” is empty' })[0]).toHaveValue(
-        'dear friend',
-      ),
+    await userEvent.tab()
+    await expect(subject).toHaveFocus()
+    type('.')
+    await expect(subject).toHaveTextContent(
+      'Clay evenings me@ {{city|town}} {{first name|dear friend}}.',
     )
-    await expect(subject).not.toHaveTextContent('{')
-    await expect(subject).toHaveTextContent('When empty: dear friend')
 
-    // After Escape it stays closed for this word.
+    // Another field in the same tag keeps the words.
+    goTo(subject, 'Clay evenings me@ {{c'.length)
+    document.execCommand('delete')
+    type('f')
+    await waitFor(() => expect(canvas.getByRole('option', { name: 'First name' })).toBeVisible())
+    await userEvent.keyboard('{Enter}')
+    await expect(subject).toHaveTextContent('me@ {{first name|town}} {{first name|dear friend}}.')
+  },
+})
+
+export const HasAWrongTag = Examples.extend({
+  tags: ['!autodocs'],
+  play: async ({ canvas, userEvent }) => {
+    const subject = canvas.getByRole('textbox', { name: 'Subject' })
+    goTo(subject)
+    // After Escape the list stays closed for this word.
     type(' {{')
     await waitFor(() => expect(canvas.getByRole('listbox')).toBeVisible())
     await userEvent.keyboard('{Escape}')
-    goToEnd()
-    type('city}}')
+    type('town}}')
     await expect(canvas.queryByRole('listbox')).toBeNull()
-    await expect(subject).toHaveTextContent('{{city}}')
-
-    // The whole name becomes the field, and another name stays as it is.
-    type(' ')
-    type('{{ First name }}')
-    await waitFor(() => expect(subject).not.toHaveTextContent('{{ First name }}'))
-    type(' {{town}}')
-    await expect(subject).toHaveTextContent('{{town}}')
+    await waitFor(() => expect(subject).toHaveAttribute('aria-invalid', 'true'))
+    await expect(canvas.getByText(/There is no personal field {{town}}/)).toBeVisible()
+    await expect(subject).toHaveTextContent('Clay evenings {{town}}')
   },
 })
 
@@ -146,6 +157,7 @@ export const InAGroup = meta.story({
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(canvas.getByRole('menuitem', { name: 'First name' })).toHaveFocus())
     await userEvent.keyboard('{ArrowDown}{Enter}')
-    await expect(canvas.getByRole('textbox', { name: 'Text' })).toHaveTextContent('City')
+    const field = canvas.getByRole('textbox', { name: 'Text' })
+    await waitFor(() => expect(field).toHaveTextContent('{{city|}}'))
   },
 })

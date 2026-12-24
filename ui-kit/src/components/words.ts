@@ -61,10 +61,9 @@ const en = {
   pickColour: (label: string) => `${label}, pick a colour`,
   addMergeField: 'Add a personal field',
   mergeFields: 'Personal fields',
-  typeBar: 'Type | and then what to use when it is empty.',
-  typeFallback: (field: string) => `Now type what to use when “${field}” is empty.`,
-  isWhenEmpty: (fallback: string) => `When empty: ${fallback}`,
-  whenEmpty: (field: string) => `When “${field}” is empty`,
+  typeBar: 'Choose one, and then type what to use when it is empty.',
+  unknownTag: (tag: string) =>
+    `There is no personal field ${tag}. Choose one from the list, or delete it.`,
 
   onLine: (line: string, problem: string) => `Line ${line}: ${problem}`,
   goToLine: (line: string) => `Go to line ${line}`,
@@ -195,10 +194,9 @@ const nl: Words = {
   pickColour: (label) => `${label}, kies een kleur`,
   addMergeField: 'Persoonlijk veld toevoegen',
   mergeFields: 'Persoonlijke velden',
-  typeBar: 'Typ | en dan wat er komt als het leeg is.',
-  typeFallback: (field) => `Typ nu wat er komt als “${field}” leeg is.`,
-  isWhenEmpty: (fallback) => `Als het leeg is: ${fallback}`,
-  whenEmpty: (field) => `Als “${field}” leeg is`,
+  typeBar: 'Kies er een, en typ dan wat er komt als het leeg is.',
+  unknownTag: (tag) =>
+    `Er is geen persoonlijk veld ${tag}. Kies er een uit de lijst, of verwijder het.`,
   onLine: (line, problem) => `Regel ${line}: ${problem}`,
   goToLine: (line) => `Naar regel ${line}`,
 

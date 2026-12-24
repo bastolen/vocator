@@ -1,10 +1,10 @@
 import type { Editor } from '@tiptap/core'
-import { Field, useLanguage, useWords } from '@vocator/ui-kit'
+import { useWords } from '@vocator/ui-kit'
 import { useState } from 'react'
-import type { FieldName, Item, Leaf } from '../../../server/src/email-content.ts'
+import type { Item } from '../../../server/src/email-content.ts'
 import { TextButtons } from './block.tsx'
-import { partsOf, setFallback } from './blocks.ts'
-import { EditText, useTextEditor, type Kind } from './rich-text.tsx'
+import { EditText, useTextEditor } from './rich-text.tsx'
+import type { Kind } from './text-doc.ts'
 import { emailWords } from './words.ts'
 
 /** For blocks with more than one text in them. */
@@ -58,39 +58,5 @@ export function TextPart({
     <div onFocus={() => onActive({ editor, rich: kind === 'cell' || kind === 'paragraphs' })}>
       <EditText editor={editor} empty={isEmpty ? empty : undefined} className={className} />
     </div>
-  )
-}
-
-/** What to write when Vocator does not know something about a person. */
-export function Fallbacks<T extends Leaf>({
-  block,
-  onChange,
-}: {
-  block: T
-  onChange: (block: Leaf) => void
-}) {
-  const text = useWords(emailWords)
-  const { number } = useLanguage()
-  // The same field can have other words in another sentence. Those get a line of their own.
-  const used = new Map<FieldName, string[]>()
-  for (const part of partsOf(block)) {
-    if (part.type !== 'field') continue
-    const fallbacks = used.get(part.field) ?? []
-    if (!fallbacks.includes(part.fallback)) used.set(part.field, [...fallbacks, part.fallback])
-  }
-  return [...used].flatMap(([field, fallbacks]) =>
-    fallbacks.map((fallback, index) => (
-      <Field
-        key={`${field} ${index}`}
-        label={text.whenEmpty(
-          text.fields[field]!,
-          fallbacks.length > 1 ? number(index + 1) : undefined,
-        )}
-        autoComplete="off"
-        maxLength={200}
-        value={fallback}
-        onChange={({ target }) => onChange(setFallback(block, field, target.value, fallback))}
-      />
-    )),
   )
 }

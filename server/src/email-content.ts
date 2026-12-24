@@ -320,10 +320,11 @@ export const withoutFields = (link: string) => link.replace(fieldInText, 'x')
  * What is wrong with an address. Only those that are safe to open from an email are good, so never
  * `javascript:`. A personal field cannot change to which website a link goes.
  */
-export function linkProblem(link: string): 'link' | 'link-field' | undefined {
+export function linkProblem(link: string): 'link' | 'link-field' | 'tag' | undefined {
   const [start] = link.split(fieldInText, 1)
   if (start !== link && !/^https?:\/\/[^\s/?#\\]+[/?#]/i.test(start!)) return 'link-field'
   const bare = withoutFields(link)
+  if (bare.includes('{{')) return 'tag'
   const isGood = /^(https?:\/\/[^\s/]\S*|mailto:[^\s@]+@\S+|tel:\+?\d[\d().-]*)$/i.test(bare)
   return isGood && URL.canParse(bare) ? undefined : 'link'
 }
@@ -341,6 +342,8 @@ export interface Problem {
     | 'link'
     /** A personal field in the wrong place of an address. */
     | 'link-field'
+    /** Something such as {{nobody}}, which is not a personal field. It is in `detail`. */
+    | 'tag'
     | 'address'
     | 'code'
     | 'picture'
@@ -360,6 +363,14 @@ export interface Problem {
 /** What is wrong with the first link that is not good. */
 const firstWrong = (parts: { link?: string }[]) =>
   parts.flatMap(({ link }) => (link === undefined ? [] : (linkProblem(link.trim()) ?? []))).at(0)
+
+/** The first tag in a text that is not a personal field. The editor makes fields of the others. */
+const wrongTag = (parts: Part[]) =>
+  parts
+    .map((part) =>
+      part.type === 'text' ? /\{\{(?:[^{}\n]*\}\}|[^\s{}]*)/.exec(part.text)?.[0] : undefined,
+    )
+    .find(Boolean)
 
 const isEmpty = (parts: Part[]) =>
   parts.every((part) => part.type === 'text' && part.text.trim() === '')
@@ -519,9 +530,13 @@ function pictureProblems(block: Image | Gallery | Cover | Video): Problem[] {
 }
 
 /** What has to change before this can be published. A draft may be unfinished. */
-export function findProblems({ subject, replyTo, blocks, mjml }: Content): Problem[] {
+export function findProblems({ subject, preview, replyTo, blocks, mjml }: Content): Problem[] {
   const problems: Problem[] = []
   if (isEmpty(subject)) problems.push({ at: 'subject', problem: 'empty' })
+  for (const [at, parts] of Object.entries({ subject, preview })) {
+    const detail = wrongTag(parts)
+    if (detail) problems.push({ at, problem: 'tag', detail })
+  }
   if (replyTo?.trim() && !isGoodAddress(replyTo.trim()))
     problems.push({ at: 'replyTo', problem: 'address' })
   if (mjml !== undefined) {
@@ -563,6 +578,9 @@ export function findBlockProblems(blocks: Block[]): Problem[] {
       )
         problems.push({ at: leaf.id, problem: 'summary' })
       else if (inText) problems.push({ at: leaf.id, problem: inText })
+      // A preformatted text can be about code.
+      const detail = leaf.type === 'preformatted' ? undefined : wrongTag(text)
+      if (detail) problems.push({ at: leaf.id, problem: 'tag', detail })
       const ofButton = leaf.type === 'button' && firstWrong([leaf])
       if (ofButton) problems.push({ at: `${leaf.id}-link`, problem: ofButton })
     }

@@ -221,17 +221,18 @@ const en = {
   quoteByHint: 'Who said it. You can leave it empty.',
   linkInText: 'Link',
   linkTo: 'URL',
-  wrongLink: (problem: 'link' | 'link-field'): string =>
-    problem === 'link'
-      ? 'Give a full address, such as https://example.com'
-      : 'A personal field can only come after the domain, as in https://example.com/?name=',
+  wrongLink: (problem: 'link' | 'link-field' | 'tag'): string =>
+    problem === 'tag'
+      ? 'Something between {{ and }} is not a personal field. Choose one from the list.'
+      : problem === 'link'
+        ? 'Give a full address, such as https://example.com'
+        : 'A personal field can only come after the domain, as in https://example.com/?name=',
   saveLink: 'Save link',
   removeLink: 'Remove link',
   addField: 'Add a personal field',
   personalFields: 'Personal fields',
-  isWhenEmpty: (fallback: string) => `When empty: ${fallback}`,
-  whenEmpty: (field: string, place = ''): string =>
-    `When ${field.toLowerCase()} is empty${place && ` (${place})`}`,
+  unknownTag: (tag: string) =>
+    `There is no personal field ${tag}. Choose one from the list, or delete it.`,
   headingLevel: 'Heading level',
   heading: (level: number) => `Heading ${level}`,
   howMany: 'Number of columns',
@@ -268,35 +269,37 @@ const en = {
 
   // What has to change before publishing
   problem: ({ at, problem, detail, place }: Problem, block?: string) =>
-    at === 'mjml'
-      ? (detail ?? 'Write some MJML.')
-      : at === 'subject'
-        ? 'Write a subject.'
-        : at === 'replyTo'
-          ? 'Give a full reply-to address, such as name@example.com'
-          : at === 'blocks'
-            ? 'Add at least one block.'
-            : problem === 'pattern'
-              ? `${block}: this pattern was deleted. Delete the block too.`
-              : problem === 'picture'
-                ? `${block}: choose a picture, or delete it.`
-                : problem === 'gone'
-                  ? `${block}: ${place ? `picture ${place}` : 'the picture'} was deleted. Choose another one.`
-                  : problem === 'alt'
-                    ? `${block}: write an alt text${place ? ` for picture ${place}` : ''}. Without a link, you can also turn on Decorative.`
-                    : problem === 'button'
-                      ? `${block}: write a text for the button, or take its link away.`
-                      : problem === 'summary'
-                        ? `${block}: write both the summary and the text.`
-                        : problem === 'network'
-                          ? `${block}: add a network, or delete the block.`
-                          : problem === 'name'
-                            ? `${block}: give every icon a name.`
-                            : problem === 'link'
-                              ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
-                              : problem === 'link-field'
-                                ? `${block}${place ? `, picture ${place}` : ''}: a personal field in a link can only come after the domain, as in https://example.com/?name=`
-                                : `${block}: write something, or delete it.`,
+    problem === 'tag'
+      ? `${block ?? (at === 'subject' ? 'Subject' : 'Preview text')}: ${detail ?? 'something between {{ and }}'} is not a personal field. Choose one from the list, or delete it.`
+      : at === 'mjml'
+        ? (detail ?? 'Write some MJML.')
+        : at === 'subject'
+          ? 'Write a subject.'
+          : at === 'replyTo'
+            ? 'Give a full reply-to address, such as name@example.com'
+            : at === 'blocks'
+              ? 'Add at least one block.'
+              : problem === 'pattern'
+                ? `${block}: this pattern was deleted. Delete the block too.`
+                : problem === 'picture'
+                  ? `${block}: choose a picture, or delete it.`
+                  : problem === 'gone'
+                    ? `${block}: ${place ? `picture ${place}` : 'the picture'} was deleted. Choose another one.`
+                    : problem === 'alt'
+                      ? `${block}: write an alt text${place ? ` for picture ${place}` : ''}. Without a link, you can also turn on Decorative.`
+                      : problem === 'button'
+                        ? `${block}: write a text for the button, or take its link away.`
+                        : problem === 'summary'
+                          ? `${block}: write both the summary and the text.`
+                          : problem === 'network'
+                            ? `${block}: add a network, or delete the block.`
+                            : problem === 'name'
+                              ? `${block}: give every icon a name.`
+                              : problem === 'link'
+                                ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
+                                : problem === 'link-field'
+                                  ? `${block}${place ? `, picture ${place}` : ''}: a personal field in a link can only come after the domain, as in https://example.com/?name=`
+                                  : `${block}: write something, or delete it.`,
 
   nothingInside: (block: string) => `${block}: add a block to it, or delete it.`,
 
@@ -549,15 +552,17 @@ const nl: typeof en = {
   linkInText: 'Link',
   linkTo: 'URL',
   wrongLink: (problem) =>
-    problem === 'link'
-      ? 'Geef een volledig adres, zoals https://example.com'
-      : 'Een persoonlijk veld kan alleen na het domein komen, zoals in https://example.com/?naam=',
+    problem === 'tag'
+      ? 'Iets tussen {{ en }} is geen persoonlijk veld. Kies er een uit de lijst.'
+      : problem === 'link'
+        ? 'Geef een volledig adres, zoals https://example.com'
+        : 'Een persoonlijk veld kan alleen na het domein komen, zoals in https://example.com/?naam=',
   saveLink: 'Link opslaan',
   removeLink: 'Link verwijderen',
   addField: 'Persoonlijk veld toevoegen',
   personalFields: 'Persoonlijke velden',
-  isWhenEmpty: (fallback) => `Als het leeg is: ${fallback}`,
-  whenEmpty: (field, place = '') => `Als ${field.toLowerCase()} leeg is${place && ` (${place})`}`,
+  unknownTag: (tag) =>
+    `Er is geen persoonlijk veld ${tag}. Kies er een uit de lijst, of verwijder het.`,
   headingLevel: 'Kopniveau',
   heading: (level) => `Kop ${level}`,
   howMany: 'Aantal kolommen',
@@ -588,35 +593,37 @@ const nl: typeof en = {
   fields: { firstName: 'Voornaam', lastName: 'Achternaam', email: 'E-mailadres' },
 
   problem: ({ at, problem, detail, place }, block) =>
-    at === 'mjml'
-      ? (detail ?? 'Schrijf MJML.')
-      : at === 'subject'
-        ? 'Schrijf een onderwerp.'
-        : at === 'replyTo'
-          ? 'Geef een volledig antwoordadres, zoals naam@example.com'
-          : at === 'blocks'
-            ? 'Voeg minstens één blok toe.'
-            : problem === 'pattern'
-              ? `${block}: dit patroon is verwijderd. Verwijder het blok ook.`
-              : problem === 'picture'
-                ? `${block}: kies een afbeelding, of verwijder dit blok.`
-                : problem === 'gone'
-                  ? `${block}: ${place ? `afbeelding ${place}` : 'de afbeelding'} is verwijderd. Kies een andere.`
-                  : problem === 'alt'
-                    ? `${block}: schrijf een alt-tekst${place ? ` voor afbeelding ${place}` : ''}. Zonder link kun je ook Decoratief aanzetten.`
-                    : problem === 'button'
-                      ? `${block}: schrijf een tekst voor de knop, of haal de link weg.`
-                      : problem === 'summary'
-                        ? `${block}: schrijf de samenvatting en de tekst.`
-                        : problem === 'network'
-                          ? `${block}: voeg een netwerk toe, of verwijder dit blok.`
-                          : problem === 'name'
-                            ? `${block}: geef elk icoon een naam.`
-                            : problem === 'link'
-                              ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
-                              : problem === 'link-field'
-                                ? `${block}${place ? `, afbeelding ${place}` : ''}: een persoonlijk veld in een link kan alleen na het domein komen, zoals in https://example.com/?naam=`
-                                : `${block}: schrijf iets, of verwijder dit blok.`,
+    problem === 'tag'
+      ? `${block ?? (at === 'subject' ? 'Onderwerp' : 'Voorbeeldtekst')}: ${detail ?? 'iets tussen {{ en }}'} is geen persoonlijk veld. Kies er een uit de lijst, of verwijder het.`
+      : at === 'mjml'
+        ? (detail ?? 'Schrijf MJML.')
+        : at === 'subject'
+          ? 'Schrijf een onderwerp.'
+          : at === 'replyTo'
+            ? 'Geef een volledig antwoordadres, zoals naam@example.com'
+            : at === 'blocks'
+              ? 'Voeg minstens één blok toe.'
+              : problem === 'pattern'
+                ? `${block}: dit patroon is verwijderd. Verwijder het blok ook.`
+                : problem === 'picture'
+                  ? `${block}: kies een afbeelding, of verwijder dit blok.`
+                  : problem === 'gone'
+                    ? `${block}: ${place ? `afbeelding ${place}` : 'de afbeelding'} is verwijderd. Kies een andere.`
+                    : problem === 'alt'
+                      ? `${block}: schrijf een alt-tekst${place ? ` voor afbeelding ${place}` : ''}. Zonder link kun je ook Decoratief aanzetten.`
+                      : problem === 'button'
+                        ? `${block}: schrijf een tekst voor de knop, of haal de link weg.`
+                        : problem === 'summary'
+                          ? `${block}: schrijf de samenvatting en de tekst.`
+                          : problem === 'network'
+                            ? `${block}: voeg een netwerk toe, of verwijder dit blok.`
+                            : problem === 'name'
+                              ? `${block}: geef elk icoon een naam.`
+                              : problem === 'link'
+                                ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
+                                : problem === 'link-field'
+                                  ? `${block}${place ? `, afbeelding ${place}` : ''}: een persoonlijk veld in een link kan alleen na het domein komen, zoals in https://example.com/?naam=`
+                                  : `${block}: schrijf iets, of verwijder dit blok.`,
 
   nothingInside: (block) => `${block}: voeg er een blok aan toe, of verwijder dit blok.`,
 
