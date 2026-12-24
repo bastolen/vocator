@@ -7,7 +7,6 @@ import {
   Field,
   FormErrors,
   goTo,
-  Notice,
   Page,
   SelectField,
   Tabs,
@@ -15,15 +14,15 @@ import {
   useLanguage,
   useWords,
 } from '@vocator/ui-kit'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { useExplain, useTask } from '../use-task.ts'
+import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
-import { inOrder, isColumns, isGroup, kindOf } from './blocks.ts'
 import { Details } from './details.tsx'
-import { useDraft, type Draft, type Email, type Problem, type Version } from './draft.ts'
+import { useDraft, type Email, type Problem, type Version } from './draft.ts'
 import { EmailMenu } from './email-menu.tsx'
 import { State } from './emails-page.tsx'
+import { NotSaved, useLeave, useSay } from './not-saved.tsx'
 import { isDraft, Preview, useVersions } from './preview.tsx'
 import { Versions } from './versions.tsx'
 import { emailWords } from './words.ts'
@@ -122,18 +121,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
   // While something is not saved, the revision is still the one before it.
   const changed = state.revision !== email.publishedRevision || !draft.isSaved()
 
-  // What could not be saved when someone goes to another page. It is kept until they come back.
-  const left = useRef(() => {})
-  left.current = () =>
-    void draft.flush().then((saved) => {
-      if (saved) return
-      toast({
-        kind: 'failed',
-        title: text.leftUnsaved(draft.get().name),
-        action: { label: text.goBack, onClick: () => navigate(`/emails/${id}`) },
-      })
-    })
-  useEffect(() => () => left.current(), [])
+  useLeave(draft)
 
   // The other tabs show what the server has.
   useEffect(() => {
@@ -153,14 +141,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
   }
 
   const { content, problems } = state
-  function say(problem: Problem) {
-    const all = inOrder(content.blocks)
-    const index = all.findIndex(({ id }) => problem.at === id || problem.at === `${id}-link`)
-    const block = all[index]
-    const name = block && text.blockAt(text.kinds[kindOf(block)], number(index + 1))
-    if (name && (isColumns(block) || isGroup(block))) return text.nothingInside(name)
-    return text.problem(problem, name)
-  }
+  const say = useSay(content.blocks)
   // Nobody has to see what is missing before they want to publish. But a picture or a
   // pattern that someone deleted was there before, so nobody expects that.
   const shown = problems.filter(
@@ -293,58 +274,6 @@ function EditEmail({ email, reload, canEmail }: Props) {
         />
       )}
     </Page>
-  )
-}
-
-/** Says why the draft is not saved, and what to do about it. */
-function NotSaved({ draft, reload }: { draft: Draft; reload: () => void }) {
-  const text = useWords(emailWords)
-  const explain = useExplain()
-  const { status, error } = draft.get()
-  if (status === 'offline') {
-    return <Notice tone="wait" title={text.notSaved} children={text.noConnection} />
-  }
-  if (status === 'refused') {
-    return <Notice tone="bad" title={text.notSaved} children={explain(error)} />
-  }
-  return status === 'conflict' && <Conflict draft={draft} reload={reload} />
-}
-
-/** Someone else saved while this person was writing, so they choose what stays. */
-function Conflict({ draft, reload }: { draft: Draft; reload: () => void }) {
-  const text = useWords(emailWords)
-  const me = useUser()
-  const { busy, run, problem } = useTask()
-  const other = useApi<Email>(`/emails/${draft.id}`).data
-  return (
-    <Notice tone="bad" stacked title={text.otherChange}>
-      <p>
-        {other?.changedById === me.id
-          ? text.changedByYou
-          : text.changedByOther(`\u2068${other?.changedBy ?? text.someone}\u2069`)}
-      </p>
-      {problem && <p>{problem}</p>}
-      <span
-        data-surface="white"
-        className="mt-3 flex w-fit flex-wrap gap-2 rounded-control bg-transparent!"
-      >
-        <Button kind="second" size="small" busy={busy} onClick={() => run(draft.keepMine)}>
-          {text.keepMine}
-        </Button>
-        <Button
-          kind="second"
-          size="small"
-          onClick={() =>
-            run(async () => {
-              draft.reset(await api<Email>(`/emails/${draft.id}`))
-              reload()
-            })
-          }
-        >
-          {text.takeTheirs}
-        </Button>
-      </span>
-    </Notice>
   )
 }
 

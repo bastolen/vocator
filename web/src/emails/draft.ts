@@ -31,6 +31,29 @@ export interface Email {
   people: { sample: Person; nobody: Person }
 }
 
+/** What has a draft that saves by itself. */
+interface Doc {
+  id: string
+  name: string
+  draft: Content
+  revision: string
+  problems: Problem[]
+}
+
+/** Where a kind of draft is on the server. */
+interface Home {
+  path: string
+  load: (id: string) => Promise<Doc>
+  /** What a save sends, next to the revisions. */
+  toSave: (name: string, content: Content) => object
+}
+
+const emails: Home = {
+  path: '/emails',
+  load: (id) => api<Email>(`/emails/${id}`),
+  toSave: (name, content) => ({ name, content }),
+}
+
 interface State {
   name: string
   content: Content
@@ -62,8 +85,9 @@ export const newId = () =>
     .join('')
 
 /** Keeps a draft and saves it by itself. It lives outside React, so leaving a page loses nothing. */
-function createDraft(email: Email) {
+function createDraft(email: Doc, home: Home) {
   const { id } = email
+  const path = `${home.path}/${id}`
   const listeners = new Set<() => void>()
   let state = stateOf(email)
   /** The name that was saved last, for while the field is empty. */
@@ -90,9 +114,9 @@ function createDraft(email: Email) {
     const now = changes
     const to = newId()
     const name = state.name.trim() || goodName
-    const json = { name, content: state.content, from: known, to }
+    const json = { ...home.toSave(name, state.content), from: known, to }
     try {
-      const { problems } = await api<{ problems: Problem[] }>(`/emails/${id}`, {
+      const { problems } = await api<{ problems: Problem[] }>(path, {
         method: 'PUT',
         json,
         // So the browser finishes it when the page closes. It only does that for small ones.
@@ -129,7 +153,7 @@ function createDraft(email: Email) {
   }
 
   /** Starts again from what the server has. */
-  function reset(email: Email) {
+  function reset(email: Doc) {
     clearTimeout(timer)
     known = [email.revision]
     goodName = email.name
@@ -139,6 +163,8 @@ function createDraft(email: Email) {
 
   const draft = {
     id,
+    path,
+    load: () => home.load(id),
     get: () => state,
     isSaved,
     flush,
@@ -151,7 +177,7 @@ function createDraft(email: Email) {
     },
     /** For a conflict: replaces what someone else saved. */
     async keepMine() {
-      const { revision } = await api<Email>(`/emails/${id}`)
+      const { revision } = await home.load(id)
       known = [revision]
       set({ status: 'saving' })
       await flush()
@@ -173,15 +199,15 @@ function createDraft(email: Email) {
   return draft
 }
 
-const stateOf = ({ name, draft, revision, problems }: Email): State => ({
+const stateOf = ({ name, draft, revision, problems }: Doc): State => ({
   ...{ name, content: draft, revision, problems },
   status: 'saved',
   error: undefined,
 })
 
 /** The draft of this email. It goes on with what is not saved yet from an earlier visit. */
-export function useDraft(email: Email) {
-  const [draft] = useState(() => drafts.get(email.id) ?? createDraft(email))
+export function useDraft(email: Doc, home = emails) {
+  const [draft] = useState(() => drafts.get(email.id) ?? createDraft(email, home))
   return { draft, state: useSyncExternalStore(draft.subscribe, draft.get) }
 }
 
