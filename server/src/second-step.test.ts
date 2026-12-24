@@ -609,6 +609,10 @@ test('a new email address is told to both addresses', async () => {
   await post(send, '/account', { name: 'Bo', email: `new-${email}` }, 'PUT')
   await vi.waitFor(() => expect(mails).toHaveLength(2))
   expect(mails.map(({ to }) => to).sort()).toEqual([`new-${email}`, email].sort())
+  for (const { text } of mails) {
+    expect(text).toContain('by Bo.')
+    expect(text).not.toMatch(/203\.0\.113\./)
+  }
   mails.length = 0
   await post(send, '/account', { name: 'Bob', email: `new-${email}` }, 'PUT')
   expect(mails).toHaveLength(0)

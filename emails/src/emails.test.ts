@@ -36,7 +36,7 @@ const events: SecurityEvent[] = [
   { kind: 'reset', by: 'Bo' },
   { kind: 'passwordChanged' },
   { kind: 'wrongCodes' },
-  { kind: 'emailChanged', before: 'ada@example.com', after: 'ada.lane@example.com' },
+  { kind: 'emailChanged', by: 'Bo', before: 'ada@example.com', after: 'ada.lane@example.com' },
   { kind: 'emailDeclined', by: 'Bo', before: 'ada@example.com', after: 'ada.lane@example.com' },
 ]
 
