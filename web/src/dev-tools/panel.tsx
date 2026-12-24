@@ -231,8 +231,10 @@ function ExampleData({ about: { tools, database, hasOwnData } }: { about: About 
         while (added < count) {
           setNews({ key, text: `${format(added)} of ${format(count)} added…` })
           const now = Math.min(count - added, mostAtOnce)
-          await add(key, now, confirmed)
-          added += now
+          const more = (await add(key, now, confirmed)).added
+          added += more
+          // There are no more to add to.
+          if (more < now) break
         }
       } finally {
         // Also after a problem halfway, because what is added stays.

@@ -116,8 +116,9 @@ test('every tool adds what someone asks for, and leaves the rest alone', async (
     .execute()
   const { tools } = await about()
   expect(tools.map(({ key }: { key: string }) => key)).toEqual([
-    ...['contacts', 'visitors', 'emails', 'patterns'],
+    ...['contacts', 'contact-fields', 'visitors', 'emails', 'patterns'],
   ])
+  const tables: Record<string, number> = { contacts: 0, visitors: 0, emails: 1, patterns: 2 }
   for (const { key } of tools) {
     const before = [await count('contacts'), await count('emails'), await count('patterns')]
     // Twice, because nothing of the first time may be in the way.
@@ -125,8 +126,7 @@ test('every tool adds what someone asks for, and leaves the rest alone', async (
       expect((await send(`/dev-tools/tools/${key}`, { json: { count: n } })).status).toBe(200)
     }
     const after = [await count('contacts'), await count('emails'), await count('patterns')]
-    const table = { contacts: 0, visitors: 0, emails: 1, patterns: 2 }[key as 'contacts']
-    expect(after).toEqual(before.map((n, at) => (at === table ? n + 307 : n)))
+    expect(after).toEqual(before.map((n, at) => (at === tables[key] ? n + 307 : n)))
   }
   expect(
     await db.selectFrom('contacts').selectAll().where('id', '=', mine!.id).execute(),
@@ -152,6 +152,74 @@ test('every tool adds what someone asks for, and leaves the rest alone', async (
   const [email] = await db.selectFrom('emails').select('id').limit(1).execute()
   expect((await send(`/auth/api/emails/${email!.id}/preview`, { headers })).status).toBe(200)
   expect((await send('/auth/api/patterns', { headers })).json).toHaveLength(307)
+})
+
+test('the example fields have values that fit together, and leave the rest alone', async () => {
+  const fill = async () => {
+    const { json } = await send('/dev-tools/tools/contact-fields', { json: { count: 1000 } })
+    const contacts = await db.selectFrom('contacts').selectAll().orderBy('id').execute()
+    const fields = await db.selectFrom('contactFields').selectAll().orderBy('id').execute()
+    const groups = await db.selectFrom('contactFieldGroups').selectAll().orderBy('id').execute()
+    const { rows } = await sql`select count(*) from contact_events`.execute(db)
+    return { contacts, fields, groups, events: rows, added: json.added }
+  }
+  const own = { portfolio: 'https://mine.example.com' }
+  const [mine] = await db
+    .insertInto('contacts')
+    .values({ firstName: 'Mine', email: 'me@example.com', fields: JSON.stringify(own) })
+    .returningAll()
+    .execute()
+  const id = crypto.randomUUID().slice(-12)
+  await db
+    .insertInto('contacts')
+    .values({ email: `contact.${id}@example.com`, fields: JSON.stringify({ city: 'Gouda' }) })
+    .execute()
+
+  const first = await fill()
+  // Nothing is added twice, also not a field that someone changed, or a group with another name.
+  await db
+    .updateTable('contactFieldGroups')
+    .set({ title: 'Money' })
+    .where('title', '=', 'Billing')
+    .execute()
+  await db
+    .updateTable('contactFields')
+    .set({ title: 'Class' })
+    .where('name', '=', 'course')
+    .execute()
+  const second = await fill()
+  expect(first.added).toBeGreaterThan(0)
+  expect(second.added).toBe(0)
+  expect(second.contacts).toEqual(first.contacts)
+  expect(second.events).toEqual(first.events)
+  expect(second.fields.map(({ title }) => title)).toContain('Class')
+  expect(second.groups.map(({ title }) => title)).toEqual(['', 'Courses', 'Preferences', 'Money'])
+
+  expect(first.contacts.find((contact) => contact.id === mine!.id)).toEqual(mine)
+  const filled = first.contacts.find(({ email }) => email?.includes(id))!
+  expect(filled.fields).toMatchObject({ city: 'Gouda', interests: expect.any(Array) })
+  const [event] = await db
+    .selectFrom('contactEvents')
+    .selectAll()
+    .where('contactId', '=', filled.id)
+    .execute()
+  expect(event).toMatchObject({ kind: 'contact.changed', details: { plugin: 'Example data' } })
+
+  // A course never ends before it starts.
+  const people = first.contacts.map(({ fields, createdAt }) => ({ ...(fields as any), createdAt }))
+  const students = people.filter(({ course }) => course)
+  expect(students.length).toBeGreaterThan(100)
+  for (const { createdAt, trial_lesson, course_start, course_end, course_rating } of students) {
+    expect(course_start > createdAt.toISOString() && course_start < course_end).toBe(true)
+    if (trial_lesson) expect(trial_lesson < course_start).toBe(true)
+    if (course_rating) expect(new Date(course_end).getTime()).toBeLessThan(Date.now())
+  }
+  const drawing = students.filter(({ course }) => course === 'life_drawing')
+  expect(drawing.every(({ interests }) => interests.includes('drawing'))).toBe(true)
+  // The timeline never has a value of a sensitive field.
+  const { rows: leaks } = await sql`
+    select from contact_events where details #> '{fields,allergies}' <> 'null'`.execute(db)
+  expect(leaks).toEqual([])
 })
 
 test('it asks for the name of the database when someone has their own data in it', async () => {

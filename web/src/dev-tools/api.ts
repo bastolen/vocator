@@ -30,4 +30,4 @@ export const loadAbout = () => ask<About>('')
 export const signIn = (user: string) => ask('/sign-in', { user })
 export const addExamples = () => ask('/examples', {})
 export const add = (tool: string, count: number, confirmed?: string) =>
-  ask(`/tools/${tool}`, { count, confirmed })
+  ask<{ added: number }>(`/tools/${tool}`, { count, confirmed })
