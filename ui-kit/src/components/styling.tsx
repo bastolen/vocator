@@ -1,10 +1,11 @@
-import { LinkBreakIcon, LinkIcon } from '@phosphor-icons/react'
-import { useId, useState } from 'react'
+import { DotsThreeVerticalIcon, LinkBreakIcon, LinkIcon } from '@phosphor-icons/react'
+import { useId, useState, type ReactNode } from 'react'
 import { IconButton, TipText } from './actions.tsx'
 import { cx } from './base.tsx'
 import { ColorField, type ThemeColor } from './color.tsx'
 import { box, edge, FieldFrame, type FieldProps } from './fields.tsx'
 import { useLanguage, useText } from './language.tsx'
+import { Menu } from './menus.tsx'
 import { SelectField } from './select.tsx'
 
 type GroupProps = Omit<FieldProps, 'height'>
@@ -324,5 +325,101 @@ export function BorderField({
         </span>
       )}
     </FieldFrame>
+  )
+}
+
+export interface GroupOption {
+  key: string
+  /** The same words as the label of its field. */
+  label: string
+  /** Always visible. Without it, someone adds the option from the menu. */
+  first?: boolean
+  /** Whether it has a value of its own, which "Reset" takes away. */
+  used: boolean
+  onReset: () => void
+  /** The field itself. */
+  children: ReactNode
+}
+
+export interface OptionGroupProps {
+  title: string
+  options: GroupOption[]
+  /** Resets everything in one change. Without it, `onReset` of every option that is used runs. */
+  onResetAll?: () => void
+  /** One level below the heading above it. */
+  heading?: 'h2' | 'h3' | 'h4'
+}
+
+/** Options that belong together. The ones that few people need wait in the menu of its heading. */
+export function OptionGroup({
+  title,
+  options,
+  onResetAll,
+  heading: Heading = 'h3',
+}: OptionGroupProps) {
+  const text = useText()
+  const id = useId()
+  const [news, setNews] = useState('')
+  // An option that was used stays, also when someone empties its field to type something else.
+  const [added, setAdded] = useState<string[]>([])
+  const late = options.filter(({ key, used }) => used && !added.includes(key))
+  if (late.length) setAdded([...added, ...late.map(({ key }) => key)])
+
+  const shows = ({ key, first, used }: GroupOption) => first || used || added.includes(key)
+  function reset(option: GroupOption) {
+    if (option.used) option.onReset()
+    setAdded(added.filter((key) => key !== option.key))
+  }
+  function resetAll() {
+    const used = options.filter((option) => option.used)
+    if (onResetAll) onResetAll()
+    else used.forEach((option) => option.onReset())
+    setAdded([])
+    setNews(text.wasReset(title))
+  }
+
+  const more = options.filter((option) => !option.first)
+  const used = options.filter((option) => option.used)
+  return (
+    <div role="group" aria-labelledby={id} className="flex flex-col gap-4">
+      <div className="-my-1.5 flex items-center justify-between gap-2">
+        <Heading id={id} className="font-semibold">
+          {title}
+        </Heading>
+        <Menu
+          align="end"
+          items={[
+            ...more.map((option) => ({
+              label: option.label,
+              several: true,
+              checked: shows(option),
+              onSelect: () => {
+                setNews('')
+                if (shows(option)) return reset(option)
+                setAdded([...added, option.key])
+              },
+            })),
+            ...(more.length ? (['divider'] as const) : []),
+            ...used.map((option) => ({
+              label: text.reset(option.label),
+              onSelect: () => {
+                reset(option)
+                setNews(text.wasReset(option.label))
+              },
+            })),
+            { label: text.resetAll, onSelect: resetAll },
+          ]}
+          trigger={(open) => (
+            <IconButton {...open} icon={DotsThreeVerticalIcon} label={text.optionsOf(title)} />
+          )}
+        />
+      </div>
+      {options.filter(shows).map(({ key, children }) => (
+        <div key={key}>{children}</div>
+      ))}
+      <span role="status" className="sr-only">
+        {news}
+      </span>
+    </div>
   )
 }

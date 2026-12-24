@@ -286,10 +286,13 @@ export function More({
   title,
   children,
   open,
+  flush,
 }: {
   title: string
   children: ReactNode
   open?: boolean
+  /** Uses the whole width for what is inside, for a narrow panel. */
+  flush?: boolean
 }) {
   return (
     <details open={open} className="group/more border-y border-line">
@@ -302,7 +305,7 @@ export function More({
         />
         {title}
       </summary>
-      <div className="pb-5 ps-6">{children}</div>
+      <div className={cx('pb-5', !flush && 'ps-6')}>{children}</div>
     </details>
   )
 }

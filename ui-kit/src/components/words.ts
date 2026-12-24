@@ -79,6 +79,10 @@ const en = {
   lineStyle: 'Style',
   lineStyles: { solid: 'Solid', dashed: 'Dashed', dotted: 'Dotted' },
   color: 'Color',
+  optionsOf: (group: string) => `Options for ${group}`,
+  reset: (name: string) => `Reset ${name}`,
+  resetAll: 'Reset all',
+  wasReset: (name: string) => `${name} reset`,
 
   // Forms
   thingsToChange: (count: number, shown: string) =>
@@ -198,6 +202,10 @@ const nl: Words = {
   lineStyle: 'Stijl',
   lineStyles: { solid: 'Effen', dashed: 'Gestreept', dotted: 'Gestippeld' },
   color: 'Kleur',
+  optionsOf: (group) => `Opties voor ${group}`,
+  reset: (name) => `${name} herstellen`,
+  resetAll: 'Alles herstellen',
+  wasReset: (name) => `${name} hersteld`,
 
   thingsToChange: (count, shown) =>
     plural('nl', count, { one: 'Pas nog één ding aan', other: `Pas nog ${shown} dingen aan` }),

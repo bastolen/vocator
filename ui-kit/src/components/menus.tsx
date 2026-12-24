@@ -107,6 +107,8 @@ export type MenuItem =
       onSelect: () => void
       /** For a choice out of a few: whether this is the one. */
       checked?: boolean
+      /** For things you switch on and off by themselves. The menu stays open, so you can do several. */
+      several?: boolean
       /** For deleting. Put it last. */
       danger?: boolean
       disabled?: boolean
@@ -148,7 +150,7 @@ export function Menu({ items, align, header, trigger }: MenuProps) {
         onOpen={(panel) =>
           (
             panel.querySelector<HTMLElement>(
-              '[aria-checked=true]:not([role=menu] [role=group] *)',
+              '[role=menuitemradio][aria-checked=true]:not([role=menu] [role=group] *)',
             ) ?? stops(panel)[0]
           )?.focus()
         }
@@ -164,13 +166,22 @@ export function Menu({ items, align, header, trigger }: MenuProps) {
             <button
               key={index}
               type="button"
-              role={item.checked === undefined ? 'menuitem' : 'menuitemradio'}
+              role={
+                item.checked === undefined
+                  ? 'menuitem'
+                  : item.several
+                    ? 'menuitemcheckbox'
+                    : 'menuitemradio'
+              }
               aria-checked={item.checked}
               tabIndex={-1}
               disabled={item.disabled}
-              popoverTarget={id}
-              popoverTargetAction="hide"
-              onClick={item.onSelect}
+              onClick={(event) => {
+                // First, because the item may be gone after it, and the focus with it.
+                if (!item.several)
+                  event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
+                item.onSelect()
+              }}
               className={cx(
                 'flex h-[38px] w-full items-center gap-[11px] rounded-control px-3 text-start font-medium -outline-offset-2 hover:bg-surface-strong focus:bg-surface-strong max-sm:h-11',
                 item.disabled ? 'text-disabled-text' : item.danger && 'text-danger',

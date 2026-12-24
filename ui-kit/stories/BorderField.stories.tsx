@@ -8,8 +8,8 @@ import { themeColors } from './theme-colors.ts'
  * The width, the style and the colour of a border, stored together.
  *
  * - Picking a style or a colour without a width gives a border of 1 px, so the choice shows.
- * - A width of 0 is no border, also when the theme has one.
- * - Set `hideLabel` below a title that already says "Border".
+ * - A width of 0 is no border, also when the theme has one. To follow the theme again, reset it in the `OptionGroup`.
+ * - Set `hideLabel` in an `OptionGroup` that already has the title "Border".
  * - The colour works as in a `ColorField`.
  *
  * **With the keyboard and a screen reader**

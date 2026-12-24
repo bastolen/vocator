@@ -76,10 +76,13 @@ export {
 } from './components/select.tsx'
 export {
   BorderField,
+  OptionGroup,
   SidesField,
   SizeField,
   type Border,
   type BorderFieldProps,
+  type GroupOption,
+  type OptionGroupProps,
   type Sides,
   type SidesFieldProps,
   type Size,
