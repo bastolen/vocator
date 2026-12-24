@@ -21,6 +21,7 @@ import type {
   PluginExportFormat,
   PluginContactEvent,
   PluginFieldType,
+  PluginImportSource,
   PluginMenu,
   PluginPart,
 } from '../../server/src/plugins.ts'
@@ -52,6 +53,8 @@ import { AddressesPage } from './settings/addresses-page.tsx'
 import { Leave, loginAddress, WithSession } from './session.tsx'
 import { FieldsPage } from './settings/fields-page.tsx'
 import { GeneralPage } from './settings/general-page.tsx'
+import { ImportPage } from './imports/import-page.tsx'
+import { ImportsPage } from './imports/imports-page.tsx'
 import { MailPage } from './settings/mail-page.tsx'
 import { PluginsPage } from './settings/plugins-page.tsx'
 import { RolePage, RolesPage } from './settings/roles-page.tsx'
@@ -79,6 +82,7 @@ export interface Plugin {
   parts: PluginPart[]
   fieldTypes: PluginFieldType[]
   comparisons: PluginComparison[]
+  importSources: PluginImportSource[]
   contactEvents: PluginContactEvent[]
   contactActions: PluginContactAction[]
   exportFormats: PluginExportFormat[]
@@ -184,6 +188,12 @@ function Workspace({
                         <Route path="/contacts/duplicates" element={<DuplicatesPage />} />
                         <Route path="/contacts/merge/:one/:other" element={<MergePage />} />
                         <Route path="/contacts/:id" element={<ContactPage />} />
+                        {user.may('contacts.edit') && (
+                          <>
+                            <Route path="/contacts/import" element={<ImportsPage />} />
+                            <Route path="/contacts/import/:id" element={<ImportPage />} />
+                          </>
+                        )}
                       </>
                     )}
                     {user.may('segments.view') && (

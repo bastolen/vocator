@@ -352,8 +352,7 @@ function useLines(about: About) {
       // The sentence says these already, or there is nothing to say.
       .filter(([key, value]) => !(kind === 'login.failed' && (key === 'attempts' || !value)))
       .filter(
-        ([key]) =>
-          !(['contact.deleted', 'contact.exported'].includes(kind) && key === 'contacts'),
+        ([key]) => !(/^contact\.(deleted|imported|exported)$/.test(kind) && key === 'contacts'),
       )
       .filter(() => kind !== 'field.moved')
       .map(([key, value]) => {

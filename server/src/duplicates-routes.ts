@@ -332,7 +332,7 @@ interface SavedFields {
 }
 
 /** That two people have the same value in a sensitive field also says something about it. */
-function hiddenReasons(
+export function hiddenReasons(
   custom: Awaited<ReturnType<typeof readFields>>,
   rules: SavedFields[],
   user: User,
@@ -350,13 +350,14 @@ function hiddenReasons(
 }
 
 /** Why two contacts are in the list, as the fields that are the same. */
-function explain(reason: string, rules: SavedFields[]) {
+export function explain(reason: string, rules: SavedFields[]) {
   const [kind, about] = reason.split(':')
   if (kind === 'rule') {
     const rule = rules.find(({ id }) => id === about)
     return rule ? [{ kind, fields: rule.fields.map(({ name, match }) => ({ name, match })) }] : []
   }
-  return [{ kind, fields: [{ name: kind === 'unique' ? about! : 'email', match: 'exact' }] }]
+  const name = kind === 'unique' ? about! : kind === 'externalId' ? 'external_id' : 'email'
+  return [{ kind, fields: [{ name, match: 'exact' }] }]
 }
 
 const mostTried = 50_000

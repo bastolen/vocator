@@ -35,6 +35,7 @@ Your function in `server.ts` gets:
 | `saveContact(…)` | Adds or changes [a contact](contacts.md#save-a-contact), by the duplicate rules |
 | `addComparison('words', { … })` | Adds [a way to compare](contacts.md#add-a-way-to-compare) in duplicate rules |
 | `addContactRule('orders', …)` | Adds [a rule for segments](contacts.md#add-a-rule-for-segments) |
+| `addImportSource('customers', { … })` | Adds [a source to import contacts from](contacts.md#add-an-import-source) |
 | `addExportFormat('json', …)` | Adds [a kind of file to export contacts to](contacts.md#add-an-export-format) |
 | `migrate({ … })` | Creates and changes [your own tables](tables.md) |
 

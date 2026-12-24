@@ -26,6 +26,7 @@ const plugin: ServerPlugin = async ({
   addEmailPattern,
   checkFieldType,
   addComparison,
+  addImportSource,
   currentContactId,
   whenContactsMerge,
   addContactRule,
@@ -54,6 +55,17 @@ const plugin: ServerPlugin = async ({
       (select greetings from hello_contacts where contact_id = ${contact}), 0
     )`,
   )
+
+  // Your own plugin gets them from somewhere else, such as a webshop.
+  addImportSource('people', {
+    read: async () => ({
+      columns: ['Email', 'First name', 'City'],
+      rows: [
+        ['ada@example.com', 'Ada', 'London'],
+        ['grace@example.com', 'Grace', null],
+      ],
+    }),
+  })
 
   await migrate({
     async '0001-greetings'(db) {

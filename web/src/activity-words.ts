@@ -334,6 +334,11 @@ const en = {
       label: 'Contacts merged',
       sentence: (who) => `${who} merged two contacts`,
     },
+    'contact.imported': {
+      label: 'Contacts imported',
+      sentence: (who, _what, { contacts }) =>
+        `${who} imported ${plural('en', Number(contacts), { one: '1 contact', other: `${Number(contacts).toLocaleString('en')} contacts` })}`,
+    },
     'contact.exported': {
       label: 'Contacts exported',
       sentence: (who, _what, { contacts }) =>
@@ -757,6 +762,11 @@ const nl: typeof en = {
     'contact.merged': {
       label: 'Contacten samengevoegd',
       sentence: (who) => `${who} heeft twee contacten samengevoegd`,
+    },
+    'contact.imported': {
+      label: 'Contacten geïmporteerd',
+      sentence: (who, _what, { contacts }) =>
+        `${who} heeft ${plural('nl', Number(contacts), { one: '1 contact', other: `${Number(contacts).toLocaleString('nl')} contacten` })} geïmporteerd`,
     },
     'contact.exported': {
       label: 'Contacten geëxporteerd',

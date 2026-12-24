@@ -1,0 +1,22 @@
+import { useEffect, useState } from 'react'
+
+/** A list that grows with the next part each time, because an import can have very many rows. */
+export function useRows<Row>(
+  load: (before: Row[]) => Promise<{ rows: Row[]; more: boolean }>,
+  of: string,
+) {
+  const [{ rows, more }, setFound] = useState<{ rows?: Row[]; more?: boolean }>({})
+  const [state, setState] = useState<'loading' | 'failed' | 'ready'>('loading')
+  async function add(before: Row[]) {
+    setState('loading')
+    try {
+      const found = await load(before)
+      setFound({ rows: [...before, ...found.rows], more: found.more })
+      setState('ready')
+    } catch {
+      setState('failed')
+    }
+  }
+  useEffect(() => void add([]), [of])
+  return { rows, more, state, showMore: () => void add(rows ?? []) }
+}

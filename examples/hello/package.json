@@ -96,6 +96,16 @@
         ]
       }
     ],
+    "importSources": [
+      {
+        "key": "people",
+        "title": "Example people",
+        "titles": {
+          "nl": "Voorbeeldmensen"
+        },
+        "permission": "greet"
+      }
+    ],
     "contactEvents": [
       {
         "key": "greeted",

@@ -22,7 +22,7 @@ export type Change<Value = unknown> = [Value | null, Value | null]
 
 /** Why the details of another system changed this contact, or why someone may be this person too. */
 export interface Match {
-  by: 'externalId' | 'oldExternalId' | 'email' | 'unique' | 'rule'
+  by: 'id' | 'externalId' | 'oldExternalId' | 'email' | 'unique' | 'rule'
   /** The fields of the rule, or the unique ones, such as `last_name`. */
   fields?: string[]
 }
@@ -46,6 +46,8 @@ export interface ContactChanges {
   reason?: 'option' | 'owner-deleted'
   /** The title of the plugin that did it. */
   plugin?: string
+  /** The import that it came from. */
+  import?: { id: string; name: string }
   /** Who was merged into this contact. */
   merged?: string
   /** What that contact had, and what did not stay. */

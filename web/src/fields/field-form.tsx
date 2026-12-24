@@ -55,19 +55,22 @@ const numberOf = (text: string) => (text.trim() ? Number(text) : null)
 export function FieldForm({
   field,
   groups,
+  title,
   onClose,
   onSaved,
 }: {
   field?: ContactField
   groups: FieldGroup[]
+  /** What a new field starts with. */
+  title?: string
   onClose: () => void
-  onSaved: () => void
+  onSaved: (name: string) => void
 }) {
   const text = useWords(fieldWords)
   const own = useWords(words)
   const { number } = useLanguage()
   const [first] = useState(() => ({
-    title: field?.title ?? '',
+    title: field?.title ?? title?.slice(0, 100) ?? '',
     /** Empty as long as it follows the title. */
     name: field?.name ?? '',
     type: field?.type ?? ('text' as FieldType),
@@ -129,7 +132,7 @@ export function FieldForm({
     const { title, description, groupId, required, isUnique, searchable, sensitive } = values
     const json = {
       // Without a change it stays in the language that it has.
-      ...(title !== first.title && { title }),
+      ...((!field || title !== first.title) && { title }),
       ...{ description, groupId, required, isUnique, sensitive },
       searchable: searchable && !sensitive,
       ...(type === 'number' && { least: numberOf(values.least), most: numberOf(values.most) }),
@@ -158,7 +161,7 @@ export function FieldForm({
           })
     if (!(await run(work))) return
     typed.saved()
-    onSaved()
+    onSaved(name)
     toast({ title: own.saved })
   }
 

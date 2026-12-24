@@ -188,6 +188,8 @@ export async function readRules(db: Kysely<Database>, ways: PluginWays) {
   return { rules: ready, unique: fields.filter(({ isUnique }) => isUnique), fields }
 }
 
+export type Rules = Awaited<ReturnType<typeof readRules>>
+
 /**
  * Only one change of contacts at a time can look for duplicates, or two of the same person at the same
  * moment would both miss the other. Take it first in a transaction, before anything else.
@@ -258,6 +260,18 @@ export const findByUnique = (db: Kysely<Database>, name: string, value: unknown,
     .orderBy('id')
     .limit(mostAlike + 1)
     .execute() as Promise<Comparable[]>
+
+/** Lets the rules find a new contact, until `checkChanged` looks for its duplicates. */
+export async function addKeys(db: Kysely<Database>, { rules }: Rules, contact: Comparable) {
+  const rows = rules.flatMap((rule) => keysOf(rule, contact).map((key) => ({ id: rule.id, key })))
+  if (!rows.length) return
+  await sql`
+    insert into contact_match_keys (rule_id, contact_id, key)
+    select id, ${contact.id}::uuid, key
+    from unnest(${rows.map(({ id }) => id)}::uuid[], ${rows.map(({ key }) => key)}::bytea[])
+      made(id, key)
+    on conflict do nothing`.execute(db)
+}
 
 interface Found {
   contactId: string
@@ -343,9 +357,10 @@ const forgetReason = (db: Kysely<Database>, reason: string, ids: string[]) =>
     where (contact_id = any(${ids}::uuid[]) or other_id = any(${ids}::uuid[]))
       and ${reason} = any(reasons)`.execute(db)
 
-/** Finds duplicates by the unique fields and the email address. */
+/** Finds duplicates by the external ID, the unique fields and the email address. */
 async function matchFixed(db: Kysely<Database>, unique: ContactField[], contacts: Comparable[]) {
   const found: Found[] = []
+  const ids = contacts.map(({ id }) => id)
   for (const contact of contacts) {
     for (const { name } of unique) {
       const value = contact.fields[name]
@@ -365,8 +380,18 @@ async function matchFixed(db: Kysely<Database>, unique: ContactField[], contacts
   const { rows } = await sql<Found>`
     select one.id as contact_id, other.id as other_id, 'email' as reason
     from contacts one join contacts other on other.email = one.email and other.id <> one.id
-    where one.id = any(${contacts.map(({ id }) => id)}::uuid[])
-      and (one.external_id is null or other.external_id is null)`.execute(db)
+    where one.id = any(${ids}::uuid[])
+      and (one.external_id is null or other.external_id is null)
+    union all
+    select one.id, other.id, 'externalId'
+    from contacts one join contacts other
+      on other.external_id = one.external_id and other.id <> one.id
+    where one.id = any(${ids}::uuid[])
+    union all
+    select one.id, old.contact_id, 'externalId'
+    from contacts one join old_external_ids old
+      on old.external_id = one.external_id and old.contact_id <> one.id
+    where one.id = any(${ids}::uuid[]) or old.contact_id = any(${ids}::uuid[])`.execute(db)
   return [...found, ...rows]
 }
 
@@ -515,30 +540,4 @@ export async function checkChanged(db: Kysely<Database>, ways: PluginWays) {
     ways,
   )
   return rows.length > 0
-}
-
-/** Keeps looking for duplicates in the background, until `stop`. */
-export function watchDuplicates(check: () => Promise<boolean>) {
-  let timer: NodeJS.Timeout
-  let stopped = false
-  let working = Promise.resolve()
-  async function work() {
-    let isBusy = false
-    try {
-      isBusy = await check()
-    } catch (error) {
-      if (!stopped) console.error('Could not look for duplicate contacts.', error)
-    }
-    // Between two parts, others can save a contact.
-    if (!stopped) timer = setTimeout(start, isBusy ? 20 : 3000)
-  }
-  const start = () => void (working = work())
-  start()
-  return {
-    async stop() {
-      stopped = true
-      clearTimeout(timer)
-      await working
-    },
-  }
 }

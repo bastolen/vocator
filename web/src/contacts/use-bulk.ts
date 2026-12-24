@@ -6,7 +6,7 @@ import { bulkWords } from './bulk-words.ts'
 import type { Search } from './use-contacts.ts'
 
 /** The ticked contacts, or everyone in the list. */
-export type Target = { ids: string[] } | Pick<Search, 'query' | 'anonymous' | 'rules'>
+export type Target = { ids: string[] } | Pick<Search, 'query' | 'anonymous' | 'rules' | 'import'>
 export type BulkKind = 'tags' | 'owner' | 'plugin' | 'delete'
 
 export interface BulkChange {
@@ -24,8 +24,8 @@ export interface BulkChange {
  * starts again, because then they no longer see who is in it.
  */
 export function useSelection(search: Search, onPage: string[]) {
-  const { query, anonymous, rules } = search
-  const list = { query, anonymous, ...(rules && { rules }) }
+  const { query, anonymous, rules, import: imported } = search
+  const list = { query, anonymous, ...(rules && { rules }), ...(imported && { import: imported }) }
   const of = JSON.stringify(list)
   const nothing: { of: string; ids: string[]; all?: boolean } = { of, ids: [] }
   const [chosen, setChosen] = useState(nothing)

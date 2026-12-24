@@ -22,6 +22,7 @@ import {
   Menu,
   Section,
   Stack,
+  TextLink,
   Timeline,
   useLanguage,
   useWords,
@@ -200,6 +201,22 @@ function useEvent(
     const by = event.userName ?? details.plugin
     const who = by ? isolate(by) : ''
     const other = isolate(event.other || details.merged || text.anotherContact)
+    if (details.import) {
+      const isNew = kind === 'contact.added'
+      const { id, name } = details.import
+      const file = <bdi className="wrap-anywhere">{name}</bdi>
+      const lines = linesOf(event)
+      return {
+        title: (
+          <>
+            {isNew ? text.addedByImport : text.changedByImport}
+            {id ? <TextLink to={`/contacts/import/${id}`}>{file}</TextLink> : file}
+          </>
+        ),
+        ...(lines.length > 0 && { detail: <Long>{lines}</Long> }),
+        icon: isNew ? UserPlusIcon : PencilSimpleIcon,
+      }
+    }
     if (kind === 'contact.added') {
       return {
         ...{ title: text.added(who), icon: UserPlusIcon },

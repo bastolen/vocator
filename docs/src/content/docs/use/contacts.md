@@ -24,10 +24,16 @@ close it, you are back in the list as it was. Vocator asks first when you typed 
 
 Below these are the [contact fields](contact-fields.md) that your team added.
 
+To add many people at the same time, [import a file](import.md).
+
+Under the name on the page of a contact is the **Vocator ID**, with a button to copy it. Vocator makes it, and it never
+changes. With it you can [update contacts with an import](import.md#update-contacts-by-their-vocator-id).
+
 ### Two people with one email address
 
 Two contacts can only have the same email address when each of them has its own external ID, such as a parent
-and a child with one address between them. No two contacts can have the same external ID.
+and a child with one address between them. No two contacts can have the same external ID, except after an
+[import by Vocator ID](import.md#update-contacts-by-their-vocator-id).
 
 ### Someone who may be there already
 
@@ -134,6 +140,7 @@ The page of a contact has a timeline, with the newest first. It shows:
 
 - who added the contact
 - who changed it and when, with what it was and what it became
+- which [import](import.md) added or changed the contact
 - why details from another system changed this contact, such as the
   [duplicate rule](duplicates.md) that matched
 - which contact was merged into this one, by whom, and what changed or did not stay

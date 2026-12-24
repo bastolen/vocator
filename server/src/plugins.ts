@@ -69,6 +69,15 @@ export interface PluginComparison {
   types: FieldType[]
 }
 
+/** Where people can import contacts from, next to a file. What it does is in the code of the plugin. */
+export interface PluginImportSource {
+  key: string
+  title: string
+  titles: Record<string, string>
+  /** Only people with this permission see it, such as `hello.view`. */
+  permission?: string
+}
+
 /** Something that can happen with a contact. The plugin adds it to the timeline when it does. */
 export interface PluginContactEvent {
   key: string
@@ -168,6 +177,10 @@ export interface ActivityKind {
  *
  *   "comparisons": [{ "key": "initials", "title": "Initials", "types": ["text"] }]
  *
+ * It can add sources to import contacts from. The code of each is in server.ts:
+ *
+ *   "importSources": [{ "key": "customers", "title": "Customers", "permission": "view" }]
+ *
  * It can add events to the timeline of a contact, which can have the same places as a sentence:
  *
  *   "contactEvents": [{ "key": "ordered", "title": "Ordered {what}" }]
@@ -214,6 +227,7 @@ export interface Plugin extends PluginPermissions {
   mergeSources: MergeSource[]
   comparisons: PluginComparison[]
   rules: PluginRule[]
+  importSources: PluginImportSource[]
   /** What is wrong in its package.json. It does not start then, and adds no permissions. */
   problem?: string
   serverFile?: string
@@ -303,9 +317,11 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
               ? 'A plugin with rules needs server.ts.'
               : vocator.contactActions?.length && !existsSync(serverFile)
                 ? 'A plugin with contact actions needs server.ts.'
-                : vocator.exportFormats?.length && !existsSync(serverFile)
-                  ? 'A plugin with export formats needs server.ts.'
-                  : undefined)
+                : vocator.importSources?.length && !existsSync(serverFile)
+                  ? 'A plugin with import sources needs server.ts.'
+                  : vocator.exportFormats?.length && !existsSync(serverFile)
+                    ? 'A plugin with export formats needs server.ts.'
+                    : undefined)
   return {
     packageName,
     version,
@@ -370,6 +386,12 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
         ...{ on: `${vocator.id}:${key}`, kind: kindOf(type as FieldType), title, titles, options },
       }),
     ),
+    importSources: (problem ? [] : ((vocator as Manifest).importSources ?? [])).map(
+      ({ key, title, titles = {}, permission }) => ({
+        ...{ key, title, titles },
+        ...(permission && { permission: `${vocator.id}.${permission}` }),
+      }),
+    ),
     serverFile: existsSync(serverFile) ? serverFile : undefined,
     screenDir: existsSync(join(screenDir, 'index.js')) ? screenDir : undefined,
   }
@@ -393,6 +415,12 @@ interface Manifest {
   }[]
   fieldTypes?: { key: string; title: string; titles?: Record<string, string>; base: string }[]
   comparisons?: { key: string; title: string; titles?: Record<string, string>; types: string[] }[]
+  importSources?: {
+    key: string
+    title: string
+    titles?: Record<string, string>
+    permission?: string
+  }[]
   contactEvents?: { key: string; title: string; titles?: Record<string, string> }[]
   contactActions?: {
     key: string
@@ -553,6 +581,21 @@ function findComparisonMistake({ comparisons = [] }: Manifest) {
   }
 }
 
+function findImportSourceMistake({ importSources = [], permissions = [] }: Manifest) {
+  const keys = new Set<string>()
+  for (const { key, title, permission } of importSources) {
+    if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
+      return `"${key}" cannot be the key of an import source.`
+    }
+    if (keys.has(key)) return `The import source "${key}" is there twice.`
+    if (!title) return `The import source "${key}" has no title.`
+    if (permission && !permissions.some((known) => known.key === permission)) {
+      return `There is no permission "${permission}" for the import source "${key}".`
+    }
+    keys.add(key)
+  }
+}
+
 function findContactEventMistake({ contactEvents = [] }: Manifest) {
   const keys = new Set<string>()
   for (const { key, title } of contactEvents) {
@@ -672,7 +715,8 @@ function findMistake(manifest: Manifest) {
     findExportFormatMistake(manifest) ??
     findSourceMistake(manifest) ??
     findComparisonMistake(manifest) ??
-    findRuleMistake(manifest)
+    findRuleMistake(manifest) ??
+    findImportSourceMistake(manifest)
   )
 }
 

@@ -177,7 +177,10 @@ external ID, but to change one, a unique field is enough.
 | `possibleDuplicates` | Ids of contacts that may be the same person. People see them in Vocator |
 | `problem` and `field` | Why it was refused, such as `field-value`, and the field it is about |
 
-Nothing is saved when it is refused. Keep the transaction short, because others who save a contact wait for it.
+Nothing is saved when it is refused. With `external-id-shared`, an import gave several contacts this external ID, and
+someone has to merge them first.
+
+Keep the transaction short, because others who save a contact wait for it.
 
 ## Add a way to compare
 
@@ -208,6 +211,43 @@ contacts with a key in common are compared with `same`. Give at most about twent
 
 Without your plugin, a rule that uses it stops working until the plugin is back. Values of sensitive fields never go
 to a plugin.
+
+## Add an import source
+
+People can [import contacts](../use/import.md) from a file. Your plugin can add another source, such as the customers
+of a webshop. It becomes a button next to the file:
+
+```json title="package.json"
+"vocator": {
+  "id": "shop",
+  "title": "Shop",
+  "permissions": [{ "key": "view", "label": "See customers" }],
+  "importSources": [
+    { "key": "customers", "title": "Customers", "titles": { "nl": "Klanten" }, "permission": "view" }
+  ]
+}
+```
+
+```ts title="src/server.ts"
+addImportSource('customers', {
+  read: async () => {
+    const customers = await readCustomers()
+    return {
+      columns: ['Email', 'First name', 'City'],
+      rows: customers.map(({ email, firstName, city }) => [email, firstName, city]),
+    }
+  },
+})
+```
+
+After that it works like a file: people match the columns, check and import. A column with the title or the name of a
+field is matched by itself. With `name` in the answer, the import gets another name than the title of the source.
+`read` also gets the `user` who asks. The same limits as for a file count, so give at most 1,000,000 rows.
+
+With `permission`, only people with that permission of your plugin can use the source. They also need the permission to
+edit contacts.
+
+To keep contacts up to date without anyone doing something, use [`saveContact`](#save-a-contact) instead.
 
 ## Add a type of field
 

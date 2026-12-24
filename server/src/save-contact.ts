@@ -1,9 +1,11 @@
 import type { Database, NewContactDetails, SavedContact, User } from '@vocator/plugin-kit/server'
 import { sql, type Kysely } from 'kysely'
+import { z } from 'zod'
 import {
   addChange,
   addTagsTo,
   Change,
+  currentId,
   changedDetails,
   lockFields,
   nobody,
@@ -12,9 +14,10 @@ import {
   withoutEmpty,
   withoutMissing,
 } from './contacts.ts'
-import { addEvent, type Match } from './contact-events.ts'
+import { addEvent, type ContactChanges, type Match } from './contact-events.ts'
 import { readValues, type FieldTypes } from './contact-fields.ts'
 import {
+  addKeys,
   checkChanged,
   comparable,
   duplicatesOf,
@@ -27,7 +30,9 @@ import {
   showPairs,
   type Comparable,
   type PluginWays,
+  type Rules,
 } from './duplicates.ts'
+import { fail } from './errors.ts'
 import type { FieldValue } from './field-types.ts'
 
 const Details = Change.omit({ ownerId: true })
@@ -40,7 +45,52 @@ interface Tools {
   ways: PluginWays
   /** The title of the plugin that has the details, for the timeline. */
   plugin?: string
+  /** The import that has them, and the colleague who started it. */
+  from?: { user: User; id: string; name: string }
+  /** Refuses people who are not there yet, or who are there already. */
+  only?: 'add' | 'update'
+  /** The ID in Vocator of who it is about. Nothing else decides then who is meant. */
+  contactId?: string
+  /**
+   * For many contacts in one transaction, that has the locks already and read this after them. It has
+   * to call `checkChanged` at the end, because this leaves the search for duplicates to that.
+   */
+  known?: Rules
 }
+
+/** What to do with the details of someone. Nothing changed yet. */
+export type Decision =
+  | {
+      status: 'refused'
+      problem: string
+      field?: string
+      id?: string
+      candidates?: string[]
+      /** The contacts that have the email address already. */
+      others?: string[]
+    }
+  | {
+      status: 'added'
+      details: Comparable
+      values: Partial<Values>
+      candidates: string[]
+      match?: Match
+    }
+  | {
+      status: 'updated'
+      contact: Known
+      details: Comparable
+      values: Partial<Values>
+      emptied: string[]
+      changed: ContactChanges
+      /** The others with the external ID that it gets, or has. */
+      candidates: string[]
+      match?: Match
+      /** Everything is there already. */
+      isSame: boolean
+    }
+
+type Values = Omit<z.infer<typeof Details>, 'addTags' | 'removeTags' | 'fields'>
 
 /** A contact as it is saved now. */
 interface Known extends Comparable {
@@ -56,100 +106,224 @@ export function saveContact(
   db: Kysely<Database>,
   given: NewContactDetails,
   tools: Tools,
-): Promise<SavedContact> {
+): Promise<SavedContact & { isSame?: boolean }> {
   const work = (transaction: Kysely<Database>) => save(transaction, given, tools)
   return db.isTransaction ? work(db) : db.transaction().execute(work)
 }
 
-async function save(
+async function save(db: Kysely<Database>, given: NewContactDetails, tools: Tools) {
+  const { ways, plugin, from, known } = tools
+  if (!known) {
+    await lockDuplicates(db)
+    await lockFields(db)
+    while (await checkChanged(db, ways));
+  }
+  const rules = known ?? (await readRules(db, ways))
+  const decision = await decide(db, given, tools, rules)
+  const { addTags = [], removeTags = [] } = given
+  const user = from?.user
+  const why = { plugin, ...(from && { import: { id: from.id, name: from.name } }) }
+
+  if (decision.status === 'refused') {
+    const { problem, field, id, candidates = [], others } = decision
+    if (!others) return { ...refused(problem, field), possibleDuplicates: candidates }
+    const pairs = others.map((otherId) => ({ contactId: id!, otherId, reason: 'received' }))
+    await showPairs(db, pairs)
+    return { ...refused(problem, field), id, possibleDuplicates: await duplicatesOf(db, id!) }
+  }
+
+  const { details, values, match } = decision
+  if (decision.status === 'added') {
+    // Someone who only sees some contacts would otherwise lose sight of the new one.
+    const isLimited = user && !user.admin && user.permissions['contacts.edit'] !== 'all'
+    const { id } = await db
+      .insertInto('contacts')
+      .values({
+        ...{ email: null, externalId: null, firstName: null, lastName: null, phone: null },
+        ...{ ...values, ownerId: isLimited ? user.id : null, createdBy: user?.id ?? null },
+        fields: JSON.stringify(details.fields),
+        sharesEmail: (await othersWithEmail(db, details, false)).length > 0,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow()
+    await addTagsTo(db, id, addTags)
+    await addEvent(db, {
+      ...{ contactId: id, kind: 'contact.added', userId: user?.id, details: { match, ...why } },
+    })
+    return finish({ ...details, id }, 'added', decision.candidates)
+  }
+
+  const { contact, emptied, changed, isSame, candidates } = decision
+  // The same file again changes nothing, so nobody looks as if they were changed today.
+  if (from && isSame) {
+    const possibleDuplicates = known ? [] : await duplicatesOf(db, contact.id)
+    return { status: 'updated' as const, id: contact.id, possibleDuplicates, isSame }
+  }
+  await db
+    .updateTable('contacts')
+    .set({
+      ...{ ...values, changedAt: sql`now()` },
+      ...(candidates.length && { sharedExternalId: values.externalId }),
+      fields: sql<string>`(fields || ${JSON.stringify(details.fields)}::jsonb)
+        - ${emptied}::text[]`,
+    })
+    .where('id', '=', contact.id)
+    .execute()
+  const removedTags = await removeTagsFrom(db, contact.id, removeTags)
+  const addedTags = await addTagsTo(db, contact.id, addTags)
+  const all = { ...changed, addedTags, removedTags }
+  await addChange(db, contact.id, all, user?.id, { match, ...why })
+  const after = { ...contact, ...values, fields: { ...contact.fields, ...details.fields } }
+  for (const name of emptied) delete after.fields[name]
+  return finish(after, 'updated', candidates)
+
+  async function finish(
+    contact: Comparable,
+    status: 'added' | 'updated',
+    candidates: string[] = [],
+  ): Promise<SavedContact> {
+    const { id } = contact
+    if (known) {
+      await addKeys(db, known, contact)
+      return { status, id, possibleDuplicates: candidates }
+    }
+    await findDuplicates(db, [id], ways)
+    return { status, id, possibleDuplicates: await duplicatesOf(db, id) }
+  }
+}
+
+/** Looks what has to happen with these details, and refuses them in the same way as the form does. */
+export async function decide(
   db: Kysely<Database>,
   given: NewContactDetails,
-  { fieldTypes, ways, plugin }: Tools,
-): Promise<SavedContact> {
+  { fieldTypes, from, only, contactId }: Pick<Tools, 'fieldTypes' | 'from' | 'only' | 'contactId'>,
+  rules: Rules,
+): Promise<Decision> {
   const parsed = Details.safeParse(given)
   if (!parsed.success) {
     const field = parsed.error.issues[0]?.path[0]
-    return refused('check-input', field === undefined ? undefined : String(field))
+    return no('check-input', field === undefined ? {} : { field: String(field) })
   }
   const { addTags = [], removeTags = [], fields: custom = {}, ...rest } = parsed.data
+  const { fields } = rules
   const values = withoutMissing(rest)
-  await lockDuplicates(db)
-  const fields = await lockFields(db)
-  while (await checkChanged(db, ways));
-
-  /** Refuses in the same way as the form does, before anything changes. */
-  const read = (isNew: boolean) => readValues(fields, custom, software, isNew, fieldTypes)
+  const user = from?.user ?? software
+  const read = (isNew: boolean) => readValues(fields, custom, user, isNew, fieldTypes)
   try {
     const filled = read(false)
     const details: Comparable = { ...nobody, ...values, fields: withoutEmpty(filled) }
-    const { contact, candidates, match } = await findOne(db, details, ways)
-    // The ID that stayed after merging is the right one.
-    if (match?.by === 'oldExternalId') values.externalId = contact!.externalId
+    const { contact, candidates, match } =
+      contactId === undefined
+        ? await findOne(db, details, rules)
+        : await findById(db, contactId, details)
 
     if (!contact) {
-      read(true)
-      if (!details.email && !details.externalId) {
-        return { ...refused('contact-not-known'), possibleDuplicates: candidates }
+      // Until someone merges them, nobody knows which one is meant.
+      if (match?.by === 'externalId') {
+        return no('external-id-shared', { field: 'externalId', candidates })
       }
-      const { id } = await db
-        .insertInto('contacts')
-        .values({
-          ...{ email: null, externalId: null, firstName: null, lastName: null, phone: null },
-          ...{ ...values, ownerId: null, createdBy: null },
-          fields: JSON.stringify(details.fields),
-          sharesEmail: (await othersWithEmail(db, details, false)).length > 0,
-        })
-        .returning('id')
-        .executeTakeFirstOrThrow()
-      await addTagsTo(db, id, addTags)
-      await addEvent(db, { contactId: id, kind: 'contact.added', details: { match, plugin } })
-      return finish(id, 'added')
+      if (only === 'update') {
+        return no(candidates.length ? 'import-unclear' : 'import-not-there', { candidates })
+      }
+      read(true)
+      if (!details.email && !details.externalId) return no('contact-not-known', { candidates })
+      return { status: 'added', details, values, candidates, match }
     }
 
+    const { id } = contact
+    if (from && !(await mayEdit(db, from.user, id))) return no('import-not-yours')
+    if (only === 'add') return no('import-there-already')
+    // The ID that stayed after merging is the right one.
+    const isOld =
+      match?.by === 'oldExternalId' ||
+      (contactId && values.externalId && (await isOldId(db, id, values.externalId)))
+    if (isOld) values.externalId = contact.externalId
     const after = { ...contact, ...values }
     if (!after.email && !after.externalId) throw notKnown()
     const hasNewEmail = after.email !== contact.email
     if (hasNewEmail || after.externalId !== contact.externalId) {
       const others = await othersWithEmail(db, after, contact.sharesEmail && !hasNewEmail)
-      if (others.length) {
-        const pairs = others.map((otherId) => ({
-          ...{ contactId: contact.id, otherId, reason: 'received' },
-        }))
-        await showPairs(db, pairs)
-        return {
-          ...refused('contact-email-taken', 'email'),
-          ...{ id: contact.id, possibleDuplicates: await duplicatesOf(db, contact.id) },
-        }
-      }
+      if (others.length) return no('contact-email-taken', { field: 'email', id, others })
     }
+    const changed = changedDetails(fields, contact, values, filled)
+    const isSame =
+      !Object.values(changed).some((part) => Object.keys(part).length) &&
+      !removeTags.length &&
+      (await hasTags(db, id, addTags))
     const emptied = Object.keys(filled).filter((name) => filled[name] === null)
-    await db
-      .updateTable('contacts')
-      .set({
-        ...{ ...values, changedAt: sql`now()` },
-        fields: sql<string>`(fields || ${JSON.stringify(details.fields)}::jsonb)
-          - ${emptied}::text[]`,
-      })
-      .where('id', '=', contact.id)
-      .execute()
-    const removedTags = await removeTagsFrom(db, contact.id, removeTags)
-    const addedTags = await addTagsTo(db, contact.id, addTags)
-    const changed = {
-      ...changedDetails(fields, contact, values, filled),
-      ...{ addedTags, removedTags },
-    }
-    await addChange(db, contact.id, changed, undefined, { match, plugin })
-    return finish(contact.id, 'updated')
+    const update = { contact, details, values, emptied, changed, match, isSame }
+    return { ...update, status: 'updated', candidates: isOld ? [] : candidates }
   } catch (error) {
     const { status, code, field } = error as { status?: number; code?: string; field?: string }
     if (!status || !code) throw error
-    return refused(code, field)
+    return no(code, { field })
   }
+}
 
-  async function finish(id: string, status: 'added' | 'updated'): Promise<SavedContact> {
-    await findDuplicates(db, [id], ways)
-    return { status, id, possibleDuplicates: await duplicatesOf(db, id) }
-  }
+const no = (
+  problem: string,
+  more: Partial<Extract<Decision, { status: 'refused' }>> = {},
+): Decision => ({ ...more, status: 'refused', problem })
+
+const mayEdit = async (db: Kysely<Database>, user: User, id: string) =>
+  Boolean(
+    await db
+      .selectFrom('contacts')
+      .select('id')
+      .where('id', '=', id)
+      .where(user.reach('contacts.edit', 'contacts.ownerId'))
+      .executeTakeFirst(),
+  )
+
+async function hasTags(db: Kysely<Database>, contactId: string, names: string[]) {
+  if (!names.length) return true
+  const { rows } = await sql<{ missing: string }>`
+    select lower(wanted) as missing from unnest(${names}::text[]) wanted
+    except
+    select lower(name) from contact_tags join tags on tags.id = tag_id
+    where contact_id = ${contactId}`.execute(db)
+  return !rows.length
+}
+
+/**
+ * The contact with this ID, or the one that it was merged into. It is never a guess, so it refuses an
+ * ID that nobody has. `candidates` are the others with the same external ID.
+ */
+async function findById(
+  db: Kysely<Database>,
+  given: string,
+  { externalId }: Comparable,
+): Promise<Awaited<ReturnType<typeof findOne>>> {
+  const wrong = (code: string) =>
+    Object.assign(fail(400, 'This ID does not fit.', code), { field: 'vocatorId' })
+  const parsed = z.uuid().safeParse(given)
+  const contact =
+    parsed.success &&
+    (await db
+      .selectFrom('contacts')
+      .select([...comparable, 'sharesEmail'])
+      .where('id', '=', await currentId(db, parsed.data))
+      .executeTakeFirst())
+  if (!contact) throw wrong('import-id-unknown')
+  // The file is right about the external ID, also when others have it too. They may be one person.
+  const others = externalId ? await withExternalId(db, externalId) : []
+  const candidates = others.flatMap(({ id }) => (id === contact.id ? [] : [id]))
+  return { contact: contact as Known, candidates, match: { by: 'id' } }
+}
+
+const isOldId = async (db: Kysely<Database>, id: string, externalId: string) =>
+  (await withExternalId(db, externalId)).some((found) => found.id === id && found.isOld)
+
+/** Who has this external ID, or had it before they were merged. Mostly one, but an import can share it. */
+async function withExternalId(db: Kysely<Database>, externalId: string) {
+  const { rows } = await sql<{ id: string; isOld: boolean }>`
+    select id, bool_and(is_old) as is_old from (
+      select id, false as is_old from contacts where external_id = ${externalId}
+      union all
+      select contact_id, true from old_external_ids where external_id = ${externalId}
+    ) found
+    group by id order by id`.execute(db)
+  return rows
 }
 
 const refused = (problem: string, field?: string): SavedContact => ({
@@ -165,7 +339,7 @@ const refused = (problem: string, field?: string): SavedContact => ({
 async function findOne(
   db: Kysely<Database>,
   details: Comparable,
-  ways: PluginWays,
+  { rules, unique }: Rules,
 ): Promise<{ contact?: Known; candidates: string[]; match?: Match }> {
   const { externalId, email } = details
   const one = async ({ id }: { id: string }, match: Match) => ({
@@ -180,26 +354,15 @@ async function findOne(
   const several = (found: Comparable[], match: Match) => ({
     ...{ match, candidates: found.map(({ id }) => id) },
   })
-  const readBy = (column: 'externalId' | 'email', value: string) =>
-    db
-      .selectFrom('contacts')
-      .select(comparable)
-      .where(column, '=', value)
-      .orderBy('id', 'desc')
-      .execute() as Promise<Comparable[]>
-
   if (externalId) {
-    const [found] = await readBy('externalId', externalId)
-    if (found) return one(found, { by: 'externalId' })
-    const merged = await db
-      .selectFrom('oldExternalIds')
-      .select('contactId as id')
-      .where('externalId', '=', externalId)
-      .executeTakeFirst()
-    if (merged) return one(merged, { by: 'oldExternalId' })
+    const found = await withExternalId(db, externalId)
+    const [first] = found
+    if (found.length > 1) {
+      return { candidates: found.map(({ id }) => id), match: { by: 'externalId' } }
+    }
+    if (first) return one(first, { by: first.isOld ? 'oldExternalId' : 'externalId' })
   }
 
-  const { rules, unique } = await readRules(db, ways)
   const byUnique = new Map<string, Comparable>()
   const names = new Set<string>()
   for (const { name } of unique) {
@@ -223,7 +386,12 @@ async function findOne(
   }
 
   if (email) {
-    const all = await readBy('email', email)
+    const all = (await db
+      .selectFrom('contacts')
+      .select(comparable)
+      .where('email', '=', email)
+      .orderBy('id', 'desc')
+      .execute()) as Comparable[]
     const found = all.filter((contact) => !haveOtherIds(details, contact))
     if (found.length === 1) return one(found[0]!, { by: 'email' })
     if (found.length > 1) {

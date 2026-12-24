@@ -49,7 +49,7 @@ export function useComparable(custom: ContactField[] = []): Comparable[] {
 }
 
 interface Reason {
-  kind: 'email' | 'unique' | 'rule' | 'received'
+  kind: 'externalId' | 'email' | 'unique' | 'rule' | 'received'
   fields: { name: string; match: string }[]
 }
 
@@ -93,7 +93,11 @@ export function useReasons(custom?: ContactField[]) {
   const known = useComparable(custom)
   const list = (names: string[]) =>
     new Intl.ListFormat(locale).format(
-      names.map((name) => known.find((field) => field.name === name)?.title ?? name),
+      names.map((name) =>
+        name === 'external_id'
+          ? text.externalId
+          : (known.find((field) => field.name === name)?.title ?? name),
+      ),
     )
   return (reasons: Reason[]) => {
     const fields = reasons.filter(({ kind }) => kind !== 'received').flatMap(({ fields }) => fields)

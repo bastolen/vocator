@@ -77,6 +77,8 @@ export const Matching = z.object({
   anonymous: z.boolean().default(false),
   /** The same rules as those of a segment. */
   rules: Rules.default({ match: 'all', rules: [] }),
+  /** Only the contacts that one import added or changed. */
+  import: z.object({ id: z.uuid(), only: z.enum(['added', 'changed']).optional() }).optional(),
 })
 /** Without anything, who did something last is first. */
 export const Order = z.object({
@@ -126,6 +128,16 @@ export function contactsRouter(options: Options) {
     response.json({
       contacts: contacts.map((contact) => withVisible(contact, custom, user)),
       ...{ total, pageSize },
+      /** The name of the import, for what the list shows. */
+      import: wanted.import
+        ? ((
+            await db
+              .selectFrom('contactImports')
+              .select('name')
+              .where('id', '=', wanted.import.id)
+              .executeTakeFirst()
+          )?.name ?? null)
+        : undefined,
     })
   })
 
@@ -398,12 +410,23 @@ export async function contactWasActive(db: Kysely<Database>, id: string, at = ne
 export async function matching(
   db: Kysely<Database>,
   user: User,
-  { query, anonymous, rules }: z.infer<typeof Matching>,
+  { query, anonymous, rules, import: imported }: z.infer<typeof Matching>,
   plugins: PluginRules,
   timeZone: () => Promise<string>,
 ) {
   let found = db.selectFrom('contacts').where(user.reach('contacts.view', 'contacts.ownerId'))
   if (!anonymous) found = found.where('known', '=', true)
+  if (imported) {
+    found = found.where('contacts.id', 'in', (row) =>
+      row
+        .selectFrom('contactEvents')
+        .select('contactId')
+        .where(sql<boolean>`details #>> '{import,id}' = ${imported.id}`)
+        .$if(imported.only !== undefined, (query) =>
+          query.where('kind', '=', `contact.${imported.only!}`),
+        ),
+    )
+  }
   for (const words of wordsOf(query)) {
     found = found.where((row) =>
       row.or(
@@ -529,8 +552,8 @@ export async function addChange(
   contactId: string,
   changed: ContactChanges,
   userId?: string,
-  /** Why it changed, when it was not a colleague. */
-  why: Pick<ContactChanges, 'match' | 'plugin'> = {},
+  /** Why it changed, when nobody did it by hand. */
+  why: Pick<ContactChanges, 'match' | 'plugin' | 'import'> = {},
 ) {
   if (!Object.values(changed).some((part) => Object.keys(part).length)) return
   const details = { ...changed, ...why }
