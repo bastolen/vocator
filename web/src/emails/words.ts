@@ -76,6 +76,7 @@ const en = {
     button: 'Button',
     columns: 'Columns',
     line: 'Divider',
+    spacer: 'Spacer',
   },
   addHere: 'Add',
   howToMove:
@@ -106,6 +107,8 @@ const en = {
   columnBefore: 'Move to the previous column',
   columnAfter: 'Move to the next column',
   outOfColumns: 'Move out of the columns',
+  height: 'Height',
+  badHeight: 'Choose a height from 4 to 200 px.',
   copyBlock: 'Duplicate',
   remove: 'Delete',
   bold: 'Bold',
@@ -300,6 +303,7 @@ const nl: typeof en = {
     button: 'Knop',
     columns: 'Kolommen',
     line: 'Scheidingslijn',
+    spacer: 'Witruimte',
   },
   addHere: 'Toevoegen',
   howToMove:
@@ -330,6 +334,8 @@ const nl: typeof en = {
   columnBefore: 'Naar de vorige kolom',
   columnAfter: 'Naar de volgende kolom',
   outOfColumns: 'Uit de kolommen',
+  height: 'Hoogte',
+  badHeight: 'Kies een hoogte van 4 tot en met 200 px.',
   copyBlock: 'Dupliceren',
   remove: 'Verwijderen',
   bold: 'Vet',

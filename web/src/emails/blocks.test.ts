@@ -104,7 +104,16 @@ test('add, find, copy and remove', () => {
   expect(find(email, 'c')?.place).toEqual({ row: 'r', column: 0, index: 1 })
   expect(find(email, 'x')).toBeUndefined()
   expect(show(remove(email, 'd'))).toBe('a [b c|] e')
-  for (const type of ['heading', 'text', 'list', 'quote', 'button', 'line', 'columns'] as const) {
+  for (const type of [
+    'heading',
+    'text',
+    'list',
+    'quote',
+    'button',
+    'line',
+    'spacer',
+    'columns',
+  ] as const) {
     expect(show([newBlock(type, 'a')])).toBe(type === 'columns' ? '[|]' : 'a')
   }
   expect(kindOf(newBlock('pullQuote', 'a'))).toBe('pullQuote')

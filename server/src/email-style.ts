@@ -203,6 +203,7 @@ const defaults: Record<string, Style> = {
     border: { width: 1, style: 'solid', color: 'line' },
     align: 'center',
   },
+  spacer: { padding: { top: 0, end: 0, bottom: 0, start: 0 } },
   ...{ columns: {}, column: {} },
 }
 
@@ -217,6 +218,7 @@ const follows: Record<string, readonly (typeof passedOn)[number][]> = {
   // Large and in the middle is what makes it a pull quote.
   pullQuote: ['color', 'linkColor', 'font'],
   line: ['align'],
+  spacer: [],
   // The bullets of a list only make sense at the start.
   list: ['color', 'linkColor', 'font', 'fontSize', 'lineHeight'],
 }

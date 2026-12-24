@@ -56,6 +56,8 @@ export const deepest = 4
 const Item = z.object({ text: Parts, level: z.int().min(1).max(deepest).optional() })
 /** The first number of a list. */
 export const firstNumber = { least: 0, most: 9999 }
+/** The height of a spacer in pixels. */
+export const spacerHeight = { least: 4, most: 200, standard: 20 }
 const leaves = [
   z.object({
     id,
@@ -91,6 +93,13 @@ const leaves = [
   }),
   z.object({ id, type: z.literal('button'), text: PlainParts, link: Words(2000), align, style }),
   z.object({ id, type: z.literal('line'), align, style }),
+  z.object({
+    id,
+    type: z.literal('spacer'),
+    /** In pixels. */
+    height: z.int().min(spacerHeight.least).max(spacerHeight.most),
+    style,
+  }),
 ] as const
 const Leaf = z.discriminatedUnion('type', leaves)
 
@@ -215,7 +224,7 @@ export const stylesOf = (
 
 /** What someone wrote in a block. */
 export const textOf = (block: Leaf): Part[] =>
-  block.type === 'line'
+  block.type === 'line' || block.type === 'spacer'
     ? []
     : block.type === 'text' || block.type === 'quote'
       ? block.lines.flatMap(({ text }) => text)
@@ -263,7 +272,7 @@ export function findProblems({ subject, replyTo, blocks, mjml }: Content): Probl
     if (block.type === 'columns' && block.columns.every(({ blocks }) => !blocks.length))
       problems.push({ at: block.id, problem: 'empty' })
     for (const leaf of leavesOf([block])) {
-      if (leaf.type === 'line') continue
+      if (leaf.type === 'line' || leaf.type === 'spacer') continue
       const text = textOf(leaf)
       if (isEmpty(text)) problems.push({ at: leaf.id, problem: 'empty' })
       else if (text.some(({ link }) => link !== undefined && !isGoodLink(link.trim())))

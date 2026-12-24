@@ -22,6 +22,7 @@ import {
   type Quote,
   type Line,
 } from './email-content.ts'
+import { drawSpacer, hideSpacers } from './email-blocks/spacer.ts'
 import { scopeCss, type Home } from './email-css.ts'
 import {
   colourOf,
@@ -36,7 +37,7 @@ import {
 } from './email-style.ts'
 
 /** A part of an email in MJML. */
-interface Node {
+export interface Node {
   tagName: string
   attributes?: Record<string, string>
   children?: Node[]
@@ -126,7 +127,7 @@ export async function render(content: Content, theme: Theme = ownLook) {
   }
 
   if (content.mjml !== undefined) {
-    const html = placeLinks((await compile(content.mjml, put)).html, putLink)
+    const html = placeLinks(hideSpacers((await compile(content.mjml, put)).html), putLink)
     return { html: cut(html), plain: cut(toPlain(html)), warnings: findWarnings(html) }
   }
   // MJML gets a tree and no text to read, so nothing that someone writes can become a tag of MJML.
@@ -134,7 +135,7 @@ export async function render(content: Content, theme: Theme = ownLook) {
     ...options,
     validationLevel: 'strict',
   })
-  const html = placeLinks(made, putLink)
+  const html = placeLinks(hideSpacers(made), putLink)
   // The links come in the same order as in the HTML.
   const left = [...links]
   const sameLink: PutLink = (link) => {
@@ -144,6 +145,7 @@ export async function render(content: Content, theme: Theme = ownLook) {
   const plain = leavesOf(content.blocks)
     .map((block) => {
       if (block.type === 'line') return '---'
+      if (block.type === 'spacer') return ''
       if (block.type === 'text') {
         const lines = block.lines.map(({ text }) => plainRich(text, put, sameLink))
         return lines.filter(Boolean).join('\n\n')
@@ -710,6 +712,12 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
         content: write(block.text, put, safe),
       }
     }
+    case 'spacer':
+      return drawSpacer(block, {
+        ...writeBox({ border: final.border }, rightToLeft),
+        ...box,
+        ...css.add('spacer', block.style),
+      })
     case 'line': {
       const { width: thick, style, color } = final.border!
       const width = final.width === 'full' ? '100%' : final.width && px(final.width)

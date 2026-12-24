@@ -3,6 +3,7 @@ import {
   ArrowLeftIcon,
   ArrowLineDownIcon,
   ArrowRightIcon,
+  ArrowsVerticalIcon,
   ArrowUpIcon,
   ChatTextIcon,
   ColumnsIcon,
@@ -105,6 +106,7 @@ import {
 import { newId } from './draft.ts'
 import { boxCss, classesOf, groupsOf, mergeStyle, textCss, type Look } from './look.ts'
 import { canMove, EditText, moveItem, useTextEditor, type Written as Words } from './rich-text.tsx'
+import { SpacerBlock } from './spacer.tsx'
 import { hasStyle, StylePanel } from './style-panel.tsx'
 import { emailWords } from './words.ts'
 
@@ -117,6 +119,7 @@ export const blockIcons = {
   button: CursorClickIcon,
   columns: ColumnsIcon,
   line: MinusIcon,
+  spacer: ArrowsVerticalIcon,
 }
 
 export type Way = Parameters<typeof step>[2]
@@ -163,7 +166,7 @@ export const complete = (link: string) => {
 }
 
 /** How a block looks, with what its columns, the email and the theme give it. */
-const finalOf = (block: Block, { blocks, look, email }: Tools): Final =>
+export const finalOf = (block: Block, { blocks, look, email }: Tools): Final =>
   resolve(look, email, groupsOf(blocks, { id: block.id }), block)
 
 /** The settings for the look of a block, or of the column that is selected in it. */
@@ -204,7 +207,7 @@ function LookSettings({ block, tools }: { block: Block; tools: Tools }) {
 const keepFocus = (event: { preventDefault: () => void }) => event.preventDefault()
 
 /** Everything around a block: its frame, its toolbar and the keys. */
-function Frame({
+export function Frame({
   block,
   label,
   tools,
@@ -661,7 +664,7 @@ const headingIcons = [
 ]
 
 /** A setting with a row of buttons. Left stays left, also when Vocator reads from right to left. */
-function Buttons({ label, children }: { label: string; children: ReactNode }) {
+export function Buttons({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
       <span aria-hidden className="text-[13.5px] leading-[18px] font-semibold">
@@ -1252,6 +1255,7 @@ export function AnyBlock({ block, tools }: { block: Block; tools: Tools }) {
   const place = inOrder(tools.blocks).findIndex(({ id }) => id === block.id) + 1
   const label = text.blockAt(text.kinds[kindOf(block)], number(place))
   if (block.type === 'columns') return <ColumnsBlock block={block} label={label} tools={tools} />
+  if (block.type === 'spacer') return <SpacerBlock block={block} label={label} tools={tools} />
   if (block.type !== 'line') {
     // Each kind has its own way of typing.
     return <WrittenBlock key={block.type} block={block} label={label} tools={tools} />

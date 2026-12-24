@@ -2,6 +2,7 @@ import {
   layouts,
   leavesOf,
   nest,
+  spacerHeight,
   textOf,
   type Block,
   type Branch,
@@ -67,6 +68,8 @@ export function newBlock(type: Kind, id: string, blocks: Block[] = []): Block {
       }
     case 'columns':
       return { id, type, columns: [1, 1].map((width) => ({ width, blocks: [] })) }
+    case 'spacer':
+      return { id, type, height: spacerHeight.standard }
   }
 }
 
@@ -253,7 +256,7 @@ export function setFallback(block: Leaf, field: string, fallback: string): Leaf 
     parts.map((part) =>
       part.type === 'field' && part.field === field ? { ...part, fallback } : part,
     )
-  if (block.type === 'line') return block
+  if (block.type === 'line' || block.type === 'spacer') return block
   if (block.type === 'text' || block.type === 'quote') {
     const lines = block.lines.map((line): Line => ({ ...line, text: change(line.text) }))
     return { ...block, lines }

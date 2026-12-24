@@ -63,7 +63,8 @@ import { useDrag, type Dragged, type Target } from './use-drag.ts'
 import { emailWords } from './words.ts'
 
 const kinds = [
-  ...(['heading', 'text', 'list', 'quote', 'pullQuote', 'button', 'columns', 'line'] as const),
+  ...(['heading', 'text', 'list', 'quote', 'pullQuote', 'button'] as const),
+  ...(['columns', 'line', 'spacer'] as const),
 ]
 
 /** What Undo can change. */

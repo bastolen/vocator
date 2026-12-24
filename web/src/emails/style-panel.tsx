@@ -89,6 +89,7 @@ const optionsOf: Record<string, Options> = {
     spacing: { padding: 'menu' },
     color: { background: 'advanced' },
   },
+  spacer: { color: { background: 'menu' }, border: { border: 'advanced' } },
   columns: {
     layout: { verticalAlign: 'first', gap: 'first', reverse: 'advanced' },
     ...passes,

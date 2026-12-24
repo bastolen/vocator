@@ -14,8 +14,9 @@ HTML and use it somewhere else.
 1. Choose **New email** and give it a name. Only people who work in your Vocator see the name.
 2. Under **Details**, write the subject and the preview text. The inbox shows the preview text after the
    subject.
-3. Under **Editor**, add blocks: a heading, a text, a list, a quote, a button, columns or a divider.
-   Choose one at the side, or drag it to its place.
+3. Under **Editor**, add blocks: a heading, a text, a list, a quote, a button,
+   columns, a divider or a
+   spacer. Choose one at the side, or drag it to its place.
 
 Click a block to change it. The toolbar above the email then has what you can do with it: move, duplicate or
 delete it, make text bold or italic, or add a link. **Turn into** makes a text, a heading, a list or a quote
@@ -119,17 +120,23 @@ Drag a block against the left or right side of another block to put them next to
 Drag the edge between two columns to change how wide they are, or choose the widths in the settings of the row.
 On a phone the columns are under each other.
 
+## Space between blocks
+
+A **Spacer** is empty space, from 4 to 200 pixels high. Drag its bottom edge, or type the height in the
+settings. People with a screen reader do not notice it.
+
 ## With the keyboard
 
-| Keys                      | What they do                                                                                                                   |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Up and down               | Go to another block                                                                                                            |
-| Enter                     | Write in the block. Escape goes back to the block                                                                              |
-| Tab                       | Go to the toolbar. The arrow keys go through its buttons. **Settings** goes to the settings of the block, and Escape goes back |
-| Alt with up or down       | Move the block                                                                                                                 |
-| Alt with left or right    | Move the block to another column                                                                                               |
-| Delete                    | Delete the block                                                                                                               |
-| Ctrl+Z, or Cmd+Z on a Mac | Undo. With Shift, do it again                                                                                                  |
+| Keys                                       | What they do                                                                                                                   |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Up and down                                | Go to another block                                                                                                            |
+| Enter                                      | Write in the block. Escape goes back to the block                                                                              |
+| Tab                                        | Go to the toolbar. The arrow keys go through its buttons. **Settings** goes to the settings of the block, and Escape goes back |
+| Alt with up or down                        | Move the block                                                                                                                 |
+| Alt with left or right                     | Move the block to another column                                                                                               |
+| Up and down on the bottom edge of a spacer | Make it lower or higher. With Shift, 10 pixels at a time                                                                       |
+| Delete                                     | Delete the block                                                                                                               |
+| Ctrl+Z, or Cmd+Z on a Mac                  | Undo. With Shift, do it again                                                                                                  |
 
 On a Mac, Alt is the Option key.
 
