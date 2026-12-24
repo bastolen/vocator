@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { findCssMistake } from './email-css.ts'
 
 /**
  * The look of emails: what can be chosen for the whole email, a group and a block, what a theme
@@ -26,6 +27,22 @@ const Border = z.object({
   style: z.enum(['solid', 'dashed', 'dotted']),
   color: Colour,
 })
+const ClassName = z
+  .string()
+  .regex(/^[a-z][\w-]{0,40}$/i)
+  // Vocator and MJML use these themselves, so with one of them a block could get another's CSS.
+  .refine((name) => !/^(v|mj|mso)-/i.test(name))
+
+const Css = z
+  .string()
+  .max(10_000)
+  .superRefine((css, context) => {
+    const mistake = findCssMistake(css)
+    if (!mistake) return
+    const { line, detail } = mistake
+    context.addIssue({ code: 'custom', message: `Line ${line}: ${detail}`, params: mistake })
+  })
+
 const box = {
   background: Colour.optional(),
   padding: Sides.optional(),
@@ -46,6 +63,8 @@ const look = {
   underline: z.boolean().optional(),
   uppercase: z.boolean().optional(),
   align: z.enum(['start', 'center', 'end']).optional(),
+  classes: z.array(ClassName).max(10).optional(),
+  css: Css.optional(),
 }
 
 /** The look of a block or a group. What nobody chose is not in here. */
@@ -371,7 +390,8 @@ export function resolve(
   block: Styled,
 ): Final {
   const { values } = weigh(theme, layersOf(theme, email, groups, block))
-  return { align: 'start', ...values } as Final
+  const { classes, css, ...rest } = { align: 'start', ...values } as Final & Style
+  return rest
 }
 
 /** Where the value of a block comes from, to show it and to know what a reset brings back. */

@@ -1,5 +1,6 @@
 import {
   BorderField,
+  CodeField,
   ColorField,
   More,
   NumberField,
@@ -10,6 +11,7 @@ import {
   SizeField,
   Stack,
   Switch,
+  TagField,
   useLanguage,
   useWords,
   type GroupOption,
@@ -24,6 +26,7 @@ import {
 } from '@phosphor-icons/react'
 import { useState, type ReactNode } from 'react'
 import type { Block, EmailStyle, HeadingLevel } from '../../../server/src/email-content.ts'
+import { findCssMistake } from '../../../server/src/email-css.ts'
 import {
   colourOf,
   contrast,
@@ -39,7 +42,7 @@ import {
 import { mergeStyle, type Look } from './look.ts'
 import { styleWords } from './style-words.ts'
 
-type Key = keyof Style
+type Key = Exclude<keyof Style, 'classes' | 'css'>
 type Title = 'color' | 'typography' | 'spacing' | 'border' | 'layout'
 /** Where an option is: always there, in the menu with three dots, or under Advanced. */
 type Where = 'first' | 'menu' | 'advanced'
@@ -332,11 +335,13 @@ export function StylePanel({
       />
     )
   }
-  const usesAdvanced = titles.some((title) =>
-    Object.entries(options[title] ?? {}).some(
-      ([key, where]) => where === 'advanced' && chosen[key as Key] !== undefined,
-    ),
-  )
+  const usesAdvanced =
+    Boolean(style.classes?.length || style.css) ||
+    titles.some((title) =>
+      Object.entries(options[title] ?? {}).some(
+        ([key, where]) => where === 'advanced' && chosen[key as Key] !== undefined,
+      ),
+    )
   return (
     <Stack>
       {titles.map((title) => groupOf(title, false))}
@@ -345,6 +350,7 @@ export function StylePanel({
         {styled.type === 'column' && (
           <Inner style={style} colors={colors} onChange={(inner) => onChange({ inner }, 'inner')} />
         )}
+        <Css {...{ style, onChange }} />
       </Advanced>
     </Stack>
   )
@@ -559,6 +565,53 @@ function Inner({
         ),
       ]}
     />
+  )
+}
+
+const goodClass = (name: string) => /^[a-z][\w-]{0,40}$/i.test(name) && !/^(v|mj|mso)-/i.test(name)
+
+/** CSS classes and custom CSS. */
+function Css({
+  style,
+  onChange,
+}: {
+  style: Pick<Style, 'classes' | 'css'>
+  onChange: (change: Pick<Style, 'classes' | 'css'>, what: string) => void
+}) {
+  const text = useWords(styleWords)
+  const { classes = [] } = style
+  const [wrong, setWrong] = useState<string>()
+  /** CSS with a mistake is not in the email yet. */
+  const [typed, setTyped] = useState<string>()
+  const mistake = typed === undefined ? undefined : findCssMistake(typed)
+  const setClasses = (next: string[]) => {
+    const bad = next.find((name) => !goodClass(name))
+    setWrong(bad)
+    if (!bad) onChange({ classes: next.length ? next.slice(0, 10) : undefined }, 'classes')
+  }
+  return (
+    <>
+      <TagField
+        label={text.classes}
+        hint={text.classesHint}
+        error={wrong && text.badClass(wrong)}
+        values={classes}
+        onChange={setClasses}
+      />
+      <CodeField
+        label={text.css}
+        hint={text.cssHint}
+        rows={6}
+        maxLength={10_000}
+        value={typed ?? style.css ?? ''}
+        line={mistake?.line}
+        error={mistake && text.cssWrong[mistake.problem](mistake.detail)}
+        onChange={({ target }) => {
+          setTyped(target.value)
+          if (!findCssMistake(target.value)) onChange({ css: target.value || undefined }, 'css')
+        }}
+      />
+    </>
   )
 }
 
@@ -839,6 +892,9 @@ export function EmailStylePanel({
           ),
         ]}
       />
+      <Advanced open={Boolean(style.classes?.length || style.css)}>
+        <Css {...{ style, onChange }} />
+      </Advanced>
     </Stack>
   )
 }

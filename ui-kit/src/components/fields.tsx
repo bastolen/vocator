@@ -216,12 +216,17 @@ export function TextArea({
   hint,
   error,
   hideLabel,
+  aside,
   className,
   rows = 4,
   onChange,
   ...props
-}: Labelled<ComponentProps<'textarea'>>) {
-  const [length, setLength] = useState(String(props.value ?? props.defaultValue ?? '').length)
+}: Labelled<ComponentProps<'textarea'>> & {
+  /** A link or a button at the other end of the label. */
+  aside?: ReactNode
+}) {
+  const [typed, setTyped] = useState(String(props.defaultValue ?? ''))
+  const { length } = String(props.value ?? typed)
   const left = props.maxLength && props.maxLength - length
   const text = useText()
   const { number } = useLanguage()
@@ -239,6 +244,7 @@ export function TextArea({
       }
       error={error}
       hideLabel={hideLabel}
+      aside={aside}
     >
       {(field) => (
         <textarea
@@ -246,7 +252,7 @@ export function TextArea({
           {...field}
           rows={rows}
           onChange={(event) => {
-            setLength(event.target.value.length)
+            setTyped(event.target.value)
             onChange?.(event)
           }}
           className={cx(box, edge(error), 'block py-2.5', className)}
@@ -337,6 +343,54 @@ export function NewPasswordField({
             : text.passwordLength(number(length), number(minLength))}
         </>
       }
+    />
+  )
+}
+
+/**
+ * Code, such as custom CSS. Tab goes to the next field, as everywhere else.
+ */
+export function CodeField({
+  line,
+  error,
+  className,
+  ...props
+}: Omit<ComponentProps<typeof TextArea>, 'aside' | 'dir' | 'ref'> & {
+  /** The line that the error is about, counted from 1. */
+  line?: number
+}) {
+  const text = useText()
+  const { number } = useLanguage()
+  const area = useRef<HTMLTextAreaElement>(null)
+  const wrong = error && line
+  function goToLine() {
+    const lines = area.current!.value.split('\n')
+    const start = lines.slice(0, line! - 1).join('\n').length + (line! > 1 ? 1 : 0)
+    area.current!.focus()
+    area.current!.setSelectionRange(start, start + (lines[line! - 1]?.length ?? 0))
+  }
+  return (
+    <TextArea
+      rows={8}
+      spellCheck={false}
+      autoCapitalize="off"
+      autoCorrect="off"
+      {...props}
+      ref={area}
+      dir="ltr"
+      error={wrong ? text.onLine(number(line), error) : error}
+      aside={
+        wrong && (
+          <button
+            type="button"
+            onClick={goToLine}
+            className="min-h-6 text-small font-semibold text-link underline underline-offset-3 max-sm:min-h-11"
+          >
+            {text.goToLine(number(line))}
+          </button>
+        )
+      }
+      className={cx('font-mono text-[13.5px]', className)}
     />
   )
 }

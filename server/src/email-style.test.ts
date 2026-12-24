@@ -200,8 +200,8 @@ test('values that are not one are refused', () => {
   const good = (style: object) => Style.safeParse(style).success
   expect(
     good({
-      ...{ color: 'main', background: '#0a0b0c', fontSize: 'xl', width: 'full' },
-      ...{ letterSpacing: -2, lineHeight: 1.45 },
+      ...{ color: 'main', background: '#0a0b0c', fontSize: 'xl', width: 'full', classes: ['a-b'] },
+      ...{ letterSpacing: -2, lineHeight: 1.45, css: '& { color: red }' },
     }),
   ).toBe(true)
   for (const style of [
@@ -215,15 +215,25 @@ test('values that are not one are refused', () => {
       { width: 1, style: 'double', color: 'line' },
       { width: 1, style: 'solid', color: 'red;}' },
     ].map((border) => ({ border })),
+    ...['a b', '1a', 'v-1', 'V-2', 'mj-column-per-50', 'mso-x', 'a"', ''].map((name) => ({
+      classes: [name],
+    })),
+    { classes: Array(11).fill('a') },
     { font: 'Arial, x' },
     { lineHeight: 0.9 },
     { letterSpacing: 21 },
     { align: 'left' },
     { width: '100%' },
     { color: null },
+    { css: 'a { background: url(x) }' },
+    { css: ' '.repeat(10_001) },
   ]) {
     expect(good(style), JSON.stringify(style)).toBe(false)
   }
+  const { error } = Style.safeParse({ css: 'a { color: red }\n@import "x";' })
+  expect(error!.issues[0]).toMatchObject({
+    ...{ path: ['css'], message: 'Line 2: @import', params: { line: 2, problem: 'load' } },
+  })
   expect(EmailStyle.safeParse({ width: 600, headings: { 7: {} } }).data).toEqual({
     ...{ width: 600, headings: {} },
   })

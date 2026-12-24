@@ -1,13 +1,15 @@
 import { useMemo, type CSSProperties } from 'react'
-import type { Block, EmailStyle } from '../../../server/src/email-content.ts'
+import type { Block, Content, EmailStyle } from '../../../server/src/email-content.ts'
+import { scopeCss, type Home } from '../../../server/src/email-css.ts'
 import {
   resolveEmail,
   type Final,
   type FinalBorder,
   type Group,
+  type Style,
   type Theme,
 } from '../../../server/src/email-style.ts'
-import { find, isColumns, pathTo, type Step } from './blocks.ts'
+import { find, inOrder, isColumns, pathTo, type Step } from './blocks.ts'
 
 /** How the editor shows an email. The values are the same as in email-render.ts. */
 
@@ -73,4 +75,41 @@ export const textCss = (final: Final) =>
 /** The email around its blocks. */
 export function useEmailLook(look: Look, style?: EmailStyle) {
   return useMemo(() => resolveEmail(look, style), [look, style])
+}
+
+const homes: Home[] = [
+  { props: /^(color|font|letter-spacing|line-height|text-)/, ways: [['button', ' > *']] },
+]
+
+/** The class of a block, a column or the email on the canvas. */
+const nameOf = (id: string, column?: number) =>
+  `v-c-${id}${column === undefined ? '' : `-${column}`}`
+
+export const classesOf = (kind: string, id: string, style?: Style, column?: number) =>
+  [nameOf(id, column), `v-${kind}`, ...(style?.classes ?? [])].join(' ')
+
+/** `position` could put something over the screens of Vocator, outside the email. */
+const stay = (css: string) => css.replace(/(?<=[{;] )(position|z-index): [^;]*;/g, '')
+
+/**
+ * The CSS of the email and its blocks. It reaches what is in the email, and nothing that
+ * belongs to the editor. What has a mistake in it is left out, as in the email itself.
+ */
+export function canvasCss({ blocks, style }: Pick<Content, 'blocks' | 'style'>) {
+  const own = { weight: 3, homes }
+  const parts: string[] = []
+  const add = (css: string | undefined, name: string, kind: string, weight = own.weight) => {
+    if (!css?.trim()) return
+    const { inline, head } = scopeCss(css, name, { ...own, weight, kind })
+    parts.push(inline, head)
+  }
+  add(style?.css, 'v-email', 'email', 2)
+  for (const block of inOrder(blocks)) {
+    add(block.style?.css, nameOf(block.id), block.type)
+    if (!isColumns(block)) continue
+    block.columns.forEach(({ style }, index) => add(style?.css, nameOf(block.id, index), 'column'))
+  }
+  // In a scope, the email itself has another name.
+  const css = stay(parts.filter(Boolean).join('\n')).replace(/\.v-email(?![\w-])/g, ':scope')
+  return css && `@scope (.v-email) to (.v-tools) {\n${css}\n}`
 }

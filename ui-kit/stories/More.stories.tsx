@@ -1,4 +1,4 @@
-import { Checkbox, More } from '@vocator/ui-kit'
+import { Checkbox, CodeField, More } from '@vocator/ui-kit'
 import preview from '../.storybook/preview.tsx'
 
 /**
@@ -36,7 +36,7 @@ export const Examples = meta.story(function Example() {
 export const InAPanel = meta.story(() => (
   <div className="w-[208px]">
     <More flush title="Advanced">
-      <Checkbox label="Last column first" />
+      <CodeField label="Custom CSS" />
     </More>
   </div>
 ))

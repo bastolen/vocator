@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { mostSelectors, scopeCss } from './email-css.ts'
 import { EmailStyle, Style } from './email-style.ts'
 
 /**
@@ -126,19 +127,32 @@ const Block = z.discriminatedUnion('type', [...leaves, Columns])
 export const utmTags = ['source', 'medium', 'campaign', 'term', 'content'] as const
 const Utm = z.partialRecord(z.enum(utmTags), Words(200))
 
-export const Content = z.object({
-  format: z.literal(3),
-  subject: PlainParts,
-  /** What the inbox shows after the subject. */
-  preview: PlainParts,
-  /** Where answers go. Without it, that is the sender. */
-  replyTo: Words(254).optional(),
-  utm: Utm.optional(),
-  style: EmailStyle.optional(),
-  blocks: z.array(Block).max(1000),
-  /** For someone who writes the email in MJML. The blocks only stay for when they go back. */
-  mjml: Words(200_000).optional(),
-})
+export const Content = z
+  .object({
+    format: z.literal(3),
+    subject: PlainParts,
+    /** What the inbox shows after the subject. */
+    preview: PlainParts,
+    /** Where answers go. Without it, that is the sender. */
+    replyTo: Words(254).optional(),
+    utm: Utm.optional(),
+    style: EmailStyle.optional(),
+    blocks: z.array(Block).max(1000),
+    /** For someone who writes the email in MJML. The blocks only stay for when they go back. */
+    mjml: Words(200_000).optional(),
+  })
+  .refine(
+    ({ style, blocks }) =>
+      stylesOf(blocks, style).reduce(
+        (sum, style) => sum + (style?.css ? scopeCss(style.css, 'v').selectors : 0),
+        0,
+      ) <= mostSelectors,
+    {
+      path: ['blocks'],
+      message: `More than ${mostSelectors} selectors`,
+      params: { problem: 'size' },
+    },
+  )
 
 export type Part = z.infer<typeof Part>
 export type FieldPart = Extract<Part, { type: 'field' }>
@@ -186,6 +200,18 @@ export const leavesOf = (blocks: Block[]): Leaf[] =>
   blocks.flatMap((block) =>
     block.type === 'columns' ? block.columns.flatMap(({ blocks }) => blocks) : [block],
   )
+
+/** The styles of the email, its columns and its blocks. */
+export const stylesOf = (
+  blocks: Block[],
+  email?: EmailStyle,
+): (Omit<Style, 'width'> | undefined)[] => [
+  email,
+  ...blocks.flatMap((block) =>
+    block.type === 'columns' ? [block.style, ...block.columns.map(({ style }) => style)] : [],
+  ),
+  ...leavesOf(blocks).map(({ style }) => style),
+]
 
 /** What someone wrote in a block. */
 export const textOf = (block: Leaf): Part[] =>

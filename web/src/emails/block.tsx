@@ -103,7 +103,7 @@ import {
   type Step,
 } from './blocks.ts'
 import { newId } from './draft.ts'
-import { boxCss, groupsOf, mergeStyle, textCss, type Look } from './look.ts'
+import { boxCss, classesOf, groupsOf, mergeStyle, textCss, type Look } from './look.ts'
 import { canMove, EditText, moveItem, useTextEditor, type Written as Words } from './rich-text.tsx'
 import { hasStyle, StylePanel } from './style-panel.tsx'
 import { emailWords } from './words.ts'
@@ -391,7 +391,7 @@ function Frame({
         <p
           id={errorId}
           dir={document.documentElement.dir}
-          className="px-6 pb-2 text-[13.5px] font-medium text-[#b3310f]"
+          className="v-tools px-6 pb-2 text-[13.5px] font-medium text-[#b3310f]"
         >
           {errors.join(' ')}
         </p>
@@ -487,7 +487,7 @@ function Toolbar({
       }}
       // A finger that holds the button to move with needs the bar to stay.
       className={cx(
-        'absolute z-4 flex w-max max-w-full flex-wrap rounded-control border border-control-border bg-float p-0.5 text-start font-sans text-body text-text shadow-panel',
+        'v-tools absolute z-4 flex w-max max-w-full flex-wrap rounded-control border border-control-border bg-float p-0.5 text-start font-sans text-body text-text shadow-panel',
         hidden && 'opacity-0',
       )}
     >
@@ -936,15 +936,17 @@ function WrittenLook({
   editor: Editor
   empty?: string
 }) {
-  const { type } = block
+  const { type, id, style } = block
   const box = { padding: final.padding }
   const words = textCss(final)
   const links = '[&_a]:text-(--link) [&_a]:underline'
+  const className = classesOf(type, id, style)
   if (type === 'button') {
     const { width, height, innerPadding } = final
     const room = innerPadding && { top: innerPadding.top, start: innerPadding.start }
     return (
       <div
+        className={className}
         style={{
           ...boxCss({ ...box, background: final.containerBackground }),
           textAlign: final.align,
@@ -970,7 +972,10 @@ function WrittenLook({
     )
   }
   return (
-    <div style={{ ...boxCss({ ...box, background: final.background }), ...words }}>
+    <div
+      className={className}
+      style={{ ...boxCss({ ...box, background: final.background }), ...words }}
+    >
       {block.type === 'quote' ? (
         <QuoteLook quote={block} color={final.color}>
           <EditText editor={editor} empty={empty} className={cx('[&_.tiptap>*+*]:mt-4', links)} />
@@ -1075,16 +1080,18 @@ function ColumnsBlock({ block, label, tools }: { block: Columns; label: string; 
           reverse ? 'sm:flex-row-reverse' : 'sm:flex-row',
           // So there is something of the row itself to point at.
           !box.padding && 'py-2',
+          classesOf('columns', block.id, block.style),
         )}
         style={{
           ...boxCss(box),
           alignItems: { none: undefined, top: 'start', middle: 'center', bottom: 'end' }[top],
         }}
       >
-        {columns.map(({ width, blocks }, index) => (
+        {columns.map(({ width, blocks, style }, index) => (
           <Fragment key={index}>
             <ColumnLook
-              {...{ final: columnFinals[index]!, aligned: Boolean(verticalAlign) }}
+              id={block.id}
+              {...{ index, style, final: columnFinals[index]!, aligned: Boolean(verticalAlign) }}
               share={width / columns.reduce((all, one) => all + one.width, 0)}
               gap={{ all: gap * (columns.length - 1), before: index ? gap : 0 }}
             >
@@ -1113,7 +1120,7 @@ function ColumnsBlock({ block, label, tools }: { block: Columns; label: string; 
                     </li>
                   ))}
                   {!blocks.length && (
-                    <li className="px-1.5 py-3">{tools.adder(block.id, index)}</li>
+                    <li className="v-tools px-1.5 py-3">{tools.adder(block.id, index)}</li>
                   )}
                 </ol>
               )}
@@ -1138,10 +1145,13 @@ function ColumnsBlock({ block, label, tools }: { block: Columns; label: string; 
   )
 }
 
-function LineLook({ final }: { final: Final }) {
+function LineLook({ block, final }: { block: Extract<Leaf, { type: 'line' }>; final: Final }) {
   const { border, width, align, padding, background } = final
   return (
-    <div style={boxCss({ padding, background })}>
+    <div
+      className={classesOf('line', block.id, block.style)}
+      style={boxCss({ padding, background })}
+    >
       <div
         style={{
           borderTop: border && `${border.width}px ${border.style} ${border.color}`,
@@ -1157,18 +1167,24 @@ function LineLook({ final }: { final: Final }) {
 
 /** A column can have two boxes: one around it, and one inside its padding. */
 function ColumnLook({
+  id,
+  index,
   share,
   gap,
   aligned,
+  style,
   final,
   children,
 }: {
+  id: string
+  index: number
   /** Its width, with all columns together as 1. */
   share: number
   /** All the space between the columns, and what is before this one. */
   gap: { all: number; before: number }
   /** Whether someone chose where it is next to a higher column. */
   aligned: boolean
+  style?: Style
   final: Final
   children: (inner?: CSSProperties) => ReactNode
 }) {
@@ -1177,8 +1193,11 @@ function ColumnLook({
   const own = !aligned && (background || border?.width) ? 'start' : undefined
   return (
     <div
-      // Under each other on a phone, and next to each other from there on.
-      className="min-w-0 sm:ms-(--gap) sm:w-(--share) sm:flex-none"
+      className={cx(
+        // Under each other on a phone, and next to each other from there on.
+        'min-w-0 sm:ms-(--gap) sm:w-(--share) sm:flex-none',
+        classesOf('column', id, style, index),
+      )}
       style={
         {
           ...{ '--gap': `${gap.before}px`, '--share': `calc((100% - ${gap.all}px) * ${share})` },
@@ -1219,7 +1238,7 @@ function Edge({
         const share = (event.clientX - left) / width
         onMove(getComputedStyle(row.current!).direction === 'rtl' ? 1 - share : share)
       }}
-      className="relative z-3 -mx-3 hidden self-stretch w-6 shrink-0 cursor-col-resize touch-none place-items-center sm:grid"
+      className="v-tools relative z-3 -mx-3 hidden self-stretch w-6 shrink-0 cursor-col-resize touch-none place-items-center sm:grid"
     >
       <span className="h-10 w-1.5 rounded-full bg-[#7a1f45]" />
     </span>
@@ -1239,7 +1258,7 @@ export function AnyBlock({ block, tools }: { block: Block; tools: Tools }) {
   }
   return (
     <Frame block={block} label={label} tools={tools}>
-      <LineLook final={finalOf(block, tools)} />
+      <LineLook block={block} final={finalOf(block, tools)} />
     </Frame>
   )
 }

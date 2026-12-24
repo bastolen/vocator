@@ -9,6 +9,7 @@ export * from './components/feedback.tsx'
 export {
   Checkbox,
   ChoicesField,
+  CodeField,
   ColourField,
   DateField,
   Field,

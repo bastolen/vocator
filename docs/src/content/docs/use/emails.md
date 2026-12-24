@@ -73,6 +73,23 @@ font in the whole email, choose it once in the settings of the email.
 - For columns, choose the space between them and whether they align at the top, the middle or the bottom. Click a column to give it its own
   background.
 
+### Custom CSS
+
+Under **Advanced** you can give a block or the whole email **CSS classes** and **Custom CSS**. It is for that
+part and what is in it. `&` is the block itself:
+
+```css
+& {
+  letter-spacing: 1px;
+}
+& a {
+  color: #0b5d4d;
+}
+```
+
+Vocator tells you when something is wrong or does not work in an email. Until you correct it, the email keeps
+the CSS that worked. Many mail programs leave out a part of the CSS, so send yourself a test.
+
 ## Reply-to address
 
 When someone answers the email, the answer goes to the address of the sender. For another address, write

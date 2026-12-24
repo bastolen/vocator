@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from 'vitest'
 import { Content, type Block, type Leaf, type Part } from './email-content.ts'
-import { fillHtml, findMistake, render, toMjml } from './email-render.ts'
+import { fillHtml, findMistake, mostHeadCss, render, toMjml } from './email-render.ts'
 import { ownLook, type EmailStyle, type Style, type Theme } from './email-style.ts'
 import { emails } from './fixtures/emails-without-style.ts'
 
@@ -102,6 +102,12 @@ test('a list looks like a text in the same column, but always starts at the star
   )
   expect(looks[0]).toContain('font-size:20px;line-height:31px;text-align:center;color:#ff0000')
   expect(looks[1]).toBe(looks[0]!.replace('center', 'left'))
+  const css = '& { color: #aa0000 } li { margin: 9px } a { color: #0000aa }'
+  const html = plain(await htmlOf(email([leaf.list({ css, align: 'end' }), leaf.list()])))
+  expect(styleOf(html, tags.text)).toContain('color:#aa0000')
+  expect(html).not.toContain('text-align:right')
+  expect(html.match(/<li style="margin:9px;"/g)).toHaveLength(2)
+  expect(html.match(/<a [^>]*color:#0000aa/g)).toHaveLength(1)
 })
 
 test('every option of a button and a line is in the HTML', async () => {
@@ -219,9 +225,94 @@ test('a theme changes everything, except what someone chose exactly', async () =
   expect(await htmlOf(gone, clay)).toBe(await htmlOf(email([leaf.text()]), clay))
 })
 
+test('the CSS of a block is in its elements, and only there', async () => {
+  const css = '& { color: #aa0000; background: #00aa00 } a { color: #0000aa }'
+  const html = await htmlOf(email([leaf.text({ css }), leaf.text()]))
+  const [one, other] = html.split('<p style').slice(0, 2).concat(html.split('<p style')[2]!)
+  expect(plain(one!)).toContain('color:#aa0000;')
+  expect(html.match(/#aa0000/g)!.length).toBe(html.split('Text ')[0]!.match(/#aa0000/g)!.length)
+  expect(other).toMatch(/<a [^>]*color:\s*#0000aa/)
+  expect(html.match(/<a [^>]*color:\s*#0000aa/g)).toHaveLength(1)
+  expect(html.match(/<a [^>]*color:\s*inherit/g)).toHaveLength(1)
+  // It wins from the options, and from MJML itself.
+  const both = await htmlOf(email([leaf.button({ color: '#00aa00', css: '& { color: #aa0000 }' })]))
+  expect(styleOf(both, tags.button)).toContain('color:#aa0000')
+  expect(styleOf(both, tags.button)).not.toContain('#00aa00')
+})
+
+test('blocks with the same id never share CSS', async () => {
+  const html = await htmlOf(
+    email([
+      leaf.text({ css: 'a { color: #aa0000 } a:hover { color: #00aa00 }' }, 'same'),
+      leaf.text({ css: 'a { font-weight: 700 }' }, 'same'),
+      row([leaf.text(undefined, 'same')]),
+    ]),
+  )
+  const links = [...html.matchAll(/<a [^>]*style="([^"]*)"/g)].map(([, style]) => plain(style!))
+  expect(links[0]).toContain('#aa0000')
+  expect(links[0]).not.toContain('700')
+  expect(links[1]).toContain('700')
+  expect(links[1]).not.toContain('#aa0000')
+  expect(links[2]).toBe('color:inherit')
+  const [, hover] = html.match(/\.(v-\d+) a:hover \{ color: #00aa00 !important; \}/)!
+  expect(html.match(new RegExp(`class="${hover} `, 'g'))).toHaveLength(1)
+})
+
+test('a column with CSS of its own has it in the right place', async () => {
+  const css = '& { padding: 30px; border: 1px solid red } &:hover { background: blue }'
+  const html = plain(
+    await htmlOf(email([row([leaf.text()], { padding: { top: 5 }, css }, { css })])),
+  )
+  expect(html.match(/<td[^>]*style="[^"]*padding:30px/g)).toHaveLength(2)
+  expect(html).not.toMatch(/<div[^>]*style="[^"]*padding:30px/)
+  expect(html).not.toMatch(/style="[^"]*padding:5px/)
+  expect(html).toMatch(/:hover > table > tbody > tr > td \{ background:blue !important;/)
+  // The space between columns keeps the color of the row.
+  const red = await htmlOf(email([row([], { css: '& { background: #aa0000 }' })]))
+  expect(red).toMatch(/<table[^>]*border-collapse: separate/)
+  expect(red).not.toMatch(/<div[^>]*#aa0000/)
+  expect(red).toMatch(/<td[^>]*background: #aa0000/)
+})
+
+test('CSS that is not allowed never gets into an email, also not from the database', async () => {
+  const stored = email([leaf.text()], undefined)
+  const bad = 'a { color: #aa0000 } b { background: url(//example.com) } </style><script>x</script>'
+  stored.blocks[0]!.style = { css: bad }
+  stored.style = { css: bad }
+  const html = await htmlOf(stored)
+  expect(html).not.toMatch(/#aa0000|url\(|<script/)
+  expect(html).toContain('Text ')
+})
+
+test('a text in CSS cannot leave its attribute', async () => {
+  const evil = `"&quot;&#34;&#39;;background:url(//example.com);x:</style><img src=x onerror=x>`
+  const css = `& { font-family: '${evil}'; background-color: '${evil}'; width: '${evil}px' }
+    a::before { content: '${evil}' } td { vertical-align: '${evil}' }`
+  for (const block of [leaf.text({ css }), leaf.button({ css })]) {
+    const html = await htmlOf(email([block], { css }))
+    expect(html).toContain('font-family')
+    expect(html).not.toMatch(/<img|url\(/)
+    // Every tag is whole: nothing is left when the attributes are gone.
+    const tags = html.replace(/<!--[^]*?-->|<style[^]*?<\/style>/g, '').match(/<\w[^>]*>/g)!
+    for (const tag of tags) expect(tag).toMatch(/^<\w+(\s+[\w:-]+="[^"]*")*\s*\/?>$/)
+  }
+})
+
+test('braces in a text do not stop CSS from getting into the elements', async () => {
+  const css = 'a { color: #aa0000 }'
+  const block = leaf.text({ css })
+  if (block.type === 'text') block.lines[0]!.text.unshift(words('{{ '))
+  const after = leaf.text(undefined, 'z')
+  if (after.type === 'text') after.lines[0]!.text.push(words(' }}'))
+  const html = await htmlOf(email([block, after]))
+  expect(html).toMatch(/<a [^>]*color:\s*#aa0000/)
+  expect(html).toContain('&#123;&#123; ')
+})
+
 test('someone who goes on in code gets the same email', async () => {
   const style: Style = {
-    ...{ color: '#00aa00', font: 'times', padding: { start: 3 } },
+    ...{ classes: ['promo'], color: '#00aa00', font: 'times', padding: { start: 3 } },
+    css: '& > div { margin: 1px } &:hover { margin: 0 } @media (300px <= width <= 480px) { & { color: red } }',
   }
   const content = email(
     [
@@ -238,4 +329,29 @@ test('someone who goes on in code gets the same email', async () => {
   const same = (html: string) =>
     html.replace(/&#(\d+);|\s+/g, (_, code) => (code ? String.fromCharCode(code) : ''))
   expect(same(await htmlOf(code))).toBe(same(await htmlOf(content)))
+})
+
+test('a warning comes before Gmail leaves out the CSS', async () => {
+  const hover = (count: number) =>
+    Array.from(
+      { length: count },
+      (_, index) => `a:hover { margin: ${index}px; padding: 0 0 0 0; color: #aa0000 }`,
+    ).join('\n')
+  const blocks = (count: number) =>
+    Array.from({ length: 2 }, (_, index) => leaf.text({ css: hover(count) }, `b${index}`))
+  expect((await render(email(blocks(10)))).warnings).toEqual([])
+  const { warnings } = await render(email(blocks(120)))
+  expect(warnings).toEqual([{ problem: 'head-css', size: expect.any(Number), most: mostHeadCss }])
+  expect(warnings[0]!.size).toBeGreaterThan(mostHeadCss)
+})
+
+test('CSS that would keep the server busy for minutes is refused', () => {
+  const good = (blocks: number, rules: number) =>
+    Content.safeParse({
+      ...{ format: 3, subject: [], preview: [] },
+      blocks: Array.from({ length: blocks }, () => leaf.text({ css: 'a{x:y}'.repeat(rules) })),
+    }).success
+  expect(good(3, 100)).toBe(true)
+  expect(good(3, 101)).toBe(false)
+  expect(good(1, 301)).toBe(false)
 })

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { Block } from '../../../server/src/email-content.ts'
 import type { Style } from '../../../server/src/email-style.ts'
 import { setWidths, turnInto } from './blocks.ts'
-import { groupsOf, mergeStyle } from './look.ts'
+import { canvasCss, groupsOf, mergeStyle } from './look.ts'
 
 const text = (id: string, style?: object) => ({
   ...{ id, type: 'text' as const, lines: [{ text: [{ type: 'text' as const, text: id }] }] },
@@ -40,4 +40,15 @@ test('a block and a column keep their look when they change', () => {
   const styled = text('one', { color: 'main' })
   for (const type of ['heading', 'list', 'quote'] as const)
     expect(turnInto(styled, type, blocks).style).toEqual({ color: 'main' })
+})
+
+test('custom CSS only reaches the email, and cannot be put over the editor', () => {
+  const css = canvasCss({
+    blocks: [text('one', { css: '& a { color: red; position: absolute; }' })] as Block[],
+  })
+  expect(css).toMatch(/^@scope \(\.v-email\) to \(\.v-tools\)/)
+  expect(css).toContain('.v-c-one')
+  expect(css).toContain('color: red')
+  expect(css).not.toContain('position')
+  expect(canvasCss({ blocks: [text('one', { css: '& {' })] as Block[] })).toBeFalsy()
 })

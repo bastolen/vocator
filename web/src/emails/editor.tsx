@@ -22,7 +22,7 @@ import {
   useLanguage,
   useWords,
 } from '@vocator/ui-kit'
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import {
   leavesOf,
@@ -58,7 +58,7 @@ import {
 import type { Around } from './bar-place.ts'
 import { newId, type Problem } from './draft.ts'
 import { EmailSettings } from './email-settings.tsx'
-import { boxCss, mergeStyle, useEmailLook } from './look.ts'
+import { boxCss, canvasCss, mergeStyle, useEmailLook } from './look.ts'
 import { useDrag, type Dragged, type Target } from './use-drag.ts'
 import { emailWords } from './words.ts'
 
@@ -144,6 +144,17 @@ export function Editor({
   const { number } = useLanguage()
   const { blocks, style } = content
   const around = useEmailLook(ownLook, style)
+  const css = useMemo(() => canvasCss({ blocks, style }), [blocks, style])
+  useEffect(() => {
+    if (!css) return
+    // The security policy of Vocator refuses a <style>.
+    const sheet = new CSSStyleSheet()
+    sheet.replaceSync(css)
+    document.adoptedStyleSheets.push(sheet)
+    return () => {
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter((other) => other !== sheet)
+    }
+  }, [css])
   const canvas = useRef<HTMLOListElement>(null)
   const paper = useRef<HTMLDivElement>(null)
   /** Nothing is the whole email. */
@@ -516,6 +527,8 @@ export function Editor({
               !!room && 'min-h-0 grow scroll-py-6 overflow-y-auto',
               // Around all of it, so it is in view wherever someone scrolled to.
               whole && !chosen && 'outline-2 outline-offset-2 outline-action',
+              // Custom CSS cannot put anything over the rest of Vocator.
+              !room && 'overflow-clip',
             )}
             style={{ background: around.background }}
           >
@@ -527,7 +540,7 @@ export function Editor({
               aria-label={text.email}
               onFocus={(event) => event.target === event.currentTarget && select()}
               dir={direction}
-              className="mx-auto font-[Arial,Helvetica,sans-serif] text-[#1f1f1f] outline-none [color-scheme:light]"
+              className="v-email mx-auto font-[Arial,Helvetica,sans-serif] text-[#1f1f1f] outline-none [color-scheme:light]"
               style={{
                 ...boxCss({ ...around, background: around.contentBackground }),
                 maxWidth: around.width,
@@ -541,7 +554,7 @@ export function Editor({
                 ))}
               </ol>
               {!blocks.length && (
-                <p className="p-6 text-center text-[#6b6b6b]">{text.blocksEmpty}</p>
+                <p className="v-tools p-6 text-center text-[#6b6b6b]">{text.blocksEmpty}</p>
               )}
             </div>
             {/* Follows the last block, but is not on the paper: it is a part of the editor. */}

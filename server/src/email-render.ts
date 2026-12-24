@@ -3,6 +3,7 @@ import {
   fields,
   isGoodLink,
   leavesOf,
+  stylesOf,
   nest,
   startOf,
   textOf,
@@ -21,6 +22,7 @@ import {
   type Quote,
   type Line,
 } from './email-content.ts'
+import { scopeCss, type Home } from './email-css.ts'
 import {
   colourOf,
   ownLook,
@@ -80,6 +82,25 @@ const options = {
   fonts: {},
 }
 
+/** Gmail leaves out all CSS at the top of an email when it is more than this, in bytes. */
+export const mostHeadCss = 16 * 1024
+
+export interface Warning {
+  problem: 'head-css'
+  size: number
+  most: number
+}
+
+/** What is not wrong, but does not work everywhere. */
+function findWarnings(html: string): Warning[] {
+  // Gmail does not see what is only for Outlook.
+  const styles = html
+    .replace(/<!--\[if (?!!mso)[^]*?<!\[endif\]-->/g, '')
+    .matchAll(/<style\b[^>]*>([^]*?)<\/style/gi)
+  const size = [...styles].reduce((sum, [, css]) => sum + Buffer.byteLength(css!), 0)
+  return size > mostHeadCss ? [{ problem: 'head-css', size, most: mostHeadCss }] : []
+}
+
 /** Makes the HTML and the plain text. What is unfinished in a draft is left out. */
 export async function render(content: Content, theme: Theme = ownLook) {
   // Nobody can write this in an email, because it is different every time.
@@ -106,7 +127,7 @@ export async function render(content: Content, theme: Theme = ownLook) {
 
   if (content.mjml !== undefined) {
     const html = placeLinks((await compile(content.mjml, put)).html, putLink)
-    return { html: cut(html), plain: cut(toPlain(html)) }
+    return { html: cut(html), plain: cut(toPlain(html)), warnings: findWarnings(html) }
   }
   // MJML gets a tree and no text to read, so nothing that someone writes can become a tag of MJML.
   const { html: made } = await mjml(withDefaults(toTree(content, theme, put, escape)), {
@@ -135,7 +156,7 @@ export async function render(content: Content, theme: Theme = ownLook) {
     })
     .filter(Boolean)
     .join('\n\n')
-  return { html: cut(html), plain: cut(plain) }
+  return { html: cut(html), plain: cut(plain), warnings: findWarnings(html) }
 }
 
 /** The blocks as MJML, for someone who goes on in code. A field is `{{firstName|friend}}` there. */
@@ -237,6 +258,73 @@ function plainList(list: List, put: Put, putLink: PutLink) {
   return write(nest(list.items), '', startOf(list)).join('\n')
 }
 
+const cell = ' > table > tbody > tr > td'
+/** Where MJML puts styles that are not on the element with the class of a block. */
+const homes: Home[] = [
+  {
+    props: /^(color|font|letter-spacing|line-height|text-)/,
+    ways: [
+      ['text', ' > div'],
+      ['list', ' > div'],
+      ['quote', ' > div'],
+      ['heading', ' > div'],
+      ['heading', ' > div > *'],
+      ['button', `${cell} > *`],
+    ],
+  },
+  {
+    props: /^background|radius$/,
+    ways: [
+      ['email', ' > div'],
+      ['columns', ' > table'],
+      ['columns', cell],
+    ],
+  },
+  { props: /^(padding|border(?!.*radius))/, ways: [['columns', cell]], moves: true },
+  // The space between columns is inside the element with the class, so nothing can stay there.
+  { props: /^(background|padding|border)/, ways: [['column', cell]], moves: true },
+]
+
+/** The classes and the CSS of one email. */
+function collectCss(all: ReturnType<typeof stylesOf>) {
+  const used = all.some((style) => style?.css?.trim())
+  const parts = { inline: [] as string[], head: [] as string[] }
+  let count = 0
+  return {
+    used,
+    /**
+     * Gives an element its classes. The number is made here and not from the id, so blocks with the
+     * same id never share CSS.
+     */
+    add(
+      kind: string,
+      { classes = [], css = '' }: Style = {},
+      fontSize?: number,
+    ): Record<string, string> {
+      if (!used) return classes.length ? { 'css-class': classes.join(' ') } : {}
+      const name = kind === 'email' ? 'v-email' : `v-${++count}`
+      // Without this, a table has no round corners.
+      if (/^column/.test(kind) && (css || classes.length))
+        parts.inline.push(scopeCss('& > table{border-collapse:separate}', name).inline)
+      const made = scopeCss(css, name, { homes, kind, fontSize })
+      parts.inline.push(made.inline)
+      parts.head.push(made.head)
+      return { 'css-class': [...new Set([name, `v-${kind}`, ...classes])].join(' ') }
+    },
+    styles(): Node[] {
+      const inline = parts.inline.filter(Boolean).join('\n')
+      const head = parts.head.filter(Boolean).join('\n')
+      return [
+        ...(inline
+          ? [{ tagName: 'mj-style', attributes: { inline: 'inline' }, content: inline }]
+          : []),
+        ...(head ? [{ tagName: 'mj-style', content: head }] : []),
+      ]
+    },
+  }
+}
+type Css = ReturnType<typeof collectCss>
+
 export const px = (size: number) => `${Math.round(size * 100) / 100}px`
 const writeBorder = ({ width, style, color }: FinalBorder) =>
   width ? `${px(width)} ${style} ${color}` : 'none'
@@ -246,7 +334,7 @@ const writeSides = (sides: NonNullable<Final['padding']>, rightToLeft: boolean) 
   return (top === bottom && start === end ? [top, end] : all).map(px).join(' ')
 }
 
-/** Attributes of MJML. What is not chosen is left out. */
+/** Attributes of MJML, or properties of CSS. What is not chosen is left out. */
 export const only = (attributes: Record<string, string | false | undefined>) =>
   Object.fromEntries(
     Object.entries(attributes).filter((entry): entry is [string, string] => Boolean(entry[1])),
@@ -279,14 +367,16 @@ function toTree(
   const leaves = leavesOf(blocks)
   const direction = readsRightToLeft([...subject, ...leaves.flatMap(textOf)]) ? 'rtl' : 'ltr'
   const rightToLeft = direction === 'rtl'
+  const css = collectCss(stylesOf(blocks, style))
   // What puts styles into the elements reads braces as code, and would skip what is in between.
-  const text = leaves.some(isWide) ? inCode : safe
-  const tools: Tools = { put, safe: text, rightToLeft, theme, email: style }
+  const inlines = css.used || leaves.some(isWide)
+  const text = inlines ? inCode : safe
+  const tools: Tools = { put, safe: text, rightToLeft, theme, email: style, css }
 
   /** The look of a group, and of that only what someone chose. */
   const lookOf = (groups: Group[], kind: 'columns' | 'column', own?: Style) => {
     const final = resolve(theme, style, groups, { type: kind, style: own })
-    return { final, box: writeBox(final, rightToLeft) }
+    return { final, box: writeBox(final, rightToLeft), class: css.add(kind, own) }
   }
   const column = (blocks: Leaf[], width?: string, more = {}, groups: Group[] = []): Node => ({
     tagName: 'mj-column',
@@ -296,6 +386,7 @@ function toTree(
 
   const email = resolveEmail(theme, style)
   const { background, contentBackground, width, padding, border, borderRadius } = email
+  const body = css.add('email', style)
 
   // Blocks under each other share a section, and every row with columns has its own.
   const sections: { children: Node[]; attributes?: Record<string, string> }[] = []
@@ -307,23 +398,24 @@ function toTree(
       continue
     }
     open = undefined
-    const { final, box } = lookOf([], 'columns', block.style)
+    const { final, box, class: name } = lookOf([], 'columns', block.style)
     const whole = block.columns.reduce((sum, { width }) => sum + width, 0)
     const equal = block.columns.every(({ width }) => width === block.columns[0]!.width)
     const row: Group = { kind: 'columns', style: block.style }
     sections.push({
       attributes: {
         ...box,
+        ...name,
         ...(final.gap && { gutter: px(final.gap) }),
         ...(final.reverse && { direction: rightToLeft ? 'ltr' : 'rtl' }),
       },
       children: block.columns.map(({ width, style: own, blocks }) => {
-        const { final: look, box } = lookOf([row], 'column', own)
+        const { final: look, box, class: name } = lookOf([row], 'column', own)
         const { inner } = look
         const more = {
           ...box,
-          // MJML only has a second box in a column with padding.
-          ...(inner && { padding: box.padding ?? '0px' }),
+          // MJML only has a second box in a column with padding. CSS counts on that box too.
+          ...((inner || name['css-class']) && { padding: box.padding ?? '0px' }),
           ...(inner &&
             Object.fromEntries(
               Object.entries(writeBox(inner, rightToLeft)).map(([name, value]) => [
@@ -332,6 +424,7 @@ function toTree(
               ]),
             )),
           ...(final.verticalAlign && { 'vertical-align': final.verticalAlign }),
+          ...name,
         }
         return column(blocks, equal ? undefined : `${(width / whole) * 100}%`, more, [
           row,
@@ -383,6 +476,7 @@ function toTree(
                 },
               ]
             : []),
+          ...css.styles(),
         ],
       },
       {
@@ -390,6 +484,7 @@ function toTree(
         attributes: {
           'background-color': background,
           ...(width !== emailWidth.standard && { width: px(width) }),
+          ...body,
         },
         children: boxed
           ? [
@@ -517,10 +612,11 @@ export interface Tools {
   rightToLeft: boolean
   theme: Theme
   email?: EmailStyle
+  css: Css
 }
 
 function draw(block: Leaf, groups: Group[], tools: Tools): Node {
-  const { put, safe, rightToLeft, theme, email } = tools
+  const { put, safe, rightToLeft, theme, email, css } = tools
   const final = resolve(theme, email, groups, block)
   const { color, linkColor, fontSize, lineHeight, letterSpacing, bold, italic } = final
   const [start, end] = rightToLeft ? ['right', 'left'] : ['left', 'right']
@@ -554,6 +650,7 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
         attributes: {
           ...{ ...words, color, align, 'line-height': pixelsHigh, ...box },
           ...(!bold && { 'font-weight': '400' }),
+          ...css.add('heading', block.style, fontSize),
         },
         content: `<h${level} style="margin:0;font-size:inherit;line-height:inherit${weight}">${breaks(write(block.text, put, safe))}</h${level}>`,
       }
@@ -567,6 +664,7 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
         attributes: {
           ...{ ...words, color, align, 'line-height': pixelsHigh, ...box },
           ...(bold && { 'font-weight': '700' }),
+          ...css.add(block.type, block.style, fontSize),
         },
         content: isList ? drawList(block, html, start!) : paragraphs(block.lines, html),
       }
@@ -578,6 +676,7 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
         attributes: {
           ...{ ...words, color, align, 'line-height': pixelsHigh, ...box },
           ...(bold && { 'font-weight': '700' }),
+          ...css.add('quote', block.style, fontSize),
         },
         content: drawQuote(block, inside, safe, { start: start!, side: align, color }),
       }
@@ -592,6 +691,7 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
       const width = wide
         ? '100%'
         : typeof final.width === 'number' && px(Math.max(final.width, least))
+      const classes = css.add('button', block.style, fontSize)['css-class']
       return {
         tagName: 'mj-button',
         attributes: {
@@ -604,7 +704,7 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
           ...{ 'line-height': `${Math.round(lineHeight * 100)}%` },
           ...only({ width, height: height !== undefined && px(height) }),
           ...(border && { border: writeBorder(border) }),
-          ...(wide && { 'css-class': 'v-full' }),
+          ...only({ 'css-class': [wide && 'v-full', classes].filter(Boolean).join(' ') }),
           ...(link && { href: safe(link) }),
         },
         content: write(block.text, put, safe),
@@ -619,6 +719,7 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
           ...{ 'border-width': px(thick), 'border-color': color, 'border-style': style, align },
           ...only({ width: width || undefined }),
           ...box,
+          ...css.add('line', block.style),
         },
       }
     }

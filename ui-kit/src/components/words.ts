@@ -60,6 +60,9 @@ const en = {
   addMergeField: 'Add a personal field',
   whenEmpty: (field: string) => `When “${field}” is empty`,
 
+  onLine: (line: string, problem: string) => `Line ${line}: ${problem}`,
+  goToLine: (line: string) => `Go to line ${line}`,
+
   // Styling
   themeColors: 'Theme colors',
   customColor: 'Custom color',
@@ -184,6 +187,8 @@ const nl: Words = {
   pickColour: (label) => `${label}, kies een kleur`,
   addMergeField: 'Persoonlijk veld toevoegen',
   whenEmpty: (field) => `Als “${field}” leeg is`,
+  onLine: (line, problem) => `Regel ${line}: ${problem}`,
+  goToLine: (line) => `Naar regel ${line}`,
 
   themeColors: 'Themakleuren',
   customColor: 'Eigen kleur',

@@ -1,3 +1,5 @@
+import type { CssMistake } from '../../../server/src/email-css.ts'
+
 const en = {
   titles: {
     color: 'Color',
@@ -53,6 +55,21 @@ const en = {
   },
   between: (least: string, most: string) => `Choose a number from ${least} to ${most}.`,
   hardToRead: 'This text is hard to read on its background.',
+
+  // Classes and CSS
+  classes: 'CSS classes',
+  classesHint: 'Press Enter after each one.',
+  badClass: (name: string) =>
+    `“${name}” cannot be a class. Start with a letter, and use only letters, numbers, - and _.`,
+  css: 'Custom CSS',
+  cssHint: 'Only for this and what is inside it. & is the block itself, as in & a { color: red; }',
+  cssWrong: {
+    code: (detail: string) => `This is not valid CSS: ${detail}`,
+    load: (detail: string) => `CSS in an email cannot load something from elsewhere: ${detail}`,
+    outside: (detail: string) => `This reaches outside the block: ${detail}`,
+    unsupported: (detail: string) => `This does not work in an email: ${detail}`,
+    size: () => 'This is too much CSS for one email.',
+  } satisfies Record<CssMistake['problem'], (detail: string) => string>,
 }
 
 const nl: typeof en = {
@@ -110,6 +127,21 @@ const nl: typeof en = {
   },
   between: (least, most) => `Kies een getal van ${least} tot en met ${most}.`,
   hardToRead: 'Deze tekst is slecht te lezen op de achtergrond.',
+
+  classes: 'CSS-classes',
+  classesHint: 'Druk na elke class op Enter.',
+  badClass: (name) =>
+    `“${name}” kan geen class zijn. Begin met een letter en gebruik alleen letters, cijfers, - en _.`,
+  css: 'Eigen CSS',
+  cssHint:
+    'Alleen voor dit blok en wat erin staat. & is het blok zelf, zoals in & a { color: red; }',
+  cssWrong: {
+    code: (detail) => `Dit is geen geldige CSS: ${detail}`,
+    load: (detail) => `CSS in een e-mail kan niets van ergens anders laden: ${detail}`,
+    outside: (detail) => `Dit komt buiten het blok: ${detail}`,
+    unsupported: (detail) => `Dit werkt niet in een e-mail: ${detail}`,
+    size: () => 'Dit is te veel CSS voor één e-mail.',
+  },
 }
 
 export const styleWords = { en, nl }

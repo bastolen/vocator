@@ -1,6 +1,8 @@
 import {
   BorderField,
+  CodeField,
   ColorField,
+  More,
   NumberField,
   OptionGroup,
   SidePanel,
@@ -43,6 +45,7 @@ interface Style {
   letterSpacing?: number
   padding?: Sides
   border?: Border
+  css?: string
 }
 
 export const Examples = meta.story(function Example() {
@@ -162,6 +165,13 @@ export const Examples = meta.story(function Example() {
           },
         ]}
       />
+      <More flush title="Advanced">
+        <CodeField
+          label="Custom CSS"
+          value={style.css ?? ''}
+          onChange={({ target }) => set({ css: target.value || undefined })}
+        />
+      </More>
     </SidePanel>
   )
 })
