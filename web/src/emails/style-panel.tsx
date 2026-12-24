@@ -14,7 +14,14 @@ import {
   useWords,
   type GroupOption,
 } from '@vocator/ui-kit'
-import { TextAlignCenterIcon, TextAlignLeftIcon, TextAlignRightIcon } from '@phosphor-icons/react'
+import {
+  AlignBottomIcon,
+  AlignCenterVerticalIcon,
+  AlignTopIcon,
+  TextAlignCenterIcon,
+  TextAlignLeftIcon,
+  TextAlignRightIcon,
+} from '@phosphor-icons/react'
 import { useState, type ReactNode } from 'react'
 import type { Block, EmailStyle } from '../../../server/src/email-content.ts'
 import {
@@ -29,11 +36,10 @@ import {
   type Style,
   type Styled,
 } from '../../../server/src/email-style.ts'
-import type { Look } from './look.ts'
+import { mergeStyle, type Look } from './look.ts'
 import { styleWords } from './style-words.ts'
 
-/** What someone can choose. */
-type Key = keyof typeof styleWords.en.options
+type Key = keyof Style
 type Title = 'color' | 'typography' | 'spacing' | 'border' | 'layout'
 /** Where an option is: always there, in the menu with three dots, or under Advanced. */
 type Where = 'first' | 'menu' | 'advanced'
@@ -81,6 +87,7 @@ const optionsOf: Record<string, Options> = {
     color: { background: 'advanced' },
   },
   columns: {
+    layout: { verticalAlign: 'first', gap: 'first', reverse: 'advanced' },
     ...passes,
     spacing: { padding: 'menu' },
     border: { border: 'menu', borderRadius: 'menu' },
@@ -185,11 +192,33 @@ export function StylePanel({
         )
       case 'align':
         return <Align {...{ label, hint, direction }} value={now.align} onChange={set} />
+      case 'verticalAlign':
+        return (
+          <Segmented
+            label={label}
+            value={now.verticalAlign ?? 'top'}
+            onChange={set}
+            options={[
+              { value: 'top', label: text.tops.top, icon: AlignTopIcon },
+              { value: 'middle', label: text.tops.middle, icon: AlignCenterVerticalIcon },
+              { value: 'bottom', label: text.tops.bottom, icon: AlignBottomIcon },
+            ]}
+            iconsOnly
+          />
+        )
       case 'bold':
       case 'italic':
       case 'underline':
       case 'uppercase':
-        return <Switch label={label} hint={hint} on={Boolean(now[key])} onChange={set} />
+      case 'reverse':
+        return (
+          <Switch
+            label={label}
+            hint={key === 'reverse' ? text.reverseHint : hint}
+            on={Boolean(now[key])}
+            onChange={set}
+          />
+        )
       case 'padding':
       case 'innerPadding':
         return (
@@ -249,8 +278,10 @@ export function StylePanel({
             )}
           </Stack>
         )
+      case 'inner':
+        return null
       default: {
-        const most = { borderRadius: 100, height: 900 }[key]
+        const most = { borderRadius: 100, height: 900, gap: 100 }[key]
         return (
           <Amount
             {...{ label, hint }}
@@ -301,7 +332,6 @@ export function StylePanel({
       />
     )
   }
-  const advanced = titles.map((title) => groupOf(title, true)).filter(Boolean)
   const usesAdvanced = titles.some((title) =>
     Object.entries(options[title] ?? {}).some(
       ([key, where]) => where === 'advanced' && chosen[key as Key] !== undefined,
@@ -310,11 +340,12 @@ export function StylePanel({
   return (
     <Stack>
       {titles.map((title) => groupOf(title, false))}
-      {advanced.length > 0 && (
-        <Advanced key={id} open={usesAdvanced}>
-          {advanced}
-        </Advanced>
-      )}
+      <Advanced key={id} open={usesAdvanced}>
+        {titles.map((title) => groupOf(title, true))}
+        {styled.type === 'column' && (
+          <Inner style={style} colors={colors} onChange={(inner) => onChange({ inner }, 'inner')} />
+        )}
+      </Advanced>
     </Stack>
   )
 }
@@ -471,6 +502,63 @@ function Amount({
         }}
       />
     </div>
+  )
+}
+
+/** The second box in a column, inside its padding. */
+function Inner({
+  style,
+  colors,
+  onChange,
+}: {
+  style: Style
+  colors: ReturnType<typeof useThemeColors>
+  onChange: (inner: Style['inner']) => void
+}) {
+  const text = useWords(styleWords)
+  const inner = style.inner ?? {}
+  const set = (change: NonNullable<Style['inner']>) => onChange(mergeStyle(inner, change))
+  const option = (key: keyof typeof inner, children: ReactNode): GroupOption => ({
+    ...{ key, first: true, label: text.options[key], used: inner[key] !== undefined, children },
+    onReset: () => set({ [key]: undefined }),
+  })
+  return (
+    <OptionGroup
+      title={text.inner}
+      heading="h4"
+      onResetAll={() => onChange(undefined)}
+      options={[
+        option(
+          'background',
+          <ColorField
+            label={text.options.background}
+            hint={text.innerHint}
+            colors={colors}
+            value={inner.background}
+            onChange={(background) => set({ background })}
+          />,
+        ),
+        option(
+          'border',
+          <BorderField
+            label={text.options.border}
+            colors={colors}
+            value={inner.border}
+            onChange={(border) => set({ border })}
+          />,
+        ),
+        option(
+          'borderRadius',
+          <Amount
+            label={text.options.borderRadius}
+            unit="px"
+            {...{ min: 0, max: 100 }}
+            value={inner.borderRadius}
+            onChange={(borderRadius) => set({ borderRadius })}
+          />,
+        ),
+      ]}
+    />
   )
 }
 

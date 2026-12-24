@@ -69,7 +69,8 @@ comes from, such as **From the columns**.
 - **Colors** come from a short list, or you pick your own. Vocator warns you when text is hard to read on its
   background.
 - **Full width** makes a button as wide as the email. A divider has a color, a thickness, a style and a width too.
-- Click a column to give it its own background.
+- For columns, choose the space between them and whether they align at the top, the middle or the bottom. Click a column to give it its own
+  background.
 
 ## Reply-to address
 
