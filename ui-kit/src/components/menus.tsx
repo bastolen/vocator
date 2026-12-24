@@ -144,9 +144,15 @@ export interface MenuRow<T extends string = string> {
   onChange: (value: T) => void
 }
 
+/** Items that belong together, with a heading above them. */
+export interface MenuGroup {
+  group: string
+  items: MenuItem[]
+}
+
 export interface MenuProps {
   // Every row has its own kind of value, which only matters to that row.
-  items: (MenuItem | MenuRow<any>)[]
+  items: (MenuItem | MenuRow<any> | MenuGroup)[]
   align?: 'start' | 'end'
   /** Something above the items, such as whose menu this is. */
   header?: ReactNode
@@ -171,7 +177,7 @@ export function Menu({ items, align, header, trigger }: MenuProps) {
         onOpen={(panel) =>
           (
             panel.querySelector<HTMLElement>(
-              '[role=menuitemradio][aria-checked=true]:not([role=menu] [role=group] *)',
+              '[role=menuitemradio][aria-checked=true]:not([data-row] *)',
             ) ?? stops(panel)[0]
           )?.focus()
         }
@@ -179,47 +185,19 @@ export function Menu({ items, align, header, trigger }: MenuProps) {
       >
         {header && <div className="mb-1.5 border-b border-line px-3 pt-2.5 pb-3">{header}</div>}
         {items.map((item, index) =>
-          item === 'divider' ? (
-            <div key={index} role="separator" className="my-1.5 h-px bg-line" />
-          ) : 'options' in item ? (
+          item !== 'divider' && 'options' in item ? (
             <Row key={index} {...item} />
+          ) : item !== 'divider' && 'group' in item ? (
+            <div key={index} role="group" aria-label={item.group}>
+              <p aria-hidden className="px-3 pt-2 pb-1 text-small text-text-muted">
+                {item.group}
+              </p>
+              {item.items.map((inside, place) => (
+                <Item key={place} item={inside} />
+              ))}
+            </div>
           ) : (
-            <button
-              key={index}
-              type="button"
-              role={
-                item.checked === undefined
-                  ? 'menuitem'
-                  : item.several
-                    ? 'menuitemcheckbox'
-                    : 'menuitemradio'
-              }
-              aria-checked={item.checked}
-              tabIndex={-1}
-              disabled={item.disabled}
-              onClick={(event) => {
-                // First, because the item may be gone after it, and the focus with it.
-                if (!item.several)
-                  event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
-                item.onSelect()
-              }}
-              className={cx(
-                'flex h-[38px] w-full items-center gap-[11px] rounded-control px-3 text-start font-medium -outline-offset-2 hover:bg-surface-strong focus:bg-surface-strong max-sm:h-11',
-                item.disabled ? 'text-disabled-text' : item.danger && 'text-danger',
-              )}
-            >
-              {item.icon && (
-                <Glyph
-                  icon={item.icon}
-                  size={17}
-                  className={item.danger ? '' : 'text-text-muted'}
-                />
-              )}
-              <span className="grow">
-                <bdi>{item.label}</bdi>
-              </span>
-              {item.checked && <Glyph icon={CheckIcon} size={15} className="text-link" />}
-            </button>
+            <Item key={index} item={item} />
           ),
         )}
       </Floating>
@@ -227,9 +205,45 @@ export function Menu({ items, align, header, trigger }: MenuProps) {
   )
 }
 
+function Item({ item }: { item: MenuItem }) {
+  if (item === 'divider') return <div role="separator" className="my-1.5 h-px bg-line" />
+  return (
+    <button
+      type="button"
+      role={
+        item.checked === undefined
+          ? 'menuitem'
+          : item.several
+            ? 'menuitemcheckbox'
+            : 'menuitemradio'
+      }
+      aria-checked={item.checked}
+      tabIndex={-1}
+      disabled={item.disabled}
+      onClick={(event) => {
+        // First, because the item may be gone after it, and the focus with it.
+        if (!item.several) event.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
+        item.onSelect()
+      }}
+      className={cx(
+        'flex h-[38px] w-full items-center gap-[11px] rounded-control px-3 text-start font-medium -outline-offset-2 hover:bg-surface-strong focus:bg-surface-strong max-sm:h-11',
+        item.disabled ? 'text-disabled-text' : item.danger && 'text-danger',
+      )}
+    >
+      {item.icon && (
+        <Glyph icon={item.icon} size={17} className={item.danger ? '' : 'text-text-muted'} />
+      )}
+      <span className="grow">
+        <bdi>{item.label}</bdi>
+      </span>
+      {item.checked && <Glyph icon={CheckIcon} size={15} className="text-link" />}
+    </button>
+  )
+}
+
 function Row({ label, options, value, onChange }: MenuRow) {
   return (
-    <div role="group" aria-label={label} className="px-1.5 pt-1 pb-1.5">
+    <div data-row role="group" aria-label={label} className="px-1.5 pt-1 pb-1.5">
       <p aria-hidden className="mb-1.5 text-small font-semibold text-text-muted">
         {label}
       </p>
@@ -314,8 +328,8 @@ function menuItems(panel: Element) {
   return [...panel.querySelectorAll<HTMLElement>('[role^=menuitem]:not(:disabled)')]
 }
 
-/** Only inside the menu, because the menu itself can be in a group too. */
-const rowOf = (item: Element | null) => item?.closest('[role=menu] [role=group]')
+/** The row of icons that this is in. */
+const rowOf = (item: Element | null) => item?.closest('[data-row]')
 
 /** Where up and down stop: every action, and in a row only the one you are on or that is chosen. */
 function stops(panel: HTMLElement) {

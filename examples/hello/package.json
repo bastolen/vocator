@@ -55,6 +55,25 @@
         }
       }
     ],
+    "mergeSources": [
+      {
+        "key": "greeting",
+        "title": "Greeting",
+        "titles": {
+          "nl": "Begroeting"
+        },
+        "fields": [
+          {
+            "name": "from",
+            "title": "Greeted by",
+            "titles": {
+              "nl": "Begroet door"
+            },
+            "sample": "Ada"
+          }
+        ]
+      }
+    ],
     "fieldTypes": [
       {
         "key": "stars",

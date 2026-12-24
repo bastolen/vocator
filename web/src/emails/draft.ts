@@ -225,6 +225,10 @@ document.addEventListener('visibilitychange', () => {
 })
 addEventListener('online', () => unsaved().forEach((draft) => void draft.flush()))
 
+/** What the made-up person of a preview is called. */
+export const nameOf = (person: Person) =>
+  `${person['contact:first_name']} ${person['contact:last_name']}`
+
 /** The words for one person, on one line. */
 export const fillIn = (parts: Part[], person: Person) =>
   parts

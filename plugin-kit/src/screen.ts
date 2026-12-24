@@ -192,6 +192,20 @@ export function useUser() {
   return user
 }
 
+/** Something that an email can fill in for each person, for the `fields` of a `MergeTextField`. */
+export interface MergeField {
+  /** Such as `contact:first_name`. */
+  id: string
+  label: string
+  /** The name of the source, such as "Contact". */
+  group: string
+}
+
+export const MergeFieldsContext = createContext<MergeField[]>([])
+
+/** The fields that people can choose in an email. Only in the settings of an email block. */
+export const useMergeFields = () => useContext(MergeFieldsContext)
+
 /**
  * Loads something when the screen opens. Hand the result to `Content` from the UI kit, which shows
  * that it is loading, empty, failed or not allowed:

@@ -11,7 +11,7 @@ const blocks = (words: string, id: string) => [
           text(words),
           text('bold', { bold: true }),
           text('link', { italic: true, link: 'https://example.com/?a=1&b=2' }),
-          { type: 'field', field: 'firstName', fallback: '{{you}}' },
+          { type: 'field', field: 'contact:first_name', fallback: '{{you}}' },
         ],
       },
     ],

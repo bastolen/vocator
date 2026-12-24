@@ -47,7 +47,7 @@ const content = (words: string, link = 'https://example.com'): Content => ({
         {
           text: [
             { type: 'text', text: `${words} for ` },
-            { type: 'field', field: 'firstName', fallback: 'you' },
+            { type: 'field', field: 'contact:first_name', fallback: 'you' },
           ],
         },
       ],

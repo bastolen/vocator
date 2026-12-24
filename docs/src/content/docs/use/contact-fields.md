@@ -49,6 +49,11 @@ still use the old one.
 Choose **Move up** or **Move down** in the menu with the three dots. The form and the page of a contact have the same
 order.
 
+## Use a field in an email
+
+Each field is in the list of [personal fields](emails.md#personal-fields) in the editor. In the text it has its name,
+such as `{{contact:favorite_course}}`.
+
 ## Delete a field
 
 You first see how many contacts have the field filled in. After you delete it, nobody sees it any more. For 30 days

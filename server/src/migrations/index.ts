@@ -17,6 +17,7 @@ import { patternCategories } from './0015-pattern-categories.ts'
 import { themePatterns } from './0016-theme-patterns.ts'
 import { contacts } from './0017-contacts.ts'
 import { contactFields } from './0018-contact-fields.ts'
+import { mergeSources } from './0019-merge-sources.ts'
 
 /**
  * Every change to the database tables, in order. Vocator runs the new ones when it starts, so
@@ -41,4 +42,5 @@ export const migrations: Migrations = {
   '0016-theme-patterns': themePatterns,
   '0017-contacts': contacts,
   '0018-contact-fields': contactFields,
+  '0019-merge-sources': mergeSources,
 }

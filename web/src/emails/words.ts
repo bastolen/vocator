@@ -1,4 +1,4 @@
-import type { FieldName, Network, Problem, utmTags } from '../../../server/src/email-content.ts'
+import type { Network, Problem, utmTags } from '../../../server/src/email-content.ts'
 
 type UtmTag = (typeof utmTags)[number]
 
@@ -278,7 +278,7 @@ const en = {
   toPartsTitle: 'Back to blocks?',
   toPartsText: 'The email is then as it was before you edited the code. The code is lost.',
   code: 'MJML',
-  codeHint: 'A personal field is {{firstName|friend}}, with the word for when it is empty.',
+  codeHint: 'A personal field is {{contact:first_name|friend}}, with the word for when it is empty.',
   link: 'Link',
   linkHint: 'Starts with https://, mailto: or tel:',
   blockAt: (kind: string, place: string) => `${place}. ${kind}`,
@@ -289,16 +289,17 @@ const en = {
   redo: 'Redo',
   undone: 'The last change is undone',
   redone: 'The change is back',
-  fields: {
-    firstName: 'First name',
-    lastName: 'Last name',
-    email: 'Email address',
-  } satisfies Record<FieldName, string> as Record<FieldName, string>,
+  /** The value of an option, instead of what people read. */
+  valueOf: (field: string) => `${field} (value)`,
 
   // What has to change before publishing
   problem: ({ at, problem, detail, place }: Problem, block?: string) =>
-    problem === 'tag'
-      ? `${block ?? (at === 'subject' ? 'Subject' : 'Preview text')}: ${detail ?? 'something between {{ and }}'} is not a personal field. Choose one from the list, or delete it.`
+    problem === 'tag' || problem === 'source'
+      ? `${block ?? { subject: 'Subject', mjml: 'MJML' }[at] ?? 'Preview text'}: ${detail ?? 'something between {{ and }}'} ${
+          problem === 'tag'
+            ? 'is not a personal field. Choose one from the list, or delete it.'
+            : 'comes from a plugin that is not installed or did not start. Install it again, or delete the field.'
+        }`
       : at === 'mjml'
         ? (detail ?? 'Write some MJML.')
         : at === 'subject'
@@ -641,7 +642,7 @@ const nl: typeof en = {
   toPartsTitle: 'Terug naar blokken?',
   toPartsText: 'De e-mail is dan zoals voordat je de code bewerkte. De code gaat verloren.',
   code: 'MJML',
-  codeHint: 'Een persoonlijk veld is {{firstName|vriend}}, met het woord voor als het leeg is.',
+  codeHint: 'Een persoonlijk veld is {{contact:first_name|vriend}}, met het woord voor als het leeg is.',
   link: 'Link',
   linkHint: 'Begint met https://, mailto: of tel:',
   blockAt: (kind, place) => `${place}. ${kind}`,
@@ -652,11 +653,15 @@ const nl: typeof en = {
   redo: 'Opnieuw doen',
   undone: 'De laatste wijziging is ongedaan gemaakt',
   redone: 'De wijziging is terug',
-  fields: { firstName: 'Voornaam', lastName: 'Achternaam', email: 'E-mailadres' },
+  valueOf: (field) => `${field} (waarde)`,
 
   problem: ({ at, problem, detail, place }, block) =>
-    problem === 'tag'
-      ? `${block ?? (at === 'subject' ? 'Onderwerp' : 'Voorbeeldtekst')}: ${detail ?? 'iets tussen {{ en }}'} is geen persoonlijk veld. Kies er een uit de lijst, of verwijder het.`
+    problem === 'tag' || problem === 'source'
+      ? `${block ?? { subject: 'Onderwerp', mjml: 'MJML' }[at] ?? 'Voorbeeldtekst'}: ${detail ?? 'iets tussen {{ en }}'} ${
+          problem === 'tag'
+            ? 'is geen persoonlijk veld. Kies er een uit de lijst, of verwijder het.'
+            : 'komt van een plugin die niet geïnstalleerd is of niet startte. Installeer die opnieuw, of verwijder het veld.'
+        }`
       : at === 'mjml'
         ? (detail ?? 'Schrijf MJML.')
         : at === 'subject'

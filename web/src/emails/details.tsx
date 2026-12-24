@@ -1,3 +1,4 @@
+import { useMergeFields } from '@vocator/plugin-kit/screen'
 import { Field, MergeTextField, Section, Stack, useWords, type TextPart } from '@vocator/ui-kit'
 import { utmTags } from '../../../server/src/email-content.ts'
 import type { Content, Draft } from './draft.ts'
@@ -16,7 +17,7 @@ export function Details({
   errorOf: (at: string) => string | undefined
 }) {
   const text = useWords(emailWords)
-  const fields = Object.entries(text.fields).map(([id, label]) => ({ id, label }))
+  const fields = useMergeFields()
   // Two fields can change before the page is drawn again, so this starts from the newest.
   const set = (change: Partial<Content>) =>
     draft.change({ content: { ...draft.get().content, ...change } })
@@ -91,5 +92,5 @@ export function Details({
   )
 }
 
-/** The field only offers the ones that an email knows. */
+/** Without formatting, both are the same. */
 const known = (parts: TextPart[]) => parts as Content['subject']

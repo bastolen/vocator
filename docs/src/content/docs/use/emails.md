@@ -385,23 +385,38 @@ In a list and a table, Tab does something else while you write. Press Escape fir
 
 ## Personal fields
 
-Type `{{` in a text, the subject or the preview text to put a first name, last name or email address there. The list
-gets shorter as you type, **Enter** takes the one that is marked, and **Escape** closes the list. The button
+Type `{{` in a text, the subject or the preview text to put something about the person there, such as a first name or a
+[contact field](contact-fields.md) that you made. The list gets shorter as you type, **Enter** takes the one that is marked, and **Escape** closes the list. The button
 **Add a personal field** does the same. Each person gets their own.
+
+The part before the `:` is where it comes from. `contact` is for everything about a contact, and a
+[plugin](../plugins/email-blocks.md#merge-tags) can add more, such as an event. With more than one, the list has a
+heading for each. If you type a tag without that part, such as `{{first_name}}`, Vocator adds it, unless two sources
+have that name.
+
+### The label or the value of a choice
+
+A field with one or more choices is in the list twice. `{{contact:country}}` shows the label, such as Netherlands.
+`{{contact:country.value}}` shows the value, such as NL, which is useful in a link.
+
+### Sensitive fields
+
+You can use a [sensitive field](contact-fields.md#required-unique-searchable-and-sensitive) in an email. The
+**Preview** and a test never show the value of a real contact, but an example.
 
 ### When it is empty
 
-You do not always know someone's name. After the `|` you write what to use then: `{{first name|there}}`. Someone without a
+You do not always know someone's name. After the `|` you write what to use then: `{{contact:first_name|there}}`. Someone without a
 name then reads “Hi there”. When you choose a field, the cursor is already at that place. Type the words, or leave it
 empty, and press **Enter**, **Tab** or `}}` to go on after it. If the text has the same field already, its words are filled in.
 
 A personal field is normal text, so you can change it at any time: click in it and type. When it is not a personal field
-any more, such as `{{frist name}}`, it gets a wavy line, and you have to correct it before you can publish.
+any more, such as `{{contact:frist_name}}`, it gets a wavy line, and you have to correct it before you can publish.
 
 ### In a link
 
 A personal field also works in the address of a link, a button, a picture or an icon, such as
-`https://example.com/?name={{first name|friend}}`. It can only come after the domain, so nobody ends up on another
+`https://example.com/?name={{contact:first_name|friend}}`. It can only come after the domain, so nobody ends up on another
 website, and it does not work in `mailto:` and `tel:`. Vocator encodes what it fills in, so a space or `&` in a name does not break the address. UTM
 tags come after it as usual. In the **Preview** you see the address filled in.
 
@@ -409,8 +424,8 @@ tags come after it as usual. In the **Preview** you see the address filled in.
 
 **Edit code** turns the email into [MJML](https://documentation.mjml.io), a language for emails that
 work in every inbox. You then write the code yourself, and Vocator says on which line something is
-wrong. A personal field is `{{firstName|there}}`, with the word for when it is empty. The others are
-`lastName` and `email`. Vocator does not read other files, so `mj-include` does nothing.
+wrong. A personal field is `{{contact:first_name|there}}`, with the word for when it is empty. In code you always
+write the part before the `:` too. Vocator does not read other files, so `mj-include` does nothing.
 
 **Back to blocks** brings the email back as it was before the code. What you changed in the code is then
 lost, because code cannot become blocks. To keep it, publish a version first.

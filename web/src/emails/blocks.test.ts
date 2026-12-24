@@ -339,24 +339,24 @@ test('a quote keeps the name in every other kind, and someone gets out at the en
 })
 
 test('a heading, a text and a list turn into each other with all their words', () => {
-  const name = { type: 'field', field: 'firstName', fallback: 'you', bold: true } as const
+  const name = { type: 'field', field: 'contact:first_name', fallback: 'you', bold: true } as const
   const text = {
     ...{ id: 'a', type: 'text' as const, align: 'end' as const },
     lines: [{ text: [words('Hi ', { link: 'https://example.com' }), name] }, item('Bye')],
   }
   const list = turnInto(text, 'list', [])
-  expect(tell([list])).toEqual(['list(Hi firstName,Bye)'])
+  expect(tell([list])).toEqual(['list(Hi contact:first_name,Bye)'])
   expect(turnInto(list as never, 'text', [])).toEqual({ ...text, align: undefined })
   const heading = turnInto(text, 'heading', [])
   expect(heading).toMatchObject({ id: 'a', type: 'heading', align: 'end' })
   expect(heading).toHaveProperty('text', [
     words('Hi '),
-    { type: 'field', field: 'firstName', fallback: 'you' },
+    { type: 'field', field: 'contact:first_name', fallback: 'you' },
     words('\n'),
     words('Bye'),
   ])
   expect(show([heading])).toBe('a')
-  expect(tell([turnInto(heading as never, 'list', [])])).toEqual(['list(Hi firstName,Bye)'])
+  expect(tell([turnInto(heading as never, 'list', [])])).toEqual(['list(Hi contact:first_name,Bye)'])
 })
 
 test('new blocks with pictures are empty, and the server accepts them', () => {

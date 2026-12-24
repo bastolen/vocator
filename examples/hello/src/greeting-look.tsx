@@ -1,10 +1,10 @@
 import { HandWavingIcon } from '@phosphor-icons/react'
-import type { EmailBlockScreen } from '@vocator/plugin-kit/screen'
+import { useMergeFields, type EmailBlockScreen } from '@vocator/plugin-kit/screen'
 import { MergeTextField, Switch, useWords, type TextPart } from '@vocator/ui-kit'
 
 const words = {
-  en: { text: 'Greeting', emoji: 'Waving hand', firstName: 'First name', empty: 'Hello there' },
-  nl: { text: 'Begroeting', emoji: 'Zwaaiende hand', firstName: 'Voornaam', empty: 'Hallo daar' },
+  en: { text: 'Greeting', emoji: 'Waving hand', empty: 'Hello there' },
+  nl: { text: 'Begroeting', emoji: 'Zwaaiende hand', empty: 'Hallo daar' },
 }
 
 interface Settings {
@@ -18,12 +18,12 @@ const greeting: EmailBlockScreen<Settings> = {
   start: { text: [], emoji: true },
 
   Look({ settings: { text, emoji } }) {
-    const { empty, firstName } = useWords(words)
+    const { empty } = useWords(words)
     return (
       <>
         {emoji && '👋 '}
         <strong>
-          {text.map((part) => (part.type === 'text' ? part.text : `{${firstName}}`)).join('') ||
+          {text.map((part) => (part.type === 'text' ? part.text : `{{${part.field}}}`)).join('') ||
             empty}
         </strong>
       </>
@@ -32,13 +32,15 @@ const greeting: EmailBlockScreen<Settings> = {
 
   Settings({ settings: { text, emoji }, onChange }) {
     const own = useWords(words)
+    // Everything that an email can fill in, also from other plugins.
+    const fields = useMergeFields()
     return (
       <>
         <MergeTextField
           label={own.text}
           value={text}
           onChange={(text) => onChange({ text })}
-          fields={[{ id: 'firstName', label: own.firstName }]}
+          fields={fields}
         />
         <Switch label={own.emoji} on={emoji} onChange={(emoji) => onChange({ emoji })} />
       </>

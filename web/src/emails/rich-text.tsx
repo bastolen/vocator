@@ -4,19 +4,18 @@ import { Plugin } from '@tiptap/pm/state'
 import { Decoration, DecorationSet, type EditorView } from '@tiptap/pm/view'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
+import { useMergeFields } from '@vocator/plugin-kit/screen'
 import { cx, TypedChoices, useWords } from '@vocator/ui-kit'
-import { openTag, readTags, tagAt } from '@vocator/ui-kit/merge-tags'
+import { openTag, readTags, tagAt, type MergeFieldName } from '@vocator/ui-kit/merge-tags'
 import { useEffect, useRef, type CSSProperties } from 'react'
 import { deepest, type Item, type Part } from '../../../server/src/email-content.ts'
 import type { Piece } from './blocks.ts'
 import { cssColor, isColor } from './look.ts'
 import {
   fromDoc,
-  listOf,
   toDoc,
   toInline,
   type Kind,
-  type Labels,
   type Written,
 } from './text-doc.ts'
 import { emailWords } from './words.ts'
@@ -24,14 +23,17 @@ import { emailWords } from './words.ts'
 /** The text of a block, right in the email. Tiptap does the typing, and this turns it into lines. */
 
 /**
- * A first name and so on is text that people can change, such as {{first name|there}}. This gives it
- * its color.
+ * A first name and so on is text that people can change, such as {{contact:first_name|there}}. This
+ * gives it its color.
  */
-const Tags = Extension.create<{ labels: () => Labels; unknown: (tag: string) => string }>({
+const Tags = Extension.create<{
+  fields: () => MergeFieldName[]
+  unknown: (tag: string) => string
+}>({
   name: 'tags',
-  addOptions: () => ({ labels: () => ({}), unknown: String }),
+  addOptions: () => ({ fields: () => [], unknown: String }),
   addProseMirrorPlugins() {
-    const { labels, unknown } = this.options
+    const { fields, unknown } = this.options
     return [
       new Plugin({
         props: {
@@ -39,14 +41,14 @@ const Tags = Extension.create<{ labels: () => Labels; unknown: (tag: string) => 
             const found: Decoration[] = []
             doc.descendants((node, at) => {
               if (!node.isTextblock) return
-              for (const { start, end, text, field } of tagsIn(node, labels())) {
-                const look = field
+              for (const { start, end, text, isKnown } of tagsIn(node, fields())) {
+                const look = isKnown
                   ? 'bg-[#fae1ea] text-[#7a1f45]'
                   : 'bg-[#fde8df] text-[#8f2400] underline decoration-wavy'
                 found.push(
                   Decoration.inline(at + 1 + start, at + 1 + end, {
                     class: `rounded-[4px] box-decoration-clone ${look}`,
-                    ...(!field && { title: unknown(text) }),
+                    ...(!isKnown && { title: unknown(text) }),
                   }),
                 )
               }
@@ -61,8 +63,8 @@ const Tags = Extension.create<{ labels: () => Labels; unknown: (tag: string) => 
 })
 
 /** Everything in a paragraph that is not text counts as one letter, as in its positions. */
-const tagsIn = (paragraph: ProseMirrorNode, labels: Labels) =>
-  readTags(paragraph.textBetween(0, paragraph.content.size, '\n', '\n'), listOf(labels))
+const tagsIn = (paragraph: ProseMirrorNode, fields: MergeFieldName[]) =>
+  readTags(paragraph.textBetween(0, paragraph.content.size, '\n', '\n'), fields)
 
 /**
  * A color of the theme by its name, so it follows the theme, or one that someone picked. The canvas
@@ -244,13 +246,13 @@ const off = {
 
 function extensions(
   kind: Kind,
-  labels: () => Labels,
+  fields: () => MergeFieldName[],
   unknown: (tag: string) => string,
   onStart: (index: number, list: { ordered?: true; start?: number }) => void,
   onLeave: (index: number) => void,
   onEnter: () => boolean,
 ) {
-  const tags = Tags.configure({ labels, unknown })
+  const tags = Tags.configure({ fields, unknown })
   const rich = [tags, Color]
   const link = { openOnClick: false, autolink: false, protocols: ['mailto', 'tel'] }
   const lists = {
@@ -308,7 +310,6 @@ export function useTextEditor({
   written,
   label,
   hintId,
-  fields,
   onLines,
   onPieces,
   onStart,
@@ -323,7 +324,6 @@ export function useTextEditor({
   label: string
   /** The id of a text that says how the keys work. */
   hintId?: string
-  fields: Labels
   onLines: (lines: Item[]) => void
   /** Someone pasted a list between paragraphs. */
   onPieces?: (pieces: Piece[]) => void
@@ -339,6 +339,7 @@ export function useTextEditor({
   onPaste?: (data: DataTransfer) => boolean
 }): Editor {
   const { unknownTag } = useWords(emailWords)
+  const fields = useMergeFields()
   const latest = {
     ...{ fields, unknownTag, written, onLines, onPieces },
     ...{ onStart, onLeave, onSplit, onEmpty, onPaste },
@@ -346,10 +347,7 @@ export function useTextEditor({
   const now = useRef(latest)
   now.current = latest
   /** What the editor shows, to notice a change from outside, such as Undo. */
-  const names = Object.values(fields).join()
   const shown = useRef(JSON.stringify(written))
-  /** Another language has other names for the fields. */
-  const shownNames = useRef(names)
   const attributes = {
     role: 'textbox',
     // Tab goes from block to block. `Frame` changes this while someone types in the block.
@@ -365,7 +363,7 @@ export function useTextEditor({
     const text = data.getData('text/plain').replaceAll('\r\n', '\n').replaceAll('\t', '    ')
     // As HTML, a browser would take spaces and empty lines away.
     if (kind !== 'preformatted' || !text) return false
-    return editor.commands.insertContent(toInline([{ type: 'text', text }], now.current.fields))
+    return editor.commands.insertContent(toInline([{ type: 'text', text }]))
   }
   const handleKeyDown = (view: EditorView, event: KeyboardEvent) => {
     // Also with the keys for a word or a line. Shift with Delete is to cut.
@@ -401,7 +399,7 @@ export function useTextEditor({
       (index) => now.current.onLeave?.(index),
       split,
     ),
-    content: toDoc(kind, written, fields),
+    content: toDoc(kind, written),
     // The ones of the lists would keep a list in the text.
     enableInputRules: ['bold', 'italic', 'startList'],
     // The security headers refuse styles from a script.
@@ -422,16 +420,13 @@ export function useTextEditor({
   })
   const wanted = JSON.stringify(written)
   useEffect(() => {
-    if (wanted === shown.current && names === shownNames.current) return
+    if (wanted === shown.current) return
     shown.current = wanted
-    shownNames.current = names
     const { from, to } = editor.state.selection
-    editor.commands.setContent(toDoc(kind, JSON.parse(wanted), now.current.fields), {
-      emitUpdate: false,
-    })
+    editor.commands.setContent(toDoc(kind, JSON.parse(wanted)), { emitUpdate: false })
     const end = editor.state.doc.content.size - 1
     editor.commands.setTextSelection({ from: Math.min(from, end), to: Math.min(to, end) })
-  }, [wanted, names, kind, editor])
+  }, [wanted, kind, editor])
   useEffect(() => {
     editor.setOptions({ editorProps: { attributes, handlePaste, handleKeyDown } })
   }, [label, editor])
@@ -444,7 +439,7 @@ export function useTextEditor({
  */
 export function insertField(
   editor: Editor,
-  labels: Labels,
+  fields: MergeFieldName[],
   field: string,
   at?: { from: number; to: number },
   given?: string,
@@ -453,15 +448,15 @@ export function insertField(
   const { doc, selection } = editor.state
   doc.descendants((node) => {
     if (!node.isTextblock) return
-    for (const tag of tagsIn(node, labels)) if (tag.field === field) fallback ||= tag.fallback
+    for (const tag of tagsIn(node, fields)) if (tag.field === field) fallback ||= tag.fallback
     return false
   })
   let { from, to } = at ?? selection
   const { $from } = selection
   // Never in another tag.
-  const around = at ? undefined : tagAt(tagsIn($from.parent, labels), $from.parentOffset)
+  const around = at ? undefined : tagAt(tagsIn($from.parent, fields), $from.parentOffset)
   if (around) from = to = $from.start() + around.end
-  const { tag, ...inside } = openTag(listOf(labels), field, fallback)
+  const { tag, ...inside } = openTag(field, fallback)
   const marks = doc.resolve(from).marks()
   editor
     .chain()
@@ -502,6 +497,7 @@ export function EditText({
   style?: CSSProperties
 }) {
   const text = useWords(emailWords)
+  const fields = useMergeFields()
   return (
     <div className={cx('group/text relative', className)} style={style}>
       {empty && (
@@ -520,12 +516,12 @@ export function EditText({
       <TypedChoices
         editor={() => editor.view.dom}
         label={text.personalFields}
-        choices={listOf(text.fields)}
+        choices={fields}
         onChoose={(field, typed, fallback) => {
           const { view } = editor
           const from = view.posAtDOM(typed.startContainer, typed.startOffset)
           const to = view.posAtDOM(typed.endContainer, typed.endOffset)
-          insertField(editor, text.fields, field, { from, to }, fallback)
+          insertField(editor, fields, field, { from, to }, fallback)
         }}
       />
     </div>

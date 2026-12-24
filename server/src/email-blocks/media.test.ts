@@ -4,7 +4,7 @@ import { fill, fillHtml, render, toMjml, type Media } from '../email-render.ts'
 import { ownLook } from '../email-style.ts'
 
 const text = (text: string): Part => ({ type: 'text', text })
-const firstName: Part = { type: 'field', field: 'firstName', fallback: 'you' }
+const firstName: Part = { type: 'field', field: 'contact:first_name', fallback: 'you' }
 const email = (...blocks: unknown[]) =>
   Content.parse({ format: 3, subject: [text('Clay')], preview: [], blocks })
 const accepts = (block: object) =>
@@ -125,7 +125,7 @@ test('decoration has an empty alt text, and nothing in the plain text', async ()
 })
 
 test('what someone writes about a picture stays text', async () => {
-  const alt = '"><script>alert(1)</script> {{firstName}}'
+  const alt = '"><script>alert(1)</script> {{contact:first_name}}'
   const bad = 'javascript:alert(1)'
   const { html } = await draw(
     email(
@@ -298,8 +298,8 @@ test('what is missing in these blocks', () => {
 
 test('a personal field in a cover is filled in for each person', async () => {
   const { html, plain } = await render(email(cover), ownLook, media)
-  expect(fillHtml(html, { firstName: '<Ada>' })).toContain('Clay for &#60;Ada&#62;</h2>')
-  expect(fill(plain, { firstName: 'Ada' })).toContain('Clay for Ada')
+  expect(fillHtml(html, { 'contact:first_name': '<Ada>' })).toContain('Clay for &#60;Ada&#62;</h2>')
+  expect(fill(plain, { 'contact:first_name': 'Ada' })).toContain('Clay for Ada')
 })
 
 test('CSS of a block still works with a background picture', async () => {

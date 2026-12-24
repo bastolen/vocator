@@ -10,6 +10,7 @@ import { createAuth } from './auth.ts'
 import { addPluginField, contactFieldsRouter, type FieldTypes } from './contact-fields.ts'
 import { contactsRouter, contactWasActive } from './contacts.ts'
 import { emailsRouter } from './emails.ts'
+import { mergeSourcesRouter } from './merge-sources.ts'
 import { createRedirects, isPage } from './redirects.ts'
 import { migrate } from './database.ts'
 import { fail } from './errors.ts'
@@ -193,6 +194,7 @@ export async function createApp({
   const maker = { publicUrl, plugins: createPluginBlocks() }
   api.use('/emails', emailsRouter({ db, allow, maker, mail }))
   api.use('/patterns', patternsRouter({ db, allow, maker }))
+  api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources))
   api.use('/pictures', picturesRouter({ db, allow }))
   api.use('/themes', themesRouter({ db, allow }))
   api.use('/templates', templatesRouter({ db, allow, maker }))
@@ -227,6 +229,7 @@ export async function createApp({
     blocks,
     parts,
     fieldTypes: ownTypes,
+    mergeSources,
     problem = null,
     serverFile,
     screenDir,
@@ -290,6 +293,7 @@ export async function createApp({
       }
     }
     if (!error) {
+      maker.plugins.sources.push(...mergeSources)
       for (const { key, base } of ownTypes) {
         fieldTypes.set(`${id}:${key}`, { base, check: checks.get(key) })
       }

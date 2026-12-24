@@ -8,11 +8,16 @@ import { Colour, EmailStyle, Style } from './email-style.ts'
  * email-render.ts. For a change that old emails do not fit in, raise `format`.
  */
 
-/** What Vocator can fill in for each person. */
-export const fields = ['firstName', 'lastName', 'email'] as const
-export type FieldName = (typeof fields)[number]
-/** What is known about someone who gets the email. */
-export type Person = Partial<Record<FieldName, string>>
+/** Where the data comes from, a colon and the field. After an option, `.value` is its value. */
+export const fieldId = '[a-z][a-z0-9-]*:[a-z][a-z0-9_]*(?:\\.value)?'
+/** What is known about someone who gets the email, such as their `contact:first_name`. */
+export type Person = Record<string, string | undefined>
+
+/** What a merge tag can be now. Fields can be deleted, and plugins with a source can be gone. */
+export interface KnownFields {
+  ids: ReadonlySet<string>
+  sources: ReadonlySet<string>
+}
 
 /** PostgreSQL cannot keep these in JSON: a zero, and half of a character that takes two. */
 export const Words = (most: number) =>
@@ -30,7 +35,11 @@ const look = {
   link: Words(2000).optional(),
 }
 // `fallback` is for people of whom Vocator does not know this.
-const field = { type: z.literal('field'), field: z.enum(fields), fallback: Words(200) }
+const field = {
+  type: z.literal('field'),
+  field: z.string().max(200).regex(new RegExp(`^${fieldId}$`)),
+  fallback: Words(200),
+}
 
 /** A piece of text, or a place where something about the person comes. */
 const Part = z.discriminatedUnion('type', [
@@ -334,12 +343,11 @@ export const newContent = (): Content => ({
 })
 
 /**
- * A personal field in code and in the address of a link: `{{firstName|there}}`, with the id of the
- * field, and after the | what comes there when it is empty. An id never has a dot, so something such
- * as `{{country.value}}` can have a meaning later.
+ * A personal field in code and in the address of a link: `{{contact:first_name|there}}`, with the id
+ * of the field, and after the | what comes there when it is empty.
  */
 export const fieldInText = new RegExp(
-  `\\{\\{\\s*(${fields.join('|')})\\s*(?:\\|([^{}]{0,200}))?\\}\\}`,
+  `\\{\\{\\s*(${fieldId})\\s*(?:\\|([^{}]{0,200}))?\\}\\}`,
   'g',
 )
 
@@ -350,11 +358,15 @@ export const withoutFields = (link: string) => link.replace(fieldInText, 'x')
  * What is wrong with an address. Only those that are safe to open from an email are good, so never
  * `javascript:`. A personal field cannot change to which website a link goes.
  */
-export function linkProblem(link: string): 'link' | 'link-field' | 'tag' | undefined {
+export function linkProblem(
+  link: string,
+  known?: KnownFields,
+): 'link' | 'link-field' | 'tag' | undefined {
   const [start] = link.split(fieldInText, 1)
   if (start !== link && !/^https?:\/\/[^\s/?#\\]+[/?#]/i.test(start!)) return 'link-field'
   const bare = withoutFields(link)
   if (bare.includes('{{')) return 'tag'
+  if (known && [...link.matchAll(fieldInText)].some(([, id]) => !known.ids.has(id!))) return 'tag'
   const isGood = /^(https?:\/\/[^\s/]\S*|mailto:[^\s@]+@\S+|tel:\+?\d[\d().-]*)$/i.test(bare)
   return isGood && URL.canParse(bare) ? undefined : 'link'
 }
@@ -374,6 +386,8 @@ export interface Problem {
     | 'link-field'
     /** Something such as {{nobody}}, which is not a personal field. It is in `detail`. */
     | 'tag'
+    /** A field of a source that is not there, such as one of a plugin. It is in `detail`. */
+    | 'source'
     | 'address'
     | 'code'
     | 'picture'
@@ -397,17 +411,47 @@ export interface Problem {
 }
 
 /** What is wrong with the first link that is not good. */
-const firstWrong = (parts: { link?: string }[]) =>
-  parts.flatMap(({ link }) => (link === undefined ? [] : (linkProblem(link.trim()) ?? []))).at(0)
+const firstWrong = (parts: { link?: string }[], known?: KnownFields) =>
+  parts
+    .flatMap(({ link }) => (link === undefined ? [] : (linkProblem(link.trim(), known) ?? [])))
+    .at(0)
+
+type WrongTag = Pick<Problem, 'problem' | 'detail'>
+
+/** What is wrong with a field that nothing can fill in now. */
+function wrongField(id: string, known?: KnownFields): WrongTag | undefined {
+  if (!known || known.ids.has(id)) return
+  const hasSource = known.sources.has(id.slice(0, id.indexOf(':')))
+  return { problem: hasSource ? 'tag' : 'source', detail: `{{${id}}}` }
+}
 
 /** The first tag in a text that is not a personal field. The editor makes fields of the others. */
-const wrongTag = (parts: Part[]) =>
+const wrongTag = (parts: Part[], known?: KnownFields): WrongTag | undefined =>
   parts
-    .map((part) =>
-      part.type === 'text' ? /\{\{(?:[^{}\n]*\}\}|[^\s{}]*)/.exec(part.text)?.[0] : undefined,
+    .map((part): WrongTag | undefined => {
+      if (part.type === 'field') return wrongField(part.field, known)
+      const detail = /\{\{(?:[^{}\n]*\}\}|[^\s{}]*)/.exec(part.text)?.[0]
+      return detail ? { problem: 'tag', detail } : undefined
+    })
+    .find(Boolean)
+
+/** The same for code. Only what looks like the name of a field is a tag there. */
+const wrongTagInCode = (code: string, known?: KnownFields): WrongTag | undefined =>
+  [...code.matchAll(/\{\{\s*([a-z][\w:.-]*)\s*(?:\|[^{}]*)?\}\}/gi)]
+    .map(([detail, id]): WrongTag | undefined =>
+      id!.includes(':') ? wrongField(id!, known) : { problem: 'tag', detail },
     )
     .find(Boolean)
 
+/** The personal fields in the settings of a block of a plugin, wherever they are. */
+function fieldsInside(value: unknown): string[] {
+  if (typeof value !== 'object' || value === null) return []
+  const { type, field } = value as Record<string, unknown>
+  if (type === 'field' && typeof field === 'string') return [field]
+  return Object.values(value).flatMap(fieldsInside)
+}
+
+const isField = ({ type }: Part) => type === 'field'
 const isEmpty = (parts: Part[]) =>
   parts.every((part) => part.type === 'text' && part.text.trim() === '')
 
@@ -545,20 +589,23 @@ export function nest(items: Item[]): Branch[] {
 export const startOf = ({ items, start, reversed }: List) =>
   start ?? (reversed ? nest(items).length : 1)
 
-function pictureProblems(block: Image | Gallery | Cover | Video): Problem[] {
+function pictureProblems(
+  block: Image | Gallery | Cover | Video,
+  knownFields?: KnownFields,
+): Problem[] {
   const { id: at, type } = block
   const pictures = picturesIn(block)
   if (!pictures.length) return [{ at, problem: 'picture' }]
   if (type === 'cover') {
     const { button, link } = block
     if (isEmpty(button)) return link.trim() ? [{ at, problem: 'button' }] : []
-    const problem = linkProblem(link.trim())
+    const problem = linkProblem(link.trim(), knownFields)
     return problem ? [{ at: `${at}-link`, problem }] : []
   }
   return pictures.flatMap(({ alt, link }, index): Problem[] => {
     const place = type === 'gallery' ? { place: index + 1 } : {}
     const isLink = type === 'video' || Boolean(link?.trim())
-    const wrong = isLink && linkProblem((link ?? '').trim())
+    const wrong = isLink && linkProblem((link ?? '').trim(), knownFields)
     return [
       // A link has to say where it goes, so its picture is never only decoration.
       ...(alt === undefined || (isLink && !alt.trim())
@@ -569,25 +616,33 @@ function pictureProblems(block: Image | Gallery | Cover | Video): Problem[] {
   })
 }
 
-/** What has to change before this can be published. A draft may be unfinished. */
-export function findProblems({ subject, preview, replyTo, blocks, mjml }: Content): Problem[] {
+/**
+ * What has to change before this can be published. A draft may be unfinished. Without `known`, every
+ * field that is written well is good.
+ */
+export function findProblems(
+  { subject, preview, replyTo, blocks, mjml }: Content,
+  known?: KnownFields,
+): Problem[] {
   const problems: Problem[] = []
   if (isEmpty(subject)) problems.push({ at: 'subject', problem: 'empty' })
   for (const [at, parts] of Object.entries({ subject, preview })) {
-    const detail = wrongTag(parts)
-    if (detail) problems.push({ at, problem: 'tag', detail })
+    const wrong = wrongTag(parts, known)
+    if (wrong) problems.push({ at, ...wrong })
   }
   if (replyTo?.trim() && !isGoodAddress(replyTo.trim()))
     problems.push({ at: 'replyTo', problem: 'address' })
   if (mjml !== undefined) {
     if (!mjml.trim()) problems.push({ at: 'mjml', problem: 'empty' })
+    const wrong = wrongTagInCode(mjml, known)
+    if (wrong) problems.push({ at: 'mjml', ...wrong })
     return problems
   }
-  return [...problems, ...findBlockProblems(blocks)]
+  return [...problems, ...findBlockProblems(blocks, known)]
 }
 
 /** The same for blocks alone, also those of a pattern. */
-export function findBlockProblems(blocks: Block[]): Problem[] {
+export function findBlockProblems(blocks: Block[], known?: KnownFields): Problem[] {
   const problems: Problem[] = []
   if (!blocks.length) problems.push({ at: 'blocks', problem: 'empty' })
   for (const block of outOfGroups(blocks)) {
@@ -598,20 +653,25 @@ export function findBlockProblems(blocks: Block[]): Problem[] {
       continue
     }
     for (const leaf of leavesOf([block])) {
-      // What is wrong with a block of a plugin is in plugin-blocks.ts.
-      if (leaf.type === 'line' || leaf.type === 'spacer' || leaf.type === 'plugin') continue
-      if (isPicture(leaf) || leaf.type === 'cover') problems.push(...pictureProblems(leaf))
+      if (leaf.type === 'line' || leaf.type === 'spacer') continue
+      if (leaf.type === 'plugin') {
+        // What else can be wrong with it is in plugin-blocks.ts.
+        const [wrong] = fieldsInside(leaf.settings).flatMap((id) => wrongField(id, known) ?? [])
+        if (wrong) problems.push({ at: leaf.id, ...wrong })
+        continue
+      }
+      if (isPicture(leaf) || leaf.type === 'cover') problems.push(...pictureProblems(leaf, known))
       if (isPicture(leaf)) continue
       if (leaf.type === 'social') {
         if (!leaf.links.length) problems.push({ at: leaf.id, problem: 'network' })
         if (leaf.links.some(({ name }) => !name.trim()))
           problems.push({ at: leaf.id, problem: 'name' })
-        const problem = firstWrong(leaf.links)
+        const problem = firstWrong(leaf.links, known)
         if (problem) problems.push({ at: `${leaf.id}-link`, problem })
         continue
       }
       const text = textOf(leaf)
-      const inText = firstWrong(text)
+      const inText = firstWrong(text, known)
       if (isEmpty(text)) problems.push({ at: leaf.id, problem: 'empty' })
       else if (
         leaf.type === 'details' &&
@@ -620,9 +680,10 @@ export function findBlockProblems(blocks: Block[]): Problem[] {
         problems.push({ at: leaf.id, problem: 'summary' })
       else if (inText) problems.push({ at: leaf.id, problem: inText })
       // A preformatted text can be about code.
-      const detail = leaf.type === 'preformatted' ? undefined : wrongTag(text)
-      if (detail) problems.push({ at: leaf.id, problem: 'tag', detail })
-      const ofButton = leaf.type === 'button' && firstWrong([leaf])
+      const parts = leaf.type === 'preformatted' ? text.filter(isField) : text
+      const wrong = wrongTag(parts, known)
+      if (wrong) problems.push({ at: leaf.id, ...wrong })
+      const ofButton = leaf.type === 'button' && firstWrong([leaf], known)
       if (ofButton) problems.push({ at: `${leaf.id}-link`, problem: ofButton })
     }
   }

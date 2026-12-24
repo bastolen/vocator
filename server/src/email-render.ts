@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module'
 import {
-  fields,
+  fieldId,
   fieldInText,
   isGoodLink,
   leavesOf,
@@ -12,7 +12,6 @@ import {
   utmTags,
   type Content,
   type EmailStyle,
-  type FieldName,
   type FieldPart,
   type Leaf,
   type List,
@@ -49,6 +48,7 @@ import {
   type Style,
   type Theme,
 } from './email-style.ts'
+import { nowCalled } from './old-fields.ts'
 import { findOwnProblems, pluginBlocksIn, reasonOf, type PluginBlocks } from './plugin-blocks.ts'
 
 /** A part of an email in MJML. */
@@ -159,7 +159,7 @@ export async function render(content: Content, theme: Look = ownLook, media = no
   const putLink: PutLink = (link) => {
     if (!isWebLink(link)) return link
     const number = links.length + 1
-    const filled = link.replace(fieldInText, (_, field: FieldName, fallback = '') =>
+    const filled = link.replace(fieldInText, (_, field: string, fallback = '') =>
       put({ field, fallback: fallback.trim() }),
     )
     const place = `${mark}:${places.push({ number, address: cut(filled), utm }) - 1};`
@@ -265,7 +265,7 @@ async function tryPlugin(block: PluginBlock, plugins: PluginBlocks) {
   }
 }
 
-/** The blocks as MJML, for someone who goes on in code. A field is `{{firstName|friend}}` there. */
+/** The blocks as MJML, for someone who goes on in code. A field is a tag there, as in a link. */
 export async function toMjml(content: Content, theme: Look = ownLook, media = noMedia) {
   const problems = await findPluginProblems(content, media.plugins, 'drawing')
   const leftOut = new Set(problems.map(({ at }) => at))
@@ -281,12 +281,12 @@ export async function toMjml(content: Content, theme: Look = ownLook, media = no
   }
   const code = draw(toTree(content, theme, put, inCode, media, leftOut), '')
   // `inCode` makes braces safe, but in an address they are a field.
-  return `${code.replace(/ href="[^"]*"/g, (link) => link.replace(safeField, '{{$1$2}}').replace(/(\{\{\w+)&#124;/g, '$1|'))}\n`
+  return `${code.replace(/ href="[^"]*"/g, (link) => link.replace(safeField, '{{$1$2}}').replace(/(\{\{[\w:.-]+)&#124;/g, '$1|'))}\n`
 }
 
 /** `fieldInText` after `inCode`. */
 const safeField = new RegExp(
-  `&#123;&#123;\\s*(${fields.join('|')})\\s*(&#124;(?:(?!&#12[35];)[^"])*)?&#125;&#125;`,
+  `&#123;&#123;\\s*(${fieldId})\\s*(&#124;(?:(?!&#12[35];)[^"])*)?&#125;&#125;`,
   'g',
 )
 
@@ -302,7 +302,7 @@ export async function findMistake(
 
 /** Code can be unfinished at any moment, so a mistake is an answer and not an error. */
 async function compile(code: string, put: Put, plugins?: PluginBlocks) {
-  const marked = code.replace(fieldInText, (_, field: FieldName, fallback = '') =>
+  const marked = code.replace(fieldInText, (_, field: string, fallback = '') =>
     put({ field, fallback: decode(fallback).trim() }),
   )
   try {
@@ -717,7 +717,7 @@ export const fill = (pieces: Pieces, person: Person, change = (text: string) => 
     .map((piece) => {
       if (typeof piece === 'string') return piece
       if ('address' in piece) return change(addressOf(piece, person))
-      return change(person[piece.field]?.trim() || piece.fallback)
+      return change(person[nowCalled(piece.field)]?.trim() || piece.fallback)
     })
     .join('')
 
