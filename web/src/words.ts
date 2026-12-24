@@ -59,6 +59,14 @@ const en = {
     'too-many-tests': 'You can send 20 tests in an hour. Try again later.',
     'cannot-email': 'This Vocator cannot send email yet.',
     'too-large': 'This is too long to save. Make it shorter.',
+    'no-picture': 'This picture does not exist any more.',
+    'no-picture-file': 'This is not a JPEG, PNG, GIF or WebP file. Choose another one.',
+    'broken-picture': 'This file is damaged or not complete. Save it again, or choose another one.',
+    'too-many-pixels': 'This picture is too large. Make it smaller first, or an animation shorter.',
+    'picture-too-large': 'This file is larger than 10 MB. Choose a smaller one.',
+    'picture-too-heavy': 'This picture stays larger than 10 MB. Make it smaller first.',
+    'too-many-pictures': 'Wait until your other pictures are uploaded.',
+    'picture-in-version': 'A published version of an email has this picture, so it has to stay.',
     'start-again': 'Another code was made in the meantime. Close this and start again.',
     'last-step': 'Administrators need an app or a passkey. Add another one first.',
     'no-step': 'This is switched off already.',
@@ -552,6 +560,18 @@ const nl: typeof en = {
     'too-many-tests': 'Je kunt 20 tests per uur sturen. Probeer het later opnieuw.',
     'cannot-email': 'Deze Vocator kan nog geen e-mail versturen.',
     'too-large': 'Dit is te lang om op te slaan. Maak het korter.',
+    'no-picture': 'Deze afbeelding bestaat niet meer.',
+    'no-picture-file': 'Dit is geen JPEG-, PNG-, GIF- of WebP-bestand. Kies een ander bestand.',
+    'broken-picture':
+      'Dit bestand is beschadigd of niet compleet. Sla het opnieuw op, of kies een ander bestand.',
+    'too-many-pixels':
+      'Deze afbeelding is te groot. Maak de afbeelding eerst kleiner, of een animatie korter.',
+    'picture-too-large': 'Dit bestand is groter dan 10 MB. Kies een kleiner bestand.',
+    'picture-too-heavy':
+      'Deze afbeelding blijft groter dan 10 MB. Maak de afbeelding eerst kleiner.',
+    'too-many-pictures': 'Wacht tot je andere afbeeldingen zijn geüpload.',
+    'picture-in-version':
+      'Deze afbeelding zit in een gepubliceerde versie van een e-mail en moet dus blijven.',
     'start-again': 'Er is intussen een andere code gemaakt. Sluit dit en begin opnieuw.',
     'last-step': 'Beheerders hebben een app of passkey nodig. Voeg eerst een andere toe.',
     'no-step': 'Dit is al uitgeschakeld.',

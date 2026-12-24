@@ -862,6 +862,8 @@ export interface FileFieldProps extends FieldProps {
   /** The chosen file. */
   fileName?: string
   onRemove?: () => void
+  /** How much was sent, from 0 to 1. Until you take it away, the field takes no other file. */
+  progress?: number
 }
 
 /** Drop a file or choose one. */
@@ -874,7 +876,9 @@ export function FileField({
   onFile,
   fileName,
   onRemove,
+  progress,
 }: FileFieldProps) {
+  const busy = progress !== undefined
   const [over, setOver] = useState(false)
   const text = useText()
   const id = useRef<string>(undefined)
@@ -920,16 +924,44 @@ export function FileField({
             onDragLeave={() => setOver(false)}
             onDrop={() => setOver(false)}
           >
-            <span>
-              <Glyph icon={UploadSimpleIcon} size={22} className="mx-auto mb-1.5 text-link" />
-              {text.dropFile} <b className="font-semibold text-link">{text.chooseFile}</b>
-            </span>
+            {busy ? (
+              <span className="flex w-full max-w-60 flex-col gap-2">
+                <span role="status">{progress < 1 ? text.uploading : text.almostDone}</span>
+                <span
+                  role="progressbar"
+                  aria-label={text.uploading}
+                  aria-valuenow={Math.round(100 * progress)}
+                  className="h-2.5 overflow-hidden rounded-[3px] bg-surface-strong forced-colors:border"
+                >
+                  <span
+                    className="block h-full bg-link transition-[width] forced-colors:bg-[Highlight]"
+                    style={{ width: `${100 * progress}%` }}
+                  />
+                </span>
+              </span>
+            ) : (
+              <span>
+                <Glyph icon={UploadSimpleIcon} size={22} className="mx-auto mb-1.5 text-link" />
+                {text.dropFile} <b className="font-semibold text-link">{text.chooseFile}</b>
+              </span>
+            )}
             <input
               {...field}
               type="file"
               accept={accept}
-              onChange={(event) => event.target.files?.[0] && onFile(event.target.files[0])}
-              className="absolute inset-0 size-full cursor-pointer opacity-0"
+              aria-disabled={busy || undefined}
+              onClick={(event) => busy && event.preventDefault()}
+              onDrop={(event) => busy && event.preventDefault()}
+              onChange={({ target }) => {
+                const file = target.files?.[0]
+                if (file) onFile(file)
+                // Otherwise the same file does nothing when someone tries it again.
+                target.value = ''
+              }}
+              className={cx(
+                'absolute inset-0 size-full opacity-0',
+                busy ? 'cursor-default' : 'cursor-pointer',
+              )}
             />
           </span>
         )
