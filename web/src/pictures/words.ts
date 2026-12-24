@@ -38,10 +38,12 @@ const en = {
   inDrafts: (names: string) => `These drafts then need another picture: ${names}.`,
   inTemplates: (names: string) =>
     `An email that starts from one of these templates then needs another picture: ${names}.`,
+  inPatterns: (names: string) => `These patterns then need another picture: ${names}.`,
+  syncedPattern: (name: string) => `the synced pattern ${name}`,
   noUndo: 'This cannot be undone.',
   cannotDelete: (name: string) => `${name} cannot be deleted`,
   inVersions:
-    'A published version never changes, so its pictures stay. You can delete this one after deleting these emails:',
+    'What is published keeps its pictures. You can delete this one after deleting these emails, and after publishing these patterns without it:',
   versions: (numbers: string, count: number) =>
     count === 1 ? `version ${numbers}` : `versions ${numbers}`,
 }
@@ -86,10 +88,12 @@ const nl: typeof en = {
   inDrafts: (names) => `Deze concepten hebben dan een andere afbeelding nodig: ${names}.`,
   inTemplates: (names) =>
     `Een e-mail die met een van deze templates begint, heeft dan een andere afbeelding nodig: ${names}.`,
+  inPatterns: (names) => `Deze patronen hebben dan een andere afbeelding nodig: ${names}.`,
+  syncedPattern: (name) => `het gesynchroniseerde patroon ${name}`,
   noUndo: 'Je kunt dit niet ongedaan maken.',
   cannotDelete: (name) => `${name} kan niet worden verwijderd`,
   inVersions:
-    'Een gepubliceerde versie verandert nooit, dus de afbeeldingen blijven. Je kunt deze pas verwijderen als deze e-mails verwijderd zijn:',
+    'Wat gepubliceerd is, houdt zijn afbeeldingen. Je kunt deze pas verwijderen als deze e-mails verwijderd zijn, en deze patronen zonder de afbeelding zijn gepubliceerd:',
   versions: (numbers, count) => (count === 1 ? `versie ${numbers}` : `versies ${numbers}`),
 }
 

@@ -465,6 +465,8 @@ function toTree(
   let last: Section | undefined
   let open: Node | undefined
   for (const { block, group } of withGroup(blocks)) {
+    // What is in a synced pattern takes its place before this, unless the pattern is gone.
+    if (block.type === 'pattern') continue
     const around: Group[] = group ? [{ kind: 'section', style: group.style }] : []
     if (group !== last) open = undefined
     last = group

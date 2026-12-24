@@ -26,6 +26,7 @@ import {
   SelectionSlashIcon,
   ShareNetworkIcon,
   SlidersHorizontalIcon,
+  SquaresFourIcon,
   SwapIcon,
   TableIcon,
   TextAaIcon,
@@ -147,6 +148,7 @@ export const blockIcons = {
   line: MinusIcon,
   spacer: ArrowsVerticalIcon,
   section: BoundingBoxIcon,
+  pattern: SquaresFourIcon,
   image: ImageIcon,
   gallery: ImagesIcon,
   cover: PanoramaIcon,
@@ -225,7 +227,7 @@ function LookSettings({ block, tools }: { block: Block; tools: Tools }) {
       const style = mergeStyle(block.style, { ...rest, align: undefined })
       return tools.change({ ...block, align, style } as Block, typing)
     }
-    tools.change({ ...block, style: mergeStyle(block.style, change) }, typing)
+    tools.change({ ...block, style: mergeStyle(block.style, change) } as Block, typing)
   }
   return (
     <StylePanel
@@ -304,7 +306,7 @@ export function Frame({
   if (isGroup(block)) {
     const onSelect = () => tools.ungroup(id)
     if (block.blocks.length) moves.push({ label: text.ungroup, icon: SelectionSlashIcon, onSelect })
-  } else if (place?.row === undefined) {
+  } else if (place?.row === undefined && block.type !== 'pattern') {
     const onSelect = () => tools.group(id)
     moves.push({ label: text.putInGroup, icon: BoundingBoxIcon, onSelect })
   }
@@ -1313,6 +1315,9 @@ export function AnyBlock({ block, tools }: { block: Block; tools: Tools }) {
   if (block.type === 'social') return <SocialBlock block={block} label={label} tools={tools} />
   if (block.type === 'preformatted') {
     return <PreformattedBlock block={block} label={label} tools={tools} />
+  }
+  if (block.type === 'pattern') {
+    return <Frame block={block} label={label} tools={tools} children={null} />
   }
   if (block.type !== 'line') {
     // Each kind has its own way of typing.

@@ -9,6 +9,7 @@ import { fail, isTaken } from './errors.ts'
 import { guard } from './guards.ts'
 import { ownLook, type Theme } from './email-style.ts'
 import { previewHeaders } from './headers.ts'
+import { readContent, withPatterns } from './patterns.ts'
 import { notAllowed } from './permissions.ts'
 import { picturesOf } from './pictures.ts'
 import { mostBytes, prepare, readTheme, type ReadTheme } from './theme-file.ts'
@@ -278,7 +279,7 @@ export function templatesRouter({ db, allow, publicUrl }: Options & { publicUrl:
   // A page of its own, for in a frame. It is for nobody yet, so fields have their fallbacks.
   router.get('/:id/preview', reader, async (request, response) => {
     const { id } = Id.parse(request.params)
-    const { content } = await startContent(db, id)
+    const content = await withPatterns(db, (await startContent(db, id)).content)
     const { theme, css } = await themeOf(db, content)
     const pictures = await picturesOf(db, content)
     const { html } = await render(content, { ...theme, css }, { publicUrl, pictures })
@@ -346,7 +347,10 @@ export async function startContent(db: Kysely<Database>, templateId?: string) {
       .executeTakeFirst()
     if (!template) throw fail(404, 'This template does not exist.', 'no-template')
     // Every block gets a new id. The pictures stay the same.
-    const content = prepare(template.content, (picture) => picture) as Content
+    const content = prepare(
+      await readContent(db, template.content),
+      (picture) => picture,
+    ) as Content
     return { name: template.name, content }
   }
   const theme = await db

@@ -66,6 +66,32 @@ export const corePermissions: PermissionGroup[] = [
     ],
   },
   {
+    ...{ id: 'patterns', title: 'Patterns', titles: { nl: 'Patronen' }, plugin: false },
+    permissions: [
+      {
+        // Whoever sees a pattern also sees which emails have it, and its pictures.
+        ...{ key: 'patterns.view', ...usualTitles.view!, owned: false, needs: 'emails.view' },
+        description: 'See every pattern and where it is used, and insert patterns in emails.',
+        descriptions: { nl: 'Alle patronen zien, en waar ze worden gebruikt, en ze invoegen.' },
+      },
+      {
+        ...{ key: 'patterns.edit', ...usualTitles.edit!, owned: false, needs: 'patterns.view' },
+        description:
+          'Make, change and rename patterns. A synced pattern changes emails, so making or publishing one also needs Edit for emails.',
+        descriptions: {
+          nl: 'Patronen maken, wijzigen en hernoemen. Een gesynchroniseerd patroon wijzigt e-mails. Om er een te maken of te publiceren is daarom ook Bewerken voor e-mails nodig.',
+        },
+      },
+      {
+        ...{ key: 'patterns.delete', ...usualTitles.delete!, owned: false, needs: 'patterns.view' },
+        description: 'Delete patterns for good. Emails keep the content as normal blocks.',
+        descriptions: {
+          nl: 'Patronen definitief verwijderen. E-mails houden de inhoud als gewone blokken.',
+        },
+      },
+    ],
+  },
+  {
     ...{ id: 'themes', title: 'Themes', titles: { nl: 'Thema’s' }, plugin: false },
     permissions: [
       {
@@ -183,7 +209,8 @@ export function listPermissions(plugins: PluginPermissions[]): PermissionGroup[]
 export function withNeeded(permissions: Permissions, groups: PermissionGroup[]): Permissions {
   const all = { ...permissions }
   const known = groups.flatMap((group) => group.permissions)
-  for (const { key, needs } of known) {
+  // From the back, because one that others need can need another one, which is in the list before it.
+  for (const { key, needs } of known.toReversed()) {
     const reach = all[key]
     const needed = known.find((permission) => permission.key === needs)
     if (!reach || !needed) continue

@@ -217,11 +217,35 @@ const Section = z.object({
   style,
   blocks: z.array(z.discriminatedUnion('type', [...leaves, Columns])).max(500),
 })
-const Block = z.discriminatedUnion('type', [...leaves, Columns, Section])
+/**
+ * A synced pattern, by its id. What is in it is in patterns.ts, see `expand`. It is only in the
+ * email itself: in a column, someone could later publish a pattern that does not fit there.
+ */
+const PatternBlock = z.object({
+  id,
+  type: z.literal('pattern'),
+  pattern: z.uuid().toLowerCase(),
+  /** Never there. Its look comes from what is in it, and from the email. */
+  style: z.undefined().optional(),
+})
+const Block = z.discriminatedUnion('type', [...leaves, Columns, Section, PatternBlock])
+/** How many blocks a pattern can have, and how many synced patterns an email. */
+export const patternLimits = { blocks: 200, inEmail: 20 }
 
 /** What comes behind the web links of an email, so a website can count where visitors come from. */
 export const utmTags = ['source', 'medium', 'campaign', 'term', 'content'] as const
 const Utm = z.partialRecord(z.enum(utmTags), Words(200))
+
+const fewSelectors = ({ style, blocks }: { style?: EmailStyle; blocks: Block[] }) =>
+  stylesOf(blocks, style).reduce(
+    (sum, style) => sum + (style?.css ? scopeCss(style.css, 'v').selectors : 0),
+    0,
+  ) <= mostSelectors
+const manySelectors = {
+  path: ['blocks'],
+  message: `More than ${mostSelectors} selectors`,
+  params: { problem: 'size' },
+}
 
 export const Content = z
   .object({
@@ -239,18 +263,20 @@ export const Content = z
     /** For someone who writes the email in MJML. The blocks only stay for when they go back. */
     mjml: Words(200_000).optional(),
   })
-  .refine(
-    ({ style, blocks }) =>
-      stylesOf(blocks, style).reduce(
-        (sum, style) => sum + (style?.css ? scopeCss(style.css, 'v').selectors : 0),
-        0,
-      ) <= mostSelectors,
-    {
-      path: ['blocks'],
-      message: `More than ${mostSelectors} selectors`,
-      params: { problem: 'size' },
-    },
-  )
+  .refine(({ blocks }) => patternsIn(blocks).length <= patternLimits.inEmail, {
+    path: ['blocks'],
+    message: `More than ${patternLimits.inEmail} synced patterns`,
+  })
+  .refine(fewSelectors, manySelectors)
+
+/** The blocks of a pattern, normal or synced. */
+export const PatternContent = z
+  .object({ format: z.literal(3), blocks: z.array(Block) })
+  .refine(({ blocks }) => countBlocks(blocks) <= patternLimits.blocks, {
+    path: ['blocks'],
+    message: `More than ${patternLimits.blocks} blocks`,
+  })
+  .refine(fewSelectors, manySelectors)
 
 export type Part = z.infer<typeof Part>
 export type FieldPart = Extract<Part, { type: 'field' }>
@@ -260,7 +286,9 @@ export type Item = z.infer<typeof Item>
 export type Leaf = z.infer<typeof Leaf>
 export type Columns = z.infer<typeof Columns>
 export type Section = z.infer<typeof Section>
-export type Block = Leaf | Columns | Section
+type PatternBlock = z.infer<typeof PatternBlock>
+export type Block = Leaf | Columns | Section | PatternBlock
+export type PatternContent = z.infer<typeof PatternContent>
 export type Content = z.infer<typeof Content>
 export type Utm = z.infer<typeof Utm>
 export type { EmailStyle }
@@ -293,6 +321,7 @@ export interface Problem {
     | 'code'
     | 'picture'
     | 'gone'
+    | 'pattern'
     | 'alt'
     | 'button'
     | 'summary'
@@ -309,17 +338,55 @@ const isEmpty = (parts: Part[]) =>
 
 /** The blocks with what is in the groups, but not what is in columns. */
 const outOfGroups = (blocks: Block[]): Block[] =>
-  blocks.flatMap((block) => (block.type === 'section' ? [block, ...block.blocks] : [block]))
+  blocks.flatMap((block): Block[] =>
+    block.type === 'section' ? [block, ...block.blocks] : [block],
+  )
 
 /** Every block with something to show, also those in columns and groups. */
 export const leavesOf = (blocks: Block[]): Leaf[] =>
   outOfGroups(blocks).flatMap((block) =>
     block.type === 'columns'
       ? block.columns.flatMap(({ blocks }) => blocks)
-      : block.type === 'section'
+      : block.type === 'section' || block.type === 'pattern'
         ? []
         : [block],
   )
+
+/** The ids of the synced patterns, one for every place. */
+export const patternsIn = (blocks: Block[]) =>
+  blocks.flatMap((block) => (block.type === 'pattern' ? [block.pattern] : []))
+
+/** The same block, with ids of its own. */
+export function duplicate<Any extends Block>(block: Any, newId: () => string): Any
+export function duplicate(block: Block, newId: () => string): Block {
+  const id = newId()
+  const copy = <Any extends Block>(blocks: Any[]) => blocks.map((one) => duplicate(one, newId))
+  if (block.type === 'section') return { ...block, id, blocks: copy(block.blocks) }
+  if (block.type !== 'columns') return { ...block, id }
+  return {
+    ...block,
+    id,
+    columns: block.columns.map((column) => ({ ...column, blocks: copy(column.blocks) })),
+  }
+}
+
+/**
+ * Puts what is in synced patterns in their place. A pattern that is not in `known` stays. The ids
+ * are the same every time, because a draft can be read more often before someone saves it.
+ */
+export const expand = (blocks: Block[], known: ReadonlyMap<string, Block[]>): Block[] =>
+  blocks.flatMap((block) => {
+    const inside = block.type === 'pattern' && known.get(block.pattern)
+    if (!inside) return [block]
+    let count = 0
+    return inside.map((one) => duplicate<Block>(one, () => `${block.id.slice(0, 32)}-${++count}`))
+  })
+
+/** Also what is in columns and groups. */
+const countBlocks = (blocks: Block[]) =>
+  outOfGroups(blocks).filter(({ type }) => type === 'columns' || type === 'section').length +
+  leavesOf(blocks).length +
+  patternsIn(blocks).length
 
 /** The styles of the email, its groups and its blocks. */
 export const stylesOf = (
@@ -433,6 +500,12 @@ export function findProblems({ subject, replyTo, blocks, mjml }: Content): Probl
     if (!mjml.trim()) problems.push({ at: 'mjml', problem: 'empty' })
     return problems
   }
+  return [...problems, ...findBlockProblems(blocks)]
+}
+
+/** The same for blocks alone, also those of a pattern. */
+export function findBlockProblems(blocks: Block[]): Problem[] {
+  const problems: Problem[] = []
   if (!blocks.length) problems.push({ at: 'blocks', problem: 'empty' })
   for (const block of outOfGroups(blocks)) {
     if (block.type === 'columns' && block.columns.every(({ blocks }) => !blocks.length))

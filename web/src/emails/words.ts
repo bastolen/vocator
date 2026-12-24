@@ -95,6 +95,7 @@ const en = {
     gallery: 'Gallery',
     cover: 'Cover',
     video: 'Video',
+    pattern: 'Synced pattern',
   },
   addHere: 'Add',
   howToMove:
@@ -261,23 +262,25 @@ const en = {
           ? 'Give a full reply-to address, such as name@example.com'
           : at === 'blocks'
             ? 'Add at least one block.'
-            : problem === 'picture'
-              ? `${block}: choose a picture, or delete it.`
-              : problem === 'gone'
-                ? `${block}: ${place ? `picture ${place}` : 'the picture'} was deleted. Choose another one.`
-                : problem === 'alt'
-                  ? `${block}: write an alt text${place ? ` for picture ${place}` : ''}. Without a link, you can also turn on Decorative.`
-                  : problem === 'button'
-                    ? `${block}: write a text for the button, or take its link away.`
-                    : problem === 'summary'
-                      ? `${block}: write both the summary and the text.`
-                      : problem === 'network'
-                        ? `${block}: add a network, or delete the block.`
-                        : problem === 'name'
-                          ? `${block}: give every icon a name.`
-                          : problem === 'link'
-                            ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
-                            : `${block}: write something, or delete it.`,
+            : problem === 'pattern'
+              ? `${block}: this pattern was deleted. Delete the block too.`
+              : problem === 'picture'
+                ? `${block}: choose a picture, or delete it.`
+                : problem === 'gone'
+                  ? `${block}: ${place ? `picture ${place}` : 'the picture'} was deleted. Choose another one.`
+                  : problem === 'alt'
+                    ? `${block}: write an alt text${place ? ` for picture ${place}` : ''}. Without a link, you can also turn on Decorative.`
+                    : problem === 'button'
+                      ? `${block}: write a text for the button, or take its link away.`
+                      : problem === 'summary'
+                        ? `${block}: write both the summary and the text.`
+                        : problem === 'network'
+                          ? `${block}: add a network, or delete the block.`
+                          : problem === 'name'
+                            ? `${block}: give every icon a name.`
+                            : problem === 'link'
+                              ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
+                              : `${block}: write something, or delete it.`,
 
   nothingInside: (block: string) => `${block}: add a block to it, or delete it.`,
 
@@ -421,6 +424,7 @@ const nl: typeof en = {
     gallery: 'Galerij',
     cover: 'Omslag',
     video: 'Video',
+    pattern: 'Gesynchroniseerd patroon',
   },
   addHere: 'Toevoegen',
   howToMove:
@@ -563,23 +567,25 @@ const nl: typeof en = {
           ? 'Geef een volledig antwoordadres, zoals naam@example.com'
           : at === 'blocks'
             ? 'Voeg minstens één blok toe.'
-            : problem === 'picture'
-              ? `${block}: kies een afbeelding, of verwijder dit blok.`
-              : problem === 'gone'
-                ? `${block}: ${place ? `afbeelding ${place}` : 'de afbeelding'} is verwijderd. Kies een andere.`
-                : problem === 'alt'
-                  ? `${block}: schrijf een alt-tekst${place ? ` voor afbeelding ${place}` : ''}. Zonder link kun je ook Decoratief aanzetten.`
-                  : problem === 'button'
-                    ? `${block}: schrijf een tekst voor de knop, of haal de link weg.`
-                    : problem === 'summary'
-                      ? `${block}: schrijf de samenvatting en de tekst.`
-                      : problem === 'network'
-                        ? `${block}: voeg een netwerk toe, of verwijder dit blok.`
-                        : problem === 'name'
-                          ? `${block}: geef elk icoon een naam.`
-                          : problem === 'link'
-                            ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
-                            : `${block}: schrijf iets, of verwijder dit blok.`,
+            : problem === 'pattern'
+              ? `${block}: dit patroon is verwijderd. Verwijder het blok ook.`
+              : problem === 'picture'
+                ? `${block}: kies een afbeelding, of verwijder dit blok.`
+                : problem === 'gone'
+                  ? `${block}: ${place ? `afbeelding ${place}` : 'de afbeelding'} is verwijderd. Kies een andere.`
+                  : problem === 'alt'
+                    ? `${block}: schrijf een alt-tekst${place ? ` voor afbeelding ${place}` : ''}. Zonder link kun je ook Decoratief aanzetten.`
+                    : problem === 'button'
+                      ? `${block}: schrijf een tekst voor de knop, of haal de link weg.`
+                      : problem === 'summary'
+                        ? `${block}: schrijf de samenvatting en de tekst.`
+                        : problem === 'network'
+                          ? `${block}: voeg een netwerk toe, of verwijder dit blok.`
+                          : problem === 'name'
+                            ? `${block}: geef elk icoon een naam.`
+                            : problem === 'link'
+                              ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
+                              : `${block}: schrijf iets, of verwijder dit blok.`,
 
   nothingInside: (block) => `${block}: voeg er een blok aan toe, of verwijder dit blok.`,
 

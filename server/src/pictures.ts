@@ -3,7 +3,14 @@ import express, { Router, type NextFunction, type RequestHandler, type Response 
 import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { changes, record } from './activity.ts'
-import { leavesOf, picturesIn, Words, type Content, type Problem } from './email-content.ts'
+import {
+  leavesOf,
+  picturesIn,
+  Words,
+  type Content,
+  type PatternContent,
+  type Problem,
+} from './email-content.ts'
 import { fail, isLinked } from './errors.ts'
 import { mediaHeaders } from './headers.ts'
 import { sendSocialIcon } from './social-icons.ts'
@@ -113,7 +120,7 @@ export function picturesRouter({ db, allow }: Options) {
     response.json(withPath(picture))
   })
 
-  /** The emails that have it, in a version or in the draft, and the templates. */
+  /** The emails that have it, in a version or in the draft, the templates and the patterns. */
   router.get('/:id/uses', allow('emails.view'), async (request, response) => {
     const { id } = Id.parse(request.params)
     const versions = await db
@@ -126,20 +133,34 @@ export function picturesRouter({ db, allow }: Options) {
       .groupBy('emails.id')
       .orderBy('emails.name')
       .execute()
+    // Nothing else in an email has the same id, so this also finds it in code.
+    const has = (column: string) => sql<boolean>`${sql.raw(column)}::text like ${`%${id}%`}`
+    // What is in a deleted pattern is a part of the drafts that still point to it.
+    const uses = (column: string) => sql<boolean>`(${has(column)} or exists (
+      select from patterns where deleted_at is not null and ${has('patterns.published')}
+        and ${sql.raw(column)}->'blocks' @> jsonb_build_array(jsonb_build_object('pattern', patterns.id::text))
+    ))`
     const drafts = await db
       .selectFrom('emails')
       .select(['id', 'name'])
-      // Nothing else in an email has the same id, so this also finds it in code.
-      .where(sql<boolean>`draft::text like ${`%${id}%`}`)
+      .where(uses('emails.draft'))
       .orderBy('name')
       .execute()
     const templates = await db
       .selectFrom('emailTemplates')
       .select(['id', 'name'])
-      .where(sql<boolean>`content::text like ${`%${id}%`}`)
+      .where(uses('email_templates.content'))
       .orderBy('name')
       .execute()
-    response.json({ versions, drafts, templates })
+    const patterns = await db
+      .selectFrom('patterns')
+      .select(['id', 'name'])
+      .select(sql<boolean>`published is not null and ${has('published')}`.as('published'))
+      .where('deletedAt', 'is', null)
+      .where((row) => row.or([has('draft'), has('published')]))
+      .orderBy('name')
+      .execute()
+    response.json({ versions, drafts, templates, patterns })
   })
 
   router.put('/:id', allow('emails.edit'), async (request, response) => {
@@ -179,7 +200,7 @@ export function picturesRouter({ db, allow }: Options) {
         .executeTakeFirst()
         .catch((error) => {
           if (!isLinked(error)) throw error
-          throw fail(409, 'A published version of an email has this picture.', 'picture-in-version')
+          throw fail(409, 'A published email or pattern has this picture.', 'picture-in-version')
         })
       if (!picture) return
       await record(transaction, {
@@ -248,7 +269,7 @@ export function mediaRouter(db: Kysely<Database>) {
 }
 
 /** What an email has to know about the pictures in its blocks. Deleted ones are not in it. */
-export async function picturesOf(db: Kysely<Database>, { blocks }: Content) {
+export async function picturesOf(db: Kysely<Database>, { blocks }: Pick<Content, 'blocks'>) {
   const ids = leavesOf(blocks).flatMap((block) => picturesIn(block).map(({ picture }) => picture))
   if (!ids.length) return new Map<string, never>()
   const found = await db
@@ -260,7 +281,10 @@ export async function picturesOf(db: Kysely<Database>, { blocks }: Content) {
 }
 
 /** The places in an email where a picture was that someone deleted. */
-export async function findGone(db: Kysely<Database>, content: Content): Promise<Problem[]> {
+export async function findGone(
+  db: Kysely<Database>,
+  content: Pick<Content, 'blocks' | 'mjml'>,
+): Promise<Problem[]> {
   // The blocks behind code are not in the email.
   if (content.mjml !== undefined) return []
   const pictures = await picturesOf(db, content)
@@ -274,20 +298,50 @@ export async function findGone(db: Kysely<Database>, content: Content): Promise<
 }
 
 /**
- * Writes down which pictures a new version needs, so nobody can delete them. It also finds the ones
- * that someone wrote as an address in code.
+ * Writes down which pictures a version needs, so nobody can delete them. It keeps those of its
+ * earlier HTML too, because people got that.
  */
 export async function keepPictures(
   transaction: Kysely<Database>,
   versionId: string,
   { content, html }: { content: Content; html: unknown },
 ) {
+  const found = await lockPictures(transaction, content, html)
+  if (!found.length) return
+  await transaction
+    .insertInto('emailVersionPictures')
+    .values(found.map((pictureId) => ({ versionId, pictureId })))
+    .onConflict((row) => row.doNothing())
+    .execute()
+}
+
+/** The same for what is published of a synced pattern. */
+export async function keepPatternPictures(
+  transaction: Kysely<Database>,
+  patternId: string,
+  content: PatternContent,
+) {
+  const found = await lockPictures(transaction, content)
+  await transaction.deleteFrom('patternPictures').where('patternId', '=', patternId).execute()
+  if (!found.length) return
+  await transaction
+    .insertInto('patternPictures')
+    .values(found.map((pictureId) => ({ patternId, pictureId })))
+    .execute()
+}
+
+/** The pictures in it that are there, also the ones that someone wrote as an address in code. */
+async function lockPictures(
+  transaction: Kysely<Database>,
+  content: Pick<Content, 'blocks' | 'mjml'>,
+  html?: unknown,
+) {
   const find = (pattern: RegExp, value: unknown) =>
     [...JSON.stringify(value).matchAll(pattern)].map(([, id]) => id!.toLowerCase())
   const chosen = find(chosenPicture, content)
-  const written = find(writtenPicture, [content, html])
+  const written = find(writtenPicture, [content, html ?? ''])
   const ids = [...new Set([...chosen, ...written])]
-  if (!ids.length) return
+  if (!ids.length) return []
   const found = await transaction
     .selectFrom('pictures')
     .select('id')
@@ -299,11 +353,7 @@ export async function keepPictures(
   if (content.mjml === undefined && chosen.some((id) => !there.has(id))) {
     throw fail(409, 'A picture in this email was deleted. Choose another one.', 'picture-gone')
   }
-  if (!found.length) return
-  await transaction
-    .insertInto('emailVersionPictures')
-    .values(found.map(({ id }) => ({ versionId, pictureId: id })))
-    .execute()
+  return found.map(({ id }) => id)
 }
 
 /** The name of the file without its ending, because that can be another one afterwards. */

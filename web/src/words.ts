@@ -58,6 +58,9 @@ const en = {
       'There is already a theme with this name. Replace that one, or change the name in theme.json.',
     'no-template': 'This template does not exist any more.',
     'template-exists': 'There is already a template with this name. Choose another name.',
+    'no-pattern': 'This pattern does not exist any more.',
+    'pattern-not-finished': 'This pattern is not finished yet.',
+    'pattern-in-pattern': 'A synced pattern cannot have another synced pattern in it.',
     'draft-changed': 'Someone else changed this in the meantime. Reload the page to see it.',
     'nothing-new': 'Nothing has changed since the last version.',
     'not-finished': 'This email is not finished yet.',
@@ -71,8 +74,9 @@ const en = {
     'picture-too-large': 'This file is larger than 10 MB. Choose a smaller one.',
     'picture-too-heavy': 'This picture stays larger than 10 MB. Make it smaller first.',
     'too-many-pictures': 'Wait until your other pictures are uploaded.',
-    'picture-in-version': 'A published version of an email has this picture, so it has to stay.',
-    'picture-gone': 'A picture in this email was deleted. Choose another one.',
+    'picture-in-version':
+      'A published version or a synced pattern has this picture, so it has to stay.',
+    'picture-gone': 'One of the images was deleted. Choose another one.',
     'start-again': 'Another code was made in the meantime. Close this and start again.',
     'last-step': 'Administrators need an app or a passkey. Add another one first.',
     'no-step': 'This is switched off already.',
@@ -565,6 +569,10 @@ const nl: typeof en = {
       'Er is al een thema met deze naam. Vervang dat thema, of wijzig de naam in theme.json.',
     'no-template': 'Deze template bestaat niet meer.',
     'template-exists': 'Er is al een template met deze naam. Kies een andere naam.',
+    'no-pattern': 'Dit patroon bestaat niet meer.',
+    'pattern-not-finished': 'Dit patroon is nog niet klaar.',
+    'pattern-in-pattern':
+      'In een gesynchroniseerd patroon kan geen ander gesynchroniseerd patroon.',
     'draft-changed':
       'Iemand anders heeft dit intussen gewijzigd. Herlaad de pagina om het te zien.',
     'nothing-new': 'Er is niets gewijzigd sinds de laatste versie.',
@@ -583,8 +591,8 @@ const nl: typeof en = {
       'Deze afbeelding blijft groter dan 10 MB. Maak de afbeelding eerst kleiner.',
     'too-many-pictures': 'Wacht tot je andere afbeeldingen zijn geüpload.',
     'picture-in-version':
-      'Deze afbeelding zit in een gepubliceerde versie van een e-mail en moet dus blijven.',
-    'picture-gone': 'Een afbeelding in deze e-mail is verwijderd. Kies een andere.',
+      'Deze afbeelding zit in een gepubliceerde versie of een gesynchroniseerd patroon, en moet dus blijven.',
+    'picture-gone': 'Een van de afbeeldingen is verwijderd. Kies een andere.',
     'start-again': 'Er is intussen een andere code gemaakt. Sluit dit en begin opnieuw.',
     'last-step': 'Beheerders hebben een app of passkey nodig. Voeg eerst een andere toe.',
     'no-step': 'Dit is al uitgeschakeld.',

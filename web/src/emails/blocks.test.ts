@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import {
   Content,
+  duplicate,
   type Block,
   type Leaf,
   type Part,
@@ -9,7 +10,6 @@ import {
 import {
   closest,
   closestPlace,
-  duplicate,
   find,
   fromPieces,
   inOrder,

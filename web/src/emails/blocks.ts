@@ -40,8 +40,10 @@ export interface Step {
   column?: number
 }
 
-/** What someone can add. A pull quote is a quote with another look. */
+/** A pull quote is a quote with another look. */
 export type Kind = Block['type'] | 'pullQuote'
+/** What someone can add without a pattern. */
+export type NewKind = Exclude<Kind, 'pattern'>
 export const kindOf = (block: Block): Kind =>
   block.type === 'quote' && block.look === 'pull' ? 'pullQuote' : block.type
 export const isColumns = (block: Block): block is Columns => block.type === 'columns'
@@ -74,9 +76,11 @@ function change(blocks: Block[], edit: (list: Block[], spot: Spot) => Block[], s
   return edit(same ? blocks : inside, spot)
 }
 
-/** A group is only in the email itself, and a row is not in a column. */
+/** A group and a synced pattern are only in the email itself, and a row is not in a column. */
 export const fits = (type: Kind, { row, column }: Spot) =>
-  type === 'section' ? row === undefined : type !== 'columns' || column === undefined
+  type === 'section' || type === 'pattern'
+    ? row === undefined
+    : type !== 'columns' || column === undefined
 
 /** The closest place where a block fits: here, or after what it does not fit in. */
 export function closestPlace(blocks: Block[], type: Kind, place: Place): Place {
@@ -89,7 +93,7 @@ const nextLevel = (blocks: Block[]) =>
   leavesOf(blocks).some(({ type }) => type === 'heading' || type === 'cover') ? 2 : 1
 
 /** The first heading in an email is its title, and the ones after it are below that. */
-export function newBlock(type: Kind, id: string, blocks: Block[] = []): Block {
+export function newBlock(type: NewKind, id: string, blocks: Block[] = []): Block {
   switch (type) {
     case 'line':
       return { id, type }
@@ -268,20 +272,6 @@ export function closest(count: number, edge: number, share: number, now: number[
   return layouts[count]!.toSorted((a, b) => distance(a) - distance(b))[0]!
 }
 
-/** The same block, with ids of its own. */
-export function duplicate<Any extends Block>(block: Any, newId: () => string): Any
-export function duplicate(block: Block, newId: () => string): Block {
-  const id = newId()
-  const copy = <Any extends Block>(blocks: Any[]) => blocks.map((one) => duplicate(one, newId))
-  if (isGroup(block)) return { ...block, id, blocks: copy(block.blocks) }
-  if (!isColumns(block)) return { ...block, id }
-  return {
-    ...block,
-    id,
-    columns: block.columns.map((column) => ({ ...column, blocks: copy(column.blocks) })),
-  }
-}
-
 /** Where a block goes with the keyboard. Nothing when it cannot go there. */
 export function step(
   blocks: Block[],
@@ -313,8 +303,8 @@ export function step(
 /** Puts one block in a new group. Others can go in after that. */
 export const putInGroup = (blocks: Block[], id: string, newId: string): Block[] =>
   blocks.map((block) =>
-    block.id === id && !isGroup(block)
-      ? { ...(newBlock('section', newId) as Section), blocks: [block] }
+    block.id === id && fits(block.type, { row: '' })
+      ? { ...(newBlock('section', newId) as Section), blocks: [block as Section['blocks'][number]] }
       : block,
   )
 
@@ -328,7 +318,7 @@ export const inOrder = (blocks: Block[]): Block[] =>
 
 /** The fields for a person in a block, with what to write when one is empty. */
 export const partsOf = (block: Block): Part[] =>
-  isColumns(block) || isGroup(block) ? [] : textOf(block)
+  isColumns(block) || isGroup(block) || block.type === 'pattern' ? [] : textOf(block)
 
 /** Changes the fallback of one field everywhere in the block. */
 export function setFallback(block: Leaf, field: string, fallback: string): Leaf {

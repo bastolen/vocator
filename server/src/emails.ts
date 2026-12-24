@@ -9,17 +9,19 @@ import {
   findProblems,
   isGoodAddress,
   leavesOf,
+  patternsIn,
   Words,
   type Part,
   type Person,
   type Problem,
 } from './email-content.ts'
 import { mayEmail } from './email-limits.ts'
-import { fill, fillHtml, fillSubject, findMistake, render, toMjml } from './email-render.ts'
+import { fill, fillHtml, fillSubject, findMistake, toMjml } from './email-render.ts'
 import { fail } from './errors.ts'
-import { dropHtml, findHtml, keepHtml, listHtml, lockHtml } from './finished-html.ts'
+import { dropHtml, findHtml, finish, keepHtml, listHtml, lockHtml } from './finished-html.ts'
 import { previewHeaders } from './headers.ts'
 import type { Mail } from './mail.ts'
+import { findNoPattern, readContent, withPatterns } from './patterns.ts'
 import { findGone, keepPictures, picturesOf } from './pictures.ts'
 import { startContent, themeOf, type UsedTheme } from './themes.ts'
 
@@ -90,10 +92,6 @@ interface Options {
 /** The routes to write emails, at `/auth/api/emails`. The emails of Vocator itself are in `emails/`. */
 export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
   const router = Router()
-  const mediaOf = async (db: Kysely<Database>, content: Content) => ({
-    publicUrl,
-    pictures: await picturesOf(db, content),
-  })
 
   router.get('/', allow('emails.view'), async (_request, response) => {
     const emails = await db
@@ -148,14 +146,15 @@ export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
       .where('emailId', '=', id)
       .orderBy('number', 'desc')
       .execute()
-    const problems = await allProblemsOf(email.draft)
-    response.json({ ...email, problems, versions, people })
+    const draft = await readContent(db, email.draft)
+    response.json({ ...email, draft, problems: await allProblemsOf(draft), versions, people })
   })
 
   // The draft saves by itself, so this is not in the activity log.
   router.put('/:id', allow('emails.edit'), async (request, response) => {
     const { id } = Id.parse(request.params)
     const { name, content, from, to } = Draft.parse(request.body)
+    await checkSize(db, content)
     // One statement, so of two people who save at the same moment only one succeeds.
     const saved = await db
       .updateTable('emails')
@@ -208,12 +207,13 @@ export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
       if (email.publishedRevision === revision) {
         throw fail(409, 'Nothing changed since the last version.', 'nothing-new')
       }
-      if ((await problemsOf(email.draft)).length) {
-        throw fail(400, 'This email is not finished.', 'not-finished')
-      }
+      const problems = [
+        ...(await problemsOf(email.draft)),
+        ...(await findNoPattern(transaction, email.draft)),
+      ]
+      if (problems.length) throw fail(400, 'This email is not finished.', 'not-finished')
       const used = await themeOf(transaction, email.draft)
-      const media = await mediaOf(transaction, email.draft)
-      const { html, plain } = await render(email.draft, lookOf(used), media)
+      const { content, html, plain } = await finish(transaction, email.draft, used, publicUrl)
       const version = await transaction
         .insertInto('emailVersions')
         .values({
@@ -229,7 +229,7 @@ export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
         .returning(['id', 'number'])
         .executeTakeFirstOrThrow()
       await keepHtml(transaction, version.id, { html, plain })
-      await keepPictures(transaction, version.id, { content: email.draft, html })
+      await keepPictures(transaction, version.id, { content, html })
       await transaction
         .updateTable('emails')
         .set({ publishedRevision: revision })
@@ -327,10 +327,13 @@ export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
       .where('id', '=', id)
       .executeTakeFirst()
     if (!email) throw noEmail()
-    const { draft } = email
+    const draft = await readContent(db, email.draft)
     if (draft.mjml !== undefined) return void response.json({ mjml: draft.mjml })
-    const look = lookOf(await themeOf(db, draft))
-    response.json({ mjml: toMjml(draft, look, await mediaOf(db, draft)) })
+    const { theme, css } = await themeOf(db, draft)
+    // Code cannot follow a pattern, so this has what is in it now.
+    const all = await withPatterns(db, draft)
+    const pictures = await picturesOf(db, all)
+    response.json({ mjml: toMjml(all, { ...theme, css }, { publicUrl, pictures }) })
   })
 
   router.post('/:id/test', allow('emails.edit'), async (request, response) => {
@@ -386,21 +389,25 @@ export function emailsRouter({ db, allow, publicUrl, mail }: Options) {
       .where('id', '=', id)
       .executeTakeFirst()
     if (!email) throw noEmail()
-    const { name, draft } = email
+    const { name } = email
+    const draft = await readContent(db, email.draft)
     const { subject, replyTo } = draft
-    const look = lookOf(await themeOf(db, draft))
-    const made = await render(draft, look, await mediaOf(db, draft))
-    return { name, number: undefined, subject, replyTo, ...made }
+    const { html, plain } = await finish(db, draft, await themeOf(db, draft), publicUrl)
+    return { name, number: undefined, subject, replyTo, html, plain }
   }
 
-  /** Also the pictures that are gone. Publishing finds those itself, see `keepPictures`. */
+  /** Also the patterns and pictures that are gone. Publishing finds pictures in `keepPictures`. */
   const allProblemsOf = async (content: Content) => {
     const order = content.blocks.flatMap((block) =>
       [block, ...leavesOf([block])].map(({ id }) => id),
     )
     // What is about the whole email has no block, so it comes first.
     const placeOf = ({ at }: Problem) => order.findIndex((id) => at === id || at === `${id}-link`)
-    const problems = [...(await problemsOf(content)), ...(await findGone(db, content))]
+    const problems = [
+      ...(await problemsOf(content)),
+      ...(await findNoPattern(db, content)),
+      ...(await findGone(db, content)),
+    ]
     return problems.sort((one, other) => placeOf(one) - placeOf(other))
   }
 
@@ -414,7 +421,12 @@ async function problemsOf(content: Content): Promise<Problem[]> {
   return detail ? [...problems, { at: 'mjml', problem: 'code', detail }] : problems
 }
 
-const lookOf = ({ theme, css }: UsedTheme) => ({ ...theme, css })
+/** With what is in its synced patterns, an email has the same limits. */
+async function checkSize(db: Kysely<Database>, content: Content) {
+  if (!patternsIn(content.blocks).length) return
+  if (Content.safeParse(await withPatterns(db, content)).success) return
+  throw fail(400, 'This email is too long with its patterns.', 'too-large')
+}
 
 const newRevision = () => crypto.randomUUID().replaceAll('-', '')
 
@@ -438,7 +450,7 @@ async function lock(transaction: Kysely<Database>, id: string, revision: string)
   if (!email) throw noEmail()
   // Someone publishes or replaces only what they saw.
   if (email.revision !== revision) throw draftChanged()
-  return email
+  return { ...email, draft: await readContent(transaction, email.draft) }
 }
 
 async function newestNumber(db: Kysely<Database>, emailId: string) {

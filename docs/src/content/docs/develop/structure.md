@@ -34,6 +34,9 @@ sidebar:
 
 - **Pictures.** `pictures.ts` keeps them in PostgreSQL, so one copy of the database has everything. A
   file from outside always goes through `picture-file.ts` first, which makes a new picture of it.
+- **Patterns.** An email points to a synced pattern, and `withPatterns` in `patterns.ts` puts its blocks in
+  that place just before the HTML is made. A deleted pattern stays in the database until nothing points to
+  it, so `readContent` can still give its blocks.
 - **Finished HTML.** `finished-html.ts` keeps the HTML of published versions, each only once. A version can
   have several over time, and the newest is what people get. HTML never changes. Start with `lockHtml` in
   every transaction that adds or deletes some.

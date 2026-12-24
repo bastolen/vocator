@@ -25,6 +25,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { createPortal, flushSync } from 'react-dom'
 import {
+  duplicate,
   leavesOf,
   textOf,
   type Block,
@@ -37,7 +38,6 @@ import { useRoom } from '../use-room.ts'
 import { AnyBlock, blockIcons, type Tools, type Way } from './block.tsx'
 import {
   closestPlace,
-  duplicate,
   find,
   fits,
   inOrder,
@@ -55,7 +55,7 @@ import {
   step,
   swap,
   ungroup,
-  type Kind,
+  type NewKind,
   type Place,
   type Step,
 } from './blocks.ts'
@@ -261,7 +261,7 @@ export function Editor({
     return { ...found.place, index: found.place.index + 1 }
   }
 
-  function add(type: Kind, place = placeAfter()) {
+  function add(type: NewKind, place = placeAfter()) {
     const block = newBlock(type, newId(), now.current)
     show(insert(now.current, block, closestPlace(now.current, type, place)), block.id)
     // Someone who adds text wants to type. The menu gives the focus back to its button first.
@@ -710,10 +710,10 @@ function Adder({
   place,
   choices: types = kinds,
 }: {
-  onAdd: (type: Kind) => void
+  onAdd: (type: NewKind) => void
   /** Where the block comes: at the end of the email, or in an empty column or group. */
   place?: 'end' | 'inside'
-  choices?: readonly Kind[]
+  choices?: readonly NewKind[]
 }) {
   const text = useWords(emailWords)
   const phone = usePhone()

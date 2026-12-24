@@ -221,6 +221,10 @@ function checkTemplate(
   if (error) return void problems.push(...toProblems(error, ready, file))
   // Zod leaves out keys that it does not know, but a designer has to hear about a typing mistake.
   findExtra(ready, data, file, [], problems)
+  // Patterns are in the Vocator where someone made them, and not in a file.
+  data.blocks.forEach(({ type }, index) => {
+    if (type === 'pattern') problems.push({ problem: 'wrong', file, at: ['blocks', index, 'type'] })
+  })
   // Without a theme, nothing is known about its names.
   if (theme) checkValues(data, file, [], theme, problems)
 }

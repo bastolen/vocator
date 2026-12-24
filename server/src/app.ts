@@ -17,13 +17,14 @@ import { createMail, openMailSettings, type SendMail } from './mail.ts'
 import { pluginProvider } from './mail-providers.ts'
 import { mailRouter } from './mail-routes.ts'
 import { adminOnly, createAllow, listPermissions } from './permissions.ts'
+import { patternsRouter } from './patterns.ts'
 import { mediaRouter, picturesRouter } from './pictures.ts'
 import { importServerPart, listPlugins } from './plugins.ts'
 import { rolesRouter } from './roles.ts'
 import { createVault, useNewestSecret } from './secrets.ts'
 import { securityRouter } from './security.ts'
-import { createSettings, type Env } from './settings.ts'
 import { templatesRouter, themesRouter } from './themes.ts'
+import { createSettings, type Env } from './settings.ts'
 import { usersRouter } from './users.ts'
 import { trustProxy } from './visitor.ts'
 
@@ -118,8 +119,8 @@ export async function createApp({
   )
   app.get('/auth/api/auth/passkey/generate-authenticate-options', auth.handler)
   app.post('/auth/api/auth/change-password', auth.requireLogin, auth.changePassword)
-  // An email in code can be long. This comes first, because the other one refuses it.
-  app.use('/auth/api/emails', express.json({ limit: '2mb' }))
+  // An email or a pattern can be long. This comes first, because the other one refuses it.
+  app.use(['/auth/api/emails', '/auth/api/patterns'], express.json({ limit: '2mb' }))
   app.use('/auth/api', express.json())
 
   app.get('/api/health', async (_request, response) => {
@@ -170,6 +171,7 @@ export async function createApp({
   api.put('/account/mode', allow('signed-in'), auth.changeMode)
   api.use('/users', usersRouter({ db, auth, allow, mail }))
   api.use('/emails', emailsRouter({ db, allow, publicUrl, mail }))
+  api.use('/patterns', patternsRouter({ db, allow, publicUrl }))
   api.use('/pictures', picturesRouter({ db, allow }))
   api.use('/themes', themesRouter({ db, allow }))
   api.use('/templates', templatesRouter({ db, allow, publicUrl }))

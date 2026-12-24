@@ -1,6 +1,10 @@
 import type { Database } from '@vocator/plugin-kit/server'
 import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
-import type { Pieces } from './email-render.ts'
+import type { Content } from './email-content.ts'
+import { render, type Pieces } from './email-render.ts'
+import { withPatterns } from './patterns.ts'
+import { picturesOf } from './pictures.ts'
+import type { UsedTheme } from './themes.ts'
 
 // pg would turn a list into a list of PostgreSQL, so it has to be written as text.
 type List<T> = ColumnType<T, string, never>
@@ -28,6 +32,18 @@ declare module '@vocator/plugin-kit/server' {
 export interface Finished {
   html: Pieces
   plain: Pieces
+}
+
+/** Makes the HTML and the plain text, with what is in the synced patterns now. */
+export async function finish(
+  db: Kysely<Database>,
+  content: Content,
+  { theme, css }: UsedTheme,
+  publicUrl: string,
+) {
+  const all = await withPatterns(db, content)
+  const pictures = await picturesOf(db, all)
+  return { content: all, ...(await render(all, { ...theme, css }, { publicUrl, pictures })) }
 }
 
 /**

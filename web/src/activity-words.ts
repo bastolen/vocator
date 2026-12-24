@@ -62,6 +62,7 @@ const en = {
     to: 'To',
     alt: 'Alt text',
     template: 'Template',
+    synced: 'Synced',
   } as Record<string, string>,
   /** What someone used besides their password. */
   steps: { app: 'authenticator app', email: 'code by email', backup: 'backup code' } as Record<
@@ -81,6 +82,7 @@ const en = {
     theme: 'Themes',
     template: 'Templates',
     mail: 'Email',
+    pattern: 'Patterns',
     plugin: 'Plugins',
   } as Record<string, string>,
   kinds: {
@@ -260,6 +262,18 @@ const en = {
       label: 'Email settings changed',
       sentence: (who) => `${who} changed how Vocator sends email`,
     },
+    'pattern.made': {
+      label: 'Pattern made',
+      sentence: (who, what) => `${who} made the pattern ${what}`,
+    },
+    'pattern.renamed': {
+      label: 'Pattern renamed',
+      sentence: (who, what) => `${who} renamed the pattern ${what}`,
+    },
+    'pattern.deleted': {
+      label: 'Pattern deleted',
+      sentence: (who, what) => `${who} deleted the pattern ${what}`,
+    },
     'plugin.added': {
       label: 'Plugin added',
       sentence: (_who, what) => `The plugin ${what} was added`,
@@ -327,6 +341,7 @@ const nl: typeof en = {
     to: 'Aan',
     alt: 'Alt-tekst',
     template: 'Template',
+    synced: 'Gesynchroniseerd',
   },
   steps: { app: 'authenticator-app', email: 'code per e-mail', backup: 'back-upcode' },
   groups: {
@@ -342,6 +357,7 @@ const nl: typeof en = {
     theme: 'Thema’s',
     template: 'Templates',
     mail: 'E-mail',
+    pattern: 'Patronen',
     plugin: 'Plugins',
   },
   kinds: {
@@ -541,6 +557,18 @@ const nl: typeof en = {
     'mail.changed': {
       label: 'E-mailinstellingen gewijzigd',
       sentence: (who) => `${who} heeft gewijzigd hoe Vocator e-mail verstuurt`,
+    },
+    'pattern.made': {
+      label: 'Patroon gemaakt',
+      sentence: (who, what) => `${who} heeft het patroon ${what} gemaakt`,
+    },
+    'pattern.renamed': {
+      label: 'Patroon hernoemd',
+      sentence: (who, what) => `${who} heeft het patroon ${what} hernoemd`,
+    },
+    'pattern.deleted': {
+      label: 'Patroon verwijderd',
+      sentence: (who, what) => `${who} heeft het patroon ${what} verwijderd`,
     },
     'plugin.added': {
       label: 'Plugin toegevoegd',

@@ -24,11 +24,13 @@ import { words } from '../words.ts'
 import { accept, useUpload, type Picture } from './use-upload.ts'
 import { pictureWords } from './words.ts'
 
-/** Which emails and templates have a picture. */
+/** Which emails, templates and patterns have a picture. */
 interface Uses {
   versions: { id: string; name: string; numbers: number[] }[]
   drafts: { id: string; name: string }[]
   templates: { id: string; name: string }[]
+  /** `published` is for a synced pattern that emails show with this picture. */
+  patterns: { id: string; name: string; published: boolean }[]
 }
 
 /** Keeps a name from mixing up the direction of the sentence around it, as `<bdi>` does. */
@@ -386,10 +388,12 @@ function DeletePicture({
   const list = (names: string[]) => new Intl.ListFormat(locale).format(names)
   const name = isolate(picture.name)
 
-  if (uses.data && !uses.data.versions.length) {
+  const published = uses.data?.patterns.filter(({ published }) => published) ?? []
+  if (uses.data && !uses.data.versions.length && !published.length) {
     const namesOf = (uses: { name: string }[]) => list(uses.map(({ name }) => isolate(name)))
     const drafts = namesOf(uses.data.drafts)
     const templates = namesOf(uses.data.templates)
+    const patterns = namesOf(uses.data.patterns)
     const remove = async () => {
       if (await run(() => api(`/pictures/${picture.id}`, { method: 'DELETE' }))) onDone()
     }
@@ -406,6 +410,7 @@ function DeletePicture({
           [
             drafts && text.inDrafts(drafts),
             templates && text.inTemplates(templates),
+            patterns && text.inPatterns(patterns),
             text.deleteText,
             text.noUndo,
           ]
@@ -429,6 +434,9 @@ function DeletePicture({
                 <bdi>{name}</bdi>,{' '}
                 {text.versions(list(numbers.map((one) => number(one))), numbers.length)}
               </li>
+            ))}
+            {published.map(({ id, name }) => (
+              <li key={id}>{text.syncedPattern(isolate(name))}</li>
             ))}
           </ul>
         )}

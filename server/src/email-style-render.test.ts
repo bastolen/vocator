@@ -60,7 +60,7 @@ test('an email without style is exactly the same as before there was style', asy
     const before = await readFile(new URL(`./fixtures/${name}.html`, import.meta.url), 'utf8')
     expect(await htmlOf(content)).toBe(before)
     expect(await htmlOf({ ...content, style: {} })).toBe(before)
-    const empty = content.blocks.map((block) => ({ ...block, style: {} }))
+    const empty = content.blocks.map((block) => ({ ...block, style: {} }) as Block)
     expect(await htmlOf({ ...content, blocks: empty })).toBe(before)
   }
 })
@@ -319,7 +319,7 @@ test('a column with CSS of its own has it in the right place', async () => {
 test('CSS that is not allowed never gets into an email, also not from the database', async () => {
   const stored = email([leaf.text()], undefined)
   const bad = 'a { color: #aa0000 } b { background: url(//example.com) } </style><script>x</script>'
-  stored.blocks[0]!.style = { css: bad }
+  Object.assign(stored.blocks[0]!, { style: { css: bad } })
   stored.style = { css: bad }
   const html = await htmlOf(stored, { ...ownLook, css: bad })
   expect(html).not.toMatch(/#aa0000|url\(|<script/)
