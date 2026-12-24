@@ -80,6 +80,27 @@ test('a table of the wrong shape is refused', () => {
   expect(accepts(make({ rows: rows(1, 1), aligns: ['left'] }))).toBe(false)
 })
 
+test('details fold, and show everything where the tags are taken away', async () => {
+  const block: Block = {
+    id: 'd',
+    type: 'details',
+    summary: [text('Where <is> it?')] as never,
+    lines: [{ text: [text('At the '), text('studio', { bold: true })] }, { text: [firstName] }],
+  }
+  const { page, plain } = await show(email(block))
+  expect(page).toMatch(
+    /<details><summary[^>]*><strong>Where &#60;is&#62; it\?<\/strong><\/summary>/,
+  )
+  expect(plain).toBe('Where <is> it?\n\nAt the studio\n\nfriend')
+  expect((await show(email({ ...block, open: true }))).page).toContain('<details open="open">')
+  // What Gmail and Outlook leave: the summary on a line of its own, and all of the text.
+  expect(page.replace(/<\/?(details|summary)\b[^>]*>/g, '')).toMatch(
+    /<strong>Where &#60;is&#62; it\?<\/strong><div[^>]*><p[^>]*>At the <strong>studio/,
+  )
+  expect(accepts({ ...block, summary: [text('a', { link: 'https://example.com' })] })).toBe(true)
+  expect(accepts({ ...block, open: false })).toBe(false)
+})
+
 test('two colours mix', () => {
   expect(mix('#ffffff', '#000000', 0.5)).toBe('#808080')
 })
@@ -89,12 +110,19 @@ test('each block says what is missing', () => {
     findProblems(email({ id: 'a', ...block } as Block)).map(({ at, problem }) => `${at} ${problem}`)
   expect(problems({ type: 'table', rows: [[[], []]] })).toEqual(['a empty'])
   expect(problems({ type: 'table', rows: [[[text('b', { link: 'x' })]]] })).toEqual(['a link'])
+  const lines = [{ text: [text('b')] }]
+  expect(problems({ type: 'details', summary: [], lines })).toEqual(['a summary'])
+  expect(problems({ type: 'details', summary: [], lines: [] })).toEqual(['a empty'])
+  expect(problems({ type: 'details', summary: [text('b')], lines })).toEqual([])
 })
 
 test('nothing that someone writes becomes a tag', async () => {
   const bad = '"><script>alert(1)</script>{{firstName}}'
   const { page } = await show(
-    email({ id: 'a', type: 'table', rows: [[[text(bad)]]], caption: [text(bad)] as never }),
+    email(
+      { id: 'a', type: 'table', rows: [[[text(bad)]]], caption: [text(bad)] as never },
+      { id: 'b', type: 'details', summary: [text(bad)] as never, lines: [{ text: [text(bad)] }] },
+    ),
   )
   expect(page).not.toMatch(/<script/)
   expect(page.replace(/"[^"]*"/g, '')).not.toMatch(/alert\(1\)[^<]*>\s*$/)
@@ -119,7 +147,13 @@ test('the blocks work in a column, and with CSS', async () => {
 test('links in these blocks have their own place, the same in the HTML and the plain text', async () => {
   const link = 'https://example.com/a'
   const { html, plain } = await render(
-    email({ id: 'a', type: 'table', rows: [[[text('One', { link })], [text('Two', { link })]]] }),
+    email(
+      { id: 'a', type: 'table', rows: [[[text('One', { link })], [text('Two', { link })]]] },
+      {
+        ...{ id: 'b', type: 'details', summary: [text('More')] as never },
+        lines: [{ text: [text('Three', { link: 'https://example.com/b' })] }],
+      },
+    ),
   )
   const linksIn = (pieces: Pieces) =>
     pieces.flatMap((piece) =>
@@ -128,6 +162,7 @@ test('links in these blocks have their own place, the same in the HTML and the p
   expect(linksIn(html)).toEqual([
     [1, link],
     [2, link],
+    [3, 'https://example.com/b'],
   ])
   expect(linksIn(plain)).toEqual(linksIn(html))
 })

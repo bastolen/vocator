@@ -55,7 +55,7 @@ export function TextPart({
   })
   const isEmpty = lines.every(({ text }) => !text.length)
   return (
-    <div onFocus={() => onActive({ editor, rich: kind === 'cell' })}>
+    <div onFocus={() => onActive({ editor, rich: kind === 'cell' || kind === 'paragraphs' })}>
       <EditText editor={editor} empty={isEmpty ? empty : undefined} className={className} />
     </div>
   )

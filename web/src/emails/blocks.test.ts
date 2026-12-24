@@ -392,7 +392,7 @@ test('the fallback of a field changes in every part of a cover', () => {
   expect(setFallback(image, 'firstName', 'you')).toBe(image)
 })
 
-test('the fallback of a field changes in every text of a table', () => {
+test('the fallback of a field changes in every text of a table and details', () => {
   const name = (fallback: string) => ({
     type: 'field' as const,
     field: 'firstName' as const,
@@ -403,8 +403,15 @@ test('the fallback of a field changes in every text of a table', () => {
     rows: [[[words('Hi')], [name(fallback)]]],
   })
   expect(setFallback(table('you'), 'firstName', 'friend')).toEqual(table('friend'))
+  const details = (fallback: string): Leaf => ({
+    ...{ id: 'b', type: 'details', summary: [name(fallback)] },
+    lines: [{ text: [name(fallback)] }],
+  })
+  expect(setFallback(details('you'), 'firstName', 'friend')).toEqual(details('friend'))
 })
 
-test('the server takes a new table', () => {
-  expect(show([newBlock('table', 'n')])).toBe('n')
+test('every new block is one that the server takes', () => {
+  for (const type of ['table', 'details'] as const) {
+    expect(show([newBlock(type, 'n')])).toBe('n')
+  }
 })

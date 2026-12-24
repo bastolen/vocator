@@ -207,8 +207,8 @@ const off = {
   undoRedo: false,
 } as const
 
-/** `cell` is one paragraph with bold, italic and links. */
-export type Kind = 'text' | 'heading' | 'button' | 'list' | 'quote' | 'cell'
+/** `paragraphs` is a text without lists, and `cell` is one paragraph with bold, italic and links. */
+export type Kind = 'text' | 'heading' | 'button' | 'list' | 'quote' | 'paragraphs' | 'cell'
 
 function extensions(
   kind: Kind,
@@ -244,6 +244,7 @@ function extensions(
       field,
     ]
   }
+  if (kind === 'paragraphs') return [StarterKit.configure({ ...off, ...lists, link }), field]
   if (kind === 'cell') {
     return [
       StarterKit.configure({ ...off, ...lists, link, document: false }),

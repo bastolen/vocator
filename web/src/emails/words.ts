@@ -75,6 +75,7 @@ const en = {
     pullQuote: 'Pull quote',
     button: 'Button',
     table: 'Table',
+    details: 'Details',
     columns: 'Columns',
     line: 'Divider',
     spacer: 'Spacer',
@@ -96,6 +97,8 @@ const en = {
     button: 'Button',
     header: 'Header',
     caption: 'Write a caption',
+    summary: 'Write a summary',
+    details: 'Write the text that folds',
   },
   turnInto: 'Turn into',
   tableRow: (place: string) => `Row ${place}`,
@@ -122,6 +125,11 @@ const en = {
   notAllPasted: 'Not everything fits',
   notAllPastedText: (rows: string, columns: string) =>
     `A table has at most ${rows} rows and ${columns} columns. The rest is left out.`,
+  summary: 'Summary',
+  detailsText: 'Text that folds',
+  openAtStart: 'Open at the start',
+  detailsLimit:
+    'Only some email programs, such as Apple Mail, can fold the text. In all others, such as Gmail and Outlook, people always see all of it.',
   toolsOf: (block: string) => `Tools: ${block}`,
   settings: 'Settings',
   email: 'Email',
@@ -221,9 +229,11 @@ const en = {
                   ? `${block}: write an alt text${place ? ` for picture ${place}` : ''}. Without a link, you can also turn on Decorative.`
                   : problem === 'button'
                     ? `${block}: write a text for the button, or take its link away.`
-                    : problem === 'link'
-                      ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
-                      : `${block}: write something, or delete it.`,
+                    : problem === 'summary'
+                      ? `${block}: write both the summary and the text.`
+                      : problem === 'link'
+                        ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
+                        : `${block}: write something, or delete it.`,
 
   nothingInside: (block: string) => `${block}: add a block to it, or delete it.`,
 
@@ -347,6 +357,7 @@ const nl: typeof en = {
     pullQuote: 'Uitgelicht citaat',
     button: 'Knop',
     table: 'Tabel',
+    details: 'Details',
     columns: 'Kolommen',
     line: 'Scheidingslijn',
     spacer: 'Witruimte',
@@ -368,6 +379,8 @@ const nl: typeof en = {
     button: 'Knop',
     header: 'Kop',
     caption: 'Schrijf een bijschrift',
+    summary: 'Schrijf een samenvatting',
+    details: 'Schrijf de tekst die inklapt',
   },
   turnInto: 'Omzetten naar',
   tableRow: (place) => `Rij ${place}`,
@@ -394,6 +407,11 @@ const nl: typeof en = {
   notAllPasted: 'Niet alles past',
   notAllPastedText: (rows, columns) =>
     `Een tabel heeft hoogstens ${rows} rijen en ${columns} kolommen. De rest is weggelaten.`,
+  summary: 'Samenvatting',
+  detailsText: 'Tekst die inklapt',
+  openAtStart: 'Open aan het begin',
+  detailsLimit:
+    'Alleen sommige e-mailprogramma’s, zoals Apple Mail, kunnen de tekst inklappen. In alle andere, zoals Gmail en Outlook, zien mensen altijd alles.',
   toolsOf: (block) => `Gereedschap: ${block}`,
   settings: 'Instellingen',
   email: 'E-mail',
@@ -487,9 +505,11 @@ const nl: typeof en = {
                   ? `${block}: schrijf een alt-tekst${place ? ` voor afbeelding ${place}` : ''}. Zonder link kun je ook Decoratief aanzetten.`
                   : problem === 'button'
                     ? `${block}: schrijf een tekst voor de knop, of haal de link weg.`
-                    : problem === 'link'
-                      ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
-                      : `${block}: schrijf iets, of verwijder dit blok.`,
+                    : problem === 'summary'
+                      ? `${block}: schrijf de samenvatting en de tekst.`
+                      : problem === 'link'
+                        ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
+                        : `${block}: schrijf iets, of verwijder dit blok.`,
 
   nothingInside: (block) => `${block}: voeg er een blok aan toe, of verwijder dit blok.`,
 

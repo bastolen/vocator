@@ -149,6 +149,15 @@ const leaves = [
     caption: PlainParts.optional(),
     style,
   }),
+  z.object({
+    id,
+    type: z.literal('details'),
+    summary: PlainParts,
+    lines: z.array(Line).max(500),
+    /** Open at the start. */
+    open: z.literal(true).optional(),
+    style,
+  }),
 ] as const
 const Leaf = z.discriminatedUnion('type', leaves)
 
@@ -253,7 +262,7 @@ export const isGoodAddress = (address: string) =>
 export interface Problem {
   /** `subject`, `replyTo`, `blocks`, `mjml`, the id of a block, or that id with `-link`. */
   at: string
-  problem: 'empty' | 'link' | 'address' | 'code' | 'picture' | 'gone' | 'alt' | 'button'
+  problem: 'empty' | 'link' | 'address' | 'code' | 'picture' | 'gone' | 'alt' | 'button' | 'summary'
   /** Which picture of a gallery, from 1. */
   place?: number
   /** What MJML says about it, in English. */
@@ -322,11 +331,14 @@ export const textOf = (block: Leaf): Part[] =>
           ? block.items.flatMap(({ text }) => text)
           : block.type === 'table'
             ? [...(block.caption ?? []), ...block.rows.flat(2)]
-            : block.text
+            : block.type === 'details'
+              ? [...block.summary, ...block.lines.flatMap(({ text }) => text)]
+              : block.text
 
 export type List = Extract<Leaf, { type: 'list' }>
 export type Quote = Extract<Leaf, { type: 'quote' }>
 export type Table = Extract<Leaf, { type: 'table' }>
+export type Details = Extract<Leaf, { type: 'details' }>
 
 /** An item with the items below it. */
 export interface Branch {
@@ -398,6 +410,11 @@ export function findProblems({ subject, replyTo, blocks, mjml }: Content): Probl
       if (isPicture(leaf)) continue
       const text = textOf(leaf)
       if (isEmpty(text)) problems.push({ at: leaf.id, problem: 'empty' })
+      else if (
+        leaf.type === 'details' &&
+        (isEmpty(leaf.summary) || isEmpty(leaf.lines.flatMap(({ text }) => text)))
+      )
+        problems.push({ at: leaf.id, problem: 'summary' })
       else if (text.some(({ link }) => link !== undefined && !isGoodLink(link.trim())))
         problems.push({ at: leaf.id, problem: 'link' })
       if (leaf.type === 'button' && !isGoodLink(leaf.link.trim()))

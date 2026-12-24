@@ -121,6 +121,7 @@ const optionsOf: Record<string, Options> = {
     border: { border: 'first' },
     spacing: { innerPadding: 'menu', padding: 'menu' },
   },
+  details: words,
   spacer: { color: { background: 'menu' }, border: { border: 'advanced' } },
   columns: {
     layout: { verticalAlign: 'first', gap: 'first', reverse: 'advanced' },

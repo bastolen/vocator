@@ -14,7 +14,7 @@ HTML and use it somewhere else.
 1. Choose **New email** and give it a name. Only people who work in your Vocator see the name.
 2. Under **Details**, write the subject and the preview text. The inbox shows the preview text after the
    subject.
-3. Under **Editor**, add blocks: a heading, a text, a list, a quote, a button, a table,
+3. Under **Editor**, add blocks: a heading, a text, a list, a quote, a button, a table, details,
    columns, a group, a divider, a spacer, or one of the
    [blocks with pictures](#pictures). Choose one at the side, or drag it to its place.
 
@@ -79,6 +79,16 @@ has to. A table has at most 100 rows and 10 columns.
 
 On a phone a table stays a table, and long texts go on on the next line. Words do not break, so with more
 than four columns the table can be wider than the screen. People then have to scroll sideways.
+
+## Details
+
+**Details** has a summary, and a text that folds when someone clicks the summary. In the settings you
+choose whether it is open at the start.
+
+:::note
+Only some email programs, such as Apple Mail, can fold the text. In all others, such as Gmail and Outlook,
+people always see all of it. So never write something like “click here to read more”.
+:::
 
 ## The whole email
 

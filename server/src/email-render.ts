@@ -28,6 +28,7 @@ import { drawSpacer, hideSpacers } from './email-blocks/spacer.ts'
 import { drawCover, plainCover } from './email-blocks/cover.ts'
 import { drawGallery, plainGallery } from './email-blocks/gallery.ts'
 import { drawImage, plainImage, withHeights } from './email-blocks/image.ts'
+import { drawDetails, plainDetails } from './email-blocks/details.ts'
 import { drawTable, plainTable } from './email-blocks/table.ts'
 import { scopeCss, type Home } from './email-css.ts'
 import {
@@ -171,8 +172,9 @@ export async function render(content: Content, theme: Theme = ownLook, media = n
       if (block.type === 'image' || block.type === 'video') return plainImage(block, sameLink)
       if (block.type === 'gallery') return plainGallery(block, sameLink)
       if (block.type === 'cover') return plainCover(block, put, sameLink)
-      if (block.type === 'table')
-        return plainTable(block, (parts) => plainRich(parts, put, sameLink))
+      const rich = (parts: Part[]) => plainRich(parts, put, sameLink)
+      if (block.type === 'table') return plainTable(block, rich)
+      if (block.type === 'details') return plainDetails(block, rich)
       const text = write(block.text, put)
       if (block.type !== 'button') return text
       return [text, sameLink(goodLink(block) ?? '')].filter(Boolean).join(': ')
@@ -294,6 +296,7 @@ const homes: Home[] = [
       ['heading', ' > div > *'],
       ['button', `${cell} > *`],
       ['table', ' > table'],
+      ['details', ' > div'],
     ],
   },
   {
@@ -731,6 +734,8 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node {
       return drawCover(block, final, groups, tools, css.add('cover', block.style))
     case 'table':
       return drawTable(block, own())
+    case 'details':
+      return drawDetails(block, own())
     case 'heading': {
       const level = block.level ?? 1
       const weight = bold ? '' : ';font-weight:400'

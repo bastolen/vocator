@@ -125,6 +125,8 @@ export function newBlock(type: Kind, id: string, blocks: Block[] = []): Block {
         ...{ id, type, headerRow: true },
         rows: Array.from({ length: 3 }, () => Array.from({ length: 3 }, () => [])),
       }
+    case 'details':
+      return { id, type, summary: [], lines: [{ text: [] }] }
     case 'columns':
       return { id, type, columns: [1, 1].map((width) => ({ width, blocks: [] })) }
     case 'spacer':
@@ -351,6 +353,10 @@ export function setFallback(block: Leaf, field: string, fallback: string): Leaf 
       rows: rows.map((cells) => cells.map(change)),
       ...(caption && { caption: change(caption) }),
     }
+  }
+  if (block.type === 'details') {
+    const lines = block.lines.map((line): Line => ({ ...line, text: change(line.text) }))
+    return { ...block, summary: change(block.summary), lines }
   }
   return { ...block, text: change(block.text) }
 }
