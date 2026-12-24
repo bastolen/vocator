@@ -1,0 +1,66 @@
+import { api } from '@vocator/plugin-kit/screen'
+import { useCallback, useEffect, useState } from 'react'
+import type { ContactChanges } from '../../../server/src/contact-events.ts'
+
+/** Something that happened with a contact. */
+export interface ContactEvent {
+  id: string
+  at: string
+  /** One of a plugin looks like `hello:greeted`. */
+  kind: string
+  userName: string | null
+  details: ContactChanges & { what?: string; detail?: string }
+  note: string | null
+  changedAt: string | null
+  mayEdit: boolean
+  mayDelete: boolean
+}
+
+export type Only = '' | 'notes' | 'changes' | 'plugins'
+
+interface Answer {
+  events: ContactEvent[]
+  /** Whether there are older ones. */
+  more: boolean
+}
+
+const pageSize = 25
+
+/**
+ * Loads the timeline again when `contact` does. What was there stays until then, so the page does not
+ * jump. Older events come by asking for a longer list, so none is in it twice after a change.
+ */
+export function useTimeline(contact: { id: string }, only: Only) {
+  const { id } = contact
+  const [limit, setLimit] = useState(pageSize)
+  const [answer, setAnswer] = useState<{ data?: Answer; failed?: unknown; of?: string }>({})
+  const [round, setRound] = useState(0)
+  const path = `/contacts/${id}/events?limit=${limit}${only && `&only=${only}`}`
+
+  useEffect(() => {
+    let current = true
+    api<Answer>(path).then(
+      (data) => current && setAnswer({ data, of: path }),
+      (failed) => current && setAnswer({ failed, of: path }),
+    )
+    return () => {
+      current = false
+    }
+  }, [path, contact, round])
+
+  const reload = useCallback(() => setRound((round) => round + 1), [])
+  const { data, failed, of } = answer
+  return {
+    data,
+    reload,
+    onRetry: () => {
+      setAnswer({})
+      reload()
+    },
+    /** Whether it still waits for what someone asked for last. */
+    waiting: of !== path,
+    showOlder: () => setLimit((limit) => limit + pageSize),
+    restart: () => setLimit(pageSize),
+    state: failed ? ('failed' as const) : data ? ('ready' as const) : ('loading' as const),
+  }
+}

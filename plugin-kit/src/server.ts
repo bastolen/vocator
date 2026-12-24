@@ -106,6 +106,21 @@ export interface ActivityEntry {
   address?: string
 }
 
+/** Something for the timeline of a contact. */
+export interface NewContactEvent {
+  contactId: string
+  /** One of the keys under `contactEvents` in the package.json of the plugin. */
+  kind: string
+  /** The colleague who did it: `request.user.id`. Leave it out for what the contact did. */
+  userId?: string
+  /** When it was. Without it, it is now. */
+  at?: Date
+  /** For `{what}` in the title, such as the number of an order. */
+  what?: string
+  /** A line under the title. */
+  detail?: string
+}
+
 /** One thing to fill in for a mail provider, such as an API key. It is text, and never empty. */
 export interface MailSetting {
   /** Its name in .env. For a plugin it starts with the id of the plugin: `HELLO_API_KEY`. */
@@ -283,6 +298,12 @@ export interface PluginContext {
    * What a colleague does with a contact is no activity.
    */
   contactWasActive(db: Kysely<Database>, contactId: string, at?: Date): Promise<void>
+  /**
+   * Adds something to the timeline of a contact. Give it the transaction of the change, so there is
+   * never one without the other. Everyone who sees the contact can read it. When the contact did it
+   * themselves, call `contactWasActive` too.
+   */
+  addContactEvent(db: Kysely<Database>, event: NewContactEvent): Promise<void>
   /**
    * Adds a field to contacts, the first time that the plugin starts. The field and its values stay
    * when the plugin is gone, and a field that people deleted does not come back. The values are in

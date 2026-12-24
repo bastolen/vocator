@@ -1,5 +1,5 @@
-import { CursorClickIcon, EnvelopeOpenIcon } from '@phosphor-icons/react'
-import { Page, Timeline } from '@vocator/ui-kit'
+import { CursorClickIcon, DotsThreeIcon, EnvelopeOpenIcon, NoteIcon } from '@phosphor-icons/react'
+import { IconButton, Menu, Page, Timeline } from '@vocator/ui-kit'
 import preview from '../.storybook/preview.tsx'
 
 /**
@@ -7,6 +7,7 @@ import preview from '../.storybook/preview.tsx'
  *
  * - Start each line with what someone did: "Opened Autumn open evening".
  * - Right under the title of a screen, set `heading` to `h2`. Inside a `Section`, leave it out.
+ * - Put what people can do with one line in `actions`, as a menu with three dots.
  * - Use `person` when it matters who did it, and `icon` when it matters what it was.
  */
 const meta = preview.meta({
@@ -75,5 +76,40 @@ export const OnAScreen = meta.story(function Example() {
         ]}
       />
     </Page>
+  )
+})
+
+/** A line that people can change. The label of the button says which line it is for. */
+export const WithActions = meta.story(function Example() {
+  return (
+    <Timeline
+      days={[
+        {
+          title: 'Today',
+          events: [
+            {
+              id: '1',
+              time: '11:20',
+              icon: NoteIcon,
+              title: 'Noor Visser wrote a note',
+              detail: 'Called about parking.',
+              actions: (
+                <Menu
+                  align="end"
+                  items={[
+                    { label: 'Edit note', onSelect: () => {} },
+                    { label: 'Delete note', danger: true, onSelect: () => {} },
+                  ]}
+                  trigger={(open) => (
+                    <IconButton {...open} icon={DotsThreeIcon} label="More for the note of 11:20" />
+                  )}
+                />
+              ),
+            },
+            { id: '2', time: '09:40', icon: EnvelopeOpenIcon, title: 'Opened Autumn open evening' },
+          ],
+        },
+      ]}
+    />
   )
 })

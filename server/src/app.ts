@@ -8,6 +8,7 @@ import { activityRouter } from './activity-routes.ts'
 import { addressesRouter, createAddresses } from './addresses.ts'
 import { createAuth } from './auth.ts'
 import { addPluginField, contactFieldsRouter, type FieldTypes } from './contact-fields.ts'
+import { addEvent } from './contact-events.ts'
 import { contactsRouter, contactWasActive } from './contacts.ts'
 import { emailsRouter } from './emails.ts'
 import { mergeSourcesRouter } from './merge-sources.ts'
@@ -27,6 +28,7 @@ import {
   importServerPart,
   listPlugins,
   type PluginBlockInfo,
+  type PluginContactEvent,
   type PluginFieldType,
   type PluginMenu,
   type PluginPart,
@@ -37,6 +39,7 @@ import { createVault, useNewestSecret } from './secrets.ts'
 import { securityRouter } from './security.ts'
 import { templatesRouter, themesRouter } from './themes.ts'
 import { createSettings, type Env } from './settings.ts'
+import { timelineRouter } from './timeline.ts'
 import { usersRouter } from './users.ts'
 import { trustProxy } from './visitor.ts'
 
@@ -71,6 +74,7 @@ interface PluginInfo {
   blocks: PluginBlockInfo[]
   parts: PluginPart[]
   fieldTypes: PluginFieldType[]
+  contactEvents: PluginContactEvent[]
   error: string | null
   screen: string | null
   style: string | null
@@ -189,6 +193,7 @@ export async function createApp({
   // Plugins start later, and add their types of fields then.
   const fieldTypes: FieldTypes = new Map()
   api.use('/contacts', contactsRouter({ db, allow, fieldTypes }))
+  api.use('/contacts', timelineRouter({ db, allow }))
   api.use('/contact-fields', contactFieldsRouter({ db, allow, fieldTypes }))
   // Plugins start later, and add their blocks then.
   const maker = { publicUrl, plugins: createPluginBlocks() }
@@ -229,6 +234,7 @@ export async function createApp({
     blocks,
     parts,
     fieldTypes: ownTypes,
+    contactEvents,
     mergeSources,
     problem = null,
     serverFile,
@@ -249,6 +255,13 @@ export async function createApp({
           db,
           allow,
           contactWasActive,
+          async addContactEvent(db, { contactId, kind, userId, at, what, detail }) {
+            if (!contactEvents.some(({ key }) => key === kind)) {
+              throw new Error(`"${kind}" is not under "contactEvents" in the package.json.`)
+            }
+            const details = { what, detail }
+            await addEvent(db, { contactId, kind: `${id}:${kind}`, userId, at, details })
+          },
           addContactField: (field) => addPluginField(db, { id, title, types: ownTypes }, field),
           checkFieldType(key, check) {
             if (!ownTypes.some((known) => known.key === key)) {
@@ -312,6 +325,7 @@ export async function createApp({
       blocks,
       parts,
       fieldTypes: ownTypes,
+      contactEvents,
       error,
       screen: screenDir ? `${files}/index.js` : null,
       style: screenDir && existsSync(join(screenDir, 'style.css')) ? `${files}/style.css` : null,

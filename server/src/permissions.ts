@@ -46,14 +46,14 @@ export const corePermissions: PermissionGroup[] = [
     permissions: [
       {
         ...{ key: 'contacts.view', ...usualTitles.view!, owned: true },
-        description: 'See contacts with their details, tags and owner.',
-        descriptions: { nl: 'Contacten zien, met hun gegevens, tags en eigenaar.' },
+        description: 'See contacts with their details, tags, owner, notes and timeline.',
+        descriptions: { nl: 'Contacten zien, met hun gegevens, tags, eigenaar, notities en tijdlijn.' },
       },
       {
         ...{ key: 'contacts.edit', ...usualTitles.edit!, owned: true, needs: 'contacts.view' },
-        description: 'Add contacts, and change their details, tags and owner.',
+        description: 'Add contacts, change their details, tags and owner, and write notes.',
         descriptions: {
-          nl: 'Contacten toevoegen, en hun gegevens, tags en eigenaar wijzigen.',
+          nl: 'Contacten toevoegen, hun gegevens, tags en eigenaar wijzigen, en notities schrijven.',
         },
       },
       {

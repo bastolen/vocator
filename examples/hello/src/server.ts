@@ -21,6 +21,7 @@ const plugin: ServerPlugin = async ({
   migrate,
   allow,
   record,
+  addContactEvent,
   addEmailBlock,
   addEmailPattern,
   checkFieldType,
@@ -100,23 +101,31 @@ const plugin: ServerPlugin = async ({
   // POST /auth/api/plugins/hello/contacts/:id/greet
   router.post('/contacts/:id/greet', allow('hello.greet'), async (request, response) => {
     const { id } = Contact.parse(request.params)
-    const greeted = await db
-      .insertInto('helloContacts')
-      .columns(['contactId', 'greetings'])
-      .expression((row) =>
-        row
-          .selectFrom('contacts')
-          .select(['id as contactId', sql<number>`1`.as('greetings')])
-          .where('id', '=', id)
-          .where(request.user.reach('contacts.view', 'contacts.ownerId')),
-      )
-      .onConflict((conflict) =>
-        conflict
-          .column('contactId')
-          .doUpdateSet({ greetings: sql<number>`hello_contacts.greetings + 1` }),
-      )
-      .returning('greetings')
-      .executeTakeFirst()
+    const greeted = await db.transaction().execute(async (transaction) => {
+      const greeted = await transaction
+        .insertInto('helloContacts')
+        .columns(['contactId', 'greetings'])
+        .expression((row) =>
+          row
+            .selectFrom('contacts')
+            .select(['id as contactId', sql<number>`1`.as('greetings')])
+            .where('id', '=', id)
+            .where(request.user.reach('contacts.view', 'contacts.ownerId')),
+        )
+        .onConflict((conflict) =>
+          conflict
+            .column('contactId')
+            .doUpdateSet({ greetings: sql<number>`hello_contacts.greetings + 1` }),
+        )
+        .returning('greetings')
+        .executeTakeFirst()
+      // In the timeline of the contact, together with the greeting itself.
+      if (greeted) {
+        const userId = request.user.id
+        await addContactEvent(transaction, { contactId: id, kind: 'greeted', userId })
+      }
+      return greeted
+    })
     response.status(greeted ? 200 : 404).json({ greetings: greeted?.greetings ?? 0 })
   })
 }
