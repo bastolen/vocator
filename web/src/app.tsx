@@ -115,7 +115,7 @@ function Workspace({
   const settings = user.may('users.view') ? '/settings/users' : '/settings/account'
   const menu = useMenu(withScreen)
   return (
-    <div className="flex min-h-screen flex-col">
+    <div data-app className="flex min-h-screen flex-col">
       <SkipLink to="content" />
       <div className="contents max-sm:hidden">
         <TopMenu

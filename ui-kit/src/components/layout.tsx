@@ -15,11 +15,21 @@ export interface PageProps {
   back?: string
   /** Use wine only when people are moving on this screen right now. */
   surface?: 'white' | 'wine'
+  /** For an editor that fills the window. In a low window, the rest of the page takes less room. */
+  compact?: boolean
   children?: ReactNode
 }
 
 /** Every screen starts with this. */
-export function Page({ title, intro, actions, back, surface = 'white', children }: PageProps) {
+export function Page({
+  title,
+  intro,
+  actions,
+  back,
+  surface = 'white',
+  compact,
+  children,
+}: PageProps) {
   const text = useText()
   useEffect(() => {
     document.title = `${title} | Vocator`
@@ -28,7 +38,10 @@ export function Page({ title, intro, actions, back, surface = 'white', children 
     <div
       data-surface={surface}
       data-page={surface}
-      className="flex min-h-full flex-col gap-6 px-14 py-7 max-lg:px-8 max-sm:gap-4 max-sm:px-4 max-sm:py-4"
+      className={cx(
+        'flex min-h-full flex-col gap-6 px-14 py-7 max-lg:px-8 max-sm:gap-4 max-sm:px-4 max-sm:py-4',
+        compact && 'sm:low:gap-3 sm:low:py-3',
+      )}
     >
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 max-sm:gap-x-3">
         <div className="min-w-0">
@@ -46,6 +59,7 @@ export function Page({ title, intro, actions, back, surface = 'white', children 
               className={cx(
                 'font-display text-title font-bold tracking-[-0.012em] text-balance rtl:tracking-normal',
                 back && 'max-sm:text-[28px] max-sm:leading-[34px]',
+                compact && 'sm:low:text-heading',
               )}
             >
               {title}

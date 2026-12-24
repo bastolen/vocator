@@ -212,7 +212,7 @@ export function Editor({
   const middle = useRef<HTMLDivElement>(null)
   const free = useRef<HTMLSpanElement>(null)
   // The space below it is that of `Page`.
-  const { element: desk, room } = useRoom({ least: 380, below: 28 })
+  const { element: desk, room } = useRoom({ least: 200 })
   const history = useHistory(content, onChange)
   const rootName = inPattern ? ofPattern.pattern : text.email
   const { now } = history
@@ -603,7 +603,7 @@ export function Editor({
         ref={desk}
         style={{ height: room }}
         className={cx(
-          '@container/desk flex gap-4 rounded-float bg-surface-strong p-4 max-sm:-mx-4 max-sm:rounded-none max-sm:p-3',
+          '@container/desk flex gap-4 rounded-float bg-surface-strong p-4 sm:low:p-2.5 max-sm:-mx-4 max-sm:rounded-none max-sm:p-3',
           !room && 'items-start',
         )}
       >
@@ -613,6 +613,7 @@ export function Editor({
           onAdd={(type) => add(type)}
           onPattern={(pattern) => addPattern(pattern)}
           onGrab={grab}
+          isLow={!!room && room < 400}
           className={cx('hidden @3xl/desk:flex', room ? 'shrink-0' : stickyAdder)}
         />
         <div
@@ -651,9 +652,9 @@ export function Editor({
           <div
             ref={scroller}
             className={cx(
-              '-mx-1 mt-3 rounded-tag px-1 pt-5 @max-lg/email:mt-10',
+              '-mx-1 mt-3 rounded-tag px-1 pt-5 sm:low:mt-1 @max-lg/email:mt-10',
               // The room at the sides is for the frame around the chosen block.
-              !!room && 'min-h-0 grow scroll-py-6 overflow-y-auto',
+              !!room && 'relative min-h-0 grow scroll-py-6 overflow-y-auto',
               // Around all of it, so it is in view wherever someone scrolled to.
               whole && !chosen && 'outline-2 outline-offset-2 outline-action',
               // Custom CSS cannot put anything over the rest of Vocator.
@@ -846,7 +847,7 @@ function Path({
     return nameOfKind(find(blocks, step.id)!.block)
   }
   return (
-    <nav aria-label={text.path} className="shrink-0 pt-2">
+    <nav aria-label={text.path} className="shrink-0 pt-2 sm:low:pt-1">
       <ol className="flex flex-wrap items-center text-small">
         {steps.map((step, index) => (
           <li key={index} className="flex items-center">
@@ -868,8 +869,11 @@ function Path({
   )
 }
 
-/** A panel is as high as the editor. When the whole page scrolls, it stays in view. */
-const filled = 'shrink-0 overflow-y-auto'
+/**
+ * A panel is as high as the editor. When the whole page scrolls, it stays in view. Without `relative`,
+ * the hidden texts for screen readers in it do not scroll along, and make the page longer.
+ */
+const filled = 'relative shrink-0 overflow-y-auto'
 /** This one scrolls inside. */
 const stickyAdder = 'sticky top-20 h-[calc(100dvh-6rem)] shrink-0'
 const sticky = 'sticky top-20 max-h-[calc(100dvh-6rem)] shrink-0 overflow-y-auto'
