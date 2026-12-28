@@ -613,3 +613,136 @@ test('a campaign that looks at itself does not count the run that asks', async (
   await run()
   expect(await runs(id)).toMatchObject([{ step: null, reason: 'end' }])
 })
+
+const act = (id: string, what: string, json: object = {}) =>
+  answer(admin(`${path}/${id}/${what}`, { json }))
+const stateOf = async (id: string) => (await answer(admin(`${path}/${id}`))).state
+/** As if the pause began this many minutes earlier. */
+const pausedFor = (id: string, minutes: number) =>
+  db
+    .updateTable('campaigns')
+    .set({ pausedAt: sql`now() - ${minutes} * interval '1 minute'` })
+    .where('id', '=', id)
+    .execute()
+const logged = async (id: string) =>
+  (
+    await db
+      .selectFrom('activity')
+      .select('kind')
+      .where('subjectId', '=', id)
+      .orderBy('at')
+      .orderBy('id')
+      .execute()
+  ).map(({ kind }) => kind)
+
+test('nothing happens during a pause, and what comes in is kept', async () => {
+  const { id, form } = await start([step('wait', 'wait', hour), step('last', 'wait', hour)])
+  await fillIn(form, { email: newPerson() })
+  await act(id, 'pause')
+  await act(id, 'pause')
+  await pausedFor(id, 90)
+  await letTimePass()
+  await fillIn(form, { email: newPerson() })
+  await run()
+  expect(await runs(id)).toMatchObject([{ step: 'wait' }])
+  expect(await stateOf(id)).toMatchObject({
+    status: 'paused',
+    pause: { by: expect.any(String), reason: null, waited: 1, kept: 1 },
+  })
+  await act(id, 'continue', { waitLonger: false, startKept: true })
+  await run()
+  expect(await runs(id)).toMatchObject([{ step: 'last' }, { step: 'wait' }])
+  expect(await stateOf(id)).toMatchObject({ status: 'live', pause: null })
+  expect((await logged(id)).slice(-2)).toEqual(['campaign.paused', 'campaign.continued'])
+})
+
+test('waits can last longer by the time of the pause, and kept entries can be left out', async () => {
+  const { id, form } = await start([step('wait', 'wait', hour)])
+  await fillIn(form, { email: newPerson() })
+  const [before] = await runs(id)
+  await act(id, 'pause')
+  await pausedFor(id, 90)
+  await fillIn(form, { email: newPerson() })
+  await act(id, 'continue', { waitLonger: true, startKept: false })
+  await run()
+  const after = await runs(id)
+  expect(after).toHaveLength(1)
+  const longer = after[0]!.dueAt!.getTime() - before!.dueAt!.getTime()
+  expect(Math.round(longer / 60_000)).toBe(90)
+  // Nothing starts later either.
+  expect(await db.selectFrom('campaignKeptStarts').selectAll().execute()).toEqual([])
+})
+
+test('stopping a campaign that is paused ends the pause', async () => {
+  const { id, form } = await start([step('wait', 'wait', hour)])
+  await fillIn(form, { email: newPerson() })
+  await act(id, 'pause')
+  await fillIn(form, { email: newPerson() })
+  await act(id, 'stop', { endRuns: false })
+  await letTimePass()
+  await run()
+  expect(await stateOf(id)).toMatchObject({ status: 'stopped', pause: null })
+  expect(await runs(id)).toMatchObject([{ reason: 'end' }])
+  await expectRefused(admin(`${path}/${id}/pause`, { json: {} }), 409, 'campaign-not-live')
+})
+
+test('a version goes live at the planned time, and stops at its end', async () => {
+  const wait = [step('wait', 'wait', hour)]
+  const { id, form } = await start(wait)
+  await fillIn(form, { email: newPerson() })
+  const revision = await save(id, [step('new', 'wait', hour)], { form })
+  const past = { date: '2020-01-01', time: '09:00' }
+  const at = { date: '2090-01-01', time: '09:00' }
+  const until = { date: '2090-02-01', time: '09:00' }
+  await expectRefused(goLive(id, revision, { at: past }), 400, 'plan-past')
+  await expectRefused(goLive(id, revision, { at, until: at }), 400, 'end-early')
+  await answer(goLive(id, revision, { at }))
+  // Another moment takes the place of the first.
+  expect(await answer(goLive(id, revision, { at, until, endOlder: true }))).toEqual({ version: 2 })
+  expect(await stateOf(id)).toMatchObject({
+    ...{ status: 'live', version: 1, next: 2 },
+    plan: { version: 2, at: '2090-01-01T09:00:00.000Z' },
+  })
+  await db
+    .updateTable('campaigns')
+    .set({ plannedFor: sql`now()` })
+    .where('id', '=', id)
+    .execute()
+  // Also before the command ran.
+  await fillIn(form, { email: newPerson() })
+  expect(await runs(id)).toMatchObject([{ step: 'wait' }, { step: 'new' }])
+  await run()
+  expect(await runs(id)).toMatchObject([{ reason: 'new-version' }, { step: 'new', reason: null }])
+  expect(await stateOf(id)).toMatchObject({ status: 'live', version: 2, plan: null })
+
+  await db
+    .updateTable('campaignVersions')
+    .set({ endsAt: sql`now()` })
+    .where('number', '=', 2)
+    .execute()
+  await fillIn(form, { email: newPerson() })
+  await run()
+  // Whoever is in it finishes.
+  expect(await runs(id)).toMatchObject([{}, { step: 'new', reason: null }])
+  expect(await stateOf(id)).toMatchObject({ status: 'stopped' })
+  expect((await logged(id)).slice(-2)).toEqual(['campaign.live-planned', 'campaign.ended'])
+})
+
+test('someone cancels a plan', async () => {
+  const { id } = await answer(
+    admin(path, { json: { name: 'Later', start: { type: 'form', form: await addForm() } } }),
+    201,
+  )
+  const form = (await answer(admin(`${path}/${id}`))).draft.start.form
+  const revision = await save(id, [step('wait', 'wait', hour)], { form })
+  await answer(goLive(id, revision, { at: { date: '2090-01-01', time: '09:00' } }))
+  expect(await stateOf(id)).toMatchObject({ status: 'planned' })
+  // Nobody can delete what it will need.
+  expect((await admin(`/auth/api/forms/${form}`, { method: 'DELETE' })).status).toBe(409)
+  await fillIn(form, { email: newPerson() })
+  expect(await runs(id)).toEqual([])
+  await answer(admin(`${path}/${id}/plan`, { method: 'DELETE' }))
+  expect(await stateOf(id)).toMatchObject({ status: 'draft', plan: null, version: null })
+  await run()
+  expect(await stateOf(id)).toMatchObject({ status: 'draft' })
+})

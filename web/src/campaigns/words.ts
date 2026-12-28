@@ -212,7 +212,10 @@ const en = {
   },
 
   // Live
-  statuses: { live: 'Live', stopped: 'Stopped', draft: 'Draft' },
+  statuses: {
+    ...{ live: 'Live', paused: 'Paused', stopped: 'Stopped' },
+    ...{ planned: 'Planned', draft: 'Draft' },
+  },
   goLive: 'Put live',
   goLiveTitle: (version: string) => `Put version ${version} live?`,
   goLiveText: 'From then on, everyone who sends the form gets this version.',
@@ -500,7 +503,10 @@ const nl: CampaignWords = {
     hours: 'Vul beide uren in, met het eerste voor het laatste.',
   },
 
-  statuses: { live: 'Live', stopped: 'Gestopt', draft: 'Concept' },
+  statuses: {
+    ...{ live: 'Live', paused: 'Gepauzeerd', stopped: 'Gestopt' },
+    ...{ planned: 'Gepland', draft: 'Concept' },
+  },
   goLive: 'Live zetten',
   goLiveTitle: (version) => `Versie ${version} live zetten?`,
   goLiveText: 'Vanaf dan krijgt iedereen die het formulier verstuurt deze versie.',

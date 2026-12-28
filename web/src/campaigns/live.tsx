@@ -33,7 +33,13 @@ export const moment = { dateStyle: 'long', timeStyle: 'short' } as const
 
 export const useVersions = (id: string) => useApi<Version[]>(`/campaigns/${id}/versions`)
 
-const statusTones = { live: 'live', stopped: 'quiet', draft: 'draft' } as const
+const statusTones = {
+  live: 'live',
+  paused: 'wait',
+  stopped: 'quiet',
+  planned: 'wait',
+  draft: 'draft',
+} as const
 
 export function CampaignStatus({ status }: { status: State['status'] }) {
   const text = useWords(campaignWords)

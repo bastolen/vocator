@@ -131,6 +131,7 @@ export function campaignsRouter({ db, allow, steps, questions, rules, timeZone }
       .leftJoin('users', 'users.id', 'campaigns.changedBy')
       .select(['campaigns.id', 'campaigns.name', 'draft'])
       .select(['changedAt', 'users.name as changedBy', 'liveVersion', 'stoppedAt'])
+      .select(['pausedAt', 'plannedVersion'])
       .select((row) =>
         row
           .selectFrom('campaignRuns')
@@ -142,9 +143,10 @@ export function campaignsRouter({ db, allow, steps, questions, rules, timeZone }
       .orderBy('changedAt', 'desc')
       .orderBy('campaigns.id')
       .execute()
-    const rows = campaigns.map(({ draft: { steps }, liveVersion, stoppedAt, ...campaign }): CampaignRow => ({
+    const rows = campaigns.map(({ draft: { steps }, liveVersion, stoppedAt, pausedAt, plannedVersion, ...campaign }): CampaignRow => ({
       ...campaign,
-      ...{ status: statusOf({ liveVersion, stoppedAt }), peopleNow: campaign.peopleNow ?? 0 },
+      status: statusOf({ liveVersion, stoppedAt, pausedAt, plannedVersion }),
+      peopleNow: campaign.peopleNow ?? 0,
       ...{ steps: allSteps(steps).length, shape: shapeOf(steps) },
     }))
     response.json(rows)
@@ -310,7 +312,7 @@ export function campaignsRouter({ db, allow, steps, questions, rules, timeZone }
   })
 
   addLiveRoutes(router, {
-    ...{ db, allow, problemsOf, write },
+    ...{ db, allow, problemsOf, write, timeZone },
     usesOf: (content) => usesOf(steps, content),
   })
 
