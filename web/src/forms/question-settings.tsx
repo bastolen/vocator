@@ -41,6 +41,7 @@ import {
 import { ErrorBoundary } from '../error-boundary.tsx'
 import { changeOption, removeOption, setOptions } from './blocks.ts'
 import type { FormTools } from './form-block.tsx'
+import { MoreDialog } from './more-dialog.tsx'
 import { OptionsSummary } from './options.tsx'
 import { usePluginQuestions } from './plugin-questions.tsx'
 import { useCountryName } from './use-country-name.ts'
@@ -70,7 +71,7 @@ export function QuestionSettings({ block, tools }: Props) {
         />
       )}
       {hasOptions(block) && <OptionsSummary block={block} tools={tools} />}
-      <Kind block={block} tools={tools} />
+      {!hasLimits(block) && <Kind block={block} tools={tools} />}
       <FieldChoice block={block} tools={tools} />
       {!isHidden && (
         <TextArea
@@ -94,23 +95,37 @@ export function QuestionSettings({ block, tools }: Props) {
         />
       ) : null}
       <Default block={block} tools={tools} />
-      {!isHidden && (
-        <TextArea
-          label={text.error}
-          hint={text.errorHint}
-          rows={2}
-          maxLength={500}
-          value={block.error ?? ''}
-          onChange={({ target }) => change({ error: target.value || undefined })}
-        />
+      {/* The name is what a hidden field is about, and there is little else. */}
+      {isHidden ? (
+        <Name block={block} tools={tools} />
+      ) : (
+        <MoreDialog
+          about={text.nameIs(`\u2068${block.name}\u2069`)}
+          button={text.moreSettings}
+          intro={text.editOptionsText}
+        >
+          {hasLimits(block) && <Kind block={block} tools={tools} />}
+          <TextArea
+            label={text.error}
+            hint={text.errorHint}
+            rows={2}
+            maxLength={500}
+            value={block.error ?? ''}
+            onChange={({ target }) => change({ error: target.value || undefined })}
+          />
+          <Name block={block} tools={tools} />
+        </MoreDialog>
       )}
-      <Name block={block} tools={tools} />
     </Stack>
   )
 }
 
 const hasPlaceholder = ({ type }: Question) =>
   ['text', 'long-text', 'email', 'phone', 'number', 'url', 'dropdown'].includes(type)
+
+/** Of these kinds, only limits are left, and most forms do without. */
+const hasLimits = ({ type }: Question) =>
+  ['text', 'long-text', 'number', 'slider'].includes(type)
 
 /** What only this kind of question has. */
 function Kind({ block, tools }: Props) {

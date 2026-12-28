@@ -53,6 +53,10 @@ another one to put them next to each other.
 - **Contact field**: where the answer goes. See [Contact fields](#contact-fields).
 - **Help text**: a line below the question.
 - **Default value**: what is filled in already.
+
+**More settings** opens a window with what you hardly ever need:
+
+- **Limits**: the longest answer, or the lowest and highest number.
 - **Error message**: what visitors read when their answer is not right. Without one, they get the message of the form.
 - **Name**: what emails and other systems call the answer.
 
@@ -141,8 +145,8 @@ You cannot delete a contact field while a form uses it.
 
 ## Texts of the form
 
-Select the form itself, or choose the tab **Form**, to change the text of the button and the messages. A new form
-starts with texts in your own language. A form has no language setting, so make a form for each language.
+Select the form itself, or choose the tab **Form**, to change the text of the button. **Edit messages** opens a window
+with what visitors read while they fill in the form. A new form starts with texts in your own language. A form has no language setting, so make a form for each language.
 
 In some messages, `{least}` and `{most}` become the number that you chose.
 

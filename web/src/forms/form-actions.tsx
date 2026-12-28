@@ -29,6 +29,7 @@ import { newId } from '../emails/draft.ts'
 import { useFormActionKinds } from '../plugin-parts.tsx'
 import { words } from '../words.ts'
 import { actionWords } from './action-words.ts'
+import { MoreDialog } from './more-dialog.tsx'
 
 interface Named {
   id: string
@@ -112,49 +113,20 @@ interface Props {
 /** Next to the form there is little room, so the actions are in a dialog there. */
 export function ActionsButton({ actions, errorOf, onChange }: Props) {
   const text = useWords(actionWords)
-  const own = useWords(words)
   const { number } = useLanguage()
-  const [open, setOpen] = useState(false)
-  const error = actions.map(({ id }) => errorOf(id)).find(Boolean)
-  const onClose = () => setOpen(false)
   return (
-    <div className="flex flex-col gap-2">
-      <span className="font-semibold">{text.actions}</span>
-      <p className="text-small text-text-muted">
-        {actions.length ? text.count(actions.length, number(actions.length)) : text.none}
-      </p>
-      {error && <p className="text-small text-danger">{error}</p>}
-      <Button
-        type="button"
-        kind="second"
-        data-name="actions"
-        className="self-start"
-        onClick={() => setOpen(true)}
-      >
-        {text.editAll}
-      </Button>
-      {open &&
-        createPortal(
-          // Its keys are not for the form behind it.
-          <div onKeyDown={(event) => event.stopPropagation()} className="contents">
-            <Dialog
-              large
-              open
-              onClose={onClose}
-              title={text.title}
-              intro={text.intro}
-              actions={
-                <Button type="button" onClick={onClose}>
-                  {own.done}
-                </Button>
-              }
-            >
-              <FormActions {...{ actions, errorOf, onChange }} />
-            </Dialog>
-          </div>,
-          document.body,
-        )}
-    </div>
+    <MoreDialog
+      large
+      label={text.actions}
+      name="actions"
+      about={actions.length ? text.count(actions.length, number(actions.length)) : text.none}
+      error={actions.map(({ id }) => errorOf(id)).find(Boolean)}
+      button={text.editAll}
+      title={text.title}
+      intro={text.intro}
+    >
+      <FormActions {...{ actions, errorOf, onChange }} />
+    </MoreDialog>
   )
 }
 

@@ -139,6 +139,8 @@ const en = {
   submitButton: 'Submit button',
 
   // Settings of a question
+  moreSettings: 'More settings',
+  nameIs: (name: string) => `Name: ${name}`,
   questionName: 'Name',
   questionNameHint: 'Emails and other systems use it. It is fixed once you publish the form.',
   questionNameFixed: 'The form was published with this name, so it cannot change.',
@@ -262,6 +264,7 @@ const en = {
     choose: 'First line of a dropdown',
   },
   messages: 'Messages',
+  editMessages: 'Edit messages',
   messagesHint: 'What visitors read while they fill in the form.',
   placeOfNumber: (names: string[]) =>
     names.length > 1 ? `${names.join(' and ')} become numbers.` : `${names[0]} becomes the number.`,
@@ -485,6 +488,8 @@ const nl: typeof en = {
   pluginFailed: (plugin) => `De plugin ${plugin} kan deze vraag niet laten zien.`,
   submitButton: 'Verzendknop',
 
+  moreSettings: 'Meer instellingen',
+  nameIs: (name) => `Naam: ${name}`,
   questionName: 'Naam',
   questionNameHint:
     'E-mails en andere systemen gebruiken deze. De naam ligt vast zodra je het formulier publiceert.',
@@ -607,6 +612,7 @@ const nl: typeof en = {
     choose: 'Eerste regel van een keuzelijst',
   },
   messages: 'Meldingen',
+  editMessages: 'Meldingen bewerken',
   messagesHint: 'Wat bezoekers lezen terwijl ze het formulier invullen.',
   placeOfNumber: (names) =>
     names.length > 1 ? `${names.join(' en ')} worden getallen.` : `${names[0]} wordt het getal.`,
