@@ -197,6 +197,34 @@ test('an app only sees what it sent, and needs a permission for each', async () 
   expect(refused.map(({ status }) => status)).toEqual([403, 403, 403])
 })
 
+test('unsubscribes contacts, and subscribes one again with a reason', async () => {
+  const eva = await person({ email: 'known@example.com' })
+  const contact = { email: 'known@example.com', unsubscribed: true, unsubscribedReason: 'By phone' }
+  const saved = await crm('POST', '/contacts', {
+    contacts: [contact, { email: 'new@example.com', unsubscribed: true }, { ...contact, unsubscribed: false }],
+  })
+  expect(saved.json.results).toMatchObject([
+    { status: 'updated', id: eva },
+    { status: 'added' },
+    { status: 'refused', problem: 'check-input', field: 'unsubscribed' },
+  ])
+  const read = async () => (await crm('GET', `/contacts/${eva}`)).json
+  expect(await read()).toMatchObject({
+    ...{ unsubscribedAt: expect.any(String), unsubscribedReason: 'By phone', blockedAt: null },
+  })
+  const why = { kind: 'contact.unsubscribed', details: { why: 'By phone', app: { name: 'CRM' } } }
+  expect(await eventsOf(eva)).toContainEqual(expect.objectContaining({ kind: why.kind }))
+  expect((await eventsOf(eva)).find(({ kind }) => kind === why.kind)).toMatchObject(why)
+
+  const change = (json: object) => crm('PATCH', `/contacts/${eva}`, json)
+  expect(await change({ unsubscribed: false })).toMatchObject({
+    ...{ status: 400, json: { code: 'reason-needed' } },
+  })
+  expect((await read()).unsubscribedAt).not.toBeNull()
+  expect((await change({ unsubscribed: false, unsubscribedReason: 'Asked for it' })).status).toBe(200)
+  expect(await read()).toMatchObject({ unsubscribedAt: null, unsubscribedReason: null })
+})
+
 async function segment(members: string[]) {
   const { id } = await db
     .insertInto('segments')

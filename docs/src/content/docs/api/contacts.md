@@ -63,6 +63,19 @@ One mistake does not stop the others, so the answer has status 200 also when a c
 
 To change one contact when you have its ID, there is also `PATCH /contacts/{id}`. That one can change the owner too.
 
+## Unsubscribe someone
+
+Someone who [unsubscribed](../use/contacts.md#unsubscribed) gets no marketing emails any more. When people can also do that in another system, send
+`"unsubscribed": true` with the contact, and why in `unsubscribedReason`. The timeline then shows it with the name of
+the app.
+
+`POST /contacts` only takes `true`. So a list that another system sends every night never subscribes someone again
+who unsubscribed in Vocator. When a person asks for the emails again, use `PATCH /contacts/{id}` with
+`"unsubscribed": false` and a reason.
+
+A contact has `unsubscribedAt` with the reason, `blockedAt` for do not contact, and `bouncedAt` for an
+[address that does not work](../use/contacts.md#addresses-that-do-not-work). An app cannot change the last two.
+
 ## Only add, without reading
 
 A form on a website only has to send contacts. Give such an app the permission **Edit** for contacts and not
