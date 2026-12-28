@@ -3,6 +3,7 @@ import { api, useUser } from '@vocator/plugin-kit/screen'
 import { DeleteDialog, IconButton, Menu, toast, useWords, type MenuItem } from '@vocator/ui-kit'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import { CampaignUses } from '../campaigns/uses.tsx'
 import { useQuickTask, useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import type { Draft } from './draft.ts'
@@ -75,6 +76,7 @@ export function EmailMenu({
           deleteLabel={text.deleteEmail}
         >
           {problem ?? text.deleteText}
+          <CampaignUses type="email" id={id} />
         </DeleteDialog>
       )}
     </>
