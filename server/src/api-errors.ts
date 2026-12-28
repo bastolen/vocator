@@ -251,6 +251,14 @@ export const apiErrors = {
     ...{ status: 404, title: 'There is no such campaign' },
     detail: 'No campaign has this ID.',
   },
+  'no-campaign-version': {
+    ...{ status: 404, title: 'There is no such version' },
+    detail: 'The campaign has no version with this number that was live.',
+  },
+  'campaign-not-live': {
+    ...{ status: 409, title: 'The campaign is not live' },
+    detail: 'Nothing happens in this campaign, so there is nothing to pause.',
+  },
   'campaign-no-data': {
     ...{ status: 422, title: 'This campaign does not use data' },
     detail:

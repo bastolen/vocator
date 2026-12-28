@@ -23,8 +23,11 @@ beforeAll(async () => {
   admin = await vocator.logInAsAdmin()
   const at = { db, publicUrl: vocator.publicUrl }
   const contacts = ['contacts.view', 'contacts.edit']
-  shop = await makeTestApp(at, 'Webshop', [...contacts, 'campaigns.start'])
-  reader = await makeTestApp(at, 'Reports', contacts)
+  shop = await makeTestApp(at, 'Webshop', [
+    ...contacts,
+    ...['campaigns.view', 'campaigns.start', 'campaigns.run'],
+  ])
+  reader = await makeTestApp(at, 'Reports', [...contacts, 'campaigns.view'])
 })
 afterAll(async () => {
   vocator.stop()
@@ -128,7 +131,7 @@ test('says why no run started, and still saves the contact', async () => {
   const once = await live([wait], { once: true })
   await ok(start(once))
   expect(await ok(start(once))).toMatchObject({ status: 'busy', run: null })
-  await answer(admin(`${path}/${once}/pause`, { method: 'POST' }))
+  await ok(shop('POST', `/campaigns/${once}/pause`))
   expect(await ok(start(once, {}, { email: 'ada@example.com' }))).toMatchObject({ status: 'kept' })
 })
 
@@ -212,8 +215,31 @@ test('someone pastes an example, and splits on it', async () => {
   await ok(start(id, { order: { total: 40 } }, { email: 'ada@example.com' }))
   const quiet = { log: vi.fn(), error: vi.fn() }
   await vocator.app.campaigns.run(new AbortController().signal, quiet)
-  const taken = await db.selectFrom('campaignRunSteps').select('path').execute()
-  expect(taken.map(({ path }) => path).toSorted()).toEqual(['big', 'else'])
+  const { steps, runs: all } = await ok(shop('GET', `/campaigns/${id}/results`))
+  expect(all).toBe(2)
+  expect(steps).toMatchObject([
+    {
+      ...{ id: 'split', done: 2, email: null },
+      paths: [
+        { id: 'big', runs: 1 },
+        { id: 'else', runs: 1 },
+      ],
+    },
+  ])
+})
+
+test('an app pauses, continues and ends runs, and the activity log says so', async () => {
+  const id = await live()
+  const { contact } = await ok(start(id))
+  expect(await ok(shop('GET', `/campaigns/${id}`))).toMatchObject({
+    ...{ status: 'live', startsWith: 'event', version: 1, runsNow: 1 },
+  })
+  expect(await ok(shop('POST', `/campaigns/${id}/pause`))).toMatchObject({ status: 'paused' })
+  expect(await ok(shop('POST', `/campaigns/${id}/continue`, {}))).toMatchObject({ status: 'live' })
+  expect((await shop('DELETE', `/campaigns/${id}/contacts/${contact}/runs`)).status).toBe(204)
+  expect(await runs()).toMatchObject([{ reason: 'app' }])
+  const log = await db.selectFrom('activity').select(['kind', 'details']).execute()
+  expect(log).toContainEqual({ kind: 'campaign.paused', details: { app: 'Webshop' } })
 })
 
 test('refuses what an app may not do, or what is not there', async () => {
@@ -221,10 +247,14 @@ test('refuses what an app may not do, or what is not there', async () => {
   expect(await refusal(reader('POST', `/campaigns/${id}/runs`, { contact: eva }))).toEqual([
     ...[403, 'not-allowed'],
   ])
+  expect(await refusal(reader('POST', `/campaigns/${id}/pause`))).toEqual([403, 'not-allowed'])
   const other = crypto.randomUUID()
   expect(await refusal(start(other))).toEqual([404, 'no-campaign'])
   expect(await refusal(start(id, {}, { firstName: 'Eva' }))).toEqual([
     ...[400, 'contact-not-known', 'contact'],
+  ])
+  expect(await refusal(shop('GET', `/campaigns/${id}/results?version=9`))).toEqual([
+    ...[404, 'no-campaign-version'],
   ])
   const json = { name: 'Welcome', start: { type: 'segment' } }
   const { id: segment } = await answer(admin(path, { json }))

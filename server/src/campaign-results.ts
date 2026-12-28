@@ -193,7 +193,7 @@ const isOf = ({ id, version, days }: Chosen) => sql<SqlBool>`(
   ${days === 'all' ? sql`` : sql`and campaign_runs.started_at > now() - ${Number(days)}::int * interval '1 day'`}
 )`
 
-async function readResults(db: Kysely<Database>, chosen: Chosen): Promise<CampaignResults> {
+export async function readResults(db: Kysely<Database>, chosen: Chosen): Promise<CampaignResults> {
   const isChosen = isOf(chosen)
   const [counts, now, done, emails, left, gone] = await Promise.all([
     sql<Omit<CampaignResults, 'steps' | 'emails' | 'left'>>`
@@ -268,7 +268,7 @@ async function readResults(db: Kysely<Database>, chosen: Chosen): Promise<Campai
   }
 }
 
-async function listPeople(
+export async function listPeople(
   db: Kysely<Database>,
   user: Pick<User, 'may' | 'reach'>,
   rules: PluginRules,

@@ -159,7 +159,7 @@ export const corePermissions: PermissionGroup[] = [
     ...{ id: 'campaigns', title: 'Campaigns', titles: { nl: 'Campagnes' }, plugin: false },
     permissions: [
       {
-        ...{ key: 'campaigns.view', ...usualTitles.view!, owned: false },
+        ...{ key: 'campaigns.view', api: true, ...usualTitles.view!, owned: false },
         description: 'See every campaign and its steps.',
         descriptions: { nl: 'Alle campagnes en hun stappen zien.' },
       },
@@ -169,7 +169,7 @@ export const corePermissions: PermissionGroup[] = [
         descriptions: { nl: 'Campagnes maken, wijzigen en kopiëren.' },
       },
       {
-        ...{ key: 'campaigns.run', title: 'Run', titles: { nl: 'Uitvoeren' } },
+        ...{ key: 'campaigns.run', api: true, title: 'Run', titles: { nl: 'Uitvoeren' } },
         ...{ owned: false, needs: 'campaigns.view' },
         description: 'Put campaigns live, pause and stop them.',
         descriptions: {
