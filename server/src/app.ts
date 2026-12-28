@@ -4,6 +4,7 @@ import type {
   AttentionRow,
   Comparison,
   ContactAction,
+  FormActionRun,
   ContactsMerged,
   ContactRuleValue,
   Database,
@@ -39,6 +40,8 @@ import { saveContact } from './save-contact.ts'
 import { emailRequestsRouter, ownEmailRequestRouter } from './email-requests.ts'
 import { emailsRouter } from './emails.ts'
 import { exportRouter, type ExportFormats } from './export-contacts.ts'
+import { createFormActions } from './form-actions.ts'
+import { createFormCounts } from './form-counts.ts'
 import { createEntryWork, entriesRouter } from './form-entries.ts'
 import { createPluginQuestions } from './form-questions.ts'
 import { formPreviewRouter, publicFormsRouter } from './form-routes.ts'
@@ -72,6 +75,7 @@ import {
   type PluginEditorBlock,
   type PluginComparison,
   type PluginContactAction,
+  type PluginFormAction,
   type PluginContactEvent,
   type PluginExportFormat,
   type PluginFieldType,
@@ -140,6 +144,7 @@ interface PluginInfo {
   contactEvents: PluginContactEvent[]
   /** What someone can do with many contacts at once. */
   contactActions: PluginContactAction[]
+  formActions: PluginFormAction[]
   exportFormats: PluginExportFormat[]
   error: string | null
   screen: string | null
@@ -311,14 +316,21 @@ export async function createApp({
   api.use('/patterns', patternsRouter({ db, allow, maker }))
   const questions = createPluginQuestions()
   const spamChecks = createSpamChecks()
-  const entries = createEntryWork({ db, fieldTypes, ways, questions, checkFew: checkNow })
-  api.use('/forms', formsRouter({ db, allow, questions, websites: formWebsites.current, publicUrl }))
+  const counts = createFormCounts(db, zone)
+  const formActions = createFormActions({ db, mail, publicUrl, rules, timeZone: zone })
+  const entries = createEntryWork({
+    ...{ db, fieldTypes, ways, questions, counts, actions: formActions, checkFew: checkNow },
+  })
+  api.use('/forms', formsRouter({
+    ...{ db, allow, questions, counts, actions: formActions, publicUrl },
+    websites: formWebsites.current,
+  }))
   api.use('/forms', formPreviewRouter({ db, allow, questions }))
-  api.use('/forms', entriesRouter({ db, allow, work: entries, timeZone: zone }))
+  api.use('/forms', entriesRouter({ db, allow, work: entries, confirmChanges, timeZone: zone }))
   // For visitors of websites, so everyone can open what is under /e, from any address.
   const visits = createVisits(secret)
   app.use('/e', publicFormsRouter({
-      ...{ db, visits, questions, spamChecks, websites: formWebsites.current, publicUrl },
+      ...{ db, visits, counts, questions, spamChecks, websites: formWebsites.current, publicUrl },
       work: entries,
     }))
   api.use('/pages', pagesRouter({ db, allow, maker, timeZone: zone }))
@@ -380,6 +392,7 @@ export async function createApp({
     fieldTypes: ownTypes,
     contactEvents,
     contactActions,
+    formActions: ownFormActions,
     exportFormats,
     mergeSources,
     comparisons,
@@ -393,6 +406,7 @@ export async function createApp({
     let error: string | null = problem
     const checks = new Map<string, FieldCheck>()
     const runs = new Map<string, ContactAction>()
+    const formRuns = new Map<string, FormActionRun>()
     const writers = new Map<string, ExportFormat>()
     const ownWays = new Map<string, Comparison>()
     const values = new Map<string, ContactRuleValue>()
@@ -483,6 +497,12 @@ export async function createApp({
             }
             runs.set(key, run)
           },
+          addFormAction(key, run) {
+            if (!ownFormActions.some((known) => known.key === key)) {
+              throw new Error(`"${key}" is not under "formActions" in the package.json.`)
+            }
+            formRuns.set(key, run)
+          },
           addExportFormat(key, write) {
             if (!exportFormats.some((known) => known.key === key)) {
               throw new Error(`"${key}" is not under "exportFormats" in the package.json.`)
@@ -570,6 +590,10 @@ export async function createApp({
         if (noRule) throw new Error(`server.ts does not add the rule "${noRule.title}".`)
         const noAction = contactActions.find(({ key }) => !runs.has(key))
         if (noAction) throw new Error(`server.ts does not add the action "${noAction.title}".`)
+        const noFormAction = ownFormActions.find(({ key }) => !formRuns.has(key))
+        if (noFormAction) {
+          throw new Error(`server.ts does not add the form action "${noFormAction.title}".`)
+        }
         const noWriter = exportFormats.find(({ key }) => !writers.has(key))
         if (noWriter) {
           throw new Error(`server.ts does not add the export format "${noWriter.title}".`)
@@ -607,6 +631,9 @@ export async function createApp({
       }
       for (const { key, permission } of contactActions) {
         actions.set(`${id}:${key}`, { permission, run: runs.get(key)! })
+      }
+      for (const { key, permission, needsContact, fields } of ownFormActions) {
+        formActions.add(id, key, { permission, needsContact, fields, run: formRuns.get(key)! })
       }
       for (const { key, permission } of exportFormats) {
         formats.set(`${id}:${key}`, { permission, format: writers.get(key)! })
@@ -648,6 +675,7 @@ export async function createApp({
       importSources: ownSources,
       contactEvents,
       contactActions,
+      formActions: ownFormActions,
       exportFormats,
       error,
       screen: screenDir ? `${files}/index.js` : null,
@@ -692,6 +720,8 @@ export async function createApp({
     imports,
     /** Emails to contacts that wait, for the command `email:send`. */
     sending,
+    /** Tries again what failed after people sent a form, for the command `form:entry:retry`. */
+    retryEntries: entries.retryAll,
     /** Emails about apps that stop soon, for the command `api:app:notify`. */
     tellAboutApps: (signal?: AbortSignal) =>
       tellAboutApps(db, { mail, publicUrl, timeZone: zone }, signal),

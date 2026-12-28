@@ -9,6 +9,7 @@ function runForm(main, { canFetch, read, onNew, leave, goUp }) {
   const find = (id) => main.querySelector(`#${CSS.escape(id)}`)
   let proof
   let busy = false
+  let started = false
 
   const constants = []
   const start = []
@@ -159,8 +160,19 @@ function runForm(main, { canFetch, read, onNew, leave, goUp }) {
     field.focus()
   })
 
+  /** Says once that someone began, without anything that they filled in. */
+  function sayStarted() {
+    const form = main.querySelector('form')
+    // The preview has no token, because nobody counts there.
+    if (started || !form?.elements._token?.value) return
+    started = true
+    const body = new URLSearchParams({ _token: form.elements._token.value })
+    fetch(`${form.action}/started`, { method: 'POST', body, keepalive: true }).catch(() => {})
+  }
+
   for (const kind of ['focusin', 'pointerdown', 'input']) main.addEventListener(kind, prove)
   main.addEventListener('input', showValue)
+  main.addEventListener('input', sayStarted)
 
   main.addEventListener('submit', async (event) => {
     event.preventDefault()

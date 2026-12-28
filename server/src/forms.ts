@@ -15,6 +15,8 @@ import {
   type FormField,
 } from './form-content.ts'
 import { findFormProblems, type FormProblem } from './form-problems.ts'
+import { possibleColleagues, type FormActions } from './form-actions.ts'
+import type { FormCounts } from './form-counts.ts'
 import type { PluginQuestions } from './form-questions.ts'
 import { findFormUses } from './page-forms.ts'
 import type { FormLook } from './form-style.ts'
@@ -27,6 +29,8 @@ declare module '@vocator/plugin-kit/server' {
     forms: {
       id: Generated<string>
       name: string
+      /** What it is for. Only colleagues see it. */
+      description: Generated<string>
       draft: FormContent
       revision: string
       /** What visitors get. */
@@ -37,6 +41,8 @@ declare module '@vocator/plugin-kit/server' {
       publishedLook: ColumnType<FormLook | null, string | null | undefined, string | null>
       /** Whether it takes entries from HTML that someone wrote. */
       ownHtml: Generated<boolean>
+      /** After how many days its entries are deleted. Empty keeps them. */
+      keepDays: number | null
       createdBy: string | null
       createdAt: Generated<Date>
       changedBy: string | null
@@ -48,6 +54,10 @@ declare module '@vocator/plugin-kit/server' {
 
 const Id = z.object({ id: z.uuid() })
 const Named = z.object({ name: Words(200).pipe(z.string().trim().min(1)) })
+const Description = Words(500).pipe(z.string().trim())
+const NewForm = Named.extend({ description: Description.optional() })
+const Described = z.object({ description: Description })
+const Period = z.object({ days: z.enum(['7', '30', '90']).default('30').transform(Number) })
 const Revision = z.string().regex(/^[0-9a-f]{32}$/)
 const ofRevision = z.object({ revision: Revision })
 /** The same as for the draft of an email. */
@@ -63,13 +73,16 @@ interface Options {
   db: Kysely<Database>
   allow: PluginContext['allow']
   questions: PluginQuestions
+  actions: FormActions
+  counts: FormCounts
   /** Which ones may show the forms. Without any, that is every website. */
   websites: () => Promise<string[]>
   publicUrl: string
 }
 
 /** The routes of forms, at `/auth/api/forms`. */
-export function formsRouter({ db, allow, questions, websites, publicUrl }: Options) {
+export function formsRouter(options: Options) {
+  const { db, allow, questions, actions, counts, websites, publicUrl } = options
   const router = Router()
 
   router.get('/', allow('forms.view'), async ({ user }, response) => {
@@ -95,13 +108,11 @@ export function formsRouter({ db, allow, questions, websites, publicUrl }: Optio
   })
 
   router.post('/', allow('forms.edit'), async (request, response) => {
-    const { name } = Named.parse(request.body)
+    const { name, description } = NewForm.parse(request.body)
     const language = request.acceptsLanguages('en', 'nl') === 'nl' ? 'nl' : 'en'
     const id = await db.transaction().execute(async (transaction) => {
-      const id = await add(transaction, request, name, {
-        ...newForm(language),
-        ...(await defaultTheme(transaction)),
-      })
+      const draft = { ...newForm(language), ...(await defaultTheme(transaction)) }
+      const id = await add(transaction, request, name, draft, { description })
       await write(transaction, request, 'form.made', { id, name })
       return id
     })
@@ -113,12 +124,29 @@ export function formsRouter({ db, allow, questions, websites, publicUrl }: Optio
     response.json({ fields: await readFormFields(db), countries })
   })
 
+  /** What an action can be about. Whoever makes a form does not have to see users for this. */
+  router.get('/action-choices', allow('forms.edit'), async ({ user }, response) => {
+    const names = (table: 'segments' | 'tags') =>
+      db.selectFrom(table).select(['id', 'name']).orderBy((row) => row.fn('lower', ['name'])).execute()
+    const tags = user.may('contacts.view') ? await names('tags') : []
+    response.json({
+      segments: user.may('segments.view') ? await names('segments') : [],
+      tags: tags.map(({ name }) => name),
+      colleagues: await possibleColleagues(db),
+    })
+  })
+
+  /** How many people saw it, started and sent it in the last days. */
+  router.get('/:id/results', allow('forms.view'), async ({ params, query }, response) => {
+    response.json(await counts.read(Id.parse(params).id, Period.parse(query).days))
+  })
+
   router.get('/:id', allow('forms.view'), async (request, response) => {
     const { id } = Id.parse(request.params)
     const form = await db
       .selectFrom('forms')
       .leftJoin('users', 'users.id', 'forms.changedBy')
-      .select(['forms.id', 'forms.name', 'draft', 'revision'])
+      .select(['forms.id', 'forms.name', 'forms.description', 'draft', 'revision'])
       .select(['published', 'publishedRevision', 'publishedAt', 'ownHtml'])
       .select(['changedAt', 'changedBy as changedById', 'users.name as changedBy'])
       .where('forms.id', '=', id)
@@ -188,6 +216,24 @@ export function formsRouter({ db, allow, questions, websites, publicUrl }: Optio
     response.json({ id })
   })
 
+  router.put('/:id/description', allow('forms.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { description } = Described.parse(request.body)
+    await db.transaction().execute(async (transaction) => {
+      const old = await transaction
+        .selectFrom('forms')
+        .select(['name', 'description'])
+        .where('id', '=', id)
+        .forUpdate()
+        .executeTakeFirst()
+      if (!old) throw noForm()
+      if (old.description === description) return
+      await transaction.updateTable('forms').set({ description }).where('id', '=', id).execute()
+      await write(transaction, request, 'form.described', { id, name: old.name })
+    })
+    response.json({ description })
+  })
+
   /** Whether it takes entries from other HTML. That counts without publishing again. */
   router.put('/:id/own-html', allow('forms.edit'), async (request, response) => {
     const { id } = Id.parse(request.params)
@@ -214,7 +260,7 @@ export function formsRouter({ db, allow, questions, websites, publicUrl }: Optio
     const id = await db.transaction().execute(async (transaction) => {
       const form = await transaction
         .selectFrom('forms')
-        .select(['name', 'draft', 'ownHtml'])
+        .select(['name', 'description', 'draft', 'ownHtml', 'keepDays'])
         .where('id', '=', from)
         .executeTakeFirst()
       if (!form) throw noForm()
@@ -234,7 +280,7 @@ export function formsRouter({ db, allow, questions, websites, publicUrl }: Optio
       await sql`lock table contact_fields in share mode`.execute(transaction)
       const form = await transaction
         .selectFrom('forms')
-        .select(['name', 'draft', 'revision', 'publishedRevision'])
+        .select(['name', 'draft', 'revision', 'published', 'publishedRevision'])
         .where('id', '=', id)
         .forUpdate()
         .executeTakeFirst()
@@ -246,6 +292,7 @@ export function formsRouter({ db, allow, questions, websites, publicUrl }: Optio
       if ((await problemsOf(transaction, form.draft)).length) {
         throw fail(400, 'This form is not finished.', 'form-not-finished')
       }
+      await actions.check(transaction, request.user, form.draft, form.published)
       const look = form.draft.theme ? await formLookOf(transaction, form.draft) : null
       await transaction
         .updateTable('forms')
@@ -315,6 +362,7 @@ export function formsRouter({ db, allow, questions, websites, publicUrl }: Optio
       ...findFormProblems(content, await readFormFields(db), questions.baseOf),
       ...questions.findProblems(content.blocks),
       ...(await findGonePictures(db, content)),
+      ...(await actions.findProblems(db, content)),
     ]
   }
 
@@ -326,12 +374,13 @@ async function add(
   { user }: Request,
   name: string,
   draft: FormContent,
-  { ownHtml }: { ownHtml?: boolean } = {},
+  more: { description?: string; ownHtml?: boolean; keepDays?: number | null } = {},
 ) {
+  const { description, ownHtml, keepDays } = more
   const { id } = await db
     .insertInto('forms')
     .values({
-      ...{ name, draft, ownHtml, revision: newRevision() },
+      ...{ name, description, draft, ownHtml, keepDays, revision: newRevision() },
       ...{ createdBy: user.id, changedBy: user.id },
     })
     .returning('id')

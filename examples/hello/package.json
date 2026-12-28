@@ -160,6 +160,26 @@
         "permission": "greet"
       }
     ],
+    "formActions": [
+      {
+        "key": "greet",
+        "title": "Say hello",
+        "titles": {
+          "nl": "Hallo zeggen"
+        },
+        "permission": "greet",
+        "needsContact": true,
+        "fields": [
+          {
+            "key": "note",
+            "title": "Note for your colleagues",
+            "titles": {
+              "nl": "Notitie voor je collega's"
+            }
+          }
+        ]
+      }
+    ],
     "exportFormats": [
       {
         "key": "json",

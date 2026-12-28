@@ -3,7 +3,7 @@ import { Router } from 'express'
 import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { byPerson, recordBy, type By } from './by.ts'
-import { addEvent, type AppName } from './contact-events.ts'
+import { addEvent, type AppName, type ContactChanges } from './contact-events.ts'
 import { lockFields } from './contacts.ts'
 import { Words } from './email-content.ts'
 import { fail, isTaken } from './errors.ts'
@@ -411,14 +411,15 @@ export async function openByHand(db: Kysely<Database>, id: string, by: By, plugi
 
 /**
  * Adds a contact to a segment or removes them, whatever the rules say. Nothing leaves it to the rules
- * again. Give it a transaction, and first look if the contact is there.
+ * again. With `form`, it is because this person sent that form. Give it a transaction, and first look if
+ * the contact is there.
  */
 export async function chooseByHand(
   db: Kysely<Database>,
   segment: Awaited<ReturnType<typeof openByHand>>,
   contactId: string,
   choice: 'in' | 'out' | null,
-  { userId, app }: By,
+  { userId, app, form }: Partial<By> & { form?: ContactChanges['form'] },
 ) {
   const segmentId = segment.id
   if (!choice) {
@@ -455,7 +456,7 @@ export async function chooseByHand(
   if (!moved.length) return
   await addEvent(db, {
     ...{ contactId, kind: included ? 'segment.joined' : 'segment.left', userId },
-    details: { ...movedDetails(segment, segment.sensitive, 'user'), ...(app && { app }) },
+    details: { ...movedDetails(segment, segment.sensitive, form ? 'form' : 'user'), ...(app && { app }), ...(form && { form }) },
   })
   await recount(db, contactId, included ? 1 : -1, segmentId)
 }

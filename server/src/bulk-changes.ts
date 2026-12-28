@@ -470,7 +470,8 @@ async function changeTags(
   return rows
 }
 
-async function findUser(db: Kysely<Database>, id: string) {
+/** Someone who can sign in, with what their role lets them do now. */
+export async function findUser(db: Kysely<Database>, id: string) {
   const user = await db
     .selectFrom('users')
     .innerJoin('roles', 'roles.id', 'users.roleId')

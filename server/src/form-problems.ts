@@ -19,7 +19,7 @@ import {
 import { countries, isCountry } from './fuzzy.ts'
 
 export interface FormProblem {
-  /** `blocks`, `texts-submit` with the key of a text, `after-text`, `after-link`, or the id of a block. */
+  /** `blocks`, `texts-submit` with the key of a text, `after-text`, `after-link`, `action-` with the id of an action, or the id of a block. */
   at: string
   problem:
     /** There is no question yet. */
@@ -47,6 +47,9 @@ export interface FormProblem {
     | 'gone'
     | 'alt'
     | 'text'
+    /** An action does not say what it is about, or that is gone. */
+    | 'action'
+    | 'action-gone'
     /** The plugin is not there, something in its question is wrong, or it says so itself. */
     | 'plugin'
     | 'broken'
