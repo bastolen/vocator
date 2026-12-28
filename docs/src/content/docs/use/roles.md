@@ -94,6 +94,11 @@ someone can take a whole file of personal details along.
 For form entries there is also **Send through the API**. It is for an [app](apps.md) that [sends entries](../api/forms.md), and for the
 people who may give an app that permission.
 
+## Start campaigns through the API
+
+For campaigns there is also **Start through the API**. It is for an [app](apps.md) that [starts campaigns](../api/campaigns.md) for
+contacts, and for the people who may give an app that permission. Pausing a campaign and ending runs needs **Run**.
+
 ## Sensitive fields
 
 For contacts there is also **See sensitive fields**. Without it, someone does not see the values of

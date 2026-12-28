@@ -103,7 +103,7 @@ people made before.
 ## Merge tags
 
 Emails can fill in [merge tags](../use/emails.md#merge-tags) from contacts, such as
-`{{contact:first_name}}`. Your plugin can add a source of its own, such as an event:
+`{{contact:first_name}}`. Your plugin can add a source of its own, such as a workshop:
 
 ```json title="package.json"
 "vocator": {
@@ -111,14 +111,14 @@ Emails can fill in [merge tags](../use/emails.md#merge-tags) from contacts, such
   "title": "Events",
   "mergeSources": [
     {
-      "key": "event",
-      "title": "Event",
-      "titles": { "nl": "Evenement" },
+      "key": "workshop",
+      "title": "Workshop",
+      "titles": { "nl": "Workshop" },
       "fields": [
         {
           "name": "title",
-          "title": "Event title",
-          "titles": { "nl": "Titel van het evenement" },
+          "title": "Workshop title",
+          "titles": { "nl": "Titel van de workshop" },
           "sample": "Wheel throwing"
         }
       ]
@@ -127,9 +127,9 @@ Emails can fill in [merge tags](../use/emails.md#merge-tags) from contacts, such
 }
 ```
 
-People find **Event title** in the list under **Event**, and the tag is `{{event:title}}`. The `sample` is what the
+People find **Workshop title** in the list under **Workshop**, and the tag is `{{workshop:title}}`. The `sample` is what the
 preview and a test show for the made-up person. A key has small letters, numbers and `-`, and a name has small letters, numbers and `_`. Both
-start with a letter. You cannot use `contact`, `email`, `entry` or the key of another plugin.
+start with a letter. You cannot use `contact`, `email`, `entry`, `segment`, `start`, `event` or the key of another plugin.
 
 With `"pages": true` next to the key, [landing pages](../use/pages.md#personal-pages) can use the source too. Everyone who
 has the link from an email then sees the values, also when someone forwards it. So only do this for what is not
