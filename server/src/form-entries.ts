@@ -3,6 +3,7 @@ import { Router, type Request, type RequestHandler } from 'express'
 import { sql, type Generated, type Kysely, type SqlBool } from 'kysely'
 import { z } from 'zod'
 import { record, type Kind } from './activity.ts'
+import type { CampaignRuns } from './campaign-runs.ts'
 import { maySeeSensitive, type FieldTypes } from './contact-fields.ts'
 import { addEvents, type AppName } from './contact-events.ts'
 import { contactWasActive, titleOf } from './contacts.ts'
@@ -31,6 +32,7 @@ import {
 import { isOpen, retryDays, type ActionStatus, type FormActions } from './form-actions.ts'
 import type { FormCounts } from './form-counts.ts'
 import type { PluginQuestions } from './form-questions.ts'
+import { entrySubjects, type BaseOf } from './form-conditions.ts'
 import { networkOf, type Visit } from './form-visits.ts'
 import { readFormFields } from './forms.ts'
 import { saveContact } from './save-contact.ts'
@@ -70,12 +72,23 @@ interface Work {
   counts: FormCounts
   /** Looks for duplicates of who was changed. */
   checkFew: () => Promise<unknown>
+  /** Starts the campaigns of the form, in the transaction that gives the entry to a contact. */
+  startCampaigns: CampaignRuns['startWithForm']
 }
 
 export type EntryWork = ReturnType<typeof createEntryWork>
 
 /** Keeps what people send with a form, and gives it to a contact. */
-export function createEntryWork({ db, fieldTypes, ways, questions, actions, counts, checkFew }: Work) {
+export function createEntryWork({
+  db,
+  fieldTypes,
+  ways,
+  questions,
+  actions,
+  counts,
+  checkFew,
+  startCampaigns,
+}: Work) {
   /** Saves an entry, with what has to happen. Nothing when someone sent this form already. */
   async function keep(
     transaction: Kysely<Database>,
@@ -153,13 +166,14 @@ export function createEntryWork({ db, fieldTypes, ways, questions, actions, coun
       const entry = await transaction
         .selectFrom('formEntries')
         .innerJoin('forms', 'forms.id', 'formId')
-        .select(['answers', 'consents', 'contactId', 'spam', 'app'])
+        .select(['answers', 'labels', 'consents', 'formEntries.fields as went'])
+        .select(['contactId', 'spam', 'app'])
         .select(['forms.id as formId', 'name', 'published'])
         .where('formEntries.id', '=', id)
         .forUpdate('formEntries')
         .executeTakeFirst()
       if (!entry?.published || entry.contactId || entry.spam) return false
-      const { answers, consents, formId, name, published, app } = entry
+      const { answers, labels, consents, went, formId, name, published, app } = entry
       // A box that was ticked already says nothing about what someone wants.
       const consent = Object.values(consents).find(({ marketing, checked }) => marketing && !checked)
       const fields = await readFormFields(transaction)
@@ -188,6 +202,13 @@ export function createEntryWork({ db, fieldTypes, ways, questions, actions, coun
             })
           }
           await done({ contactId: saved.id, problem: null })
+          const types = typesOf(published, questions)
+          await startCampaigns(transaction, formId, {
+            ...{ contactId: saved.id!, once: `entry:${id}` },
+            context: {
+              entry: { id, form: { id: formId, name }, answers, labels, types, fields: went },
+            },
+          })
           return true
         }
         // The type of a plugin can still refuse a value. The other answers go on without it.
@@ -257,6 +278,22 @@ export function createEntryWork({ db, fieldTypes, ways, questions, actions, coun
   }
 
   return { save, keep, follow, handle, release, retry, retryAll, countAgain: counts.add }
+}
+
+/** What each answer of a form is, for a campaign that goes on when the form has other questions. */
+function typesOf({ blocks }: FormContent, questions: PluginQuestions) {
+  const baseOf: BaseOf = (question) => questions.baseOf(question)
+  const kinds = new Map(entrySubjects(blocks, baseOf, []).map(({ on, kind }) => [on, kind]))
+  return Object.fromEntries(
+    questionsIn(blocks).map((question) => [
+      question.name,
+      {
+        type: question.type === 'plugin' ? baseOf(question) : answerType(question),
+        kind: kinds.get(`entry:${question.name}`),
+        ...(question.type === 'country' && { country: true as const }),
+      },
+    ]),
+  )
 }
 
 /** An answer as people read it. */

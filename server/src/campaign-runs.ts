@@ -1,0 +1,379 @@
+import type { Database, CampaignRun as RunOfPlugin } from '@vocator/plugin-kit/server'
+import { sql, type Generated, type Kysely } from 'kysely'
+import type { CampaignContent, CampaignStep, WaitSettings } from './campaign-content.ts'
+import { waysOf, type Way } from './campaign-paths.ts'
+import type { CampaignSteps } from './campaign-steps.ts'
+import { momentOf, nextAllowed } from './campaign-time.ts'
+import { addEvent } from './contact-events.ts'
+import type { FieldType, FieldValue } from './field-types.ts'
+import type { Kind } from './rules.ts'
+import { TimeZone } from './time-zone.ts'
+
+/** What came with the start of a run. It is a copy, so it never changes. */
+export interface Context {
+  entry?: {
+    id: string
+    form: { id: string; name: string }
+    answers: Record<string, FieldValue>
+    /** What the options are called. */
+    labels: Record<string, string | string[]>
+    /** What each answer is, for a merge tag and for a rule. */
+    types: Record<string, { type?: FieldType; kind?: Kind; country?: true }>
+    /** The contact fields that the answers went to. One of them can be sensitive. */
+    fields: Record<string, string>
+  }
+}
+
+/** Why a run ended: at the end of a path, at a step, or because someone stopped it. */
+export type EndReason = 'end' | 'leave' | 'stopped' | 'new-version'
+
+declare module '@vocator/plugin-kit/server' {
+  interface Database {
+    campaignVersions: {
+      id: Generated<string>
+      campaignId: string
+      number: number
+      content: CampaignContent
+      uses: string
+      liveBy: string | null
+      liveByName: string | null
+      liveAt: Generated<Date>
+      gone: Generated<number>
+    }
+    campaignRuns: {
+      id: Generated<string>
+      campaignId: string
+      versionId: string
+      contactId: string
+      context: Context
+      once: string | null
+      startedAt: Generated<Date>
+      step: string | null
+      dueAt: Date | null
+      tries: Generated<number>
+      failingSince: Date | null
+      problem: string | null
+      failed: Generated<boolean>
+      endedAt: Date | null
+      reason: EndReason | null
+    }
+    campaignRunSteps: {
+      runId: string
+      step: string
+      at: Generated<Date>
+      path: string | null
+      details: Generated<StepDetails>
+    }
+  }
+}
+
+/** What there is to say about a step, next to the path. */
+export interface StepDetails {
+  /** The email that it sent, and how that went. */
+  sent?: string
+  status?: string
+  problem?: string
+}
+
+/** What a step says after it was the turn of someone. */
+export interface StepResult {
+  path?: string
+  /** The run ends here. */
+  leave?: true
+  /** It is not done yet, so this looks again then. */
+  later?: Date
+  details?: StepDetails
+}
+
+/** What the steps of Vocator know about a run. Those of plugins get a part of it. */
+export interface RunTools extends RunOfPlugin {
+  run: string
+  context: Context
+}
+
+/** It has no use to try this again before someone changes something. */
+export class CannotGoOn extends Error {}
+
+/** After how many minutes it tries a step again. The last one repeats, until a day has passed. */
+const pauses = [1, 5, 15, 30, 60, 120, 240, 480]
+const longest = 24 * 60 * 60_000
+
+interface Options {
+  db: Kysely<Database>
+  steps: CampaignSteps
+  timeZone: () => Promise<string>
+}
+
+interface Start {
+  contactId: string
+  context: Context
+  /** The same start twice gives one run. */
+  once: string
+}
+
+type Run = Pick<
+  Database['campaignRuns'],
+  'campaignId' | 'versionId' | 'contactId' | 'context' | 'failingSince'
+> & { id: string; step: string; tries: number; name: string }
+
+export type CampaignRuns = ReturnType<typeof createCampaignRuns>
+
+/** Lets contacts go through campaigns that are live. */
+export function createCampaignRuns({ db, steps, timeZone }: Options) {
+  /** The time zone of someone, or that of Vocator when it is not known. */
+  async function zoneOf(fields: Record<string, unknown>, isOwn: boolean | undefined) {
+    const own = isOwn && TimeZone.safeParse(fields.time_zone)
+    return own && own.success ? own.data : timeZone()
+  }
+
+  /** When it is the turn of someone who comes at this step now. */
+  async function dueAt(
+    db: Kysely<Database>,
+    step: CampaignStep,
+    contactId: string,
+    context: Context,
+  ) {
+    const time = timeOf(step)
+    if (!time) return new Date()
+    const contact = await db
+      .selectFrom('contacts')
+      .select('fields')
+      .where('id', '=', contactId)
+      .executeTakeFirstOrThrow()
+    const values: Record<string, unknown> = {
+      ...prefixed('contact', contact.fields),
+      ...prefixed('entry', context.entry?.answers ?? {}),
+    }
+    return momentOf(time, {
+      ...{ from: new Date(), timeZone: await zoneOf(contact.fields, time.ownZone) },
+      valueOf: (field) => values[field],
+    })
+  }
+
+  /**
+   * Starts the campaigns that begin with this form. Give it the transaction that saves the entry. No
+   * step happens here, so a visitor never waits for a campaign.
+   */
+  async function startWithForm(db: Kysely<Database>, form: string, start: Start) {
+    const campaigns = await db
+      .selectFrom('campaigns')
+      .innerJoin('campaignVersions', 'campaignVersions.id', 'liveVersion')
+      .select(['campaigns.id', 'name', 'campaignVersions.id as versionId', 'content'])
+      .where(sql<string>`content #>> '{start,form}'`, '=', form)
+      .orderBy('campaigns.id')
+      // Someone who stops it now waits, and then sees this run too.
+      .forShare('campaigns')
+      .execute()
+    for (const campaign of campaigns) await startOne(db, campaign, start)
+  }
+
+  async function startOne(
+    db: Kysely<Database>,
+    campaign: { id: string; name: string; versionId: string; content: CampaignContent },
+    { contactId, context, once }: Start,
+  ) {
+    const { id: campaignId, name, versionId, content } = campaign
+    const { once: onlyOnce, single } = content.start
+    if (onlyOnce || single) {
+      // Two starts at the same moment would otherwise not see each other.
+      await sql`select pg_advisory_xact_lock(hashtext(${campaignId}), hashtext(${contactId}))`.execute(
+        db,
+      )
+      const other = await db
+        .selectFrom('campaignRuns')
+        .select('id')
+        .where('campaignId', '=', campaignId)
+        .where('contactId', '=', contactId)
+        .$if(!onlyOnce, (query) => query.where('endedAt', 'is', null))
+        .limit(1)
+        .executeTakeFirst()
+      if (other) return
+    }
+    const [first] = content.steps
+    if (!first) return
+    const run = await db
+      .insertInto('campaignRuns')
+      .values({
+        ...{ campaignId, versionId, contactId, context, once },
+        ...{ step: first.id, dueAt: await dueAt(db, first, contactId, context) },
+      })
+      .onConflict((conflict) => conflict.columns(['campaignId', 'once']).doNothing())
+      .returning('id')
+      .executeTakeFirst()
+    if (!run) return
+    const details = {
+      campaign: { id: campaignId, name, run: run.id },
+      ...(context.entry && { form: { ...context.entry.form, entry: context.entry.id } }),
+    }
+    await addEvent(db, { contactId, kind: 'campaign.started', details })
+  }
+
+  /** Does the step where someone is, and brings them to the next one. Says how it went. */
+  async function advance(run: Run, ways: Map<string, Way>, content: CampaignContent) {
+    const { id, step: at, contactId, context, campaignId, name } = run
+    const way = ways.get(at)
+    try {
+      if (!way) throw new CannotGoOn('This step is not in the campaign.')
+      const { step } = way
+      // It can be later than it had to be, such as after a problem or when nothing ran for a while.
+      const allowed = await allowedAt(step, contactId)
+      if (allowed > new Date()) {
+        await stay(run, { dueAt: allowed })
+        return 'later'
+      }
+      const result = await steps.run(step, {
+        ...{ db, run: id, contactId, context, key: `${id}:${at}` },
+        campaign: { id: campaignId, name },
+        values: prefixed('entry', context.entry?.answers ?? {}),
+      })
+      if (result.later) {
+        await stay(run, { dueAt: result.later })
+        return 'later'
+      }
+      if (way.paths && !(result.path !== undefined && Object.hasOwn(way.paths, result.path))) {
+        throw new CannotGoOn('The step did not choose one of its paths.')
+      }
+      const next = way.paths ? way.paths[result.path!] : way.next
+      await go(run, result, result.leave ? undefined : next, ways, content)
+      return 'done'
+    } catch (error) {
+      return failed(run, error)
+    }
+  }
+
+  async function allowedAt(step: CampaignStep, contactId: string) {
+    const time = timeOf(step)
+    const now = new Date()
+    if (!time?.only) return now
+    const contact = await db
+      .selectFrom('contacts')
+      .select('fields')
+      .where('id', '=', contactId)
+      .executeTakeFirst()
+    return nextAllowed(now, time.only, await zoneOf(contact?.fields ?? {}, time.ownZone))
+  }
+
+  /** Only while it is still at this step, because someone can have ended the run meanwhile. */
+  const isStill = (db: Kysely<Database>, { id, step }: Run) =>
+    db
+      .updateTable('campaignRuns')
+      .where('id', '=', id)
+      .where('step', '=', step)
+      .where('endedAt', 'is', null)
+
+  const stay = (run: Run, set: { dueAt: Date }) => isStill(db, run).set(set).execute()
+
+  async function go(
+    run: Run,
+    { path, leave, details = {} }: StepResult,
+    next: string | undefined,
+    ways: Map<string, Way>,
+    content: CampaignContent,
+  ) {
+    await db.transaction().execute(async (transaction) => {
+      const following = next === undefined ? undefined : ways.get(next)!.step
+      // Two contacts can become one while the step was busy.
+      const now = await transaction
+        .selectFrom('campaignRuns')
+        .select('contactId')
+        .where('id', '=', run.id)
+        .forUpdate()
+        .executeTakeFirst()
+      if (!now) return
+      const reason: EndReason | undefined = leave
+        ? 'leave'
+        : following || content.stay
+          ? undefined
+          : 'end'
+      await isStill(transaction, run)
+        .set({ tries: 0, failingSince: null, problem: null, step: following?.id ?? null })
+        .set({
+          dueAt: following ? await dueAt(transaction, following, now.contactId, run.context) : null,
+        })
+        .set(reason ? { endedAt: sql`clock_timestamp()`, reason } : {})
+        .execute()
+      await transaction
+        .insertInto('campaignRunSteps')
+        .values({ runId: run.id, step: run.step, path: path ?? null, details })
+        .onConflict((conflict) => conflict.doNothing())
+        .execute()
+    })
+  }
+
+  async function failed(run: Run, error: unknown) {
+    const tries = run.tries + 1
+    const since = run.failingSince ?? new Date()
+    const next = new Date(Date.now() + pauses[Math.min(tries, pauses.length) - 1]! * 60_000)
+    const isOver = error instanceof CannotGoOn || next.getTime() > since.getTime() + longest
+    const problem = (error instanceof Error ? error.message : String(error)).slice(0, 500)
+    if (!(error instanceof CannotGoOn)) console.error(`A step of the run ${run.id} failed.`, error)
+    await isStill(db, run)
+      .set({ tries, failingSince: since, problem, failed: isOver })
+      .set(isOver ? {} : { dueAt: next })
+      .execute()
+    return 'failed' as const
+  }
+
+  return {
+    startWithForm,
+
+    /** Does everything whose time has come, for the command `campaign:run`. */
+    async run(signal: AbortSignal, log: Pick<Console, 'log' | 'error'>) {
+      const known = new Map<string, { content: CampaignContent; ways: Map<string, Way> }>()
+      const counts = { done: 0, failed: 0, later: 0 }
+      while (!signal.aborted) {
+        const run = await db
+          .selectFrom('campaignRuns')
+          .innerJoin('campaigns', 'campaigns.id', 'campaignId')
+          .select(['campaignRuns.id', 'campaignId', 'versionId', 'contactId', 'context', 'name'])
+          .select(['step', 'tries', 'failingSince'])
+          .where('dueAt', '<=', sql<Date>`clock_timestamp()`)
+          .where('endedAt', 'is', null)
+          .where('failed', '=', false)
+          .where('step', 'is not', null)
+          .orderBy('dueAt')
+          .limit(1)
+          .$narrowType<{ step: string }>()
+          .executeTakeFirst()
+        if (!run) break
+        let version = known.get(run.versionId)
+        if (!version) {
+          const { content } = await db
+            .selectFrom('campaignVersions')
+            .select('content')
+            .where('id', '=', run.versionId)
+            .executeTakeFirstOrThrow()
+          version = { content, ways: waysOf(content.steps) }
+          known.set(run.versionId, version)
+        }
+        counts[await advance(run, version.ways, version.content)]++
+      }
+      const { done, failed } = counts
+      log.log(done || failed ? `Did ${done} steps of campaigns.` : 'No step of a campaign was due.')
+      if (failed) log.error(`Did not work: ${failed}. Those are tried again, or wait for someone.`)
+      if (signal.aborted) log.log('Stopped. The next time goes on from here.')
+      return !failed
+    },
+  }
+}
+
+/** Ends the runs of a campaign that are not done, or only those of other versions than this one. */
+export const endRuns = (
+  db: Kysely<Database>,
+  campaignId: string,
+  reason: EndReason,
+  except?: string,
+) =>
+  db
+    .updateTable('campaignRuns')
+    .set({ endedAt: sql`clock_timestamp()`, reason, dueAt: null })
+    .where('campaignId', '=', campaignId)
+    .where('endedAt', 'is', null)
+    .$if(except !== undefined, (query) => query.where('versionId', '!=', except!))
+    .execute()
+
+const timeOf = ({ type, when, settings }: CampaignStep) =>
+  type === 'wait' ? (settings as WaitSettings) : when
+
+const prefixed = <Value>(source: string, values: Record<string, Value>): Record<string, Value> =>
+  Object.fromEntries(Object.entries(values).map(([name, value]) => [`${source}:${name}`, value]))
