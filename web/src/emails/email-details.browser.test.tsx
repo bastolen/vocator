@@ -166,7 +166,11 @@ test('a new email starts with the default theme, and shows the templates of a th
   await expect.element(theme).toHaveTextContent('Meadow')
   await expect.element(page.getByText('Newsletter', { exact: true })).toBeVisible()
   const titles = () =>
-    page.getByRole('radio').elements().map((radio) => radio.closest('label')!.textContent)
+    page
+      .getByRole('radio')
+      .elements()
+      .map((radio) => radio.closest('label')!.textContent)
+      .filter((title) => !/^(Marketing|Service) email/.test(title))
   expect(titles()).toEqual([
     ...['Empty', 'NewsletterFrom the theme'],
     ...[expect.stringMatching(/^ReminderSaved by .Lotte/), expect.stringMatching(/^Old one.Gone/)],
@@ -178,7 +182,11 @@ test('a new email starts with the default theme, and shows the templates of a th
   // The template of the other theme is not chosen any more.
   await expect.element(page.getByRole('radio', { name: 'Empty' })).toBeChecked()
   await page.getByRole('textbox', { name: 'Name' }).fill('Autumn')
+  await expect.element(page.getByRole('radio', { name: /^Marketing email/ })).toBeChecked()
+  await page.getByText('Service email', { exact: true }).click()
   await page.getByRole('button', { name: 'Make email' }).click()
   await expect.element(page.getByText('Made')).toBeVisible()
-  expect(sent.map(({ body }) => body)).toEqual([{ name: 'Autumn', theme: null }])
+  expect(sent.map(({ body }) => body)).toEqual([
+    { name: 'Autumn', kind: 'service', theme: null },
+  ])
 })

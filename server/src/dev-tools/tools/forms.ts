@@ -63,7 +63,10 @@ const makeBlocks = (title: string): FormBlock[] => {
     },
     ...chosen,
     ...(random(2) ? more : []),
-    { id: id(), type: 'consent', title: 'I want to receive emails', name: 'newsletter' },
+    {
+      ...{ id: id(), type: 'consent', title: 'I want to receive emails', name: 'newsletter' },
+      marketing: true,
+    },
   ]
 }
 

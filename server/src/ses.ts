@@ -34,7 +34,8 @@ export const ses: MailProvider<'region' | 'keyId' | 'secret'> = {
     },
   },
 
-  async send({ region, keyId, secret }, { from, to, replyTo, subject, html, text, attachments }) {
+  async send({ region, keyId, secret }, mail) {
+    const { from, to, replyTo, subject, html, text, attachments, headers: more } = mail
     const data = (Data: string) => ({ Data, Charset: 'UTF-8' })
     const sender = ascii(from.address)
     const body = JSON.stringify({
@@ -53,6 +54,9 @@ export const ses: MailProvider<'region' | 'keyId' | 'secret'> = {
             ContentDisposition: 'INLINE',
             ContentTransferEncoding: 'BASE64',
           })),
+          ...(more && {
+            Headers: Object.entries(more).map(([Name, Value]) => ({ Name, Value })),
+          }),
         },
       },
       // Otherwise links to sign in with can go through a server that counts clicks.

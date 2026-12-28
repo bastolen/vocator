@@ -47,6 +47,12 @@ export interface Database {
     activeAt: ColumnType<Date | null, Date | null | undefined, Date>
     /** False for an anonymous visitor, who has no email address and no external ID. */
     known: ColumnType<boolean, never, never>
+    /** Since when they get no marketing. Empty for who gets it. */
+    unsubscribedAt: Date | null
+    unsubscribedReason: string | null
+    /** Since when they get no email at all. */
+    blockedAt: Date | null
+    blockedReason: string | null
     /** Vocator added it with the email address of another one, because it was not clear who was meant. */
     sharesEmail: Generated<boolean>
     /** The external ID that it may have together with another contact, because an import said so. */
@@ -161,6 +167,8 @@ export interface OutgoingMail {
   text: string
   /** Pictures in the HTML, which points to them with `cid:`. */
   attachments: { filename: string; contentType: string; base64: string; cid: string }[]
+  /** More headers, such as `List-Unsubscribe`. Inboxes need them to show a button to unsubscribe. */
+  headers?: Record<string, string>
 }
 
 /**
@@ -581,6 +589,8 @@ export interface SentEmail {
   emailId: string
   /** What colleagues call the email. */
   name: string
+  /** Someone who unsubscribed only gets service emails. */
+  kind: 'marketing' | 'service'
   /** The version that this person gets. */
   version: number
   /** What sends it: `user`, or `plugin:` with the id of a plugin. More will follow. */
@@ -746,6 +756,17 @@ export interface PluginContext {
    * who save a contact wait for it.
    */
   saveContact(db: Kysely<Database>, details: NewContactDetails): Promise<SavedContact>
+  /**
+   * Unsubscribes a contact from marketing, blocks them for every email, or takes one of the two back.
+   * Give it your transaction. The timeline says it, with the name of the plugin and the reason. Says
+   * whether it changed anything. Only take it back when the person asked for that.
+   */
+  setContactable(
+    db: Kysely<Database>,
+    contactId: string,
+    way: 'unsubscribed' | 'subscribed' | 'blocked' | 'unblocked',
+    reason: string,
+  ): Promise<boolean>
   /**
    * Adds a way to compare fields in duplicate rules, by its key under `comparisons` in the
    * package.json. Values of sensitive fields do not come here.

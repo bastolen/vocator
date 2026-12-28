@@ -19,7 +19,8 @@ export type Kind =
 export interface Subject {
   /**
    * `contact:city` for a field, `hello:greetings` for a rule of a plugin, and one word for what else
-   * Vocator knows: `tags`, `owner`, `segment`, `added` and `activity`.
+   * Vocator knows: `tags`, `owner`, `segment`, `added`, `activity`, and `unsubscribed` and
+   * `blocked` with their `-reason`.
    */
   on: string
   kind: Kind

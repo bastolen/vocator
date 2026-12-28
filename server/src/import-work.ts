@@ -16,7 +16,7 @@ import {
 } from './duplicates.ts'
 import { fail } from './errors.ts'
 import { forgetFile, readNext } from './import-files.ts'
-import { readCell, readForField } from './import-values.ts'
+import { readCell, readForField, readSince } from './import-values.ts'
 import type { ImportCounts, ImportSettings } from './imports.ts'
 import type { Mail } from './mail.ts'
 import { createUser, notAllowed } from './permissions.ts'
@@ -24,6 +24,7 @@ import type { PluginRules } from './rule-query.ts'
 import { decide, readDetails, saveContact, type Decision } from './save-contact.ts'
 import { findForAll, saveContacts, type Person } from './save-contacts.ts'
 import { addToSegment, segmentToFill } from './segment-import.ts'
+import { setContactable } from './unsubscribing.ts'
 
 /** How long a file waits for someone, and how long the list of skipped rows stays. */
 export const hoursToFinish = 24
@@ -39,7 +40,10 @@ export const nothing: ImportCounts = {
 
 /** The column with the ID that a contact has in Vocator. It only says who is meant. */
 export const idColumn = 'vocatorId'
-export const isMain = (name: string) => [idColumn, ...mainFields].includes(name)
+/** Who gets no marketing, or nothing at all. They have `Reason` columns next to them. */
+const stopKinds = ['unsubscribed', 'blocked'] as const
+const stopColumns = stopKinds.flatMap((name) => [name, `${name}Reason`])
+export const isMain = (name: string) => [idColumn, ...mainFields, ...stopColumns].includes(name)
 
 /** The name of a field in a problem, as it is in the settings. */
 const columnOf = (field: string) => (isMain(field) ? field : `field:${field}`)
@@ -297,18 +301,26 @@ async function doPart(db: Kysely<Database>, one: SavedImport, tools: Tools) {
       : new Set<number>()
   const outcomes = new Map<number, Outcome>()
   const people: Row[] = []
+  const stopping = new Map<number, Stop[]>()
   for (const { number, cells } of rows) {
     const { vocatorId: contactId, ...details } = detailsOf(cells, settings!, fields)
+    const wanted = stopsOf(cells, settings!)
+    if ('unclear' in wanted) {
+      outcomes.set(number, { status: 'refused', problem: 'import-since', field: wanted.unclear })
+      continue
+    }
     if (contactId && repeats.has(number)) {
       outcomes.set(number, { status: 'refused', problem: 'import-id-twice', field: idColumn })
       continue
     }
+    if (wanted.stops.length) stopping.set(number, wanted.stops)
     people.push({ number, contactId, details, ready: readDetails(details, given, known) })
   }
   const found = isReal
     ? await saveRows(db, people, given)
     : await lookAt(db, people, given, repeats)
   for (const [index, { number }] of people.entries()) outcomes.set(number, found[index]!)
+  await stopThem(db, outcomes, stopping, isReal && { userId: user!.id, import: { id, name } })
 
   const counts = structuredClone((isReal ? one.result : one.checked) ?? nothing)
   const skipped: Skipped[] = []
@@ -526,7 +538,7 @@ export function detailsOf(
   const custom: Record<string, ReturnType<typeof readForField>> = {}
   for (const [index, name] of columns.entries()) {
     const text = readCell(cells[index])
-    if (!name || !text) continue
+    if (!name || !text || stopColumns.includes(name)) continue
     const field = fields.find((field) => `field:${field.name}` === name)
     if (field) custom[field.name] = readForField(field, text, dates)
     else main[name] = text
@@ -534,6 +546,60 @@ export function detailsOf(
   const { [idColumn]: vocatorId, ...rest } = main
   return { ...rest, vocatorId, fields: custom, addTags: tags }
 }
+
+interface Stop {
+  way: (typeof stopKinds)[number]
+  since?: Date
+  reason?: string
+}
+
+/** Who unsubscribed or is blocked, says the row. A no changes nothing, so it never undoes one. */
+function stopsOf(
+  cells: string[],
+  { columns, dates }: ImportSettings,
+): { stops: Stop[] } | { unclear: string } {
+  const stops: Stop[] = []
+  for (const way of stopKinds) {
+    const cellOf = (name: string) => readCell(cells[columns.indexOf(name)])
+    const [text, reason] = [cellOf(way), cellOf(`${way}Reason`).slice(0, 500).toWellFormed()]
+    // Only someone who did it has a reason.
+    const since = text ? readSince(text, dates) : reason !== ''
+    if (since === undefined) return { unclear: way }
+    if (since) stops.push({ way, reason, ...(since instanceof Date && { since }) })
+  }
+  return { stops }
+}
+
+/** Does it for everyone in this part, or only looks who it is new for. */
+async function stopThem(
+  db: Kysely<Database>,
+  outcomes: Map<number, Outcome>,
+  stopping: Map<number, Stop[]>,
+  real: false | { userId: string; import: { id: string; name: string } },
+) {
+  for (const [number, wanted] of stopping) {
+    const outcome = outcomes.get(number)!
+    if (outcome.status === 'refused' || !outcome.id) continue
+    for (const { way, since, reason } of wanted) {
+      const isNew = real
+        ? await setContactable(db, outcome.id, way, {
+            ...{ since, reason, userId: real.userId, details: { import: real.import } },
+          })
+        : outcome.isSame && !(await hasStopped(db, outcome.id, way))
+      if (isNew) outcome.isSame = false
+    }
+  }
+}
+
+const hasStopped = async (db: Kysely<Database>, id: string, way: Stop['way']) =>
+  Boolean(
+    await db
+      .selectFrom('contacts')
+      .select('id')
+      .where('id', '=', id)
+      .where(`${way}At`, 'is not', null)
+      .executeTakeFirst(),
+  )
 
 /** The numbers of the rows about someone who is higher in the file too. */
 async function findRepeats(

@@ -96,6 +96,9 @@ import { createVault, useNewestSecret } from './secrets.ts'
 import { securityRouter } from './security.ts'
 import { segmentsRouter } from './segments.ts'
 import { createSending } from './sending.ts'
+import { openUnsubscribeLines } from './unsubscribe-line.ts'
+import { unsubscribeRouter } from './unsubscribe-page.ts'
+import { setContactable } from './unsubscribing.ts'
 import { sentEmailsRouter, viewRouter } from './sent-emails.ts'
 import { templatesRouter, themesRouter } from './themes.ts'
 import { createSettings, type Env } from './settings.ts'
@@ -176,6 +179,7 @@ export async function createApp({
   const mailSettings = openMailSettings(settings)
   const timeZone = openTimeZone(settings)
   const formWebsites = openFormWebsites(settings)
+  const { groups: unsubscribeLines, lineFor } = openUnsubscribeLines(settings, country)
   const mail = createMail(mailSettings, sendMail, sender)
   const auth = createAuth({ db, publicUrl, secret, mail, cookiePrefix })
   await useNewestSecret(db, vault)
@@ -195,6 +199,7 @@ export async function createApp({
   app.use('/media', mediaRouter(db))
   // An email in the browser, for who got it. Only the link in that email leads there.
   app.use('/v', viewRouter(db))
+  app.use('/unsubscribe', unsubscribeRouter(db))
 
   // Browsers say which site a change comes from. Refuse other sites, which could abuse a login.
   const { origin } = new URL(publicUrl)
@@ -317,8 +322,8 @@ export async function createApp({
   api.use('/segments', segmentsRouter({ db, allow, rules, timeZone: timeZone.current }))
   // Plugins start later, and add their blocks then.
   const maker = { publicUrl, plugins: createPluginBlocks() }
-  api.use('/emails', emailsRouter({ db, allow, maker, mail, timeZone: zone }))
-  const sending = createSending({ db, maker, mail, timeZone: zone })
+  api.use('/emails', emailsRouter({ db, allow, maker, mail, timeZone: zone, lineFor }))
+  const sending = createSending({ db, maker, mail, timeZone: zone, lineFor })
   api.use('/contacts', sentEmailsRouter({ db, allow, mail, sending, publicUrl }))
   api.use('/patterns', patternsRouter({ db, allow, maker }))
   const questions = createPluginQuestions()
@@ -367,7 +372,10 @@ export async function createApp({
   api.use('/apps', appsRouter({ db, allow, confirmChanges, groups, publicApi, publicUrl, timeZone: zone }))
   api.use(
     '/general',
-    generalRouter({ db, allow, timeZone, country, formWebsites, checkFew: checkNow }),
+    generalRouter({
+      ...{ db, allow, timeZone, country, formWebsites, unsubscribeLines },
+      checkFew: checkNow,
+    }),
   )
   api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings }))
   api.use(
@@ -451,6 +459,8 @@ export async function createApp({
             mover = move
           },
           saveContact: (db, details) => saveContact(db, details, { fieldTypes, ways, plugin: title }),
+          setContactable: (db, contactId, way, reason) =>
+            setContactable(db, contactId, way, { reason, details: { plugin: title } }),
           async sendEmail({ contactId, emailId, why, once }) {
             const source = { type: 'plugin' as const, id, name: title, why }
             const own = once === undefined ? undefined : `${id}:${once}`

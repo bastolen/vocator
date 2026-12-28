@@ -16,6 +16,8 @@ test('chooses the websites that may show forms', async () => {
       timeZone: { ...setting, value: 'UTC' },
       country: { ...setting, value: '' },
       formWebsites: { ...setting, value: 'example.com,school.test' },
+      unsubscribeEn: { ...setting, value: 'Bye? [Stop]' },
+      unsubscribeNl: { ...setting, value: 'Dag? [Stop]' },
       countries: ['NL'],
     })
   })
@@ -47,4 +49,10 @@ test('chooses the websites that may show forms', async () => {
   await vi.waitFor(() =>
     expect(sent).toHaveBeenCalledWith({ formWebsites: { value: 'example.com', version: 0 } }),
   )
+
+  const line = page.getByLabelText('Line to unsubscribe in Dutch')
+  await userEvent.fill(line, 'No link')
+  await userEvent.click(page.getByRole('button', { name: 'Save' }))
+  await expect.element(page.getByText(/^Put one link between/)).toBeVisible()
+  expect(sent).toHaveBeenCalledOnce()
 })

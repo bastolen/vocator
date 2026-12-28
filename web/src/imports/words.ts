@@ -40,6 +40,8 @@ const en = {
   goesTo: (column: string) => `${column} goes to`,
   noExample: 'Empty in the first rows',
   leaveOut: 'Leave out',
+  stopsHint:
+    'For Unsubscribed and Do not contact, a cell can say yes or the day that it happened. No and an empty cell change nothing.',
   vocatorId: 'Vocator ID',
   vocatorIdHint:
     'The Vocator ID decides which contact is updated, so you can also change email addresses. A row with an ID that no contact has is skipped. Without an ID in the row, Vocator looks in the usual way.',
@@ -222,6 +224,8 @@ const nl: typeof en = {
   goesTo: (column) => `${column} gaat naar`,
   noExample: 'Leeg in de eerste rijen',
   leaveOut: 'Weglaten',
+  stopsHint:
+    'Voor Uitgeschreven en Niet contacteren kan er ja staan, of de dag waarop het gebeurde. Nee en een lege cel veranderen niets.',
   vocatorId: 'Vocator-ID',
   vocatorIdHint:
     'Het Vocator-ID bepaalt welk contact wordt bijgewerkt, dus je kunt ook e-mailadressen wijzigen. Een rij met een ID dat geen contact heeft, wordt overgeslagen. Staat er geen ID in de rij, dan zoekt Vocator op de gewone manier.',

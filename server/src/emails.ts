@@ -32,13 +32,15 @@ import { dropHtml, findHtml, finish, keepHtml, listHtml, lockHtml } from './fini
 import { previewHeaders } from './headers.ts'
 import type { Mail } from './mail.ts'
 import { openCovers } from './email-blocks/old-cover.ts'
-import { exampleCode, readKnown, readSample, viewAddress, viewLink } from './merge-sources.ts'
+import { exampleCode, linksFor, readKnown, readSample } from './merge-sources.ts'
 import { hidden, hideSensitive, readPerson } from './merge-values.ts'
 import { withSources } from './old-fields.ts'
 import { findPatternProblems, readContent, withPatterns } from './patterns.ts'
 import { findGone, keepPictures, picturesOf } from './pictures.ts'
 import type { Maker } from './plugin-blocks.ts'
 import { startContent, themeOf, type UsedTheme } from './themes.ts'
+import { withLineIfNeeded, type LineFor } from './unsubscribe-line.ts'
+import { emailKinds, type EmailKind } from './unsubscribing.ts'
 import { renameCampaign, startUtm } from './utm.ts'
 
 declare module '@vocator/plugin-kit/server' {
@@ -53,6 +55,8 @@ declare module '@vocator/plugin-kit/server' {
       createdAt: Generated<Date>
       changedBy: string | null
       changedAt: Generated<Date>
+      /** Nobody can change it later. */
+      kind: ColumnType<EmailKind, EmailKind | undefined, never>
     }
     /** What was published. PostgreSQL refuses every change. */
     emailVersions: {
@@ -76,7 +80,10 @@ const NewEmail = Named.extend({
   template: z.uuid().optional(),
   /** Only without a template, which has its own. With `null`, it is the look of Vocator itself. */
   theme: z.uuid().nullable().optional(),
+  kind: z.enum(emailKinds).default('marketing'),
 })
+/** Without a kind, it is the one of the email that someone copies. */
+const Copy = Named.extend({ kind: z.enum(emailKinds).optional() })
 const Revision = z.string().regex(/^[0-9a-f]{32}$/)
 const Draft = Named.extend({
   content: Content,
@@ -107,20 +114,24 @@ interface Options {
   maker: Maker
   mail: Mail
   timeZone: () => Promise<string>
+  lineFor: LineFor
 }
 
 /** The routes to write emails, at `/auth/api/emails`. The emails of Vocator itself are in `emails/`. */
-export function emailsRouter({ db, allow, maker, mail, timeZone }: Options) {
+export function emailsRouter({ db, allow, maker, mail, timeZone, lineFor }: Options) {
   const router = Router()
   const { sources, values } = maker.plugins
   /** Who an email is shown for. With `nobody`, only the words for an empty field show. */
-  const findPeople = async () => ({ sample: await readSample(db, sources, maker.publicUrl), nobody: {} })
+  const findPeople = async () => ({
+    sample: await readSample(db, sources, maker.publicUrl),
+    nobody: linksFor(maker.publicUrl, exampleCode),
+  })
 
   router.get('/', allow('emails.view'), async (_request, response) => {
     const emails = await db
       .selectFrom('emails')
       .leftJoin('users', 'users.id', 'emails.changedBy')
-      .select(['emails.id', 'emails.name', 'changedAt', 'users.name as changedBy'])
+      .select(['emails.id', 'emails.name', 'kind', 'changedAt', 'users.name as changedBy'])
       .select(sql<boolean>`published_revision is distinct from revision`.as('changed'))
       .select((row) =>
         row
@@ -135,11 +146,11 @@ export function emailsRouter({ db, allow, maker, mail, timeZone }: Options) {
   })
 
   router.post('/', allow('emails.edit'), async (request, response) => {
-    const { name, template, theme } = NewEmail.parse(request.body)
+    const { name, template, theme, kind } = NewEmail.parse(request.body)
     const id = await db.transaction().execute(async (transaction) => {
       const start = await startContent(transaction, template, theme)
       const content = { ...start.content, utm: startUtm(name, start.content.utm) }
-      const id = await insert(transaction, name, content, request.user)
+      const id = await insert(transaction, { name, kind }, content, request.user)
       await record(transaction, {
         kind: 'email.made',
         userId: request.user.id,
@@ -158,7 +169,7 @@ export function emailsRouter({ db, allow, maker, mail, timeZone }: Options) {
       .selectFrom('emails')
       .leftJoin('users', 'users.id', 'emails.changedBy')
       .select(['emails.id', 'emails.name', 'draft', 'revision', 'publishedRevision', 'changedAt'])
-      .select(['changedBy as changedById', 'users.name as changedBy'])
+      .select(['kind', 'changedBy as changedById', 'users.name as changedBy'])
       .where('emails.id', '=', id)
       .executeTakeFirst()
     if (!email) throw noEmail()
@@ -210,16 +221,16 @@ export function emailsRouter({ db, allow, maker, mail, timeZone }: Options) {
 
   router.post('/:id/copy', allow('emails.edit'), async (request, response) => {
     const { id: from } = Id.parse(request.params)
-    const { name } = Named.parse(request.body)
+    const { name, kind } = Copy.parse(request.body)
     const id = await db.transaction().execute(async (transaction) => {
       const email = await transaction
         .selectFrom('emails')
-        .select(['name', 'draft'])
+        .select(['name', 'draft', 'kind'])
         .where('id', '=', from)
         .executeTakeFirst()
       if (!email) throw noEmail()
       const draft = renameCampaign(email.draft, email.name, name)
-      const id = await insert(transaction, name, draft, request.user)
+      const id = await insert(transaction, { name, kind: kind ?? email.kind }, draft, request.user)
       await record(transaction, {
         kind: 'email.copied',
         userId: request.user.id,
@@ -340,7 +351,10 @@ export function emailsRouter({ db, allow, maker, mail, timeZone }: Options) {
   router.get('/:id/preview', allow('emails.view'), async (request, response) => {
     const { id } = Id.parse(request.params)
     const { version, person, contact } = Preview.parse(request.query)
-    const { html } = await findEmail(db, maker, id, version)
+    const { html } = await withLineIfNeeded(
+      await findEmail(db, maker, id, version),
+      lineFor,
+    )
     const shown = contact
       ? await findPerson(request.user, contact, fieldsIn(html))
       : person === 'tags'
@@ -377,8 +391,8 @@ export function emailsRouter({ db, allow, maker, mail, timeZone }: Options) {
       .executeTakeFirst()
     if (!found) throw noContact()
     const person = await readPerson(db, contactId, used, { values, timeZone })
-    const link = viewAddress(maker.publicUrl, exampleCode)
-    return { ...(await hideSensitive(db, person, used, user)), [viewLink]: link }
+    const links = linksFor(maker.publicUrl, exampleCode)
+    return { ...(await hideSensitive(db, person, used, user)), ...links }
   }
 
   /** To use somewhere else, where nobody fills in the fields. So it has the fallbacks. */
@@ -413,7 +427,10 @@ export function emailsRouter({ db, allow, maker, mail, timeZone }: Options) {
     const { to, version } = Test.parse(request.body)
     if (!(await mail.canSend()))
       throw fail(409, 'This Vocator cannot send email yet.', 'cannot-email')
-    const { name, subject, replyTo, html, plain, number } = await findEmail(db, maker, id, version)
+    const { name, subject, replyTo, html, plain, number } = await withLineIfNeeded(
+      await findEmail(db, maker, id, version),
+      lineFor,
+    )
     if (!(await mayEmail(db, request.user.id, 'test'))) {
       throw fail(429, 'You can send 20 tests in an hour.', 'too-many-tests')
     }
@@ -482,7 +499,7 @@ export async function findEmail(
     const found = await db
       .selectFrom('emailVersions')
       .innerJoin('emails', 'emails.id', 'emailId')
-      .select(['name', 'number', 'content'])
+      .select(['name', 'kind', 'number', 'content'])
       .where('emailVersions.id', '=', version)
       .where('emailId', '=', id)
       .executeTakeFirst()
@@ -492,15 +509,15 @@ export async function findEmail(
   }
   const email = await db
     .selectFrom('emails')
-    .select(['name', 'draft'])
+    .select(['name', 'kind', 'draft'])
     .where('id', '=', id)
     .executeTakeFirst()
   if (!email) throw noEmail()
-  const { name } = email
+  const { name, kind } = email
   const draft = await readContent(db, email.draft)
   const { subject, preview, replyTo } = draft
   const { html, plain } = await finish(db, draft, await themeOf(db, draft), maker)
-  return { name, number: undefined, subject, preview, replyTo, html, plain }
+  return { name, kind, number: undefined, subject, preview, replyTo, html, plain }
 }
 
 /** Also what MJML says about code that someone wrote. */
@@ -526,10 +543,15 @@ async function checkSize(db: Kysely<Database>, content: Content) {
 
 const newRevision = () => crypto.randomUUID().replaceAll('-', '')
 
-async function insert(db: Kysely<Database>, name: string, draft: Content, user: User) {
+async function insert(
+  db: Kysely<Database>,
+  about: { name: string; kind: EmailKind },
+  draft: Content,
+  user: User,
+) {
   const { id } = await db
     .insertInto('emails')
-    .values({ name, draft, revision: newRevision(), createdBy: user.id, changedBy: user.id })
+    .values({ ...about, draft, revision: newRevision(), createdBy: user.id, changedBy: user.id })
     .returning('id')
     .executeTakeFirstOrThrow()
   return id

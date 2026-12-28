@@ -92,6 +92,29 @@ test('the websites that may show forms can be chosen and removed, and .env wins'
   expect((await put(later, { formWebsites: { value: '', version: 2 } })).status).toBe(409)
 })
 
+test('the line to unsubscribe needs a link, and an empty one is that of Vocator', async () => {
+  const admin = await (await start()).logInAsAdmin()
+  const own = (await read(admin)).unsubscribeNl.value
+  expect(own).toContain('[Uitschrijven]')
+  const choose = (value: string, version: number) =>
+    put(admin, { unsubscribeNl: { value, version } })
+  for (const wrong of ['No link', '[One] and [two]', '[ ]']) {
+    expect((await choose(wrong, 0)).status, wrong).toBe(400)
+  }
+  expect((await choose('Geen zin meer? [Meld je af].', 0)).status).toBe(200)
+  expect(await read(admin)).toMatchObject({
+    unsubscribeNl: { value: 'Geen zin meer? [Meld je af].' },
+    unsubscribeEn: { version: 0 },
+  })
+  expect((await choose('', 1)).status).toBe(200)
+  expect((await read(admin)).unsubscribeNl.value).toBe(own)
+
+  const later = await (await start({ UNSUBSCRIBE_LINE_EN: 'Bye? [Stop]' })).logInAsAdmin()
+  expect(await read(later)).toMatchObject({ unsubscribeEn: { inEnv: true, value: 'Bye? [Stop]' } })
+  const refused = await put(later, { unsubscribeEn: { value: '', version: 0 } })
+  expect(refused.status).toBe(409)
+})
+
 test('only for people with the permission', async () => {
   const { logInWithRole } = await start()
   expect((await (await logInWithRole({ 'segments.view': 'all' }))(address)).status).toBe(403)

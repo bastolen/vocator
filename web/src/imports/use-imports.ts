@@ -2,6 +2,7 @@ import { useApi } from '@vocator/plugin-kit/screen'
 import { useLanguage, useWords } from '@vocator/ui-kit'
 import { useEffect } from 'react'
 import type { ImportCounts, ImportSettings, ImportStatus } from '../../../server/src/imports.ts'
+import { stopWords } from '../contacts/contactable-words.ts'
 import { contactWords } from '../contacts/words.ts'
 import type { ContactField } from '../fields/use-fields.ts'
 import { words } from '../words.ts'
@@ -89,11 +90,19 @@ export function useMainFields() {
   ]
 }
 
+/** The columns with who unsubscribed or is blocked, and why. */
+export function useStopFields() {
+  const text = useWords(stopWords)
+  return (['unsubscribed', 'unsubscribedReason', 'blocked', 'blockedReason'] as const).map(
+    (value) => ({ value, title: text[value] }),
+  )
+}
+
 /** Says why a row is skipped. */
 export function useReason(fields: ContactField[] = []) {
   const text = useWords(importWords)
   const own = useWords(words)
-  const main = useMainFields()
+  const main = [...useMainFields(), ...useStopFields()]
   return ({ problem, field }: { problem: string; field: string | null }) => {
     const reason = text.reasons[problem] ?? own.errors[problem] ?? problem
     const title =

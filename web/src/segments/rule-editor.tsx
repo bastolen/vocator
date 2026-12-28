@@ -42,6 +42,7 @@ import {
   type RuleValue,
   type Subject,
 } from '../../../server/src/rules.ts'
+import { stopWords } from '../contacts/contactable-words.ts'
 import { contactWords } from '../contacts/words.ts'
 import { words } from '../words.ts'
 import type { AboutRules } from './use-segments.ts'
@@ -64,11 +65,14 @@ function useTitleOf() {
   const text = useWords(segmentWords)
   const contact = useWords(contactWords)
   const own = useWords(words)
+  const stops = useWords(stopWords)
   const titles: Record<string, string> = {
     ...{ 'contact:first_name': contact.firstName, 'contact:last_name': contact.lastName },
     ...{ 'contact:email': own.email, 'contact:phone': contact.phone },
     ...{ 'contact:external_id': contact.externalId, tags: text.tags, owner: text.owner },
     ...{ added: text.added, activity: text.activity, segment: text.segment },
+    ...{ unsubscribed: stops.unsubscribed, 'unsubscribed-reason': stops.unsubscribedReason },
+    ...{ blocked: stops.blocked, 'blocked-reason': stops.blockedReason },
   }
   return ({ on, title }: Subject) => title || titles[on] || on
 }

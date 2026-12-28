@@ -29,6 +29,8 @@ The file starts with the names, the email address, the Vocator ID and the column
   you choose them yourself.
 - For **fields with options**, you choose the labels that people read, the values for other systems, or both. The values
   then get a column of their own.
+- **Unsubscribed** and **Do not contact** have the moment since when, and both have a column for the reason. An
+  [import](import.md#who-does-not-want-emails) can read them again.
 
 Choose **Download**. Vocator asks for your password when you did not give it in the last 15 minutes. Keep the window open
 until the file is ready. When you close it, the download stops, and there is no file.

@@ -7,6 +7,8 @@ import { Country, type openCountry } from './default-country.ts'
 import { FormWebsites, type openFormWebsites } from './form-websites.ts'
 import { countries } from './fuzzy.ts'
 import { inEnv } from './settings.ts'
+import type { openUnsubscribeLines } from './unsubscribe-line.ts'
+import { lineLanguages, LineText } from './unsubscribe-text.ts'
 import { TimeZone, type openTimeZone } from './time-zone.ts'
 
 /** What someone chose, and the version of the setting that they saw. */
@@ -18,6 +20,8 @@ const Change = z.object({
   timeZone: changed(TimeZone),
   country: changed(Country),
   formWebsites: changed(Websites),
+  unsubscribeEn: changed(LineText),
+  unsubscribeNl: changed(LineText),
 })
 
 interface Options {
@@ -26,17 +30,20 @@ interface Options {
   timeZone: ReturnType<typeof openTimeZone>
   country: ReturnType<typeof openCountry>
   formWebsites: ReturnType<typeof openFormWebsites>
+  unsubscribeLines: ReturnType<typeof openUnsubscribeLines>['groups']
   /** Looks for duplicates right away, when that is little work. */
   checkFew: () => Promise<void>
 }
 
 /** The routes for the general settings, at `/auth/api/general`. */
 export function generalRouter(options: Options) {
-  const { db, allow, timeZone, country, formWebsites, checkFew } = options
+  const { db, allow, timeZone, country, formWebsites, unsubscribeLines, checkFew } = options
   const router = Router()
 
   /** One of them can be in .env, and the other one not. */
-  const read = async (group: typeof timeZone | typeof country | typeof formWebsites) => ({
+  const read = async (
+    group: typeof timeZone | typeof country | typeof formWebsites | typeof unsubscribeLines.en,
+  ) => ({
     value: String((await group.current()) ?? ''),
     version: (await group.saved()).version,
     inEnv: Boolean(group.env),
@@ -47,15 +54,23 @@ export function generalRouter(options: Options) {
       timeZone: await read(timeZone),
       country: await read(country),
       formWebsites: await read(formWebsites),
+      unsubscribeEn: await read(unsubscribeLines.en),
+      unsubscribeNl: await read(unsubscribeLines.nl),
       countries,
     })
   })
 
   router.put('/', allow('general.edit'), async (request, response) => {
-    const { timeZone: zone, country: land, formWebsites: websites } = Change.parse(request.body)
+    const change = Change.parse(request.body)
+    const { timeZone: zone, country: land, formWebsites: websites } = change
+    const lines = lineLanguages.flatMap((language) => {
+      const wanted = { en: change.unsubscribeEn, nl: change.unsubscribeNl }[language]
+      return wanted ? [{ wanted, group: unsubscribeLines[language] }] : []
+    })
     if (zone && timeZone.env) throw inEnv()
     if (land && country.env) throw inEnv()
     if (websites && formWebsites.env) throw inEnv()
+    if (lines.some(({ group }) => group.env)) throw inEnv()
     const before = {
       zone: await timeZone.current(),
       land: (await country.current()) ?? '',
@@ -78,6 +93,11 @@ export function generalRouter(options: Options) {
       if (websites) {
         await formWebsites.save(transaction, { websites: websites.value }, websites.version)
         await write('general.form-websites', before.websites, websites.value)
+      }
+      for (const { group, wanted } of lines) {
+        const old = await group.current()
+        await group.save(transaction, { text: wanted.value }, wanted.version)
+        await write('general.unsubscribe-line', old, wanted.value)
       }
     })
     if (land) await checkFew()

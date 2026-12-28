@@ -27,7 +27,8 @@ export const mailjet: MailProvider<'key' | 'secret'> = {
     },
   },
 
-  async send({ key, secret }, { from, to, replyTo, subject, html, text, attachments }) {
+  async send({ key, secret }, mail) {
+    const { from, to, replyTo, subject, html, text, attachments, headers: more } = mail
     const headers = {
       authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString('base64')}`,
       'content-type': 'application/json',
@@ -48,6 +49,7 @@ export const mailjet: MailProvider<'key' | 'secret'> = {
             Base64Content: base64,
             ContentID: cid,
           })),
+          ...(more && { Headers: more }),
           // Otherwise links to sign in with go through a server that counts clicks.
           TrackClicks: 'disabled',
           TrackOpens: 'disabled',

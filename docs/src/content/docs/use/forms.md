@@ -82,6 +82,10 @@ example to your privacy policy.
 
 **Ticked in advance** is off. In many countries, consent only counts when people tick the box themselves.
 
+Is the question about receiving marketing emails? Choose **Consent for marketing emails** under **Contact field**. When
+someone who [unsubscribed](contacts.md#unsubscribed) then ticks the box, they get marketing emails again. That does not
+count for a box that was ticked in advance. Other consent questions never subscribe anyone again.
+
 ## Steps
 
 A long form is easier in steps. Add a **Step break** where the next step starts. Visitors then get the buttons **Next**

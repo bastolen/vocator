@@ -2,11 +2,12 @@ import { CopyIcon, DotsThreeIcon, LayoutIcon, TrashIcon } from '@phosphor-icons/
 import { api, useUser } from '@vocator/plugin-kit/screen'
 import { DeleteDialog, IconButton, Menu, toast, useWords, type MenuItem } from '@vocator/ui-kit'
 import { useState } from 'react'
-import { useNavigate } from 'react-router'
+import type { EmailKind } from '../../../server/src/unsubscribing.ts'
 import { CampaignUses } from '../campaigns/uses.tsx'
-import { useQuickTask, useTask } from '../use-task.ts'
+import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import type { Draft } from './draft.ts'
+import { CopyEmail } from './kind.tsx'
 import { SaveTemplate } from './templates.tsx'
 import { emailWords } from './words.ts'
 
@@ -14,11 +15,13 @@ import { emailWords } from './words.ts'
 export function EmailMenu({
   id,
   name,
+  kind,
   draft,
   onDeleted,
 }: {
   id: string
   name: string
+  kind: EmailKind
   /** When the email is open. It is saved first, so a copy or a template has everything. */
   draft?: Draft
   onDeleted: () => void
@@ -26,20 +29,10 @@ export function EmailMenu({
   const text = useWords(emailWords)
   const own = useWords(words)
   const me = useUser()
-  const navigate = useNavigate()
-  const quickly = useQuickTask()
+  const [copying, setCopying] = useState(false)
   const [saving, setSaving] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const { busy, run, problem } = useTask()
-
-  const copy = () =>
-    quickly(async () => {
-      if (draft && !(await draft.flush())) return
-      const json = { name: text.copyOf(name).slice(0, 200) }
-      const made = await api<{ id: string }>(`/emails/${id}/copy`, { json })
-      navigate(`/emails/${made.id}`)
-      toast({ title: text.copied(json.name) })
-    })
 
   async function remove() {
     if (!(await run(() => api(`/emails/${id}`, { method: 'DELETE' })))) return
@@ -49,7 +42,7 @@ export function EmailMenu({
 
   const items: MenuItem[] = []
   if (me.may('emails.edit')) {
-    items.push({ label: text.copy, icon: CopyIcon, onSelect: copy })
+    items.push({ label: text.copy, icon: CopyIcon, onSelect: () => setCopying(true) })
     items.push({ label: text.saveTemplate, icon: LayoutIcon, onSelect: () => setSaving(true) })
   }
   if (me.may('emails.delete')) {
@@ -65,6 +58,7 @@ export function EmailMenu({
         items={items}
         trigger={(open) => <IconButton {...open} icon={DotsThreeIcon} label={own.moreFor(name)} />}
       />
+      {copying && <CopyEmail {...{ id, name, kind, draft }} onClose={() => setCopying(false)} />}
       {saving && <SaveTemplate {...{ id, name, draft }} onClose={() => setSaving(false)} />}
       {deleting && (
         <DeleteDialog

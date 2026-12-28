@@ -113,6 +113,26 @@ change them.
 **Send email** sends a published email to this contact. See
 [Send it to a contact](emails.md#send-it-to-a-contact).
 
+## Unsubscribed
+
+Under **Emails** on the page of a contact, you see which emails someone gets. People
+[unsubscribe](emails.md#the-link-to-unsubscribe) themselves with the link in an email. When they ask you, choose
+**Unsubscribe**. They then only get [service emails](emails.md#marketing-or-service). You see since when, why, and
+which email they used.
+
+Someone is subscribed again when:
+
+- they choose that on the page where they unsubscribed
+- they tick a [consent](forms.md#consent) question in a form
+- you choose **Subscribe again**. Only do that when they asked for it. You have to give a reason
+
+### Do not contact
+
+**Do not contact** stops every email to someone, also service emails. You have to give a reason, and it
+stays until someone chooses **Allow contact again**. The [activity log](activity.md) says who did it, but not for whom.
+
+The [timeline](#timeline-and-notes) has all of this, with who did it and why.
+
 ## Change many contacts at once
 
 Select contacts with the box in front of their name. On a phone, choose **Select** first. The selection stays when you
@@ -159,6 +179,7 @@ The page of a contact has a timeline, with the newest first. It shows:
 - which [forms](form-entries.md) someone sent, with their answers and what changed
 - which [emails](emails.md#send-it-to-a-contact) were sent, and why one was not. **View email** shows what the contact
   got, if your role lets you see emails
+- when someone [unsubscribed](#unsubscribed), subscribed again or was put on do not contact, and why
 - what [plugins](../plugins/contacts.md#add-to-the-timeline) add
 
 Each item says what happened, who did it or what caused it, and when. A person has a round picture with their
@@ -193,3 +214,6 @@ administrators can delete them, and then they are gone for good. An app can only
 Choose **Delete contact** in the menu with the three dots. Vocator deletes everything about the person, also the
 timeline and the notes, and you cannot undo it. The [activity log](activity.md) only says that you deleted a contact, not who it was.
 A [backup](../install/upgrade.md) that you made before still has the person in it.
+
+Vocator then also forgets that someone unsubscribed or was on do not contact. When you add or import them again later, they can
+get emails again. The window to delete them says so.

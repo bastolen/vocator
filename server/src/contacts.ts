@@ -36,6 +36,7 @@ import { aboutRules, checkUse } from './rule-access.ts'
 import { toCondition, type PluginRules } from './rule-query.ts'
 import { Rules } from './rules.ts'
 import { recountGone } from './segment-uses.ts'
+import { setContactable } from './unsubscribing.ts'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -96,6 +97,10 @@ const Similar = Change.omit({ ownerId: true, addTags: true, removeTags: true }).
   id: z.uuid().optional(),
 })
 const Id = z.object({ id: z.uuid() })
+const Contactable = z.object({
+  way: z.enum(['unsubscribed', 'subscribed', 'blocked', 'unblocked']),
+  reason: Text(500).default(''),
+})
 const Columns = z.object({ columns: z.array(z.string().max(200)).max(200) })
 
 interface Options {
@@ -297,6 +302,19 @@ export function contactsRouter(options: Options) {
       .select(contactColumns)
       .select(tagsOf)
       .select(['maker.name as createdBy', 'contacts.changedAt'])
+      .select(['unsubscribedAt', 'unsubscribedReason', 'blockedAt', 'blockedReason'])
+      // The email that they unsubscribed with, if it was one.
+      .select((row) =>
+        row
+          .selectFrom('contactEvents')
+          .select(sql<string | null>`details #>> '{email,name}'`.as('name'))
+          .whereRef('contactId', '=', 'contacts.id')
+          .where('kind', '=', 'contact.unsubscribed')
+          .where('contacts.unsubscribedAt', 'is not', null)
+          .orderBy('at', 'desc')
+          .limit(1)
+          .as('unsubscribedWith'),
+      )
       .select(mayDo(user, 'contacts.edit').as('mayEdit'))
       .select(mayDo(user, 'contacts.delete').as('mayDelete'))
       .where('contacts.id', '=', id)
@@ -322,6 +340,31 @@ export function contactsRouter(options: Options) {
       .where(user.reach('contacts.view', 'contacts.ownerId'))
       .executeTakeFirst()
     response.json({ id, visible: Boolean(visible) })
+  })
+
+  /** Unsubscribes or blocks someone by hand, or takes that back. */
+  router.post('/:id/contactable', allow('contacts.edit'), async (request, response) => {
+    const { user } = request
+    const id = await currentId(db, Id.parse(request.params).id)
+    const { way, reason } = Contactable.parse(request.body)
+    if ((way === 'subscribed' || way === 'blocked') && !reason) {
+      throw fail(400, 'Fill in a reason.', 'reason-needed')
+    }
+    await db.transaction().execute(async (transaction) => {
+      const contact = await transaction
+        .selectFrom('contacts')
+        .select('contacts.id')
+        .where('contacts.id', '=', id)
+        .where(user.reach('contacts.edit', 'contacts.ownerId'))
+        .forUpdate()
+        .executeTakeFirst()
+      if (!contact) throw noContact()
+      const changed = await setContactable(transaction, id, way, { reason, userId: user.id })
+      if (!changed || way === 'unsubscribed' || way === 'subscribed') return
+      // Without who it is, because this log stays when someone deletes the contact.
+      await recordBy(transaction, byPerson(request), `contact.${way}`, undefined, {})
+    })
+    response.json({ id })
   })
 
   router.delete('/:id', allow('contacts.delete'), async (request, response) => {

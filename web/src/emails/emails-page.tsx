@@ -14,6 +14,7 @@ import {
   useWords,
 } from '@vocator/ui-kit'
 import { useState } from 'react'
+import type { EmailKind } from '../../../server/src/unsubscribing.ts'
 import { usePhone } from '../use-phone.ts'
 import { useWhen } from '../when.ts'
 import { words } from '../words.ts'
@@ -24,6 +25,7 @@ import { emailWords } from './words.ts'
 interface Row {
   id: string
   name: string
+  kind: EmailKind
   changedAt: string
   /** Empty when that person is deleted. */
   changedBy: string | null
@@ -113,8 +115,8 @@ export function EmailsPage() {
                   title: own.actions,
                   hideTitle: true,
                   width: '7%',
-                  cell: ({ id, name }) => (
-                    <EmailMenu id={id} name={name} onDeleted={emails.reload} />
+                  cell: ({ id, name, kind }) => (
+                    <EmailMenu {...{ id, name, kind }} onDeleted={emails.reload} />
                   ),
                 },
               ]}

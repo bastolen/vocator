@@ -19,6 +19,7 @@ import { useExportFormats } from '../plugin-parts.tsx'
 import { saveFile, today } from '../save-file.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
+import { stopWords } from './contactable-words.ts'
 import { exportWords } from './export-words.ts'
 import { useAbout, type Target } from './use-bulk.ts'
 import { useAboutContacts, type AboutContacts, type Search } from './use-contacts.ts'
@@ -61,6 +62,7 @@ export function ExportDialog(props: Props) {
 function useExportColumns({ fields, maySeeSensitive }: AboutContacts) {
   const text = useWords(exportWords)
   const contact = useWords(contactWords)
+  const stops = useWords(stopWords)
   const field = useWords(fieldWords)
   const standardTitle = useStandardTitle()
   return [
@@ -73,6 +75,10 @@ function useExportColumns({ fields, maySeeSensitive }: AboutContacts) {
     { id: 'tags', title: contact.tags },
     { id: 'owner', title: contact.owner },
     { id: 'activity', title: contact.lastActivity },
+    { id: 'unsubscribed', title: stops.unsubscribed },
+    { id: 'unsubscribedReason', title: stops.unsubscribedReason },
+    { id: 'blocked', title: stops.blocked },
+    { id: 'blockedReason', title: stops.blockedReason },
     { id: 'added', title: contact.added },
     ...fields
       .filter(({ sensitive }) => !sensitive || maySeeSensitive)

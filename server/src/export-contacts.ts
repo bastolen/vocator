@@ -108,6 +108,10 @@ const mainColumns: Record<string, Pick<Column, 'type' | 'read'>> = {
   tags: { type: 'choices', read: ({ tags }) => tags },
   owner: { type: 'text', read: ({ owner }) => owner },
   activity: { type: 'date-time', read: ({ activeAt }) => toSecond(activeAt) },
+  unsubscribed: { type: 'date-time', read: (contact) => toSecond(contact.unsubscribedAt) },
+  unsubscribedReason: { type: 'text', read: (contact) => contact.unsubscribedReason },
+  blocked: { type: 'date-time', read: ({ blockedAt }) => toSecond(blockedAt) },
+  blockedReason: { type: 'text', read: ({ blockedReason }) => blockedReason },
   added: { type: 'date-time', read: ({ createdAt }) => toSecond(createdAt) },
 }
 
@@ -168,6 +172,7 @@ const readContacts = (db: Kysely<Database>, user: User, ids: string[]) =>
     .selectFrom('contacts')
     .leftJoin('users', 'users.id', 'contacts.ownerId')
     .select(contactColumns)
+    .select(['unsubscribedAt', 'unsubscribedReason', 'blockedAt', 'blockedReason'])
     .select(tagsOf)
     .where('contacts.id', 'in', ids)
     .where(user.reach('contacts.export', 'contacts.ownerId'))

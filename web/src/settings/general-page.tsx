@@ -14,6 +14,7 @@ import {
 } from '@vocator/ui-kit'
 import { useState, type FormEvent } from 'react'
 import { mostWebsites, readWebsite } from '../../../server/src/form-place.ts'
+import { LineText } from '../../../server/src/unsubscribe-text.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 
@@ -29,9 +30,16 @@ interface General {
   country: Setting
   /** The names with a comma between them, or empty for every website. */
   formWebsites: Setting
+  unsubscribeEn: Setting
+  unsubscribeNl: Setting
   /** The codes of the countries with phone numbers. */
   countries: string[]
 }
+
+const lines = [
+  { key: 'unsubscribeEn', language: 'en', env: 'UNSUBSCRIBE_LINE_EN' },
+  { key: 'unsubscribeNl', language: 'nl', env: 'UNSUBSCRIBE_LINE_NL' },
+] as const
 
 const namesIn = (text: string) =>
   text
@@ -63,6 +71,7 @@ export function GeneralPage() {
             timeZone.inEnv && 'TIME_ZONE',
             country.inEnv && 'DEFAULT_COUNTRY',
             formWebsites.inEnv && 'FORM_WEBSITES',
+            ...lines.map(({ key, env }) => data[key].inEnv && env),
           ]
           const fixed = [
             ...(!mayEdit || timeZone.inEnv
@@ -79,14 +88,22 @@ export function GeneralPage() {
                   },
                 ]
               : []),
+            ...lines
+              .filter(({ key }) => !mayEdit || data[key].inEnv)
+              .map(({ key, language }) => ({
+                name: text.unsubscribeLine[language],
+                value: <span lang={language}>{data[key].value}</span>,
+              })),
           ]
           return (
             <div className="flex max-w-[560px] flex-col gap-8">
               {inEnv.map((name) => name && <Notice key={name}>{text.fromEnv(name)}</Notice>)}
               {fixed.length > 0 && <Details items={fixed} />}
-              {fixed.length < 3 && (
+              {fixed.length < 5 && (
                 <GeneralForm
-                  key={`${timeZone.version} ${country.version} ${formWebsites.version}`}
+                  key={[timeZone, country, formWebsites, data.unsubscribeEn, data.unsubscribeNl]
+                    .map(({ version }) => version)
+                    .join(' ')}
                   data={data}
                   reload={general.reload}
                 />
@@ -109,6 +126,11 @@ function GeneralForm({ data, reload }: { data: General; reload: () => void }) {
   const oldWebsites = namesIn(data.formWebsites.value).join('\n')
   const [websites, setWebsites] = useState(oldWebsites)
   const [websitesError, setWebsitesError] = useState<string>()
+  const [texts, setTexts] = useState({
+    unsubscribeEn: data.unsubscribeEn.value,
+    unsubscribeNl: data.unsubscribeNl.value,
+  })
+  const [badLines, setBadLines] = useState<string[]>([])
   const { busy, run, problem, clear } = useTask()
   // The list of a browser has no UTC. Another name for a zone can be saved too.
   const zones = new Set(['UTC', data.timeZone.value, ...Intl.supportedValuesOf('timeZone')])
@@ -118,6 +140,7 @@ function GeneralForm({ data, reload }: { data: General; reload: () => void }) {
   const newZone = timeZone !== data.timeZone.value
   const newCountry = country !== data.country.value
   const newWebsites = websites !== oldWebsites
+  const newLines = lines.filter(({ key }) => texts[key].trim() !== data[key].value)
 
   const save = async (event: FormEvent) => {
     event.preventDefault()
@@ -127,12 +150,18 @@ function GeneralForm({ data, reload }: { data: General; reload: () => void }) {
     if (names.length > mostWebsites) {
       return setWebsitesError(text.tooManyWebsites(number(mostWebsites)))
     }
+    const bad = newLines.filter(({ key }) => !LineText.safeParse(texts[key]).success)
+    setBadLines(bad.map(({ key }) => key))
+    if (bad.length) return
     const json = {
       ...(newZone && { timeZone: { value: timeZone, version: data.timeZone.version } }),
       ...(newCountry && { country: { value: country, version: data.country.version } }),
       ...(newWebsites && {
         formWebsites: { value: websites, version: data.formWebsites.version },
       }),
+      ...Object.fromEntries(
+        newLines.map(({ key }) => [key, { value: texts[key], version: data[key].version }]),
+      ),
     }
     if (!(await run(() => api('/general', { method: 'PUT', json })))) return
     toast({ title: text.saved })
@@ -180,8 +209,32 @@ function GeneralForm({ data, reload }: { data: General; reload: () => void }) {
           }}
         />
       )}
+      {lines
+        .filter(({ key }) => !data[key].inEnv)
+        .map(({ key, language }) => (
+          <TextArea
+            key={key}
+            rows={2}
+            lang={language}
+            name={key}
+            autoComplete="off"
+            maxLength={500}
+            label={text.unsubscribeLine[language]}
+            hint={text.unsubscribeLineHint}
+            error={badLines.includes(key) ? text.badUnsubscribeLine : undefined}
+            value={texts[key]}
+            onChange={({ target }) => {
+              setBadLines((before) => before.filter((bad) => bad !== key))
+              clear()
+              setTexts((before) => ({ ...before, [key]: target.value }))
+            }}
+          />
+        ))}
       <div>
-        <Button busy={busy} disabled={!newZone && !newCountry && !newWebsites}>
+        <Button
+          busy={busy}
+          disabled={!newZone && !newCountry && !newWebsites && !newLines.length}
+        >
           {text.save}
         </Button>
       </div>

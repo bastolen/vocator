@@ -916,3 +916,40 @@ test('nobody without that permission adds people to a segment about a sensitive 
   const id = await uploaded('Email\na@example.com', editor)
   expect((await check(id, { columns: ['email'], segmentId }, editor)).status).toBe(403)
 })
+
+test('an import unsubscribes and blocks people, and never undoes that', async () => {
+  const known = await make({ email: 'known@example.com' })
+  const file = [
+    'Email,Unsubscribed,Why,Blocked',
+    'day@example.com,2026-02-03,Too busy,',
+    'known@example.com,ja,,',
+    'none@example.com,no,,nee',
+    'reason@example.com,,Moved away,',
+    'stop@example.com,,,x',
+    'odd@example.com,maybe,,',
+    'later@example.com,2999-01-01,,',
+  ].join('\n')
+  const json = { columns: ['email', 'unsubscribed', 'unsubscribedReason', 'blocked'] }
+  const { id, updated, same, skipped, reasons } = await imported(file, json)
+  expect([updated, same, skipped]).toEqual([1, 0, 2])
+  expect(reasons).toEqual([
+    { problem: 'import-since', field: 'unsubscribed', count: 2, rows: [7, 8] },
+  ])
+  const found = new Map((await everyone()).map((one) => [one.email, one]))
+  expect(found.get('day@example.com')).toMatchObject({
+    unsubscribedAt: new Date('2026-02-03'),
+    unsubscribedReason: 'Too busy',
+    blockedAt: null,
+  })
+  expect(found.get('none@example.com')).toMatchObject({ unsubscribedAt: null, blockedAt: null })
+  expect(found.get('reason@example.com')!.unsubscribedAt).toBeInstanceOf(Date)
+  expect(found.get('stop@example.com')!.blockedAt).toBeInstanceOf(Date)
+  expect((await eventsOf(known))[0]).toMatchObject({
+    ...{ kind: 'contact.unsubscribed', details: { import: { id, name: 'students.csv' } } },
+  })
+
+  const again = 'Email,Unsubscribed\nknown@example.com,no'
+  expect(await imported(again, { columns: ['email', 'unsubscribed'] })).toMatchObject({ same: 1 })
+  const kept = (await everyone()).find(({ email }) => email === 'known@example.com')
+  expect(kept!.unsubscribedAt).toBeInstanceOf(Date)
+})

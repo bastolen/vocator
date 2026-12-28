@@ -3,6 +3,7 @@ import type { Permissions } from '@vocator/plugin-kit/server'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { formAfter, formTexts, type FormBlock, type FormContent } from './form-content.ts'
 import { createSpamChecks, createVisits, networkOf, pageOf } from './form-visits.ts'
+import { setContactable } from './unsubscribing.ts'
 import { createTestDatabase, startVocator, testSecret, type Send } from './testing.ts'
 
 const { db, drop } = await createTestDatabase()
@@ -428,4 +429,28 @@ test('a spam check of a plugin that fails or waits too long says nothing', async
   const visit = { form: { id: 'x', name: 'X' }, answers: {}, seconds: 9 }
   expect(await checks.find(visit)).toEqual(['a:yes'])
   vi.restoreAllMocks()
+})
+
+test('only a box for marketing emails that someone ticks subscribes them again', async () => {
+  const news = { type: 'consent', name: 'news', title: 'Send me news' } as const
+  const id = await publish([email, question({ ...news, marketing: true })])
+  const other = await publish([email, question(news)])
+  const ticked = await publish([email, question({ ...news, marketing: true, checked: true })])
+  const address = 'back@example.com'
+  await post(id, { email: address })
+  const { id: contactId } = (await contact(address))!
+  await setContactable(db, contactId, 'unsubscribed')
+  await post(id, { email: address })
+  await post(other, { email: address, news: 'yes' })
+  await post(ticked, { email: address, news: 'yes' })
+  expect((await contact(address))!.unsubscribedAt).toBeInstanceOf(Date)
+  await post(id, { email: address, news: 'yes' })
+  expect((await contact(address))!.unsubscribedAt).toBe(null)
+  const event = await db
+    .selectFrom('contactEvents')
+    .select('details')
+    .where('contactId', '=', contactId)
+    .where('kind', '=', 'contact.subscribed')
+    .executeTakeFirstOrThrow()
+  expect(event.details).toMatchObject({ why: 'Send me news', form: { id } })
 })

@@ -225,3 +225,18 @@ test('stops when someone cancels the download', async () => {
   expect(errors).not.toHaveBeenCalled()
   errors.mockRestore()
 })
+
+test('has who unsubscribed or is blocked, so an import can read it again', async () => {
+  const id = await contact({ email: 'stopped@example.com' })
+  const at = new Date('2026-03-01T10:00:00Z')
+  await db
+    .updateTable('contacts')
+    .set({ unsubscribedAt: at, unsubscribedReason: 'Too many', blockedAt: at })
+    .where('id', '=', id)
+    .execute()
+  const file = await lines({
+    target: { ids: [id] },
+    columns: columns('unsubscribed', 'unsubscribedReason', 'blocked', 'blockedReason'),
+  })
+  expect(file[1]).toMatch(/^"2026-03-01T1\d:00:00[^"]*","Too many","2026-03-01T1\d:00:00[^"]*",""$/)
+})

@@ -321,6 +321,13 @@ const en = {
           ? `${who} changed the websites that may show forms to ${to}`
           : `${who} let every website show forms`,
     },
+    'general.unsubscribe-line': {
+      label: 'Line to unsubscribe changed',
+      sentence: (who, _, { to }) =>
+        to
+          ? `${who} changed the line to unsubscribe to: ${to}`
+          : `${who} put back the line to unsubscribe of Vocator`,
+    },
     'mail.changed': {
       label: 'Email settings changed',
       sentence: (who) => `${who} changed how Vocator sends email`,
@@ -461,6 +468,14 @@ const en = {
       label: 'Contacts deleted',
       sentence: (who, _what, { contacts }) =>
         `${who} deleted ${plural('en', Number(contacts), { one: '1 contact', other: `${contacts} contacts` })}`,
+    },
+    'contact.blocked': {
+      label: 'Contact blocked',
+      sentence: (who) => `${who} put a contact on do not contact`,
+    },
+    'contact.unblocked': {
+      label: 'Contact no longer blocked',
+      sentence: (who) => `${who} took a contact off do not contact`,
     },
     'contact.merged': {
       label: 'Contacts merged',
@@ -906,6 +921,13 @@ const nl: typeof en = {
           ? `${who} heeft de websites die formulieren mogen tonen gewijzigd naar ${to}`
           : `${who} heeft elke website toegestaan om formulieren te tonen`,
     },
+    'general.unsubscribe-line': {
+      label: 'Regel om uit te schrijven gewijzigd',
+      sentence: (who, _, { to }) =>
+        to
+          ? `${who} heeft de regel om uit te schrijven gewijzigd in: ${to}`
+          : `${who} heeft de regel om uit te schrijven van Vocator teruggezet`,
+    },
     'mail.changed': {
       label: 'E-mailinstellingen gewijzigd',
       sentence: (who) => `${who} heeft gewijzigd hoe Vocator e-mail verstuurt`,
@@ -1047,6 +1069,14 @@ const nl: typeof en = {
       label: 'Contacten verwijderd',
       sentence: (who, _what, { contacts }) =>
         `${who} heeft ${plural('nl', Number(contacts), { one: '1 contact', other: `${contacts} contacten` })} verwijderd`,
+    },
+    'contact.blocked': {
+      label: 'Contact geblokkeerd',
+      sentence: (who) => `${who} heeft een contact op niet contacteren gezet`,
+    },
+    'contact.unblocked': {
+      label: 'Contact niet meer geblokkeerd',
+      sentence: (who) => `${who} heeft een contact van niet contacteren gehaald`,
     },
     'contact.merged': {
       label: 'Contacten samengevoegd',

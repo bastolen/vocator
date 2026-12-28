@@ -10,6 +10,13 @@ import { contactWords } from './words.ts'
 export interface OneContact extends Contact {
   createdBy: string | null
   changedAt: string
+  /** Since when they get no marketing, why, and with which email they said so. */
+  unsubscribedAt: string | null
+  unsubscribedReason: string | null
+  unsubscribedWith: string | null
+  /** Since when they get no email at all. */
+  blockedAt: string | null
+  blockedReason: string | null
   mayEdit: boolean
   mayDelete: boolean
 }

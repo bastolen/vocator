@@ -47,6 +47,8 @@ import { useQuickTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { Tags } from './columns.tsx'
 import { ContactForm } from './contact-form.tsx'
+import { Contactable } from './contactable.tsx'
+import { contactableWords } from './contactable-words.ts'
 import { SendEmail } from './send-email.tsx'
 import { sentWords } from './sent-words.ts'
 import { ContactTimeline } from './timeline.tsx'
@@ -125,6 +127,7 @@ function Person({
 }) {
   const text = useWords(contactWords)
   const sent = useWords(sentWords)
+  const stops = useWords(contactableWords)
   const own = useWords(words)
   const navigate = useNavigate()
   const quickly = useQuickTask()
@@ -184,6 +187,9 @@ function Person({
             <Part {...parts} about={about.data} change={change} />
           </Section>
         ))}
+        <Section title={stops.emails}>
+          <Contactable contact={contact} name={isolated} reload={reload} />
+        </Section>
         {may('segments.view') && (
           <Section title={own.segments}>
             <ContactSegments contact={contact} onChanged={reload} />
@@ -461,6 +467,7 @@ function DeleteContact({
 }) {
   const text = useWords(contactWords)
   const own = useWords(words)
+  const stops = useWords(contactableWords)
   const quickly = useQuickTask()
   const [busy, setBusy] = useState(false)
   return (
@@ -481,6 +488,9 @@ function DeleteContact({
       }}
     >
       {text.deleteText}
+      {(contact.unsubscribedAt || contact.blockedAt) && (
+        <p className="mt-3">{stops.deleteText}</p>
+      )}
     </DeleteDialog>
   )
 }

@@ -5,6 +5,7 @@ import {
   ArrowsSplitIcon,
   CaretDownIcon,
   DotsThreeIcon,
+  EnvelopeSimpleIcon,
   EyeIcon,
   FileArrowDownIcon,
   FileArrowUpIcon,
@@ -13,6 +14,7 @@ import {
   NoteIcon,
   PaperPlaneTiltIcon,
   PencilSimpleIcon,
+  ProhibitIcon,
   PuzzlePieceIcon,
   QuestionIcon,
   TagIcon,
@@ -344,6 +346,13 @@ function useItem(
         : text.exported(exported, number(exported))
       return { title, icon: FileArrowDownIcon }
     }
+    if (kind in text.contactable) {
+      const isBack = kind === 'contact.subscribed' || kind === 'contact.unblocked'
+      return {
+        title: text.contactable[kind as keyof typeof text.contactable],
+        icon: isBack ? EnvelopeSimpleIcon : ProhibitIcon,
+      }
+    }
     if (kind.startsWith('email.')) {
       const status = kind.slice('email.'.length) as keyof typeof sent.events
       const { email, problem, held } = details
@@ -550,6 +559,10 @@ function useReason(fields: ContactField[]) {
         title: isSent ? (link ?? text.byForm) : <>{text.byForm} {link ?? words}</>,
         detail: stack(...more),
       }
+    }
+    if (details.email && kind.startsWith('contact.')) {
+      const title = text.withEmail(isolate(details.email.name))
+      return { icon: EnvelopeSimpleIcon, title, detail: stack(...more) }
     }
     if (userName) return { person: userName, detail: stack(itsApp, itsPlugin, ...more) }
     if (itsApp) return { icon: WebhooksLogoIcon, title: itsApp, detail: stack(...more) }

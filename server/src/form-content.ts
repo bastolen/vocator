@@ -96,6 +96,8 @@ const leaves = [
     ...{ ...question, type: z.literal('consent'), checked: z.literal(true).optional() },
     /** Behind the text, such as a link to the privacy policy. */
     ...{ linkText: Words(200).optional(), link: Words(2000).optional() },
+    /** Who ticks it wants marketing emails, so they are subscribed again if they unsubscribed. */
+    marketing: z.literal(true).optional(),
   }),
   z.object({
     ...{ ...question, type: z.literal('rating'), default: z.int().optional() },

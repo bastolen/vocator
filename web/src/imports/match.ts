@@ -15,6 +15,8 @@ const alsoCalled: Record<string, string[]> = {
   lastName: ['lastname', 'surname', 'familyname', 'achternaam', 'familienaam'],
   phone: ['phone', 'phonenumber', 'telephone', 'mobile', 'telefoon', 'telefoonnummer', 'mobiel'],
   externalId: ['externalid', 'externid', 'customernumber', 'customerid', 'klantnummer'],
+  unsubscribed: ['unsubscribed', 'unsubscribedat', 'optout', 'optedout', 'uitgeschreven', 'afgemeld'],
+  blocked: ['donotcontact', 'dnc', 'blocked', 'nietcontacteren', 'geblokkeerd'],
   'field:city': ['town', 'plaats', 'stad'],
   'field:birthdate': ['birthday', 'dateofbirth', 'dob', 'geboren', 'verjaardag'],
 }

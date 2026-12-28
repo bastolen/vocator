@@ -23,6 +23,8 @@ services:
       DEFAULT_COUNTRY: ${DEFAULT_COUNTRY:-}
       TIME_ZONE: ${TIME_ZONE:-}
       FORM_WEBSITES: ${FORM_WEBSITES:-}
+      UNSUBSCRIBE_LINE_EN: ${UNSUBSCRIBE_LINE_EN:-}
+      UNSUBSCRIBE_LINE_NL: ${UNSUBSCRIBE_LINE_NL:-}
     # Only reachable from this computer. For visitors from elsewhere, see
     # docs/src/content/docs/install/domain.md.
     ports: ['127.0.0.1:${PORT:-4000}:4000']

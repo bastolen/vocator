@@ -31,6 +31,10 @@ const standard: Subject[] = [
   { ...plain, on: 'owner', kind: 'owner' },
   { ...plain, on: 'added', kind: 'date-time', past: true, always: true },
   { ...plain, on: 'activity', kind: 'date-time', past: true },
+  { ...plain, on: 'unsubscribed', kind: 'date-time', past: true },
+  { ...plain, on: 'unsubscribed-reason', kind: 'text' },
+  { ...plain, on: 'blocked', kind: 'date-time', past: true },
+  { ...plain, on: 'blocked-reason', kind: 'text' },
   { ...plain, on: 'segment', kind: 'segment' },
 ]
 
@@ -91,6 +95,8 @@ const columns: Record<string, string> = {
   ...{ 'contact:email': 'email', 'contact:phone': 'phone' },
   ...{ 'contact:external_id': 'externalId', owner: 'ownerId' },
   ...{ added: 'createdAt', activity: 'activeAt' },
+  ...{ unsubscribed: 'unsubscribedAt', 'unsubscribed-reason': 'unsubscribedReason' },
+  ...{ blocked: 'blockedAt', 'blocked-reason': 'blockedReason' },
 }
 
 /** Where the value of a contact is. `inFields` is for the values of custom fields, which are JSON. */

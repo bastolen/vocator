@@ -39,6 +39,7 @@ Your function in `server.ts` gets:
 | `addContactEvent(db, { … })` | Adds something to [the timeline of a contact](contacts.md#add-to-the-timeline) |
 | `checkFieldType('stars', …)` | Checks the values of [a type of field](contacts.md#add-a-type-of-field) |
 | `saveContact(…)` | Adds or changes [a contact](contacts.md#save-a-contact), by the duplicate rules |
+| `setContactable(…)` | [Unsubscribes or blocks](email.md#unsubscribe-someone) a contact, or takes that back |
 | `addComparison('words', { … })` | Adds [a way to compare](contacts.md#add-a-way-to-compare) in duplicate rules |
 | `addContactRule('orders', …)` | Adds [a rule for segments](contacts.md#add-a-rule-for-segments) |
 | `addImportSource('customers', { … })` | Adds [a source to import contacts from](contacts.md#add-an-import-source) |

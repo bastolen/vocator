@@ -352,7 +352,11 @@ test('the preview has headers of its own', async () => {
   expect(page).not.toContain('<script')
   const nobody = await (await send(`${path}/${id}/preview?person=nobody`)).text()
   expect(nobody).toContain('for you')
-  expect((await (await send(`${path}/${id}/html`)).json()).html).toBe(nobody)
+  // Marketing gets a line to unsubscribe, but not for sending it in another way.
+  const line = /<div lang="en"[^>]*>You get this email[^]*?<\/div>/
+  expect(nobody).toMatch(line)
+  const { html } = await (await send(`${path}/${id}/html`)).json()
+  expect(html).toBe(nobody.replace(line, ''))
   // Everything else keeps the strict headers.
   const list = await send(path)
   expect(list.headers.get('content-security-policy')).toContain("frame-ancestors 'none'")
@@ -365,11 +369,13 @@ test('a test goes to one address, with the words of the sample person', async ()
   const ask = (json: object) => send(`${path}/${id}/test`, { json })
   expect((await ask({ to: ' Bo@Example.com ' })).status).toBe(200)
   expect((await ask({ to: 'bo@example.com', version: versions[0]!.id })).status).toBe(200)
-  expect(mails.map(({ to, subject, text }) => [to, subject, text])).toEqual([
+  const words = (text: string) => text.split('\n\n---')[0]
+  expect(mails.map(({ to, subject, text }) => [to, subject, words(text)])).toEqual([
     ['bo@example.com', '[Test] Two', 'Two for Noor\n\nGo: https://example.com'],
     ['bo@example.com', '[Test] One', 'One for Noor\n\nGo: https://example.com'],
   ])
   expect(mails[0]!.html).toContain('Two for Noor')
+  expect(mails[0]!.html).toContain('/unsubscribe/example')
   for (const to of ['a@example.com, b@example.com', 'a@example.com\nBcc: b@example.com', 'a', '']) {
     await expectRefused(ask({ to }), 400, 'check-input')
   }

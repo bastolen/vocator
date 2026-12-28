@@ -26,6 +26,8 @@ export interface Consent {
   link?: string
   /** Whether the box was ticked in advance. */
   checked: boolean
+  /** It was about marketing emails. */
+  marketing?: true
 }
 
 export interface ReadAnswers {
@@ -165,8 +167,12 @@ export function readAnswers(
         read.labels[name] = Array.isArray(value) ? value.map(labelOf) : labelOf(String(value))
       }
       if (block.type === 'consent' && value) {
-        const { title: text, linkText, link, checked = false } = block
-        read.consents[name] = { text, checked, ...(linkText && { linkText, link }) }
+        const { title: text, linkText, link, checked = false, marketing } = block
+        read.consents[name] = {
+          ...{ text, checked },
+          ...(linkText && { linkText, link }),
+          ...(marketing && { marketing }),
+        }
       }
     } catch (error) {
       const own = block.type !== 'hidden' && block.error?.trim()
