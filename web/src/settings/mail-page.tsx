@@ -11,10 +11,11 @@ import {
   Radios,
   Section,
   Segmented,
+  toast,
   useLanguage,
   useWords,
 } from '@vocator/ui-kit'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 
@@ -69,6 +70,7 @@ interface MailSettings {
   broken: boolean
   /** Where the test email goes. */
   to: string
+  pace: { perSecond: number; version: number; inEnv: boolean }
 }
 
 /** The usual port for each. */
@@ -100,6 +102,7 @@ export function MailPage({ reloadSession }: { reloadSession: () => void }) {
             ) : (
               <Overview data={data} />
             )}
+            <Pace key={data.pace.version} pace={data.pace} reload={mail.reload} />
           </div>
         )}
       </Content>
@@ -136,6 +139,58 @@ function State({ data }: { data: MailSettings }) {
     <Notice tone="wait" title={text.noMail}>
       {text.noMailText}
     </Notice>
+  )
+}
+
+/** How fast emails to contacts go out. */
+function Pace({ pace, reload }: { pace: MailSettings['pace']; reload: () => void }) {
+  const text = useWords(words)
+  const { number } = useLanguage()
+  const { may } = useUser()
+  const { perSecond, version, inEnv } = pace
+  const [typed, setTyped] = useState(String(perSecond))
+  const { busy, run, error, problem, clear } = useTask()
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    const json = { perSecond: typed, version }
+    if (!(await run(() => api('/mail/pace', { method: 'PUT', json })))) return
+    toast({ title: text.saved })
+    reload()
+  }
+
+  return (
+    <div className="border-t border-line pt-7">
+      <Section title={text.mailPace} intro={text.mailPaceText}>
+        {inEnv && <Notice>{text.fromEnv('MAIL_PER_SECOND')}</Notice>}
+        {inEnv || !may('mail.edit') ? (
+          <Details items={[{ name: text.perSecond, value: number(perSecond) }]} />
+        ) : (
+          <Form onSubmit={save}>
+            {problem && error?.code !== 'bad-pace' && <Notice tone="bad" title={problem} />}
+            <Field
+              label={text.perSecond}
+              hint={text.perSecondHint}
+              error={error?.code === 'bad-pace' ? problem : undefined}
+              name="per-second"
+              inputMode="numeric"
+              autoComplete="off"
+              dir="ltr"
+              maxLength={4}
+              required
+              value={typed}
+              onChange={({ target }) => {
+                clear()
+                setTyped(target.value)
+              }}
+            />
+            <Button busy={busy} disabled={typed.trim() === String(perSecond)}>
+              {text.save}
+            </Button>
+          </Form>
+        )}
+      </Section>
+    </div>
   )
 }
 

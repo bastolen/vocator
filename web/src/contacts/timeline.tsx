@@ -505,7 +505,8 @@ function useReason(fields: ContactField[]) {
   const text = useWords(timelineWords)
   const own = useWords(words)
   const contact = useWords(contactWords)
-  const { number } = useLanguage()
+  const { locale, number } = useLanguage()
+  const names = new Intl.ListFormat(locale)
   const plugins = useContactEventTypes()
 
   /** Why it was this contact, or why another one was added. */
@@ -522,7 +523,7 @@ function useReason(fields: ContactField[]) {
   }
 
   return ({ kind, userName, details }: ContactEvent): TimelineReason => {
-    const { bulk, reason, match, cause, why } = details
+    const { broadcast, bulk, reason, match, cause, why } = details
     const isPlugin = kind.includes(':')
     const plugin =
       details.plugin ?? (isPlugin ? plugins.find(({ id }) => id === kind)?.pluginName : undefined)
@@ -532,6 +533,7 @@ function useReason(fields: ContactField[]) {
       why && <bdi>{why}</bdi>,
       cause === 'merge' && text.byMerging,
       bulk && text.bulk(number(bulk)),
+      broadcast && text.broadcast(names.format(broadcast.segments.map(isolate))),
       reason && text.reasons[reason],
       match && matchText(kind === 'contact.added', match),
     ]

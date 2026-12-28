@@ -1,5 +1,5 @@
-import type { Permissions, PluginContext, Reach, User } from '@vocator/plugin-kit/server'
-import { sql, type SqlBool } from 'kysely'
+import type { Database, Permissions, PluginContext, Reach, User } from '@vocator/plugin-kit/server'
+import { sql, type Kysely, type SqlBool } from 'kysely'
 import { fail } from './errors.ts'
 import { guard, markReached } from './guards.ts'
 
@@ -544,6 +544,19 @@ export function createUser(row: Omit<User, 'may' | 'reach'>): User {
     }),
   }
   return user
+}
+
+/** Someone with their role of now, for work that goes on without them. Nobody if they cannot sign in. */
+export async function findUser(db: Kysely<Database>, id: string) {
+  const user = await db
+    .selectFrom('users')
+    .innerJoin('roles', 'roles.id', 'users.roleId')
+    .select(['users.id', 'users.name', 'users.email', 'users.roleId'])
+    .select(['roles.name as role', 'roles.admin', 'roles.permissions'])
+    .where('users.id', '=', id)
+    .where('users.active', '=', true)
+    .executeTakeFirst()
+  return user && createUser(user)
 }
 
 /** Makes `allow`, which says who may use a route. */

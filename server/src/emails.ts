@@ -2,6 +2,7 @@ import type { Database, PluginContext, User } from '@vocator/plugin-kit/server'
 import { Router } from 'express'
 import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
+import { isInBroadcast } from './broadcasts.ts'
 import { record } from './activity.ts'
 import { Email } from './auth.ts'
 import { currentId, noContact } from './contacts.ts'
@@ -337,6 +338,9 @@ export function emailsRouter({ db, allow, maker, mail, timeZone, lineFor }: Opti
     const { id } = Id.parse(request.params)
     await db.transaction().execute(async (transaction) => {
       await lockHtml(transaction, 'all')
+      if (await isInBroadcast(transaction, { email: id })) {
+        throw fail(409, 'Stop the broadcast of this email first.', 'email-in-broadcast')
+      }
       const html = await listHtml(transaction, id)
       const email = await transaction
         .deleteFrom('emails')

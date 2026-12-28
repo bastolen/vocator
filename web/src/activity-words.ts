@@ -267,6 +267,26 @@ const en = {
       label: 'Email deleted',
       sentence: (who, what) => `${who} deleted the email ${what}`,
     },
+    'broadcast.sent': {
+      label: 'Broadcast sent',
+      sentence: (who, what) => `${who} started a broadcast of the email ${what}`,
+    },
+    'broadcast.planned': {
+      label: 'Broadcast planned',
+      sentence: (who, what) => `${who} planned a broadcast of the email ${what}`,
+    },
+    'broadcast.paused': {
+      label: 'Broadcast paused',
+      sentence: (who, what) => `${who} paused a broadcast of the email ${what}`,
+    },
+    'broadcast.continued': {
+      label: 'Broadcast continued',
+      sentence: (who, what) => `${who} continued a broadcast of the email ${what}`,
+    },
+    'broadcast.stopped': {
+      label: 'Broadcast stopped',
+      sentence: (who, what) => `${who} stopped a broadcast of the email ${what}`,
+    },
     'picture.added': {
       label: 'Picture added',
       sentence: (who, what) => `${who} added the picture ${what}`,
@@ -331,6 +351,11 @@ const en = {
     'mail.changed': {
       label: 'Email settings changed',
       sentence: (who) => `${who} changed how Vocator sends email`,
+    },
+    'mail.pace': {
+      label: 'Sending speed changed',
+      sentence: (who, _, { from, to }) =>
+        `${who} changed the most emails per second from ${from} to ${to}`,
     },
     'pattern.made': {
       label: 'Pattern made',
@@ -865,6 +890,26 @@ const nl: typeof en = {
       label: 'E-mail verwijderd',
       sentence: (who, what) => `${who} heeft de e-mail ${what} verwijderd`,
     },
+    'broadcast.sent': {
+      label: 'Broadcast verstuurd',
+      sentence: (who, what) => `${who} is een broadcast van de e-mail ${what} begonnen`,
+    },
+    'broadcast.planned': {
+      label: 'Broadcast gepland',
+      sentence: (who, what) => `${who} heeft een broadcast van de e-mail ${what} gepland`,
+    },
+    'broadcast.paused': {
+      label: 'Broadcast gepauzeerd',
+      sentence: (who, what) => `${who} heeft een broadcast van de e-mail ${what} gepauzeerd`,
+    },
+    'broadcast.continued': {
+      label: 'Broadcast hervat',
+      sentence: (who, what) => `${who} heeft een broadcast van de e-mail ${what} hervat`,
+    },
+    'broadcast.stopped': {
+      label: 'Broadcast gestopt',
+      sentence: (who, what) => `${who} heeft een broadcast van de e-mail ${what} gestopt`,
+    },
     'picture.added': {
       label: 'Afbeelding toegevoegd',
       sentence: (who, what) => `${who} heeft de afbeelding ${what} toegevoegd`,
@@ -931,6 +976,11 @@ const nl: typeof en = {
     'mail.changed': {
       label: 'E-mailinstellingen gewijzigd',
       sentence: (who) => `${who} heeft gewijzigd hoe Vocator e-mail verstuurt`,
+    },
+    'mail.pace': {
+      label: 'Verzendsnelheid gewijzigd',
+      sentence: (who, _, { from, to }) =>
+        `${who} heeft het maximale aantal e-mails per seconde gewijzigd van ${from} naar ${to}`,
     },
     'pattern.made': {
       label: 'Patroon gemaakt',

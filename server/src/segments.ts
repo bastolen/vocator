@@ -2,6 +2,7 @@ import type { Database, PluginContext, User } from '@vocator/plugin-kit/server'
 import { Router } from 'express'
 import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
+import { isInBroadcast } from './broadcasts.ts'
 import { byPerson, recordBy, type By } from './by.ts'
 import { addEvent, type AppName, type ContactChanges } from './contact-events.ts'
 import { lockFields } from './contacts.ts'
@@ -383,6 +384,10 @@ export async function deleteSegment(
   // Without it, "not in this segment" would suddenly be everyone.
   if ((await usersOf(db, id)).length) {
     throw fail(409, 'Another segment uses this one.', 'segment-in-use')
+  }
+  // A segment that is left out would suddenly get it.
+  if (await isInBroadcast(db, { segment: id })) {
+    throw fail(409, 'A broadcast that did not start yet uses this segment.', 'segment-in-broadcast')
   }
   const sensitive = await sensitiveSegments(db, plugins)
   const deleted = await db

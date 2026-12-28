@@ -570,6 +570,47 @@ link, or in your own code. It becomes the address of a page with exactly the ema
 Anyone with that address can see the email, so it is long and nobody can guess it. Search engines leave the page out.
 After you delete the contact, the page is gone. In a preview and a test, the link opens an example.
 
+## Send it to segments
+
+The tab **Send** of an email sends it to everyone in one or more [segments](segments.md). One such send is a
+**broadcast**. You need the permission **Send** for emails, and to see segments and contacts.
+
+1. [Publish](#publish-a-version) the email.
+2. Choose the segments, and the segments to leave out. Below each one is when it was last updated.
+3. Choose **Now** or **Later**. A later moment is in the time zone of your device.
+4. Look at how many people get it, and choose **Send** or **Plan**.
+
+The numbers also say why others do not get it: they are in a segment that you leave out, have no email address,
+unsubscribed, are on do not contact, or already got this email. When counting takes longer than a second, Vocator shows
+an estimate, such as “About 240,000 people get it”.
+
+- It goes to who is in the segments when the broadcast starts. Someone who comes in later does not get it.
+- Someone in more of the segments gets one email. Two contacts with the same address each get their own.
+- Right before each email goes out, Vocator looks again whether this person unsubscribed or is on do not contact.
+- Everyone gets the version that is the newest when their email goes out. The timeline says which one that was.
+- To send an email again, make another broadcast. People who already got it are left out, unless you tick **Also send to
+  people who already got this email**.
+
+### In the background or in your browser
+
+With **In the background**, the server sends the emails, and you can close the page. For this, the command
+[`email:send`](../install/commands.md#send-emails-that-wait) has to run every minute. A planned broadcast always goes in
+the background.
+
+Without it, the page itself sends them. Keep it open until everything is sent. When you close it or go to another page,
+the broadcast pauses, and you can continue it later.
+
+### Pause, continue or stop
+
+You see how many emails are sent while a broadcast runs. **Pause** stops it for now, and **Continue** goes on with who
+did not get it yet, in the background or in your browser. **Stop** ends it for good. What went out cannot be taken back.
+
+Vocator pauses a broadcast by itself when the page that sends it is closed, when the mail service refuses every email,
+such as with a wrong key, and when who planned it may not send emails any more. The [dashboard](dashboard.md) shows a
+paused broadcast. When the mail service takes no more for now, the broadcast goes on by itself later.
+
+An email or segment cannot be deleted while a broadcast still needs it.
+
 ## Copy or delete
 
 The menu with the three dots has **Make a copy** and **Delete**. A copy starts with the draft and has no

@@ -443,3 +443,23 @@ test('Amazon SES in .env wins from a mail server that was saved', async () => {
   await signIn()
   expect(await read()).toMatchObject({ service: 'smtp', server: { port: server.port } })
 })
+
+test('the sending speed is a setting of its own, and .env wins', async () => {
+  expect((await read()).pace).toEqual({ perSecond: 10, version: 0, inEnv: false })
+  const save = (perSecond: string, version = 0, send = admin) =>
+    ask(send, '/mail/pace', { perSecond, version }, 'PUT')
+  for (const wrong of ['0', '1001', '2.5', '-1', 'fast', '']) {
+    expect(await save(wrong)).toMatchObject({ status: 400, code: 'bad-pace' })
+  }
+  expect((await save('25')).status).toBe(200)
+  const { pace } = await read()
+  expect(pace).toMatchObject({ perSecond: 25, inEnv: false })
+  expect(await save('30')).toMatchObject({ status: 409, code: 'changed-meanwhile' })
+  const changes = db.selectFrom('activity').select('details').where('kind', '=', 'mail.pace')
+  expect(await changes.execute()).toEqual([{ details: { from: '10', to: '25' } }])
+
+  const { next, send } = await restart({ MAIL_PER_SECOND: '3' })
+  expect((await read(send)).pace).toMatchObject({ perSecond: 3, inEnv: true })
+  expect(await save('30', pace.version, send)).toMatchObject({ code: 'set-in-env' })
+  next.stop()
+})

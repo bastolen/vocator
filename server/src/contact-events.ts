@@ -62,6 +62,8 @@ export interface ContactChanges {
   form?: { id: string; name: string; entry: string }
   /** The email that Vocator sent to this person, or tried to. `sent` is the id of what they got. */
   email?: { id?: string; name: string; version?: number; sent?: string }
+  /** The broadcast that it was a part of. */
+  broadcast?: { id: string }
   /** Why it did not go out, such as `recipient`. */
   problem?: string
   /** Why something of a plugin held the email back. */

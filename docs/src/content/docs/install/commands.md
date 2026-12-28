@@ -14,7 +14,7 @@ the examples below.
 | [`vocator admin:create`](#make-an-administrator) | Makes an administrator | When no administrator can sign in |
 | [`vocator user:two-step:reset`](#take-away-a-second-step) | Takes away the second step of someone | When someone lost their phone, passkeys and backup codes |
 | [`vocator ip-list:disable`](#let-every-ip-address-in) | Switches the list of IP addresses off | When nobody can open Vocator |
-| [`vocator email:send`](#send-emails-that-wait) | Sends the emails to contacts that wait | [On a schedule](#run-commands-on-a-schedule) |
+| [`vocator email:send`](#send-emails-that-wait) | Sends [broadcasts](../use/emails.md#send-it-to-segments) and emails to contacts that wait | [On a schedule](#run-commands-on-a-schedule) |
 | [`vocator segment:update`](#update-segments) | Finds out who is in each segment | On a schedule |
 | [`vocator bulk-change:run`](#change-many-contacts) | Changes many contacts at once | On a schedule |
 | [`vocator import:run`](#import-large-files) | Checks and imports large files | On a schedule |
@@ -72,7 +72,7 @@ general settings for this page, and nobody can start a command there.
 
 | Without this command | What happens |
 | --- | --- |
-| `email:send` | An email that the mail service did not take the first time never goes out |
+| `email:send` | Broadcasts in the background and planned ones do not start. An email that the mail service did not take the first time never goes out |
 | `segment:update` | The rules of a segment add and remove nobody |
 | `bulk-change:run` | A change of more than 500 contacts waits. The list of contacts says so |
 | `import:run` | A file with more than 500 rows waits. The page of the import says so |
@@ -137,14 +137,19 @@ itself stays, so you can correct it and switch it on again.
 docker compose exec vocator vocator email:send
 ```
 
+This command starts the planned [broadcasts](../use/emails.md#send-it-to-segments) whose moment came, and sends the emails
+of all broadcasts in the background. It works until everything is sent, and starting it again in the meantime does
+nothing. It never sends faster than the [sending speed](../use/email.md#sending-speed).
+
 Vocator sends an email to one contact right away. When the mail service does not answer or takes no more emails for now,
-the email waits. This command tries again after 1, 5, 15 and 30 minutes, and then less and less often, for a day. So run
+the email waits. The command tries again after 1, 5, 15 and 30 minutes, and then less and less often, for a day. So run
 it every minute. It goes on until everything that has to go now is sent.
 
 When a server stops in the middle of sending an email, nobody knows whether it went out. The timeline of the contact then
 says so, and Vocator does not send it again.
 
-It ends with exit code 1 when someone has to change something first, such as a key that the mail service refuses.
+It ends with exit code 1 when someone has to change something first, such as a key that the mail service refuses. A broadcast then pauses, and
+someone can continue it on the page of the email.
 
 ## Update segments
 

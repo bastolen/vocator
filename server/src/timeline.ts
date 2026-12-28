@@ -89,6 +89,12 @@ export function timelineRouter({ db, allow, rules }: Options) {
       user,
       rows.flatMap(({ details }) => (details as ContactChanges).form?.entry ?? []),
     )
+    const broadcasts = await broadcastSegments(
+      db,
+      user,
+      rules,
+      rows.flatMap(({ details }) => (details as ContactChanges).broadcast?.id ?? []),
+    )
     const events = rows.map(({ details, userId, userName, ...event }) => ({
       ...event,
       // It was the import that did it. Who started that is on its own page.
@@ -98,7 +104,7 @@ export function timelineRouter({ db, allow, rules }: Options) {
         : event.kind.startsWith('segment.')
           ? withForm(withImport(details, imports), entries)
           : event.kind.startsWith('email.')
-            ? withEmail(details, user)
+            ? withBroadcast(withEmail(details, user), broadcasts)
             : details,
       /** What someone filled in, for who may see entries. */
       answers: event.kind === 'form.sent' ? entries.get((details as ContactChanges).form!.entry) : undefined,
@@ -199,6 +205,7 @@ interface Links {
   import?: { id?: string; name: string }
   form?: { id?: string; name: string; entry?: string }
   email?: { id?: string; name: string; version?: number; sent?: string }
+  broadcast?: { id: string }
 }
 
 /** Leaves out the ID of an import that this person cannot open. */
@@ -211,6 +218,33 @@ const withImport = (details: Links, open: Set<string>) =>
 const withEmail = (details: Links, user: User) =>
   details.email && !user.may('emails.view')
     ? { ...details, email: { name: details.email.name } }
+    : details
+
+/** The segments that broadcasts went to, by their ID. Only the names of those that someone may see. */
+async function broadcastSegments(
+  db: Kysely<Database>,
+  user: User,
+  rules: PluginRules,
+  ids: string[],
+) {
+  if (!ids.length || !user.may('segments.view')) return new Map<string, string[]>()
+  const broadcasts = await db
+    .selectFrom('broadcasts')
+    .select(['id', 'segments'])
+    .where('id', 'in', [...new Set(ids)])
+    .execute()
+  const closed = await findClosed(db, user, rules)
+  return new Map(
+    broadcasts.map(({ id, segments }) => [
+      id,
+      segments.filter((segment) => !closed.has(segment.id)).map(({ name }) => name),
+    ]),
+  )
+}
+
+const withBroadcast = (details: Links, segments: Map<string, string[]>) =>
+  details.broadcast
+    ? { ...details, broadcast: { segments: segments.get(details.broadcast.id) ?? [] } }
     : details
 
 /** The answers of the entries that are still there, for who may see those. */

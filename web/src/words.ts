@@ -109,6 +109,13 @@ const en = {
       'A segment has a rule about an option that you remove. Change that segment first.',
     'no-segment': 'This segment does not exist any more.',
     'segment-name-taken': 'There is already a segment with this name.',
+    'segment-in-broadcast':
+      'A broadcast that did not start yet uses this segment, so you cannot delete it.',
+    'email-in-broadcast': 'Stop the broadcast of this email before you delete it.',
+    'no-broadcast': 'This broadcast does not exist.',
+    'moment-past': 'Choose a moment that is still to come.',
+    'moment-far': 'Choose a moment within a year.',
+    'bad-pace': 'Fill in a whole number from 1 to 1,000.',
     'segment-in-use': 'Another segment has a rule about this one, so you cannot delete it.',
     'segment-circle':
       'This segment is in the rules of a segment that you chose, so they would wait for each other.',
@@ -673,7 +680,11 @@ const en = {
 
   // Email
   mail: 'Email',
-  mailIntro: 'How Vocator sends invitations, links for a new password and codes to sign in.',
+  mailIntro: 'How Vocator sends emails to contacts, invitations and codes to sign in.',
+  mailPace: 'Sending speed',
+  mailPaceText: 'For emails to contacts. All broadcasts share it.',
+  perSecond: 'Most emails per second',
+  perSecondHint: 'Your mail service says how many it takes. Start low when you are not sure.',
   noMail: 'Vocator cannot send email yet.',
   noMailText: 'Until then, pass on the links for new users and new passwords yourself.',
   mailBroken: 'The saved password or key cannot be read, so Vocator sends no email.',
@@ -838,6 +849,13 @@ const nl: typeof en = {
       'Een segment heeft een regel over een optie die je verwijdert. Wijzig eerst dat segment.',
     'no-segment': 'Dit segment bestaat niet meer.',
     'segment-name-taken': 'Er is al een segment met deze naam.',
+    'segment-in-broadcast':
+      'Een broadcast die nog niet is begonnen gebruikt dit segment, dus je kunt het niet verwijderen.',
+    'email-in-broadcast': 'Stop de broadcast van deze e-mail voordat je hem verwijdert.',
+    'no-broadcast': 'Deze broadcast bestaat niet.',
+    'moment-past': 'Kies een moment dat nog moet komen.',
+    'moment-far': 'Kies een moment binnen een jaar.',
+    'bad-pace': 'Vul een heel getal in van 1 tot 1.000.',
     'segment-in-use':
       'Een ander segment heeft een regel over dit segment, dus je kunt het niet verwijderen.',
     'segment-circle':
@@ -1410,8 +1428,11 @@ const nl: typeof en = {
   fromEnv: (names) => `Dit komt uit ${names} in het bestand .env op de server. Wijzig het daar.`,
 
   mail: 'E-mail',
-  mailIntro:
-    'Hoe Vocator uitnodigingen, links voor een nieuw wachtwoord en codes om in te loggen verstuurt.',
+  mailIntro: 'Hoe Vocator e-mails naar contacten, uitnodigingen en inlogcodes verstuurt.',
+  mailPace: 'Verzendsnelheid',
+  mailPaceText: 'Voor e-mails naar contacten. Alle broadcasts delen hem.',
+  perSecond: 'Maximaal aantal e-mails per seconde',
+  perSecondHint: 'Je maildienst geeft aan hoeveel hij er aankan. Begin laag als je het niet zeker weet.',
   noMail: 'Vocator kan nog geen e-mail versturen.',
   noMailText: 'Geef tot die tijd de links voor nieuwe gebruikers en wachtwoorden zelf door.',
   mailBroken:

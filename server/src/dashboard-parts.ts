@@ -1,5 +1,6 @@
 import type { AttentionRow } from '@vocator/plugin-kit/server'
 import { sql, type SqlBool } from 'kysely'
+import { pauseClosed } from './broadcasts.ts'
 import { readCommands } from './commands-routes.ts'
 import type { CommandName } from './commands.ts'
 import { readFields } from './contact-fields.ts'
@@ -181,7 +182,7 @@ const activity =
 
 /** What stays undone while a command does not run. */
 const consequences: Partial<Record<CommandName, { text: string; nl: string }>> = {
-  'email:send': { text: 'Emails to contacts are waiting.', nl: 'E-mails aan contacten wachten.' },
+  'email:send': { text: 'Emails and broadcasts are waiting.', nl: 'E-mails en broadcasts wachten.' },
   'segment:update': {
     text: 'Segments may be out of date.',
     nl: 'Segmenten kunnen verouderd zijn.',
@@ -218,7 +219,12 @@ async function brokenCommands({ db }: LoadTools): Promise<AttentionRow[]> {
   const { rows } = await sql<{ command: CommandName }>`
     select command from (values
       ('email:send', exists (
-        select from sent_emails where status = 'waiting' and try_at < now() - interval '10 minutes'
+        select from sent_emails left join broadcasts on broadcasts.id = broadcast_id
+        where sent_emails.status = 'waiting' and try_at < now() - interval '10 minutes'
+          and (broadcast_id is null or (broadcasts.status = 'sending' and way = 'background'))
+      ) or exists (
+        select from broadcasts where status = 'planned' and way = 'background'
+          and start_at < now() - interval '10 minutes'
       )),
       ('segment:update', exists (
         select from segments where updated_at is null or rules_changed_at > updated_at
@@ -330,6 +336,31 @@ async function failedEntries({ db }: LoadTools): Promise<AttentionRow[]> {
   }))
 }
 
+/** Broadcasts that stopped before the end, also the ones whose page was closed. */
+async function pausedBroadcasts({ db }: LoadTools): Promise<AttentionRow[]> {
+  await pauseClosed(db)
+  const paused = await db
+    .selectFrom('broadcasts')
+    .select(['emailId', 'name', 'problem'])
+    .where('status', '=', 'paused')
+    .where('emailId', 'is not', null)
+    .orderBy('createdAt', 'desc')
+    .limit(100)
+    .execute()
+  return paused.map(({ emailId, name, problem }) => {
+    const isBad = problem !== null && problem !== 'closed'
+    return {
+      ...{ level: isBad ? 'bad' : 'warning', icon: 'email', to: `/emails/${emailId}?tab=send` },
+      text: 'The broadcast of {name} is paused',
+      texts: { nl: 'De broadcast van {name} is gepauzeerd' },
+      detail: isBad ? 'Something went wrong. The rest still waits.' : 'The rest still waits.',
+      details: { nl: isBad ? 'Er ging iets mis. De rest wacht nog.' : 'De rest wacht nog.' },
+      values: { name },
+      ...{ action: 'Open broadcast', actions: { nl: 'Broadcast openen' } },
+    }
+  })
+}
+
 /** Counting on would take long, and more than this says enough. */
 const mostDuplicates = 10_000
 
@@ -402,6 +433,7 @@ export const coreAttention = (): Source<AttentionRow[]>[] => [
     load: failedImports,
   },
   { id: 'attention/form-entries', version: '1', permission: 'entries.view', load: failedEntries },
+  { id: 'attention/broadcasts', version: '1', permission: 'emails.view', load: pausedBroadcasts },
   {
     ...{ id: 'attention/duplicates', version: '1', permission: 'contacts.view' },
     ...{ dependsOn: ['contacts.sensitive'], load: possibleDuplicates },

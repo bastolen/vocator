@@ -598,8 +598,13 @@ export interface SentEmail {
   kind: 'marketing' | 'service'
   /** The version that this person gets. */
   version: number
-  /** What sends it: `user`, `plugin:` with the id of a plugin, or `form` for the reply to an entry. More will follow. */
+  /**
+   * What sends it: `user`, `broadcast`, `plugin:` with the id of a plugin, or `form` for the reply to
+   * an entry. More will follow.
+   */
   source: string
+  /** The broadcast that it is a part of, which has the same id for everyone who gets it. */
+  broadcastId?: string
 }
 
 /** Why an email does not go out, in a few words for the timeline, such as "Is on holiday". */

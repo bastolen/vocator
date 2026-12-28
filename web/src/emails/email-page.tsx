@@ -28,13 +28,15 @@ import { EmailMenu } from './email-menu.tsx'
 import { State } from './emails-page.tsx'
 import { KindOf } from './kind.tsx'
 import { useMergeSources } from './merge-fields.ts'
+import { Send } from './send.tsx'
+import { sendWords } from './send-words.ts'
 import { NotSaved, useLeave, useSay } from './not-saved.tsx'
 import { isDraft, Preview, useVersions } from './preview.tsx'
 import { Versions } from './versions.tsx'
 import { emailWords } from './words.ts'
 import { Write } from './write.tsx'
 
-type Tab = 'details' | 'editor' | 'preview' | 'versions'
+type Tab = 'details' | 'editor' | 'preview' | 'versions' | 'send'
 
 interface Props {
   email: Email
@@ -91,8 +93,9 @@ function useTab(first: Tab) {
 }
 
 /** For someone who may only look. */
-function ReadEmail({ email }: Props) {
+function ReadEmail({ email, canEmail }: Props) {
   const text = useWords(emailWords)
+  const send = useWords(sendWords)
   const navigate = useNavigate()
   const { tab, which, go } = useTab('preview')
   const back = useBack()
@@ -111,14 +114,18 @@ function ReadEmail({ email }: Props) {
     >
       <Tabs
         label={text.parts}
-        value={tab === 'versions' ? 'versions' : 'preview'}
+        more
+        value={tab === 'versions' || tab === 'send' ? tab : 'preview'}
         onChange={(tab) => go(tab)}
         tabs={[
           { id: 'preview', title: text.preview },
           { id: 'versions', title: text.versions, count: versions.length },
+          { id: 'send', title: send.send },
         ]}
       >
-        {tab === 'versions' ? (
+        {tab === 'send' ? (
+          <Send email={email} canEmail={canEmail} />
+        ) : tab === 'versions' ? (
           <Versions
             email={email}
             onOpen={(version) => go('preview', version)}
@@ -140,6 +147,7 @@ function ReadEmail({ email }: Props) {
 
 function EditEmail({ email, reload, canEmail }: Props) {
   const text = useWords(emailWords)
+  const send = useWords(sendWords)
   const { number } = useLanguage()
   const navigate = useNavigate()
   const { tab, which, go } = useTab('details')
@@ -267,6 +275,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
       )}
       <Tabs
         label={text.parts}
+        more
         value={tab}
         onChange={(tab) => go(tab)}
         tabs={[
@@ -274,8 +283,10 @@ function EditEmail({ email, reload, canEmail }: Props) {
           { id: 'editor', title: text.editor },
           { id: 'preview', title: text.preview },
           { id: 'versions', title: text.versions, count: versions.length },
+          { id: 'send', title: send.send },
         ]}
       >
+        {tab === 'send' && <Send email={email} canEmail={canEmail} />}
         {tab === 'details' && (
           <Details {...{ email, draft, content, errorOf }} {...state} />
         )}

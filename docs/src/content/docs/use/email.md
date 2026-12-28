@@ -30,6 +30,14 @@ You can do this 20 times in an hour. Vocator can ask for your password first.
 When you choose another service, Vocator keeps the settings of the first one, so you can go back. That
 is a change too, so it sends a test email.
 
+## Sending speed
+
+**Most emails per second** says how fast emails to contacts go out, for all [broadcasts](emails.md#send-it-to-segments)
+together. It starts at 10, and can be from 1 to 1,000. Your mail service says how many it takes. Amazon SES shows it as
+the maximum send rate.
+
+An email that you send to one contact does not wait for this.
+
 ## SMTP
 
 Fill in what your email provider gives you: the server, port, username and password. If you have one

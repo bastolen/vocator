@@ -100,6 +100,7 @@ const en = {
     rule: (fields: string) => `Possible duplicate by the rule ${fields}`,
   },
   /** What caused a change that nobody made on the page of this contact. */
+  broadcast: (segments: string) => (segments ? `Broadcast to ${segments}` : 'Broadcast'),
   bulk: (count: string) => `Changed ${count} contacts at once`,
   reasons: {
     option: 'An option of the field was replaced',
@@ -215,6 +216,7 @@ const nl: typeof en = {
       `Meerdere contacten passen bij het unieke veld ${fields}, daarom is dit contact toegevoegd`,
     rule: (fields) => `Mogelijk dubbel door de regel ${fields}`,
   },
+  broadcast: (segments) => (segments ? `Broadcast naar ${segments}` : 'Broadcast'),
   bulk: (count) => `Wijzigde ${count} contacten tegelijk`,
   reasons: {
     option: 'Een optie van het veld is vervangen',
