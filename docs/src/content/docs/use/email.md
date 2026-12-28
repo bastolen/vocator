@@ -38,6 +38,19 @@ the maximum send rate.
 
 An email that you send to one contact does not wait for this.
 
+## Opens and clicks
+
+What Vocator counts in emails to contacts. [Results](emails.md#results) says how it does that.
+
+- **Opens:** **Per person** says in the [timeline](contacts.md#timeline-and-notes) of a contact when they opened an
+  email. **Only totals** says how many people did, but not who. That is how Vocator starts. With **Off**, emails have
+  nothing in them that counts opens.
+- **Follow clicks in new emails:** whether a new email starts with following clicks. A change does not touch the emails
+  that are there already.
+
+An email can differ from both, under **Advanced** in its [details](emails.md#details-of-an-email). In some countries you
+need permission before you count what a person opens or clicks. Look at the rules that apply to you.
+
 ## SMTP
 
 Fill in what your email provider gives you: the server, port, username and password. If you have one
@@ -92,8 +105,9 @@ answers within 96 hours, for each region apart.
 
 ## Tracking
 
-With Amazon SES and Mailjet, Vocator turns off the tracking of clicks and opens. So the links to sign in
-do not go through a server that counts them, and neither do those in emails to contacts.
+With Amazon SES and Mailjet, Vocator turns off their tracking of clicks and opens. So the links to sign in do not go
+through a server that counts them. In emails to contacts, [Vocator itself](#opens-and-clicks) can count them, and other
+companies do not get to know it.
 
 ## Passwords and keys
 

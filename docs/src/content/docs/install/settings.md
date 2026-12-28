@@ -26,6 +26,8 @@ docker compose up --detach
 | `MAILJET_API_KEY` and `MAILJET_SECRET_KEY` | [Mailjet](#mailjet), in the place of a mail server. Needs `MAIL_FROM` too | The one in **Settings**, **Email** |
 | `MAIL_FROM` | The sender of the emails | The one in **Settings**, **Email** |
 | `MAIL_PER_SECOND` | The [most emails per second](../use/email.md#sending-speed) to contacts, from 1 to 1000 | The one in **Settings**, **Email**, or 10 |
+| `MAIL_OPENS` | How [opens](../use/email.md#opens-and-clicks) of emails to contacts count: `person`, `totals` or `off` | The one in **Settings**, **Email**, or `totals` |
+| `MAIL_CLICKS` | Whether new emails follow [clicks](../use/email.md#opens-and-clicks): `on` or `off` | The one in **Settings**, **Email**, or `on` |
 | `ACTIVITY_DAYS` | After how many days an entry of the [activity log](../use/activity.md) is deleted. 1 or more | `31` |
 | `DEFAULT_COUNTRY` | The country of phone numbers without a country code, such as `NL`, for [duplicate rules](../use/duplicates.md#exact-or-fuzzy) | The one in **Settings**, **General** |
 | `TIME_ZONE` | The [time zone](../use/segments.md#time-zone), such as `Europe/Amsterdam` | The one in **Settings**, **General** |

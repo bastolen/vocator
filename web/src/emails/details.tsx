@@ -1,6 +1,7 @@
 import { useMergeFields } from '@vocator/plugin-kit/screen'
 import { Field, MergeTextField, Section, Stack, useWords, type TextPart } from '@vocator/ui-kit'
 import { useWide } from '../use-phone.ts'
+import { Advanced } from './advanced.tsx'
 import type { Content, Draft, Email } from './draft.ts'
 import { InboxCard } from './inbox-card.tsx'
 import { SenderOf } from './sender.tsx'
@@ -83,6 +84,8 @@ export function Details({
             set({ utm: Object.keys(utm).length ? utm : undefined })
           }}
         />
+        <hr className="border-line" />
+        <Advanced usual={email.usualOpens} content={content} onChange={set} />
       </Stack>
       {wide && <div className="sticky top-6">{inbox}</div>}
     </div>

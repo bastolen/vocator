@@ -29,6 +29,7 @@ const email = {
   ...{ changedAt: new Date().toISOString(), changedById: null, changedBy: null, versions: [] },
   people: { sample: { 'contact:first_name': 'Robin', 'contact:last_name': 'Bell' }, nobody: {} },
   sender: { name: 'The School', address: 'news@school.example', service: { title: 'Mailjet' } },
+  ...{ wasSent: false, usualOpens: 'totals' },
 }
 const colors = [{ key: 'main', name: 'Main', value: '#1f5c45' }]
 const themes = {
@@ -213,4 +214,24 @@ test('a test can have the answers of a real entry, when the email uses them', as
   await vi.waitFor(() =>
     expect(sent.at(-1)).toMatchObject({ body: { to: 'me@school.example', entry: 'e1' } }),
   )
+})
+
+test('under Advanced, an email can count opens and clicks in its own way', async () => {
+  const sent = open('page')
+  const advanced = page.getByRole('button', { name: /^Advanced/ })
+  await expect.element(advanced).toHaveTextContent('AdvancedOpens: only totals (default) · Clicks: followed')
+  await advanced.click()
+  await page.getByRole('combobox', { name: 'Opens' }).click()
+  await page.getByRole('option', { name: 'Per person' }).click()
+  await page.getByRole('checkbox', { name: /^Follow clicks/ }).click()
+  await expect.poll(() => saved(sent)?.body.content).toMatchObject({ opens: 'person', clicks: false })
+  await advanced.click()
+  await expect.element(advanced).toHaveTextContent('AdvancedOpens: per person · Clicks: not followed')
+  // Back to the default leaves nothing behind.
+  await advanced.click()
+  await page.getByRole('combobox', { name: 'Opens' }).click()
+  await page.getByRole('option', { name: 'Only totals (default)' }).click()
+  await page.getByRole('checkbox', { name: /^Follow clicks/ }).click()
+  await expect.poll(() => Object.keys(saved(sent)!.body.content)).not.toContain('clicks')
+  expect(Object.keys(saved(sent)!.body.content)).not.toContain('opens')
 })

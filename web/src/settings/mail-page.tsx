@@ -1,6 +1,7 @@
 import { api, ApiError, useApi, useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
+  Checkbox,
   Content,
   Details,
   Field,
@@ -16,6 +17,7 @@ import {
   useWords,
 } from '@vocator/ui-kit'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import type { OpensWay } from '../../../server/src/email-following.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 
@@ -71,6 +73,12 @@ interface MailSettings {
   /** Where the test email goes. */
   to: string
   pace: { perSecond: number; version: number; inEnv: boolean }
+  following: {
+    opens: OpensWay
+    clicks: 'on' | 'off'
+    versions: { opens: number; clicks: number }
+    inEnv: { opens: boolean; clicks: boolean }
+  }
 }
 
 /** The usual port for each. */
@@ -103,6 +111,11 @@ export function MailPage({ reloadSession }: { reloadSession: () => void }) {
               <Overview data={data} />
             )}
             <Pace key={data.pace.version} pace={data.pace} reload={mail.reload} />
+            <Following
+              key={Object.values(data.following.versions).join()}
+              following={data.following}
+              reload={mail.reload}
+            />
           </div>
         )}
       </Content>
@@ -185,6 +198,81 @@ function Pace({ pace, reload }: { pace: MailSettings['pace']; reload: () => void
               }}
             />
             <Button busy={busy} disabled={typed.trim() === String(perSecond)}>
+              {text.save}
+            </Button>
+          </Form>
+        )}
+      </Section>
+    </div>
+  )
+}
+
+/** What Vocator counts when someone opens or clicks. */
+function Following({
+  following,
+  reload,
+}: {
+  following: MailSettings['following']
+  reload: () => void
+}) {
+  const text = useWords(words)
+  const { may } = useUser()
+  const { inEnv, versions } = following
+  const [opens, setOpens] = useState(following.opens)
+  const [clicks, setClicks] = useState(following.clicks)
+  const { busy, run, problem } = useTask()
+  const mayEdit = may('mail.edit')
+  const names = [inEnv.opens && 'MAIL_OPENS', inEnv.clicks && 'MAIL_CLICKS'].filter(
+    (name) => name !== false,
+  )
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    const json = { opens, clicks, versions }
+    if (!(await run(() => api('/mail/following', { method: 'PUT', json })))) return
+    toast({ title: text.saved })
+    reload()
+  }
+
+  const read = [
+    ...(inEnv.opens || !mayEdit ? [{ name: text.opens, value: text.opensWays[opens][0] }] : []),
+    ...(inEnv.clicks || !mayEdit
+      ? [{ name: text.clicksInNew, value: clicks === 'on' ? text.isOn : text.isOff }]
+      : []),
+  ]
+  return (
+    <div className="border-t border-line pt-7">
+      <Section title={text.following} intro={text.followingText}>
+        {names.map((name) => (
+          <Notice key={name}>{text.fromEnv(name)}</Notice>
+        ))}
+        {read.length > 0 && <Details items={read} />}
+        {read.length < 2 && mayEdit && (
+          <Form onSubmit={save}>
+            {problem && <Notice tone="bad" title={problem} />}
+            {!inEnv.opens && (
+              <Radios
+                label={text.opens}
+                options={(['person', 'totals', 'off'] as const).map((value) => {
+                  const [label, detail] = text.opensWays[value]
+                  return { value, label, detail }
+                })}
+                value={opens}
+                onChange={setOpens}
+              />
+            )}
+            {!inEnv.clicks && (
+              <Checkbox
+                label={text.clicksInNew}
+                hint={text.clicksInNewHint}
+                checked={clicks === 'on'}
+                onChange={({ target }) => setClicks(target.checked ? 'on' : 'off')}
+              />
+            )}
+            <Button
+              busy={busy}
+              disabled={opens === following.opens && clicks === following.clicks}
+            >
               {text.save}
             </Button>
           </Form>

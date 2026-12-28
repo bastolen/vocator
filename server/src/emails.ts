@@ -46,6 +46,7 @@ import type { Maker } from './plugin-blocks.ts'
 import { startContent, themeOf, type UsedTheme } from './themes.ts'
 import { withLineIfNeeded, type LineFor } from './unsubscribe-line.ts'
 import { emailKinds, type EmailKind } from './unsubscribing.ts'
+import type { EmailFollowing } from './email-following.ts'
 import { renameCampaign, startUtm } from './utm.ts'
 
 declare module '@vocator/plugin-kit/server' {
@@ -124,10 +125,12 @@ interface Options {
   mail: Mail
   timeZone: () => Promise<string>
   lineFor: LineFor
+  following: EmailFollowing['current']
 }
 
 /** The routes to write emails, at `/auth/api/emails`. The emails of Vocator itself are in `emails/`. */
-export function emailsRouter({ db, allow, maker, mail, timeZone, lineFor }: Options) {
+export function emailsRouter(options: Options) {
+  const { db, allow, maker, mail, timeZone, lineFor, following } = options
   const router = Router()
   const { sources, values } = maker.plugins
   /** Who an email is shown for. With `nobody`, only the words for an empty field show. */
@@ -158,7 +161,11 @@ export function emailsRouter({ db, allow, maker, mail, timeZone, lineFor }: Opti
     const { name, template, theme, kind } = NewEmail.parse(request.body)
     const id = await db.transaction().execute(async (transaction) => {
       const start = await startContent(transaction, template, theme)
-      const content = { ...start.content, utm: startUtm(name, start.content.utm) }
+      const { clicks } = await following()
+      const content = {
+        ...{ ...start.content, utm: startUtm(name, start.content.utm) },
+        clicks: clicks ? undefined : false,
+      }
       const id = await insert(transaction, { name, kind }, content, request.user)
       await record(transaction, {
         kind: 'email.made',
@@ -179,6 +186,11 @@ export function emailsRouter({ db, allow, maker, mail, timeZone, lineFor }: Opti
       .leftJoin('users', 'users.id', 'emails.changedBy')
       .select(['emails.id', 'emails.name', 'draft', 'revision', 'publishedRevision', 'changedAt'])
       .select(['kind', 'changedBy as changedById', 'users.name as changedBy'])
+      .select(
+        sql<boolean>`exists (
+          select from sent_emails where email_id = emails.id and status in ('sent', 'unclear')
+        )`.as('wasSent'),
+      )
       .where('emails.id', '=', id)
       .executeTakeFirst()
     if (!email) throw noEmail()
@@ -200,6 +212,8 @@ export function emailsRouter({ db, allow, maker, mail, timeZone, lineFor }: Opti
       })),
       people: await findPeople(),
       sender: (await mail.sender()) ?? null,
+      /** How opens count when the email itself says nothing about it. */
+      usualOpens: (await following()).opens,
     })
   })
 

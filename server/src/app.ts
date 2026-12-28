@@ -339,7 +339,7 @@ export async function createApp({
   api.use('/segments', segmentsRouter({ db, allow, rules, timeZone: timeZone.current }))
   // Plugins start later, and add their blocks then.
   const maker = { publicUrl, plugins: createPluginBlocks() }
-  api.use('/emails', emailsRouter({ db, allow, maker, mail, timeZone: zone, lineFor }))
+  api.use('/emails', emailsRouter({ db, allow, maker, mail, timeZone: zone, lineFor, following: following.current }))
   const pacer = createPacer(db, pace.current)
   const sending = createSending({ db, maker, mail, timeZone: zone, lineFor, pacer, following: following.current })
   const broadcasts = createBroadcasts({ db, allow, rules, mail, sending, pace: pace.current })
@@ -397,7 +397,7 @@ export async function createApp({
       checkFew: checkNow,
     }),
   )
-  api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings, pace }))
+  api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings, pace, following }))
   api.use(
     '/activity',
     activityRouter({ db, allow, groups, plugins: installed, days: activityDays }),

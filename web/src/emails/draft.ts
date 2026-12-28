@@ -1,5 +1,6 @@
 import { api, ApiError } from '@vocator/plugin-kit/screen'
 import { useState, useSyncExternalStore } from 'react'
+import type { OpensWay } from '../../../server/src/email-following.ts'
 import type { EmailKind } from '../../../server/src/unsubscribing.ts'
 import type { Block, Content, Part, Person, Problem } from '../../../server/src/email-content.ts'
 
@@ -37,6 +38,10 @@ export interface Email {
     address: string
     service: { title: string; titles?: Record<string, string> }
   } | null
+  /** Whether it went out to someone, so there are results. */
+  wasSent: boolean
+  /** How opens count when the email itself says nothing about it. */
+  usualOpens: OpensWay
 }
 
 /** What has a draft that saves by itself: an email, a pattern or a form. */
