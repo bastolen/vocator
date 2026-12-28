@@ -2,6 +2,7 @@ import { CheckIcon, WrenchIcon, XIcon } from '@phosphor-icons/react'
 import { Button, IconButton, Notice } from '@vocator/ui-kit'
 import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { add, addExamples, loadAbout, signIn, type About } from './api.ts'
+import { pageAfterSignIn } from './next-page.ts'
 
 const hiddenKey = 'vocator-dev-tools-hidden'
 /** What the server adds at once. */
@@ -151,11 +152,11 @@ function useTask() {
   return { busy, last, run, problem: problem && <Notice tone="bad">{problem}</Notice> }
 }
 
-/** On a screen for signing in there is nothing to go back to. */
-const openAgain = () =>
-  /^\/(setup|auth\/(login|forgot-password|choose-password))(\/|$)/.test(location.pathname)
-    ? location.assign('/auth')
-    : location.reload()
+const openAgain = () => {
+  const next = pageAfterSignIn()
+  if (next) location.assign(next)
+  else location.reload()
+}
 
 function SignIn({ about: { user: current, users } }: { about: About }) {
   const { busy, run, problem } = useTask()
@@ -171,7 +172,7 @@ function SignIn({ about: { user: current, users } }: { about: About }) {
               const { users } = await loadAbout()
               // The first one is the administrator.
               await signIn(users[0]!.id)
-              location.assign('/auth')
+              openAgain()
             })
           }
         >
