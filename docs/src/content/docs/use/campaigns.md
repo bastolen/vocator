@@ -163,6 +163,23 @@ Each start is a run of its own, with what came with it. Next to the canvas you c
   campaign.
 - **Leave at the end of a path**: without it, people stay in the campaign after their last step, and count as in progress.
 
+## Who leaves early
+
+Some people no longer belong in a campaign, such as someone who became a customer. Click the start of the campaign, and choose
+**Choose who** under **Who leaves early**. You make the rules in the same way as those of a [segment](segments.md). They can
+also be about who is in another campaign, or went through it. They look at the contact as it is now, and not at the answers of the form.
+
+Whoever fits the rules leaves the campaign, wherever they are in it: in the middle of a wait, at a step that does not work, or
+at the end when people stay there. That also happens while the campaign is paused. Vocator looks every time that
+[`campaign:run`](../install/commands.md#do-the-steps-of-campaigns) runs, and again right before each step. An email that is
+already on its way still goes out. Someone who fits the rules at the start leaves before the first step.
+
+The rules belong to the version. Whoever is in an older version keeps the rules of that one. A rule about a segment follows
+[`segment:update`](../install/commands.md#update-segments), so that can take a little longer.
+
+When a rule comes from a plugin that is off, nobody leaves early by the rules of that campaign. Its steps wait until the
+plugin is back, so nobody gets an email that they should not get.
+
 ## Check
 
 Choose **Check** to see what is missing, such as an email that is not published yet. Each line brings you to its step.
@@ -245,7 +262,8 @@ campaign.
 
 The [timeline](contacts.md#timeline-and-notes) of a contact says which campaign this person started, and why. **Show steps**
 shows what they got, which path they took and why. When a path depends on a sensitive field, only people who may see that
-field see which path it was. A step that someone skipped says so.
+field see which path it was. A step that someone skipped says so. When someone [left early](#who-leaves-early), it says which
+rule that was. For a rule about a sensitive field, the same people see it.
 
 ## As a list
 
