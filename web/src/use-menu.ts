@@ -2,6 +2,7 @@ import {
   CopyIcon,
   EnvelopeSimpleIcon,
   FunnelSimpleIcon,
+  GaugeIcon,
   ListChecksIcon,
   PuzzlePieceIcon,
   SquaresFourIcon,
@@ -64,6 +65,7 @@ export function useMenu(plugins: Plugin[]): MenuCategory[] {
   }
 
   const categories = [
+    { title: text.dashboard, items: [{ to: '/', title: text.dashboard, icon: GaugeIcon }] },
     {
       title: text.contacts,
       items: may('contacts.view')

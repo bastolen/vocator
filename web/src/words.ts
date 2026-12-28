@@ -300,6 +300,7 @@ const en = {
   // The menus
   home: 'Vocator, go to the start',
   menu: 'Menu',
+  dashboard: 'Dashboard',
   contacts: 'Contacts',
   segments: 'Segments',
   loseTitle: 'Discard what you typed?',
@@ -966,6 +967,7 @@ const nl: typeof en = {
 
   home: 'Vocator, naar het begin',
   menu: 'Menu',
+  dashboard: 'Dashboard',
   contacts: 'Contacten',
   segments: 'Segmenten',
   loseTitle: 'Weggooien wat je hebt getypt?',

@@ -39,6 +39,8 @@ export interface Database {
     /** The colleague who looks after this person. */
     ownerId: string | null
     createdBy: string | null
+    /** The import that added it. Empty when it came in another way. */
+    importId: ColumnType<string | null, string | undefined, never>
     createdAt: Generated<Date>
     changedAt: Generated<Date>
     /** When they last did something themselves. Change it only with `contactWasActive`. */
@@ -379,6 +381,71 @@ export type ExportFormat = (file: {
   rows: AsyncIterable<ExportValue[]>
 }) => AsyncIterable<string | Uint8Array>
 
+/** What counting for the dashboard gets. It is not about one person, because others get the same numbers. */
+export interface DashboardTools {
+  db: Kysely<Database>
+  /**
+   * As `request.user.reach`: selects the rows that a permission covers. A role can be limited, so use it
+   * for every `owned` permission that you name.
+   */
+  reach(permission: string, ownerColumn: string): Expression<SqlBool>
+  may(permission: string): boolean
+  /** Decides when a day starts, such as `Europe/Amsterdam`. */
+  timeZone: string
+}
+
+interface DashboardSource<Data> {
+  /**
+   * What else decides which numbers someone gets, such as `contacts.view` when you count contacts. Only
+   * people with the same rights share numbers. `reach` and `may` know the permissions that you name
+   * here, and the one of the part.
+   */
+  dependsOn?: string[]
+  /** `false` when nothing in the answer belongs to someone, also when the permission is `owned`. */
+  reach?: boolean
+  /**
+   * Counts, for everyone with the same rights. Vocator keeps the answer for five minutes and stops after
+   * ten seconds. The answer has to fit in JSON.
+   */
+  load(tools: DashboardTools): Promise<Data>
+}
+
+/** The numbers of a part of the dashboard. What it looks like is in `screen.tsx`. */
+export type DashboardPart<Data = unknown> = DashboardSource<Data>
+
+/** The icons for something that needs attention. */
+export type AttentionIcon =
+  'command' | 'import' | 'file' | 'people' | 'email' | 'key' | 'money' | 'calendar' | 'connection' | 'warning'
+
+/** Something under "Needs attention" on the dashboard. */
+export interface AttentionRow {
+  /** `bad` when something does not work, `warning` when it soon will not, and `info` for the rest. */
+  level: 'bad' | 'warning' | 'info'
+  icon: AttentionIcon
+  /** What is going on, in a few words, such as "{count} orders were not paid". */
+  text: string
+  texts?: Record<string, string>
+  /** One line that helps, such as what to do. */
+  detail?: string
+  details?: Record<string, string>
+  /**
+   * For the places in the texts. Vocator writes a number and a moment in the language of the reader, and
+   * `code` in the letters of code.
+   */
+  values?: Record<string, string | number | { at: Date | string } | { code: string }>
+  /** The button, such as "Open orders". */
+  action: string
+  actions?: Record<string, string>
+  /** The screen that it opens, such as `/plugins/webshop/orders`. */
+  to: string
+}
+
+/** Finds what needs attention. Without any, it gives an empty list. */
+export interface AttentionSource extends DashboardSource<AttentionRow[]> {
+  /** Only people with this permission see it, such as `webshop.view`. */
+  permission?: string
+}
+
 /** Moves what a plugin keeps about `oldId` to `contactId`. */
 export type ContactsMerged = (
   db: Kysely<Database>,
@@ -543,6 +610,13 @@ export interface PluginContext {
    * Values of sensitive fields do not come here.
    */
   addExportFormat(key: string, format: ExportFormat): void
+  /**
+   * Gives the numbers for a part of the dashboard, by its key under `parts` in the package.json. Vocator
+   * keeps them, so it does not count again each time that someone opens the dashboard.
+   */
+  addDashboardPart<Data>(key: string, part: DashboardPart<Data>): void
+  /** Adds something to "Needs attention" on the dashboard. The key is only for the log. */
+  addAttention(key: string, source: AttentionSource): void
   /**
    * Adds a request to the API, under `/api/v1/plugins/<id>`. Vocator checks the key, the permission,
    * the limit and what is in the request, writes it in the log of the app and adds it to the

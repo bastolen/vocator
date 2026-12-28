@@ -7,6 +7,7 @@ import { forgetBulkChanges } from './bulk-changes.ts'
 import { describe } from './commands.ts'
 import { config } from './config.ts'
 import { eraseOldFields } from './contact-fields.ts'
+import { forgetResults } from './dashboard.ts'
 import { forgetOldImports } from './import-work.ts'
 import { forgetRequests } from './public-api.ts'
 import { runOnce } from './run-once.ts'
@@ -65,7 +66,7 @@ const commands = {
   'cleanup:run': {
     more: `These are sign-ins that ended, entries of the activity log that are too old, the values of contact
 fields that were deleted 30 days ago, changes of many contacts that ended a day ago, the rows of old
-imports, and requests of apps that are older than 7 days.`,
+imports, requests of apps that are older than 7 days, and old numbers of the dashboard.`,
     async work({ db, signal, log, activityDays }) {
       checkActivityDays(activityDays)
       const steps = {
@@ -76,6 +77,7 @@ imports, and requests of apps that are older than 7 days.`,
         'old changes of many contacts': () => forgetBulkChanges(db),
         'rows of old imports': () => forgetOldImports(db),
         'old requests and keys of apps': () => forgetRequests(db),
+        'old numbers of the dashboard': () => forgetResults(db),
       }
       let good = true
       for (const [what, step] of Object.entries(steps)) {

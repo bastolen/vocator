@@ -1,0 +1,324 @@
+import type { AttentionRow, User } from '@vocator/plugin-kit/server'
+import express from 'express'
+import { sql } from 'kysely'
+import { afterAll, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
+import { createDashboard, forgetResults, type LoadTools, type Source } from './dashboard.ts'
+import type { DashboardSegment, NewContacts } from './dashboard-parts.ts'
+import { createAllow, createUser } from './permissions.ts'
+import { createTestDatabase, startVocator, type Send } from './testing.ts'
+
+const { db, drop } = await createTestDatabase()
+afterAll(drop)
+beforeEach(async () => {
+  await sql`
+    truncate dashboard_results, contacts, contact_imports, segments, activity, command_runs cascade`.execute(db)
+})
+
+const vocator = await startVocator({ db })
+afterAll(vocator.stop)
+const admin = await vocator.logInAsAdmin()
+
+/** Opens a part as the page does: what is there, and what is counted when that is old. */
+async function count(send: Send, part: string, force = false) {
+  const response = await send(`/auth/api/dashboard/parts/${part}/count`, { json: { force } })
+  expect(response.status).toBe(200)
+  return response.json()
+}
+const look = async (send: Send, part: string) =>
+  (await send(`/auth/api/dashboard/parts/${part}`)).json()
+
+const idOf = async (send: Send) => (await (await send('/auth/api/session')).json()).user.id as string
+const day = 86_400_000
+const ago = (days: number) => new Date(Date.now() - days * day)
+const addContact = (values: object = {}) =>
+  db
+    .insertInto('contacts')
+    .values({ email: `${crypto.randomUUID()}@example.com`, ...values })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+/** As if this was counted some minutes ago. */
+const makeOlder = (minutes: number) =>
+  sql`
+    update dashboard_results set counted_at = counted_at - ${minutes} * interval '1 minute',
+      failed_at = failed_at - ${minutes} * interval '1 minute'`.execute(db)
+
+const totalOf = ({ data }: { data: NewContacts }) =>
+  data.days.reduce((sum, { contacts }) => sum + contacts, 0)
+
+test('new contacts are counted per day, without imports and anonymous visitors', async () => {
+  await addContact()
+  await addContact()
+  await addContact({ createdAt: ago(29) })
+  await addContact({ createdAt: ago(31) })
+  await addContact({ email: null })
+  await addContact({ importId: crypto.randomUUID() })
+  await db
+    .insertInto('contactImports')
+    .values({
+      ...{ name: 'fair.csv', userName: 'Noor', status: 'done', startedAt: new Date() },
+      result: JSON.stringify({ added: 12400, updated: 0, same: 0, skipped: 0 }),
+    } as never)
+    .execute()
+
+  expect(await look(admin, 'new-contacts')).toEqual({
+    ...{ data: null, age: null, old: true, failed: false },
+  })
+  const { data } = await count(admin, 'new-contacts')
+  const today = new Date().toISOString().slice(0, 10)
+  expect(data.days).toHaveLength(30)
+  expect(data.days[0]).toEqual({ day: ago(29).toISOString().slice(0, 10), contacts: 1 })
+  expect(data.days.at(-1)).toEqual({ day: today, contacts: 2 })
+  expect(data.imports).toEqual([{ day: today, contacts: 12400 }])
+  expect(data).toMatchObject({ timeZone: 'UTC', some: true })
+})
+
+test('numbers stay for five minutes, and a refresh counts them right away', async () => {
+  await addContact()
+  expect(totalOf(await count(admin, 'new-contacts'))).toBe(1)
+  await addContact()
+  // Someone else with the same rights gets the same numbers.
+  const colleague = await vocator.logInWithRole({ 'contacts.view': 'all' })
+  const seen = await count(colleague, 'new-contacts')
+  expect(totalOf(seen)).toBe(1)
+  expect(seen).toMatchObject({ old: false, age: expect.any(Number) })
+
+  await makeOlder(6)
+  const old = await look(colleague, 'new-contacts')
+  expect(totalOf(old)).toBe(1)
+  expect(old.old).toBe(true)
+  expect(Math.round(old.age / 60)).toBe(6)
+  expect(totalOf(await count(colleague, 'new-contacts'))).toBe(2)
+  await addContact()
+  expect(totalOf(await count(colleague, 'new-contacts', true))).toBe(3)
+})
+
+test('a limited role only gets numbers of its own contacts', async () => {
+  const one = await vocator.logInWithRole({ 'contacts.view': 'own' })
+  const other = await vocator.logInWithRole({ 'contacts.view': 'own' })
+  const role = await vocator.logInWithRole({ 'contacts.view': 'role' })
+  await addContact()
+  await addContact({ ownerId: await idOf(one) })
+  await addContact({ ownerId: await idOf(one) })
+  await addContact({ ownerId: await idOf(role) })
+  expect(totalOf(await count(admin, 'new-contacts'))).toBe(4)
+  expect(totalOf(await count(one, 'new-contacts'))).toBe(2)
+  expect(totalOf(await count(other, 'new-contacts'))).toBe(0)
+  expect(totalOf(await count(role, 'new-contacts'))).toBe(1)
+})
+
+test('everyone only sees the parts of pages that they may open', async () => {
+  const partsOf = async (send: Send) => (await send('/auth/api/dashboard')).json()
+  expect(await partsOf(admin)).toEqual({
+    bar: true,
+    parts: ['attention', 'segments', 'imports', 'activity'],
+  })
+  const nobody = await vocator.logInWithRole({})
+  expect(await partsOf(nobody)).toEqual({ bar: false, parts: [] })
+  const reader = await vocator.logInWithRole({ 'segments.view': 'all' })
+  expect(await partsOf(reader)).toEqual({ bar: false, parts: ['segments'] })
+
+  for (const part of ['new-contacts', 'attention', 'imports', 'activity']) {
+    expect((await reader(`/auth/api/dashboard/parts/${part}`)).status).toBe(403)
+    const counted = await reader(`/auth/api/dashboard/parts/${part}/count`, { json: {} })
+    expect(counted.status).toBe(403)
+  }
+  expect((await admin('/auth/api/dashboard/parts/other')).status).toBe(404)
+  // One source of a part is not a part.
+  expect((await admin('/auth/api/dashboard/parts/attention%2Fcommands')).status).toBe(404)
+  expect((await vocator.visitor('/auth/api/dashboard')).status).toBe(401)
+})
+
+test('segments show the largest ones, and how many people they had each day', async () => {
+  for (const people of [10, 60, 30, 20, 50, 40]) {
+    await db.insertInto('segments').values({ name: `Segment ${people}`, people } as never).execute()
+  }
+  const { id } = await db
+    .selectFrom('segments')
+    .select('id')
+    .where('people', '=', 60)
+    .executeTakeFirstOrThrow()
+  await db
+    .insertInto('segmentCounts')
+    .values([
+      { segmentId: id, at: ago(10.01), people: 45, joined: 45, left: 0 },
+      { segmentId: id, at: ago(2.01), people: 60, joined: 15, left: 0 },
+    ] as never)
+    .execute()
+  const { data }: { data: DashboardSegment[] } = await count(admin, 'segments')
+  expect(data.map(({ people }) => people)).toEqual([60, 50, 40, 30, 20])
+  const points = data[0]!.points.map(({ people }) => people)
+  expect(points).toHaveLength(31)
+  expect(points[0]).toBeNull()
+  expect(points.at(-5)).toBe(45)
+  expect(points.at(-1)).toBe(60)
+})
+
+test('recent activity has no IP addresses', async () => {
+  const address = '203.0.113.77'
+  await db
+    .insertInto('activity')
+    .values([
+      { kind: 'login.in', userName: 'Noor', details: '{}' as never, address },
+      { kind: 'access.list', details: JSON.stringify({ added: [address] }) as never, address },
+    ] as never)
+    .execute()
+  const answer = await count(admin, 'activity')
+  expect(answer.data).toHaveLength(2)
+  expect(JSON.stringify(answer)).not.toContain(address)
+})
+
+test('needs attention has what failed first, and only what someone may open', async () => {
+  const started = ago(0.5)
+  await db
+    .insertInto('commandRuns')
+    .values([
+      { command: 'cleanup:run', startedAt: started, endedAt: started, failed: true },
+      // Nobody works on it, and it did not end, so it crashed.
+      { command: 'import:run', startedAt: started, endedAt: null, failed: false },
+      { command: 'api:app:notify', startedAt: started, endedAt: started, failed: false },
+    ])
+    .execute()
+  await db.insertInto('segments').values({ name: 'Never updated' } as never).execute()
+  await db
+    .insertInto('contactImports')
+    .values([
+      { name: 'fair.csv', userName: 'Noor', status: 'stopped', problem: 'import-failed' },
+      { name: 'by-hand.csv', userName: 'Noor', status: 'stopped' },
+    ])
+    .execute()
+  const pair = [(await addContact()).id, (await addContact()).id].toSorted()
+  await db
+    .insertInto('possibleDuplicates')
+    .values({ contactId: pair[0]!, otherId: pair[1]!, reasons: ['email'] })
+    .execute()
+  await db.updateTable('duplicateRules').set({ checked: true }).execute()
+
+  const textsOf = async (send: Send) =>
+    (await count(send, 'attention')).data.rows.map(({ level, text, values }: AttentionRow) => [
+      level,
+      text.replace(/\{(\w+)\}/g, (_, key) => {
+        const value = values![key] as string | { code: string }
+        return typeof value === 'object' ? value.code : String(value)
+      }),
+    ])
+  const duplicates = ['info', '1 possible duplicate']
+  const failed = ['warning', 'fair.csv could not be imported']
+  expect(await textsOf(admin)).toEqual([
+    ['bad', 'import:run failed'],
+    ['bad', 'cleanup:run failed'],
+    ['warning', 'segment:update has never run'],
+    failed,
+    duplicates,
+  ])
+  const editor = await vocator.logInWithRole({ 'contacts.view': 'all', 'contacts.edit': 'all' })
+  expect(await textsOf(editor)).toEqual([failed, duplicates])
+  // Someone who may not see both contacts, also does not hear that they look the same.
+  const limited = await vocator.logInWithRole({ 'contacts.view': 'own' })
+  expect(await textsOf(limited)).toEqual([])
+  await db.updateTable('contacts').set({ ownerId: await idOf(limited) }).execute()
+  await count(limited, 'attention', true)
+  expect(await textsOf(limited)).toEqual([duplicates])
+})
+
+test('needs attention says how many did not fit', async () => {
+  const names = Array.from({ length: 8 }, (_, n) => `${n}.csv`)
+  await db
+    .insertInto('contactImports')
+    .values(names.map((name) => ({ name, userName: 'Noor', status: 'stopped', problem: 'x' }) as const))
+    .execute()
+  const { data } = await count(admin, 'attention')
+  expect(data.rows).toHaveLength(5)
+  expect(data.more).toBe(3)
+})
+
+/** Starts only the dashboard, with one part. */
+async function startPart(part: Partial<Source> & Pick<Source, 'load'>, longest?: number) {
+  const user = createUser({
+    ...{ id: crypto.randomUUID(), roleId: crypto.randomUUID(), name: '', email: '', role: '' },
+    ...{ admin: false, permissions: { 'contacts.view': 'own' } },
+  })
+  const source = { id: 'slow', version: '1', ...part }
+  const { router } = createDashboard({
+    ...{ db, longest, parts: [source], attention: [], timeZone: async () => 'UTC' },
+    allow: createAllow([]),
+  })
+  const app = express()
+  app.use(express.json())
+  app.use((request, _response, next) => {
+    request.user = user as User
+    next()
+  })
+  app.use(router)
+  const server = app.listen(0, '127.0.0.1')
+  await new Promise((resolve) => server.once('listening', resolve))
+  onTestFinished(() => void server.close())
+  const { port } = server.address() as { port: number }
+  return async (force = false) => {
+    const response = await fetch(`http://127.0.0.1:${port}/parts/slow/count`, {
+      ...{ method: 'POST', body: JSON.stringify({ force }) },
+      headers: { 'Content-Type': 'application/json' },
+    })
+    return response.json()
+  }
+}
+
+test('two people who ask at the same time start one count, also on two servers', async () => {
+  let counts = 0
+  const load = async () => {
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    return ++counts
+  }
+  const [one, other] = [await startPart({ load }), await startPart({ load })]
+  const answers = await Promise.all([one(true), one(true), other(true), other()])
+  expect(counts).toBe(1)
+  expect(answers.map(({ data }) => data)).toEqual([1, 1, 1, 1])
+})
+
+test('a count that takes too long or fails keeps the last numbers', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  onTestFinished(() => log.mockRestore())
+  let load = async (_: LoadTools): Promise<unknown> => 'first'
+  let tries = 0
+  const ask = await startPart({ load: (tools) => (tries++, load(tools)) }, 200)
+  expect(await ask()).toMatchObject({ data: 'first', failed: false })
+
+  await makeOlder(6)
+  load = ({ db }) => sql`select pg_sleep(20)`.execute(db)
+  const since = Date.now()
+  expect(await ask()).toMatchObject({ data: 'first', failed: true, old: false })
+  expect(Date.now() - since).toBeLessThan(2000)
+  // It does not try again for everyone who opens the page, but does when someone asks for it.
+  await ask()
+  expect(tries).toBe(2)
+  // Something that never answers, such as another website.
+  load = () => new Promise(() => {})
+  expect(await ask(true)).toMatchObject({ data: 'first', failed: true })
+  load = async () => 'again'
+  expect(await ask(true)).toMatchObject({ data: 'again', failed: false })
+  expect(tries).toBe(4)
+})
+
+test('a source has to say what its numbers depend on', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  onTestFinished(() => log.mockRestore())
+  const permission = 'contacts.view'
+  // Forgets that a role can be limited.
+  const all = await startPart({ id: 'slow', permission, load: async () => 'everyone' })
+  expect(await all()).toMatchObject({ data: null, failed: true })
+  const other = await startPart({ permission, reach: false, load: async ({ may }) => may('x.view') })
+  expect(await other(true)).toMatchObject({ data: null, failed: true })
+  expect(log.mock.calls.join()).toContain('does not say that it depends on "x.view"')
+})
+
+test('numbers of another version do not show, and old ones go away', async () => {
+  const first = await startPart({ load: async () => 'first' })
+  await first()
+  const second = await startPart({ version: '2', load: async () => 'second' })
+  expect(await second()).toMatchObject({ data: 'second' })
+  await makeOlder(60 * 23)
+  await forgetResults(db)
+  expect(await db.selectFrom('dashboardResults').selectAll().execute()).toHaveLength(1)
+  await makeOlder(61)
+  await forgetResults(db)
+  expect(await db.selectFrom('dashboardResults').selectAll().execute()).toHaveLength(0)
+})

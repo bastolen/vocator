@@ -21,7 +21,7 @@ export function PhoneMenu({ categories }: { categories: MenuCategory[] }) {
   // What people use most. Everything is in the menu.
   const inBar = categories
     .flatMap(({ items }) => items)
-    .filter(({ to }) => ['/contacts', '/segments', '/emails'].includes(to))
+    .filter(({ to }) => ['/', '/contacts', '/segments', '/emails'].includes(to))
   return (
     <>
       <TabBar

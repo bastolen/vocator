@@ -171,6 +171,15 @@
           "nl": "Groeten"
         },
         "permission": "greet"
+      },
+      {
+        "place": "dashboard.part",
+        "key": "latest",
+        "title": "Latest greetings",
+        "titles": {
+          "nl": "Laatste groeten"
+        },
+        "permission": "view"
       }
     ]
   },

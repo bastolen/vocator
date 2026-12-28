@@ -536,7 +536,7 @@ export interface TabBarProps {
 export function TabBar({ items = [], menu }: TabBarProps) {
   const text = useText()
   const place =
-    'flex min-h-[62px] min-w-16 flex-col items-center justify-center gap-1 rounded-control px-1 text-xs font-medium no-underline -outline-offset-4'
+    'flex min-h-[62px] min-w-14 flex-col items-center justify-center gap-1 rounded-control px-0.5 text-xs font-medium no-underline -outline-offset-4'
   return (
     <nav
       aria-label={text.mainMenu}

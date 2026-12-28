@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type {
+  AttentionRow,
   Comparison,
   ContactAction,
   ContactsMerged,
@@ -25,6 +26,8 @@ import { addPluginField, contactFieldsRouter, type FieldTypes } from './contact-
 import { addEvent } from './contact-events.ts'
 import { commandsRouter } from './commands-routes.ts'
 import { contactsRouter, contactWasActive, currentId } from './contacts.ts'
+import { createDashboard, type Source } from './dashboard.ts'
+import { coreAttention, coreParts } from './dashboard-parts.ts'
 import { openCountry } from './default-country.ts'
 import { createBulkChanges, type ContactActions } from './bulk-changes.ts'
 import { checkFew, checkSomeContacts, type PluginWays, type Way } from './duplicates.ts'
@@ -286,6 +289,12 @@ export async function createApp({
   api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups))
   api.use('/addresses', adminOnly, auth.confirmChanges, addressesRouter(db, addresses))
   api.use('/commands', commandsRouter(db, allow))
+  // Plugins start later, and add their parts then.
+  const dashboard = createDashboard({
+    ...{ db, allow, timeZone: zone },
+    ...{ parts: coreParts(activityDays, installed), attention: coreAttention() },
+  })
+  api.use('/dashboard', dashboard.router)
   // Plugins start later, and add their requests then.
   const publicApi = createPublicApi({
     ...{ db, groups, publicUrl, fieldTypes, ways, rules },
@@ -341,6 +350,8 @@ export async function createApp({
     const ownWays = new Map<string, Comparison>()
     const values = new Map<string, ContactRuleValue>()
     const readers = new Map<string, ImportSource>()
+    const dashboardParts = new Map<string, Source>()
+    const attention: Source<AttentionRow[]>[] = []
     if (problem) console.error(`Plugin ${packageName} did not start. ${problem}`)
     else if (serverFile) {
       try {
@@ -416,6 +427,20 @@ export async function createApp({
           },
           migrate: (migrations) =>
             migrate(db, `plugin_${id.replaceAll('-', '_')}_migrations`, migrations),
+          addDashboardPart(key, source) {
+            const part = parts.find((known) => known.key === key && known.place === 'dashboard.part')
+            if (!part) throw new Error(`"${key}" is not a part of the dashboard in the package.json.`)
+            const { permission } = part
+            // Throws when one of them does not exist.
+            source.dependsOn?.forEach((key) => allow(key))
+            dashboardParts.set(key, { ...source, id: `${id}:${key}`, version, permission })
+          },
+          addAttention(key, source) {
+            // Throws when one of them does not exist.
+            const { permission, dependsOn = [] } = source
+            for (const key of [...(permission ? [permission] : []), ...dependsOn]) allow(key)
+            attention.push({ ...source, id: `attention/${id}:${key}`, version })
+          },
           addApiRequest: (key, request) => publicApi.add(key, request, { id, title }),
           addMailProvider(added) {
             if (provider) throw new Error('A plugin can add one mail provider.')
@@ -442,6 +467,10 @@ export async function createApp({
         if (noWay) throw new Error(`server.ts does not add the comparison "${noWay.key}".`)
         const noReader = ownSources.find(({ key }) => !readers.has(key))
         if (noReader) throw new Error(`server.ts does not add the import source "${noReader.key}".`)
+        const noPart = parts.find(
+          ({ place, key }) => place === 'dashboard.part' && !dashboardParts.has(key),
+        )
+        if (noPart) throw new Error(`server.ts does not add the dashboard part "${noPart.key}".`)
         const missing = blocks.find(({ key }) => !own.has(key))
         if (missing) throw new Error(`server.ts does not add the block "${missing.key}".`)
         const noQuestion = ownQuestions.find(({ key }) => !asked.has(key))
@@ -459,6 +488,8 @@ export async function createApp({
           questions.add(id, key, { ...asked.get(key)!, base })
         }
         maker.plugins.patterns.push(...patterns.values())
+        for (const source of dashboardParts.values()) dashboard.addPart(source)
+        attention.forEach(dashboard.addAttention)
         if (mover) movers.set(id, mover)
         if (provider) mailSettings.add(pluginProvider(id, provider))
         api.use(`/plugins/${id}`, router)

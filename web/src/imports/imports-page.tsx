@@ -22,16 +22,14 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { useImportSources } from '../plugin-parts.tsx'
 import { useTask } from '../use-task.ts'
 import { useWhen } from '../when.ts'
-import { words } from '../words.ts'
 import { sendFile } from './send-file.ts'
-import { isWorking, type ImportInList } from './use-imports.ts'
+import { isWorking, useImportResult, type ImportInList } from './use-imports.ts'
 import { importWords } from './words.ts'
 
 /** The first step of an import, and the ones from before. */
 export function ImportsPage() {
   const text = useWords(importWords)
-  const own = useWords(words)
-  const { number, locale } = useLanguage()
+  const { number } = useLanguage()
   const when = useWhen()
   const navigate = useNavigate()
   const { may } = useUser()
@@ -44,6 +42,7 @@ export function ImportsPage() {
   const [source, setSource] = useState<string>()
   const [progress, setProgress] = useState<number>()
   const { busy, run, problem } = useTask()
+  const resultOf = useImportResult()
 
   // Someone who leaves this page does not want the file any more.
   const sending = useRef<AbortController>(undefined)
@@ -75,17 +74,6 @@ export function ImportsPage() {
     const { signal } = sending.current
     await begin(() => sendFile(file, { signal, onProgress: setProgress }))
     setProgress(undefined)
-  }
-
-  function resultOf({ status, result, total, done, waiting }: ImportInList) {
-    if (waiting) return own.waiting
-    if (status === 'done') {
-      const { added, updated, skipped } = result!
-      return text.resultShort(number(added), number(updated), number(skipped))
-    }
-    const part = total ? done / total : 0
-    const shown = new Intl.NumberFormat(locale, { style: 'percent' }).format(part)
-    return status === 'running' ? `${text.status.running}, ${shown}` : text.status[status]
   }
 
   return (

@@ -417,6 +417,224 @@ export function PeopleDots({
   )
 }
 
+export interface DailyDotsProps {
+  /** Says what the chart shows, in one sentence. Read aloud instead of the picture. */
+  label: string
+  /** From old to new. */
+  days: { label: string; people: number }[]
+  /** What the numbers are, such as "New contacts". For the table. */
+  title: string
+  /** How many people a dot is. Take it from `peoplePerDot`, and say it in words near the chart. */
+  perDot: number
+  /** The labels under the chart, by the place of the day. The last day always has one. */
+  ticks: number[]
+  /** What happened on a day that is not in the dots, such as an import. */
+  marks?: { day: number; title: string; detail: string }[]
+  /** Makes the last dot of the last day coral, for the person who came last. */
+  called?: boolean
+}
+
+const dotsPerRow = 3
+const dotRows = 8
+/** The space for a dot. The dot itself is smaller. */
+const dotSpace = 13
+const daySpace = 45
+
+/** A round number of people for each dot, so the busiest day still fits. */
+export function peoplePerDot(people: number[]) {
+  const most = Math.max(1, ...people) / (dotsPerRow * dotRows)
+  if (most <= 1) return 1
+  const ten = 10 ** Math.floor(Math.log10(most))
+  return ten * [1, 2, 5, 10].find((size) => size * ten >= most)!
+}
+
+/**
+ * Which marks have room for their words, when those are as wide as this many days. The last one goes
+ * first. The words never lie over the line of another mark.
+ */
+function marksWithRoom(marks: number[], days: number, width: number) {
+  const taken: [number, number][] = []
+  return marks.toReversed().filter((day) => {
+    const place: [number, number] = isAtEnd(day, days) ? [day - width, day] : [day, day + width]
+    const isFree =
+      marks.every((other) => other === day || other <= place[0] || other >= place[1]) &&
+      taken.every(([start, end]) => end <= place[0] || start >= place[1])
+    if (isFree) taken.push(place)
+    return isFree
+  })
+}
+
+/** Then the words are before the line, because there is no room after it. */
+const isAtEnd = (day: number, days: number) => day > days * 0.6
+
+/** How many people came each day, with a dot for each person or for each group of people. */
+export function DailyDots({
+  label,
+  days,
+  title,
+  perDot,
+  ticks,
+  marks = [],
+  called,
+}: DailyDotsProps) {
+  const text = useText()
+  const { number } = useLanguage()
+  const count = days.length
+  const last = count - 1
+  const height = dotRows * dotSpace
+  const dotsOf = (people: number) => Math.ceil(people / perDot)
+  const places = marks.map(({ day }) => day)
+  const [small, middle, large] = [11, 6, 4].map((width) => marksWithRoom(places, count, width))
+  return (
+    <figure aria-label={label} className="@container m-0">
+      <div className={cx('relative', marks.length > 0 && 'pt-14')}>
+        {marks.map(({ day, title, detail }) => {
+          const above = (100 * Math.ceil(dotsOf(days[day]!.people) / dotsPerRow)) / dotRows
+          return (
+            <div
+              key={day}
+              aria-hidden
+              className="absolute inset-y-0"
+              style={{ insetInlineStart: `${(100 * (day + 0.5)) / count}%` }}
+            >
+              {/* Stops just above the dots of its day. */}
+              <span
+                className="absolute top-0 border-s border-dashed border-control-border"
+                style={{ bottom: `calc((100% - 3.5rem) * ${above / 100} + 8px)` }}
+              />
+              <span
+                className={cx(
+                  'absolute top-0 w-max text-small text-text-muted',
+                  isAtEnd(day, count) ? 'end-2.5 text-end' : 'start-2.5',
+                  small!.includes(day) ? 'block' : 'hidden',
+                  middle!.includes(day) ? '@min-[600px]:block' : '@min-[600px]:hidden',
+                  large!.includes(day) ? '@min-[900px]:block' : '@min-[900px]:hidden',
+                )}
+              >
+                <span className="block font-semibold text-text">{title}</span>
+                {detail}
+              </span>
+            </div>
+          )
+        })}
+        <svg
+          viewBox={`0 0 ${count * daySpace} ${height}`}
+          role="presentation"
+          className="block h-auto w-full rtl:-scale-x-100"
+        >
+          {days.map(({ label, people }, day) => (
+            <g key={day}>
+              <title>{`${label}: ${number(people)}`}</title>
+              {/* Also gives the empty space of the day the title. */}
+              <rect x={day * daySpace} width={daySpace} height={height} fill="transparent" />
+              {Array.from({ length: dotsOf(people) }, (_, dot) => (
+                <circle
+                  key={dot}
+                  cx={day * daySpace + (daySpace - dotsPerRow * dotSpace) / 2 + ((dot % dotsPerRow) + 0.5) * dotSpace}
+                  cy={height - (Math.floor(dot / dotsPerRow) + 0.5) * dotSpace}
+                  r="5"
+                  className={
+                    called && day === last && dot === dotsOf(people) - 1
+                      ? 'fill-call forced-colors:fill-[Highlight]'
+                      : 'fill-link forced-colors:fill-[CanvasText]'
+                  }
+                />
+              ))}
+            </g>
+          ))}
+        </svg>
+      </div>
+      <figcaption aria-hidden className="relative mt-1 h-7 border-t border-line text-small text-text-muted">
+        {ticks
+          .filter((day) => day < last)
+          .map((day) => (
+            <span
+              key={day}
+              className="absolute top-1.5"
+              style={{ insetInlineStart: `${(100 * day) / count}%` }}
+            >
+              {days[day]!.label}
+            </span>
+          ))}
+        <span className="absolute end-0 top-1.5 font-semibold text-text">{days[last]?.label}</span>
+      </figcaption>
+      <details className="text-small">
+        <summary className="w-max rounded-tag py-1 text-link">{text.showNumbers}</summary>
+        <div tabIndex={0} role="region" aria-label={label} className="max-h-72 overflow-y-auto">
+          <table className="mt-1 w-full max-w-lg text-start">
+            <thead>
+              <tr className="text-text-muted">
+                <th scope="col" className="py-1 text-start font-normal">
+                  {text.moment}
+                </th>
+                <th scope="col" className="py-1 ps-4 text-end font-normal">
+                  {title}
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {/* The newest first. */}
+              {days
+                .map(({ label, people }, day) => (
+                  <tr key={day} className="border-t border-line">
+                    <th scope="row" className="py-1 text-start font-normal">
+                      {label}
+                      {marks
+                        .filter((mark) => mark.day === day)
+                        .map(({ title, detail }) => (
+                          <span key={title} className="block text-text-muted">
+                            {title}: {detail}
+                          </span>
+                        ))}
+                    </th>
+                    <td className="py-1 ps-4 text-end align-top font-semibold">{number(people)}</td>
+                  </tr>
+                ))
+                .toReversed()}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </figure>
+  )
+}
+
+/** A very small line in a list. Put the numbers next to it, because it only shows the direction. */
+export function Trend({
+  values,
+  width = 112,
+  height = 30,
+}: {
+  /** From old to new. */
+  values: number[]
+  width?: number
+  height?: number
+}) {
+  const low = Math.min(...values)
+  const high = Math.max(...values)
+  const room = 5
+  const x = (at: number) =>
+    values.length > 1 ? room + (at / (values.length - 1)) * (width - 2 * room) : width - room
+  // One that stays the same is in the middle.
+  const y = (value: number) =>
+    high === low ? height / 2 : height - room - ((value - low) / (high - low)) * (height - 2 * room)
+  return (
+    <svg width={width} height={height} aria-hidden className="shrink-0 rtl:-scale-x-100">
+      <path
+        d={values.map((value, at) => `${at ? 'L' : 'M'}${x(at)} ${y(value)}`).join('')}
+        fill="none"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        className="stroke-link"
+      />
+      {values.length > 0 && (
+        <circle cx={x(values.length - 1)} cy={y(values.at(-1)!)} r="4" className="fill-link" />
+      )}
+    </svg>
+  )
+}
+
 export interface FlowStep {
   /** How many people came here. */
   people: number
