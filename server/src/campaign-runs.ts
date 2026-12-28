@@ -1,7 +1,12 @@
-import type { Database, CampaignRun as RunOfPlugin } from '@vocator/plugin-kit/server'
-import { sql, type Generated, type Kysely } from 'kysely'
+import type {
+  CampaignRun as RunOfPlugin,
+  CampaignStart as StartOfPlugin,
+  Database,
+} from '@vocator/plugin-kit/server'
+import { sql, type Generated, type Kysely, type RawBuilder, type SqlBool } from 'kysely'
 import {
   formOf,
+  kindOfStart,
   segmentOf,
   type CampaignContent,
   type CampaignStart,
@@ -9,6 +14,7 @@ import {
   type WaitSettings,
 } from './campaign-content.ts'
 import { waysOf, type Way } from './campaign-paths.ts'
+import { readGiven, type Given, type PluginStarts } from './campaign-plugin-starts.ts'
 import type { CampaignSteps } from './campaign-steps.ts'
 import { momentOf, nextAllowed } from './campaign-time.ts'
 import {
@@ -39,6 +45,7 @@ export interface Context {
   }
   /** The segment that someone joined, as it was called then, and when that was. */
   segment?: { id: string; name: string; joined: string }
+  given?: Given
 }
 
 /** Why a run ended: at the end of a path, at a step, or because someone stopped it. `failed` is for one
@@ -134,6 +141,7 @@ const longest = 24 * 60 * 60_000
 interface Options {
   db: Kysely<Database>
   steps: CampaignSteps
+  starts: PluginStarts
   timeZone: () => Promise<string>
   mail: Mail
   publicUrl: string
@@ -162,7 +170,7 @@ type Run = Pick<
 export type CampaignRuns = ReturnType<typeof createCampaignRuns>
 
 /** Lets contacts go through campaigns that are live. */
-export function createCampaignRuns({ db, steps, timeZone, mail, publicUrl }: Options) {
+export function createCampaignRuns({ db, steps, starts, timeZone, mail, publicUrl }: Options) {
   /** The time zone of someone, or that of Vocator when it is not known. */
   async function zoneOf(fields: Record<string, unknown>, isOwn: boolean | undefined) {
     const own = isOwn && TimeZone.safeParse(fields.time_zone)
@@ -197,9 +205,24 @@ export function createCampaignRuns({ db, steps, timeZone, mail, publicUrl }: Opt
    * Starts the campaigns that begin with this form. Give it the transaction that saves the entry. No
    * step happens here, so a visitor never waits for a campaign. During a pause, it is only kept.
    */
-  async function startWithForm(db: Kysely<Database>, form: string, start: Start) {
+  const startWithForm = (db: Kysely<Database>, form: string, start: Start) =>
+    startAll(db, sql`content #>> '{start,form}' = ${form}`, start)
+
+  /** The same for something that happened in a plugin, such as `shop:ordered`. */
+  async function startWithPlugin(
+    db: Kysely<Database>,
+    id: string,
+    { contactId, once, values = {} }: StartOfPlugin,
+  ) {
+    const known = starts.get(id)
+    if (!known) throw new Error(`Nothing knows the start "${id}".`)
+    const start = { contactId, context: { given: readGiven(known, values) }, once: `${id}:${once}` }
+    await startAll(db, sql`content #>> '{start,start}' = ${id}`, start)
+  }
+
+  async function startAll(db: Kysely<Database>, which: RawBuilder<unknown>, start: Start) {
     const campaigns = await liveNow(db)
-      .where(sql<string>`content #>> '{start,form}'`, '=', form)
+      .where(which as RawBuilder<SqlBool>)
       .orderBy('campaigns.id')
       .execute()
     for (const { pausedAt, ...campaign } of campaigns) {
@@ -312,6 +335,9 @@ export function createCampaignRuns({ db, steps, timeZone, mail, publicUrl }: Opt
     const details = {
       campaign: { id: campaignId, name, run: run.id },
       ...(context.entry && { form: { ...context.entry.form, entry: context.entry.id } }),
+      ...(context.given && {
+        began: { title: context.given.title, titles: context.given.titles },
+      }),
       ...(context.segment && { joined: { id: context.segment.id, name: context.segment.name } }),
     }
     const by = userId ?? undefined
@@ -436,6 +462,7 @@ export function createCampaignRuns({ db, steps, timeZone, mail, publicUrl }: Opt
 
   return {
     startWithForm,
+    startWithPlugin,
     startByHand,
 
     /** Does everything whose time has come, for the command `campaign:run`. */
@@ -502,11 +529,13 @@ const liveNow = (db: Kysely<Database>) =>
     .forShare('campaigns')
 
 /** The version that is live now can start with another form or segment. By hand always fits. */
-const fits = ({ entry, segment }: Context, start: CampaignStart) =>
+const fits = ({ entry, segment, given }: Context, start: CampaignStart) =>
+  (!given || given.start === kindOfStart(start)) &&
   (!entry || entry.form.id === formOf(start)) && (!segment || segment.id === segmentOf(start))
 
 /** What the steps can use of the start, by the names in merge tags. */
-const valuesOf = ({ entry, segment }: Context) => ({
+const valuesOf = ({ entry, segment, given }: Context) => ({
+  ...prefixed('start', given?.values ?? {}),
   ...prefixed('entry', entry?.answers ?? {}),
   ...(segment && { 'segment:name': segment.name, 'segment:joined': segment.joined }),
 })

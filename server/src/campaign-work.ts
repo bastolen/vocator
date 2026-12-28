@@ -3,6 +3,7 @@ import type { Database } from '@vocator/plugin-kit/server'
 import type { Kysely } from 'kysely'
 import type { EmailSettings, RandomSettings, SplitSettings } from './campaign-content.ts'
 import { elsePath } from './campaign-content.ts'
+import { kindOfGiven } from './campaign-plugin-starts.ts'
 import { CannotGoOn, type Context, type RunTools, type StepResult } from './campaign-runs.ts'
 import {
   campaignSubjects,
@@ -56,7 +57,7 @@ export function createStepRuns({ sending, rules, timeZone }: Options): Record<st
       const subjects = [
         ...(await readSubjects(db, rules)),
         ...(await campaignSubjects(db)),
-        ...entrySubjectsOf(context),
+        ...startSubjectsOf(context),
       ]
       const zone = await timeZone()
       for (const { id, rules: group } of paths) {
@@ -76,12 +77,17 @@ export function createStepRuns({ sending, rules, timeZone }: Options): Record<st
   }
 }
 
-/** The answers of this run. The form can have other questions by now. */
-const entrySubjectsOf = ({ entry }: Context): Subject[] =>
-  Object.entries(entry?.types ?? {}).flatMap(([name, { kind }]) =>
+/** What came with this run. The form can have other questions by now. */
+const startSubjectsOf = ({ entry, given }: Context): Subject[] =>
+  [
+    ...Object.entries(entry?.types ?? {}).map(([name, { kind }]) => [`entry:${name}`, kind] as const),
+    ...Object.entries(given?.types ?? {}).map(
+      ([name, type]) => [`start:${name}`, kindOfGiven(type)] as const,
+    ),
+  ].flatMap(([on, kind]) =>
     kind
       ? {
-          on: `entry:${name}`,
+          on,
           kind,
           title: '',
           titles: {},
@@ -105,7 +111,7 @@ async function fits(
   }: { subjects: Subject[]; rules: PluginRules; zone: string; context: Context; run: string },
 ) {
   try {
-    const answers = context.entry?.answers
+    const answers = context.entry?.answers ?? context.given?.values
     const condition = toCondition(group, subjects, rules, zone, new Date(), { answers, run })
     const found = await db
       .selectFrom('contacts')
@@ -115,8 +121,8 @@ async function fits(
       .executeTakeFirst()
     return Boolean(found)
   } catch (error) {
-    // The form of this entry did not have that question.
-    if (error instanceof UnknownRule && error.on.startsWith('entry:')) return false
+    // The form of this entry did not have that question, or someone added this person by hand.
+    if (error instanceof UnknownRule && /^(entry|start):/.test(error.on)) return false
     throw error
   }
 }

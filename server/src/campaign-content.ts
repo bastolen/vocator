@@ -211,6 +211,14 @@ const Start = z.discriminatedUnion('type', [
     endOnLeave: z.literal(true).optional(),
     ...again,
   }),
+  z.object({
+    type: z.literal('plugin'),
+    /** What the plugin calls it, such as `shop:ordered`. */
+    start: z.string().max(200).regex(/^[\w.-]+:[\w-]+$/),
+    /** To say which one is missing. */
+    pluginName: Words(200).optional(),
+    ...again,
+  }),
 ])
 export type CampaignStart = z.infer<typeof Start>
 export const CampaignStartSchema = Start
@@ -219,6 +227,10 @@ export const CampaignStartSchema = Start
 export const formOf = (start: CampaignStart) => (start.type === 'form' ? start.form : undefined)
 export const segmentOf = (start: CampaignStart) =>
   start.type === 'segment' ? start.segment : undefined
+
+/** What never changes about a start: its type, and for a plugin also which of its starts. */
+export const kindOfStart = (start: CampaignStart) =>
+  start.type === 'plugin' ? start.start : start.type
 
 export const CampaignContent = z.object({
   format: z.literal(1),
@@ -255,6 +267,8 @@ export interface CampaignProblem {
     | 'form-draft'
     | 'no-segment'
     | 'segment-gone'
+    /** The plugin of the start is not there. */
+    | 'start-gone'
     | 'no-steps'
     /** Everyone leaves the campaign at the step before it. */
     | 'after-leave'

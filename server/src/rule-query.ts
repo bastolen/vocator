@@ -72,7 +72,7 @@ export async function readSubjects(db: Kysely<Database>, plugins: PluginRules): 
 
 /** Only for the rules of a campaign. */
 export interface InCampaign {
-  /** What the rules about an entry look at, by the name of the question. */
+  /** What the rules about an entry or the start of a plugin look at, by the name of the field. */
   answers?: object
   /** This run, which does not count when a rule asks whether someone is in a campaign. */
   run?: string
@@ -142,7 +142,7 @@ function valueOf(on: string, plugins: PluginRules, answers: object): { value: Sq
   const plugin = plugins.get(on)
   if (plugin) return { value: sql`(${plugin.value(sql.ref<string>('contacts.id'))})` }
   const name = on.slice(on.indexOf(':') + 1)
-  const all = on.startsWith('entry:')
+  const all = /^(entry|start):/.test(on)
     ? sql`${JSON.stringify(answers)}::jsonb`
     : sql`contacts.fields`
   return { value: sql`(${all} ->> ${name}::text)`, json: sql`(${all} -> ${name}::text)` }

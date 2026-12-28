@@ -414,6 +414,12 @@ test.each([
     { campaignSteps: [{ ...step, permission: 'view' }] },
     'no permission "view" for the step "call"',
   ],
+  ['a strange start', { campaignStarts: [{ ...step, key: '../x' }] }, 'cannot be the key of a start'],
+  [
+    'a start with a strange field',
+    { campaignStarts: [{ ...step, fields: [{ name: 'total', title: 'Total', type: 'money' }] }] },
+    'no type "money" for the field "total" of the start "call"',
+  ],
   ['a part without a title', { parts: [{ ...part, title: '' }] }, 'The part "orders" has no title'],
   ['a part twice', { parts: [part, part] }, 'The part "orders" is there twice'],
   ['a strange part', { parts: [{ ...part, key: '../x' }] }, 'cannot be the key of a part'],
@@ -830,6 +836,61 @@ test('the step of a plugin does something for a contact, once their turn has com
   expect(await db.selectFrom('campaignRuns').select(['reason', 'failed']).execute()).toEqual([
     { reason: 'end', failed: false },
   ])
+  await db.deleteFrom('contacts').where('id', '=', contactId).execute()
+})
+
+test('a plugin starts campaigns, and the steps use what comes with it', async () => {
+  const vocator = await startVocator({ db, pluginsDir })
+  onTestFinished(vocator.stop)
+  const send = await vocator.logInAsAdmin()
+  const start = { type: 'plugin' as const, start: 'hello:greeted', pluginName: 'Hello' }
+  const { id } = await (
+    await send('/auth/api/campaigns', { json: { name: 'After a greeting', start } })
+  ).json()
+  const path = `/auth/api/campaigns/${id}`
+  const { starts } = await (await send('/auth/api/campaigns/choices')).json()
+  expect(starts).toMatchObject([{ id: 'hello:greeted', plugin: { title: 'Hello' } }])
+
+  const { revision } = await (await send(path)).json()
+  // Who was greeted twice takes the first path.
+  const often = { on: 'start:greetings', is: 'more', value: 1 }
+  const greet = (id: string, words: string) => ({ id, type: 'hello:greet', settings: { words } })
+  const split = {
+    ...{ id: 'split', type: 'split' },
+    settings: { paths: [{ id: 'often', rules: { match: 'all', rules: [often] } }] },
+    paths: [
+      { id: 'often', steps: [greet('again', 'Again!')] },
+      { id: 'else', steps: [greet('first', 'First!')] },
+    ],
+  }
+  const to = crypto.randomUUID().replaceAll('-', '')
+  const save = { content: { format: 1, start, steps: [split] }, from: [revision], to }
+  expect(await (await send(path, { method: 'PUT', json: save })).json()).toEqual({ problems: [] })
+  const other = { ...save, content: { ...save.content, start: { type: 'form' } }, from: [to] }
+  expect((await send(path, { method: 'PUT', json: other })).status).toBe(400)
+  const live = await send(`${path}/live`, { json: { revision: to } })
+  expect(live.status, await live.text()).toBe(200)
+
+  const contact = await send('/auth/api/contacts', { json: { externalId: 'started' } })
+  const { id: contactId } = await contact.json()
+  const change = { kind: 'plugin', action: 'hello:greet' }
+  await send('/auth/api/contacts/bulk', { json: { target: { ids: [contactId] }, change } })
+  const run = await db
+    .selectFrom('campaignRuns')
+    .select('context')
+    .where('campaignId', '=', id)
+    .executeTakeFirstOrThrow()
+  expect(run.context.given?.values).toEqual({ greetings: 1, at: expect.any(String) })
+  const log = { log: vi.fn(), error: vi.fn() }
+  expect(await vocator.app.campaigns.run(new AbortController().signal, log)).toBe(true)
+  const { events } = await (await send(`/auth/api/contacts/${contactId}/events`)).json()
+  expect(events).toContainEqual(
+    expect.objectContaining({ details: expect.objectContaining({ detail: 'First!' }) }),
+  )
+  const started = events.find(({ kind }: { kind: string }) => kind === 'campaign.started')
+  expect(started.details.began).toEqual({
+    ...{ title: 'Someone was greeted', titles: { nl: 'Iemand is begroet' } },
+  })
   await db.deleteFrom('contacts').where('id', '=', contactId).execute()
 })
 

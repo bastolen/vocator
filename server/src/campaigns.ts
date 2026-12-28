@@ -7,6 +7,7 @@ import {
   CampaignContent,
   CampaignStartSchema,
   formOf,
+  kindOfStart,
   type CampaignField,
   type CampaignProblem,
   type CampaignStart,
@@ -19,6 +20,7 @@ import {
   type CampaignState,
 } from './campaign-live.ts'
 import type { PauseReason } from './campaign-pauses.ts'
+import { givenSubjects, type PluginStart, type PluginStarts } from './campaign-plugin-starts.ts'
 import type { CampaignRuns } from './campaign-runs.ts'
 import { allSteps, shapeOf, type Shape } from './campaign-paths.ts'
 import { usesOf, type CampaignSteps } from './campaign-steps.ts'
@@ -29,6 +31,7 @@ import { entrySubjects, type EntrySubject } from './form-conditions.ts'
 import { answerType, questionsIn, type FormContent } from './form-content.ts'
 import type { PluginQuestions } from './form-questions.ts'
 import { countries } from './fuzzy.ts'
+import type { Subject } from './rules.ts'
 import type { MergeSource } from './merge-sources.ts'
 import { notAllowed } from './permissions.ts'
 import { aboutRules } from './rule-access.ts'
@@ -98,6 +101,8 @@ export interface CampaignChoices {
   /** The fields of a contact. */
   contact: CampaignField[]
   segments: { id: string; name: string; people: number }[]
+  /** What plugins add. */
+  starts: (PluginStart & { subjects: Subject[] })[]
   timeZone: string
 }
 
@@ -119,6 +124,7 @@ interface Options {
   db: Kysely<Database>
   allow: PluginContext['allow']
   steps: CampaignSteps
+  starts: PluginStarts
   questions: PluginQuestions
   rules: PluginRules
   timeZone: () => Promise<string>
@@ -130,6 +136,7 @@ export function campaignsRouter({
   db,
   allow,
   steps,
+  starts,
   questions,
   rules,
   timeZone,
@@ -195,6 +202,10 @@ export function campaignsRouter({
       .execute()
     const choices: CampaignChoices = {
       segments,
+      starts: [...starts.values()].map((start) => ({
+        ...start,
+        subjects: givenSubjects(start),
+      })),
       emails,
       forms: forms.map(({ id, name, draft, published }) => ({
         ...{ id, name, published: published !== null },
@@ -255,7 +266,7 @@ export function campaignsRouter({
         .executeTakeFirst()
       if (!campaign) throw noCampaign()
       if (!from.includes(campaign.revision)) throw draftChanged()
-      if (campaign.draft.start.type !== content.start.type) {
+      if (kindOfStart(campaign.draft.start) !== kindOfStart(content.start)) {
         throw fail(400, 'A campaign always starts in the same way.', 'other-start')
       }
       await transaction
@@ -340,6 +351,7 @@ export function campaignsRouter({
   /** Everything that is missing, from the start to the last step. */
   async function problemsOf({ start, steps: all }: CampaignContent): Promise<CampaignProblem[]> {
     const form = await findForm(db, start)
+    const given = start.type === 'plugin' ? starts.get(start.start) : undefined
     const problems: CampaignProblem[] = []
     if (start.type === 'segment') {
       const segment =
@@ -347,6 +359,11 @@ export function campaignsRouter({
         (await db.selectFrom('segments').select('id').where('id', '=', start.segment).executeTakeFirst())
       if (!segment) {
         problems.push({ at: 'start', problem: start.segment ? 'segment-gone' : 'no-segment' })
+      }
+    } else if (start.type === 'plugin') {
+      if (!given) {
+        const detail = start.pluginName || start.start.split(':')[0]!
+        problems.push({ at: 'start', problem: 'start-gone', detail })
       }
     } else if (!start.form) problems.push({ at: 'start', problem: 'no-form' })
     else if (!form) problems.push({ at: 'start', problem: 'form-gone' })
@@ -357,8 +374,9 @@ export function campaignsRouter({
     const content = form && (form.published ?? form.draft)
     const entry = content ? entryFields(content, questions) : []
     const joined = start.type === 'segment' ? segmentFields : []
-    const fields = [...entry, ...joined, ...(await contactFields(db))]
-    const subjects = [...(content ? subjectsOf(content) : []), ...(await readSubjects(db, rules)),
+    const fields = [...entry, ...joined, ...(given?.fields ?? []), ...(await contactFields(db))]
+    const subjects = [...(content ? subjectsOf(content) : []),
+      ...(given ? givenSubjects(given) : []), ...(await readSubjects(db, rules)),
       ...(await campaignSubjects(db)),
     ]
     const tools = { db, fields, subjects, timeZone: await timeZone() }
@@ -402,6 +420,7 @@ export const entryFields = (
 export async function startSources(
   db: Kysely<Database>,
   questions: Pick<PluginQuestions, 'baseOf'>,
+  starts: PluginStarts,
   id: string,
 ): Promise<MergeSource[]> {
   const campaign = await db
@@ -410,11 +429,17 @@ export async function startSources(
     .where('id', '=', id)
     .executeTakeFirst()
   if (campaign?.draft.start.type === 'segment') {
-    const nl = ['Naam van het segment', 'Bij het segment gekomen op']
+    const nl = ['Naam van het segment', 'In het segment gekomen op']
     const fields = segmentFields.map(({ id, title }, index) => ({
       ...{ id, title, titles: { nl: nl[index]! }, sample: '' },
     }))
     return [{ id: 'segment', title: 'Segment', titles: { nl: 'Segment' }, fields }]
+  }
+  if (campaign?.draft.start.type === 'plugin') {
+    const start = starts.get(campaign.draft.start.start)
+    if (!start?.fields.length) return []
+    const fields = start.fields.map(({ type: _, ...field }) => ({ ...field, sample: '' }))
+    return [{ id: 'start', title: start.title, titles: start.titles, fields }]
   }
   const form = campaign && (await findForm(db, campaign.draft.start))
   if (!form) return []

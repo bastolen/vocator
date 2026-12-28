@@ -24,6 +24,20 @@ export function withRun(
       },
     ],
     [
+      'start',
+      async (db, contactId) => {
+        const given = (await contextOf(db, source.run))?.given
+        if (!given) return {}
+        const to = { locale: await localeFor(db, contactId), timeZone: await timeZone() }
+        return Object.fromEntries(
+          Object.entries(given.values).map(([name, value]) => [
+            name,
+            writeValue({ type: given.types[name] ?? 'text', options: [] }, value, to),
+          ]),
+        )
+      },
+    ],
+    [
       'entry',
       async (db, contactId) => {
         const entry = (await contextOf(db, source.run))?.entry

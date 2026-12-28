@@ -39,6 +39,15 @@ export interface PluginEditorBlock extends PluginBlockInfo, PageBlockInfo {
   on: ('email' | 'page')[]
 }
 
+/** A way to start a campaign. The code of the plugin says when it happens. */
+export interface PluginCampaignStart {
+  key: string
+  title: string
+  titles: Record<string, string>
+  /** What comes with it. */
+  fields: { name: string; title: string; titles: Record<string, string>; type: FieldType }[]
+}
+
 /** A question for forms. What it does is in the code of the plugin. */
 export interface PluginQuestionInfo extends PluginBlockInfo {
   /** What holds the answer, so also which contact fields it can fill. */
@@ -216,6 +225,14 @@ export interface ActivityKind {
  *
  *   "campaignSteps": [{ "key": "call", "title": "Call", "titles": { "nl": "Bellen" } }]
  *
+ * It can start campaigns, with values that the steps can use, such as `{{start:total}}`. The type is
+ * `text`, `number`, `date`, `date-time` or `yes-no`:
+ *
+ *   "campaignStarts": [{
+ *     "key": "ordered", "title": "Someone orders", "titles": { "nl": "Iemand bestelt" },
+ *     "fields": [{ "name": "total", "title": "Total", "type": "number" }]
+ *   }]
+ *
  * It can look for spam in the entries of forms. The title says why something is spam:
  *
  *   "spamChecks": [{ "key": "words", "title": "Words of spammers" }]
@@ -287,6 +304,7 @@ export interface Plugin extends PluginPermissions {
   questions: PluginQuestionInfo[]
   /** The steps that it adds to campaigns. */
   campaignSteps: PluginBlockInfo[]
+  campaignStarts: PluginCampaignStart[]
   spamChecks: PluginSpamCheck[]
   parts: PluginPart[]
   fieldTypes: PluginFieldType[]
@@ -388,6 +406,8 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
       ? 'A plugin with a script for landing pages needs page.ts.'
       : vocator.campaignSteps?.length && !hasBoth
       ? 'A plugin with campaign steps needs both server.ts and screen.tsx.'
+      : vocator.campaignStarts?.length && !existsSync(serverFile)
+      ? 'A plugin that starts campaigns needs server.ts.'
       : vocator.questions?.length && !hasBoth
       ? 'A plugin with questions needs both server.ts and screen.tsx.'
       : vocator.parts?.length && !existsSync(join(screenDir, 'index.js'))
@@ -440,6 +460,14 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
       ({ key, title, titles = {}, permission }) => ({
         ...{ key, title, titles },
         ...(permission && { permission: `${vocator.id}.${permission}` }),
+      }),
+    ),
+    campaignStarts: (problem ? [] : ((vocator as Manifest).campaignStarts ?? [])).map(
+      ({ key, title, titles = {}, fields = [] }) => ({
+        ...{ key, title, titles },
+        fields: fields.map(({ name, title, titles = {}, type }) => ({
+          ...{ name, title, titles, type: type as FieldType },
+        })),
       }),
     ),
     questions: (problem ? [] : ((vocator as Manifest).questions ?? [])).map(
@@ -528,6 +556,12 @@ interface Manifest {
     title: string
     titles?: Record<string, string>
     permission?: string
+  }[]
+  campaignStarts?: {
+    key: string
+    title: string
+    titles?: Record<string, string>
+    fields?: { name: string; title: string; titles?: Record<string, string>; type: string }[]
   }[]
   blocks?: {
     key: string
@@ -694,8 +728,30 @@ function findBlockMistake({ blocks = [], permissions }: Manifest) {
 const findStepMistake = ({ campaignSteps, permissions }: Manifest) =>
   findKeyMistake('step', campaignSteps, permissions)
 
+const givenTypes = ['text', 'number', 'date', 'date-time', 'yes-no']
+
+function findStartMistake({ campaignStarts = [] }: Manifest) {
+  const mistake = findKeyMistake('start', campaignStarts)
+  if (mistake) return mistake
+  for (const { key, fields = [] } of campaignStarts) {
+    if (!Array.isArray(fields)) return `The fields of the start "${key}" have to be a list.`
+    const names = new Set<string>()
+    for (const { name, title, type } of fields) {
+      if (!FieldName.safeParse(name).success) {
+        return `"${name}" cannot be the name of a field of the start "${key}".`
+      }
+      if (names.has(name)) return `The field "${name}" is in the start "${key}" twice.`
+      if (!title) return `The field "${name}" of the start "${key}" has no title.`
+      if (!givenTypes.includes(type)) {
+        return `There is no type "${type}" for the field "${name}" of the start "${key}".`
+      }
+      names.add(name)
+    }
+  }
+}
+
 function findKeyMistake(
-  what: 'block' | 'step',
+  what: 'block' | 'step' | 'start',
   parts: NonNullable<Manifest['campaignSteps']> = [],
   permissions: Manifest['permissions'] = [],
 ) {
@@ -879,7 +935,8 @@ function findExportFormatMistake({ exportFormats = [], permissions = [] }: Manif
 }
 
 function findSourceMistake({ mergeSources = [] }: Manifest) {
-  const keys = new Set(['contact', 'email', 'entry'])
+  // What comes with the start of a campaign has the last three.
+  const keys = new Set(['contact', 'email', 'entry', 'segment', 'start'])
   for (const { key, title, pages, fields } of mergeSources) {
     if (typeof key !== 'string' || !/^[a-z][a-z0-9-]{0,59}$/.test(key)) {
       return `"${key}" cannot be the key of a source of merge tags.`
@@ -949,6 +1006,7 @@ function findMistake(manifest: Manifest) {
     findMenuMistake(manifest) ??
     findBlockMistake(manifest) ??
     findStepMistake(manifest) ??
+    findStartMistake(manifest) ??
     findQuestionMistake(manifest) ??
     findSpamCheckMistake(manifest) ??
     findPartMistake(manifest) ??
