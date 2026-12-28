@@ -232,6 +232,14 @@ export interface EmailBlock<Settings = unknown> {
   components?: unknown[]
 }
 
+/** What a question of a plugin does on the server. How it looks in the builder is in `screen.tsx`. */
+export interface FormQuestion<Settings = unknown> {
+  /** Checks what is stored, such as a Zod schema. It also has to take what is not finished yet. */
+  settings: { parse(value: unknown): Settings }
+  /** What someone still has to do before the form can be published. */
+  findProblems?(settings: Settings): { text: string; texts?: Record<string, string> }[]
+}
+
 /**
  * A few blocks that are ready to insert in an email. The blocks are written as in a theme.
  */
@@ -553,6 +561,8 @@ export interface PluginContext {
   addEmailBlock<Settings>(key: string, block: EmailBlock<Settings>): void
   /** Adds a pattern to the email editor. People insert it, and then change it as they like. */
   addEmailPattern(key: string, pattern: EmailPattern): void
+  /** Says how a question for forms works, by its key under `questions` in the package.json. */
+  addFormQuestion<Settings>(key: string, question: FormQuestion<Settings>): void
 }
 
 /** The default export of a plugin's `src/server.ts`. */

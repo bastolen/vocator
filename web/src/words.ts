@@ -58,7 +58,7 @@ const en = {
     'last-field-group': 'There has to be at least one group.',
     'field-name-taken': 'There is already a field with this name.',
     'field-in-use':
-      'An email, a pattern, a segment or a duplicate rule uses this field, so you cannot delete it.',
+      'An email, a pattern, a form, a segment or a duplicate rule uses this field, so you cannot delete it.',
     'duplicate-field': 'A field cannot be compared in this way. Reload the page and try again.',
     'duplicate-all-empty': 'At least one field has to be filled in.',
     'duplicate-fuzzy-update': 'A rule with a fuzzy field can only show possible duplicates.',
@@ -146,6 +146,9 @@ const en = {
     'no-template': 'This template does not exist any more.',
     'template-exists': 'There is already a template with this name. Choose another name.',
     'no-pattern': 'This pattern does not exist any more.',
+    'no-form': 'This form does not exist any more.',
+    'form-not-finished': 'This form is not finished yet.',
+    'question-name-fixed': 'The name of a published question cannot change any more.',
     'pattern-not-finished': 'This pattern is not finished yet.',
     'pattern-in-pattern': 'A synced pattern cannot have another synced pattern in it.',
     'pattern-plugin-gone':
@@ -166,7 +169,7 @@ const en = {
     'picture-too-heavy': 'This picture stays larger than 10 MB. Make it smaller first.',
     'too-many-pictures': 'Wait until your other pictures are uploaded.',
     'picture-in-version':
-      'A published version or a synced pattern has this picture, so it has to stay.',
+      'A published version, a synced pattern or a published form has this picture, so it has to stay.',
     'picture-gone': 'One of the images was deleted. Choose another one.',
     'start-again': 'Another code was made in the meantime. Close this and start again.',
     'last-step': 'Administrators need an app or a passkey. Add another one first.',
@@ -306,6 +309,7 @@ const en = {
   content: 'Content',
   emails: 'Emails',
   patterns: 'Patterns',
+  forms: 'Forms',
   settings: 'Settings',
   themes: 'Themes',
   people: 'People',
@@ -706,7 +710,7 @@ const nl: typeof en = {
     'day-past': 'Deze dag is al geweest.',
     'last-field-group': 'Er moet minstens één groep zijn.',
     'field-in-use':
-      'Een e-mail, patroon, segment of regel voor dubbele contacten gebruikt dit veld, dus je kunt het niet verwijderen.',
+      'Een e-mail, patroon, formulier, segment of regel voor dubbele contacten gebruikt dit veld, dus je kunt het niet verwijderen.',
     'duplicate-field':
       'Een veld kan niet op deze manier worden vergeleken. Laad de pagina opnieuw en probeer het nog eens.',
     'duplicate-all-empty': 'Minstens één veld moet ingevuld zijn.',
@@ -803,6 +807,9 @@ const nl: typeof en = {
     'no-template': 'Deze template bestaat niet meer.',
     'template-exists': 'Er is al een template met deze naam. Kies een andere naam.',
     'no-pattern': 'Dit patroon bestaat niet meer.',
+    'no-form': 'Dit formulier bestaat niet meer.',
+    'form-not-finished': 'Dit formulier is nog niet af.',
+    'question-name-fixed': 'De naam van een gepubliceerde vraag kan niet meer wijzigen.',
     'pattern-not-finished': 'Dit patroon is nog niet klaar.',
     'pattern-in-pattern':
       'In een gesynchroniseerd patroon kan geen ander gesynchroniseerd patroon.',
@@ -828,7 +835,7 @@ const nl: typeof en = {
       'Deze afbeelding blijft groter dan 10 MB. Maak de afbeelding eerst kleiner.',
     'too-many-pictures': 'Wacht tot je andere afbeeldingen zijn geüpload.',
     'picture-in-version':
-      'Deze afbeelding zit in een gepubliceerde versie of een gesynchroniseerd patroon, en moet dus blijven.',
+      'Deze afbeelding zit in een gepubliceerde versie, een gesynchroniseerd patroon of een gepubliceerd formulier, en moet dus blijven.',
     'picture-gone': 'Een van de afbeeldingen is verwijderd. Kies een andere.',
     'start-again': 'Er is intussen een andere code gemaakt. Sluit dit en begin opnieuw.',
     'last-step': 'Beheerders hebben een app of passkey nodig. Voeg eerst een andere toe.',
@@ -968,6 +975,7 @@ const nl: typeof en = {
   content: 'Content',
   emails: 'E-mails',
   patterns: 'Patronen',
+  forms: 'Formulieren',
   settings: 'Instellingen',
   themes: 'Thema’s',
   people: 'Mensen',

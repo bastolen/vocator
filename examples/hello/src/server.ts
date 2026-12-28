@@ -2,6 +2,7 @@ import type { ServerPlugin } from '@vocator/plugin-kit/server'
 import { sql, type Generated } from 'kysely'
 import { z } from 'zod'
 import { greetingBlock } from './greeting-block.ts'
+import { scaleQuestion } from './scale-question.ts'
 import { welcomePattern } from './welcome-pattern.ts'
 
 declare module '@vocator/plugin-kit/server' {
@@ -27,6 +28,7 @@ const plugin: ServerPlugin = async ({
   addContactEvent,
   addEmailBlock,
   addEmailPattern,
+  addFormQuestion,
   checkFieldType,
   addComparison,
   addImportSource,
@@ -39,6 +41,7 @@ const plugin: ServerPlugin = async ({
 }) => {
   addEmailBlock('greeting', greetingBlock)
   addEmailPattern('welcome', welcomePattern)
+  addFormQuestion('scale', scaleQuestion)
   checkFieldType('stars', (stars: number) => {
     if (![1, 2, 3, 4, 5].includes(stars)) throw new Error('Choose one to five stars.')
     return stars

@@ -1,5 +1,4 @@
 import {
-  layouts,
   leavesOf,
   nest,
   spacerHeight,
@@ -17,29 +16,10 @@ import {
   type Quote,
   type Section,
 } from '../../../server/src/email-content.ts'
+import { fits } from '../editor/tree.ts'
 
-/** What changes when someone moves, adds or removes blocks. It knows nothing of the screen. */
-
-/** Where a block can go: a place in the email itself, in a group, or in a column of a row. */
-export interface Place {
-  /** The group, or the row with the columns. Without it, the email itself. */
-  row?: string
-  column?: number
-  index: number
-}
-
-/** Next to a block, or between the columns of a row. */
-export interface Beside {
-  beside: string
-  /** Where the new column comes. For a block 0 is before it, and 1 after it. */
-  at: number
-}
-
-/** What someone selected: a block, or a column of a row. Nothing is the whole email. */
-export interface Step {
-  id: string
-  column?: number
-}
+/** The blocks of an email. What moves, adds and removes them is the same for a form. */
+export * from '../editor/tree.ts'
 
 /** A pull quote is a quote with another look. */
 export type Kind = Block['type'] | 'pullQuote'
@@ -54,46 +34,6 @@ export const kindOf = (block: Block): Kind =>
   block.type === 'quote' && block.look === 'pull' ? 'pullQuote' : block.type
 export const isColumns = (block: Block): block is Columns => block.type === 'columns'
 export const isGroup = (block: Block): block is Section => block.type === 'section'
-
-/** A list of blocks: the email itself, a group or a column. */
-type Spot = Omit<Place, 'index'>
-
-const listsIn = (block: Block): [Block[], Spot][] =>
-  isGroup(block)
-    ? [[block.blocks, { row: block.id }]]
-    : isColumns(block)
-      ? block.columns.map(({ blocks }, column) => [blocks, { row: block.id, column }])
-      : []
-
-/** Changes every list, from the inside to the outside. */
-function change(blocks: Block[], edit: (list: Block[], spot: Spot) => Block[], spot: Spot = {}) {
-  const inside = blocks.map((block): Block => {
-    const lists = listsIn(block).map(([list, spot]) => change(list, edit, spot))
-    if (listsIn(block).every(([list], index) => list === lists[index])) return block
-    // `fits` keeps out what cannot be in here.
-    if (isGroup(block)) return { ...block, blocks: lists[0] as Section['blocks'] }
-    const { columns } = block as Columns
-    return {
-      ...(block as Columns),
-      columns: columns.map((one, index) => ({ ...one, blocks: lists[index] as Leaf[] })),
-    }
-  })
-  const same = inside.every((block, index) => block === blocks[index])
-  return edit(same ? blocks : inside, spot)
-}
-
-/** A group and a synced pattern are only in the email itself, and a row is not in a column. */
-export const fits = (type: Kind, { row, column }: Spot) =>
-  type === 'section' || type === 'pattern'
-    ? row === undefined
-    : type !== 'columns' || column === undefined
-
-/** The closest place where a block fits: here, or after what it does not fit in. */
-export function closestPlace(blocks: Block[], type: Kind, place: Place): Place {
-  const around = !fits(type, place) && find(blocks, place.row!)
-  if (!around) return place
-  return closestPlace(blocks, type, { ...around.place, index: around.place.index + 1 })
-}
 
 const nextLevel = (blocks: Block[]) =>
   leavesOf(blocks).some(({ type }) => type === 'heading' || type === 'cover') ? 2 : 1
@@ -160,221 +100,6 @@ export function newBlock(type: Added, id: string, blocks: Block[] = []): Block {
   }
 }
 
-interface Found {
-  block: Block
-  place: Place
-  /** How many blocks are in the same list. */
-  count: number
-}
-
-export function find(blocks: Block[], id: string, spot: Spot = {}): Found | undefined {
-  const index = blocks.findIndex((block) => block.id === id)
-  if (index >= 0) return { block: blocks[index]!, place: { ...spot, index }, count: blocks.length }
-  for (const [list, spot] of blocks.flatMap(listsIn)) {
-    const found = find(list, id, spot)
-    if (found) return found
-  }
-}
-
-const has = (blocks: Block[], id: string) => blocks.some((block) => block.id === id)
-
-export const replace = (blocks: Block[], next: Block): Block[] =>
-  change(blocks, (list) =>
-    has(list, next.id) ? list.map((block) => (block.id === next.id ? next : block)) : list,
-  )
-
-export const insert = (blocks: Block[], block: Block, { index, ...to }: Place): Block[] =>
-  fits(block.type, to)
-    ? change(blocks, (list, { row, column }) =>
-        row === to.row && column === to.column ? list.toSpliced(index, 0, block) : list,
-      )
-    : blocks
-
-export const remove = (blocks: Block[], id: string): Block[] =>
-  change(blocks, (list) => (has(list, id) ? list.filter((block) => block.id !== id) : list))
-
-const equal = (columns: Omit<Columns['columns'][number], 'width'>[]) =>
-  columns.map((column) => ({ ...column, width: 1 }))
-
-/**
- * Takes away a column that became empty. A row with one column left becomes normal blocks. A group
- * stays, because someone chose how it looks.
- */
-const tidy = (blocks: Block[], from: Place): Block[] =>
-  change(blocks, (list) =>
-    !has(list, from.row!)
-      ? list
-      : list.flatMap((block): Block[] => {
-          if (block.id !== from.row || !isColumns(block)) return [block]
-          if (block.columns[from.column!]?.blocks.length) return [block]
-          const left = block.columns.filter((_, index) => index !== from.column)
-          if (left.length < 2) return left.flatMap(({ blocks }) => blocks)
-          return [{ ...block, columns: equal(left) }]
-        }),
-  )
-
-export function moveTo(blocks: Block[], id: string, to: Place): Block[] {
-  const found = find(blocks, id)
-  if (!found || !fits(found.block.type, to)) return blocks
-  const { block, place: from } = found
-  const same = from.row === to.row && from.column === to.column
-  // Without the block itself, everything after it is one place earlier.
-  const index = same && from.index < to.index ? to.index - 1 : to.index
-  if (same && index === from.index) return blocks
-  const next = insert(remove(blocks, id), block, { ...to, index })
-  return from.row !== undefined && !same ? tidy(next, from) : next
-}
-
-/** Puts a block in a new column, next to another block or in a row that is there. */
-export function putBeside(
-  blocks: Block[],
-  block: Block,
-  { beside, at }: Beside,
-  newId: string,
-): Block[] {
-  if (!fits(block.type, { row: beside, column: at }) || block.id === beside) return blocks
-  const from = find(blocks, block.id)?.place
-  const found = find(blocks, beside)
-  if (!found || found.place.column !== undefined) return blocks
-  // Only what fits in a column can get one next to it.
-  if (!isColumns(found.block) && !fits(found.block.type, { row: beside, column: at })) return blocks
-  if (isColumns(found.block) && found.block.columns.length > 3) return blocks
-  const put = (other: Block): Block => {
-    if (other.id !== beside) return other
-    const columns = isColumns(other) ? other.columns : [{ blocks: [other as Leaf] }]
-    const wider = columns.toSpliced(at, 0, { width: 1, blocks: [block as Leaf] })
-    return { id: isColumns(other) ? other.id : newId, type: 'columns', columns: equal(wider) }
-  }
-  const next = change(remove(blocks, block.id), (list) =>
-    has(list, beside) ? list.map(put) : list,
-  )
-  if (from?.column === undefined) return next
-  // The new column can come before the one that the block left.
-  const moved = from.row === beside && at <= from.column ? from.column + 1 : from.column
-  return tidy(next, { ...from, column: moved })
-}
-
-export const widthsOf = ({ columns }: Columns) => columns.map(({ width }) => width)
-
-/** Another number of columns, or other widths. Blocks of a column that goes away move to the last. */
-export function setWidths(row: Columns, widths: number[]): Columns {
-  const kept = row.columns.slice(0, widths.length)
-  const rest = row.columns.slice(widths.length).flatMap(({ blocks }) => blocks)
-  return {
-    ...row,
-    columns: widths.map((width, index) => {
-      const blocks = kept[index]?.blocks ?? []
-      return {
-        ...kept[index],
-        ...{ width, blocks: index === widths.length - 1 ? [...blocks, ...rest] : blocks },
-      }
-    }),
-  }
-}
-
-/** The widths that come closest to an edge that someone drags. `share` is where it is, from 0 to 1. */
-export function closest(count: number, edge: number, share: number, now: number[]) {
-  const whole = (widths: number[]) => widths.reduce((sum, width) => sum + width, 0)
-  const at = (widths: number[], edge: number) => whole(widths.slice(0, edge + 1)) / whole(widths)
-  const distance = (widths: number[]) =>
-    Math.abs(at(widths, edge) - share) * 10 +
-    // Of two that are as close, the one that moves the other edges the least.
-    now.reduce((sum, _, other) => sum + Math.abs(at(widths, other) - at(now, other)), 0) / 10
-  return layouts[count]!.toSorted((a, b) => distance(a) - distance(b))[0]!
-}
-
-/** Where a block goes with the keyboard. Nothing when it cannot go there. */
-export function step(
-  blocks: Block[],
-  id: string,
-  way: 'up' | 'down' | 'before' | 'after' | 'in' | 'out',
-): Place | undefined {
-  const found = find(blocks, id)
-  if (!found) return
-  const { row, column, index } = found.place
-  const spot = { row, ...(column !== undefined && { column }) }
-  if (way === 'up') return index > 0 ? { ...spot, index: index - 1 } : undefined
-  if (way === 'down') return index < found.count - 1 ? { ...spot, index: index + 2 } : undefined
-  if (way === 'in') {
-    // The group below it, or else the one above it.
-    if (row !== undefined || !fits(found.block.type, { row: '' })) return
-    const [below, above] = [blocks[index + 1], blocks[index - 1]]
-    if (below && isGroup(below)) return { row: below.id, index: 0 }
-    return above && isGroup(above) ? { row: above.id, index: above.blocks.length } : undefined
-  }
-  const around = row !== undefined && find(blocks, row)
-  if (!around) return
-  if (way === 'out') return { ...around.place, index: around.place.index + 1 }
-  if (column === undefined || !isColumns(around.block)) return
-  const next = column + (way === 'before' ? -1 : 1)
-  const target = around.block.columns[next]
-  return target && { row, column: next, index: target.blocks.length }
-}
-
-/** Where a selection of several blocks starts, and where it goes on. */
-interface Range {
-  blocks: Block[]
-  start: string
-  end: string
-}
-
-/**
- * The blocks from one to another. They are always next to each other in one list, so for blocks in
- * other lists it takes what is around them.
- */
-export function rangeOf(blocks: Block[], start: string, end: string): Range | undefined {
-  const at = (id: string) => blocks.findIndex((block) => has(inOrder([block]), id))
-  const [from, to] = [at(start), at(end)]
-  if (from < 0 || to < 0) return
-  if (from === to) {
-    for (const [list] of listsIn(blocks[from]!)) {
-      const inside = rangeOf(list, start, end)
-      if (inside) return inside
-    }
-  }
-  return {
-    blocks: blocks.slice(Math.min(from, to), Math.max(from, to) + 1),
-    start: blocks[from]!.id,
-    end: blocks[to]!.id,
-  }
-}
-
-/** The block after or before one, in the same list. */
-export function beside(blocks: Block[], id: string, by: 1 | -1): string | undefined {
-  const at = blocks.findIndex((block) => block.id === id)
-  if (at >= 0) return blocks[at + by]?.id
-  for (const [list] of blocks.flatMap(listsIn)) {
-    if (has(inOrder(list), id)) return beside(list, id, by)
-  }
-}
-
-/** Puts others in the place of blocks that are next to each other. */
-export const replaceAll = (blocks: Block[], ids: string[], next: Block[]): Block[] =>
-  change(blocks, (list, spot) => {
-    const at = list.findIndex(({ id }) => id === ids[0])
-    if (at < 0 || !next.every(({ type }) => fits(type, spot))) return list
-    return list.toSpliced(at, ids.length, ...next)
-  })
-
-/** Adds blocks and keeps them together, at the closest place where all of them fit. */
-export const insertAll = (blocks: Block[], added: Block[], place: Place): Block[] => {
-  const { index, ...to } = added.reduce((to, { type }) => closestPlace(blocks, type, to), place)
-  return change(blocks, (list, { row, column }) =>
-    row === to.row && column === to.column ? list.toSpliced(index, 0, ...added) : list,
-  )
-}
-
-/** Puts blocks under each other in a new column, see `putBeside`. */
-export function insertBeside(blocks: Block[], added: Block[], to: Beside, newId: string): Block[] {
-  const [first, ...rest] = added
-  if (!first || !added.every(({ type }) => fits(type, { row: to.beside, column: to.at }))) {
-    return blocks
-  }
-  const next = putBeside(blocks, first, to, newId)
-  const place = find(next, first.id)?.place
-  return place ? insertAll(next, rest, { ...place, index: 1 }) : blocks
-}
-
 /** Puts one block in a new group. Others can go in after that. */
 export const putInGroup = (blocks: Block[], id: string, newId: string): Block[] =>
   blocks.map((block) =>
@@ -387,10 +112,6 @@ export const putInGroup = (blocks: Block[], id: string, newId: string): Block[] 
 export const ungroup = (blocks: Block[], id: string): Block[] =>
   blocks.flatMap((block) => (block.id === id && isGroup(block) ? block.blocks : [block]))
 
-/** The blocks from top to bottom, as someone meets them with the arrow keys. */
-export const inOrder = (blocks: Block[]): Block[] =>
-  blocks.flatMap((block) => [block, ...listsIn(block).flatMap(([list]) => inOrder(list))])
-
 /** The fields for a person in a block, with what to write when one is empty. */
 export const partsOf = (block: Block): Part[] =>
   isColumns(block) || isGroup(block) || block.type === 'pattern' ? [] : textOf(block)
@@ -400,24 +121,6 @@ export const movePicture = (block: Gallery, from: number, to: number): Gallery =
   ...block,
   pictures: block.pictures.toSpliced(from, 1).toSpliced(to, 0, block.pictures[from]!),
 })
-
-/** The steps to what someone selected, from the outside in. Empty for the whole email. */
-export function pathTo(blocks: Block[], selected?: Step): Step[] {
-  const found = selected && find(blocks, selected.id)
-  if (!found) return []
-  const { id, column } = selected
-  const { block, place } = found
-  const inside = column !== undefined && isColumns(block) && block.columns[column]
-  const own: Step[] = inside ? [{ id }, { id, column }] : [{ id }]
-  if (place.row === undefined) return own
-  return [...pathTo(blocks, { id: place.row, column: place.column }), ...own]
-}
-
-/** Puts other blocks in the place of one. */
-export const swap = (blocks: Block[], id: string, next: Leaf[]): Block[] =>
-  change(blocks, (list) =>
-    has(list, id) ? list.flatMap((block) => (block.id === id ? next : [block])) : list,
-  )
 
 /** The kinds that can become each other. */
 export const written = ['heading', 'text', 'list', 'quote'] as const

@@ -1,0 +1,95 @@
+import { expect, test } from 'vitest'
+import {
+  allBlocks,
+  type FormBlock,
+  type Question,
+  type WithOptions,
+} from '../../../server/src/form-content.ts'
+import {
+  changeOption,
+  duplicate,
+  keepNames,
+  kindGroups,
+  newBlock,
+  removeOption,
+  setOptions,
+  withTitle,
+} from './blocks.ts'
+import { formWords } from './words.ts'
+
+let last = 0
+const newId = () => `new-${++last}`
+const email: Question = { id: 'e', type: 'email', title: 'Email', name: 'email', field: 'email' }
+const course: WithOptions = {
+  ...{ id: 'c', type: 'dropdown', title: 'Course', name: 'course' },
+  options: [
+    { label: 'Clay', value: 'Clay' },
+    { label: 'Paint', value: 'Paint' },
+  ],
+}
+const never = () => false
+
+test('every kind can be added, with a name that no other question has', () => {
+  let blocks: FormBlock[] = []
+  for (const type of kindGroups.flatMap(({ kinds }): readonly any[] => [...kinds, ...kinds])) {
+    blocks = [...blocks, newBlock(type, newId(), blocks, formWords.en)]
+  }
+  const names = blocks.flatMap((block) => ('name' in block && block.name ? [block.name] : []))
+  expect(names).toContain('email_address_2')
+  expect(new Set(names).size).toBe(names.length)
+})
+
+test('the first question for an email address fills that field, and the next one nothing', () => {
+  expect(newBlock('email', 'a', [], formWords.en)).toMatchObject({ field: 'email' })
+  expect(newBlock('email', 'a', [email], formWords.en)).not.toHaveProperty('field')
+})
+
+test('the name follows the title until someone chooses one or it is fixed', () => {
+  const named = withTitle({ ...course, title: '', name: '' }, 'Which day?', [email], false)
+  expect(named.name).toBe('which_day')
+  expect(withTitle(named, 'Email', [email, named], false).name).toBe('email_2')
+  expect(withTitle({ ...named, name: 'day' }, 'Other', [email], false).name).toBe('day')
+  expect(withTitle(named, 'Other', [email], true).name).toBe('which_day')
+  expect(withTitle(named, '', [email], false).name).toBe('')
+})
+
+test('a copy has its own names and fills no contact field', () => {
+  const row: FormBlock = {
+    ...{ id: 'r', type: 'columns' },
+    columns: [
+      { width: 1, blocks: [email] },
+      { width: 1, blocks: [{ ...email, id: 'f', name: 'email_2' }] },
+    ],
+  }
+  const copy = duplicate(row, [row], newId)
+  const [, one, two] = allBlocks([copy])
+  expect(one).toMatchObject({ name: 'email_3' })
+  expect(two).toMatchObject({ name: 'email_2_2' })
+  expect(one).not.toHaveProperty('field')
+  expect(new Set(allBlocks([row, copy]).map(({ id }) => id)).size).toBe(6)
+})
+
+test('the value of an option follows its label, unless something knows that value', () => {
+  expect(changeOption(course, 0, { label: 'Wood' }, never).options[0]!.value).toBe('Wood')
+  const kept = changeOption(course, 0, { label: 'Wood' }, (value) => value === 'Clay')
+  expect(kept.options[0]).toEqual({ label: 'Wood', value: 'Clay' })
+})
+
+test('the default goes along with its option', () => {
+  const clay = { ...course, default: 'Clay' } as WithOptions
+  expect(changeOption(clay, 0, { value: 'x' }, never).default).toBe('x')
+  expect(changeOption(clay, 1, { value: 'x' }, never).default).toBe('Clay')
+  expect(removeOption(clay, 0).default).toBeUndefined()
+  expect(setOptions(clay, [course.options[1]!]).default).toBeUndefined()
+  const both = { ...course, type: 'checkboxes', default: ['Clay', 'Paint'] } as WithOptions
+  expect(removeOption(both, 0).default).toEqual(['Paint'])
+})
+
+test('a published question keeps its name, also in columns', () => {
+  const published = new Map([['e', email]])
+  const other = { ...email, name: 'other' }
+  const row: FormBlock = { id: 'r', type: 'columns', columns: [{ width: 1, blocks: [other] }] }
+  const [first, second] = keepNames([other, row], published)
+  expect(first).toMatchObject({ name: 'email' })
+  expect(second).toMatchObject({ columns: [{ blocks: [{ name: 'email' }] }] })
+})

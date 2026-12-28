@@ -1,0 +1,311 @@
+import { z } from 'zod'
+import { layouts, storable, Words } from './email-content.ts'
+import {
+  findOption,
+  suggestName,
+  type FieldRules,
+  type FieldType,
+  type Option,
+} from './field-types.ts'
+
+/**
+ * What a form is made of: a list of blocks, and the texts that people get to see around them. A block
+ * is a question or a part of the layout. It is stored as JSON with the number of this format. For
+ * another question, add it to `questions` and to `questionKinds`. For a change that old forms do not
+ * fit in, raise `format`.
+ */
+
+const id = z.string().regex(/^[\w-]{1,40}$/)
+const PluginName = z.string().regex(/^[a-z][\w-]{0,99}$/i)
+const mostSettings = 50_000
+
+/** How much there can be in a form. */
+export const formLimits = { blocks: 200, options: 500, length: 10_000 }
+/** How many stars a rating can have. */
+export const ratingStars = { least: 3, most: 10, standard: 5 }
+
+const Line = z.object({
+  text: z
+    .array(
+      z.object({
+        type: z.literal('text'),
+        text: Words(50_000),
+        bold: z.literal(true).optional(),
+        italic: z.literal(true).optional(),
+        underline: z.literal(true).optional(),
+        strike: z.literal(true).optional(),
+        link: Words(2000).optional(),
+      }),
+    )
+    .max(500),
+})
+const Options = z.array(z.object({ label: Words(200), value: Words(200) })).max(formLimits.options)
+const length = z.int().min(1).max(formLimits.length).optional()
+
+/** What every question has. A draft may be unfinished, so a title or a name can still be wrong. */
+const question = {
+  id,
+  title: Words(500),
+  /** What emails and other systems call the answer. It is fixed once the form was published. */
+  name: Words(60),
+  required: z.literal(true).optional(),
+  /** Below the title. */
+  help: Words(1000).optional(),
+  /** In the place of the messages of the form, for when the answer is not right. */
+  error: Words(500).optional(),
+  /** The name of the contact field that the answer goes to. */
+  field: Words(60).optional(),
+}
+const typed = { ...question, placeholder: Words(200).optional(), default: Words(10_000).optional() }
+
+const leaves = [
+  z.object({ ...typed, type: z.literal('text'), maxLength: length }),
+  z.object({ ...typed, type: z.literal('long-text'), maxLength: length }),
+  z.object({ ...typed, type: z.literal('email') }),
+  z.object({ ...typed, type: z.literal('phone') }),
+  z.object({
+    ...{ ...question, type: z.literal('number') },
+    ...{ placeholder: Words(200).optional(), default: z.number().optional() },
+    ...{ least: z.number().optional(), most: z.number().optional() },
+  }),
+  z.object({ ...typed, type: z.literal('url') }),
+  z.object({ ...question, type: z.literal('date'), default: Words(10).optional() }),
+  /** The answer is the code of a country, such as NL. */
+  z.object({ ...question, type: z.literal('country'), default: Words(2).optional() }),
+  z.object({
+    ...{ ...question, type: z.literal('dropdown'), options: Options },
+    ...{ placeholder: Words(200).optional(), default: Words(200).optional() },
+  }),
+  z.object({
+    ...{ ...question, type: z.literal('radio'), options: Options },
+    default: Words(200).optional(),
+  }),
+  z.object({
+    ...{ ...question, type: z.literal('checkboxes'), options: Options },
+    default: z.array(Words(200)).max(formLimits.options).optional(),
+  }),
+  z.object({ ...question, type: z.literal('checkbox'), checked: z.literal(true).optional() }),
+  z.object({
+    ...{ ...question, type: z.literal('consent'), checked: z.literal(true).optional() },
+    /** Behind the text, such as a link to the privacy policy. */
+    ...{ linkText: Words(200).optional(), link: Words(2000).optional() },
+  }),
+  z.object({
+    ...{ ...question, type: z.literal('rating'), default: z.int().optional() },
+    most: z.int().min(ratingStars.least).max(ratingStars.most),
+  }),
+  z.object({
+    ...{ ...question, type: z.literal('slider'), default: z.number().optional() },
+    ...{ least: z.number(), most: z.number(), step: z.number() },
+  }),
+  /** Nobody sees it, so its title is only for the people who work with the form. */
+  z.object({
+    ...{ id, type: z.literal('hidden'), title: question.title, name: question.name },
+    ...{ field: question.field, default: Words(10_000).optional() },
+  }),
+  z.object({
+    ...{ ...question, type: z.literal('plugin') },
+    /** Which question of which plugin. */
+    ...{ plugin: PluginName, question: PluginName },
+    /** What they are called, for when the plugin is not there any more. */
+    ...{ kind: Words(200), pluginName: Words(200) },
+    /** What someone chose. Only the plugin knows what this has to be. */
+    settings: z
+      .record(z.string(), z.json())
+      .refine((settings) => JSON.stringify(settings).length <= mostSettings)
+      .transform((settings) => storable(settings) as typeof settings),
+  }),
+  z.object({
+    ...{ id, type: z.literal('heading'), text: Words(1000) },
+    level: z.literal([1, 2, 3, 4, 5, 6]),
+  }),
+  z.object({ id, type: z.literal('paragraph'), lines: z.array(Line).max(500) }),
+  z.object({
+    ...{ id, type: z.literal('image'), picture: z.uuid().toLowerCase().optional() },
+    /** Without it, nobody said yet what is in the picture. Empty when it is only decoration. */
+    alt: Words(500).optional(),
+  }),
+] as const
+const Leaf = z.discriminatedUnion('type', leaves)
+
+const Columns = z.object({
+  id,
+  type: z.literal('columns'),
+  columns: z
+    .array(z.object({ width: z.number(), blocks: z.array(Leaf).max(formLimits.blocks) }))
+    .refine((columns) =>
+      layouts[columns.length]?.some((widths) =>
+        widths.every((width, index) => width === columns[index]!.width),
+      ),
+    ),
+})
+const Block = z.discriminatedUnion('type', [...leaves, Columns])
+
+/** The texts of the button and of the messages. `{least}` and `{most}` are places for a number. */
+export const formTextKeys = [
+  ...(['submit', 'required', 'email', 'phone', 'number', 'url', 'date'] as const),
+  ...(['tooLong', 'tooLow', 'tooHigh'] as const),
+] as const
+export type FormTextKey = (typeof formTextKeys)[number]
+export type FormTexts = Record<FormTextKey, string>
+
+export const FormContent = z
+  .object({
+    format: z.literal(1),
+    blocks: z.array(Block),
+    texts: z.record(z.enum(formTextKeys), Words(500)),
+  })
+  .refine(({ blocks }) => allBlocks(blocks).length <= formLimits.blocks, {
+    path: ['blocks'],
+    message: `More than ${formLimits.blocks} blocks`,
+  })
+  .refine(
+    ({ blocks }) => new Set(allBlocks(blocks).map(({ id }) => id)).size === allBlocks(blocks).length,
+    { path: ['blocks'], message: 'Two blocks have the same id' },
+  )
+
+export type FormContent = z.infer<typeof FormContent>
+export type FormLeaf = z.infer<typeof Leaf>
+export type FormColumns = z.infer<typeof Columns>
+export type FormBlock = FormLeaf | FormColumns
+export type FormLine = z.infer<typeof Line>
+export type LayoutType = 'heading' | 'paragraph' | 'image'
+export type Question = Exclude<FormLeaf, { type: LayoutType }>
+export type QuestionType = Question['type']
+export type PluginQuestion = Extract<FormLeaf, { type: 'plugin' }>
+export type WithOptions = Extract<FormLeaf, { options: Option[] }>
+
+/** What a new form starts with, for the language of the person who makes it. */
+export const formTexts: Record<'en' | 'nl', FormTexts> = {
+  en: {
+    submit: 'Send',
+    required: 'Fill in this question.',
+    email: 'Fill in an email address, such as name@example.com.',
+    phone: 'Fill in a phone number.',
+    number: 'Fill in a number.',
+    url: 'Fill in a web address, such as https://example.com.',
+    date: 'Fill in a date.',
+    tooLong: 'Use at most {most} characters.',
+    tooLow: 'Fill in {least} or more.',
+    tooHigh: 'Fill in {most} or less.',
+  },
+  nl: {
+    submit: 'Versturen',
+    required: 'Vul deze vraag in.',
+    email: 'Vul een e-mailadres in, zoals naam@voorbeeld.nl.',
+    phone: 'Vul een telefoonnummer in.',
+    number: 'Vul een getal in.',
+    url: 'Vul een webadres in, zoals https://voorbeeld.nl.',
+    date: 'Vul een datum in.',
+    tooLong: 'Gebruik maximaal {most} tekens.',
+    tooLow: 'Vul {least} of meer in.',
+    tooHigh: 'Vul {most} of minder in.',
+  },
+}
+
+/** Every block, also those in columns. */
+export const allBlocks = (blocks: FormBlock[]): FormBlock[] =>
+  blocks.flatMap((block) =>
+    block.type === 'columns'
+      ? [block, ...block.columns.flatMap(({ blocks }): FormBlock[] => blocks)]
+      : [block],
+  )
+
+export const formLeaves = (blocks: FormBlock[]): FormLeaf[] =>
+  allBlocks(blocks).filter((block): block is FormLeaf => block.type !== 'columns')
+
+export const isQuestion = (block: FormBlock): block is Question =>
+  !['heading', 'paragraph', 'image', 'columns'].includes(block.type)
+
+export const questionsIn = (blocks: FormBlock[]) => formLeaves(blocks).filter(isQuestion)
+
+export const hasOptions = (block: FormBlock): block is WithOptions => 'options' in block
+
+/** A name for a question that no other question has, such as `course_2`. */
+export function freeName(title: string, taken: ReadonlySet<string>) {
+  const name = suggestName(title)
+  if (!taken.has(name)) return name
+  for (let number = 2; ; number++) {
+    const end = `_${number}`
+    const next = name.slice(0, 60 - end.length) + end
+    if (!taken.has(next)) return next
+  }
+}
+
+/** A contact field as a form sees it. The title of a field of Vocator itself is up to the screen. */
+export interface FormField extends Omit<FieldRules, 'options'> {
+  name: string
+  title: string | null
+  options: Option[]
+  sensitive: boolean
+}
+
+export const standardFields: FormField[] = (
+  [
+    ['email', 'email'],
+    ['external_id', 'text'],
+    ['first_name', 'text'],
+    ['last_name', 'text'],
+    ['phone', 'phone'],
+  ] as const
+).map(([name, type]) => ({ name, type, title: null, options: [], sensitive: false }))
+
+/** What holds the answer of each kind of question. A plugin says it with the `base` of its question. */
+const answers: Record<Exclude<QuestionType, 'plugin'>, FieldType> = {
+  ...{ text: 'text', 'long-text': 'long-text', email: 'email', phone: 'phone', number: 'number' },
+  ...{ url: 'url', date: 'date', country: 'text', dropdown: 'choice', radio: 'choice' },
+  ...{ checkboxes: 'choices', checkbox: 'yes-no', consent: 'yes-no', rating: 'number' },
+  ...{ slider: 'number', hidden: 'text' },
+}
+
+const texts: FieldType[] = ['text', 'long-text']
+/** The types of contact fields that can hold each type of answer. */
+const holders: Record<FieldType, FieldType[]> = {
+  ...{ text: texts, 'long-text': texts, email: ['email', ...texts], phone: ['phone', ...texts] },
+  ...{ url: ['url', ...texts], number: ['number', ...texts], date: ['date', ...texts] },
+  ...{ 'date-time': ['date-time', ...texts], 'yes-no': ['yes-no'], choice: ['choice', ...texts] },
+  choices: ['choices'],
+}
+
+/**
+ * The types of contact fields that a question can fill. `base` is what the plugin of its question says,
+ * and without it the plugin is gone.
+ */
+export function fillable(block: Question, base?: FieldType): FieldType[] {
+  if (block.type === 'plugin') return base ? holders[base] : []
+  if (block.type === 'country') return ['choice', ...texts]
+  // It is always a text, and that can be in every field that reads one.
+  if (block.type === 'hidden') {
+    return [...texts, 'number', 'date', 'date-time', 'choice', 'email', 'phone', 'url']
+  }
+  return holders[answers[block.type]]
+}
+
+/**
+ * The options that the contact field does not know. Their answers only stay with the entry. A field
+ * without options takes everything.
+ */
+export const unknownOptions = (block: WithOptions, field: FormField) =>
+  field.type === 'choice' || field.type === 'choices'
+    ? block.options.filter(({ value }) => !findOption(field.options, value))
+    : []
+
+/** What someone starts with: a question for the name and one for the email address. */
+export function newForm(language: 'en' | 'nl'): FormContent {
+  const nl = language === 'nl'
+  const own = () => ({ id: crypto.randomUUID() })
+  return {
+    format: 1,
+    blocks: [
+      {
+        ...{ ...own(), type: 'text', title: nl ? 'Voornaam' : 'First name' },
+        ...{ name: 'first_name', field: 'first_name' },
+      },
+      {
+        ...{ ...own(), type: 'email', title: nl ? 'E-mailadres' : 'Email address' },
+        ...{ name: 'email', field: 'email', required: true },
+      },
+    ],
+    texts: { ...formTexts[language] },
+  }
+}

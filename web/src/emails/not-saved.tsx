@@ -9,7 +9,7 @@ import { useNameOfKind } from './plugin-blocks.tsx'
 import { emailWords } from './words.ts'
 
 /** Says what could not be saved when someone goes to another page. It is kept until they come back. */
-export function useLeave(draft: Draft) {
+export function useLeave(draft: Draft<any, any>) {
   const text = useWords(emailWords)
   const navigate = useNavigate()
   const left = useRef(() => {})
@@ -42,7 +42,7 @@ export function useSay(blocks: Block[]) {
 }
 
 interface Props {
-  draft: Draft
+  draft: Draft<any, any>
   reload: () => void
   /** For what is not the draft of an email. */
   own?: { notSaved: string; otherChange: string }

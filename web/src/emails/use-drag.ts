@@ -1,21 +1,15 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import type { Block } from '../../../server/src/email-content.ts'
-import {
-  find,
-  fits,
-  isColumns,
-  isGroup,
-  type Beside,
-  type Kind,
-  typeOf,
-  type Added,
-  type Place,
-} from './blocks.ts'
+import { find, fits, type Beside, type Node, type Place } from '../editor/tree.ts'
+import type { Added } from './blocks.ts'
 
 /** Moving a block with a mouse, a pen or a finger. The keyboard has its own way, see editor.tsx. */
 
-/** A block that is in the email, a kind of block to add, or a pattern with these blocks. */
-export type Dragged = { id: string } | { type: Added } | { pattern: string; types: Kind[] }
+/**
+ * A block that is there, a kind of block to add, or a pattern with these blocks. A kind of a plugin is
+ * not a text.
+ */
+export type Dragged<Kind = Added> =
+  { id: string } | { type: Kind } | { pattern: string; types: string[] }
 export type Target = Place | Beside
 
 export interface Drop {
@@ -25,7 +19,7 @@ export interface Drop {
 }
 
 interface Drag {
-  what: Dragged
+  what: Dragged<unknown>
   label: string
   pointer: number
   /** Where it started. */
@@ -34,12 +28,15 @@ interface Drag {
   moving: boolean
 }
 
+const isGroup = ({ type }: Node) => type === 'section'
+const isColumns = ({ type }: Node) => type === 'columns'
+
 const blocksIn = (list: Element) => [...list.querySelectorAll(':scope > li > [data-block]')]
 
 /** What is under the pointer. `from` is where it started. */
 export function look(
   canvas: HTMLElement,
-  blocks: Block[],
+  blocks: Node[],
   { what, x: from }: Pick<Drag, 'what' | 'x'>,
   x: number,
   y: number,
@@ -54,7 +51,8 @@ export function look(
   const around = canvas.getBoundingClientRect()
   if (x < around.left - 40 || x > around.right + 40) return
   const own = 'id' in what ? find(blocks, what.id) : undefined
-  const types: Kind[] = 'types' in what ? what.types : 'type' in what ? [typeOf(what.type)] : []
+  const kind = 'type' in what && (typeof what.type === 'string' ? what.type : 'plugin')
+  const types = 'types' in what ? [...what.types] : kind ? [kind] : []
   if (own) types.push(own.block.type)
   const allFit = (spot: Parameters<typeof fits>[1]) => types.every((type) => fits(type, spot))
   // Whether it can be in a column.
@@ -95,7 +93,7 @@ export function look(
         if (x < box.left + edge) return beside(rtl ? 1 : 0, box.left)
         if (x > box.right - edge) return beside(rtl ? 0 : 1, box.right)
       }
-    } else if (isColumns(target) && target.columns.length < 4) {
+    } else if (isColumns(target) && over.querySelectorAll('[data-column]').length < 4) {
       const columns = [...over.querySelectorAll('[data-column]')].map((element) =>
         element.getBoundingClientRect(),
       )
@@ -127,7 +125,7 @@ export function look(
   return { to, line: { left, top: place - 2, width, height: 4 } }
 }
 
-export function useDrag({
+export function useDrag<Kind = Added>({
   canvas,
   scroller,
   blocks,
@@ -136,8 +134,8 @@ export function useDrag({
   canvas: { current: HTMLElement | null }
   /** What is around the canvas. It scrolls, unless the whole page does. */
   scroller: { current: HTMLElement | null }
-  blocks: Block[]
-  onDrop: (what: Dragged, to: Target) => void
+  blocks: Node[]
+  onDrop: (what: Dragged<Kind>, to: Target) => void
 }) {
   const drag = useRef<Drag>(undefined)
   const [shown, setShown] = useState<{ drag: Drag; x: number; y: number; drop?: Drop }>()
@@ -198,7 +196,7 @@ export function useDrag({
       setTimeout(() => removeEventListener('click', ignore, { capture: true }))
       if (event?.type !== 'pointerup') return
       const drop = look(canvas.current!, now.current.blocks, last, event.clientX, event.clientY)
-      if (drop) now.current.onDrop(last.what, drop.to)
+      if (drop) now.current.onDrop(last.what as Dragged<Kind>, drop.to)
     }
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !drag.current?.moving) return
@@ -218,7 +216,7 @@ export function useDrag({
     }
   }, [canvas, scroller])
 
-  const grab = (event: ReactPointerEvent, what: Dragged, label: string) => {
+  const grab = (event: ReactPointerEvent, what: Dragged<Kind>, label: string) => {
     if (event.button) return
     event.stopPropagation()
     const { pointerId: pointer, clientX: x, clientY: y } = event

@@ -12,7 +12,10 @@ import {
   type Problem,
 } from './email-content.ts'
 import { fail, isLinked } from './errors.ts'
+import type { FormContent } from './form-content.ts'
+import { guard } from './guards.ts'
 import { mediaHeaders } from './headers.ts'
+import { notAllowed } from './permissions.ts'
 import { sendSocialIcon } from './social-icons.ts'
 import { addPlayButton, pictureTypes, remakeInTurn, type PictureType } from './picture-file.ts'
 import { pictureLimits, picturesPerPage } from './picture-limits.ts'
@@ -65,11 +68,19 @@ interface Options {
   allow: PluginContext['allow']
 }
 
+/** A form can have pictures too, so whoever works with forms or emails can choose and add them. */
+const oneOf = (...permissions: string[]) =>
+  guard(({ user }) => {
+    if (!permissions.some(user.may)) throw notAllowed()
+  })
+const viewer = oneOf('emails.view', 'forms.view')
+const adder = oneOf('emails.edit', 'forms.edit')
+
 /** The routes to manage pictures, at `/auth/api/pictures`. */
 export function picturesRouter({ db, allow }: Options) {
   const router = Router()
 
-  router.get('/', allow('emails.view'), async (request, response) => {
+  router.get('/', viewer, async (request, response) => {
     const { search, page } = Search.parse(request.query)
     const words = `%${search.trim().replace(/[\\%_]/g, '\\$&')}%`
     const found = db.selectFrom('pictures').where('name', 'ilike', words)
@@ -87,7 +98,7 @@ export function picturesRouter({ db, allow }: Options) {
   })
 
   // The body is the file itself, and its name is in a header.
-  router.post('/', allow('emails.edit'), fewAtOnce(), readFile, async (request, response) => {
+  router.post('/', adder, fewAtOnce(), readFile, async (request, response) => {
     const name = nameOf(request.get('Picture-Name'))
     const file: unknown = request.body
     if (!Buffer.isBuffer(file)) throw fail(400, 'Send the file itself.', 'no-picture-file')
@@ -109,7 +120,7 @@ export function picturesRouter({ db, allow }: Options) {
     response.status(201).json(withPath(picture))
   })
 
-  router.get('/:id', allow('emails.view'), async (request, response) => {
+  router.get('/:id', viewer, async (request, response) => {
     const { id } = Id.parse(request.params)
     const picture = await db
       .selectFrom('pictures')
@@ -120,7 +131,7 @@ export function picturesRouter({ db, allow }: Options) {
     response.json(withPath(picture))
   })
 
-  /** The emails that have it, in a version or in the draft, the templates and the patterns. */
+  /** The emails that have it, in a version or in the draft, the templates, the patterns and the forms. */
   router.get('/:id/uses', allow('emails.view'), async (request, response) => {
     const { id } = Id.parse(request.params)
     const versions = await db
@@ -166,7 +177,17 @@ export function picturesRouter({ db, allow }: Options) {
       .where(has('theme_patterns.content'))
       .execute()
     const ready = ofThemes.map((pattern) => ({ ...pattern, published: false }))
-    response.json({ versions, drafts, templates, patterns: [...patterns, ...ready] })
+    const forms = await db
+      .selectFrom('forms')
+      .select(['id', 'name'])
+      .select(sql<boolean>`published is not null and ${has('published')}`.as('published'))
+      .where((row) => row.or([has('draft'), has('published')]))
+      .orderBy('name')
+      .execute()
+    response.json({ versions, drafts, templates, patterns: [...patterns, ...ready],
+      // Whoever may not see forms still hears it when a published one needs the picture.
+      forms: request.user.may('forms.view') ? forms : [],
+    })
   })
 
   router.put('/:id', allow('emails.edit'), async (request, response) => {
@@ -206,7 +227,7 @@ export function picturesRouter({ db, allow }: Options) {
         .executeTakeFirst()
         .catch((error) => {
           if (!isLinked(error)) throw error
-          throw fail(409, 'A published email or pattern has this picture.', 'picture-in-version')
+          throw fail(409, 'A published email, pattern or form has this picture.', 'picture-in-version')
         })
       if (!picture) return
       await record(transaction, {
@@ -336,10 +357,25 @@ export async function keepPatternPictures(
     .execute()
 }
 
+/** The same for what is live of a form. */
+export async function keepFormPictures(
+  transaction: Kysely<Database>,
+  formId: string,
+  content: FormContent,
+) {
+  const found = await lockPictures(transaction, content)
+  await transaction.deleteFrom('formPictures').where('formId', '=', formId).execute()
+  if (!found.length) return
+  await transaction
+    .insertInto('formPictures')
+    .values(found.map((pictureId) => ({ formId, pictureId })))
+    .execute()
+}
+
 /** The pictures in it that are there, also the ones that someone wrote as an address in code. */
 async function lockPictures(
   transaction: Kysely<Database>,
-  content: Pick<Content, 'blocks' | 'mjml'>,
+  content: { blocks: unknown; mjml?: string },
   html?: unknown,
 ) {
   const find = (pattern: RegExp, value: unknown) =>

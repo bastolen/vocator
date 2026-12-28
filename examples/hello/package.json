@@ -56,6 +56,16 @@
         }
       }
     ],
+    "questions": [
+      {
+        "key": "scale",
+        "title": "Scale",
+        "titles": {
+          "nl": "Schaal"
+        },
+        "base": "number"
+      }
+    ],
     "mergeSources": [
       {
         "key": "greeting",

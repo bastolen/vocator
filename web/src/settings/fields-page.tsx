@@ -54,6 +54,7 @@ interface Use {
   contacts: number
   emails: { id: string; name: string }[]
   patterns: { id: string; name: string }[]
+  forms: { id: string; name: string }[]
   segments: { id: string; name: string }[]
   /** How many duplicate rules. */
   rules: number
@@ -722,8 +723,8 @@ function InUse({ title, use, onClose }: { title: string; use: Use; onClose: () =
   const text = useWords(fieldWords)
   const own = useWords(words)
   const { number } = useLanguage()
-  const { emails, patterns, segments, rules, total } = use
-  const shown = emails.length + patterns.length + segments.length + rules
+  const { emails, patterns, forms, segments, rules, total } = use
+  const shown = emails.length + patterns.length + forms.length + segments.length + rules
   const hidden = total - shown
   return (
     <Dialog
@@ -740,6 +741,9 @@ function InUse({ title, use, onClose }: { title: string; use: Use; onClose: () =
         ))}
         {patterns.map(({ id, name }) => (
           <ListItem key={id} title={name} detail={text.usesPattern} to={`/patterns/${id}`} />
+        ))}
+        {forms.map(({ id, name }) => (
+          <ListItem key={id} title={name} detail={text.usesForm} to={`/forms/${id}`} />
         ))}
         {rules > 0 && (
           <ListItem

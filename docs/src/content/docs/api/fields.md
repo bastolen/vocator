@@ -47,7 +47,7 @@ The timeline of those contacts says that your app did it.
 
 ## Delete a field
 
-This takes the field away from every contact. It does not work while an email, a pattern, a segment or a duplicate rule
+This takes the field away from every contact. It does not work while an email, a pattern, a form, a segment or a duplicate rule
 uses the field: the answer is then `field-in-use`.
 
 For 30 days, someone can restore the field with its values in Vocator. An app cannot do that, and cannot erase the values

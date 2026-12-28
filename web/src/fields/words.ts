@@ -119,6 +119,7 @@ const en = {
   close: 'Close',
   usesEmail: 'Email',
   usesPattern: 'Pattern',
+  usesForm: 'Form',
   usesRules: (count: number, shown: string) =>
     plural('en', count, { one: '1 duplicate rule', other: `${shown} duplicate rules` }),
   usesSegment: 'Segment',
@@ -250,6 +251,7 @@ const nl: typeof en = {
   close: 'Sluiten',
   usesEmail: 'E-mail',
   usesPattern: 'Patroon',
+  usesForm: 'Formulier',
   usesRules: (count, shown) =>
     plural('nl', count, {
       one: '1 regel voor dubbele contacten',

@@ -174,6 +174,7 @@ export function contactFieldsRouter({ db, allow, fieldTypes, checkFew }: RouterO
       // Someone who may not see emails, for example, only hears how many there are.
       emails: user.may('emails.view') ? uses.emails : [],
       patterns: user.may('patterns.view') ? uses.patterns : [],
+      forms: user.may('forms.view') ? uses.forms : [],
       rules: uses.rules,
       segments: user.may('segments.view') ? uses.segments : [],
       total: countUses(uses),
@@ -559,7 +560,7 @@ async function countFilled(db: Kysely<Database>, name: string) {
 }
 
 /**
- * The segments with a rule about this field, and the emails and patterns with a merge tag of it: in the
+ * The segments with a rule about this field, the forms that fill it, and the emails and patterns with a merge tag of it: in the
  * draft, or in what people get now. Older versions do not count, because putting one back gives a warning.
  */
 async function findUses(db: Kysely<Database>, name: string) {
@@ -583,11 +584,29 @@ async function findUses(db: Kysely<Database>, name: string) {
     .where(sql<boolean>`fields @> ${JSON.stringify([{ name }])}::jsonb`)
     .execute()
   const segments = await segmentsWithField(db, name)
-  return { emails, patterns, segments, rules: rules.length }
+  const field = JSON.stringify({ name })
+  const asks = (content: string) =>
+    sql.join(
+      ['$.blocks[*]', '$.blocks[*].columns[*].blocks[*]'].map(
+        (blocks) =>
+          sql`jsonb_path_exists(${sql.ref(content)}, ${`${blocks} ? (@.field == $name)`}::jsonpath, ${field}::jsonb)`,
+      ),
+      sql` or `,
+    )
+  const { rows: forms } = await sql<Use>`
+    select id, name from forms where ${asks('draft')} or ${asks('published')}
+    order by lower(name), id`.execute(db)
+  return { emails, patterns, forms, segments, rules: rules.length }
 }
 
-const countUses = ({ emails, patterns, segments, rules }: Awaited<ReturnType<typeof findUses>>) =>
-  emails.length + patterns.length + segments.length + rules
+const countUses = ({
+  emails,
+  patterns,
+  forms,
+  segments,
+  rules,
+}: Awaited<ReturnType<typeof findUses>>) =>
+  emails.length + patterns.length + forms.length + segments.length + rules
 
 const noField = () => fail(404, 'This field does not exist.', 'no-field')
 const nameTaken = () => fail(409, 'There is already a field with this name.', 'field-name-taken')

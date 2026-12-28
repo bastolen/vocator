@@ -150,7 +150,7 @@ test('a field without a source, or with a wrong name, cannot be saved', async ()
 test('a field that an email or a pattern uses cannot be deleted', async () => {
   const course = await addField('course')
   await addField('course_level')
-  const nothing = { contacts: 0, emails: [], patterns: [], segments: [], rules: 0 }
+  const nothing = { contacts: 0, emails: [], patterns: [], forms: [], segments: [], rules: 0 }
   const uses = (send = admin) => json(`/contact-fields/${course}/use`, send)
   // Another field with the same start, and normal text, do not count.
   const text: Part = { type: 'text', text: 'contact:course' }
@@ -179,6 +179,7 @@ test('a field that an email or a pattern uses cannot be deleted', async () => {
       { id: inCode.id, name: 'C code' },
     ],
     patterns: [{ id: pattern.id, name: 'Header' }],
+    forms: [],
     rules: 0,
     segments: [],
     total: 4,

@@ -1,0 +1,314 @@
+import type { Database, PluginContext } from '@vocator/plugin-kit/server'
+import { Router, type Request } from 'express'
+import { sql, type Generated, type Kysely } from 'kysely'
+import { z } from 'zod'
+import { record, type Kind } from './activity.ts'
+import { readFields } from './contact-fields.ts'
+import { Words } from './email-content.ts'
+import { fail } from './errors.ts'
+import {
+  FormContent,
+  formLeaves,
+  newForm,
+  questionsIn,
+  standardFields,
+  type FormField,
+} from './form-content.ts'
+import { findFormProblems, type FormProblem } from './form-problems.ts'
+import type { PluginQuestions } from './form-questions.ts'
+import { countries } from './fuzzy.ts'
+import { keepFormPictures } from './pictures.ts'
+
+declare module '@vocator/plugin-kit/server' {
+  interface Database {
+    forms: {
+      id: Generated<string>
+      name: string
+      draft: FormContent
+      revision: string
+      /** What visitors get. */
+      published: FormContent | null
+      publishedRevision: string | null
+      publishedAt: Date | null
+      createdBy: string | null
+      createdAt: Generated<Date>
+      changedBy: string | null
+      changedAt: Generated<Date>
+    }
+    formPictures: { formId: string; pictureId: string }
+  }
+}
+
+const Id = z.object({ id: z.uuid() })
+const Named = z.object({ name: Words(200).pipe(z.string().trim().min(1)) })
+const Revision = z.string().regex(/^[0-9a-f]{32}$/)
+const ofRevision = z.object({ revision: Revision })
+/** The same as for the draft of an email. */
+const Draft = z.object({
+  content: FormContent,
+  from: z.array(Revision).min(1).max(100),
+  to: Revision,
+})
+
+interface Options {
+  db: Kysely<Database>
+  allow: PluginContext['allow']
+  questions: PluginQuestions
+}
+
+/** The routes of forms, at `/auth/api/forms`. */
+export function formsRouter({ db, allow, questions }: Options) {
+  const router = Router()
+
+  router.get('/', allow('forms.view'), async (_request, response) => {
+    const forms = await db
+      .selectFrom('forms')
+      .leftJoin('users', 'users.id', 'forms.changedBy')
+      .select(['forms.id', 'forms.name', 'changedAt', 'publishedAt', 'users.name as changedBy'])
+      .select(sql<boolean>`published_revision is distinct from revision`.as('changed'))
+      .select(sql<boolean>`published is not null`.as('published'))
+      .orderBy((row) => row.fn('lower', ['forms.name']))
+      .orderBy('forms.id')
+      .execute()
+    response.json(forms)
+  })
+
+  router.post('/', allow('forms.edit'), async (request, response) => {
+    const { name } = Named.parse(request.body)
+    const language = request.acceptsLanguages('en', 'nl') === 'nl' ? 'nl' : 'en'
+    const id = await db.transaction().execute(async (transaction) => {
+      const id = await add(transaction, request, name, newForm(language))
+      await write(transaction, request, 'form.made', { id, name })
+      return id
+    })
+    response.status(201).json({ id })
+  })
+
+  // Before the routes with an id. Someone who makes forms does not have to see contacts for this.
+  router.get('/fields', allow('forms.view'), async (_request, response) => {
+    response.json({ fields: await readFormFields(db), countries })
+  })
+
+  router.get('/:id', allow('forms.view'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const form = await db
+      .selectFrom('forms')
+      .leftJoin('users', 'users.id', 'forms.changedBy')
+      .select(['forms.id', 'forms.name', 'draft', 'revision'])
+      .select(['published', 'publishedRevision', 'publishedAt'])
+      .select(['changedAt', 'changedBy as changedById', 'users.name as changedBy'])
+      .where('forms.id', '=', id)
+      .executeTakeFirst()
+    if (!form) throw noForm()
+    response.json({ ...form, problems: await problemsOf(db, form.draft) })
+  })
+
+  // The draft saves by itself, so this is not in the activity log.
+  router.put('/:id', allow('forms.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { content, from, to } = Draft.parse(request.body)
+    await db.transaction().execute(async (transaction) => {
+      const form = await transaction
+        .selectFrom('forms')
+        .select(['revision', 'published'])
+        .where('id', '=', id)
+        .forUpdate()
+        .executeTakeFirst()
+      if (!form) throw noForm()
+      if (!from.includes(form.revision)) throw draftChanged()
+      if (form.published) checkNames(form.published, content)
+      await transaction
+        .updateTable('forms')
+        .set({ draft: content, revision: to })
+        .set({ changedBy: request.user.id, changedAt: sql`now()` })
+        .where('id', '=', id)
+        .execute()
+    })
+    response.json({ problems: await problemsOf(db, content) })
+  })
+
+  router.put('/:id/name', allow('forms.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { name } = Named.parse(request.body)
+    await db.transaction().execute(async (transaction) => {
+      const old = await transaction
+        .selectFrom('forms')
+        .select('name')
+        .where('id', '=', id)
+        .forUpdate()
+        .executeTakeFirst()
+      if (!old) throw noForm()
+      if (old.name === name) return
+      await transaction
+        .updateTable('forms')
+        .set({ name, changedBy: request.user.id, changedAt: sql`now()` })
+        .where('id', '=', id)
+        .execute()
+      await write(transaction, request, 'form.renamed', { id, name }, { name: [old.name, name] })
+    })
+    response.json({ id })
+  })
+
+  /** The copy starts as a draft, with what is in the draft of this one. */
+  router.post('/:id/copy', allow('forms.edit'), async (request, response) => {
+    const { id: from } = Id.parse(request.params)
+    const { name } = Named.parse(request.body)
+    const id = await db.transaction().execute(async (transaction) => {
+      const form = await transaction
+        .selectFrom('forms')
+        .select(['name', 'draft'])
+        .where('id', '=', from)
+        .executeTakeFirst()
+      if (!form) throw noForm()
+      const id = await add(transaction, request, name, form.draft)
+      await write(transaction, request, 'form.copied', { id, name }, { from: form.name })
+      return id
+    })
+    response.status(201).json({ id })
+  })
+
+  /** Of two people who publish at the same time, the second hears that nothing is new. */
+  router.post('/:id/publish', allow('forms.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { revision } = ofRevision.parse(request.body)
+    await db.transaction().execute(async (transaction) => {
+      // Nobody deletes a contact field between the check and the end of this.
+      await sql`lock table contact_fields in share mode`.execute(transaction)
+      const form = await transaction
+        .selectFrom('forms')
+        .select(['name', 'draft', 'revision', 'publishedRevision'])
+        .where('id', '=', id)
+        .forUpdate()
+        .executeTakeFirst()
+      if (!form) throw noForm()
+      if (form.revision !== revision) throw draftChanged()
+      if (form.publishedRevision === revision) {
+        throw fail(409, 'Nothing changed since you published it.', 'nothing-new')
+      }
+      if ((await problemsOf(transaction, form.draft)).length) {
+        throw fail(400, 'This form is not finished.', 'form-not-finished')
+      }
+      await transaction
+        .updateTable('forms')
+        .set({ published: form.draft, publishedRevision: revision, publishedAt: new Date() })
+        .where('id', '=', id)
+        .execute()
+      await keepFormPictures(transaction, id, form.draft)
+      await write(transaction, request, 'form.published', { id, name: form.name })
+    })
+    response.json({ id })
+  })
+
+  /** Throws the draft away, and starts again from what visitors get. */
+  router.post('/:id/discard', allow('forms.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { revision } = ofRevision.parse(request.body)
+    await db.transaction().execute(async (transaction) => {
+      const form = await transaction
+        .selectFrom('forms')
+        .select(['name', 'published', 'revision', 'publishedRevision'])
+        .where('id', '=', id)
+        .forUpdate()
+        .executeTakeFirst()
+      if (!form?.published) throw noForm()
+      if (form.revision !== revision) throw draftChanged()
+      if (form.publishedRevision === revision) return
+      // A new one for both, so an editor that is still open cannot save over it without knowing.
+      const next = newRevision()
+      await transaction
+        .updateTable('forms')
+        .set({ draft: form.published, revision: next, publishedRevision: next })
+        .set({ changedBy: request.user.id, changedAt: sql`now()` })
+        .where('id', '=', id)
+        .execute()
+      await write(transaction, request, 'form.discarded', { id, name: form.name })
+    })
+    response.json({ id })
+  })
+
+  router.delete('/:id', allow('forms.delete'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    await db.transaction().execute(async (transaction) => {
+      const form = await transaction
+        .deleteFrom('forms')
+        .where('id', '=', id)
+        .returning('name')
+        .executeTakeFirst()
+      if (form) await write(transaction, request, 'form.deleted', { id, name: form.name })
+    })
+    response.json({ id })
+  })
+
+  async function problemsOf(db: Kysely<Database>, content: FormContent): Promise<FormProblem[]> {
+    return [
+      ...findFormProblems(content, await readFormFields(db), questions.baseOf),
+      ...questions.findProblems(content.blocks),
+      ...(await findGonePictures(db, content)),
+    ]
+  }
+
+  return router
+}
+
+async function add(db: Kysely<Database>, { user }: Request, name: string, draft: FormContent) {
+  const { id } = await db
+    .insertInto('forms')
+    .values({ name, draft, revision: newRevision(), createdBy: user.id, changedBy: user.id })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  return id
+}
+
+/** The contact fields that an answer can go to: those of Vocator itself, and then the custom ones. */
+export async function readFormFields(db: Kysely<Database>): Promise<FormField[]> {
+  const fields = await readFields(db)
+  return [
+    ...standardFields,
+    ...fields.map(({ name, title, type, options, sensitive, least, most, maxLength }) => ({
+      ...{ name, title, type, options, sensitive, least, most, maxLength },
+    })),
+  ]
+}
+
+/** Emails and other systems know an answer by its name, so that stays the same after publishing. */
+function checkNames(published: FormContent, content: FormContent) {
+  const names = new Map(questionsIn(published.blocks).map(({ id, name }) => [id, name]))
+  for (const { id, name } of questionsIn(content.blocks)) {
+    const fixed = names.get(id)
+    if (fixed === undefined || fixed === name) continue
+    throw fail(400, `The name "${fixed}" cannot change any more.`, 'question-name-fixed')
+  }
+}
+
+/** The places where a picture was that someone deleted. */
+async function findGonePictures(
+  db: Kysely<Database>,
+  { blocks }: FormContent,
+): Promise<FormProblem[]> {
+  const shown = formLeaves(blocks).flatMap((block) =>
+    block.type === 'image' && block.picture ? [{ at: block.id, picture: block.picture }] : [],
+  )
+  if (!shown.length) return []
+  const found = await db
+    .selectFrom('pictures')
+    .select('id')
+    .where('id', 'in', shown.map(({ picture }) => picture))
+    .execute()
+  const there = new Set(found.map(({ id }) => id))
+  return shown.flatMap(({ at, picture }) =>
+    there.has(picture) ? [] : [{ at, problem: 'gone' as const }],
+  )
+}
+
+const newRevision = () => crypto.randomUUID().replaceAll('-', '')
+
+const write = (
+  db: Kysely<Database>,
+  request: Request,
+  kind: Kind,
+  subject: { id: string; name: string },
+  details = {},
+) => record(db, { kind, userId: request.user.id, subject, details, address: request.ip })
+
+const noForm = () => fail(404, 'This form does not exist.', 'no-form')
+const draftChanged = () => fail(409, 'Someone else changed this draft.', 'draft-changed')
