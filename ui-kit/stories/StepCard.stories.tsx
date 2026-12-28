@@ -1,5 +1,5 @@
 import { ArrowsSplitIcon, ClockIcon, EnvelopeSimpleIcon } from '@phosphor-icons/react'
-import { Row, Stack, StepCard, StepTile, Surface } from '@vocator/ui-kit'
+import { Row, Stack, StepCard, StepPlus, StepTile, Surface } from '@vocator/ui-kit'
 import { fn } from 'storybook/test'
 import preview from '../.storybook/preview.tsx'
 
@@ -8,6 +8,9 @@ import preview from '../.storybook/preview.tsx'
  *
  * - `StepCard` is for steps people notice, such as an email. `StepTile` is smaller, for waiting and splitting.
  * - `kind` is what it does, `title` is the name the user gave it.
+ * - `when` is there for a step that does not happen right away.
+ * - `problem` says what is missing. The mark shows at once, and a screen reader reads the text.
+ * - `StepPlus` adds a step: dashed at the end of a path, and small with `between` on a line.
  * - `result` and `waiting` only show in a live campaign, with real numbers.
  * - They stay readable on wine and on white, so a step never changes when a campaign goes live.
  */
@@ -44,6 +47,18 @@ export const Examples = meta.story(function Example() {
       <Row gap="large">
         <StepCard icon={EnvelopeSimpleIcon} kind="Email" title="A last reminder" selected />
         <StepTile icon={ClockIcon} title="1 week" />
+        <StepPlus aria-label="Add a step at the end" />
+      </Row>
+      <Row gap="large">
+        <StepCard
+          icon={EnvelopeSimpleIcon}
+          kind="Email"
+          title="See you tomorrow"
+          when="After 2 days, Mon to Fri, 09:00 to 17:00"
+        />
+        <StepCard icon={EnvelopeSimpleIcon} kind="Email" title="Email" problem="Choose an email." />
+        <StepTile icon={ClockIcon} title="Wait" problem="Choose a date to wait for." />
+        <StepPlus between aria-label="Add a step here" className="opacity-100" />
       </Row>
     </Stack>
   )
