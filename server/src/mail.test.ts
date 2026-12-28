@@ -112,9 +112,14 @@ test('an email that the server got without an answer can have been sent', async 
   const server = createServer((socket) => {
     socket.on('error', () => {})
     socket.write('220 mail\r\n')
+    let got = ''
     socket.on('data', (data) => {
-      if (/^\.\r\n|\r\n\.\r\n/.test(data.toString())) return void socket.destroy()
-      socket.write(/^DATA/m.test(data.toString()) ? '354 go\r\n' : '250 ok\r\n')
+      got += data
+      const [, message] = got.split(/^DATA\r\n/m)
+      if (message === undefined) return void socket.write('250 ok\r\n')
+      // The email can come in parts, and has no answer before its end.
+      if (!message) socket.write('354 go\r\n')
+      else if (message.endsWith('\r\n.\r\n')) socket.destroy()
     })
   }).listen(0, '127.0.0.1')
   onTestFinished(() => void server.close())
