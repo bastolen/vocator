@@ -14,6 +14,7 @@ import {
 import type { Block, PluginBlock } from '../../../server/src/email-content.ts'
 import type { Plugin } from '../app.tsx'
 import { kindOf, type PluginKind } from './blocks.ts'
+import { useInPage } from './in-page.ts'
 import { emailWords } from './words.ts'
 
 /** A block of a plugin that is installed. */
@@ -92,13 +93,15 @@ const isSame = (one: KnownBlock, { plugin, block }: Pick<PluginBlock, 'plugin' |
   one.plugin === plugin && one.block === block
 
 export function usePluginBlocks() {
+  // They only know how to make themselves for an email.
+  const inPage = useInPage()
   const { blocks, load } = useContext(PluginBlocksContext)
   useEffect(load, [load, blocks])
   return {
     find: (block: PluginBlock) => blocks.find((known) => isSame(known, block)),
     /** What someone can add now. */
     kinds: blocks.flatMap(({ mayAdd, screen, plugin, block, name, pluginName }): PluginKind[] =>
-      mayAdd && screen
+      mayAdd && screen && !inPage
         ? [{ plugin, block, name, pluginName, settings: structuredClone(screen.start) }]
         : [],
     ),

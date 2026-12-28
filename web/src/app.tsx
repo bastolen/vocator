@@ -45,6 +45,9 @@ import { ComparePage } from './emails/compare-page.tsx'
 import { EmailPage } from './emails/email-page.tsx'
 import { EmailsPage } from './emails/emails-page.tsx'
 import { PluginBlocksProvider } from './emails/plugin-blocks.tsx'
+import { NewPage } from './pages/new-page.tsx'
+import { PagePage } from './pages/page-page.tsx'
+import { PagesPage } from './pages/pages-page.tsx'
 import { FormPage } from './forms/form-page.tsx'
 import { FormsPage } from './forms/forms-page.tsx'
 import { NewForm } from './forms/new-form.tsx'
@@ -249,6 +252,13 @@ function Workspace({
                           )}
                         </>
                       )}
+                      {user.may('pages.view') && (
+                        <>
+                          <Route path="/pages" element={<PagesPage />} />
+                          <Route path="/pages/new" element={<NewPage asPage />} />
+                          <Route path="/pages/:id" element={<PagePage />} />
+                        </>
+                      )}
                       {user.may('patterns.view') && (
                         <>
                           <Route path="/patterns" element={<PatternsPage />} />
@@ -326,6 +336,7 @@ function Workspace({
                       <Route path="/contacts/new" element={<NewContact />} />
                       <Route path="/segments/new" element={<NewSegment />} />
                       <Route path="/forms/new" element={<NewForm />} />
+                      <Route path="/pages/new" element={<NewPage />} />
                     </Routes>
                   )}
                 </PluginQuestionsProvider>

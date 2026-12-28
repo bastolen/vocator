@@ -18,6 +18,7 @@ import {
   type Kind,
   type Written,
 } from './text-doc.ts'
+import { useEditorWords } from './in-page.ts'
 import { emailWords } from './words.ts'
 
 /** The text of a block, right in the email. Tiptap does the typing, and this turns it into lines. */
@@ -338,7 +339,7 @@ export function useTextEditor({
   /** Says whether it did something with what someone pastes. */
   onPaste?: (data: DataTransfer) => boolean
 }): Editor {
-  const { unknownTag } = useWords(emailWords)
+  const { unknownTag } = useEditorWords(emailWords)
   const fields = useMergeFields()
   const latest = {
     ...{ fields, unknownTag, written, onLines, onPieces },

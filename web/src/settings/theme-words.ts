@@ -26,7 +26,7 @@ const types: Record<'en' | 'nl', Record<string, string>> = {
 
 /** The words of the page for themes. Every problem of the server needs them. */
 const en = {
-  intro: 'A theme gives emails the colours, fonts and templates of your brand.',
+  intro: 'A theme gives emails and landing pages the colours, fonts and templates of your brand.',
   upload: 'Upload a theme',
   uploadIntro: 'You get a theme as one zip file. Vocator checks it before you can use it.',
   file: 'Theme file',
@@ -39,11 +39,13 @@ const en = {
   builtIn: 'Part of Vocator',
   changed: (when: string, who: string) => `${when}, by ${who}`,
   someone: 'someone who is deleted',
-  forNew: 'For new emails',
-  useForNew: 'Use for new emails',
-  nowForNew: (name: string) => `New emails now start with ${name}`,
+  forNew: 'For new emails and pages',
+  useForNew: 'Use for new emails and pages',
+  nowForNew: (name: string) => `New emails and pages now start with ${name}`,
   emails: (count: number, shown: string) =>
     plural('en', count, { one: `${shown} email`, other: `${shown} emails` }),
+  pages: (count: number, shown: string) =>
+    plural('en', count, { one: `${shown} landing page`, other: `${shown} landing pages` }),
   colors: 'Colours',
   templates: 'Templates',
   noTemplates: 'No templates',
@@ -55,15 +57,20 @@ const en = {
   replaced: 'The theme is replaced',
   download: 'Download the file',
   deleteTheme: 'Delete theme',
-  deleteUnused: 'No email uses this theme.',
+  deleteUnused: 'No email or landing page uses this theme.',
   deleteUsed: (count: number, shown: string) =>
     plural('en', count, {
       one: `${shown} email uses this theme. It keeps its look, and you can go on with it.`,
       other: `${shown} emails use this theme. They keep their look, and you can go on with them.`,
     }),
+  deleteUsedPages: (count: number, shown: string) =>
+    plural('en', count, {
+      one: `${shown} landing page uses this theme, and keeps its look too.`,
+      other: `${shown} landing pages use this theme, and keep their look too.`,
+    }),
   deleteText:
     'Nobody can choose this theme or its templates any more. Published versions stay as they are.',
-  deleteDefault: 'New emails get the look of Vocator again.',
+  deleteDefault: 'New emails and pages get the look of Vocator again.',
   deleteLast: 'You cannot undo this, so download the file first if you want to keep it.',
   noOwn: 'No theme of your own yet',
   noOwnText: 'Until you upload one, emails have the plain look of Vocator.',
@@ -136,11 +143,13 @@ const nl: typeof en = {
   builtIn: 'Onderdeel van Vocator',
   changed: (when, who) => `${when}, door ${who}`,
   someone: 'iemand die is verwijderd',
-  forNew: 'Voor nieuwe e-mails',
-  useForNew: 'Gebruiken voor nieuwe e-mails',
-  nowForNew: (name) => `Nieuwe e-mails beginnen nu met ${name}`,
+  forNew: 'Voor nieuwe e-mails en pagina’s',
+  useForNew: 'Gebruiken voor nieuwe e-mails en pagina’s',
+  nowForNew: (name) => `Nieuwe e-mails en pagina’s beginnen nu met ${name}`,
   emails: (count, shown) =>
     plural('nl', count, { one: `${shown} e-mail`, other: `${shown} e-mails` }),
+  pages: (count, shown) =>
+    plural('nl', count, { one: `${shown} landingspagina`, other: `${shown} landingspagina’s` }),
   colors: 'Kleuren',
   templates: 'Templates',
   noTemplates: 'Geen templates',
@@ -152,15 +161,20 @@ const nl: typeof en = {
   replaced: 'Het thema is vervangen',
   download: 'Bestand downloaden',
   deleteTheme: 'Thema verwijderen',
-  deleteUnused: 'Geen enkele e-mail gebruikt dit thema.',
+  deleteUnused: 'Geen enkele e-mail of landingspagina gebruikt dit thema.',
   deleteUsed: (count, shown) =>
     plural('nl', count, {
       one: `${shown} e-mail gebruikt dit thema. Die houdt dezelfde opmaak, en je kunt eraan verder werken.`,
       other: `${shown} e-mails gebruiken dit thema. Die houden dezelfde opmaak, en je kunt eraan verder werken.`,
     }),
+  deleteUsedPages: (count, shown) =>
+    plural('nl', count, {
+      one: `${shown} landingspagina gebruikt dit thema, en houdt ook dezelfde opmaak.`,
+      other: `${shown} landingspagina’s gebruiken dit thema, en houden ook dezelfde opmaak.`,
+    }),
   deleteText:
     'Niemand kan dit thema of de templates ervan nog kiezen. Gepubliceerde versies blijven zoals ze zijn.',
-  deleteDefault: 'Nieuwe e-mails krijgen weer de opmaak van Vocator.',
+  deleteDefault: 'Nieuwe e-mails en pagina’s krijgen weer de opmaak van Vocator.',
   deleteLast:
     'Je kunt dit niet ongedaan maken. Download het bestand dus eerst als je het wilt bewaren.',
   noOwn: 'Nog geen eigen thema',

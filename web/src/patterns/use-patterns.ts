@@ -1,6 +1,7 @@
 import { api, useUser } from '@vocator/plugin-kit/screen'
 import { useLanguage } from '@vocator/ui-kit'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useInPage } from '../emails/in-page.ts'
 import { expand, patternsIn, type Block } from '../../../server/src/email-content.ts'
 
 /** A pattern that came with a theme or a plugin. Nobody can change it, only insert it. */
@@ -70,7 +71,9 @@ export function usePatterns(
 ) {
   const { language } = useLanguage()
   const { may } = useUser()
-  const mayView = may('patterns.view')
+  // A page cannot have patterns yet.
+  const inPage = useInPage()
+  const mayView = may('patterns.view') && !inPage
   const [list, setList] = useState<PatternRow[]>([])
   const [ready, setReady] = useState<ReadyRow[]>([])
   const [round, setRound] = useState(0)

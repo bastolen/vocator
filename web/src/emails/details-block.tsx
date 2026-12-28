@@ -1,11 +1,12 @@
 import { CaretDownIcon } from '@phosphor-icons/react'
-import { Switch, useWords } from '@vocator/ui-kit'
+import { Switch } from '@vocator/ui-kit'
 import { useRef } from 'react'
 import type { Details } from '../../../server/src/email-content.ts'
 import { finalOf, Frame, type Tools } from './block.tsx'
 import { boxCss, classesOf, textCss } from './look.ts'
 import { typeAtEnd } from './rich-text.tsx'
 import { TextPart, useTextButtons } from './text-part.tsx'
+import { useEditorWords } from './in-page.ts'
 import { emailWords } from './words.ts'
 
 /** Always open here, so someone can write in it. */
@@ -18,7 +19,7 @@ export function DetailsBlock({
   label: string
   tools: Tools
 }) {
-  const text = useWords(emailWords)
+  const text = useEditorWords(emailWords)
   const inside = useRef<HTMLDivElement>(null)
   const { onActive, buttons } = useTextButtons(block, tools)
   // Tiptap can call this after a change from elsewhere, so it needs the newest block.
@@ -43,7 +44,9 @@ export function DetailsBlock({
               tools.change({ ...rest, ...(on && { open: true }) }, '')
             }}
           />
-          <p className="text-small text-text-muted">{text.detailsLimit}</p>
+          {text.detailsLimit && (
+            <p className="text-small text-text-muted">{text.detailsLimit}</p>
+          )}
         </>
       }
       onEnter={() => go(0)}

@@ -40,6 +40,7 @@ Whoever may edit or delete can also view.
 | **Patterns** | See every pattern and where it is used, and insert them in emails | Make, change and rename patterns. To make or publish a synced one, someone also needs **Edit** for emails | Delete a pattern |
 | **Forms** | See every form | Make, change, rename and publish forms | Delete a form. When it has entries, someone also needs **Delete** for form entries |
 | **Form entries** | See [what people sent](form-entries.md), with their IP address | Say that an entry is not spam. It can then add or change any contact | Delete an entry |
+| **Landing pages** | See every [landing page](pages.md) | Make, change, rename, publish and unpublish pages, and change their address | Delete a page |
 | **Users** | See who can sign in, and with which role | Invite and change people, also the email address of others and their own, decide about [email change requests](users.md#email-change-requests), switch people off, and send a link for a new password | Delete anyone, except administrators |
 | **General settings** | See the [time zone](segments.md#time-zone), the [default country](duplicates.md#exact-or-fuzzy) and when [commands](../install/commands.md) ran | Choose the time zone and the country | |
 | **Email** | See which [service and sender](email.md) Vocator uses for email | Change them. Whoever manages that service can read the links to sign in | |
@@ -48,7 +49,7 @@ Whoever may edit or delete can also view.
 | **Activity** | See what everyone did, and from which IP address | | |
 
 **Themes** has one choice of its own, **Manage**: upload, replace and delete [themes](themes.md), choose the
-one for new emails, and delete templates.
+one for new emails and pages, and delete templates.
 
 You install and remove plugins [on the server](../plugins/add.md). [Plugins](../plugins/add.md) can add
 their own part here or a choice in one of these parts, which then has the title of the plugin behind it.

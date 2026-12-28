@@ -72,7 +72,7 @@ async function send(path: string, { json, headers }: Sent = {}) {
 }
 
 const about = async (headers = {}) => (await send('/dev-tools', { headers })).json
-const count = async (table: 'contacts' | 'emails' | 'patterns' | 'forms' | 'users') =>
+const count = async (table: 'contacts' | 'emails' | 'patterns' | 'forms' | 'pages' | 'users') =>
   Number((await sql<{ n: string }>`select count(*) n from ${sql.table(table)}`.execute(db)).rows[0]!.n)
 
 async function signIn(name: string) {
@@ -116,13 +116,14 @@ test('every tool adds what someone asks for, and leaves the rest alone', async (
     .execute()
   const { tools } = await about()
   expect(tools.map(({ key }: { key: string }) => key)).toEqual([
-    ...['contacts', 'contact-fields', 'visitors', 'emails', 'patterns', 'forms', 'form-entries'],
-    'dashboard',
+    ...['contacts', 'contact-fields', 'visitors', 'emails', 'patterns'],
+    ...['forms', 'form-entries', 'pages', 'dashboard'],
   ])
   const tables: Record<string, number> = {
-    ...{ contacts: 0, visitors: 0, emails: 1, patterns: 2, forms: 3, dashboard: 0 },
+    ...{ contacts: 0, visitors: 0, emails: 1, patterns: 2, forms: 3, pages: 4, dashboard: 0 },
   }
-  const counts = () => Promise.all((['contacts', 'emails', 'patterns', 'forms'] as const).map(count))
+  const counted = ['contacts', 'emails', 'patterns', 'forms', 'pages'] as const
+  const counts = () => Promise.all(counted.map(count))
   for (const { key } of tools) {
     const before = await counts()
     // Twice, because nothing of the first time may be in the way.

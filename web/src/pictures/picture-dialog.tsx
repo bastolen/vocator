@@ -24,7 +24,7 @@ import { words } from '../words.ts'
 import { accept, useUpload, type Picture } from './use-upload.ts'
 import { pictureWords } from './words.ts'
 
-/** Which emails, templates, patterns and forms have a picture. */
+/** Which emails, templates, patterns, forms and landing pages have a picture. */
 interface Uses {
   versions: { id: string; name: string; numbers: number[] }[]
   drafts: { id: string; name: string }[]
@@ -33,6 +33,7 @@ interface Uses {
   patterns: { id: string; name: string; published: boolean }[]
   /** `published` is for one that visitors get with this picture. */
   forms: { id: string; name: string; published: boolean }[]
+  pages: { id: string; name: string; published: boolean }[]
 }
 
 /** Keeps a name from mixing up the direction of the sentence around it, as `<bdi>` does. */
@@ -50,7 +51,7 @@ export function PictureDialog({
   const own = useWords(words)
   const me = useUser()
   const mayEdit = me.may('emails.edit')
-  const mayAdd = mayEdit || me.may('forms.edit')
+  const mayAdd = mayEdit || me.may('forms.edit') || me.may('pages.edit')
   const [typed, setTyped] = useState('')
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -392,15 +393,21 @@ function DeletePicture({
   const list = (names: string[]) => new Intl.ListFormat(locale).format(names)
   const name = isolate(picture.name)
 
-  const published = (kind: 'patterns' | 'forms') =>
+  const published = (kind: 'patterns' | 'forms' | 'pages') =>
     uses.data?.[kind].filter(({ published }) => published) ?? []
-  const live = { patterns: published('patterns'), forms: published('forms') }
-  if (uses.data && !uses.data.versions.length && !live.patterns.length && !live.forms.length) {
+  const live = {
+    patterns: published('patterns'),
+    forms: published('forms'),
+    pages: published('pages'),
+  }
+  const isLive = Object.values(live).some((some) => some.length)
+  if (uses.data && !uses.data.versions.length && !isLive) {
     const namesOf = (uses: { name: string }[]) => list(uses.map(({ name }) => isolate(name)))
     const drafts = namesOf(uses.data.drafts)
     const templates = namesOf(uses.data.templates)
     const patterns = namesOf(uses.data.patterns)
     const forms = namesOf(uses.data.forms)
+    const pages = namesOf(uses.data.pages)
     const remove = async () => {
       if (await run(() => api(`/pictures/${picture.id}`, { method: 'DELETE' }))) onDone()
     }
@@ -419,6 +426,7 @@ function DeletePicture({
             templates && text.inTemplates(templates),
             patterns && text.inPatterns(patterns),
             forms && text.inForms(forms),
+            pages && text.inPages(pages),
             text.deleteText,
             text.noUndo,
           ]
@@ -449,6 +457,9 @@ function DeletePicture({
             ))}
             {live.forms.map(({ id, name }) => (
               <li key={id}>{text.form(isolate(name))}</li>
+            ))}
+            {live.pages.map(({ id, name }) => (
+              <li key={id}>{text.page(isolate(name))}</li>
             ))}
           </ul>
         )}

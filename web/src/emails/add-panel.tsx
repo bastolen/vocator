@@ -18,6 +18,7 @@ import type { Added, NewKind, PluginKind } from './blocks.ts'
 import { matches } from './find.ts'
 import type { Dragged } from './use-drag.ts'
 import { usePluginBlocks } from './plugin-blocks.tsx'
+import { useInPage } from './in-page.ts'
 import { emailWords } from './words.ts'
 
 /** The kinds of blocks that someone can add, with what belongs together in one group. */
@@ -58,7 +59,8 @@ export function AddPanel({
   const text = useWords(emailWords)
   const ofPattern = useWords(patternWords)
   const { number } = useLanguage()
-  const mayView = useUser().may('patterns.view')
+  const inPage = useInPage()
+  const mayView = useUser().may('patterns.view') && !inPage
   const [shown, setShown] = useState<'blocks' | 'patterns'>('blocks')
   const [typed, setTyped] = useState('')
   const wanted = typed.trim()

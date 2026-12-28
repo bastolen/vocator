@@ -385,6 +385,17 @@ const en = {
   testSent: (email: string) => `The test is sent to ${email}`,
   cannotTest:
     'Vocator cannot send email yet. An administrator can set that up under Settings, Email.',
+
+  /** Instead of the words above, for the editor of a landing page. */
+  inPage: {
+    email: 'Page',
+    emailSettings: 'Page style',
+    blocksEmpty: 'There is nothing on this page yet.',
+    detailsLimit: '',
+    unknownTag: (tag: string) => `A page cannot have personal fields. Delete ${tag}.`,
+    widthHint: 'How wide the content gets at most. On a phone it is as wide as the screen.',
+    badWidth: 'Choose a width from 320 to 1600 px.',
+  },
 }
 
 const nl: typeof en = {
@@ -744,6 +755,16 @@ const nl: typeof en = {
   testSent: (email) => `De test is naar ${email} gestuurd`,
   cannotTest:
     'Vocator kan nog geen e-mail versturen. Een beheerder stelt dat in onder Instellingen, E-mail.',
+
+  inPage: {
+    email: 'Pagina',
+    emailSettings: 'Stijl van de pagina',
+    blocksEmpty: 'Er staat nog niets op deze pagina.',
+    detailsLimit: '',
+    unknownTag: (tag) => `Een pagina kan geen persoonlijke velden hebben. Verwijder ${tag}.`,
+    widthHint: 'Hoe breed de inhoud hoogstens wordt. Op een telefoon is die zo breed als het scherm.',
+    badWidth: 'Kies een breedte van 320 tot 1600 px.',
+  },
 }
 
 export const emailWords = { en, nl }

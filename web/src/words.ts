@@ -188,6 +188,13 @@ const en = {
     'no-entry': 'This entry does not exist any more.',
     'form-has-entries': 'This form has entries, and your role does not let you delete those.',
     'form-not-finished': 'This form is not finished yet.',
+    'no-page': 'This landing page does not exist any more.',
+    'page-not-finished': 'This landing page is not finished yet.',
+    'page-not-published': 'This landing page is not published.',
+    'address-taken': 'Another landing page has this address. Choose another one.',
+    'address-reserved': 'Vocator uses this address itself. Choose another one.',
+    'address-letters':
+      'Use small letters, numbers and hyphens, such as summer-course or courses/pottery.',
     'question-name-fixed': 'The name of a published question cannot change any more.',
     'pattern-not-finished': 'This pattern is not finished yet.',
     'pattern-in-pattern': 'A synced pattern cannot have another synced pattern in it.',
@@ -209,7 +216,7 @@ const en = {
     'picture-too-heavy': 'This picture stays larger than 10 MB. Make it smaller first.',
     'too-many-pictures': 'Wait until your other pictures are uploaded.',
     'picture-in-version':
-      'A published version, a synced pattern or a published form has this picture, so it has to stay.',
+      'Something that is published has this picture, so it has to stay.',
     'picture-gone': 'One of the images was deleted. Choose another one.',
     'start-again': 'Another code was made in the meantime. Close this and start again.',
     'last-step': 'Administrators need an app or a passkey. Add another one first.',
@@ -351,6 +358,7 @@ const en = {
   emails: 'Emails',
   patterns: 'Patterns',
   forms: 'Forms',
+  pages: 'Landing pages',
   settings: 'Settings',
   themes: 'Themes',
   people: 'People',
@@ -891,6 +899,13 @@ const nl: typeof en = {
     'form-has-entries':
       'Dit formulier heeft inzendingen, en met jouw rol kun je die niet verwijderen.',
     'form-not-finished': 'Dit formulier is nog niet af.',
+    'no-page': 'Deze landingspagina bestaat niet meer.',
+    'page-not-finished': 'Deze landingspagina is nog niet af.',
+    'page-not-published': 'Deze landingspagina is niet gepubliceerd.',
+    'address-taken': 'Een andere landingspagina heeft dit adres. Kies een ander adres.',
+    'address-reserved': 'Vocator gebruikt dit adres zelf. Kies een ander adres.',
+    'address-letters':
+      'Gebruik kleine letters, cijfers en koppeltekens, zoals zomercursus of cursussen/keramiek.',
     'question-name-fixed': 'De naam van een gepubliceerde vraag kan niet meer wijzigen.',
     'pattern-not-finished': 'Dit patroon is nog niet klaar.',
     'pattern-in-pattern':
@@ -917,7 +932,7 @@ const nl: typeof en = {
       'Deze afbeelding blijft groter dan 10 MB. Maak de afbeelding eerst kleiner.',
     'too-many-pictures': 'Wacht tot je andere afbeeldingen zijn geüpload.',
     'picture-in-version':
-      'Deze afbeelding zit in een gepubliceerde versie, een gesynchroniseerd patroon of een gepubliceerd formulier, en moet dus blijven.',
+      'Deze afbeelding zit in iets wat is gepubliceerd, en moet dus blijven.',
     'picture-gone': 'Een van de afbeeldingen is verwijderd. Kies een andere.',
     'start-again': 'Er is intussen een andere code gemaakt. Sluit dit en begin opnieuw.',
     'last-step': 'Beheerders hebben een app of passkey nodig. Voeg eerst een andere toe.',
@@ -1059,6 +1074,7 @@ const nl: typeof en = {
   emails: 'E-mails',
   patterns: 'Patronen',
   forms: 'Formulieren',
+  pages: 'Landingspagina’s',
   settings: 'Instellingen',
   themes: 'Thema’s',
   people: 'Mensen',

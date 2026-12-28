@@ -459,7 +459,7 @@ test('a picture in a published version stays, and one in a draft can go', async 
   const { id, revision } = await email('Spring', content(kept.path, kept.path, elsewhere))
   const uses = async (picture: Picture) => (await send(`${path}/${picture.id}/uses`)).json()
   expect(await uses(kept)).toEqual({
-    ...{ versions: [], templates: [], patterns: [], forms: [] },
+    ...{ versions: [], templates: [], patterns: [], forms: [], pages: [] },
     drafts: [{ id, name: 'Spring' }],
   })
   expect((await publish(id, revision)).status).toBe(201)
@@ -469,7 +469,7 @@ test('a picture in a published version stays, and one in a draft can go', async 
   await email('Summer', content(drafted.path))
   expect(await uses(kept)).toEqual({
     versions: [{ id, name: 'Spring', numbers: [1, 2] }],
-    ...{ drafts: [], templates: [], patterns: [], forms: [] },
+    ...{ drafts: [], templates: [], patterns: [], forms: [], pages: [] },
   })
   await expectRefused(send(`${path}/${kept.id}`, remove), 409, 'picture-in-version')
   expect((await fetch(vocator.publicUrl + kept.path)).status).toBe(200)
@@ -485,7 +485,7 @@ test('a picture in a published version stays, and one in a draft can go', async 
   expect((await send(`/auth/api/emails/${id}`, remove)).status).toBe(200)
   expect(await uses(kept)).toEqual({
     ...{ versions: [], drafts: [] },
-    ...{ templates: [], patterns: [], forms: [] },
+    ...{ templates: [], patterns: [], forms: [], pages: [] },
   })
   expect((await send(`${path}/${kept.id}`, remove)).status).toBe(200)
 })
@@ -517,7 +517,7 @@ test('every block with a picture counts as a use, in drafts, versions and templa
   const uses = async ({ id }: Picture) => (await send(`${path}/${id}/uses`)).json()
   for (const picture of pictures) {
     expect(await uses(picture)).toEqual({
-      ...{ versions: [], templates, patterns: [], forms: [] },
+      ...{ versions: [], templates, patterns: [], forms: [], pages: [] },
       drafts: [{ id, name: 'Blocks' }],
     })
   }
@@ -533,7 +533,7 @@ test('every block with a picture counts as a use, in drafts, versions and templa
   // Only the template has them now, and that does not keep them.
   expect(await uses(pictures[0]!)).toEqual({
     ...{ versions: [], drafts: [] },
-    ...{ templates, patterns: [], forms: [] },
+    ...{ templates, patterns: [], forms: [], pages: [] },
   })
   expect((await send(`${path}/${pictures[1]!.id}`, remove)).status).toBe(200)
   const json = { name: 'From the template', template: templates[0]!.id }
