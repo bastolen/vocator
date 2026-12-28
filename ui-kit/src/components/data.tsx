@@ -234,9 +234,9 @@ export function Pages({
 export function Details({ items }: { items: { name: string; value: ReactNode }[] }) {
   return (
     <dl className="divide-y divide-line">
-      {items.map((item) => (
+      {items.map((item, index) => (
         <div
-          key={item.name}
+          key={index}
           className="grid grid-cols-[minmax(110px,1fr)_2fr] items-center gap-3 py-2.5"
         >
           <dt className="text-text-muted">{item.name}</dt>

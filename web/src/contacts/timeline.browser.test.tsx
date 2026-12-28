@@ -11,7 +11,7 @@ import { ContactTimeline } from './timeline.tsx'
 let stop = () => {}
 afterEach(() => stop())
 
-const counts = { all: 9, people: 1, notes: 2, changes: 3, segments: 4, plugins: 0 }
+const counts = { all: 9, people: 1, notes: 2, changes: 3, segments: 4, forms: 1, plugins: 0 }
 
 function open(events: object[]) {
   vi.spyOn(window, 'fetch').mockImplementation(async (url) =>
@@ -135,4 +135,29 @@ test('names the app that did something with the API', async () => {
   await expect.element(page.getByText('Matched by the email address')).toBeVisible()
   expect(plain().match(/App Webshop/g)).toHaveLength(2)
   expect(plain()).not.toContain('Not recorded')
+})
+
+test('a form shows the answers, what changed, and a link to the entry', async () => {
+  const answers = [
+    { name: 'email', title: 'Your email', type: 'email', value: 'anna@example.com', notKept: false },
+    { name: 'site', title: 'Website', type: 'url', value: 'https://spam.example', notKept: false },
+    { name: 'health', title: 'Health', type: 'text', value: null, notKept: false },
+  ]
+  const form = { id: 'f', name: 'Open day', entry: 'e' }
+  const details = { form, main: { firstName: ['Ana', 'Anna'] } }
+  open([
+    event({ kind: 'form.sent', details, answers }),
+    event({ kind: 'contact.added', details: { form: { name: 'Open day' } } }),
+  ])
+  await expect.element(page.getByText('1 detail changed')).toBeVisible()
+  expect(plain()).toContain('Sent the form Open day')
+  expect(plain()).toContain('Form Open day')
+  const link = page.getByRole('link', { name: 'Form entry' })
+  await expect.element(link).toHaveAttribute('href', '/forms/f/entries/e')
+  await userEvent.click(button('Show answers').first())
+  await expect.element(page.getByText('https://spam.example')).toBeVisible()
+  await expect.element(page.getByText('Changed in this contact')).toBeVisible()
+  expect(plain()).toContain('HealthHidden')
+  // What a visitor wrote is never a link.
+  expect(document.querySelectorAll('a')).toHaveLength(1)
 })

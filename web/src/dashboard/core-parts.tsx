@@ -26,6 +26,7 @@ import {
 import { useId, type ReactNode } from 'react'
 import type {
   DashboardActivity,
+  DashboardEntry,
   DashboardImport,
   DashboardSegment,
 } from '../../../server/src/dashboard-parts.ts'
@@ -43,6 +44,7 @@ export const coreParts: Record<string, () => ReactNode> = {
   attention: AttentionPart,
   segments: SegmentsPart,
   imports: ImportsPart,
+  'form-entries': EntriesPart,
   activity: ActivityPart,
 }
 
@@ -223,6 +225,42 @@ function ImportsPart() {
           </List>
         ) : (
           <Nothing>{text.noImports}</Nothing>
+        )
+      }
+    </Part>
+  )
+}
+
+function EntriesPart() {
+  const text = useWords(dashboardWords)
+  const when = useWhen()
+  return (
+    <Part<DashboardEntry[]>
+      id="form-entries"
+      title={text['form-entries']}
+      link={{ to: '/forms', title: text.allForms }}
+    >
+      {(entries) =>
+        entries.length ? (
+          <List>
+            {entries.map(({ id, at, form, contact }) => (
+              <ListItem
+                key={id}
+                title={
+                  <TextLink
+                    alone
+                    to={`/forms/${form.id}/entries/${id}`}
+                    className="text-text wrap-anywhere"
+                  >
+                    <bdi>{form.name}</bdi>
+                  </TextLink>
+                }
+                detail={contact ? text.sentBy(when.moment(at), isolate(contact)) : when.moment(at)}
+              />
+            ))}
+          </List>
+        ) : (
+          <Nothing>{text.noEntries}</Nothing>
         )
       }
     </Part>

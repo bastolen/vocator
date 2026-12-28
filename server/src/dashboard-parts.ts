@@ -3,6 +3,7 @@ import { sql, type SqlBool } from 'kysely'
 import { readCommands } from './commands-routes.ts'
 import type { CommandName } from './commands.ts'
 import { readFields } from './contact-fields.ts'
+import { titleOf } from './contacts.ts'
 import { mostRows, type LoadTools, type Source } from './dashboard.ts'
 import { hiddenReasons } from './duplicates-routes.ts'
 import { fewRows } from './import-work.ts'
@@ -44,6 +45,14 @@ export interface DashboardActivity {
   details: Record<string, unknown>
   /** What a plugin says about its own kind. */
   words: Pick<ActivityKind, 'sentence' | 'sentences'> | null
+}
+
+export interface DashboardEntry {
+  id: string
+  at: string
+  form: { id: string; name: string }
+  /** Empty without a contact, and for who may not see that contact. */
+  contact: string | null
 }
 
 /** The days that the dashboard is about. */
@@ -123,6 +132,29 @@ async function segments({ db, timeZone }: LoadTools) {
     ) history
     order by people desc, lower(name)`.execute(db)
   return rows
+}
+
+/** The newest entries of all forms, without suspected spam. What people answered is not in it. */
+async function formEntries({ db, reach }: LoadTools): Promise<DashboardEntry[]> {
+  const entries = await db
+    .selectFrom('formEntries')
+    .innerJoin('forms', 'forms.id', 'formEntries.formId')
+    .leftJoin('contacts', (join) =>
+      join
+        .onRef('contacts.id', '=', 'formEntries.contactId')
+        .on(reach('contacts.view', 'contacts.ownerId')),
+    )
+    .select(['formEntries.id', 'formEntries.createdAt', 'forms.id as formId', 'forms.name'])
+    .select(['contacts.id as contactId', 'firstName', 'lastName', 'email', 'externalId'])
+    .where('formEntries.spam', 'is', null)
+    .orderBy('formEntries.createdAt', 'desc')
+    .orderBy('formEntries.id', 'desc')
+    .limit(mostRows)
+    .execute()
+  return entries.map(({ id, createdAt, formId, name, contactId, ...contact }) => ({
+    ...{ id, at: createdAt.toISOString(), form: { id: formId, name } },
+    contact: contactId && titleOf(contact),
+  }))
 }
 
 const activity =
@@ -301,6 +333,10 @@ export const coreParts = (activityDays: number, plugins: Plugin[]): Source[] => 
     // What is in it is the same for everyone who can import, as on the page.
     ...{ id: 'imports', version: '1', permission: 'contacts.edit', reach: false },
     load: ({ db }) => listImports(db, mostRows),
+  },
+  {
+    ...{ id: 'form-entries', version: '1', permission: 'entries.view' },
+    ...{ dependsOn: ['contacts.view'], load: formEntries },
   },
   { id: 'activity', version: '1', permission: 'activity.view', load: activity(activityDays, plugins) },
 ]

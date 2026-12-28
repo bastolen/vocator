@@ -3,10 +3,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join, relative, resolve } from 'node:path'
 import { afterAll, beforeAll, expect, onTestFinished, test, vi } from 'vitest'
+import { formAfter, formTexts, type FormContent } from './form-content.ts'
+import { createVisits } from './form-visits.ts'
 import { addPlugin, listPlugins, removePlugin, type PluginMenu } from './plugins.ts'
 import type { PluginRules } from './rule-query.ts'
 import { updateAll } from './segment-updates.ts'
-import { createTestDatabase, startVocator } from './testing.ts'
+import { createTestDatabase, startVocator, testSecret } from './testing.ts'
 
 const helloDir = resolve(import.meta.dirname, '../../examples/hello')
 const dir = mkdtempSync(join(tmpdir(), 'vocator-'))
@@ -268,6 +270,94 @@ test('a plugin adds permissions in its own categories and in those of Vocator', 
   onTestFinished(vocatorApp.stop)
   const someone = await vocatorApp.logInWithRole({ 'cards.users.delete': 'all' })
   expect((await someone('/auth/api/users')).status).toBe(403)
+})
+
+test('a plugin draws and reads a question in a form, and looks for spam', async () => {
+  // It says what it got, to see that sensitive answers are not in it.
+  const source = makePackage(
+    'levels',
+    {
+      vocator: {
+        ...{ id: 'levels', title: 'Levels' },
+        questions: [{ key: 'level', title: 'Level', base: 'number' }],
+        spamChecks: [{ key: 'all', title: 'Everything' }],
+      },
+    },
+    `export default ({ addFormQuestion, addSpamCheck }) => {
+      addFormQuestion('level', {
+        settings: { parse: (settings) => settings },
+        draw: ({ label }, { name, id, attributes, sent, text }) =>
+          '<input id="' + id + '" name="' + name + '" title="' + text(label) + '" value="' +
+          text(sent[0] ?? '') + '" ' + attributes + '>',
+        read: ([sent = '']) => {
+          if (sent === 'broken') throw new Error('No level')
+          return sent ? sent.length : null
+        },
+      })
+      addSpamCheck('all', ({ answers }) => {
+        globalThis.seenBySpamCheck = answers
+        return answers.level === 4
+      })
+    }`,
+  )
+  mkdirSync(join(source, 'dist/screen'))
+  writeFileSync(join(source, 'dist/screen/index.js'), '')
+  addPlugin(pluginsDir, source)
+  onTestFinished(() => removePlugin(pluginsDir, 'levels'))
+  const { id: groupId } = await db
+    .selectFrom('contactFieldGroups')
+    .select('id')
+    .executeTakeFirstOrThrow()
+  await db
+    .insertInto('contactFields')
+    .values({ name: 'health', title: 'Health', type: 'text', sensitive: true, groupId } as never)
+    .execute()
+  const content: FormContent = {
+    ...{ format: 1, texts: formTexts.en, after: formAfter.en },
+    blocks: [
+      {
+        ...{ id: 'level', type: 'plugin', title: 'Your level', name: 'level', required: true },
+        ...{ plugin: 'levels', question: 'level', kind: 'Level', pluginName: 'Levels' },
+        settings: { label: '"<b>' },
+      },
+      { id: 'health', type: 'text', title: 'Health', name: 'health', field: 'health' },
+    ],
+  }
+  const { id } = await db
+    .insertInto('forms')
+    .values({
+      ...{ name: 'Levels', draft: content, published: content, revision: 'a' },
+      ...{ publishedRevision: 'a', publishedAt: new Date(), createdBy: null, changedBy: null },
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  const vocator = await startVocator({ db, pluginsDir })
+  onTestFinished(vocator.stop)
+  const address = `${vocator.publicUrl}/e/forms/${id}`
+  expect(await (await fetch(address)).text()).toContain('title="&quot;&lt;b&gt;"')
+
+  const post = async (level: string) => {
+    // As if someone opened the form a minute ago.
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(Date.now() - 60_000)
+    const { token } = createVisits(testSecret).open(id)
+    clock.mockRestore()
+    const body = new URLSearchParams({ _token: token, level, health: 'wheelchair' })
+    return fetch(address, { method: 'POST', body })
+  }
+  const wrong = await post('broken')
+  expect(wrong.status).toBe(422)
+  expect(await wrong.text()).toContain('value="broken"')
+  expect((await post('abc')).status).toBe(200)
+  expect((globalThis as { seenBySpamCheck?: unknown }).seenBySpamCheck).toEqual({ level: 3 })
+  expect((await post('abcd')).status).toBe(200)
+  const entries = await db
+    .selectFrom('formEntries')
+    .select(['answers', 'spam'])
+    .where('formId', '=', id)
+    .orderBy('id')
+    .execute()
+  expect(entries.map(({ spam }) => spam)).toEqual([null, ['levels:all']])
+  expect(JSON.stringify(entries[0]!.answers)).toContain('3')
 })
 
 const card = { key: 'card', title: 'Card' }
@@ -1122,8 +1212,8 @@ test('a plugin adds a part to the dashboard and something that needs attention',
   }
   const { columns } = await (await admin('/auth/api/dashboard')).json()
   expect(columns).toEqual([
-    ['attention', 'imports', 'hello:latest'],
-    ['segments', 'activity'],
+    ['attention', 'imports', 'activity'],
+    ['segments', 'form-entries', 'hello:latest'],
   ])
   expect((await count(admin, 'hello:latest')).data).toEqual([])
   const greeter = await vocator.logInWithRole({ 'hello.greet': 'all', 'hello.view': 'own' })

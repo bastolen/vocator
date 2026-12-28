@@ -29,6 +29,7 @@ const plugin: ServerPlugin = async ({
   addEmailBlock,
   addEmailPattern,
   addFormQuestion,
+  addSpamCheck,
   checkFieldType,
   addComparison,
   addImportSource,
@@ -44,6 +45,10 @@ const plugin: ServerPlugin = async ({
   addEmailBlock('greeting', greetingBlock)
   addEmailPattern('welcome', welcomePattern)
   addFormQuestion('scale', scaleQuestion)
+  // People rarely write more than two links in one answer.
+  addSpamCheck('links', ({ answers }) =>
+    Object.values(answers).some((answer) => String(answer).split(/https?:\/\//i).length > 3),
+  )
   checkFieldType('stars', (stars: number) => {
     if (![1, 2, 3, 4, 5].includes(stars)) throw new Error('Choose one to five stars.')
     return stars

@@ -13,6 +13,7 @@ import type {
   FormQuestion,
   ImportSource,
   MailProvider,
+  SpamCheck,
 } from '@vocator/plugin-kit/server'
 import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { sql, type Kysely } from 'kysely'
@@ -36,7 +37,10 @@ import { saveContact } from './save-contact.ts'
 import { emailRequestsRouter, ownEmailRequestRouter } from './email-requests.ts'
 import { emailsRouter } from './emails.ts'
 import { exportRouter, type ExportFormats } from './export-contacts.ts'
+import { createEntryWork, entriesRouter } from './form-entries.ts'
 import { createPluginQuestions } from './form-questions.ts'
+import { publicFormsRouter } from './form-routes.ts'
+import { createSpamChecks, createVisits } from './form-visits.ts'
 import { formsRouter } from './forms.ts'
 import { createImportWork } from './import-work.ts'
 import { importsRouter, type ImportSources } from './imports.ts'
@@ -70,6 +74,7 @@ import {
   type PluginMenu,
   type PluginPart,
   type PluginQuestionInfo,
+  type PluginSpamCheck,
 } from './plugins.ts'
 import { readPluginPattern, type ReadyPattern } from './ready-patterns.ts'
 import { rolesRouter } from './roles.ts'
@@ -118,6 +123,7 @@ interface PluginInfo {
   menu: PluginMenu
   blocks: PluginBlockInfo[]
   questions: PluginQuestionInfo[]
+  spamChecks: PluginSpamCheck[]
   parts: PluginPart[]
   fieldTypes: PluginFieldType[]
   comparisons: PluginComparison[]
@@ -160,7 +166,7 @@ export async function createApp({
 
   // Something new outside these that needs the address of the visitor has to be added here.
   const addresses = createAddresses(db)
-  app.use(['/auth', '/api'], addresses.findVisitor)
+  app.use(['/auth', '/api', '/e'], addresses.findVisitor)
   // Before everything under /auth, so there is no way around it.
   app.use('/auth', addresses.keepOut)
 
@@ -288,7 +294,13 @@ export async function createApp({
   api.use('/emails', emailsRouter({ db, allow, maker, mail }))
   api.use('/patterns', patternsRouter({ db, allow, maker }))
   const questions = createPluginQuestions()
-  api.use('/forms', formsRouter({ db, allow, questions }))
+  const spamChecks = createSpamChecks()
+  const entries = createEntryWork({ db, fieldTypes, ways, questions, checkFew: checkNow })
+  api.use('/forms', formsRouter({ db, allow, questions, publicUrl }))
+  api.use('/forms', entriesRouter({ db, allow, work: entries, timeZone: zone }))
+  // For visitors of websites, so everyone can open what is under /e, from any address.
+  const visits = createVisits(secret)
+  app.use('/e', publicFormsRouter({ db, visits, questions, spamChecks, work: entries }))
   api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources))
   api.use('/pictures', picturesRouter({ db, allow }))
   api.use('/themes', themesRouter({ db, allow }))
@@ -339,6 +351,7 @@ export async function createApp({
     menu,
     blocks,
     questions: ownQuestions,
+    spamChecks: ownSpamChecks,
     parts,
     fieldTypes: ownTypes,
     contactEvents,
@@ -371,6 +384,7 @@ export async function createApp({
         const own = new Map<string, EmailBlock<any>>()
         const patterns = new Map<string, ReadyPattern>()
         const asked = new Map<string, FormQuestion<any>>()
+        const guards = new Map<string, SpamCheck>()
         await start({
           router,
           db,
@@ -470,6 +484,12 @@ export async function createApp({
             }
             asked.set(key, question)
           },
+          addSpamCheck(key, check) {
+            if (!ownSpamChecks.some((known) => known.key === key)) {
+              throw new Error(`"${key}" is not under "spamChecks" in the package.json.`)
+            }
+            guards.set(key, check)
+          },
           addEmailPattern(key, pattern) {
             patterns.set(key, readPluginPattern(key, pattern, { id, title, titles, blocks }))
           },
@@ -487,6 +507,8 @@ export async function createApp({
         if (missing) throw new Error(`server.ts does not add the block "${missing.key}".`)
         const noQuestion = ownQuestions.find(({ key }) => !asked.has(key))
         if (noQuestion) throw new Error(`server.ts does not add the question "${noQuestion.key}".`)
+        const noCheck = ownSpamChecks.find(({ key }) => !guards.has(key))
+        if (noCheck) throw new Error(`server.ts does not add the spam check "${noCheck.key}".`)
         const noRule = ownRules.find(({ on }) => !values.has(on))
         if (noRule) throw new Error(`server.ts does not add the rule "${noRule.title}".`)
         const noAction = contactActions.find(({ key }) => !runs.has(key))
@@ -499,6 +521,7 @@ export async function createApp({
         for (const { key, base } of ownQuestions) {
           questions.add(id, key, { ...asked.get(key)!, base })
         }
+        for (const [key, check] of guards) spamChecks.add(`${id}:${key}`, check)
         maker.plugins.patterns.push(...patterns.values())
         for (const source of dashboardParts.values()) dashboard.addPart(source)
         attention.forEach(dashboard.addAttention)
@@ -547,6 +570,7 @@ export async function createApp({
       menu,
       blocks,
       questions: ownQuestions,
+      spamChecks: ownSpamChecks,
       parts,
       fieldTypes: ownTypes,
       comparisons,

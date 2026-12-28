@@ -2,7 +2,7 @@ import { LanguageProvider } from '@vocator/ui-kit'
 import { createRoot } from 'react-dom/client'
 import { afterEach, expect, test } from 'vitest'
 import { page } from 'vitest/browser'
-import { formTexts, type FormContent } from '../../../server/src/form-content.ts'
+import { formAfter, formTexts, type FormContent } from '../../../server/src/form-content.ts'
 import '../style.css'
 import { FormPreview } from './form-preview.tsx'
 
@@ -11,7 +11,7 @@ const column = (id: string, title: string) => ({
   blocks: [{ id, type: 'text' as const, title, name: id }],
 })
 const content: FormContent = {
-  ...{ format: 1, texts: formTexts.en },
+  ...{ format: 1, texts: formTexts.en, after: formAfter.en },
   blocks: [
     { id: 'row', type: 'columns', columns: [column('first', 'First'), column('last', 'Last')] },
     { id: 'source', type: 'hidden', title: 'Source', name: 'source' },

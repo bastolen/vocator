@@ -150,6 +150,17 @@ export function useContactEventTypes() {
   )
 }
 
+/** The titles of the spam checks of plugins, by their ID. */
+export function useSpamChecks() {
+  const { plugins } = useContext(PartsContext)
+  const { language } = useLanguage()
+  return new Map(
+    plugins.flatMap(({ id, spamChecks }) =>
+      spamChecks.map(({ key, title, titles }) => [`${id}:${key}`, titles[language] ?? title]),
+    ),
+  )
+}
+
 /** What this person can do with many contacts at once, from the plugins that run now. */
 export function useContactActions() {
   const { plugins } = useContext(PartsContext)

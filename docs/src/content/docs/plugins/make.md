@@ -30,6 +30,7 @@ Your function in `server.ts` gets:
 | `addEmailBlock('course', { … })` | Adds [a block to the email editor](email-blocks.md) |
 | `addEmailPattern('new-course', { … })` | Adds [a pattern to the email editor](email-blocks.md#patterns) |
 | `addFormQuestion('mood', { … })` | Adds [a question for forms](form-questions.md) |
+| `addSpamCheck('links', …)` | Adds [a check for spam](form-questions.md#look-for-spam) in what people send with a form |
 | `addContactField({ … })` | Adds [a field to contacts](contacts.md#add-a-field) |
 | `addContactEvent(db, { … })` | Adds something to [the timeline of a contact](contacts.md#add-to-the-timeline) |
 | `checkFieldType('stars', …)` | Checks the values of [a type of field](contacts.md#add-a-type-of-field) |

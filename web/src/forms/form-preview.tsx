@@ -1,11 +1,11 @@
 import { DesktopIcon, DeviceMobileIcon } from '@phosphor-icons/react'
 import { cx, Segmented, Stack, useWords } from '@vocator/ui-kit'
 import { useState } from 'react'
-import { questionsIn, type FormContent } from '../../../server/src/form-content.ts'
+import { directionOf, questionsIn, type FormContent } from '../../../server/src/form-content.ts'
 import { Which, type Version } from '../editor/versions.tsx'
 import { emailWords } from '../emails/words.ts'
 import { usePhone } from '../use-phone.ts'
-import { directionOf, FormLook } from './form-look.tsx'
+import { FormLook } from './form-look.tsx'
 import { formWords } from './words.ts'
 
 /** The form on an example of a landing page, on a computer or a phone. Nobody can fill it in here. */

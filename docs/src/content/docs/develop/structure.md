@@ -74,6 +74,10 @@ sidebar:
   someone can publish it. The contact fields that a question can fill are there too, in `fillable`. The builder is in
   `web/src/forms`. It shares the blocks, columns, dragging, undo and toolbar with the editor for emails: those are in
   `web/src/editor`, and know nothing about emails or forms.
+- **Form entries.** Visitors use `/e/forms`, in `form-routes.ts`, without a cookie or a session. `form-page.ts` makes the
+  page, `form-answers.ts` reads what came back, and `form-visits.ts` has the token and the spam checks.
+  `form-entries.ts` saves the entry first, and gives it to a contact in a second transaction. A mistake there never
+  loses the entry.
 - **Finished HTML.** `finished-html.ts` keeps the HTML of published versions, each only once. A version can
   have several over time, and the newest is what people get. HTML never changes. Start with `lockHtml` in
   every transaction that adds or deletes some, so publishing an email and a pattern at the same time works.

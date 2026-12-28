@@ -227,7 +227,9 @@ test('counts what each choice in the filter shows', async () => {
     details: { import: { id: crypto.randomUUID(), name: 'students.csv' } },
   })
   const { counts } = await (await admin(`${address}/${id}/events?limit=1`)).json()
-  expect(counts).toEqual({ all: 4, people: 2, notes: 1, changes: 2, segments: 0, plugins: 1 })
+  expect(counts).toEqual({
+    ...{ all: 4, people: 2, notes: 1, changes: 2, segments: 0, forms: 0, plugins: 1 },
+  })
   expect((await events(id, '?only=people')).map(({ kind }) => kind)).toEqual(['note', 'contact.added'])
 })
 

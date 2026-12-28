@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, test } from 'vitest'
 import {
   fillable,
   FormContent,
+  formAfter,
   formTexts,
   freeName,
   questionsIn,
@@ -57,6 +58,7 @@ const read = (id: string) => answer(send(`${path}/${id}`))
 const content = (...blocks: FormBlock[]): FormContent => ({
   ...{ format: 1, blocks },
   texts: formTexts.en,
+  after: formAfter.en,
 })
 const course: FormLeaf = {
   ...{ id: 'course', type: 'radio', title: 'Which course?', name: 'course' },

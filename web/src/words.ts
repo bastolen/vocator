@@ -185,6 +185,8 @@ const en = {
     'template-exists': 'There is already a template with this name. Choose another name.',
     'no-pattern': 'This pattern does not exist any more.',
     'no-form': 'This form does not exist any more.',
+    'no-entry': 'This entry does not exist any more.',
+    'form-has-entries': 'This form has entries, and your role does not let you delete those.',
     'form-not-finished': 'This form is not finished yet.',
     'question-name-fixed': 'The name of a published question cannot change any more.',
     'pattern-not-finished': 'This pattern is not finished yet.',
@@ -885,6 +887,9 @@ const nl: typeof en = {
     'template-exists': 'Er is al een template met deze naam. Kies een andere naam.',
     'no-pattern': 'Dit patroon bestaat niet meer.',
     'no-form': 'Dit formulier bestaat niet meer.',
+    'no-entry': 'Deze inzending bestaat niet meer.',
+    'form-has-entries':
+      'Dit formulier heeft inzendingen, en met jouw rol kun je die niet verwijderen.',
     'form-not-finished': 'Dit formulier is nog niet af.',
     'question-name-fixed': 'De naam van een gepubliceerde vraag kan niet meer wijzigen.',
     'pattern-not-finished': 'Dit patroon is nog niet klaar.',

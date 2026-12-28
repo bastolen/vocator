@@ -27,7 +27,8 @@ const en = {
   copyOf: (name: string) => `Copy of ${name}`,
   copied: (name: string) => `${name} is ready to change`,
   deleteForm: 'Delete form',
-  deleteText: 'The draft and the published version go away. This cannot be undone.',
+  deleteText:
+    'The draft, the published version and all entries go away. The contacts stay. This cannot be undone.',
 
   // The draft and what is published
   version: 'Version',
@@ -184,6 +185,11 @@ const en = {
     'Their answers would then go to that contact. Only use this for an ID that nobody can guess.',
 
   // Texts of the form
+  after: 'After sending',
+  afterKinds: { message: 'Show a message', page: 'Go to another page' },
+  afterText: 'Message',
+  afterLink: 'URL of the page',
+  afterLinkHint: 'The whole website goes there, and not only the form.',
   texts: {
     submit: 'Text of the button',
     required: 'A required question is empty',
@@ -195,10 +201,13 @@ const en = {
     tooLong: 'Text is too long',
     tooLow: 'Number is too low',
     tooHigh: 'Number is too high',
+    wrong: 'Above the list of what is not right',
+    failed: 'Sending did not work',
+    choose: 'First line of a dropdown',
   },
-  messages: 'Error messages',
-  messagesHint: 'What visitors read when an answer is not right.',
-  place: (name: string) => `${name} becomes the number.`,
+  messages: 'Messages',
+  messagesHint: 'What visitors read while they fill in the form.',
+  placeOfNumber: (name: string) => `${name} becomes the number.`,
 
   // What has to change before publishing
   problem: ({ at, problem, detail }: FormProblem, block?: string): string => {
@@ -232,6 +241,16 @@ const en = {
     return `${block}: ${what[problem]}`
   },
   textMissing: (text: string) => `${text}: write a text.`,
+  afterMissing: 'After sending: give a full URL, such as https://example.com',
+
+  // On a website
+  place: 'Place on a website',
+  placeText: 'Copy this code, and paste it in your website where the form should be.',
+  placeCode: 'Copy code',
+  placeDone: 'Done',
+  placeHeight:
+    'The height is right for the form as it is now. You can change the number in the code yourself.',
+  placeFirst: 'Publish the form first. Then you can place it on a website.',
 }
 
 const nl: typeof en = {
@@ -262,7 +281,7 @@ const nl: typeof en = {
   copied: (name) => `Je kunt ${name} nu wijzigen`,
   deleteForm: 'Formulier verwijderen',
   deleteText:
-    'Het concept en de gepubliceerde versie verdwijnen. Je kunt dit niet ongedaan maken.',
+    'Het concept, de gepubliceerde versie en alle inzendingen verdwijnen. De contacten blijven. Je kunt dit niet ongedaan maken.',
 
   version: 'Versie',
   draft: 'Concept',
@@ -417,6 +436,11 @@ const nl: typeof en = {
   externalIdText:
     'Hun antwoorden gaan dan naar dat contact. Gebruik dit alleen voor een ID dat niemand kan raden.',
 
+  after: 'Na het versturen',
+  afterKinds: { message: 'Bericht tonen', page: 'Naar een andere pagina gaan' },
+  afterText: 'Bericht',
+  afterLink: 'URL van de pagina',
+  afterLinkHint: 'De hele website gaat daarheen, en niet alleen het formulier.',
   texts: {
     submit: 'Tekst van de knop',
     required: 'Een verplichte vraag is leeg',
@@ -428,10 +452,13 @@ const nl: typeof en = {
     tooLong: 'Tekst is te lang',
     tooLow: 'Getal is te laag',
     tooHigh: 'Getal is te hoog',
+    wrong: 'Boven de lijst van wat niet klopt',
+    failed: 'Versturen is niet gelukt',
+    choose: 'Eerste regel van een keuzelijst',
   },
-  messages: 'Foutmeldingen',
-  messagesHint: 'Wat bezoekers lezen als een antwoord niet klopt.',
-  place: (name) => `${name} wordt het getal.`,
+  messages: 'Meldingen',
+  messagesHint: 'Wat bezoekers lezen terwijl ze het formulier invullen.',
+  placeOfNumber: (name) => `${name} wordt het getal.`,
 
   problem: ({ at, problem, detail }, block) => {
     if (at === 'blocks') return 'Voeg minstens één vraag toe die bezoekers kunnen invullen.'
@@ -464,6 +491,15 @@ const nl: typeof en = {
     return `${block}: ${what[problem]}`
   },
   textMissing: (text) => `${text}: schrijf een tekst.`,
+  afterMissing: 'Na het versturen: geef een volledige URL, zoals https://voorbeeld.nl',
+
+  place: 'Op een website plaatsen',
+  placeText: 'Kopieer deze code, en plak die in je website op de plek van het formulier.',
+  placeCode: 'Code kopiëren',
+  placeDone: 'Klaar',
+  placeHeight:
+    'De hoogte past bij het formulier zoals het nu is. Je kunt het getal in de code zelf wijzigen.',
+  placeFirst: 'Publiceer het formulier eerst. Daarna kun je het op een website plaatsen.',
 }
 
 export const formWords = { en, nl }

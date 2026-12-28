@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import {
+  formAfter,
   formTexts,
   questionsIn,
   standardFields,
@@ -39,7 +40,7 @@ const user = { may: () => true } as unknown as CurrentUser
 
 function Screen({ published }: { published: ReadonlyMap<string, Question> }) {
   const [content, setContent] = useState<FormContent>({
-    ...{ format: 1, blocks: first, texts: formTexts.en },
+    ...{ format: 1, blocks: first, texts: formTexts.en, after: formAfter.en },
   })
   now = content
   return (

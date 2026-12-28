@@ -123,19 +123,6 @@ export function duplicate(block: FormBlock, blocks: FormBlock[], newId: () => st
   return { ...block, id: newId(), columns }
 }
 
-/** The words of someone in a form, to find out in which direction it reads. */
-export const wordsIn = (blocks: FormBlock[]) =>
-  formLeaves(blocks)
-    .flatMap((block) => {
-      if (block.type === 'heading') return [block.text]
-      if (block.type === 'paragraph') {
-        return block.lines.flatMap(({ text }) => text.map(({ text }) => text))
-      }
-      if (block.type === 'image') return []
-      return [block.title, ...(hasOptions(block) ? block.options.map(({ label }) => label) : [])]
-    })
-    .join('')
-
 /** The default goes along when the value of an option changes or goes away. */
 const withDefault = <B extends WithOptions>(block: B, from: string, to?: string): B => {
   if (block.type !== 'checkboxes') {

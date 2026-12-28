@@ -41,7 +41,7 @@ export function DashboardPage({ account }: { account: ReactNode }) {
   const infos: PartInfo[] = [
     ...Object.keys(coreParts).map((id) => ({
       ...{ id, description: text.about[id] },
-      title: text[id as 'attention' | 'segments' | 'imports' | 'activity'],
+      title: text[id as 'attention' | 'segments' | 'imports' | 'form-entries' | 'activity'],
     })),
     ...added.map(({ id, title, description }) => ({ id, title, description })),
   ]

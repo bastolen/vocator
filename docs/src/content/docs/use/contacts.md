@@ -151,6 +151,7 @@ The page of a contact has a timeline, with the newest first. It shows:
 - the notes of you and your colleagues
 - which [segments](segments.md) the contact joined and left and what caused it, if your role lets you see segments
 - who [exported](export.md) the contact
+- which [forms](form-entries.md) someone sent, with their answers and what changed
 - what [plugins](../plugins/contacts.md#add-to-the-timeline) add
 
 Each item says what happened, who did it or what caused it, and when. A person has a round picture with their

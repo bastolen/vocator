@@ -17,7 +17,12 @@ import {
 } from '@vocator/ui-kit'
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { flushSync } from 'react-dom'
-import type { FormBlock, FormContent, Question } from '../../../server/src/form-content.ts'
+import {
+  directionOf,
+  type FormBlock,
+  type FormContent,
+  type Question,
+} from '../../../server/src/form-content.ts'
 import type { FormProblem } from '../../../server/src/form-problems.ts'
 import { stepOf, useHistory } from '../editor/history.ts'
 import { AddMenu, DragShown, filled, Path, sticky, stickyAdder } from '../editor/parts.tsx'
@@ -45,7 +50,7 @@ import { useRoom } from '../use-room.ts'
 import { words } from '../words.ts'
 import { duplicate, isColumns, newBlock, type FormAdded } from './blocks.ts'
 import { AnyBlock, formIcons, type FormTools } from './form-block.tsx'
-import { deskColor, directionOf, FormPaper } from './form-look.tsx'
+import { deskColor, FormPaper } from './form-look.tsx'
 import { FormSettings } from './form-settings.tsx'
 import { useNameOfKind, usePluginQuestions } from './plugin-questions.tsx'
 import { submitLook } from './question-look.tsx'
@@ -53,14 +58,14 @@ import { QuestionPanel, useKindGroups } from './question-panel.tsx'
 import { formWords } from './words.ts'
 
 /** What Undo can change. */
-type Made = Pick<FormContent, 'blocks' | 'texts'>
+type Made = Pick<FormContent, 'blocks' | 'texts' | 'after'>
 
 /**
  * The form itself, where someone writes, adds and moves questions. It works as the editor for emails,
  * and shares its parts with it.
  */
 export function FormEditor({
-  content: { blocks, texts },
+  content: { blocks, texts, after },
   published,
   onChange,
   problems,
@@ -98,7 +103,7 @@ export function FormEditor({
   const adder = useRef<HTMLDivElement>(null)
   // The space below it is that of `Page`.
   const { element: desk, room } = useRoom({ least: 200 })
-  const history = useHistory<FormBlock, Made>({ blocks, texts }, onChange)
+  const history = useHistory<FormBlock, Made>({ blocks, texts, after }, onChange)
   const { now } = history
   const nameOfKind = useNameOfKind()
   const { iconOf } = usePluginQuestions()
@@ -140,7 +145,7 @@ export function FormEditor({
     if (!side?.parentElement?.checkVisibility()) flushSync(() => setSheet(true))
     goTo(field)
   }
-  go.current = (at) => void (at.startsWith('texts-') ? openSettings(at) : goTo(at))
+  go.current = (at) => void (/^(texts|after)-/.test(at) ? openSettings(at) : goTo(at))
 
   /** The form itself is everywhere where no question is. */
   function press(event: MouseEvent) {
@@ -362,7 +367,14 @@ export function FormEditor({
 
   const settings = (
     <FormSettings
-      {...{ texts, problems, say }}
+      {...{ texts, after, problems, say }}
+      onAfter={(change) =>
+        history.save(
+          { after: { ...history.all.current.after, ...change } },
+          // Another choice is a step of its own.
+          'type' in change ? '' : `after ${Object.keys(change)}`,
+        )
+      }
       onChange={(change) =>
         history.save(
           { texts: { ...history.all.current.texts, ...change } },

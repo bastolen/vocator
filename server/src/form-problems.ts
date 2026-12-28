@@ -15,7 +15,7 @@ import {
 import { isCountry } from './fuzzy.ts'
 
 export interface FormProblem {
-  /** `blocks`, `texts-submit` with the key of a text, or the id of a block. */
+  /** `blocks`, `texts-submit` with the key of a text, `after-text`, `after-link`, or the id of a block. */
   at: string
   problem:
     /** There is no question yet. */
@@ -61,6 +61,8 @@ function fitsDefault(rules: FieldRules, value: unknown) {
 }
 
 const isEmpty = (text?: string) => !text?.trim()
+
+const isWebAddress = (link = '') => /^https?:/i.test(link.trim()) && !linkProblem(link.trim())
 
 function optionProblems({ options }: WithOptions): Kind[] {
   if (!options.length) return ['no-options']
@@ -110,8 +112,7 @@ function ownProblems(block: Question): Kind[] {
     case 'consent': {
       const { link, linkText } = block
       if (isEmpty(link) && isEmpty(linkText)) return []
-      const isWeb = /^https?:/i.test(link?.trim() ?? '')
-      return isEmpty(linkText) || !isWeb || linkProblem(link!.trim()) ? ['link'] : []
+      return isEmpty(linkText) || !isWebAddress(link) ? ['link'] : []
     }
     default:
       return []
@@ -126,7 +127,7 @@ export type BaseOf = (block: PluginQuestion) => FieldType | undefined
  * their questions, and pictures that are gone, is in forms.ts.
  */
 export function findFormProblems(
-  { blocks, texts }: FormContent,
+  { blocks, texts, after }: FormContent,
   fields: FormField[],
   baseOf: BaseOf,
 ): FormProblem[] {
@@ -176,5 +177,7 @@ export function findFormProblems(
     filled.add(block.field)
   }
   for (const key of formTextKeys) if (isEmpty(texts[key])) add(`texts-${key}`, 'text')
+  if (after.type === 'message' && isEmpty(after.text)) add('after-text', 'text')
+  if (after.type === 'page' && !isWebAddress(after.link)) add('after-link', 'link')
   return problems
 }

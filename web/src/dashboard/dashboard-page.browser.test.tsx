@@ -159,6 +159,20 @@ test('on a phone the whole line opens what needs attention', async () => {
   await expect.element(page.getByText('Open commands')).not.toBeInTheDocument()
 })
 
+test('form entries link to the entry, and say who sent it when that is known', async () => {
+  const entry = { at: '2027-01-14T10:00:00Z', form: { id: 'f', name: 'Open day' } }
+  const data = [
+    { ...entry, id: 'e1', contact: 'Ada' },
+    { ...entry, id: 'e2', contact: null },
+  ]
+  await open({ 'form-entries': [{ ...fresh, data }] }, { bar: false })
+  const links = page.getByRole('link', { name: 'Open day' })
+  await expect.element(links.first()).toHaveAttribute('href', '/forms/f/entries/e1')
+  expect(links.elements()).toHaveLength(2)
+  expect(page.getByText(/Ada/).elements()).toHaveLength(1)
+  await expect.element(page.getByRole('link', { name: 'All forms' })).toBeVisible()
+})
+
 const nothing = { ...fresh, data: { rows: [], more: 0 } }
 const three = {
   attention: [nothing],
@@ -293,4 +307,16 @@ test('a change that is not saved goes back', async () => {
   )
   await page.getByRole('button', { name: 'Remove \u2068Segments\u2069' }).click()
   await vi.waitFor(() => expect(inColumns()[1]).toEqual(['Segments']))
+})
+
+test('someone can add the new form entries, with a line about them', async () => {
+  await open(
+    { ...three, 'form-entries': [{ ...fresh, data: [] }] },
+    { others: [{ id: 'form-entries', isNew: false }] },
+  )
+  await arrange()
+  await page.getByRole('button', { name: 'Add a part' }).click()
+  await expect.element(page.getByText('What people sent with your forms.')).toBeVisible()
+  await page.getByRole('button', { name: 'Add \u2068New form entries\u2069' }).click()
+  await vi.waitFor(() => expect(inColumns().flat()).toContain('New form entries'))
 })

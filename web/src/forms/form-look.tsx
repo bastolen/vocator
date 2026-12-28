@@ -1,21 +1,16 @@
 import { cx, useWords } from '@vocator/ui-kit'
 import type { ReactNode, Ref } from 'react'
 import {
+  directionOf,
   isQuestion,
   type FormBlock,
   type FormContent,
 } from '../../../server/src/form-content.ts'
 import { EmailPicture } from '../emails/media.tsx'
-import { isColumns, wordsIn } from './blocks.ts'
+import { isColumns } from './blocks.ts'
 import { columnStyle } from './form-block.tsx'
 import { headingLook, headingSizes, LinesLook, QuestionLook, submitLook } from './question-look.tsx'
 import { formWords } from './words.ts'
-
-const rightToLeft = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}]/u
-
-/** A form reads in the direction of the first letter in it, whatever the language of Vocator is. */
-export const directionOf = (blocks: FormBlock[]) =>
-  rightToLeft.test(wordsIn(blocks).match(/\p{L}/u)?.[0] ?? '') ? 'rtl' : 'ltr'
 
 /** Behind the form, as on a page of its own. */
 export const deskColor = '#fbeef2'

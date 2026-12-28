@@ -23,6 +23,7 @@ const roles: { name: string; description: string; permissions: Permissions }[] =
       ...{ 'emails.view': 'all', 'emails.edit': 'all', 'emails.delete': 'all' },
       ...{ 'patterns.view': 'all', 'patterns.edit': 'all', 'patterns.delete': 'all' },
       ...{ 'forms.view': 'all', 'forms.edit': 'all', 'forms.delete': 'all' },
+      ...{ 'entries.view': 'all', 'entries.edit': 'all', 'entries.delete': 'all' },
       'hello.greet': 'all',
     },
   },

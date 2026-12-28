@@ -66,6 +66,15 @@
         "base": "number"
       }
     ],
+    "spamChecks": [
+      {
+        "key": "links",
+        "title": "Many links in one answer",
+        "titles": {
+          "nl": "Veel links in één antwoord"
+        }
+      }
+    ],
     "mergeSources": [
       {
         "key": "greeting",

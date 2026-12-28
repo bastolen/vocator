@@ -116,7 +116,8 @@ test('every tool adds what someone asks for, and leaves the rest alone', async (
     .execute()
   const { tools } = await about()
   expect(tools.map(({ key }: { key: string }) => key)).toEqual([
-    ...['contacts', 'contact-fields', 'visitors', 'emails', 'patterns', 'forms', 'dashboard'],
+    ...['contacts', 'contact-fields', 'visitors', 'emails', 'patterns', 'forms', 'form-entries'],
+    'dashboard',
   ])
   const tables: Record<string, number> = {
     ...{ contacts: 0, visitors: 0, emails: 1, patterns: 2, forms: 3, dashboard: 0 },
@@ -131,6 +132,10 @@ test('every tool adds what someone asks for, and leaves the rest alone', async (
     const after = await counts()
     expect(after).toEqual(before.map((n, at) => (at === tables[key] ? n + 307 : n)))
   }
+  const entries = await db.selectFrom('formEntries').select(['spam', 'contactId']).execute()
+  expect(entries).toHaveLength(307)
+  // As in Vocator itself, what looks like spam belongs to nobody.
+  expect(entries.filter(({ spam, contactId }) => spam && contactId)).toEqual([])
   expect(
     await db.selectFrom('contacts').selectAll().where('id', '=', mine!.id).execute(),
   ).toEqual([mine])

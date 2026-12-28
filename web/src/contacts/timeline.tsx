@@ -8,6 +8,7 @@ import {
   FileArrowDownIcon,
   FileArrowUpIcon,
   FunnelSimpleIcon,
+  ListChecksIcon,
   NoteIcon,
   PencilSimpleIcon,
   PuzzlePieceIcon,
@@ -43,6 +44,7 @@ import type { FieldValue } from '../../../server/src/field-types.ts'
 import { runsOf } from '../../../server/src/timeline-runs.ts'
 import { ShownValue } from '../fields/field-value.tsx'
 import type { ContactField } from '../fields/use-fields.ts'
+import { ShownAnswer, useTitleOf } from '../forms/shown-answer.tsx'
 import { useContactEventTypes } from '../plugin-parts.tsx'
 import { useWhen } from '../when.ts'
 import { words } from '../words.ts'
@@ -93,6 +95,7 @@ export function ContactTimeline({
   const choices: Only[] = [
     ...(['', 'people', 'notes', 'changes'] as const),
     ...(may('segments.view') ? ['segments' as const] : []),
+    ...(may('forms.view') ? ['forms' as const] : []),
     ...(plugins.length ? ['plugins' as const] : []),
   ]
   const nameOf = (choice: Only) =>
@@ -243,6 +246,7 @@ function useItem(
   const reasonOf = useReason(fields)
   const changesOf = useChanges(fields)
   const plugins = useContactEventTypes()
+  const titleOf = useTitleOf()
   const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short' })
   const listOf = (names: string[]) =>
     new Intl.ListFormat(locale, { type: 'unit' }).format(names.map(isolate))
@@ -323,6 +327,45 @@ function useItem(
     if (kind === 'contact.exported') {
       const { exported = 1 } = details
       return { title: text.exported(exported, number(exported)), icon: FileArrowDownIcon }
+    }
+    if (kind === 'form.sent') {
+      const { answers = [] } = event
+      const changes = changesOf(event)
+      const { fold: _, detail: tags } = changed(event, true)
+      return {
+        ...{ title: text.sent(isolate(details.form?.name ?? '')), icon: ListChecksIcon },
+        detail: stack(
+          changes.length > 0 && text.manyChanged(changes.length, number(changes.length)),
+          tags,
+        ),
+        ...(answers.length + changes.length > 0 && {
+          fold: {
+            ...(answers.length
+              ? { show: text.showAnswers, hide: text.hideAnswers }
+              : { show: text.showChanges, hide: text.hideChanges }),
+            content: (
+              <span className="flex flex-col gap-3">
+                {answers.length > 0 && (
+                  <Changes
+                    items={answers.map((answer) => ({
+                      name: <bdi>{titleOf(answer)}</bdi>,
+                      now: <ShownAnswer answer={answer} />,
+                    }))}
+                  />
+                )}
+                {changes.length > 0 && (
+                  <>
+                    {answers.length > 0 && (
+                      <span className="text-small font-semibold">{text.inContact}</span>
+                    )}
+                    <Changes items={changes} />
+                  </>
+                )}
+              </span>
+            ),
+          },
+        }),
+      }
     }
     if (kind === 'contact.changed') {
       const { main = {}, fields = {}, owner, addedTags = [], removedTags = [] } = details
@@ -450,6 +493,19 @@ function useReason(fields: ContactField[]) {
         </>
       )
       return { icon: FileArrowUpIcon, title, detail: stack(...more) }
+    }
+    if (details.form) {
+      const { id, name, entry } = details.form
+      const isSent = kind === 'form.sent'
+      const words = isSent ? text.entry : <bdi>{name}</bdi>
+      const link = id && entry && (
+        <TextLink to={`/forms/${id}/entries/${entry}`}>{words}</TextLink>
+      )
+      return {
+        icon: ListChecksIcon,
+        title: isSent ? (link ?? text.byForm) : <>{text.byForm} {link ?? words}</>,
+        detail: stack(...more),
+      }
     }
     if (userName) return { person: userName, detail: stack(itsApp, itsPlugin, ...more) }
     if (itsApp) return { icon: WebhooksLogoIcon, title: itsApp, detail: stack(...more) }

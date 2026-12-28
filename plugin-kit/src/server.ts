@@ -240,7 +240,49 @@ export interface FormQuestion<Settings = unknown> {
   settings: { parse(value: unknown): Settings }
   /** What someone still has to do before the form can be published. */
   findProblems?(settings: Settings): { text: string; texts?: Record<string, string> }[]
+  /**
+   * The part below the title, as HTML for visitors. It has to work without JavaScript, because scripts
+   * do not run in it. Put everything that someone wrote in it with `text`.
+   */
+  draw(settings: Settings, tools: FormTools): string
+  /**
+   * Makes the answer of what the fields with your `name` sent, or `null` when it is empty. Throw an error
+   * when it is not right. Without this, it is the first one, read as the `base` of the question.
+   */
+  read?(sent: string[], settings: Settings): string | number | boolean | string[] | null
 }
+
+/** What a question gets to draw itself in a form. */
+export interface FormTools {
+  /** The `name` of every field in it. */
+  name: string
+  /** The `id` for the field, or the start of it when there are more. */
+  id: string
+  /** Attributes for every field, such as `aria-describedby` and `required`. They are safe already. */
+  attributes: string
+  /** What someone sent before, when another answer was not right. It is empty at the start. */
+  sent: string[]
+  /** Makes a text safe for in HTML, also in an attribute with double quotes. */
+  text(text: string): string
+}
+
+/** An entry that a spam check looks at. */
+export interface FormVisit {
+  form: { id: string; name: string }
+  /** By the name of the question. Answers for sensitive contact fields are not in it. */
+  answers: Record<string, string | number | boolean | string[]>
+  address?: string
+  /** The page with the form, when the browser says so. */
+  page?: string
+  /** How long someone took to fill it in. */
+  seconds: number
+}
+
+/**
+ * Whether an entry looks like spam. Vocator only asks when its own checks found nothing, and does not
+ * wait longer than five seconds. Without an answer, it is not spam.
+ */
+export type SpamCheck = (visit: FormVisit) => boolean | Promise<boolean>
 
 /**
  * A few blocks that are ready to insert in an email. The blocks are written as in a theme.
@@ -652,6 +694,8 @@ export interface PluginContext {
   addEmailPattern(key: string, pattern: EmailPattern): void
   /** Says how a question for forms works, by its key under `questions` in the package.json. */
   addFormQuestion<Settings>(key: string, question: FormQuestion<Settings>): void
+  /** Looks for spam in the entries of forms, by its key under `spamChecks` in the package.json. */
+  addSpamCheck(key: string, check: SpamCheck): void
 }
 
 /** The default export of a plugin's `src/server.ts`. */

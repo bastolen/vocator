@@ -1,4 +1,4 @@
-import { FormContent, formTexts, type FormBlock } from '../../form-content.ts'
+import { formAfter, FormContent, formTexts, type FormBlock } from '../../form-content.ts'
 import { newRevision, past, pick, random, since, unique, type Tool } from '../tool.ts'
 
 const titles = [
@@ -53,7 +53,7 @@ export default {
   async add(db, count) {
     const makers = await db.selectFrom('users').select('id').where('active', '=', true).execute()
     const make = (title: string) =>
-      FormContent.parse({ format: 1, blocks: makeBlocks(title), texts: formTexts.en })
+      FormContent.parse({ format: 1, blocks: makeBlocks(title), texts: formTexts.en, after: formAfter.en })
     const forms = Array.from({ length: count }, (_, n) => {
       const name = pick(titles)
       const live = make(name)
