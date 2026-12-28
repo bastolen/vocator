@@ -10,6 +10,7 @@ import { Editor } from '../emails/editor.tsx'
 import { InPageContext } from '../emails/in-page.ts'
 import '../style.css'
 import { NewPage } from './new-page.tsx'
+import { PagePreview } from './page-preview.tsx'
 
 const user = { may: () => true } as unknown as CurrentUser
 
@@ -180,4 +181,27 @@ test('a page can have a form, and an email cannot', async () => {
     made.mock.lastCall![0].blocks!.flatMap((block) => (block.type === 'form' ? [block.form] : []))
   expect(chosen()).toEqual(['f2'])
   await expect.element(page.getByText(/Newsletter.*is not published yet, so visitors/)).toBeVisible()
+})
+
+test('the preview shows a page as a contact gets it', async () => {
+  const people = { contacts: [{ id: 'ada', firstName: 'Ada', lastName: 'Bakker' }] }
+  const preview = (
+    <PagePreview
+      {...{ id: 'one', name: 'Courses', revision: 'r1', published: false, which: 'draft' }}
+      onWhich={() => {}}
+    >
+      A draft
+    </PagePreview>
+  )
+  await open(preview, () => people)
+  const address = () => document.querySelector('iframe')?.getAttribute('src')
+  await expect.poll(address).toBe('/auth/api/pages/one/preview?revision=r1')
+  await page.getByRole('combobox', { name: 'Shown to' }).click()
+  await page.getByRole('option', { name: 'A contact who comes from an email' }).click()
+  // Until someone chose a contact, it is the page for everyone.
+  expect(address()).toBe('/auth/api/pages/one/preview?revision=r1')
+  await page.getByText('Find a contact').click()
+  await page.getByRole('combobox', { name: /search/i }).fill('ada')
+  await page.getByRole('option', { name: /Ada/ }).click()
+  await expect.poll(address).toBe('/auth/api/pages/one/preview?revision=r1&contact=ada')
 })

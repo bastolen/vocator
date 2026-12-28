@@ -6,7 +6,6 @@ import { isInBroadcast } from './broadcasts.ts'
 import { refuseWhileLive } from './campaign-live.ts'
 import { record } from './activity.ts'
 import { Email } from './auth.ts'
-import { currentId, noContact } from './contacts.ts'
 import {
   Content,
   findProblems,
@@ -38,7 +37,7 @@ import { previewHeaders } from './headers.ts'
 import type { Mail } from './mail.ts'
 import { openCovers } from './email-blocks/old-cover.ts'
 import { exampleCode, linksFor, readKnown, readSample } from './merge-sources.ts'
-import { hidden, hideSensitive, readPerson } from './merge-values.ts'
+import { hidden, hideSensitive, readPerson, visibleContact } from './merge-values.ts'
 import { withSources } from './old-fields.ts'
 import { findPatternProblems, readContent, withPatterns } from './patterns.ts'
 import { notAllowed } from './permissions.ts'
@@ -410,14 +409,7 @@ export function emailsRouter(options: Options) {
 
   /** The details of a contact that this person may see, without what is sensitive for them. */
   async function findPerson(user: User, contact: string, used: string[]) {
-    const contactId = await currentId(db, contact)
-    const found = await db
-      .selectFrom('contacts')
-      .select('id')
-      .where('id', '=', contactId)
-      .where(user.reach('contacts.view', 'contacts.ownerId'))
-      .executeTakeFirst()
-    if (!found) throw noContact()
+    const contactId = await visibleContact(db, contact, user)
     const person = await readPerson(db, contactId, used, { values, timeZone })
     const links = linksFor(maker.publicUrl, exampleCode)
     return { ...(await hideSensitive(db, person, used, user)), ...links }

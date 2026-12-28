@@ -96,6 +96,11 @@ const en = {
   settings: 'Settings',
   preview: 'Preview',
   previewOf: (name: string) => `Preview of ${name}`,
+  shownFor: 'Shown to',
+  everyone: 'Everyone',
+  fromEmail: 'A contact who comes from an email',
+  personalText:
+    'Someone who opens this page from an email sees their own details. Everyone else sees the words for when a merge tag is empty.',
   tryForm: 'You can try the form. Vocator does not save what you send here.',
 
   // How often visitors got it
@@ -224,6 +229,11 @@ const nl: typeof en = {
   settings: 'Instellingen',
   preview: 'Voorbeeld',
   previewOf: (name) => `Voorbeeld van ${name}`,
+  shownFor: 'Getoond aan',
+  everyone: 'Iedereen',
+  fromEmail: 'Een contact dat uit een e-mail komt',
+  personalText:
+    'Wie deze pagina opent vanuit een e-mail ziet de eigen gegevens. Alle anderen zien de woorden voor als een merge tag leeg is.',
   tryForm: 'Je kunt het formulier uitproberen. Vocator bewaart niet wat je hier verstuurt.',
 
   views: 'Weergaven',

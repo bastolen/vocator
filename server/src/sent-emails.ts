@@ -16,6 +16,7 @@ import { hidden, hideSensitive } from './merge-values.ts'
 import type { Finished } from './finished-html.ts'
 import { fieldsOfRun } from './run-values.ts'
 import type { Sending } from './sending.ts'
+import { linksToPages } from './personal-pages.ts'
 import { drawPage, languageOf } from './small-page.ts'
 import { withLine } from './unsubscribe-line.ts'
 import type { Line } from './unsubscribe-text.ts'
@@ -141,15 +142,19 @@ export function viewRouter(db: Kysely<Database>, publicUrl: string) {
     const found = /^[\w-]{32}$/.test(code) ? await find(code) : undefined
     if (!found) return void response.status(404).send(drawPage(language, 'gone'))
     // Clicks count here too, but looking at the email here is not an open.
-    const linkTo = found.followsClicks ? followedLink(publicUrl, code) : undefined
-    response.send(fillHtml(shown(found).html, found.filled, linkTo))
+    const { filled: person, pageCode } = found
+    const made = shown(found)
+    const linkTo = found.followsClicks
+      ? followedLink(publicUrl, code)
+      : await linksToPages(db, publicUrl, made, { person, code: pageCode })
+    response.send(fillHtml(made.html, person, linkTo))
   })
 
   const find = (code: string) =>
     db
       .selectFrom('sentEmails')
       .innerJoin('emailHtml', 'emailHtml.id', 'htmlId')
-      .select(['html', 'plain', 'filled', 'line', 'followsClicks'])
+      .select(['html', 'plain', 'filled', 'line', 'followsClicks', 'pageCode'])
       .where('code', '=', code)
       .executeTakeFirst()
 

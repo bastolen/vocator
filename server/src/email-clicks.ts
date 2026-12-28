@@ -5,11 +5,19 @@ import { Router, type Request, type Response } from 'express'
 import { sql, type Generated, type Kysely } from 'kysely'
 import { addEvent, type ContactChanges } from './contact-events.ts'
 import { contactWasActive } from './contacts.ts'
-import { addressOf, asTag, escape, fill, type Pieces, type WebLink } from './email-render.ts'
+import {
+  addressOf,
+  asTag,
+  escape,
+  fill,
+  linksIn,
+  type Pieces,
+  type WebLink,
+} from './email-render.ts'
 import type { OpensWay } from './email-following.ts'
-import type { Finished } from './finished-html.ts'
 import { pixelHeaders, redirectHeaders } from './headers.ts'
 import { isPerson } from './page-views.ts'
+import { isCode, toPersonalPage } from './personal-pages.ts'
 import { drawPage, languageOf } from './small-page.ts'
 import { beforeEnd } from './unsubscribe-line.ts'
 
@@ -51,8 +59,6 @@ const mostClicks = 200
 const keepCodes = 90
 
 const site = (publicUrl: string) => publicUrl.replace(/\/+$/, '')
-const isCode = (text: unknown): text is string =>
-  typeof text === 'string' && /^[\w-]{32}$/.test(text)
 
 /** Gives the links in an email that goes through Vocator their address. */
 export const followedLink =
@@ -84,6 +90,7 @@ export const forgetOpenCodes = (db: Kysely<Database>) =>
 
 interface Options {
   db: Kysely<Database>
+  publicUrl: string
   /** Whether a colleague asks for it. What they click does not count. */
   isColleague: (request: Request, response: Response) => Promise<boolean>
   patience?: number
@@ -95,7 +102,12 @@ type Told = (click: ClickedEmail) => Promise<unknown>
  * Counts who clicks and opens. The links in an email go to `/r/<code>/<number>`, and the picture for
  * opens is at `/r/<code>.gif`. It stores nothing about the device or the address of who does it.
  */
-export function createEmailClicks({ db, isColleague, patience = usualPatience }: Options) {
+export function createEmailClicks({
+  db,
+  publicUrl,
+  isColleague,
+  patience = usualPatience,
+}: Options) {
   const listeners: Told[] = []
   const router = Router()
 
@@ -128,13 +140,14 @@ export function createEmailClicks({ db, isColleague, patience = usualPatience }:
     const row = await db
       .selectFrom('sentEmails')
       .innerJoin('emailHtml', 'emailHtml.id', 'htmlId')
-      .select(['sentEmails.id', 'followsClicks', 'filled', 'html', 'plain'])
+      .select(['sentEmails.id', 'followsClicks', 'filled', 'html', 'plain', 'pageCode'])
       .where('code', '=', code)
       .executeTakeFirst()
     const link = row && linksIn(row).find((link) => link.number === number)
     if (!link) return
-    const address = addressOf(link, row.filled)
-    if (!URL.canParse(address)) return
+    const written = addressOf(link, row.filled)
+    if (!URL.canParse(written)) return
+    const address = await toPersonalPage(db, publicUrl, written, row.pageCode)
     return { id: row.id, followsClicks: row.followsClicks, number, address, link: nameOf(link) }
   }
 
@@ -262,10 +275,6 @@ export function createEmailClicks({ db, isColleague, patience = usualPatience }:
     whenClicked: (tell: Told) => void listeners.push(tell),
   }
 }
-
-/** All links in it, each number once. */
-const linksIn = ({ html, plain }: Finished): WebLink[] =>
-  [...html, ...plain].filter((piece) => typeof piece === 'object' && 'address' in piece)
 
 /** The same for everyone who got it, so it never has the value of a field in it. */
 const nameOf = ({ address }: WebLink) => fill(address, asTag)

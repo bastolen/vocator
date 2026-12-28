@@ -1,6 +1,8 @@
 import { DesktopIcon, DeviceMobileIcon } from '@phosphor-icons/react'
-import { Segmented, Stack, useWords } from '@vocator/ui-kit'
+import { useUser } from '@vocator/plugin-kit/screen'
+import { Segmented, SelectField, Stack, useWords } from '@vocator/ui-kit'
 import { useState } from 'react'
+import { ContactChoice } from '../contacts/contact-choice.tsx'
 import { Which, type Version } from '../editor/versions.tsx'
 import { emailWords } from '../emails/words.ts'
 import { usePhone } from '../use-phone.ts'
@@ -28,31 +30,56 @@ export function PagePreview({
   children: string
 }) {
   const text = useWords(pageWords)
-  const { width: widthLabel, computer, phone } = useWords(emailWords)
+  const { width: widthLabel, computer, phone, contact: contactLabel, findContact } =
+    useWords(emailWords)
+  const { may } = useUser()
   const onPhone = usePhone()
   const [width, setWidth] = useState<'computer' | 'phone'>(onPhone ? 'phone' : 'computer')
-  const search = new URLSearchParams({ revision, ...(which === 'live' && { version: 'live' }) })
+  const [shownFor, setShownFor] = useState<'everyone' | 'contact'>('everyone')
+  const [contact, setContact] = useState<{ id: string; name: string }>()
+  const search = new URLSearchParams({
+    revision,
+    ...(which === 'live' && { version: 'live' }),
+    ...(shownFor === 'contact' && contact && { contact: contact.id }),
+  })
   const address = `/auth/api/pages/${id}/preview?${search}`
   return (
     <Stack>
-      <Which
-        {...{ text, published, which, onWhich }}
-        more={
-          <div className="ms-auto max-sm:ms-0">
-            <Segmented
-              label={widthLabel}
-              value={width}
-              onChange={setWidth}
+      <Which {...{ text, published, which, onWhich }}>{children}</Which>
+      <div className="flex flex-wrap items-end gap-4 *:min-w-0">
+        {may('contacts.view') && (
+          <div className="w-80 max-sm:w-full">
+            <SelectField
+              label={text.shownFor}
+              value={shownFor}
+              onChange={(shownFor) => setShownFor(shownFor as 'everyone' | 'contact')}
               options={[
-                { value: 'computer', label: computer, icon: DesktopIcon },
-                { value: 'phone', label: phone, icon: DeviceMobileIcon },
+                { value: 'everyone', label: text.everyone },
+                { value: 'contact', label: text.fromEmail },
               ]}
             />
           </div>
-        }
-      >
-        {children}
-      </Which>
+        )}
+        {shownFor === 'contact' && (
+          <div className="w-72 max-sm:w-full">
+            <ContactChoice
+              label={contactLabel}
+              placeholder={findContact}
+              value={contact}
+              onChange={setContact}
+            />
+          </div>
+        )}
+        <Segmented
+          label={widthLabel}
+          value={width}
+          onChange={setWidth}
+          options={[
+            { value: 'computer', label: computer, icon: DesktopIcon },
+            { value: 'phone', label: phone, icon: DeviceMobileIcon },
+          ]}
+        />
+      </div>
       {/* On a small window the page of a computer scrolls, also with the keyboard. */}
       <div
         role="region"

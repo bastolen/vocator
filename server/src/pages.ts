@@ -3,12 +3,13 @@ import { Router, type Request, type RequestHandler } from 'express'
 import { sql, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { record, type Kind } from './activity.ts'
-import { Words, type KnownFields, type Problem } from './email-content.ts'
+import { Words, type KnownFields, type Person, type Problem } from './email-content.ts'
 import { escape, fillHtml, type Pieces } from './email-render.ts'
 import { fail, isTaken } from './errors.ts'
 import { lockHtml } from './finished-html.ts'
-import { pageHeaders, pagePreviewHeaders, type PageNeeds } from './headers.ts'
+import { pageHeaders, pagePreviewHeaders, personalHeaders, type PageNeeds } from './headers.ts'
 import { readPageKnown } from './merge-sources.ts'
+import { visibleContact } from './merge-values.ts'
 import {
   addressFrom,
   addressProblem,
@@ -24,6 +25,7 @@ import { renderPage, type MadePage } from './page-render.ts'
 import { countView, isPerson, readViews, recentViews } from './page-views.ts'
 import { findBlocks, readContent, withPatterns } from './patterns.ts'
 import { findGone, keepPagePictures, picturesOf } from './pictures.ts'
+import { codeName, personalIn, readForPage, readVisitor } from './personal-pages.ts'
 import type { Maker, PluginBlocks } from './plugin-blocks.ts'
 import { defaultTheme, themeOf } from './themes.ts'
 
@@ -75,7 +77,11 @@ const Draft = z.object({
   to: Revision,
 })
 const Period = z.object({ days: z.coerce.number().int().min(1).max(366).default(30) })
-const Shown = z.object({ version: z.literal('live').optional() })
+const Shown = z.object({
+  version: z.literal('live').optional(),
+  /** Shows the page as this contact gets it from an email. */
+  contact: z.uuid().optional(),
+})
 
 interface Options {
   db: Kysely<Database>
@@ -135,7 +141,7 @@ export function pagesRouter({ db, allow, maker, timeZone }: Options) {
   /** The page as visitors get it, or as it will be, for in a frame. */
   router.get('/:id/preview', allow('pages.view'), async (request, response) => {
     const { id } = Id.parse(request.params)
-    const { version } = Shown.parse(request.query)
+    const { version, contact } = Shown.parse(request.query)
     const page = await db
       .selectFrom('pages')
       .select(['address', 'isHome', 'draft', 'made'])
@@ -143,8 +149,12 @@ export function pagesRouter({ db, allow, maker, timeZone }: Options) {
       .executeTakeFirst()
     if (!page || (version && !page.made)) throw noPage()
     const made = version ? page.made! : await makePage(db, page.draft, plugins)
+    const contactId = contact && (await visibleContact(db, contact, request.user))
+    const person = contactId
+      ? await readForPage(db, contactId, personalIn(made.html), { plugins, timeZone })
+      : {}
     // Without this, a link would open inside the frame.
-    const shown = fillPage(made.html, publicUrl, page)
+    const shown = fillPage(made.html, publicUrl, page, person)
       .replace('<head>', '<head>\n<base target="_blank">')
       // Someone can try a form here, and Vocator does not save what they send.
       .replaceAll(' data-vocator-form="', ' data-preview data-vocator-form="')
@@ -405,7 +415,7 @@ export function publicPages(
   maker: Maker,
   timeZone: () => Promise<string>,
 ): RequestHandler {
-  const { publicUrl } = maker
+  const { publicUrl, plugins } = maker
   return async (request, response, next) => {
     if (!['GET', 'HEAD'].includes(request.method)) return next()
     const address = request.path.replace(/^\/|\/+$/g, '').toLowerCase()
@@ -418,10 +428,17 @@ export function publicPages(
     if (page) {
       if (!page.made) return next()
       const { html, styles } = page.made
+      const code = request.query[codeName]
+      const person = await readVisitor(db, code, html, { plugins, timeZone }).catch((error) => {
+        // Then it is the page for everyone.
+        console.error('Vocator could not fill in a landing page.', error)
+        return {}
+      })
       response
         .set(pageHeaders(styles, needsOf(page.made, maker)))
+        .set(code === undefined ? {} : personalHeaders)
         .type('html')
-        .send(fillPage(html, publicUrl, page))
+        .send(fillPage(html, publicUrl, page, person))
       // After the answer, so nobody waits for it and a mistake does not take the page away.
       if (isPerson(request)) {
         try {
@@ -585,10 +602,18 @@ function needsOf(
   }
 }
 
-/** Fills in what someone only knows at a visit. The address of Vocator can change. */
-function fillPage(html: Pieces, publicUrl: string, page: { address: string; isHome: boolean }) {
+/**
+ * Fills in what someone only knows at a visit. The address of Vocator can change. Without a person,
+ * it has the words for an empty field.
+ */
+function fillPage(
+  html: Pieces,
+  publicUrl: string,
+  page: { address: string; isHome: boolean },
+  person: Person = {},
+) {
   const site = siteOf(publicUrl)
-  return fillHtml(html, { 'page:site': site, 'page:url': site + pathOf(page) })
+  return fillHtml(html, { ...person, 'page:site': site, 'page:url': site + pathOf(page) })
 }
 
 /** With the picture for social media, which is not in a block. */

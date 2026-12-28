@@ -213,7 +213,7 @@ export async function createApp({
   app.use('/v', viewRouter(db, publicUrl))
   // Where the links in emails go, which count clicks. A colleague is someone who is logged in here.
   const emailClicks = createEmailClicks({
-    db,
+    ...{ db, publicUrl },
     isColleague: async (request, response) =>
       Boolean(request.headers.cookie && (await auth.findUser(request, response)).user),
     patience: clickPatience,

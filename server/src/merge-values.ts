@@ -1,5 +1,6 @@
 import type { Database, MergeValues, User } from '@vocator/plugin-kit/server'
 import type { Kysely } from 'kysely'
+import { currentId, noContact } from './contacts.ts'
 import { maySeeSensitive, readFields, type ContactField } from './contact-fields.ts'
 import type { Person } from './email-content.ts'
 import type { FieldValue } from './field-types.ts'
@@ -9,6 +10,11 @@ interface Tools {
   /** What fills in the fields of plugins, by the id of the source. */
   values: Map<string, MergeValues>
   timeZone: () => Promise<string>
+  /**
+   * How long to wait for a plugin, in milliseconds. With this, one that is late or has a mistake
+   * gives nothing. Without it, the whole email waits.
+   */
+  patience?: number
 }
 
 /** The languages that a yes or a no can be in. For another one, it is English. */
@@ -75,7 +81,7 @@ export async function readPerson(
   db: Kysely<Database>,
   contactId: string,
   used: string[],
-  { values, timeZone }: Tools,
+  { values, timeZone, patience }: Tools,
 ): Promise<Person> {
   const contact = await db
     .selectFrom('contacts')
@@ -102,12 +108,28 @@ export async function readPerson(
   for (const source of sources) {
     const read = values.get(source)
     if (!read) continue
-    const found = await within(10_000, read(db, contactId))
+    const found = await within(patience ?? 10_000, read(db, contactId)).catch((error) => {
+      if (!patience) throw error
+      console.error(`The merge tags of "${source}" could not be filled in.`, error)
+      return {}
+    })
     for (const [name, value] of Object.entries(found)) all[`${source}:${name}`] = value
   }
   return Object.fromEntries(
     used.flatMap((id) => (typeof all[id] === 'string' && all[id] ? [[id, all[id]]] : [])),
   )
+}
+
+/** The id of a contact now, when this colleague may see them. */
+export async function visibleContact(db: Kysely<Database>, id: string, user: User) {
+  const contact = await db
+    .selectFrom('contacts')
+    .select('id')
+    .where('id', '=', await currentId(db, id))
+    .where(user.reach('contacts.view', 'contacts.ownerId'))
+    .executeTakeFirst()
+  if (!contact) throw noContact()
+  return contact.id
 }
 
 /** Stands where a value is that someone may not see. */

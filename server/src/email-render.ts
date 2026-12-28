@@ -766,18 +766,22 @@ export const fill = (
     .join('')
 
 /** Where a link goes for one person, with the UTM tags. */
-export const addressOf = ({ address, utm }: WebLink, person: Person | FillField) =>
+export const addressOf = ({ address, utm }: WebLink, person: Person | FillField): string =>
   tagLink(fill(address, person, encodeURIComponent), utm)
 
 export const fillHtml = (
   pieces: Pieces,
   person: Person | FillField,
   linkTo?: (link: WebLink) => string,
-) => fill(pieces, person, escape, linkTo)
+): string => fill(pieces, person, escape, linkTo)
 
 /** Leaves every field as its merge tag, for a preview that is not about anyone. */
 export const asTag: FillField = ({ field, fallback }) =>
   `{{${nowCalled(field)}${fallback && `|${fallback}`}}}`
+
+/** All links to websites in it, each number once. */
+export const linksIn = ({ html, plain }: { html: Pieces; plain: Pieces }): WebLink[] =>
+  [...html, ...plain].filter((piece) => typeof piece === 'object' && 'address' in piece)
 
 /** The ids of all fields in it, also those in links. */
 export const fieldsIn = (pieces: Pieces): string[] =>

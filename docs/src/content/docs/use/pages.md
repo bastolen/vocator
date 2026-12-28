@@ -19,7 +19,7 @@ different:
 - **Background across the screen.** Select a group and switch on **Full-width background**. What is in the group stays in
   place.
 - **Phone.** On a phone, columns go below each other.
-- **No merge tags.** A page is the same for everyone who opens it.
+- **Merge tags.** Someone who comes from an email sees their own details. See [Personal pages](#personal-pages).
 - **Menu.** A block with links to other pages. An email cannot have one.
 - **Form.** A block with one of your [forms](forms.md). An email cannot have one either.
 
@@ -56,6 +56,23 @@ the website**, it takes the fonts and colors of your page.
 Each [entry](form-entries.md) shows which page it came from. Visitors without JavaScript get the form in a frame, and can send
 it too. When you delete a form, Vocator shows the pages that have it.
 
+## Personal pages
+
+A page can have [merge tags](emails.md#merge-tags), such as `{{contact:first_name|there}}`. Someone who opens the page
+from an email that you sent with Vocator sees their own details. Everyone else sees the words after the `|`. So one page
+works for both, and you always want to write those words.
+
+You do not have to do anything for the link. Add a normal link to the page in your email. When the email goes out,
+Vocator puts a long random code behind the address, made for that one email. It only does so for pages with merge tags.
+
+- **Forwarded emails.** Whoever gets the link sees the same details. That is why you cannot use
+  [sensitive fields](contact-fields.md) on a page. When you make a field sensitive later, pages stop showing it right away.
+- **After 90 days**, the link still opens the page, but with the words for everyone.
+- **Changes.** The page shows the details as they are now, not as they were when you sent the email.
+- **Search engines and browsers** are asked not to keep a personal page.
+- **Forms** on the page stay empty.
+- **Test emails** have no code, because nobody got them. Use the [preview](#preview) to see the page as a contact.
+
 ## Address
 
 The address comes right after your domain, such as `example.com/pottery`. It can have small letters, numbers and
@@ -84,6 +101,9 @@ The tab **Details** comes first. At the top it shows the [views](#views) of the 
 
 Open the tab **Preview** to see the draft as visitors would get it. Choose **Computer** or **Phone** for its width.
 You can try a form there. Vocator does not save what you send.
+
+With **Shown to**, choose **A contact who comes from an email** and then a contact, to see the page with their details. You
+need permission to see contacts for this.
 
 ## Draft and publish
 
