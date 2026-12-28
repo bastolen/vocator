@@ -87,6 +87,25 @@ export const pageHeaders = (styles: string, plugins: PageNeeds) => ({
 })
 
 /**
+ * For an email in the browser of who got it. Its links work and open next to it, and its pictures can
+ * come from another website, as in an email program. The address is secret, so it goes nowhere.
+ */
+export const viewHeaders = {
+  'Content-Security-Policy': [
+    "default-src 'none'",
+    "img-src 'self' https: data:",
+    "style-src 'unsafe-inline'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+    'sandbox allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation',
+  ].join('; '),
+  'Referrer-Policy': 'no-referrer',
+  'Cache-Control': 'private, no-store',
+  'X-Robots-Tag': 'noindex, nofollow, noarchive',
+}
+
+/**
  * The same as `previewHeaders`, but the scripts of plugins work. The page is in a sandbox, so they
  * cannot get to Vocator or to the login of who looks.
  */

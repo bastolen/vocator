@@ -108,6 +108,11 @@ change them.
   then the owner decides who sees it.
 - **Segments** shows the [segments](segments.md) that someone is in. You can add or remove them here too.
 
+## Send an email
+
+**Send email** sends a published email to this contact. See
+[Send it to a contact](emails.md#send-it-to-a-contact).
+
 ## Change many contacts at once
 
 Select contacts with the box in front of their name. On a phone, choose **Select** first. The selection stays when you
@@ -152,6 +157,8 @@ The page of a contact has a timeline, with the newest first. It shows:
 - which [segments](segments.md) the contact joined and left and what caused it, if your role lets you see segments
 - who [exported](export.md) the contact
 - which [forms](form-entries.md) someone sent, with their answers and what changed
+- which [emails](emails.md#send-it-to-a-contact) were sent, and why one was not. **View email** shows what the contact
+  got, if your role lets you see emails
 - what [plugins](../plugins/contacts.md#add-to-the-timeline) add
 
 Each item says what happened, who did it or what caused it, and when. A person has a round picture with their

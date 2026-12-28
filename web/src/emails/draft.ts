@@ -236,9 +236,13 @@ export const nameOf = (person: Person) =>
   `${person['contact:first_name']} ${person['contact:last_name']}`
 
 /** The words for one person, on one line. */
-export const fillIn = (parts: Part[], person: Person) =>
+export const fillIn = (parts: Part[], person: Person | 'tags') =>
   parts
-    .map((part) => (part.type === 'text' ? part.text : person[part.field] || part.fallback))
+    .map((part) => {
+      if (part.type === 'text') return part.text
+      if (person === 'tags') return `{{${part.field}${part.fallback && `|${part.fallback}`}}}`
+      return person[part.field] || part.fallback
+    })
     .join('')
     .replace(/\s+/g, ' ')
     .trim()

@@ -1,8 +1,9 @@
 import { CodeIcon, DesktopIcon, DeviceMobileIcon } from '@phosphor-icons/react'
-import { api } from '@vocator/plugin-kit/screen'
+import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
   Code,
+  Content,
   Dialog,
   Row,
   Segmented,
@@ -13,10 +14,12 @@ import {
   useWords,
 } from '@vocator/ui-kit'
 import { useState } from 'react'
+import { ContactChoice } from '../contacts/contact-choice.tsx'
+import { sentWords } from '../contacts/sent-words.ts'
 import { usePhone } from '../use-phone.ts'
 import { useQuickTask } from '../use-task.ts'
 import { words } from '../words.ts'
-import { fillIn, nameOf, type Content, type Email, type Person } from './draft.ts'
+import { fillIn, nameOf, type Content as Written, type Email, type Person } from './draft.ts'
 import { emailWords } from './words.ts'
 
 /** A version by its id, or the draft. */
@@ -40,6 +43,7 @@ const addressOf = (id: string, page: string, which: string, more: Record<string,
   `/emails/${id}/${page}?${new URLSearchParams({ ...(!isDraft(which) && { version: which }), ...more })}`
 
 type Width = 'computer' | 'phone'
+type Shown = 'tags' | 'contact' | 'sample' | 'nobody'
 
 /**
  * The email in a frame, as the server makes it. It has its own address and headers. Nothing in it
@@ -50,19 +54,23 @@ export function Frame({
   which,
   revision,
   person,
+  contact,
   width,
 }: {
   email: Email
   which: string
   /** The draft that was saved last, so the frame loads again after a change. */
   revision: string
-  person: keyof Email['people']
+  /** `tags` shows the merge tags themselves. */
+  person: keyof Email['people'] | 'tags'
+  /** The id of a contact, which wins from `person`. */
+  contact?: string
   width: Width
 }) {
   const text = useWords(emailWords)
   const label = useVersions(email).find(({ value }) => value === which)?.label ?? ''
   const address = addressOf(email.id, 'preview', which, {
-    person,
+    ...(contact ? { contact } : { person }),
     ...(isDraft(which) && { revision }),
   })
   return (
@@ -87,7 +95,7 @@ export function Inbox({
   subject,
   preview,
   person,
-}: Pick<Content, 'subject' | 'preview'> & { person: Person }) {
+}: Pick<Written, 'subject' | 'preview'> & { person: Person | 'tags' }) {
   const text = useWords(emailWords)
   const line = fillIn(preview, person)
   return (
@@ -108,6 +116,36 @@ export function Inbox({
   )
 }
 
+/** The same for a contact. Only the server knows the details, and which ones to hide. */
+function InboxOf({
+  id,
+  which,
+  revision,
+  contact,
+}: {
+  id: string
+  which: string
+  revision: string
+  contact: string
+}) {
+  const more = { contact, ...(isDraft(which) && { revision }) }
+  const answer = useApi<{ subject: string; preview: string; hides: boolean }>(
+    addressOf(id, 'inbox', which, more),
+  )
+  const sent = useWords(sentWords)
+  const words = (text: string) => [{ type: 'text' as const, text }]
+  return (
+    <Content {...answer} kind="text">
+      {({ subject, preview, hides }) => (
+        <>
+          <Inbox subject={words(subject)} preview={words(preview)} person={{}} />
+          {hides && <p className="mt-1 text-small text-text-muted">{sent.hides}</p>}
+        </>
+      )}
+    </Content>
+  )
+}
+
 export function Preview({
   email,
   content,
@@ -117,7 +155,7 @@ export function Preview({
 }: {
   email: Email
   /** The draft as it is now. */
-  content: Content
+  content: Written
   revision: string
   which: string
   onWhich: (which: string) => void
@@ -125,8 +163,12 @@ export function Preview({
   const text = useWords(emailWords)
   const phone = usePhone()
   const versions = useVersions(email)
-  const [person, setPerson] = useState<'sample' | 'nobody'>('sample')
+  const [person, setPerson] = useState<Shown>('tags')
+  const [contact, setContact] = useState<{ id: string; name: string }>()
   const [width, setWidth] = useState<Width>(phone ? 'phone' : 'computer')
+  const { may } = useUser()
+  // Until someone chose a contact, there is nobody to fill in.
+  const known = person === 'contact' ? 'tags' : person
   const { sample } = email.people
   const shown = email.versions.find(({ id }) => id === which) ?? content
   return (
@@ -139,13 +181,25 @@ export function Preview({
           <SelectField
             label={text.shownFor}
             value={person}
-            onChange={(person) => setPerson(person as 'sample')}
+            onChange={(person) => setPerson(person as Shown)}
             options={[
+              { value: 'tags', label: text.mergeTags },
+              ...(may('contacts.view') ? [{ value: 'contact', label: text.aContact }] : []),
               { value: 'sample', label: text.sample(nameOf(sample)) },
               { value: 'nobody', label: text.nobody },
             ]}
           />
         </div>
+        {person === 'contact' && (
+          <div className="w-72 max-sm:w-full">
+            <ContactChoice
+              label={text.contact}
+              placeholder={text.findContact}
+              value={contact}
+              onChange={setContact}
+            />
+          </div>
+        )}
         <Segmented
           label={text.width}
           value={width}
@@ -157,8 +211,15 @@ export function Preview({
         />
         <CopyHtml id={email.id} which={which} />
       </div>
-      <Inbox {...shown} person={email.people[person]} />
-      <Frame {...{ email, which, revision, person, width }} />
+      {person === 'contact' && contact ? (
+        <InboxOf {...{ id: email.id, which, revision, contact: contact.id }} />
+      ) : (
+        <Inbox {...shown} person={known === 'tags' ? known : email.people[known]} />
+      )}
+      <Frame
+        {...{ email, which, revision, person: known, width }}
+        contact={person === 'contact' ? contact?.id : undefined}
+      />
     </Stack>
   )
 }

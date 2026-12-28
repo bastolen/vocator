@@ -14,7 +14,8 @@ the examples below.
 | [`vocator admin:create`](#make-an-administrator) | Makes an administrator | When no administrator can sign in |
 | [`vocator user:two-step:reset`](#take-away-a-second-step) | Takes away the second step of someone | When someone lost their phone, passkeys and backup codes |
 | [`vocator ip-list:disable`](#let-every-ip-address-in) | Switches the list of IP addresses off | When nobody can open Vocator |
-| [`vocator segment:update`](#update-segments) | Finds out who is in each segment | [On a schedule](#run-commands-on-a-schedule) |
+| [`vocator email:send`](#send-emails-that-wait) | Sends the emails to contacts that wait | [On a schedule](#run-commands-on-a-schedule) |
+| [`vocator segment:update`](#update-segments) | Finds out who is in each segment | On a schedule |
 | [`vocator bulk-change:run`](#change-many-contacts) | Changes many contacts at once | On a schedule |
 | [`vocator import:run`](#import-large-files) | Checks and imports large files | On a schedule |
 | [`vocator duplicate:find`](#find-duplicates) | Looks for possible duplicates | On a schedule |
@@ -32,6 +33,7 @@ Vocator never starts these commands by itself. You choose which ones you need an
 with cron. Run `crontab -e` on the server and add a line for each command:
 
 ```bash
+* * * * * cd /path/to/vocator && docker compose exec -T vocator vocator email:send > /dev/null
 */15 * * * * cd /path/to/vocator && docker compose exec -T vocator vocator segment:update > /dev/null
 * * * * * cd /path/to/vocator && docker compose exec -T vocator vocator bulk-change:run > /dev/null
 * * * * * cd /path/to/vocator && docker compose exec -T vocator vocator import:run > /dev/null
@@ -49,7 +51,7 @@ Without Docker, the lines look like this:
 Cron looks for programs in only a few folders. If it cannot find `docker` or `node`, write the whole path, which
 `which docker` or `which node` shows.
 
-These times are examples: every 15 minutes, every minute, every 5 minutes, every morning at 8, and every night at 3. `> /dev/null` leaves
+These times are examples: every minute, every 15 minutes, every 5 minutes, every morning at 8, and every night at 3. `> /dev/null` leaves
 out what a command says when all is well, so cron only sends an email about an error. A command that could not do
 everything ends with exit code 1.
 
@@ -65,6 +67,7 @@ general settings for this page, and nobody can start a command there.
 
 | Without this command | What happens |
 | --- | --- |
+| `email:send` | An email that the mail service did not take the first time never goes out |
 | `segment:update` | The rules of a segment add and remove nobody |
 | `bulk-change:run` | A change of more than 500 contacts waits. The list of contacts says so |
 | `import:run` | A file with more than 500 rows waits. The page of the import says so |
@@ -120,6 +123,21 @@ docker compose exec vocator vocator ip-list:disable
 For when nobody on [the list of IP addresses](ip-addresses.md) can open Vocator any more. It switches the
 list off and works within a few seconds, without a restart. People still have to sign in. The list
 itself stays, so you can correct it and switch it on again.
+
+## Send emails that wait
+
+```bash
+docker compose exec vocator vocator email:send
+```
+
+Vocator sends an email to one contact right away. When the mail service does not answer or takes no more emails for now,
+the email waits. This command tries again after 1, 5, 15 and 30 minutes, and then less and less often, for a day. So run
+it every minute. It goes on until everything that has to go now is sent.
+
+When a server stops in the middle of sending an email, nobody knows whether it went out. The timeline of the contact then
+says so, and Vocator does not send it again.
+
+It ends with exit code 1 when someone has to change something first, such as a key that the mail service refuses.
 
 ## Update segments
 

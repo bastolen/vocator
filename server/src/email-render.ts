@@ -3,6 +3,7 @@ import {
   fieldId,
   fieldInText,
   isGoodLink,
+  wholeLink,
   leavesOf,
   stylesOf,
   nest,
@@ -88,6 +89,9 @@ export interface WebLink {
   utm: Utm
 }
 
+/** Says what comes in the place of a field. */
+export type FillField = (part: Pick<FieldPart, 'field' | 'fallback'>) => string
+
 export type Put = (part: Pick<FieldPart, 'field' | 'fallback'>) => string
 /** Gives a link to a website its place. Another link stays as it is. */
 export type PutLink = (link: string) => string
@@ -168,6 +172,8 @@ export async function render(content: Content, theme: Look = ownLook, media = no
   )
   const links: { link: string; place: string }[] = []
   const putLink: PutLink = (link) => {
+    const [, whole] = link.match(wholeLink) ?? []
+    if (whole) return put({ field: whole, fallback: '' })
     if (!isWebLink(link)) return link
     const number = links.length + 1
     const filled = link.replace(fieldInText, (_, field: string, fallback = '') =>
@@ -742,20 +748,37 @@ const toPlain = (html: string) =>
     .trim()
 
 /** Fills in the places for one person. */
-export const fill = (pieces: Pieces, person: Person, change = (text: string) => text): string =>
+export const fill = (
+  pieces: Pieces,
+  person: Person | FillField,
+  change = (text: string) => text,
+): string =>
   pieces
     .map((piece) => {
       if (typeof piece === 'string') return piece
       if ('address' in piece) return change(addressOf(piece, person))
+      if (typeof person === 'function') return change(person(piece))
       return change(person[nowCalled(piece.field)]?.trim() || piece.fallback)
     })
     .join('')
 
 /** Where a link goes for one person, with the UTM tags. */
-export const addressOf = ({ address, utm }: WebLink, person: Person) =>
+export const addressOf = ({ address, utm }: WebLink, person: Person | FillField) =>
   tagLink(fill(address, person, encodeURIComponent), utm)
 
-export const fillHtml = (pieces: Pieces, person: Person) => fill(pieces, person, escape)
+export const fillHtml = (pieces: Pieces, person: Person | FillField) =>
+  fill(pieces, person, escape)
+
+/** Leaves every field as its merge tag, for a preview that is not about anyone. */
+export const asTag: FillField = ({ field, fallback }) =>
+  `{{${nowCalled(field)}${fallback && `|${fallback}`}}}`
+
+/** The ids of all fields in it, also those in links. */
+export const fieldsIn = (pieces: Pieces): string[] =>
+  pieces.flatMap((piece) => {
+    if (typeof piece === 'string') return []
+    return 'address' in piece ? fieldsIn(piece.address) : [nowCalled(piece.field)]
+  })
 
 /** The subject for one person, always on one line. */
 export const fillSubject = (subject: Part[], person: Person) =>

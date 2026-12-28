@@ -4,6 +4,7 @@ import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { record } from './activity.ts'
 import { Email } from './auth.ts'
+import { currentId, noContact } from './contacts.ts'
 import {
   Content,
   findProblems,
@@ -17,6 +18,8 @@ import {
 } from './email-content.ts'
 import { mayEmail } from './email-limits.ts'
 import {
+  asTag,
+  fieldsIn,
   fill,
   fillHtml,
   fillSubject,
@@ -28,8 +31,9 @@ import { fail } from './errors.ts'
 import { dropHtml, findHtml, finish, keepHtml, listHtml, lockHtml } from './finished-html.ts'
 import { previewHeaders } from './headers.ts'
 import type { Mail } from './mail.ts'
-import { readKnown, readSample } from './merge-sources.ts'
 import { openCovers } from './email-blocks/old-cover.ts'
+import { exampleCode, readKnown, readSample, viewAddress, viewLink } from './merge-sources.ts'
+import { hidden, hideSensitive, readPerson } from './merge-values.ts'
 import { withSources } from './old-fields.ts'
 import { findPatternProblems, readContent, withPatterns } from './patterns.ts'
 import { findGone, keepPictures, picturesOf } from './pictures.ts'
@@ -82,8 +86,13 @@ const Draft = Named.extend({
 const Publish = z.object({ revision: Revision, note: Words(200).default('') })
 const PutBack = z.object({ revision: Revision, version: z.uuid() })
 /** Which version. Without one, it is the draft. */
-const Which = z.object({ version: z.uuid().optional() })
-const Preview = Which.extend({ person: z.enum(['sample', 'nobody']).default('sample') })
+const Which = z.object({ version: z.union([z.uuid(), z.literal('newest')]).optional() })
+const ForContact = Which.extend({ contact: z.uuid() })
+const Preview = Which.extend({
+  /** With `tags`, the merge tags themselves show. */
+  person: z.enum(['tags', 'sample', 'nobody']).default('tags'),
+  contact: z.uuid().optional(),
+})
 const Test = Which.extend({ to: Email })
 
 interface Options {
@@ -92,14 +101,15 @@ interface Options {
   /** The address of this Vocator, for the pictures in an email. */
   maker: Maker
   mail: Mail
+  timeZone: () => Promise<string>
 }
 
 /** The routes to write emails, at `/auth/api/emails`. The emails of Vocator itself are in `emails/`. */
-export function emailsRouter({ db, allow, maker, mail }: Options) {
+export function emailsRouter({ db, allow, maker, mail, timeZone }: Options) {
   const router = Router()
-  const { sources } = maker.plugins
+  const { sources, values } = maker.plugins
   /** Who an email is shown for. With `nobody`, only the words for an empty field show. */
-  const findPeople = async () => ({ sample: await readSample(db, sources), nobody: {} })
+  const findPeople = async () => ({ sample: await readSample(db, sources, maker.publicUrl), nobody: {} })
 
   router.get('/', allow('emails.view'), async (_request, response) => {
     const emails = await db
@@ -321,10 +331,47 @@ export function emailsRouter({ db, allow, maker, mail }: Options) {
   // A page of its own, for in a frame.
   router.get('/:id/preview', allow('emails.view'), async (request, response) => {
     const { id } = Id.parse(request.params)
-    const { version, person } = Preview.parse(request.query)
+    const { version, person, contact } = Preview.parse(request.query)
     const { html } = await findEmail(db, maker, id, version)
-    response.set(previewHeaders).type('html').send(fillHtml(html, (await findPeople())[person]))
+    const shown = contact
+      ? await findPerson(request.user, contact, fieldsIn(html))
+      : person === 'tags'
+        ? asTag
+        : (await findPeople())[person]
+    response.set(previewHeaders).type('html').send(fillHtml(html, shown))
   })
+
+  /** What the inbox of a contact shows. */
+  router.get('/:id/inbox', allow('emails.view'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { version, contact } = ForContact.parse(request.query)
+    const { subject, preview, html } = await findEmail(db, maker, id, version)
+    const used = [subject, preview].flatMap((parts) =>
+      fieldsIn(parts.map((part) => (part.type === 'text' ? part.text : part))),
+    )
+    const person = await findPerson(request.user, contact, [...used, ...fieldsIn(html)])
+    response.json({
+      /** Whether something in the email is hidden for this person. */
+      hides: Object.values(person).includes(hidden),
+      subject: fillSubject(subject, person),
+      preview: fillSubject(preview, person),
+    })
+  })
+
+  /** The details of a contact that this person may see, without what is sensitive for them. */
+  async function findPerson(user: User, contact: string, used: string[]) {
+    const contactId = await currentId(db, contact)
+    const found = await db
+      .selectFrom('contacts')
+      .select('id')
+      .where('id', '=', contactId)
+      .where(user.reach('contacts.view', 'contacts.ownerId'))
+      .executeTakeFirst()
+    if (!found) throw noContact()
+    const person = await readPerson(db, contactId, used, { values, timeZone })
+    const link = viewAddress(maker.publicUrl, exampleCode)
+    return { ...(await hideSensitive(db, person, used, user)), [viewLink]: link }
+  }
 
   /** To use somewhere else, where nobody fills in the fields. So it has the fallbacks. */
   router.get('/:id/html', allow('emails.view'), async (request, response) => {
@@ -412,6 +459,17 @@ export async function findEmail(
   id: string,
   version?: string,
 ) {
+  if (version === 'newest') {
+    const newest = await db
+      .selectFrom('emailVersions')
+      .select('id')
+      .where('emailId', '=', id)
+      .orderBy('number', 'desc')
+      .limit(1)
+      .executeTakeFirst()
+    if (!newest) throw noVersion()
+    version = newest.id
+  }
   if (version) {
     const found = await db
       .selectFrom('emailVersions')
@@ -421,8 +479,8 @@ export async function findEmail(
       .where('emailId', '=', id)
       .executeTakeFirst()
     if (!found) throw noVersion()
-    const { subject, replyTo } = found.content
-    return { ...found, subject, replyTo, ...(await findHtml(db, version)) }
+    const { subject, preview, replyTo } = withSources(found.content)
+    return { ...found, subject, preview, replyTo, ...(await findHtml(db, version)) }
   }
   const email = await db
     .selectFrom('emails')
@@ -432,9 +490,9 @@ export async function findEmail(
   if (!email) throw noEmail()
   const { name } = email
   const draft = await readContent(db, email.draft)
-  const { subject, replyTo } = draft
+  const { subject, preview, replyTo } = draft
   const { html, plain } = await finish(db, draft, await themeOf(db, draft), maker)
-  return { name, number: undefined, subject, replyTo, html, plain }
+  return { name, number: undefined, subject, preview, replyTo, html, plain }
 }
 
 /** Also what MJML says about code that someone wrote. */

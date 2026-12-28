@@ -216,7 +216,7 @@ function Workspace({
                           <Route path="/contacts/new" element={<NewContact asPage />} />
                           <Route path="/contacts/duplicates" element={<DuplicatesPage />} />
                           <Route path="/contacts/merge/:one/:other" element={<MergePage />} />
-                          <Route path="/contacts/:id" element={<ContactPage />} />
+                          <Route path="/contacts/:id" element={<ContactPage canEmail={canEmail} />} />
                           {user.may('contacts.edit') && (
                             <>
                               <Route path="/contacts/import" element={<ImportsPage />} />

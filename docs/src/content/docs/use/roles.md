@@ -48,6 +48,9 @@ Whoever may edit or delete can also view.
 | **API** | See which [apps](apps.md) can use the API, what they may do and their requests | Make and change apps, and make new keys. An app never gets more than whoever makes it | Delete any app |
 | **Activity** | See what everyone did, and from which IP address | | |
 
+**Emails** also has **Send**: send a published [email to a contact](emails.md#send-it-to-a-contact) that this person may
+see. Nobody gets it with **Edit**, because an email cannot be taken back.
+
 **Themes** has one choice of its own, **Manage**: upload, replace and delete [themes](themes.md), choose the
 one for everything new, and delete templates.
 

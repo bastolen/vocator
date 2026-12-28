@@ -171,6 +171,12 @@ export const corePermissions: PermissionGroup[] = [
         },
       },
       {
+        ...{ key: 'emails.send', title: 'Send', titles: { nl: 'Versturen' } },
+        ...{ owned: false, needs: 'emails.view' },
+        description: 'Send published emails to the contacts that someone can see.',
+        descriptions: { nl: 'Gepubliceerde e-mails versturen naar de contacten die iemand kan zien.' },
+      },
+      {
         ...{ key: 'emails.delete', ...usualTitles.delete!, owned: false, needs: 'emails.view' },
         description: 'Delete emails with all their versions, and pictures, for good.',
         descriptions: {

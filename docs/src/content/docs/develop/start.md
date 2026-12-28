@@ -68,6 +68,7 @@ also after you hide it. There you can:
 - see the branch, the database and the address, and open the inbox
 - sign in as any user with one click, without a password or a second step
 - add as many example contacts, anonymous visitors, emails, patterns, forms and landing pages as you want
+- add example emails that contacts got, when there is a published email. This sends nothing
 - add example contact fields in three groups, and fill them in for the example contacts
 
 The tools only add, and never change or delete what someone made. When you made users yourself in this database,
@@ -118,6 +119,7 @@ Run these in the folder of the project.
 | `pnpm dev:examples` | Adds a few example people, roles and contacts to an empty database |
 | `pnpm dev:reset` | **Deletes the database of this folder**, so the next `pnpm dev` begins empty |
 | `pnpm admin:create` | Makes an administrator in the database of this folder |
+| `pnpm email:send` | Sends the [emails to contacts that wait](../install/commands.md#send-emails-that-wait), to the inbox of `pnpm dev` |
 | `pnpm segment:update` | Finds out who is in each [segment](../use/segments.md) in the database of this folder |
 | `pnpm bulk-change:run`, `pnpm import:run`, `pnpm duplicate:find`, `pnpm api:app:notify` and `pnpm cleanup:run` | Do the [work that waits](../install/commands.md#run-commands-on-a-schedule) in the database of this folder |
 | `pnpm typecheck` | Checks the types |

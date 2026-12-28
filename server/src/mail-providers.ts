@@ -60,6 +60,10 @@ export function providerService(id: string, provider: MailProvider<any>): MailSe
         }),
       }),
 
+    isForNow(error) {
+      return ['offline', 'limit'].includes(this.problemOf(error))
+    },
+
     problemOf(error) {
       const { problem } = (error ?? {}) as { problem?: ProviderProblem }
       return known.find((one) => one === problem) ?? 'refused'
@@ -97,9 +101,16 @@ export async function post(url: string, headers: Record<string, string>, body: s
     return { status: response.status, headers: response.headers, answer: readJson(text) }
   } catch (error) {
     const { name, cause } = error as Error & { cause?: { code?: string } }
-    throw problem('offline', `${new URL(url).host} cannot be reached: ${cause?.code ?? name}.`)
+    throw Object.assign(
+      problem('offline', `${new URL(url).host} cannot be reached: ${cause?.code ?? name}.`),
+      { maybeSent: !notConnected.test(cause?.code ?? '') },
+    )
   }
 }
+
+/** What goes wrong before the provider got anything. After the rest, nobody knows if it did. */
+const notConnected =
+  /^(ECONNREFUSED|ENOTFOUND|EAI_AGAIN|EHOSTUNREACH|ENETUNREACH|UND_ERR_CONNECT_TIMEOUT|ERR_TLS_\w+|CERT_\w+|\w+_CERT\w*|UNABLE_TO_\w+)$/
 
 function readJson(text: string): any {
   try {

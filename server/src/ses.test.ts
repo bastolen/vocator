@@ -89,6 +89,23 @@ test('sends an email without tracking, and with a signature of exactly what it s
   expect(JSON.stringify([url, headers, body])).not.toContain(values.secret)
 })
 
+test('answers go to another address than the sender', async () => {
+  const { got } = await startProvider()
+  await service.send(values, { ...mail, replyTo: 'info@bücher.example' })
+  expect(got[0]!.body.ReplyToAddresses).toEqual(['info@xn--bcher-kva.example'])
+})
+
+test('without an answer it can have been sent, without a connection it was not', async () => {
+  const wrong = (code: string) => Object.assign(new TypeError('fetch failed'), { cause: { code } })
+  for (const [code, maybeSent] of [['UND_ERR_SOCKET', true], ['ECONNREFUSED', false]] as const) {
+    vi.stubGlobal('fetch', () => Promise.reject(wrong(code)))
+    const error = await service.send(values, mail).catch((error: unknown) => error)
+    vi.unstubAllGlobals()
+    expect(error).toMatchObject({ maybeSent })
+    expect(service.isForNow(error)).toBe(true)
+  }
+})
+
 test('writes names and domains that are not ASCII as email wants them', async () => {
   const { got } = await startProvider()
   const name = 'Café Zoë, “met een hele lange naam” 株式会社 en nog veel meer woorden erachter'

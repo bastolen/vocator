@@ -16,7 +16,7 @@ export interface ContactEvent {
   other?: string | null
   /** What someone filled in, when this person may see entries. */
   answers?: ShownAnswer[]
-  details: Omit<ContactChanges, 'import' | 'form'> & Partial<SegmentMove> & {
+  details: Omit<ContactChanges, 'import' | 'form' | 'email'> & Partial<SegmentMove> & {
     what?: string
     detail?: string
     /** What caused it, in the words of a plugin. */
@@ -25,6 +25,8 @@ export interface ContactEvent {
     import?: { id?: string; name: string }
     /** With the IDs when this person can open the entry. */
     form?: { id?: string; name: string; entry?: string }
+    /** With the IDs when this person may see emails. */
+    email?: { id?: string; name: string; version?: number; sent?: string }
   }
   note: string | null
   changedAt: string | null
@@ -32,7 +34,7 @@ export interface ContactEvent {
   mayDelete: boolean
 }
 
-export type Only = '' | 'people' | 'notes' | 'changes' | 'segments' | 'forms' | 'plugins'
+export type Only = '' | 'people' | 'notes' | 'changes' | 'segments' | 'emails' | 'forms' | 'plugins'
 
 interface Answer {
   events: ContactEvent[]

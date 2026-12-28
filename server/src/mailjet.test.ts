@@ -46,6 +46,12 @@ test('sends an email without tracking', async () => {
   expect(second[0].Subject).toHaveLength(255)
 })
 
+test('answers go to another address than the sender', async () => {
+  const { got } = await startProvider({ body: { Messages: [{ Status: 'success' }] } })
+  await service.send(values, { ...mail, replyTo: 'answers@example.com' })
+  expect(got[0]!.body.Messages[0].ReplyTo).toEqual({ Email: 'answers@example.com' })
+})
+
 const inEmail = (StatusCode: number, ErrorCode: string, status = StatusCode) => ({
   status,
   body: {

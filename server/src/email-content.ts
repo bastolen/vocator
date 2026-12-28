@@ -394,6 +394,9 @@ export const fieldInText = new RegExp(
   'g',
 )
 
+/** A field that is a whole address by itself. Vocator makes those, so they are always safe. */
+export const wholeLink = /^\{\{\s*(email:[a-z0-9_]+_link)\s*\}\}$/
+
 /** The address as it looks for someone, to check it. */
 export const withoutFields = (link: string) => link.replace(fieldInText, 'x')
 
@@ -405,6 +408,8 @@ export function linkProblem(
   link: string,
   known?: KnownFields,
 ): 'link' | 'link-field' | 'tag' | undefined {
+  const [, whole] = link.match(wholeLink) ?? []
+  if (whole) return known && !known.ids.has(whole) ? 'tag' : undefined
   const [start] = link.split(fieldInText, 1)
   if (start !== link && !/^https?:\/\/[^\s/?#\\]+[/?#]/i.test(start!)) return 'link-field'
   const bare = withoutFields(link)

@@ -1,13 +1,13 @@
 ---
 title: Email
-description: Choose the service and sender for the emails of Vocator.
+description: Choose the service and sender for the emails that Vocator sends.
 sidebar:
   order: 6
 ---
 
 Vocator sends invitations, links for a new password, codes to sign in and messages about the security
-of an account. Choose what sends them in **Settings**, under **Email**. Without that, administrators
-copy the links and pass them on themselves.
+of an account, and [emails to contacts](emails.md#send-it-to-a-contact). Choose what sends them in **Settings**, under **Email**. Without that, administrators
+copy the links and pass them on themselves, and nobody can email a contact.
 
 ## Set it up
 
@@ -85,7 +85,7 @@ answers within 96 hours, for each region apart.
 ## Tracking
 
 With Amazon SES and Mailjet, Vocator turns off the tracking of clicks and opens. So the links to sign in
-do not go through a server that counts them.
+do not go through a server that counts them, and neither do those in emails to contacts.
 
 ## Passwords and keys
 
