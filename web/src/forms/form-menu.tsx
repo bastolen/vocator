@@ -104,10 +104,10 @@ export function FormMenu({ form, beforeCopy, onRenamed, onDeleted }: Props) {
 }
 
 /** A name can have another direction than the sentence. */
-const isolate = (name: string) => `\u2068${name}\u2069`
+export const isolate = (name: string) => `\u2068${name}\u2069`
 
 /** Asks for a name. The button says the same as the title. */
-function Named({
+export function Named({
   title,
   name: first,
   busy,

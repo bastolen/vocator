@@ -79,6 +79,12 @@ sidebar:
   `form-conditions.ts` decides which questions someone gets. The browser runs the same function as the server.
   `form-entries.ts` saves the entry first, and gives it to a contact in a second transaction. A mistake there never
   loses the entry.
+- **Landing pages.** `page-content.ts` says what a page is made of, with the blocks of an email, and which addresses are
+  free. A new address of Vocator itself, directly behind the domain, also has to be refused there. `page-render.ts` makes
+  the HTML without MJML, and `pages.ts` has the routes and serves the pages. Publishing stores the HTML, so a visit only
+  looks it up. Pages share their domain with the screens, so a script on a page could act as whoever is signed in. That
+  is why each page has a Content Security Policy that allows only its own styles, and why all styles are in one
+  `<style>`. The editor is that of emails, and `InPageContext` tells it that it shows a page.
 - **Finished HTML.** `finished-html.ts` keeps the HTML of published versions, each only once. A version can
   have several over time, and the newest is what people get. HTML never changes. Start with `lockHtml` in
   every transaction that adds or deletes some, so publishing an email and a pattern at the same time works.

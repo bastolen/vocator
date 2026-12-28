@@ -52,6 +52,25 @@ export const previewHeaders = {
 }
 
 /**
+ * For a landing page. It has the same address as the screens of Vocator, so a script in it could do
+ * everything that someone who is logged in may do. That is why it cannot have any, and only its own
+ * styles work, by their hash.
+ */
+export const pageHeaders = (styles: string) => ({
+  'Content-Security-Policy': [
+    "default-src 'none'",
+    "img-src 'self'",
+    `style-src '${styles}'`,
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+  ].join('; '),
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  // Browsers ask every time whether it changed, so an old version is never there for long.
+  'Cache-Control': 'no-cache',
+})
+
+/**
  * For a picture, which everyone may load from everywhere. Someone uploaded it, so a browser that
  * opens it on its own may do nothing else with it.
  */

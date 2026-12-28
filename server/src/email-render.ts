@@ -324,7 +324,7 @@ export const write = (parts: Part[], put: Put, change = (text: string) => text) 
     .trim()
 
 /** Text with its good links. Parts that follow each other with the same link are one link. */
-function byLink(parts: Part[]) {
+export function byLink(parts: Part[]) {
   const groups: { link?: string; parts: Part[] }[] = []
   for (const part of parts) {
     const link = part.link === undefined ? undefined : goodLink({ link: part.link })

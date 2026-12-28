@@ -487,6 +487,37 @@ export function resolveEmail(theme: Theme, email: EmailStyle | undefined): Final
   return { background, contentBackground, width, padding, border, borderRadius }
 }
 
+/** The width of a page in pixels, of what is on it. A theme only knows the width of an email. */
+export const pageWidth = { least: 320, most: 1600, standard: 900 }
+
+/** Whether the background of a group on a page goes from one side of the screen to the other. */
+const isFull = (block?: { type: string; style?: Style }) =>
+  block?.type === 'section' && block.style?.width === 'full'
+
+/** The same for a page. A group across the whole screen starts right at the top, and ends below. */
+export function resolvePage(
+  theme: Theme,
+  { style, blocks }: { style?: EmailStyle; blocks: { type: string; style?: Style }[] },
+): FinalEmail {
+  const { padding, ...email } = resolveEmail(theme, style)
+  return {
+    ...email,
+    width: style?.width ?? pageWidth.standard,
+    padding: {
+      ...padding,
+      top: isFull(blocks[0]) ? 0 : padding.top,
+      bottom: isFull(blocks.at(-1)) ? 0 : padding.bottom,
+    },
+  }
+}
+
+/**
+ * What puts a background across the whole width of the screen, while what is in the group stays as
+ * wide as the page. It paints outside its element, so nothing gets wider and no scrollbar comes.
+ */
+export const fullBackground = (color: string) =>
+  `conic-gradient(${color} 0 0) fill 0 / 0 / 0 100vw`
+
 /** The contrast of two colours by the rules of WCAG, from 1 to 21. Both are `#rrggbb`. */
 export function contrast(one: string, other: string): number {
   const light = (colour: string) => {

@@ -1,5 +1,5 @@
 import { api } from '@vocator/plugin-kit/screen'
-import { useEffect, useMemo, useState, type CSSProperties } from 'react'
+import { useEffect, useState, type CSSProperties } from 'react'
 import {
   leavesOf,
   type Block,
@@ -12,7 +12,6 @@ import { scopeCss, type Home } from '../../../server/src/email-css.ts'
 import {
   Colour,
   ownLook,
-  resolveEmail,
   type Final,
   type FinalBorder,
   type Group,
@@ -101,11 +100,6 @@ export const textCss = (final: Final) =>
     textTransform: final.uppercase ? 'uppercase' : undefined,
     textAlign: final.align,
   }) as CSSProperties
-
-/** The email around its blocks. */
-export function useEmailLook(look: Look, style?: EmailStyle) {
-  return useMemo(() => resolveEmail(look, style), [look, style])
-}
 
 const homes: Home[] = [
   { props: /^(color|font|letter-spacing|line-height|text-)/, ways: [['button', ' > *']] },

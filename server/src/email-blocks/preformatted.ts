@@ -4,7 +4,7 @@ import type { Drawing, Node, Put } from '../email-render.ts'
 type Preformatted = Extract<Leaf, { type: 'preformatted' }>
 
 /** Everything as someone typed it, but without empty lines around it. */
-const typed = ({ text: parts }: Preformatted, put: Put, change = (text: string) => text) =>
+export const typed = ({ text: parts }: Preformatted, put: Put, change = (text: string) => text) =>
   parts
     .map((part, index) => {
       if (part.type !== 'text') return put(part)

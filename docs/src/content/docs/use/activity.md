@@ -29,7 +29,9 @@ The newest entries are at the top, and you can filter on a person, a kind of ent
 - Patterns that were made, renamed, published or deleted
 - Form entries that someone deleted, or marked as not spam
 - Forms that were made, copied, renamed, published or deleted, and drafts that someone discarded
-- Themes that were added, replaced, deleted or chosen for new emails, and templates that were made or deleted
+- Landing pages that were made, copied, renamed, published, unpublished or deleted, or got another address, and drafts that
+  someone discarded
+- Themes that were added, replaced, deleted or chosen for new emails and pages, and templates that were made or deleted
 - Pictures that were added or deleted, or got another name or alt text
 - Changes to the [time zone](segments.md#time-zone) and the [default country](duplicates.md#exact-or-fuzzy)
 - [Apps for the API](apps.md) that were made, changed or deleted, or got a new key, but never the key

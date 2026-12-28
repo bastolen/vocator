@@ -39,6 +39,7 @@ import {
   type Style,
   type Styled,
 } from '../../../server/src/email-style.ts'
+import { useEditorWords, useInPage } from './in-page.ts'
 import { mergeStyle, type Look } from './look.ts'
 import { styleWords } from './style-words.ts'
 
@@ -150,6 +151,9 @@ const optionsOf: Record<string, Options> = {
   },
 }
 
+/** A group on a page can have a background that is as wide as the screen. */
+const groupInPage: Options = { ...optionsOf.section, layout: { width: 'first' } }
+
 const titles: Title[] = ['color', 'layout', 'typography', 'spacing', 'border']
 
 /** The colours of a theme, in the language of the screen. */
@@ -192,11 +196,14 @@ export function StylePanel({
   /** `what` is what changed, so typing in one field is one step for Undo. */
   onChange: (change: Partial<Style>, what: string) => void
 }) {
-  const text = useWords(styleWords)
+  const text = useEditorWords(styleWords)
   const colors = useThemeColors(look)
-  const options = optionsOf[styled.type]
-  if (!options) return null
+  const isGroup = useInPage() && styled.type === 'section'
+  const all = isGroup ? groupInPage : optionsOf[styled.type]
+  if (!all) return null
   const style = styled.style ?? {}
+  // From one side of the screen to the other, there is nothing to put a border around.
+  const options = isGroup && style.width === 'full' ? { ...all, border: undefined } : all
   // Text align is next to the style, for the blocks that had it before there was a style.
   const chosen: Style = { ...style, ...(styled.align && { align: styled.align }) }
   const now = resolve(look, email, groups, styled)
@@ -311,6 +318,15 @@ export function StylePanel({
           />
         )
       case 'width':
+        if (isGroup)
+          return (
+            <Switch
+              label={label}
+              hint={text.fullGroupHint}
+              on={now.width === 'full'}
+              onChange={(on) => set(on ? 'full' : undefined)}
+            />
+          )
         return (
           <Stack>
             <Switch
@@ -352,6 +368,7 @@ export function StylePanel({
   const isPicture = styled.type === 'image' || styled.type === 'video'
   const labelOf = (key: Key): string => {
     if (key === 'background' && isButton) return text.buttonColor
+    if (key === 'width' && isGroup) return text.fullGroup
     if (styled.type === 'social') {
       if (key === 'background') return text.iconColor
       if (key === 'containerBackground') return text.options.background

@@ -67,7 +67,7 @@ also after you hide it. There you can:
 
 - see the branch, the database and the address, and open the inbox
 - sign in as any user with one click, without a password or a second step
-- add as many example contacts, anonymous visitors, emails, patterns and forms as you want
+- add as many example contacts, anonymous visitors, emails, patterns, forms and landing pages as you want
 - add example contact fields in three groups, and fill them in for the example contacts
 
 The tools only add, and never change or delete what someone made. When you made users yourself in this database,

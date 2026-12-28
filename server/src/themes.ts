@@ -61,9 +61,10 @@ interface Options {
   allow: PluginContext['allow']
 }
 
-/** Whoever works with emails needs the themes too. */
+/** Whoever works with emails or landing pages needs the themes too. */
 const reader = guard(({ user }) => {
-  if (!user.may('emails.view') && !user.may('themes.manage')) throw notAllowed()
+  const needed = ['emails.view', 'pages.view', 'themes.manage']
+  if (!needed.some(user.may)) throw notAllowed()
 })
 
 /** Only after the permission, so nobody else can send something this large. */
@@ -84,6 +85,11 @@ export function themesRouter({ db, allow }: Options) {
           'emails',
         ),
       )
+      .select(
+        sql<number>`(select count(*)::int from pages where draft->>'theme' = themes.id::text)`.as(
+          'pages',
+        ),
+      )
       .where('deletedAt', 'is', null)
       .orderBy((row) => row.fn('lower', ['themes.name']))
       .execute()
@@ -100,7 +106,8 @@ export function themesRouter({ db, allow }: Options) {
     const own = {
       ...{ id: null, theme: ownLook, changedAt: null, changedBy: null },
       isDefault: !themes.some(({ isDefault }) => isDefault),
-      emails: await countPlain(),
+      emails: await countPlain('emails'),
+      pages: await countPlain('pages'),
     }
     response.json({
       themes: [own, ...themes].map((theme) => ({
@@ -119,13 +126,13 @@ export function themesRouter({ db, allow }: Options) {
     })
   })
 
-  async function countPlain() {
-    const { emails } = await db
-      .selectFrom('emails')
-      .select(sql<number>`count(*)::int`.as('emails'))
+  async function countPlain(kind: 'emails' | 'pages') {
+    const { count } = await db
+      .selectFrom(kind)
+      .select(sql<number>`count(*)::int`.as('count'))
       .where(sql`draft->>'theme'`, 'is', null)
       .executeTakeFirstOrThrow()
-    return emails
+    return count
   }
 
   router.post('/', allow('themes.manage'), zipFile, async (request, response) => {
@@ -256,6 +263,8 @@ export function themesRouter({ db, allow }: Options) {
           and not exists (select from emails where draft->>'theme' = themes.id::text)
           and not exists (select from email_versions where content->>'theme' = themes.id::text)
           and not exists (select from email_templates where content->>'theme' = themes.id::text)
+          and not exists (select from pages
+            where themes.id::text in (draft->>'theme', published->>'theme'))
       `.execute(transaction)
       await write(transaction, request, 'theme.deleted', { id, name: theme.name })
     })
@@ -356,12 +365,17 @@ export async function startContent(db: Kysely<Database>, templateId?: string) {
     ) as Content
     return { name: template.name, content }
   }
+  return { name: undefined, content: { ...newContent(), ...(await defaultTheme(db)) } }
+}
+
+/** The theme that something new starts with. Without one, it has the look of Vocator itself. */
+export async function defaultTheme(db: Kysely<Database>): Promise<{ theme?: string }> {
   const theme = await db
     .selectFrom('themes')
     .select('id')
     .where('isDefault', '=', true)
     .executeTakeFirst()
-  return { name: undefined, content: { ...newContent(), ...(theme && { theme: theme.id }) } }
+  return theme ? { theme: theme.id } : {}
 }
 
 /** The theme of an email. Without one, or when it is gone, that is the look of Vocator itself. */

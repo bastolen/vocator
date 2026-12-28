@@ -284,8 +284,8 @@ const en = {
       sentence: (who, what) => `${who} replaced the theme ${what} with a newer file`,
     },
     'theme.default': {
-      label: 'Theme for new emails chosen',
-      sentence: (who, what) => `${who} chose the theme ${what} for new emails`,
+      label: 'Theme for new emails and pages chosen',
+      sentence: (who, what) => `${who} chose the theme ${what} for new emails and pages`,
     },
     'theme.deleted': {
       label: 'Theme deleted',
@@ -365,6 +365,39 @@ const en = {
     'entry.deleted': {
       label: 'Entry deleted',
       sentence: (who, what) => `${who} deleted an entry of the form ${what}`,
+    },
+    'page.made': {
+      label: 'Landing page made',
+      sentence: (who, what) => `${who} made the landing page ${what}`,
+    },
+    'page.copied': {
+      label: 'Landing page copied',
+      sentence: (who, what) => `${who} made the landing page ${what} as a copy`,
+    },
+    'page.renamed': {
+      label: 'Landing page renamed',
+      sentence: (who, what) => `${who} renamed the landing page ${what}`,
+    },
+    'page.moved': {
+      label: 'Address of a landing page changed',
+      sentence: (who, what, { address }) =>
+        `${who} changed the address of the landing page ${what} to /${(address as string[])[1]}`,
+    },
+    'page.published': {
+      label: 'Landing page published',
+      sentence: (who, what) => `${who} published the landing page ${what}`,
+    },
+    'page.unpublished': {
+      label: 'Landing page unpublished',
+      sentence: (who, what) => `${who} unpublished the landing page ${what}`,
+    },
+    'page.discarded': {
+      label: 'Changes to a landing page discarded',
+      sentence: (who, what) => `${who} discarded the draft of the landing page ${what}`,
+    },
+    'page.deleted': {
+      label: 'Landing page deleted',
+      sentence: (who, what) => `${who} deleted the landing page ${what}`,
     },
     'contact.deleted': {
       label: 'Contacts deleted',
@@ -777,8 +810,8 @@ const nl: typeof en = {
       sentence: (who, what) => `${who} heeft het thema ${what} vervangen door een nieuwer bestand`,
     },
     'theme.default': {
-      label: 'Thema voor nieuwe e-mails gekozen',
-      sentence: (who, what) => `${who} heeft het thema ${what} gekozen voor nieuwe e-mails`,
+      label: 'Thema voor nieuwe e-mails en pagina’s gekozen',
+      sentence: (who, what) => `${who} heeft het thema ${what} gekozen voor nieuwe e-mails en pagina’s`,
     },
     'theme.deleted': {
       label: 'Thema verwijderd',
@@ -860,6 +893,39 @@ const nl: typeof en = {
     'entry.deleted': {
       label: 'Inzending verwijderd',
       sentence: (who, what) => `${who} heeft een inzending van het formulier ${what} verwijderd`,
+    },
+    'page.made': {
+      label: 'Landingspagina gemaakt',
+      sentence: (who, what) => `${who} heeft de landingspagina ${what} gemaakt`,
+    },
+    'page.copied': {
+      label: 'Landingspagina gekopieerd',
+      sentence: (who, what) => `${who} heeft de landingspagina ${what} gemaakt als kopie`,
+    },
+    'page.renamed': {
+      label: 'Landingspagina hernoemd',
+      sentence: (who, what) => `${who} heeft de landingspagina ${what} hernoemd`,
+    },
+    'page.moved': {
+      label: 'Adres van landingspagina gewijzigd',
+      sentence: (who, what, { address }) =>
+        `${who} heeft het adres van de landingspagina ${what} gewijzigd naar /${(address as string[])[1]}`,
+    },
+    'page.published': {
+      label: 'Landingspagina gepubliceerd',
+      sentence: (who, what) => `${who} heeft de landingspagina ${what} gepubliceerd`,
+    },
+    'page.unpublished': {
+      label: 'Landingspagina offline gehaald',
+      sentence: (who, what) => `${who} heeft de landingspagina ${what} offline gehaald`,
+    },
+    'page.discarded': {
+      label: 'Wijzigingen van landingspagina weggegooid',
+      sentence: (who, what) => `${who} heeft het concept van de landingspagina ${what} weggegooid`,
+    },
+    'page.deleted': {
+      label: 'Landingspagina verwijderd',
+      sentence: (who, what) => `${who} heeft de landingspagina ${what} verwijderd`,
     },
     'contact.deleted': {
       label: 'Contacten verwijderd',

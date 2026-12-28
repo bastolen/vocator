@@ -13,6 +13,7 @@ import {
 } from './email-content.ts'
 import { fail, isLinked } from './errors.ts'
 import type { FormContent } from './form-content.ts'
+import type { PageContent } from './page-content.ts'
 import { guard } from './guards.ts'
 import { mediaHeaders } from './headers.ts'
 import { notAllowed } from './permissions.ts'
@@ -68,13 +69,13 @@ interface Options {
   allow: PluginContext['allow']
 }
 
-/** A form can have pictures too, so whoever works with forms or emails can choose and add them. */
+/** Whoever works with emails, forms or landing pages can choose pictures and add them. */
 const oneOf = (...permissions: string[]) =>
   guard(({ user }) => {
     if (!permissions.some(user.may)) throw notAllowed()
   })
-const viewer = oneOf('emails.view', 'forms.view')
-const adder = oneOf('emails.edit', 'forms.edit')
+const viewer = oneOf('emails.view', 'forms.view', 'pages.view')
+const adder = oneOf('emails.edit', 'forms.edit', 'pages.edit')
 
 /** The routes to manage pictures, at `/auth/api/pictures`. */
 export function picturesRouter({ db, allow }: Options) {
@@ -131,7 +132,7 @@ export function picturesRouter({ db, allow }: Options) {
     response.json(withPath(picture))
   })
 
-  /** The emails that have it, in a version or in the draft, the templates, the patterns and the forms. */
+  /** The emails that have it, in a version or in the draft, and everything else that has it. */
   router.get('/:id/uses', allow('emails.view'), async (request, response) => {
     const { id } = Id.parse(request.params)
     const versions = await db
@@ -184,9 +185,18 @@ export function picturesRouter({ db, allow }: Options) {
       .where((row) => row.or([has('draft'), has('published')]))
       .orderBy('name')
       .execute()
-    response.json({ versions, drafts, templates, patterns: [...patterns, ...ready],
-      // Whoever may not see forms still hears it when a published one needs the picture.
+    const pages = await db
+      .selectFrom('pages')
+      .select(['id', 'name'])
+      .select(sql<boolean>`published is not null and ${has('published')}`.as('published'))
+      .where((row) => row.or([has('draft'), has('published')]))
+      .orderBy('name')
+      .execute()
+    response.json({
+      ...{ versions, drafts, templates, patterns: [...patterns, ...ready] },
+      // Whoever may not see these still hears it when a published one needs the picture.
       forms: request.user.may('forms.view') ? forms : [],
+      pages: request.user.may('pages.view') ? pages : [],
     })
   })
 
@@ -227,7 +237,7 @@ export function picturesRouter({ db, allow }: Options) {
         .executeTakeFirst()
         .catch((error) => {
           if (!isLinked(error)) throw error
-          throw fail(409, 'A published email, pattern or form has this picture.', 'picture-in-version')
+          throw fail(409, 'Something that is published has this picture.', 'picture-in-version')
         })
       if (!picture) return
       await record(transaction, {
@@ -372,6 +382,21 @@ export async function keepFormPictures(
     .execute()
 }
 
+/** The same for what is live of a landing page. Without content, it is offline. */
+export async function keepPagePictures(
+  transaction: Kysely<Database>,
+  pageId: string,
+  content?: PageContent,
+) {
+  const found = content ? await lockPictures(transaction, content) : []
+  await transaction.deleteFrom('pagePictures').where('pageId', '=', pageId).execute()
+  if (!found.length) return
+  await transaction
+    .insertInto('pagePictures')
+    .values(found.map((pictureId) => ({ pageId, pictureId })))
+    .execute()
+}
+
 /** The pictures in it that are there, also the ones that someone wrote as an address in code. */
 async function lockPictures(
   transaction: Kysely<Database>,
@@ -393,7 +418,7 @@ async function lockPictures(
   const there = new Set(found.map(({ id }) => id))
   // An address in code can be of another website. The blocks behind code are not in the email.
   if (content.mjml === undefined && chosen.some((id) => !there.has(id))) {
-    throw fail(409, 'A picture in this email was deleted. Choose another one.', 'picture-gone')
+    throw fail(409, 'A picture in this was deleted. Choose another one.', 'picture-gone')
   }
   return found.map(({ id }) => id)
 }

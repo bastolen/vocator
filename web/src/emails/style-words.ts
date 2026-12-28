@@ -49,6 +49,8 @@ const en = {
   contentBackground: 'Content background',
   line: 'Line',
   fullWidth: 'Full width',
+  fullGroup: 'Full-width background',
+  fullGroupHint: 'From one side of the screen to the other. What is in the group stays in place.',
   reverseHint: 'On a phone, the first column stays on top.',
   inner: 'Inner box',
   innerHint: 'A second box inside the padding of the column.',
@@ -59,6 +61,14 @@ const en = {
     section: 'From the group',
     columns: 'From the columns',
     column: 'From the column',
+  },
+  inPage: {
+    from: {
+      email: 'From the page',
+      section: 'From the group',
+      columns: 'From the columns',
+      column: 'From the column',
+    },
   },
   between: (least: string, most: string) => `Choose a number from ${least} to ${most}.`,
   hardToRead: 'This text is hard to read on its background.',
@@ -74,16 +84,16 @@ const en = {
   cssHint: 'Only for this and what is inside it. & is the block itself, as in & a { color: red; }',
   cssWrong: {
     code: (detail: string) => `This is not valid CSS: ${detail}`,
-    load: (detail: string) => `CSS in an email cannot load something from elsewhere: ${detail}`,
+    load: (detail: string) => `CSS cannot load something from elsewhere: ${detail}`,
     outside: (detail: string) => `This reaches outside the block: ${detail}`,
-    unsupported: (detail: string) => `This does not work in an email: ${detail}`,
-    size: () => 'This is too much CSS for one email.',
+    unsupported: (detail: string) => `This does not work here: ${detail}`,
+    size: () => 'This is too much CSS.',
   } satisfies Record<CssMistake['problem'], (detail: string) => string>,
 
   // The theme
   theme: 'Theme',
   noTheme: 'No theme',
-  themeDeleted: 'This theme was deleted. The email keeps its look until you choose another one.',
+  themeDeleted: 'This theme was deleted. The look stays the same until you choose another one.',
   changeTheme: 'Change the theme?',
   changeThemeText:
     'You picked these colors yourself, so they do not change with the theme. You can keep them, or use a color of the new theme.',
@@ -141,6 +151,9 @@ const nl: typeof en = {
   contentBackground: 'Achtergrond van de inhoud',
   line: 'Lijn',
   fullWidth: 'Volledige breedte',
+  fullGroup: 'Achtergrond over de volle breedte',
+  fullGroupHint:
+    'Van de ene kant van het scherm tot de andere. Wat in de groep staat, blijft op zijn plek.',
   reverseHint: 'Op een telefoon blijft de eerste kolom bovenaan.',
   inner: 'Binnenste vak',
   innerHint: 'Een tweede vak binnen de padding van de kolom.',
@@ -151,6 +164,14 @@ const nl: typeof en = {
     section: 'Van de groep',
     columns: 'Van de kolommen',
     column: 'Van de kolom',
+  },
+  inPage: {
+    from: {
+      email: 'Van de pagina',
+      section: 'Van de groep',
+      columns: 'Van de kolommen',
+      column: 'Van de kolom',
+    },
   },
   between: (least, most) => `Kies een getal van ${least} tot en met ${most}.`,
   hardToRead: 'Deze tekst is slecht te lezen op de achtergrond.',
@@ -166,15 +187,15 @@ const nl: typeof en = {
     'Alleen voor dit blok en wat erin staat. & is het blok zelf, zoals in & a { color: red; }',
   cssWrong: {
     code: (detail) => `Dit is geen geldige CSS: ${detail}`,
-    load: (detail) => `CSS in een e-mail kan niets van ergens anders laden: ${detail}`,
+    load: (detail) => `CSS kan niets van ergens anders laden: ${detail}`,
     outside: (detail) => `Dit komt buiten het blok: ${detail}`,
-    unsupported: (detail) => `Dit werkt niet in een e-mail: ${detail}`,
-    size: () => 'Dit is te veel CSS voor één e-mail.',
+    unsupported: (detail) => `Dit werkt hier niet: ${detail}`,
+    size: () => 'Dit is te veel CSS.',
   },
 
   theme: 'Thema',
   noTheme: 'Geen thema',
-  themeDeleted: 'Dit thema is verwijderd. De e-mail houdt zijn uiterlijk tot je een ander kiest.',
+  themeDeleted: 'Dit thema is verwijderd. Het uiterlijk blijft hetzelfde tot je een ander kiest.',
   changeTheme: 'Het thema wijzigen?',
   changeThemeText:
     'Deze kleuren heb je zelf gekozen, dus ze veranderen niet mee met het thema. Je kunt ze houden, of een kleur van het nieuwe thema gebruiken.',

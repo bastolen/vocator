@@ -10,8 +10,9 @@ import {
 } from '@vocator/ui-kit'
 import { useState } from 'react'
 import { emailWidth, type Content, type EmailStyle } from '../../../server/src/email-content.ts'
-import { resolveEmail, type Theme } from '../../../server/src/email-style.ts'
+import { pageWidth, type Theme } from '../../../server/src/email-style.ts'
 import { words } from '../words.ts'
+import { useEditorWords, useEmailLook, useInPage } from './in-page.ts'
 import { customColors, replaceColors, type Look } from './look.ts'
 import { EmailStylePanel } from './style-panel.tsx'
 import { styleWords } from './style-words.ts'
@@ -45,7 +46,7 @@ export function EmailSettings({
         width={
           <Width
             value={style?.width}
-            now={resolveEmail(look, style).width}
+            now={useEmailLook(look, content).width}
             onChange={(width) => onChange({ width })}
           />
         }
@@ -189,8 +190,8 @@ function Width({
   now: number
   onChange: (value?: number) => void
 }) {
-  const text = useWords(emailWords)
-  const { least, most } = emailWidth
+  const text = useEditorWords(emailWords)
+  const { least, most } = useInPage() ? pageWidth : emailWidth
   const [typed, setTyped] = useState<string>()
   const fits = (typed: string) => {
     const width = Number(typed)

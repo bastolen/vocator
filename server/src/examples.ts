@@ -24,6 +24,7 @@ const roles: { name: string; description: string; permissions: Permissions }[] =
       ...{ 'patterns.view': 'all', 'patterns.edit': 'all', 'patterns.delete': 'all' },
       ...{ 'forms.view': 'all', 'forms.edit': 'all', 'forms.delete': 'all' },
       ...{ 'entries.view': 'all', 'entries.edit': 'all', 'entries.delete': 'all' },
+      ...{ 'pages.view': 'all', 'pages.edit': 'all', 'pages.delete': 'all' },
       'hello.greet': 'all',
     },
   },
@@ -35,6 +36,7 @@ const roles: { name: string; description: string; permissions: Permissions }[] =
       ...{ 'emails.view': 'all', 'emails.edit': 'all' },
       ...{ 'patterns.view': 'all', 'patterns.edit': 'all' },
       ...{ 'forms.view': 'all', 'forms.edit': 'all' },
+      ...{ 'pages.view': 'all', 'pages.edit': 'all' },
     },
   },
   {
@@ -43,6 +45,7 @@ const roles: { name: string; description: string; permissions: Permissions }[] =
     permissions: {
       ...{ 'contacts.view': 'all', 'segments.view': 'all' },
       ...{ 'emails.view': 'all', 'patterns.view': 'all', 'forms.view': 'all' },
+      'pages.view': 'all',
     },
   },
 ]

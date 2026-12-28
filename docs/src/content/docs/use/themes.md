@@ -1,14 +1,14 @@
 ---
 title: Themes
-description: Give emails the look of your brand, and start from ready-made templates.
+description: Give emails and landing pages the look of your brand, and start from ready-made templates.
 sidebar:
   order: 7
 ---
 
-A theme gives emails the colours, fonts and templates of your brand. You find the themes in
+A theme gives emails and [landing pages](pages.md) the colours and fonts of your brand, and emails its templates. You find the themes in
 **Settings**, under **Themes**, when your [role](roles.md) may manage them.
 
-Without a theme, an email has the plain look of Vocator. That one is always there, and cannot be changed
+Without a theme, an email or a page has the plain look of Vocator. That one is always there, and cannot be changed
 or deleted.
 
 ## Upload a theme
@@ -20,14 +20,14 @@ A designer gives you a theme as one zip file. They can read
 2. Vocator checks everything in it. When something is wrong, it says in which file and where. Send that to
    the designer. Nothing has changed in Vocator then.
 
-## Choose the theme for new emails
+## Choose the theme for new emails and pages
 
-The menu with the three dots has **Use for new emails**. Every new email then starts with that theme.
-Emails that already exist keep the theme they have.
+The menu with the three dots has **Use for new emails and pages**. Every new email and landing page then
+starts with that theme. Those that already exist keep the theme they have.
 
 ## Replace a theme
 
-Did you get a newer file? Choose **Replace with a newer file**, so the emails with this theme follow it.
+Did you get a newer file? Choose **Replace with a newer file**, so the emails and pages with this theme follow it.
 
 - **Drafts** follow the new file.
 - **Published versions** never change. They keep their own look and HTML.
@@ -48,7 +48,7 @@ from a template stay as they are.
 **Download the file** gives you the zip file as it was uploaded.
 
 When you delete a theme, nobody can choose it or its templates any more. Before you do, Vocator says how many
-emails use it. Those emails keep their look, and you can go on with them. Published versions stay as they
-are too. If the theme was the one for new emails, those get the look of Vocator again.
+emails and pages use it. Those keep their look, and you can go on with them. Published versions stay as they
+are too. If the theme was the one for new emails and pages, those get the look of Vocator again.
 
 You cannot undo this. To use the theme again, upload the file again.

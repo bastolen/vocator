@@ -253,14 +253,37 @@ export const corePermissions: PermissionGroup[] = [
     ],
   },
   {
+    ...{ id: 'pages', title: 'Landing pages', titles: { nl: 'Landingspagina’s' }, plugin: false },
+    permissions: [
+      {
+        ...{ key: 'pages.view', ...usualTitles.view!, owned: false },
+        description: 'See every landing page, also drafts, and every picture.',
+        descriptions: { nl: 'Alle landingspagina’s zien, ook concepten, en alle afbeeldingen.' },
+      },
+      {
+        ...{ key: 'pages.edit', ...usualTitles.edit!, owned: false, needs: 'pages.view' },
+        description:
+          'Make, change, copy and publish landing pages, take them offline, and add pictures.',
+        descriptions: {
+          nl: 'Landingspagina’s maken, wijzigen, kopiëren, publiceren en offline halen, en afbeeldingen toevoegen.',
+        },
+      },
+      {
+        ...{ key: 'pages.delete', ...usualTitles.delete!, owned: false, needs: 'pages.view' },
+        description: 'Delete landing pages for good.',
+        descriptions: { nl: 'Landingspagina’s definitief verwijderen.' },
+      },
+    ],
+  },
+  {
     ...{ id: 'themes', title: 'Themes', titles: { nl: 'Thema’s' }, plugin: false },
     permissions: [
       {
         ...{ key: 'themes.manage', title: 'Manage', titles: { nl: 'Beheren' }, owned: false },
         description:
-          'Upload, replace and delete themes, choose the one for new emails, and delete templates.',
+          'Upload, replace and delete themes, choose the one for new emails and pages, and delete templates.',
         descriptions: {
-          nl: 'Thema’s uploaden, vervangen en verwijderen, het thema voor nieuwe e-mails kiezen, en templates verwijderen.',
+          nl: 'Thema’s uploaden, vervangen en verwijderen, het thema voor nieuwe e-mails en pagina’s kiezen, en templates verwijderen.',
         },
       },
     ],
