@@ -69,6 +69,8 @@ export function toCondition(
   plugins: PluginRules,
   timeZone: string,
   now = new Date(),
+  /** What the rules about an entry look at, by the name of the question. */
+  answers: object = {},
 ): Expression<SqlBool> {
   const about = new Map(subjects.map((subject) => [subject.on, subject]))
   const today = dayIn(timeZone, now)
@@ -85,7 +87,7 @@ export function toCondition(
   function ofRule(rule: Rule): RawBuilder<SqlBool> {
     const subject = about.get(rule.on)
     if (!subject || !isComplete(rule, subject)) throw new UnknownRule(rule.on)
-    return sql`coalesce(${conditionOf(rule, subject, valueOf(rule.on, plugins), today, timeZone)}, false)`
+    return sql`coalesce(${conditionOf(rule, subject, valueOf(rule.on, plugins, answers), today, timeZone)}, false)`
   }
   return ofGroup(group)
 }
@@ -99,19 +101,22 @@ const columns: Record<string, string> = {
   ...{ blocked: 'blockedAt', 'blocked-reason': 'blockedReason' },
 }
 
-/** Where the value of a contact is. `inFields` is for the values of custom fields, which are JSON. */
-function valueOf(on: string, plugins: PluginRules): { value: Sql; inFields?: string } {
+/** Where a value is. `json` is for a custom field and for an answer, which can also be a list. */
+function valueOf(on: string, plugins: PluginRules, answers: object): { value: Sql; json?: Sql } {
   if (Object.hasOwn(columns, on)) return { value: sql`${sql.ref(`contacts.${columns[on]}`)}` }
   const plugin = plugins.get(on)
   if (plugin) return { value: sql`(${plugin.value(sql.ref<string>('contacts.id'))})` }
   const name = on.slice(on.indexOf(':') + 1)
-  return { value: sql`(contacts.fields ->> ${name}::text)`, inFields: name }
+  const all = on.startsWith('entry:')
+    ? sql`${JSON.stringify(answers)}::jsonb`
+    : sql`contacts.fields`
+  return { value: sql`(${all} ->> ${name}::text)`, json: sql`(${all} -> ${name}::text)` }
 }
 
 function conditionOf(
   { on, is, value: given }: Rule,
   { kind }: Subject,
-  { value, inFields }: ReturnType<typeof valueOf>,
+  { value, json }: ReturnType<typeof valueOf>,
   today: string,
   timeZone: string,
 ): Sql {
@@ -134,10 +139,9 @@ function conditionOf(
     case 'choice':
       return without(is, sql`${value} = any(${given as string[]}::text[])`)
     case 'choices': {
-      const list = sql`contacts.fields -> ${inFields}::text`
       const wanted = sql`${given as string[]}::text[]`
-      if (is === 'all') return sql`${list} ?& ${wanted}`
-      return without(is, sql`${list} ?| ${wanted}`)
+      if (is === 'all') return sql`${json} ?& ${wanted}`
+      return without(is, sql`${json} ?| ${wanted}`)
     }
     case 'date':
       if (is.startsWith('yearly')) {
@@ -149,7 +153,7 @@ function conditionOf(
     case 'date-time': {
       const range = rangeOf(is, given, today)
       const startOf = (day: string) => startOfDay(timeZone, day)
-      return inFields
+      return json
         ? within(sql`${value} collate "C"`, range, (day) => sql`${startOf(day).toISOString()}`)
         : within(value, range, (day) => sql`${startOf(day)}::timestamptz`)
     }

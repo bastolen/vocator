@@ -34,7 +34,9 @@ import { contactsRouter, contactWasActive, currentId } from './contacts.ts'
 import { createDashboard, type Source } from './dashboard.ts'
 import { coreAttention, coreParts } from './dashboard-parts.ts'
 import { campaignsRouter, startSources } from './campaigns.ts'
+import { createCampaignRuns } from './campaign-runs.ts'
 import { createCampaignSteps } from './campaign-steps.ts'
+import { createStepRuns } from './campaign-work.ts'
 import { openCountry } from './default-country.ts'
 import { createBroadcasts } from './broadcasts.ts'
 import { createBulkChanges, type ContactActions } from './bulk-changes.ts'
@@ -350,10 +352,14 @@ export async function createApp({
   api.use('/patterns', patternsRouter({ db, allow, maker }))
   const questions = createPluginQuestions()
   const spamChecks = createSpamChecks()
+  // Plugins start later, and add their steps then.
+  const steps = createCampaignSteps(createStepRuns({ sending, rules, timeZone: zone }))
+  const campaigns = createCampaignRuns({ db, steps, timeZone: zone })
   const counts = createFormCounts(db, zone)
   const formActions = createFormActions({ db, mail, sending, publicUrl, rules, timeZone: zone })
   const entries = createEntryWork({
     ...{ db, fieldTypes, ways, questions, counts, actions: formActions, checkFew: checkNow },
+    startCampaigns: campaigns.startWithForm,
   })
   api.use('/forms', formsRouter({
     ...{ db, allow, questions, counts, actions: formActions, publicUrl },
@@ -368,8 +374,6 @@ export async function createApp({
       work: entries,
     }))
   api.use('/pages', pagesRouter({ db, allow, maker, timeZone: zone }))
-  // Plugins start later, and add their steps then.
-  const steps = createCampaignSteps()
   api.use('/campaigns', campaignsRouter({ db, allow, steps, questions, rules, timeZone: zone }))
   api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources, (id) => startSources(db, questions, id)))
   api.use('/pictures', picturesRouter({ db, allow }))
@@ -775,6 +779,8 @@ export async function createApp({
     checkContacts: async () => checkSomeContacts(db, ways, await country.current()),
     /** The imports that wait, for the command `import:run`. */
     imports,
+    /** The steps of campaigns whose time has come, for the command `campaign:run`. */
+    campaigns,
     /** Emails to contacts that wait, for the command `email:send`. */
     broadcasts,
     /** Tries again what failed after people sent a form, for the command `form:entry:retry`. */

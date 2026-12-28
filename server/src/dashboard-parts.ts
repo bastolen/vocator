@@ -206,6 +206,10 @@ const activity =
 /** What stays undone while a command does not run. */
 const consequences: Partial<Record<CommandName, { text: string; nl: string }>> = {
   'email:send': { text: 'Emails and broadcasts are waiting.', nl: 'E-mails en broadcasts wachten.' },
+  'campaign:run': {
+    text: 'People in campaigns wait for their next step.',
+    nl: 'Mensen in campagnes wachten op hun volgende stap.',
+  },
   'segment:update': {
     text: 'Segments may be out of date.',
     nl: 'Segmenten kunnen verouderd zijn.',
@@ -248,6 +252,11 @@ async function brokenCommands({ db }: LoadTools): Promise<AttentionRow[]> {
       ) or exists (
         select from broadcasts where status = 'planned' and way = 'background'
           and start_at < now() - interval '10 minutes'
+      )),
+      ('campaign:run', exists (
+        select from campaign_runs
+        where due_at < now() - interval '10 minutes' and ended_at is null and not failed
+          and step is not null
       )),
       ('segment:update', exists (
         select from segments where updated_at is null or rules_changed_at > updated_at

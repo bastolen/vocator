@@ -122,6 +122,8 @@ export async function hideSensitive(
   person: Person,
   used: string[],
   user: Pick<User, 'may'>,
+  /** The contact field of each answer in the entry that started a campaign. */
+  answers: Record<string, string> = {},
 ): Promise<Person> {
   if (maySeeSensitive(user)) return person
   const open = new Set(
@@ -129,7 +131,8 @@ export async function hideSensitive(
   )
   const standard = ['first_name', 'last_name', 'email', 'phone', 'external_id']
   const isHidden = (id: string) => {
-    const [, name] = id.match(/^contact:(\w+)/) ?? []
+    const [, source, own = ''] = id.match(/^(contact|entry):(\w+)/) ?? []
+    const name = source === 'entry' ? answers[own] : source && own
     return name !== undefined && !standard.includes(name) && !open.has(name)
   }
   return {

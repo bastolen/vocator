@@ -18,6 +18,8 @@ import {
 } from './campaign-content.ts'
 import { allSteps } from './campaign-paths.ts'
 import { isGoodCondition } from './form-conditions.ts'
+import type { RunTools, StepResult } from './campaign-runs.ts'
+import type { StepRun } from './campaign-work.ts'
 import { reasonOf } from './plugin-blocks.ts'
 import { allRules, type Subject } from './rules.ts'
 import { segmentsIn } from './segment-uses.ts'
@@ -40,9 +42,12 @@ export interface CampaignSteps {
   ): Promise<CampaignProblem[]>
   /** The emails and the fields that the steps need. */
   usesOf(steps: CampaignStep[]): CampaignUse[]
+  /** Does a step for one contact. */
+  run(step: CampaignStep, tools: RunTools): Promise<StepResult>
 }
 
-export function createCampaignSteps(): CampaignSteps {
+/** `runs` is what the steps of Vocator do. */
+export function createCampaignSteps(runs: Record<string, StepRun> = {}): CampaignSteps {
   const known = new Map<string, StepWork<any>>([
     ['email', email],
     ['wait', wait],
@@ -74,6 +79,17 @@ export function createCampaignSteps(): CampaignSteps {
   }
 
   return {
+    async run({ type, settings }, tools) {
+      const work = known.get(type)
+      // It can be back tomorrow, such as after an update that went wrong.
+      if (!work) throw new Error('The plugin of this step is not there.')
+      const parsed = work.settings.parse(settings)
+      const own = runs[type]
+      if (own) return (await own(parsed, tools)) ?? {}
+      const { db, key, campaign, contactId, values } = tools
+      const result = await work.run?.(parsed, { db, key, campaign, contactId, values })
+      return result?.path === undefined ? {} : { path: result.path }
+    },
     add: (type, step) => void known.set(type, step),
     async findProblems(steps, { timeZone, ...tools }) {
       const today = dayIn(timeZone, new Date())

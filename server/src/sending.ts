@@ -23,6 +23,7 @@ import { linksFor, unsubscribeAddress } from './merge-sources.ts'
 import { readPerson } from './merge-values.ts'
 import { withSources } from './old-fields.ts'
 import type { Maker } from './plugin-blocks.ts'
+import { withRun } from './run-values.ts'
 import { needsLine, withLine, type LineFor } from './unsubscribe-line.ts'
 import type { Line } from './unsubscribe-text.ts'
 import { refusalFor, type EmailKind } from './unsubscribing.ts'
@@ -36,6 +37,7 @@ export type EmailSource =
   | { type: 'form'; id: string; name: string; entry: string }
   /** The user is who sent it. */
   | { type: 'broadcast'; id: string; userId: string | null }
+  | { type: 'campaign'; id: string; name: string; run: string }
 
 const statuses = ['waiting', 'sending', 'sent', 'failed', 'held', 'unclear'] as const
 export type SentStatus = (typeof statuses)[number]
@@ -356,7 +358,10 @@ export function createSending({ db, maker, mail, timeZone, lineFor, pacer, follo
       source.type !== 'form' || (await isTheirAddress(transaction, contactId, address))
     const person: Person = {
       ...(mayKnow &&
-        (await readPerson(transaction, contactId, used, { values: plugins.values, timeZone }))),
+        (await readPerson(transaction, contactId, used, {
+          values: withRun(plugins.values, source, timeZone),
+          timeZone,
+        }))),
       ...Object.fromEntries(Object.entries(answers).filter(([id]) => used.includes(id))),
       ...Object.fromEntries(
         Object.entries(linksFor(publicUrl, code)).filter(([link]) => used.includes(link)),
@@ -463,6 +468,9 @@ export function createSending({ db, maker, mail, timeZone, lineFor, pacer, follo
           form: { id: source.id, name: source.name, entry: source.entry },
         }),
         ...(source.type === 'broadcast' && { broadcast: { id: source.id } }),
+        ...(source.type === 'campaign' && {
+          campaign: { id: source.id, name: source.name, run: source.run },
+        }),
       }
       const sender =
         source.type === 'user' ? source.id : source.type === 'broadcast' ? source.userId : null
