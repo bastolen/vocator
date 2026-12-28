@@ -14,6 +14,7 @@ import { readContent, withPatterns } from './patterns.ts'
 import { notAllowed } from './permissions.ts'
 import { picturesOf } from './pictures.ts'
 import type { Maker } from './plugin-blocks.ts'
+import type { Plugin } from './plugins.ts'
 import { mostBytes, prepare, readTheme, type ReadTheme } from './theme-file.ts'
 import { writeZip } from './zip.ts'
 
@@ -35,7 +36,9 @@ declare module '@vocator/plugin-kit/server' {
       createdAt: Generated<Date>
       changedBy: string | null
       changedAt: Generated<Date>
-      deletedAt: ColumnType<Date | null, never, Date>
+      deletedAt: ColumnType<Date | null, never, Date | null>
+      /** The plugin that brought it, and its folder there: `hello:harbor`. */
+      plugin: string | null
     }
     emailTemplates: {
       id: Generated<string>
@@ -72,8 +75,14 @@ const reader = guard(({ user }) => {
 const zipFile: RequestHandler = express.raw({ type: 'application/zip', limit: mostBytes })
 
 /** The routes of themes, at `/auth/api/themes`. */
-export function themesRouter({ db, allow }: Options) {
+export function themesRouter({ db, allow, plugins }: Options & { plugins: Plugin[] }) {
   const router = Router()
+
+  /** Who brought a theme, for the screen. */
+  function pluginOf(plugin: string | null) {
+    const found = plugin && plugins.find(({ id }) => id === plugin.split(':')[0])
+    return found ? { title: found.title, titles: found.titles } : null
+  }
 
   /** What someone can choose from, and the templates that people saved themselves. */
   router.get('/', reader, async ({ user }, response) => {
@@ -81,6 +90,7 @@ export function themesRouter({ db, allow }: Options) {
       .selectFrom('themes')
       .leftJoin('users', 'users.id', 'themes.changedBy')
       .select(['themes.id', 'theme', 'isDefault', 'changedAt', 'users.name as changedBy'])
+      .select('plugin')
       .select(
         sql<number>`(select count(*)::int from emails where draft->>'theme' = themes.id::text)`.as(
           'emails',
@@ -111,7 +121,7 @@ export function themesRouter({ db, allow }: Options) {
       .orderBy((row) => row.fn('lower', ['emailTemplates.name']))
       .execute()
     const own = {
-      ...{ id: null, theme: ownLook, changedAt: null, changedBy: null },
+      ...{ id: null, theme: ownLook, changedAt: null, changedBy: null, plugin: null },
       isDefault: !themes.some(({ isDefault }) => isDefault),
       emails: await countPlain('emails'),
       pages: await countPlain('pages'),
@@ -120,6 +130,7 @@ export function themesRouter({ db, allow }: Options) {
     response.json({
       themes: [own, ...themes].map((theme) => ({
         ...theme,
+        plugin: pluginOf(theme.plugin),
         templates: templates
           .filter(({ themeId }) => themeId && themeId === theme.id)
           .map(({ id, name }) => ({ id, name })),
@@ -230,19 +241,19 @@ export function themesRouter({ db, allow }: Options) {
     await save(async (transaction) => {
       const old = await transaction
         .selectFrom('themes')
-        .select('name')
+        .select(['name', 'plugin'])
         .where('id', '=', id)
         .where('deletedAt', 'is', null)
         .forUpdate()
         .executeTakeFirst()
       if (!old) throw noTheme()
+      if (old.plugin) throw ofPlugin()
       await transaction
         .updateTable('themes')
         .set({ ...columns(read), file, changedBy: request.user.id, changedAt: sql`now()` })
         .where('id', '=', id)
         .execute()
-      await transaction.deleteFrom('emailTemplates').where('themeId', '=', id).execute()
-      await transaction.deleteFrom('themePatterns').where('themeId', '=', id).execute()
+      await removeContents(transaction, id)
       await addContents(transaction, id, read)
       const { name } = read.theme
       const details = old.name !== name ? { name: [old.name, name] } : {}
@@ -263,22 +274,12 @@ export function themesRouter({ db, allow }: Options) {
         .set({ deletedAt: new Date(), isDefault: false })
         .where('id', '=', id)
         .where('deletedAt', 'is', null)
-        .returning('name')
+        .returning(['name', 'plugin'])
         .executeTakeFirst()
       if (!theme) return
-      await transaction.deleteFrom('emailTemplates').where('themeId', '=', id).execute()
-      await transaction.deleteFrom('themePatterns').where('themeId', '=', id).execute()
-      // Also the ones from before that nothing uses any more.
-      await sql`
-        delete from themes where deleted_at is not null
-          and not exists (select from emails where draft->>'theme' = themes.id::text)
-          and not exists (select from email_versions where content->>'theme' = themes.id::text)
-          and not exists (select from email_templates where content->>'theme' = themes.id::text)
-          and not exists (select from pages
-            where themes.id::text in (draft->>'theme', published->>'theme'))
-          and not exists (select from forms
-            where themes.id::text in (draft->>'theme', published->>'theme'))
-      `.execute(transaction)
+      if (theme.plugin) throw ofPlugin()
+      await removeContents(transaction, id)
+      await removeUnused(transaction)
       await write(transaction, request, 'theme.deleted', { id, name: theme.name })
     })
     response.json({ id })
@@ -428,9 +429,9 @@ async function readFile({ body }: Request) {
   return { file: body, ...(await readTheme(body)) }
 }
 
-const columns = ({ theme, css }: ReadTheme) => ({ name: theme.name, theme, css })
+export const columns = ({ theme, css }: ReadTheme) => ({ name: theme.name, theme, css })
 
-async function addContents(
+export async function addContents(
   db: Kysely<Database>,
   themeId: string,
   { templates, patterns, pictures }: ReadTheme,
@@ -462,6 +463,26 @@ async function addContents(
     .execute()
 }
 
+/** Its templates and patterns. The pictures can be in emails that someone made from them. */
+export async function removeContents(db: Kysely<Database>, themeId: string) {
+  await db.deleteFrom('emailTemplates').where('themeId', '=', themeId).execute()
+  await db.deleteFrom('themePatterns').where('themeId', '=', themeId).execute()
+}
+
+/** Removes the deleted themes that nothing uses any more, also the ones from before. */
+export async function removeUnused(db: Kysely<Database>) {
+  await sql`
+    delete from themes where deleted_at is not null
+      and not exists (select from emails where draft->>'theme' = themes.id::text)
+      and not exists (select from email_versions where content->>'theme' = themes.id::text)
+      and not exists (select from email_templates where content->>'theme' = themes.id::text)
+      and not exists (select from pages
+        where themes.id::text in (draft->>'theme', published->>'theme'))
+      and not exists (select from forms
+        where themes.id::text in (draft->>'theme', published->>'theme'))
+  `.execute(db)
+}
+
 const write = (
   db: Kysely<Database>,
   request: Request,
@@ -469,5 +490,9 @@ const write = (
   subject: { id?: string; name: string },
   details = {},
 ) => record(db, { kind, userId: request.user.id, subject, details, address: request.ip })
+
+/** It would be back at the next start. */
+const ofPlugin = () =>
+  fail(409, 'A plugin brought this theme, so only the plugin can change it.', 'plugin-theme')
 
 export const noTheme = () => fail(404, 'This theme does not exist.', 'no-theme')

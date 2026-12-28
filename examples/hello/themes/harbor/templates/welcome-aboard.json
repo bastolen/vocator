@@ -1,0 +1,19 @@
+{
+  "format": 3,
+  "subject": [{ "type": "text", "text": "Welcome aboard" }],
+  "preview": [{ "type": "text", "text": "Here is where you start" }],
+  "blocks": [
+    { "type": "heading", "level": 1, "text": [{ "type": "text", "text": "Welcome aboard" }] },
+    {
+      "type": "text",
+      "lines": [
+        { "text": [{ "type": "text", "text": "Good to have you with us. Have a look around first." }] }
+      ]
+    },
+    {
+      "type": "button",
+      "text": [{ "type": "text", "text": "Look around" }],
+      "link": "https://example.com/start"
+    }
+  ]
+}

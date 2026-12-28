@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { ServerPlugin } from '@vocator/plugin-kit/server'
@@ -316,6 +316,8 @@ export interface Plugin extends PluginPermissions {
   comparisons: PluginComparison[]
   rules: PluginRule[]
   importSources: PluginImportSource[]
+  /** The folders in `themes`. */
+  themes: { key: string; dir: string }[]
   /** What is wrong in its package.json. It does not start then, and adds no permissions. */
   problem?: string
   serverFile?: string
@@ -398,8 +400,12 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
   const dashboardParts = ((vocator as Manifest).parts ?? []).filter(
     ({ place }) => place === 'dashboard.part',
   )
+  const themes = readThemes(join(dir, 'themes'))
+  const wrongTheme = themes.find(({ key }) => !/^[a-z][a-z0-9-]*$/.test(key))
   const problem =
     findMistake(vocator) ??
+    (wrongTheme &&
+      `The folder "themes/${wrongTheme.key}" needs a name with only small letters, numbers and dashes.`) ??
     (vocator.blocks?.length && !hasBoth
       ? 'A plugin with blocks needs both server.ts and screen.tsx.'
       : (vocator as Manifest).blocks?.some(({ script }) => script) && !hasPage
@@ -537,10 +543,20 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
         ...(permission && { permission: `${vocator.id}.${permission}` }),
       }),
     ),
+    themes: problem ? [] : themes,
     serverFile: existsSync(serverFile) ? serverFile : undefined,
     screenDir: existsSync(join(screenDir, 'index.js')) ? screenDir : undefined,
     pageDir: hasPage ? pageDir : undefined,
   }
+}
+
+/** Each folder is one theme, written as in a zip that people upload. */
+function readThemes(dir: string) {
+  if (!existsSync(dir)) return []
+  return readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map(({ name }) => ({ key: name, dir: join(dir, name) }))
+    .toSorted((a, b) => a.key.localeCompare(b.key))
 }
 
 interface Manifest {
