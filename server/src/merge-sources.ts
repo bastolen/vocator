@@ -3,6 +3,7 @@ import { Router } from 'express'
 import type { Kysely } from 'kysely'
 import { z } from 'zod'
 import { readFields, type ContactField } from './contact-fields.ts'
+import { readEntrySource } from './entry-values.ts'
 import type { KnownFields, Person } from './email-content.ts'
 import { guard } from './guards.ts'
 import { notAllowed } from './permissions.ts'
@@ -15,6 +16,8 @@ export interface MergeField {
   titles: Record<string, string>
   /** What a preview and a test show. */
   sample: string
+  /** For an answer: the form that asks for it. Another form can have a question with the same name. */
+  form?: { id: string; name: string }
 }
 
 /** Where the data of a few fields comes from. Its id is what a merge tag starts with. */
@@ -46,6 +49,10 @@ const samples: Record<Exclude<ContactField['type'], 'choice' | 'choices' | 'numb
   phone: '+31 20 794 0000',
   url: 'https://example.com',
 }
+
+/** An example for a type of field without options. */
+export const sampleOf = (type: ContactField['type']) =>
+  type === 'number' ? '5' : type === 'choice' || type === 'choices' ? '' : samples[type]
 
 /** Never the value of a real contact, so a sensitive field needs nothing special. */
 function fromField({ name, title, type, options, least }: ContactField): MergeField[] {
@@ -92,7 +99,7 @@ export const linksFor = (publicUrl: string, code: string) => ({
 /** For previews and tests, which nobody can open online. */
 export const exampleCode = 'example'
 
-/** All sources: contacts, the email itself, and then those of plugins that run now. */
+/** All sources: contacts, the email itself, those of plugins that run now, and the answers of forms. */
 export async function readSources(
   db: Kysely<Database>,
   ofPlugins: MergeSource[],
@@ -106,6 +113,8 @@ export async function readSources(
     { id: 'contact', title: 'Contact', titles: { nl: 'Contact' }, fields },
     email(publicUrl),
     ...ofPlugins,
+    // Last, because there can be many forms.
+    await readEntrySource(db),
   ]
 }
 

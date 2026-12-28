@@ -287,6 +287,8 @@ export interface MergeField {
   label: string
   /** The name of the source, such as "Contact". */
   group: string
+  /** For an answer: the name of the form. The same field can be in more forms. */
+  place?: string
 }
 
 export const MergeFieldsContext = createContext<MergeField[]>([])

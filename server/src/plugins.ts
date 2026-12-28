@@ -876,7 +876,7 @@ function findExportFormatMistake({ exportFormats = [], permissions = [] }: Manif
 }
 
 function findSourceMistake({ mergeSources = [] }: Manifest) {
-  const keys = new Set(['contact', 'email'])
+  const keys = new Set(['contact', 'email', 'entry'])
   for (const { key, title, fields } of mergeSources) {
     if (typeof key !== 'string' || !/^[a-z][a-z0-9-]{0,59}$/.test(key)) {
       return `"${key}" cannot be the key of a source of merge tags.`

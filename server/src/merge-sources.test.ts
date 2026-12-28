@@ -64,7 +64,7 @@ const deleteField = (id: string) =>
   admin(`/auth/api/contact-fields/${id}`, { method: 'DELETE' })
 
 test('the editor gets every contact field, and the label and value of a choice', async () => {
-  const [contact, email] = await json('/merge-sources')
+  const [contact, email, entry] = await json('/merge-sources')
   expect(email).toMatchObject({
     id: 'email',
     fields: [{ id: 'email:view_online_link' }, { id: 'email:unsubscribe_link' }],
@@ -77,7 +77,7 @@ test('the editor gets every contact field, and the label and value of a choice',
   expect(ids).toEqual(expect.arrayContaining(['contact:country', 'contact:country.value']))
   expect(ids).not.toContain('contact:city.value')
   const writer = await vocator.logInWithRole({ 'emails.view': 'all' })
-  expect(await json('/merge-sources', writer)).toEqual([contact, email])
+  expect(await json('/merge-sources', writer)).toEqual([contact, email, entry])
   const other = await vocator.logInWithRole({ 'contacts.view': 'all' })
   expect((await other('/auth/api/merge-sources')).status).toBe(403)
 })
