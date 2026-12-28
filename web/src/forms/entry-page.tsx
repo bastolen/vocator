@@ -53,6 +53,8 @@ interface Entry {
   address: string | null
   page: string | null
   utm: Record<string, string>
+  /** The app that sent it through the API. */
+  app: { id: string; name: string } | null
   hasContact: boolean
   /** Only for who may open it. */
   contact: { id: string; name: string } | null
@@ -290,7 +292,7 @@ function Consent({ text: words, checked, linkText, link }: NonNullable<Answer['c
 
 function About({ entry }: { entry: Entry }) {
   const text = useWords(entryWords)
-  const { form, contact, hasContact, spam, problem, page, utm, address } = entry
+  const { form, contact, hasContact, spam, problem, page, utm, address, app } = entry
   const plain = (value: string | null) =>
     value ? (
       <bdi dir="ltr" className="wrap-anywhere">
@@ -323,6 +325,7 @@ function About({ entry }: { entry: Entry }) {
             </Lines>
           ),
         },
+        ...(app ? [{ name: text.app, value: <bdi>{app.name}</bdi> }] : []),
         { name: text.page, value: plain(page) },
         ...Object.entries(utm).map(([name, value]) => ({ name, value: plain(value) })),
         { name: text.address, value: plain(address) },

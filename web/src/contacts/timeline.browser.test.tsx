@@ -170,6 +170,13 @@ test('a form shows the answers, what changed, and a link to the entry', async ()
   expect(document.querySelectorAll('a')).toHaveLength(1)
 })
 
+test('a form that came through the API also names the app', async () => {
+  const details = { form: { id: 'f', name: 'Open day', entry: 'e' }, app: { id: 'a', name: 'Website' } }
+  open([event({ kind: 'form.sent', details })])
+  await expect.element(page.getByRole('link', { name: 'Form entry' })).toBeVisible()
+  expect(plain()).toContain('App Website')
+})
+
 test('says how it went with an email, and shows what someone got', async () => {
   const email = { id: 'e', name: 'Welcome', version: 2, sent: 's' }
   open([

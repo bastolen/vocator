@@ -298,7 +298,7 @@ export const formAfter: Record<'en' | 'nl', FormAfter> = {
  * The language that most texts still have, because a form has no setting for it. Nothing when someone
  * wrote all of them again.
  */
-export function languageOf({ texts }: Pick<FormContent, 'texts'>) {
+export function languageOf({ texts }: Pick<FormContent, 'texts'>): 'en' | 'nl' | undefined {
   const same = (language: 'en' | 'nl') =>
     formTextKeys.filter((key) => texts[key] === formTexts[language][key]).length
   const [en, nl] = [same('en'), same('nl')]

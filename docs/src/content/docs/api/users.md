@@ -2,7 +2,7 @@
 title: Work with users
 description: Invite, change and delete the people who work in Vocator.
 sidebar:
-  order: 6
+  order: 8
 ---
 
 With these requests, a staff list or another system can keep the [users](../use/users.md) of Vocator up to date.

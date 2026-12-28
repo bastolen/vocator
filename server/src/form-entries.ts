@@ -4,7 +4,7 @@ import { sql, type Generated, type Kysely, type SqlBool } from 'kysely'
 import { z } from 'zod'
 import { record, type Kind } from './activity.ts'
 import { maySeeSensitive, type FieldTypes } from './contact-fields.ts'
-import { addEvents } from './contact-events.ts'
+import { addEvents, type AppName } from './contact-events.ts'
 import { contactWasActive, titleOf } from './contacts.ts'
 import type { PluginWays } from './duplicates.ts'
 import { Words } from './email-content.ts'
@@ -55,6 +55,8 @@ declare module '@vocator/plugin-kit/server' {
       page: string | null
       utm: Record<string, string>
       visit: string
+      /** The app that sent it through the API. */
+      app: AppName | null
     }
   }
 }
@@ -74,6 +76,37 @@ export type EntryWork = ReturnType<typeof createEntryWork>
 
 /** Keeps what people send with a form, and gives it to a contact. */
 export function createEntryWork({ db, fieldTypes, ways, questions, actions, counts, checkFew }: Work) {
+  /** Saves an entry, with what has to happen. Nothing when someone sent this form already. */
+  async function keep(
+    transaction: Kysely<Database>,
+    form: { id: string; published: FormContent },
+    visit: Visit,
+    { answers, labels, consents }: ReadAnswers,
+    { address, spam, app }: { address?: string; spam: string[]; app?: AppName },
+  ) {
+    const entry = await transaction
+      .insertInto('formEntries')
+      .values({
+        ...{ formId: form.id, visit: visit.id, answers, labels, consents, app: app ?? null },
+        ...{ fields: fieldsOf(form.published), page: visit.page ?? null, utm: visit.utm },
+        ...{ address: address ?? null, network: networkOf(address) },
+        spam: spam.length ? spam : null,
+      })
+      .onConflict((conflict) => conflict.column('visit').doNothing())
+      .returning('id')
+      .executeTakeFirst()
+    if (entry && !spam.length) await actions.plan(transaction, entry.id, form.published)
+    return entry
+  }
+
+  /** What comes after `keep`, once the entry is saved. */
+  async function follow(formId: string, id: string, visit: Visit, spam: string[]) {
+    // Nobody can see the form in someone's own HTML, so then this is the first that Vocator knows of it.
+    const isUnseen = visit.at === undefined && { seen: 1, started: 1 }
+    await counts.add(formId, spam.length ? { spam: 1 } : { sent: 1, ...isUnseen })
+    if (!spam.length) await handle(id)
+  }
+
   /**
    * Saves an entry. Sending the same one twice, such as with two clicks, gives one entry. `false` is
    * for other answers from a form that was sent already.
@@ -81,38 +114,23 @@ export function createEntryWork({ db, fieldTypes, ways, questions, actions, coun
   async function save(
     form: { id: string; published: FormContent },
     visit: Visit,
-    { answers, labels, consents }: ReadAnswers,
-    { address, spam }: { address?: string; spam: string[] },
+    read: ReadAnswers,
+    from: { address?: string; spam: string[] },
   ) {
-    const entry = await db.transaction().execute(async (transaction) => {
-      const entry = await transaction
-        .insertInto('formEntries')
-        .values({
-          ...{ formId: form.id, visit: visit.id, answers, labels, consents },
-          ...{ fields: fieldsOf(form.published), page: visit.page ?? null, utm: visit.utm },
-          ...{ address: address ?? null, network: networkOf(address) },
-          spam: spam.length ? spam : null,
-        })
-        .onConflict((conflict) => conflict.column('visit').doNothing())
-        .returning('id')
-        .executeTakeFirst()
-      if (entry && !spam.length) await actions.plan(transaction, entry.id, form.published)
-      return entry
-    })
+    const entry = await db
+      .transaction()
+      .execute((transaction) => keep(transaction, form, visit, read, from))
     if (!entry) {
       const same = await db
         .selectFrom('formEntries')
         .select('id')
         .where('visit', '=', visit.id)
-        .where(sql<SqlBool>`answers = ${JSON.stringify(answers)}::jsonb`)
+        .where(sql<SqlBool>`answers = ${JSON.stringify(read.answers)}::jsonb`)
         .executeTakeFirst()
       return Boolean(same)
     }
     // It is saved, so whatever goes wrong now is not a problem of the visitor.
-    // Nobody can see the form in someone's own HTML, so then this is the first that Vocator knows of it.
-    const isUnseen = visit.at === undefined && { seen: 1, started: 1 }
-    await counts.add(form.id, spam.length ? { spam: 1 } : { sent: 1, ...isUnseen })
-    if (!spam.length) await handle(entry.id)
+    await follow(form.id, entry.id, visit, from.spam)
     return true
   }
 
@@ -135,13 +153,13 @@ export function createEntryWork({ db, fieldTypes, ways, questions, actions, coun
       const entry = await transaction
         .selectFrom('formEntries')
         .innerJoin('forms', 'forms.id', 'formId')
-        .select(['answers', 'consents', 'contactId', 'spam'])
+        .select(['answers', 'consents', 'contactId', 'spam', 'app'])
         .select(['forms.id as formId', 'name', 'published'])
         .where('formEntries.id', '=', id)
         .forUpdate('formEntries')
         .executeTakeFirst()
       if (!entry?.published || entry.contactId || entry.spam) return false
-      const { answers, consents, formId, name, published } = entry
+      const { answers, consents, formId, name, published, app } = entry
       // A box that was ticked already says nothing about what someone wants.
       const consent = Object.values(consents).find(({ marketing, checked }) => marketing && !checked)
       const fields = await readFormFields(transaction)
@@ -159,12 +177,14 @@ export function createEntryWork({ db, fieldTypes, ways, questions, actions, coun
       }
       const form = { id: formId, name, entry: id }
       for (;;) {
-        const saved = await saveContact(transaction, details, { fieldTypes, ways, form })
+        const saved = await saveContact(transaction, details, {
+          ...{ fieldTypes, ways, form, through: app ?? undefined },
+        })
         if (saved.status !== 'refused') {
           await contactWasActive(transaction, saved.id!)
           if (consent) {
             await setContactable(transaction, saved.id!, 'subscribed', {
-              ...{ reason: consent.text, details: { form } },
+              ...{ reason: consent.text, details: { form, ...(app && { app }) } },
             })
           }
           await done({ contactId: saved.id, problem: null })
@@ -236,7 +256,7 @@ export function createEntryWork({ db, fieldTypes, ways, questions, actions, coun
     if (entry?.published) await actions.plan(transaction, id, entry.published)
   }
 
-  return { save, handle, release, retry, retryAll, countAgain: counts.add }
+  return { save, keep, follow, handle, release, retry, retryAll, countAgain: counts.add }
 }
 
 /** An answer as people read it. */
@@ -357,7 +377,7 @@ export function entriesRouter({ db, allow, work, confirmChanges, timeZone }: Opt
 
   const columns = [
     ...(['formEntries.id', 'formEntries.createdAt', 'answers', 'labels', 'consents'] as const),
-    ...(['formEntries.fields', 'notKept', 'problem', 'spam', 'address', 'page', 'utm'] as const),
+    ...(['formEntries.fields', 'notKept', 'problem', 'spam', 'address', 'page', 'utm', 'app'] as const),
   ] as const
 
   /** The contacts that this person may open, by their ID. */
@@ -606,7 +626,7 @@ export function entriesRouter({ db, allow, work, confirmChanges, timeZone }: Opt
       .where('formId', '=', id)
       .executeTakeFirst()
     if (!entry) throw noEntry()
-    const { createdAt, spam, address, page, utm, problem, contactId, formName } = entry
+    const { createdAt, spam, address, page, utm, app, problem, contactId, formName } = entry
     const actions = await db
       .selectFrom('formEntryActions')
       .select(['actionId as id', 'action', 'status', 'problem'])
@@ -614,7 +634,7 @@ export function entriesRouter({ db, allow, work, confirmChanges, timeZone }: Opt
       .orderBy('position')
       .execute()
     response.json({
-      ...{ id: entryId, createdAt, spam, address, page, utm, problem },
+      ...{ id: entryId, createdAt, spam, address, page, utm, app, problem },
       form: { id, name: formName },
       actions: await withNames(actions),
       answers: showAnswers(entry, await openFields(db, user)),

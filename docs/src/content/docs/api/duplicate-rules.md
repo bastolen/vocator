@@ -2,7 +2,7 @@
 title: Work with duplicate rules
 description: Say when two contacts may be the same person.
 sidebar:
-  order: 5
+  order: 7
 ---
 
 [Duplicate rules](../use/duplicates.md#rules) decide when new details belong to someone who is in Vocator already. They count

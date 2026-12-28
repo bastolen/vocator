@@ -140,7 +140,7 @@ const Event = z.object({
   kind: z
     .string()
     .describe(
-      'What happened: `contact.added`, `contact.changed`, `contact.merged`, `contact.different`, `contact.exported`, `segment.joined`, `segment.left`, `note`, or one of a plugin, such as `hello:greeted`.',
+      'What happened: `contact.added`, `contact.changed`, `contact.merged`, `contact.different`, `contact.exported`, `form.sent`, `segment.joined`, `segment.left`, `note`, or one of a plugin, such as `hello:greeted`.',
     ),
   by: By,
   changes: z.array(
@@ -592,7 +592,7 @@ function toEvent(row: EventRow, known: ContactField[]): z.infer<typeof Event> {
   const { id, at, kind, note } = row
   const isOwn = !kind.includes(':')
   const details = (
-    kind.startsWith('contact.') ? withoutHidden(row.details, known) : row.details
+    kind.startsWith('contact.') || kind === 'form.sent' ? withoutHidden(row.details, known) : row.details
   ) as ContactChanges & Partial<SegmentMove> & { what?: string; detail?: string; why?: string }
   const { main = {}, fields = {}, owner, addedTags = [], removedTags = [] } = isOwn ? details : {}
   const change = (field: string, values: readonly [unknown, unknown] | null) => ({

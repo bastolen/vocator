@@ -4,6 +4,7 @@ import { contactRequests } from './api-contacts.ts'
 import { duplicateRuleRequests } from './api-duplicate-rules.ts'
 import { fieldRequests } from './api-fields.ts'
 import { emailRequests } from './api-emails.ts'
+import { formRequests } from './api-forms.ts'
 import { importRequests } from './api-imports.ts'
 import { pageRequests } from './api-pages.ts'
 import { activityRequests } from './api-activity.ts'
@@ -73,6 +74,7 @@ export const coreRequests = (
   ...duplicateRuleRequests(tools),
   ...emailRequests(tools),
   ...pageRequests(tools),
+  ...formRequests(tools),
   ...importRequests(tools),
   ...userRequests(tools),
   ...activityRequests(tools),

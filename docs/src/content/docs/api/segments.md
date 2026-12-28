@@ -2,7 +2,7 @@
 title: Work with segments
 description: Read who is in a segment, make one with rules, and add people by hand.
 sidebar:
-  order: 4
+  order: 5
 ---
 
 With the permissions for **Segments**, an app can work with [segments](../use/segments.md).

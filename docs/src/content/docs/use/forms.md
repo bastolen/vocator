@@ -236,6 +236,8 @@ On any other website:
 | **Iframe** | Websites that do not allow scripts | Also works for visitors without JavaScript. Always has the theme |
 | **Own HTML** | Developers who write the form themselves | Change it yourself when the form changes |
 
+Developers can also build the whole form themselves [with the API](../api/forms.md), for example in an app.
+
 With the script and the iframe, visitors get a new version as soon as you publish it. The code stays the same, but a
 longer form in an iframe can need another `height`. For a form with steps, the code has the height of the highest step.
 

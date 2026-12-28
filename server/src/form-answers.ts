@@ -77,8 +77,12 @@ function readAs(type: FieldType, text: string, key: FormTextKey) {
   }
 }
 
+/** How long an answer can be. */
+export const mostCharacters = ({ type, maxLength }: { type: 'text' | 'long-text'; maxLength?: number }) =>
+  maxLength ?? (type === 'text' ? 500 : 10_000)
+
 function readText(type: 'text' | 'long-text', text: string, maxLength?: number) {
-  const most = maxLength ?? (type === 'text' ? 500 : 10_000)
+  const most = mostCharacters({ type, maxLength })
   // Browsers send every new line as two characters, and count it as one.
   const value = text.replaceAll('\r\n', '\n').trim()
   if (value.length > most) throw new Wrong('tooLong', most)

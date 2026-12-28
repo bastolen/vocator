@@ -2,7 +2,7 @@
 title: OAuth
 description: Let people connect your app to their own account, or get a token with a secret.
 sidebar:
-  order: 8
+  order: 10
 ---
 
 With OAuth, an app sends a token that works for one hour, instead of the same key each time. Vocator follows the
