@@ -40,6 +40,7 @@ Under **Needs attention** are:
 - [commands](../install/commands.md) that failed or never ran, for people who may see the general settings
 - imports of the last seven days that stopped before the end
 - forms with [entries](form-entries.md#what-happened-with-an-entry) of the last seven days where something went wrong
+- [broadcasts](emails.md#send-it-to-segments) that are paused, for people who may see emails
 - [possible duplicates](duplicates.md) that wait for someone to compare them
 
 It says so when nothing needs your attention.

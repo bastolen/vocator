@@ -42,7 +42,8 @@ The newest entries are at the top, and you can filter on a person, a kind of ent
 - Changes to the [line to unsubscribe](emails.md#the-link-to-unsubscribe)
 - [Apps for the API](apps.md) that were made, changed or deleted, or got a new key, but never the key
 - Apps that someone connected to their account or disconnected
-- Changes to how Vocator sends [email](email.md), but not to what
+- Broadcasts that were started, planned, paused, continued or stopped
+- Changes to the most emails per second, and to how Vocator sends [email](email.md), but not to what
 - Plugins that were added, updated or removed
 - What [plugins](../plugins/activity.md) write down themselves
 

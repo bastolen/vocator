@@ -472,3 +472,20 @@ test('what it uses stays until it is over', async () => {
   // What went out is still known.
   expect(await ask(`/${made.id}`)).toMatchObject({ status: 'sent', segments: [{ name: 'Used' }] })
 })
+
+test('the timeline says which broadcast it was, and the dashboard shows a paused one', async () => {
+  const [contact] = (await persons(1)) as [string]
+  const email = await makeEmail()
+  await start(email, [await segment('Readers', [contact])])
+  await run()
+  const { events } = await (await admin(`/auth/api/contacts/${contact}/events?only=emails`)).json()
+  expect(events[0]).toMatchObject({
+    ...{ kind: 'email.sent', details: { broadcast: { segments: ['Readers'] } } },
+  })
+
+  const made = await start(email, [await segment('More', await persons(1))], { way: 'browser' })
+  await db.updateTable('broadcasts').set({ status: 'paused' }).where('id', '=', made.id).execute()
+  const path = '/auth/api/dashboard/parts/attention/count'
+  const text = await (await admin(path, { json: { force: true } })).text()
+  expect(text).toContain('The broadcast of {name} is paused')
+})
