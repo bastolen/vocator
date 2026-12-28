@@ -206,7 +206,7 @@ const en = {
     'pattern-in-emails':
       'This pattern has something that only a landing page can have, and it is in an email or a template.',
     'pattern-on-pages':
-      'This pattern has a personal field or something else for emails, and it is on a landing page.',
+      'This pattern has a merge tag or something else for emails, and it is on a landing page.',
     'pattern-nowhere':
       'This pattern has something for emails and something for landing pages, so nothing can have it.',
     'page-too-large': 'This landing page is too long. Delete some blocks.',
@@ -936,7 +936,7 @@ const nl: typeof en = {
     'pattern-in-emails':
       'In dit patroon zit iets dat alleen op een landingspagina kan, en het staat in een e-mail of een sjabloon.',
     'pattern-on-pages':
-      'In dit patroon zit een persoonlijk veld of iets anders voor e-mails, en het staat op een landingspagina.',
+      'In dit patroon zit een merge tag of iets anders voor e-mails, en het staat op een landingspagina.',
     'pattern-nowhere':
       'In dit patroon zit iets voor e-mails en iets voor landingspagina’s, dus het kan nergens in.',
     'page-too-large': 'Deze landingspagina is te lang. Verwijder een paar blokken.',

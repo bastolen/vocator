@@ -54,7 +54,7 @@ test('every kind of block becomes HTML and plain text', async () => {
   )
 })
 
-test('a personal field in the address of a link is encoded, and never changes the website', async () => {
+test('a merge tag in the address of a link is encoded, and never changes the website', async () => {
   const query = '?name={{contact:first_name|dear friend}}&b=2#{{contact:email|none}}'
   const link = `https://example.com/{{contact:last_name}}${query}`
   const blocks: Block[] = [

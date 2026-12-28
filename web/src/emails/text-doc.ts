@@ -9,7 +9,7 @@ import {
 } from '../../../server/src/email-content.ts'
 import type { Piece } from './blocks.ts'
 
-/** Turns the lines of a block into what Tiptap shows, and back. There, a personal field is a tag. */
+/** Turns the lines of a block into what Tiptap shows, and back. There, a merge tag is a tag. */
 
 /**
  * `paragraphs` is a text without lists, `cell` is one paragraph with formatting and links, and

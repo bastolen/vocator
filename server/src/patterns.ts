@@ -577,7 +577,7 @@ export async function readContent<Any extends { blocks: Block[] }>(
 
 /**
  * The places of synced patterns that are not there any more, not even as a deleted one, and of those
- * with a block of a plugin that does not work, or a personal field that is gone.
+ * with a block of a plugin that does not work, or a merge tag that is gone.
  */
 export async function findPatternProblems(
   db: Kysely<Database>,

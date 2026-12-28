@@ -9,7 +9,7 @@ export const complete = (link: string) => {
   return /^[\w-]+(\.[\w-]+)+([/?#]\S*)?$/.test(bare) ? `https://${typed}` : typed
 }
 
-/** An address with its personal fields apart. */
+/** An address with its merge tags apart. */
 export function partsOfLink(link: string): TextPart[] {
   const parts: TextPart[] = []
   let end = 0

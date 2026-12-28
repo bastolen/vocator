@@ -65,7 +65,7 @@ You cannot write in a synced pattern in an email. Its toolbar has:
 
 A pattern takes the colors and fonts of the email that it is in.
 
-You only see patterns that fit. One with a **Menu** is not in the list of an email, and one with a personal field is not
+You only see patterns that fit. One with a **Menu** is not in the list of an email, and one with a merge tag is not
 in the list of a landing page.
 
 ### Patterns of a theme or a plugin

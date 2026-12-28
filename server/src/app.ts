@@ -56,7 +56,7 @@ import { migrate } from './database.ts'
 import { fail } from './errors.ts'
 import { checkAnswers, refuseOpenRoutes } from './guards.ts'
 import { securityHeaders } from './headers.ts'
-import { createMail, openMailSettings, type SendMail } from './mail.ts'
+import { createMail, openMailSettings, type MailSender, type SendMail } from './mail.ts'
 import { pluginProvider } from './mail-providers.ts'
 import { mailRouter } from './mail-routes.ts'
 import { connectRouter, oauthPlaces, tokenRouter } from './oauth.ts'
@@ -108,6 +108,8 @@ interface Options {
   env?: Env
   /** For when no mail server is set, in .env or in Vocator. */
   sendMail?: SendMail
+  /** Who the emails of `sendMail` come from. */
+  sender?: MailSender
   /** Sees every request first. */
   log?: RequestHandler
   pluginsDir: string
@@ -151,6 +153,7 @@ export async function createApp({
   cookiePrefix,
   env = {},
   sendMail,
+  sender,
   log,
   pluginsDir,
   webDir,
@@ -163,7 +166,7 @@ export async function createApp({
   const mailSettings = openMailSettings(settings)
   const timeZone = openTimeZone(settings)
   const formWebsites = openFormWebsites(settings)
-  const mail = createMail(mailSettings, sendMail)
+  const mail = createMail(mailSettings, sendMail, sender)
   const auth = createAuth({ db, publicUrl, secret, mail, cookiePrefix })
   await useNewestSecret(db, vault)
   const app = express()

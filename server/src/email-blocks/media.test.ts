@@ -330,7 +330,7 @@ test('what is missing in these blocks', () => {
   expect(problems({ ...video, picture: undefined })).toEqual([['v', { problem: 'picture' }]])
 })
 
-test('a personal field in a cover is filled in for each person', async () => {
+test('a merge tag in a cover is filled in for each person', async () => {
   const { html, plain } = await render(email(cover), ownLook, media)
   expect(fillHtml(html, { 'contact:first_name': '<Ada>' })).toContain('Clay for &#60;Ada&#62;</h2>')
   expect(fill(plain, { 'contact:first_name': 'Ada' })).toContain('Clay for Ada')

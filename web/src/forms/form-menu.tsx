@@ -134,6 +134,7 @@ export const isolate = (name: string) => `\u2068${name}\u2069`
 export function Named({
   title,
   name: first,
+  hint,
   busy,
   problem,
   onClose,
@@ -141,6 +142,7 @@ export function Named({
 }: {
   title: string
   name: string
+  hint?: string
   busy: boolean
   problem?: string
   onClose: () => void
@@ -167,6 +169,7 @@ export function Named({
     >
       <Field
         label={text.name}
+        hint={hint}
         error={problem}
         autoComplete="off"
         height={44}

@@ -196,9 +196,9 @@ export interface MailProvider<Key extends string = string> {
 
 export type { BlockLook }
 
-/** A text, or parts of one with personal fields. `MergeTextField` of the UI kit gives such parts. */
+/** A text, or parts of one with merge tags. `MergeTextField` of the UI kit gives such parts. */
 export type EmailText = string | readonly object[]
-/** Makes a text safe to put in an email, and fills in the personal fields for everyone. */
+/** Makes a text safe to put in an email, and fills in the merge tags for everyone. */
 export type WriteText = (text: EmailText) => string
 
 /** An element of MJML. The attributes are plain text, because Vocator makes them safe. */

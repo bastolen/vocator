@@ -8,6 +8,7 @@ import {
   IconButton,
   Notice,
   PreviewCards,
+  SelectField,
   useLanguage,
   useWords,
   type PreviewCard,
@@ -20,40 +21,59 @@ import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { DeleteTemplate, savedDetail, type Saved } from './templates.tsx'
 import { SmallPreview } from './small-preview.tsx'
+import { styleWords } from './style-words.ts'
 import { emailWords } from './words.ts'
 
 interface Templates {
-  themes: { theme: Theme; templates: { id: string; name: string }[] }[]
+  themes: {
+    id: string | null
+    theme: Theme
+    isDefault: boolean
+    templates: { id: string; name: string }[]
+  }[]
   saved: Saved[]
 }
 
 const empty = 'empty'
 
-/** Asks for a name, and what to start with when there are templates. */
+/** Asks for a name, the theme, and what to start with when that theme has templates. */
 export function NewEmail({ onClose }: { onClose: () => void }) {
   const text = useWords(emailWords)
   const themeText = useWords(themeWords)
   const own = useWords(words)
+  const style = useWords(styleWords)
   const { language } = useLanguage()
   const navigate = useNavigate()
   const found = useApi<Templates>('/themes')
   const [name, setName] = useState('')
   const [start, setStart] = useState(empty)
+  /** Until someone chooses, it is the theme for new emails. */
+  const [wanted, setWanted] = useState<string | null>()
   const [deleting, setDeleting] = useState<Saved>()
   const choices = useRef<HTMLDivElement>(null)
   const { busy, run, problem, error, clear } = useTask()
-  const isGone = error?.code === 'no-template'
+  const isGone = ['no-template', 'no-theme'].includes(error?.code ?? '')
+
+  const themes = found.data?.themes ?? []
+  // What someone chose can be deleted in the meantime.
+  const theme = themes.find(({ id }) => id === wanted) ?? themes.find(({ isDefault }) => isDefault)
+  const nameOf = ({ id, theme }: (typeof themes)[number]) =>
+    id ? (theme.names?.[language] ?? theme.name) : style.noTheme
 
   const card = ({ id, name }: { id: string; name: string }) => ({
     ...{ value: id, title: name },
     preview: <SmallPreview name={name} src={`/auth/api/templates/${id}/preview`} />,
   })
-  const groups: { title: string; options: PreviewCard<string>[] }[] = [
-    {
-      title: themeText.saved,
-      options: (found.data?.saved ?? []).map((template) => ({
+  const options: PreviewCard<string>[] = [
+    ...(theme?.templates ?? []).map((template) => ({ ...card(template), detail: text.fromTheme })),
+    ...(found.data?.saved ?? [])
+      // Nobody can choose a deleted theme, so its templates are with every theme.
+      .filter(({ usedTheme, themeIsDeleted }) => themeIsDeleted || usedTheme === theme?.id)
+      .map((template) => ({
         ...card(template),
-        detail: savedDetail(themeText, template),
+        detail: template.themeIsDeleted
+          ? savedDetail(themeText, template)
+          : text.savedBy(template.maker ? `\u2068${template.maker}\u2069` : undefined),
         action: template.mayDelete && (
           <IconButton
             icon={TrashIcon}
@@ -62,26 +82,22 @@ export function NewEmail({ onClose }: { onClose: () => void }) {
           />
         ),
       })),
-    },
-    ...(found.data?.themes ?? []).map(({ theme, templates }) => ({
-      title: theme.names?.[language] ?? theme.name,
-      options: templates.map(card),
-    })),
-  ].filter(({ options }) => options.length)
-
-  // What someone chose can be deleted in the meantime.
-  const isThere = groups.some(({ options }) => options.some(({ value }) => value === start))
-  const chosen = isThere ? start : empty
+  ]
+  /** With any theme, so the window stays as wide as it is. */
+  const hasTemplates = Boolean(
+    found.data?.saved.length || themes.some(({ templates }) => templates.length),
+  )
+  const chosen = options.some(({ value }) => value === start) ? start : empty
 
   const make = () =>
     run(async () => {
-      const json = { name, ...(chosen !== empty && { template: chosen }) }
+      const json = { name, ...(chosen === empty ? { theme: theme?.id } : { template: chosen }) }
       try {
         const { id } = await api<{ id: string }>('/emails', { json })
         navigate(`/emails/${id}`)
       } catch (error) {
         // Someone deleted it while this was open.
-        if ((error as ApiError).code === 'no-template') found.reload()
+        if (['no-template', 'no-theme'].includes((error as ApiError).code ?? '')) found.reload()
         throw error
       }
     })
@@ -100,7 +116,7 @@ export function NewEmail({ onClose }: { onClose: () => void }) {
       <Dialog
         large
         open
-        width={groups.length ? 'wide' : 'medium'}
+        width={hasTemplates ? 'wide' : 'medium'}
         onClose={onClose}
         onSubmit={make}
         title={text.newEmail}
@@ -138,11 +154,29 @@ export function NewEmail({ onClose }: { onClose: () => void }) {
             {text.templatesFailed}
           </Notice>
         )}
-        {groups.length > 0 && (
+        {/* Without themes of your own there is nothing to choose. */}
+        {theme && themes.length > 1 && (
+          <SelectField
+            label={style.theme}
+            hint={text.themeHint}
+            height={44}
+            options={themes.map((row) => ({
+              value: row.id ?? '',
+              label: nameOf(row),
+              before: <Swatches theme={row.theme} />,
+            }))}
+            value={theme.id ?? ''}
+            onChange={(id) => {
+              setWanted(id || null)
+              clear()
+            }}
+          />
+        )}
+        {options.length > 0 && (
           // The buttons stay in view with many templates. The space is for the lines around a card.
           <div
             ref={choices}
-            className="-m-1.5 max-h-[max(240px,100dvh-380px)] overflow-y-auto p-1.5 max-sm:max-h-[48dvh]"
+            className="-m-1.5 max-h-[max(240px,100dvh-480px)] overflow-y-auto p-1.5 max-sm:max-h-[48dvh]"
           >
             <PreviewCards
               label={text.startWith}
@@ -159,9 +193,9 @@ export function NewEmail({ onClose }: { onClose: () => void }) {
                       title: text.emptyEmail,
                       preview: <Glyph icon={FileIcon} size={32} className="text-text-muted" />,
                     },
+                    ...options,
                   ],
                 },
-                ...groups,
               ]}
             />
           </div>
@@ -178,3 +212,25 @@ export function NewEmail({ onClose }: { onClose: () => void }) {
     </>
   )
 }
+
+/** The colors that make a theme what it is, so people know it again. */
+function Swatches({ theme: { colors } }: { theme: Theme }) {
+  const special = colors.filter(({ key }) => !key.startsWith('on-') && !plain.includes(key))
+  const background = colors.filter(({ key }) => key === 'background')
+  const values = [
+    ...new Set([...special.slice(0, 2), ...background].map(({ value }) => value.toLowerCase())),
+  ]
+  return (
+    <span className="flex gap-1">
+      {values.map((value) => (
+        <span
+          key={value}
+          className="size-3.5 rounded-tag border border-control-border forced-color-adjust-none"
+          style={{ backgroundColor: value }}
+        />
+      ))}
+    </span>
+  )
+}
+/** Colors that every theme has, and that look much the same in most of them. */
+const plain = ['text', 'muted', 'background', 'content', 'line']

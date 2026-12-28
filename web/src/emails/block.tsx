@@ -436,7 +436,7 @@ export function FormatButtons({ editor, children }: { editor: Editor; children?:
   )
 }
 
-/** Formatting, links, personal fields and the levels of a list. */
+/** Formatting, links, merge tags and the levels of a list. */
 export function TextButtons({
   editor,
   block,
@@ -564,7 +564,7 @@ function TextColor({
   )
 }
 
-/** What an address is called in the text: without the start, and without its personal fields. */
+/** What an address is called in the text: without the start, and without its merge tags. */
 const shortLink = (href: string) => {
   const [start] = href.split('{{', 1)
   return start === href ? href.replace(/^(mailto|tel):/, '') : start!.replace(/[?#&][^?#&]*$/, '')
