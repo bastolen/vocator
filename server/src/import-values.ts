@@ -41,6 +41,22 @@ export function readForField({ type, options = [] }: FieldRules, text: string, d
   }
 }
 
+/**
+ * Whether a cell says that someone unsubscribed or is blocked: a yes, or the day that it happened.
+ * Nothing when it is not clear.
+ */
+export function readSince(text: string, dates: DateOrder): Date | boolean | undefined {
+  const answer = readForField({ type: 'yes-no' }, text, dates)
+  if (typeof answer === 'boolean') return answer
+  const isMoment = /^\d{4}-\d\d-\d\dT\S+$/.test(text)
+  const day = isMoment ? text : readDate(text, dates)
+  if (!isMoment && !/^\d{4}-\d\d-\d\d$/.test(day)) return
+  const since = new Date(day)
+  // Such as February 31, which would become a day in March.
+  const isReal = !Number.isNaN(since.getTime()) && (isMoment || since.toISOString().startsWith(day))
+  return isReal && since.getTime() <= Date.now() ? since : undefined
+}
+
 function readDate(text: string, order: DateOrder) {
   // A spreadsheet can add the time to a date.
   const [date = ''] = text.split(/[T ]/)

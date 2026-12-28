@@ -66,6 +66,15 @@ An import never changes the Vocator ID itself.
 An empty cell never erases anything. **Tags for everyone** gives all people in the file the same tags, next to the ones
 they have.
 
+### Who does not want emails
+
+When people unsubscribed in another system, take that along. Choose **Unsubscribed** or **Do not contact** for a column. A
+cell can say yes or no, or since when. Another column can have the reason. A reason without anything else also counts as
+yes.
+
+An import never subscribes someone again. A no or an empty cell changes nothing. When Vocator does not understand a
+cell, or its date is in the future, it skips that row, so nobody gets emails by mistake.
+
 ### Add everyone to a segment
 
 With **Add everyone to a segment**, the people in the file also join a [segment](segments.md). Choose **New segment…** to

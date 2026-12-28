@@ -34,7 +34,7 @@ import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { guessDates, looksLikeTitles, matchColumns } from './match.ts'
 import { SegmentChoice } from './segment-choice.tsx'
-import { useMainFields, type OneImport } from './use-imports.ts'
+import { useMainFields, useStopFields, type OneImport } from './use-imports.ts'
 import { importWords } from './words.ts'
 
 const newField = 'new'
@@ -59,6 +59,7 @@ export function MatchColumns({
   const { may } = useUser()
   const navigate = useNavigate()
   const main = useMainFields()
+  const stops = useStopFields()
   const groupTitle = useGroupTitle()
   const standardTitle = useStandardTitle()
   const { sample, settings } = one
@@ -66,6 +67,7 @@ export function MatchColumns({
   const targets = [
     { value: 'vocatorId', title: text.vocatorId },
     ...main,
+    ...stops,
     ...fields.map(({ name, title }) => ({ value: `field:${name}`, title, also: dutch[name] })),
   ]
   const [titles, setTitles] = useState(settings?.titles ?? looksLikeTitles(sample[0]))
@@ -89,7 +91,11 @@ export function MatchColumns({
 
   const rows = titles ? sample.slice(1) : sample
   const dateColumns = columns.flatMap((name, index) =>
-    fields.some((field) => field.type === 'date' && `field:${field.name}` === name) ? [index] : [],
+    name === 'unsubscribed' ||
+    name === 'blocked' ||
+    fields.some((field) => field.type === 'date' && `field:${field.name}` === name)
+      ? [index]
+      : [],
   )
   const dates = chosenDates ?? guessDates(rows, dateColumns)
   const titleOf = (index: number) =>
@@ -122,6 +128,7 @@ export function MatchColumns({
           group: groupTitle(group),
         })),
       ),
+      ...stops.map(({ value, title }) => ({ value, label: title, group: own.emails })),
     ],
     [about, text],
   )
@@ -201,6 +208,9 @@ export function MatchColumns({
                   )
                 })}
               </ul>
+              {columns.some((name) => stops.some(({ value }) => value === name)) && (
+                <p className="text-small text-text-muted">{text.stopsHint}</p>
+              )}
               {columns.includes('vocatorId') && (
                 <p className="text-small text-text-muted">{text.vocatorIdHint}</p>
               )}
