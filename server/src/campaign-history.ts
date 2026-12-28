@@ -1,0 +1,110 @@
+import type { Database, User } from '@vocator/plugin-kit/server'
+import type { Kysely } from 'kysely'
+import type { CampaignStep, SplitSettings } from './campaign-content.ts'
+import { allSteps } from './campaign-paths.ts'
+import type { Context, EndReason, StepDetails } from './campaign-runs.ts'
+import { maySeeSensitive, readFields } from './contact-fields.ts'
+import { findClosed } from './rule-access.ts'
+import { readSubjects, type PluginRules } from './rule-query.ts'
+import { allRules, type RuleGroup } from './rules.ts'
+import { segmentsIn } from './segment-uses.ts'
+
+/** A step that was done, for the timeline of a contact. */
+export interface StepDone extends Pick<StepDetails, 'status' | 'problem'> {
+  at: Date
+  /** Nothing when the step is gone. */
+  step?: Pick<CampaignStep, 'id' | 'type' | 'name' | 'kind' | 'settings' | 'paths'>
+  path?: string
+  /** The path would give away the value of a sensitive field. */
+  hidden?: true
+}
+
+export interface RunShown {
+  campaign: string
+  version: number
+  form?: string
+  endedAt: Date | null
+  reason: EndReason | null
+  /** It stays at a step that does not work. */
+  failed: boolean
+  /** It is at the end of a path, and stays there. */
+  isAtEnd: boolean
+  steps: StepDone[]
+}
+
+/** What the runs of a contact did, for who may see campaigns. Waiting is not in it. */
+export async function readRuns(
+  db: Kysely<Database>,
+  user: Pick<User, 'may'>,
+  ids: string[],
+  rules: PluginRules,
+) {
+  const shown = new Map<string, RunShown>()
+  if (!ids.length || !user.may('campaigns.view')) return shown
+  const runs = await db
+    .selectFrom('campaignRuns')
+    .innerJoin('campaignVersions', 'campaignVersions.id', 'versionId')
+    .select(['campaignRuns.id', 'campaignRuns.campaignId', 'number', 'content', 'context'])
+    .select(['endedAt', 'reason', 'failed', 'step'])
+    .where('campaignRuns.id', 'in', ids)
+    .execute()
+  if (!runs.length) return shown
+  const done = Map.groupBy(
+    await db
+      .selectFrom('campaignRunSteps')
+      .selectAll()
+      .where('runId', 'in', ids)
+      .orderBy('at')
+      .execute(),
+    ({ runId }) => runId,
+  )
+  const isClosed = await closedRules(db, user, rules)
+  for (const { id, campaignId, number, content, context, step: now, ...run } of runs) {
+    const steps = new Map(allSteps(content.steps).map((step) => [step.id, step]))
+    shown.set(id, {
+      ...{ campaign: campaignId, version: number, form: content.start.form },
+      ...{ endedAt: run.endedAt, reason: run.reason, failed: run.failed },
+      isAtEnd: !run.endedAt && !now,
+      steps: (done.get(id) ?? []).flatMap(({ step: id, at, path, details }): StepDone[] => {
+        const step = steps.get(id)
+        if (step?.type === 'wait') return []
+        const { status, problem } = details
+        const all = step?.type === 'split' ? (step.settings as unknown as SplitSettings).paths : []
+        const hidden = all.some(({ rules }) => isClosed(rules, context))
+        return [
+          {
+            ...{ at, status, problem },
+            ...(step && { step: withoutSteps(hidden ? { ...step, settings: {} } : step) }),
+            ...(hidden ? { hidden } : path !== null && { path }),
+          },
+        ]
+      }),
+    })
+  }
+  return shown
+}
+
+/** The names of the paths are needed, and what comes after them is not. */
+const withoutSteps = ({ id, type, name, kind, settings, paths }: CampaignStep) => ({
+  ...{ id, type, name, kind, settings },
+  paths: paths?.map(({ id }) => ({ id, steps: [] })),
+})
+
+/** Whether who takes a path says something about a contact that this person may not know. */
+async function closedRules(db: Kysely<Database>, user: Pick<User, 'may'>, plugins: PluginRules) {
+  if (maySeeSensitive(user)) return () => false
+  const segments = await findClosed(db, user, plugins)
+  const subjects = await readSubjects(db, plugins)
+  const hidden = new Set(subjects.filter(({ sensitive }) => sensitive).map(({ on }) => on))
+  const known = await readFields(db)
+  // A field that was deleted can have been sensitive.
+  const open = new Set(known.filter(({ sensitive }) => !sensitive).map(({ name }) => name))
+  const standard = ['email', 'first_name', 'last_name', 'phone', 'external_id']
+  return (rules: RuleGroup, { entry }: Context) =>
+    segmentsIn(rules).some((id) => segments.has(id)) ||
+    allRules(rules).some(({ on }) => {
+      if (!on.startsWith('entry:')) return hidden.has(on)
+      const field = entry?.fields[on.slice('entry:'.length)]
+      return field !== undefined && !standard.includes(field) && !open.has(field)
+    })
+}

@@ -10,6 +10,7 @@ const en = {
     notes: 'Notes',
     changes: 'Changes',
     segments: 'Segments',
+    campaigns: 'Campaigns',
     emails: 'Emails',
     forms: 'Forms',
     plugins: 'From plugins',
@@ -79,6 +80,7 @@ const en = {
   byImport: 'Import ',
   /** Another system, which used the API. */
   byForm: 'Form',
+  byCampaign: 'Campaign',
   /** The link to what someone sent. */
   entry: 'Form entry',
   byApp: (app: string) => `App ${app}`,
@@ -139,6 +141,7 @@ const nl: typeof en = {
     notes: 'Notities',
     changes: 'Wijzigingen',
     segments: 'Segmenten',
+    campaigns: 'Campagnes',
     emails: 'E-mails',
     forms: 'Formulieren',
     plugins: 'Van plugins',
@@ -200,6 +203,7 @@ const nl: typeof en = {
   byMerging: 'Door contacten samen te voegen',
   byImport: 'Import ',
   byForm: 'Formulier',
+  byCampaign: 'Campagne',
   entry: 'Inzending',
   byApp: (app) => `App ${app}`,
   byPlugin: (plugin) => `Plugin ${plugin}`,

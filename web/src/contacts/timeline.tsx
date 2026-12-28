@@ -11,6 +11,7 @@ import {
   EyeIcon,
   FileArrowDownIcon,
   FileArrowUpIcon,
+  FlowArrowIcon,
   FunnelSimpleIcon,
   ListChecksIcon,
   NoteIcon,
@@ -50,6 +51,8 @@ import { createElement, Fragment, useEffect, useRef, useState, type ReactNode } 
 import type { Match } from '../../../server/src/contact-events.ts'
 import type { FieldValue } from '../../../server/src/field-types.ts'
 import { runsOf } from '../../../server/src/timeline-runs.ts'
+import { RunSteps, runState } from '../campaigns/run-steps.tsx'
+import { campaignWords } from '../campaigns/words.ts'
 import { ShownValue } from '../fields/field-value.tsx'
 import type { ContactField } from '../fields/use-fields.ts'
 import { ShownAnswer, useTitleOf } from '../forms/shown-answer.tsx'
@@ -105,6 +108,7 @@ export function ContactTimeline({
   const choices: Only[] = [
     ...(['', 'people', 'notes', 'changes'] as const),
     ...(may('segments.view') ? ['segments' as const] : []),
+    ...(may('campaigns.view') ? ['campaigns' as const] : []),
     ...(may('emails.view') ? ['emails' as const] : []),
     ...(may('forms.view') ? ['forms' as const] : []),
     ...(plugins.length ? ['plugins' as const] : []),
@@ -266,6 +270,7 @@ function useItem(
   const plugins = useContactEventTypes()
   const titleOf = useTitleOf()
   const sent = useWords(sentWords)
+  const ofCampaign = useWords(campaignWords)
   const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short' })
   const listOf = (names: string[]) =>
     new Intl.ListFormat(locale, { type: 'unit' }).format(names.map(isolate))
@@ -401,6 +406,19 @@ function useItem(
             </Button>
           ),
         ),
+      }
+    }
+    if (kind === 'campaign.started') {
+      const { run } = event
+      return {
+        ...{ title: ofCampaign.startedRun(isolate(details.campaign!.name)), icon: FlowArrowIcon },
+        detail: run && runState(run, ofCampaign),
+        ...(run && {
+          fold: {
+            ...{ show: ofCampaign.showRun, hide: ofCampaign.hideRun },
+            content: <RunSteps run={run} />,
+          },
+        }),
       }
     }
     if (kind === 'form.sent') {
@@ -570,6 +588,20 @@ function useReason(fields: ContactField[]) {
         </>
       )
       return { icon: FileArrowUpIcon, title, detail: stack(...more) }
+    }
+    if (details.campaign && kind !== 'campaign.started') {
+      const { id, name } = details.campaign
+      const campaign = <bdi>{name}</bdi>
+      return {
+        icon: FlowArrowIcon,
+        title: (
+          <>
+            {text.byCampaign}{' '}
+            {id ? <TextLink to={`/campaigns/${id}`}>{campaign}</TextLink> : campaign}
+          </>
+        ),
+        detail: stack(...more),
+      }
     }
     // A colleague exports, and not the form.
     if (details.form && kind !== 'contact.exported') {

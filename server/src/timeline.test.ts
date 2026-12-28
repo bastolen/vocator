@@ -228,7 +228,7 @@ test('counts what each choice in the filter shows', async () => {
   })
   const { counts } = await (await admin(`${address}/${id}/events?limit=1`)).json()
   expect(counts).toEqual({
-    ...{ all: 4, people: 2, notes: 1, changes: 2, segments: 0, emails: 0, forms: 0, plugins: 1 },
+    ...{ all: 4, people: 2, notes: 1, changes: 2, segments: 0, campaigns: 0, emails: 0, forms: 0, plugins: 1 },
   })
   expect((await events(id, '?only=people')).map(({ kind }) => kind)).toEqual(['note', 'contact.added'])
 })

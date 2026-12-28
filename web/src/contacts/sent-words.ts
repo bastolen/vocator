@@ -44,6 +44,13 @@ const en = {
       one: '1 click of a program, such as a virus scanner. It does not count.',
       other: `${shown} clicks of a program, such as a virus scanner. They do not count.`,
     }),
+  /** For a step of a campaign, where the name of the email is above it. */
+  states: {
+    sent: 'Sent',
+    failed: 'Not sent',
+    held: 'Held back',
+    unclear: 'Not clear whether it is sent',
+  } as Record<'sent' | 'failed' | 'held' | 'unclear', string>,
   triesAgain: 'Vocator tries again.',
   notAgain: 'Vocator does not send it again by itself, so nobody gets it twice.',
   view: 'View email',
@@ -117,6 +124,12 @@ const nl: typeof en = {
       one: '1 klik van een programma, zoals een virusscanner. Die telt niet mee.',
       other: `${shown} klikken van een programma, zoals een virusscanner. Die tellen niet mee.`,
     }),
+  states: {
+    sent: 'Verstuurd',
+    failed: 'Niet verstuurd',
+    held: 'Tegengehouden',
+    unclear: 'Niet duidelijk of die is verstuurd',
+  },
   triesAgain: 'Vocator probeert het opnieuw.',
   notAgain: 'Vocator verstuurt hem niet vanzelf opnieuw, zodat niemand hem twee keer krijgt.',
   view: 'E-mail bekijken',
