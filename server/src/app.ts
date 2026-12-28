@@ -81,6 +81,7 @@ import { createPublicApi } from './public-api.ts'
 import { mediaRouter, picturesRouter } from './pictures.ts'
 import { pluginPath } from './page-plugins.ts'
 import { createPluginBlocks } from './plugin-blocks.ts'
+import { retirePluginThemes, savePluginThemes } from './plugin-themes.ts'
 import {
   importServerPart,
   listPlugins,
@@ -329,6 +330,7 @@ export async function createApp({
 
   const installed = listPlugins(pluginsDir)
   await recordPlugins(db, installed)
+  await retirePluginThemes(db, installed)
   const groups = listPermissions(installed)
   const allow = createAllow(groups)
   api.put('/account', allow('signed-in'), auth.changeAccount)
@@ -419,7 +421,7 @@ export async function createApp({
   }))
   api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources, (id) => startSources(db, questions, starts, id)))
   api.use('/pictures', picturesRouter({ db, allow }))
-  api.use('/themes', themesRouter({ db, allow }))
+  api.use('/themes', themesRouter({ db, allow, plugins: installed }))
   api.use('/templates', templatesRouter({ db, allow, maker }))
   api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups))
   api.use('/addresses', adminOnly, auth.confirmChanges, addressesRouter(db, addresses))
@@ -467,36 +469,37 @@ export async function createApp({
   })
   refuseOpenRoutes(api)
 
-  for (const {
-    packageName,
-    version,
-    id,
-    title,
-    titles,
-    description,
-    permissions,
-    activity,
-    menu,
-    blocks,
-    questions: ownQuestions,
-    campaignSteps,
-    campaignStarts,
-    spamChecks: ownSpamChecks,
-    parts,
-    fieldTypes: ownTypes,
-    contactEvents,
-    contactActions,
-    formActions: ownFormActions,
-    exportFormats,
-    mergeSources,
-    comparisons,
-    rules: ownRules,
-    importSources: ownSources,
-    problem = null,
-    serverFile,
-    screenDir,
-    pageDir,
-  } of installed) {
+  for (const plugin of installed) {
+    const {
+      packageName,
+      version,
+      id,
+      title,
+      titles,
+      description,
+      permissions,
+      activity,
+      menu,
+      blocks,
+      questions: ownQuestions,
+      campaignSteps,
+      campaignStarts,
+      spamChecks: ownSpamChecks,
+      parts,
+      fieldTypes: ownTypes,
+      contactEvents,
+      contactActions,
+      formActions: ownFormActions,
+      exportFormats,
+      mergeSources,
+      comparisons,
+      rules: ownRules,
+      importSources: ownSources,
+      problem = null,
+      serverFile,
+      screenDir,
+      pageDir,
+    } = plugin
     let error: string | null = problem
     const checks = new Map<string, FieldCheck>()
     const runs = new Map<string, ContactAction>()
@@ -512,7 +515,14 @@ export async function createApp({
     const bounceTells: Parameters<typeof bounces.whenBounced>[0][] = []
     const clickTells: Parameters<typeof emailClicks.whenClicked>[0][] = []
     const fillers = new Map<string, MergeValues>()
-    if (problem) console.error(`Plugin ${packageName} did not start. ${problem}`)
+    if (!problem) {
+      try {
+        await savePluginThemes(db, plugin)
+      } catch (cause) {
+        error = cause instanceof Error ? cause.message : String(cause)
+      }
+    }
+    if (error) console.error(`Plugin ${packageName} did not start. ${error}`)
     else if (serverFile) {
       try {
         const start = await importServerPart(serverFile)

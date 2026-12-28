@@ -22,6 +22,8 @@ Start with the theme in
 the files as a zip and [upload it](../use/themes.md). You can pack the folder itself or what is in it.
 Vocator skips the extra files that a Mac or Windows adds.
 
+A plugin can also [bring themes](../plugins/themes.md), without a zip.
+
 ## theme.json
 
 ```json

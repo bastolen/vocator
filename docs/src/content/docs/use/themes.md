@@ -20,6 +20,12 @@ A designer gives you a theme as one zip file. They can read
 2. Vocator checks everything in it. When something is wrong, it says in which file and where. Send that to
    the designer. Nothing has changed in Vocator then.
 
+## Themes of a plugin
+
+A [plugin](../plugins/themes.md) can bring themes too. They say which plugin they are from, and you use them as any
+other theme. You cannot replace or delete them, because a new version of the plugin does that. When you remove the
+plugin, its themes go too. What uses them keeps its look, as with [a theme that you delete](#download-or-delete-a-theme).
+
 ## Choose the theme for everything new
 
 The menu with the three dots has **Use for everything new**. Every new email, landing page and form then

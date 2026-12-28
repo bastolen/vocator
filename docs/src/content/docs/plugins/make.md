@@ -14,6 +14,7 @@ A plugin is an npm package. Copy
 | `src/server.ts` | Exports a function that adds routes to an [Express](https://expressjs.com) router, at `/auth/api/plugins/<id>` |
 | `src/screen.tsx` | Exports a React component, shown at `/auth/plugins/<id>`, and [parts and types of fields for contacts](contacts.md), and [parts of the dashboard](dashboard.md) |
 | `src/page.ts` | Makes your blocks on [landing pages](page-blocks.md#javascript) do something |
+| `themes/*/theme.json` | [Themes](themes.md) with their templates, which need no code |
 
 Leave out the file you do not need. `vite build` turns them into the `dist` folder that Vocator loads.
 

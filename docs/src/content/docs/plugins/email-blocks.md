@@ -184,7 +184,8 @@ addEmailPattern('new-course', {
 ```
 
 The blocks are written as in [a theme](../develop/themes.md#patterns). The colors can be the ones that every theme has. A
-pattern of a plugin has no pictures, but an image block can be empty for people to fill in. When something is
+pattern that you add this way has no pictures, but an image block can be empty for people to fill in. The patterns in
+a [theme of your plugin](themes.md) can have them. When something is
 wrong in a pattern, the plugin does not start and the page **Plugins** says what it is.
 
 ## When something is wrong

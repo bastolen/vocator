@@ -4,7 +4,8 @@
   "description": "Greets someone, as an example for your own plugin.",
   "type": "module",
   "files": [
-    "dist"
+    "dist",
+    "themes"
   ],
   "vocator": {
     "id": "hello",

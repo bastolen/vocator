@@ -48,6 +48,8 @@ interface Row {
   changedAt: string | null
   /** Empty when that person is deleted. */
   changedBy: string | null
+  /** Who brought it. Only the plugin can replace it or take it away. */
+  plugin: { title: string; titles: Record<string, string> } | null
   /** How many drafts have it. */
   emails: number
   pages: number
@@ -77,7 +79,7 @@ export function ThemesPage() {
       {text.upload}
     </Button>
   )
-  const hasOwn = found.data?.themes.some(({ id }) => id)
+  const hasOwn = found.data?.themes.some(({ id, plugin }) => id && !plugin)
   return (
     <Page title={own.themes} intro={text.intro} actions={hasOwn && upload}>
       <Content {...found}>
@@ -125,12 +127,12 @@ function ThemeCard({
 }) {
   const text = useWords(themeWords)
   const own = useWords(words)
-  const { number } = useLanguage()
+  const { language, number } = useLanguage()
   const phone = usePhone()
   const when = useWhen()
   const nameOf = useNameOf()
   const quickly = useQuickTask()
-  const { id, theme, isDefault, changedAt, changedBy, emails, pages, forms, templates } = row
+  const { id, theme, isDefault, changedAt, changedBy, plugin, emails, pages, forms, templates } = row
   const name = nameOf(theme)
 
   const choose = () =>
@@ -143,7 +145,7 @@ function ThemeCard({
   const items: MenuItem[] = [
     { label: text.download, icon: DownloadSimpleIcon, onSelect: () => download(id) },
   ]
-  if (id) {
+  if (id && !plugin) {
     const replace = () => onTask({ kind: 'replace', row })
     items.unshift({ label: text.replace, icon: ArrowsClockwiseIcon, onSelect: replace })
     const remove = () => onTask({ kind: 'delete', row })
@@ -162,9 +164,11 @@ function ThemeCard({
               <bdi>{name}</bdi>
             </h2>
             <p className="text-small text-text-muted">
-              {changedAt
-                ? text.changed(when.moment(changedAt, phone), isolate(changedBy ?? text.someone))
-                : text.builtIn}
+              {plugin
+                ? text.fromPlugin(isolate(plugin.titles[language] ?? plugin.title))
+                : changedAt
+                  ? text.changed(when.moment(changedAt, phone), isolate(changedBy ?? text.someone))
+                  : text.builtIn}
             </p>
           </div>
           <Menu

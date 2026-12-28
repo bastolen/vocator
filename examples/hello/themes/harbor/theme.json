@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "name": "Harbor",
+  "names": { "nl": "Haven" },
+  "colors": [
+    { "key": "main", "name": "Deep sea", "names": { "nl": "Diepzee" }, "value": "#17496b" },
+    { "key": "on-main", "name": "On deep sea", "names": { "nl": "Op diepzee" }, "value": "#ffffff" },
+    { "key": "text", "name": "Text", "names": { "nl": "Tekst" }, "value": "#1b2a35" },
+    { "key": "muted", "name": "Slate", "names": { "nl": "Leisteen" }, "value": "#4f6270" },
+    { "key": "background", "name": "Mist", "names": { "nl": "Mist" }, "value": "#e4edf2" },
+    { "key": "content", "name": "Sail", "names": { "nl": "Zeil" }, "value": "#ffffff" },
+    { "key": "line", "name": "Line", "names": { "nl": "Lijn" }, "value": "#c3d2db" },
+    { "key": "buoy", "name": "Buoy", "names": { "nl": "Boei" }, "value": "#d9532c" }
+  ],
+  "fonts": [],
+  "sizes": { "s": 14, "m": 16, "l": 20, "xl": 30 },
+  "style": {
+    "color": "text",
+    "linkColor": "main",
+    "background": "background",
+    "contentBackground": "content",
+    "font": "trebuchet",
+    "fontSize": "m",
+    "lineHeight": 1.6,
+    "width": 600,
+    "borderRadius": 8,
+    "headings": {
+      "1": { "color": "main", "fontSize": 32, "lineHeight": 1.2, "bold": true },
+      "2": { "color": "main", "fontSize": 24, "lineHeight": 1.25, "bold": true }
+    },
+    "buttons": { "color": "on-main", "background": "main" }
+  }
+}

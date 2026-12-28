@@ -1,0 +1,9 @@
+{
+  "format": 3,
+  "name": "Opening hours",
+  "names": { "nl": "Openingstijden" },
+  "blocks": [
+    { "type": "heading", "level": 2, "text": [{ "type": "text", "text": "When we are open" }] },
+    { "type": "text", "lines": [{ "text": [{ "type": "text", "text": "Monday to Friday, 9:00 to 17:00." }] }] }
+  ]
+}
