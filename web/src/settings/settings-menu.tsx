@@ -8,6 +8,7 @@ import {
   PaletteIcon,
   PuzzlePieceIcon,
   ShieldCheckIcon,
+  TerminalWindowIcon,
   TextboxIcon,
   UsersIcon,
 } from '@phosphor-icons/react'
@@ -59,6 +60,11 @@ export function useSettings() {
           icon: PuzzlePieceIcon,
         },
         admin && { to: '/settings/ip-addresses', title: text.addresses, icon: NetworkIcon },
+        may('general.view') && {
+          to: '/settings/commands',
+          title: text.commands,
+          icon: TerminalWindowIcon,
+        },
         may('activity.view') && {
           to: '/settings/activity',
           title: text.activity,

@@ -1,10 +1,13 @@
 #!/usr/bin/env node
 import { allowAllAddresses } from './allow-all-addresses.ts'
 import { backgroundCommand, isBackground } from './background-commands.ts'
+import { isCommand, type CommandName } from './commands.ts'
 import { config } from './config.ts'
 import { createAdmin } from './create-admin.ts'
+import { connect } from './database.ts'
 import { addPlugin, listPlugins, removePlugin } from './plugins.ts'
 import { resetTwoStep } from './reset-two-step.ts'
+import { runOnce } from './run-once.ts'
 import { start } from './start.ts'
 import { updateSegments } from './update-segments.ts'
 
@@ -13,8 +16,9 @@ const startHelp = `Starts Vocator, and keeps running until you stop it. In Docke
 First it makes everything ready:
   - It brings the tables in the database up to date, so an update needs nothing else.
   - It loads the plugins.
-  - It deletes sign-ins and entries of the activity log that are too old.
-  - It goes on with changes to many contacts that were interrupted.
+
+It only shows the app. For work that takes long, there are commands to run on a schedule, such as
+bulk-change:run and cleanup:run.
 
 Options:
   -h, --help  Show this text`
@@ -25,7 +29,10 @@ const help = `Usage:
   vocator user:two-step:reset --email <address>
   vocator ip-list:disable
   vocator segment:update [name or ID]
+  vocator bulk-change:run
   vocator import:run
+  vocator duplicate:find
+  vocator cleanup:run
   vocator plugin:list
   vocator plugin:add <npm package, .tgz file, folder or URL>
   vocator plugin:remove <package name>
@@ -33,30 +40,65 @@ const help = `Usage:
 Add --help to a command to read more about it.`
 
 async function run([command, ...args]: string[]) {
-  const [target] = args
   const wantsHelp = args.some((option) => option === '--help' || option === '-h')
   if (command === 'start') return wantsHelp ? console.log(startHelp) : start()
-  if (command === 'admin:create') return createAdmin(args)
-  if (command === 'user:two-step:reset') return resetTwoStep(args)
-  if (command === 'ip-list:disable') return allowAllAddresses(args)
+  if (command === '--help' || command === '-h') return console.log(help)
+  if (!isCommand(command) || (command.startsWith('plugin:') && wantsHelp)) {
+    if (wantsHelp) return console.log(help)
+    throw new Error(help)
+  }
+  const good = wantsHelp || isBackground(command)
+    ? await runCommand(command, args)
+    : await runAndSave(command, () => runCommand(command, args))
+  // A plugin can keep running after a command that started it, so nothing waits for it to stop.
+  if (isBackground(command) || command === 'segment:update') process.exit(good ? 0 : 1)
+}
+
+/**
+ * Saves when it ran, but never with which options, because an email address can be in there. It works without a
+ * database too, such as `plugin:add`, and at the same time as another one.
+ */
+async function runAndSave(command: CommandName, work: () => Promise<boolean>) {
+  if (!config.databaseUrl) return work()
+  const db = connect(config.databaseUrl)
+  let started = false
+  const start = () => {
+    started = true
+    return work()
+  }
+  try {
+    const good = await runOnce(db, command, start)
+    return good === 'busy' ? await work() : good
+  } catch (error) {
+    if (started) throw error
+    return await work()
+  } finally {
+    await db.destroy()
+  }
+}
+
+/** Gives whether everything went well. */
+async function runCommand(command: CommandName, args: string[]): Promise<boolean> {
+  const [target] = args
   if (command === 'segment:update') return updateSegments(args)
   if (isBackground(command)) return backgroundCommand(command, args)
-  if (wantsHelp || command === '--help' || command === '-h') return console.log(help)
-  if (command === 'plugin:list') {
+  if (command === 'admin:create') await createAdmin(args)
+  else if (command === 'user:two-step:reset') await resetTwoStep(args)
+  else if (command === 'ip-list:disable') await allowAllAddresses(args)
+  else if (command === 'plugin:list') {
     for (const { packageName, version, title } of listPlugins(config.pluginsDir)) {
       console.log(`${packageName} ${version} (${title})`)
     }
-    return
-  }
-  if (command === 'plugin:add' && target) {
+  } else if (!target) {
+    throw new Error(help)
+  } else if (command === 'plugin:add') {
     addPlugin(config.pluginsDir, target)
-    return console.log('Installed. Restart Vocator to use it.')
-  }
-  if (command === 'plugin:remove' && target) {
+    console.log('Installed. Restart Vocator to use it.')
+  } else {
     removePlugin(config.pluginsDir, target)
-    return console.log('Removed. Restart Vocator to finish.')
+    console.log('Removed. Restart Vocator to finish.')
   }
-  throw new Error(help)
+  return true
 }
 
 run(process.argv.slice(2)).catch((error) => {

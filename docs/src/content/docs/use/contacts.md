@@ -126,8 +126,10 @@ At the bottom you then see what you can do, depending on your role:
 You first see for how many contacts it is. That can be fewer than you selected, when your role only lets you change
 your own contacts.
 
-A large change goes on in the background, also when you close the page or when Vocator starts again. You see how far
-it is above the list, where you can also stop it. What was changed by then stays that way. It is for the contacts that
+A change of at most 500 contacts is ready right away. For a larger one, the command
+[`bulk-change:run`](../install/commands.md#change-many-contacts) has to run on the server. Until then the page says
+**Waiting**, above the list. After that you see how far it is, also when you close the page and come back. You can stop it
+in the same place. What was changed by then stays that way. It is for the contacts that
 were in the list when you started, so not for someone who is added later.
 
 The timeline of each contact says what changed, who did it, and that it was a change of many contacts. When nothing

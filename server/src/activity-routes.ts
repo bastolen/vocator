@@ -1,6 +1,6 @@
 import type { Database, PluginContext } from '@vocator/plugin-kit/server'
 import { Router } from 'express'
-import type { Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { kinds } from './activity.ts'
 import type { PermissionGroup } from './permissions.ts'
@@ -43,6 +43,8 @@ export function activityRouter({ db, allow, groups, plugins, days }: Options) {
       .orderBy('id', 'desc')
       // One more than fits, to know whether there are older ones.
       .limit(pageSize + 1)
+    // The command `cleanup:run` deletes older ones, and it can be a while ago that it ran.
+    query = query.where('at', '>=', sql<Date>`now() - ${days} * interval '1 day'`)
     if (person) {
       query = query.where((row) =>
         row.or([row('userId', '=', person), row('subjectId', '=', person)]),

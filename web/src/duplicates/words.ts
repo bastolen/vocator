@@ -24,8 +24,8 @@ const en = {
   shows: 'Shows a possible duplicate',
   updates: 'Updates the existing contact',
   checking: 'Checking contacts',
-  waiting: 'Does not work',
-  waitingText: 'The plugin that compares a field does not run.',
+  broken: 'Does not work',
+  brokenText: 'The plugin that compares a field does not run.',
   moved: (rule: string, place: string) => `${rule} is now number ${place}`,
   deleteText:
     'Contacts that are only in the list of possible duplicates because of this rule leave that list. The contacts themselves stay.',
@@ -134,8 +134,8 @@ const nl: typeof en = {
   shows: 'Toont een mogelijk dubbel contact',
   updates: 'Werkt het bestaande contact bij',
   checking: 'Contacten worden vergeleken',
-  waiting: 'Werkt niet',
-  waitingText: 'De plugin die een veld vergelijkt, draait niet.',
+  broken: 'Werkt niet',
+  brokenText: 'De plugin die een veld vergelijkt, draait niet.',
   moved: (rule, place) => `${rule} is nu nummer ${place}`,
   deleteText:
     'Contacten die alleen door deze regel in de lijst met mogelijk dubbele contacten staan, gaan uit die lijst. De contacten zelf blijven.',

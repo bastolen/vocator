@@ -182,7 +182,8 @@ async function save(db: Kysely<Database>, given: NewContactDetails, tools: Tools
   if (!known) {
     await lockDuplicates(db)
     await lockFields(db)
-    while (await checkChanged(db, ways));
+    // Only a few parts, because a plugin can have changed very many. `duplicate:find` looks at the others.
+    for (let part = 0; part < 3 && (await checkChanged(db, ways)); part++);
   }
   const rules = known ?? (await readRules(db, ways))
   const finder = findIn(db)

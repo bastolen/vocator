@@ -23,6 +23,7 @@ import {
 import { fail } from './errors.ts'
 import { mostAlike, mostFields, type RuleField } from './match-kinds.ts'
 import { notAllowed } from './permissions.ts'
+import { isRunning } from './run-once.ts'
 
 const RuleShape = z.object({
   fields: z
@@ -56,10 +57,12 @@ interface Options {
   ways: PluginWays
   /** Of phone numbers without a country code, when the contact has no country. */
   country: () => Promise<string | undefined>
+  /** Looks for duplicates right away, when that is little work. */
+  checkFew: () => Promise<void>
 }
 
 /** The routes of duplicate rules and possible duplicates, at `/auth/api/duplicates`. */
-export function duplicatesRouter({ db, allow, ways, country }: Options) {
+export function duplicatesRouter({ db, allow, ways, country, checkFew }: Options) {
   const router = Router()
 
   router.get('/rules', allow('duplicates.view'), async (_request, response) => {
@@ -73,6 +76,8 @@ export function duplicatesRouter({ db, allow, ways, country }: Options) {
     response.json({
       rules: rules.map((rule) => ({ ...rule, works: Boolean(prepare(rule.fields, custom, ways)) })),
       fields: custom,
+      // Otherwise a rule that is not checked yet waits for the command.
+      checking: await isRunning(db, 'duplicate:find'),
     })
   })
 
@@ -93,6 +98,7 @@ export function duplicatesRouter({ db, allow, ways, country }: Options) {
       await write(transaction, request, 'duplicates.made', { id, name })
       return id
     })
+    await checkFew()
     response.status(201).json({ id })
   })
 
@@ -160,6 +166,7 @@ export function duplicatesRouter({ db, allow, ways, country }: Options) {
       }
       await write(transaction, request, 'duplicates.changed', { id, name })
     })
+    await checkFew()
     response.json({ id })
   })
 

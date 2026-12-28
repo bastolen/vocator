@@ -51,6 +51,7 @@ import { ActivityPage } from './settings/activity-page.tsx'
 import { AccountPage } from './settings/account-page.tsx'
 import { AddressesPage } from './settings/addresses-page.tsx'
 import { Leave, loginAddress, WithSession } from './session.tsx'
+import { CommandsPage } from './settings/commands-page.tsx'
 import { FieldsPage } from './settings/fields-page.tsx'
 import { GeneralPage } from './settings/general-page.tsx'
 import { ImportPage } from './imports/import-page.tsx'
@@ -241,7 +242,10 @@ function Workspace({
                       <Route path="/settings/themes" element={<ThemesPage />} />
                     )}
                     {user.may('general.view') && (
-                      <Route path="/settings/general" element={<GeneralPage />} />
+                      <>
+                        <Route path="/settings/general" element={<GeneralPage />} />
+                        <Route path="/settings/commands" element={<CommandsPage />} />
+                      </>
                     )}
                     {user.may('mail.view') && (
                       <Route path="/settings/email" element={<MailPage reloadSession={reload} />} />

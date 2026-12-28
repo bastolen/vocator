@@ -45,6 +45,7 @@ async function work({ from = db, signal = new AbortController().signal } = {}) {
   const log: string[] = []
   const write = (line: string) => void log.push(line)
   const good = await runBackground('import:run', {
+    activityDays: 31,
     ...{ db: from, signal, log: { log: write, error: write }, openApp: async () => vocator.app },
   })
   return { good, log }

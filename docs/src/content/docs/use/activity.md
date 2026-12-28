@@ -46,7 +46,8 @@ within 15 minutes there is one entry. Its number goes up when it continues.
 
 ## How long entries stay
 
-Vocator deletes entries after 31 days. You can only change that with `ACTIVITY_DAYS` in the
+Entries of more than 31 days ago are not in the list any more. The command
+[`cleanup:run`](../install/commands.md#clean-up) on the server deletes them for good. You can only change that with `ACTIVITY_DAYS` in the
 [settings of the server](../install/settings.md), so nobody can use Vocator itself to remove their
 traces.
 

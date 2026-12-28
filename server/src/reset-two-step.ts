@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util'
 import { Email } from './auth.ts'
+import { describe } from './commands.ts'
 import { config } from './config.ts'
 import { createMail, openMailSettings } from './mail.ts'
 import { resetSteps } from './second-step.ts'
@@ -8,7 +9,7 @@ import { createNotify } from './security-emails.ts'
 import { createSettings } from './settings.ts'
 import { openDatabase } from './start.ts'
 
-const help = `Takes away the second step of someone who lost their phone, passkeys and backup codes.
+const help = `${describe('user:two-step:reset')}
 They are signed out everywhere, and sign in with only their password after this. An administrator
 then sets up a new second step first.
 

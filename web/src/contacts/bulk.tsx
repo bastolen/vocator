@@ -19,6 +19,7 @@ import {
 import { useRef, useState, type ReactNode } from 'react'
 import { useContactActions } from '../plugin-parts.tsx'
 import { useTask } from '../use-task.ts'
+import { WaitsFor } from '../waits-for.tsx'
 import { words } from '../words.ts'
 import { bulkWords } from './bulk-words.ts'
 import { ExportDialog } from './export.tsx'
@@ -356,7 +357,7 @@ function DeleteMany(props: DialogProps) {
   )
 }
 
-/** How far the changes are that go on in the background. */
+/** How far the changes are that a command on the server does. */
 export function BulkProgress({
   changes,
   onStop,
@@ -366,7 +367,7 @@ export function BulkProgress({
 }) {
   const text = useWords(bulkWords)
   const { number } = useLanguage()
-  return changes.map(({ id, kind, total, done }) => {
+  return changes.map(({ id, kind, total, done, waiting }) => {
     const title = text[kind === 'delete' ? 'deleting' : 'changing'](total, number(total))
     return (
       <Notice
@@ -379,8 +380,16 @@ export function BulkProgress({
           </Button>
         }
       >
-        <span className="mb-3 block">{text.goesOn}</span>
-        <Progress label={title} value={done} max={total} />
+        {waiting ? (
+          <WaitsFor command="bulk-change:run" />
+        ) : (
+          <span className="block">{text.goesOn}</span>
+        )}
+        {(!waiting || done > 0) && (
+          <div className="mt-3">
+            <Progress label={title} value={done} max={total} />
+          </div>
+        )}
       </Notice>
     )
   })

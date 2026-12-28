@@ -245,8 +245,10 @@ export const corePermissions: PermissionGroup[] = [
     permissions: [
       {
         ...{ key: 'general.view', ...usualTitles.view!, owned: false },
-        description: 'See the time zone and the default country for phone numbers.',
-        descriptions: { nl: 'De tijdzone en het standaardland voor telefoonnummers zien.' },
+        description: 'See the time zone, the default country for phone numbers and when commands ran.',
+        descriptions: {
+          nl: 'De tijdzone, het standaardland voor telefoonnummers en wanneer commando’s draaiden zien.',
+        },
       },
       {
         ...{ key: 'general.edit', ...usualTitles.edit!, owned: false, needs: 'general.view' },

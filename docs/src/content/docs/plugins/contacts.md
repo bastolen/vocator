@@ -373,6 +373,9 @@ addContactAction('gift', async (db, { contactIds, userId }) => {
 - Vocator first asks if someone is sure, and says for how many contacts it is.
 - You get at most 500 contacts at a time. With more, Vocator calls your function again for the next ones, and shows how
   far it is.
+- With more than 500 contacts, your function runs in the command
+  [`bulk-change:run`](../install/commands.md#change-many-contacts), so not in the server that shows the app. Keep nothing in
+  memory between two calls.
 - They are only contacts that this person can see. When you change something of the contact itself, leave out
   the ones that they cannot change.
 - Use the `db` that you get. When your function throws an error, everything of that part is undone and the change

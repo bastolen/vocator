@@ -39,7 +39,7 @@ Whoever may edit or delete can also view.
 | **Emails** | See every email with its versions, copy the HTML, and see every picture | Make, change, copy and publish emails, send tests, and add pictures | Delete an email with all its versions, and pictures |
 | **Patterns** | See every pattern and where it is used, and insert them in emails | Make, change and rename patterns. To make or publish a synced one, someone also needs **Edit** for emails | Delete a pattern |
 | **Users** | See who can sign in, and with which role | Invite and change people, also the email address of others and their own, decide about [email change requests](users.md#email-change-requests), switch people off, and send a link for a new password | Delete anyone, except administrators |
-| **General settings** | See the [time zone](segments.md#time-zone) and the [default country](duplicates.md#exact-or-fuzzy) | Choose them | |
+| **General settings** | See the [time zone](segments.md#time-zone), the [default country](duplicates.md#exact-or-fuzzy) and when [commands](../install/commands.md) ran | Choose the time zone and the country | |
 | **Email** | See which [service and sender](email.md) Vocator uses for email | Change them. Whoever manages that service can read the links to sign in | |
 | **Plugins** | See which plugins there are, and what went wrong with one | | |
 | **Activity** | See what everyone did, and from which IP address | | |

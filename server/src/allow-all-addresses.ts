@@ -1,10 +1,11 @@
 import { parseArgs } from 'node:util'
 import { switchOff } from './addresses.ts'
+import { describe } from './commands.ts'
 import { config } from './config.ts'
 import { openDatabase } from './start.ts'
 
-const help = `Lets every IP address open Vocator again, for when nobody on the list can get in. People still have
-to sign in. The list itself stays, so an administrator can correct it and switch it on again.
+const help = `${describe('ip-list:disable')}
+People still have to sign in. The list itself stays, so an administrator can correct it and switch it on again.
 
 Options:
   -h, --help  Show this text

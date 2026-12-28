@@ -2,6 +2,7 @@ import { parseArgs } from 'node:util'
 import type { Database } from '@vocator/plugin-kit/server'
 import type { Kysely } from 'kysely'
 import { createApp } from './app.ts'
+import { describe } from './commands.ts'
 import { config } from './config.ts'
 import type { PluginRules } from './rule-query.ts'
 import { createVault } from './secrets.ts'
@@ -10,7 +11,7 @@ import { createSettings } from './settings.ts'
 import { openDatabase } from './start.ts'
 import { openTimeZone } from './time-zone.ts'
 
-const help = `Fills the segments: it finds out who fits the rules now, and who does not any more.
+const help = `${describe('segment:update')}
 Vocator never does this by itself, so run it as often as you like, for example with a cron job.
 
 Usage:
@@ -29,15 +30,17 @@ export async function updateSegments(args: string[]) {
     allowPositionals: true,
     options: { help: { type: 'boolean', short: 'h' } },
   })
-  if (values.help) return console.log(help)
+  if (values.help) {
+    console.log(help)
+    return true
+  }
   if (positionals.length > 1) {
     throw new Error('Give one segment, with quotes around a name of more words.')
   }
   const db = await openDatabase()
-  // A plugin that starts here can keep running, so nothing waits for it to stop.
-  const done = await runUpdates(db, positionals[0])
+  const good = await runUpdates(db, positionals[0])
   await db.destroy()
-  process.exit(done ? 0 : 1)
+  return good
 }
 
 /** Says for each segment what changed, without anything about a person. */

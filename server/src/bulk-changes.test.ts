@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { createBulkChanges, forgetBulkChanges, type ContactActions } from './bulk-changes.ts'
+import { runBackground } from './background-commands.ts'
 import { createTestDatabase, startVocator, type Send } from './testing.ts'
 
 const { db, drop } = await createTestDatabase()
@@ -77,7 +78,7 @@ test('adds and removes tags, and only says so to who is different now', async ()
   expect((await newest(ben)).kind).toBe('contact.added')
 })
 
-test('goes on in the background for everyone who matches the filter', async () => {
+test('a large change waits for the command, for everyone who matches the filter', async () => {
   const ids = await many(1201)
   const other = await contact('Other')
   const rules = {
@@ -85,13 +86,14 @@ test('goes on in the background for everyone who matches the filter', async () =
     rules: [{ on: 'contact:email', is: 'starts', value: 'person' }],
   }
   const owner = await idOf(admin)
-  const { id, total } = await start({ rules }, { kind: 'owner', ownerId: owner })
-  expect(total).toBe(1201)
-  await vi.waitFor(
-    async () => expect((await answer(admin(`${bulk}/${id}`))).ended).toBe(true),
-    10_000,
-  )
-  expect(await answer(admin(`${bulk}/${id}`))).toMatchObject({ done: 1201, changed: 1201 })
+  const status = await start({ rules }, { kind: 'owner', ownerId: owner })
+  expect(status).toMatchObject({ total: 1201, done: 0, ended: false, waiting: true })
+  const { id } = status
+  const { log } = await run()
+  expect(log).toEqual(['1201 of 1201 contacts changed'])
+  expect(await answer(admin(`${bulk}/${id}`))).toMatchObject({
+    ...{ done: 1201, changed: 1201, ended: true, waiting: false },
+  })
   expect(await answer(admin(bulk))).toEqual([])
   expect((await read(ids.at(-1)!)).ownerId).toBe(owner)
   expect((await read(other)).ownerId).toBeNull()
@@ -189,12 +191,23 @@ async function waiting(change: object, ids: string[], userId: string | null) {
     .execute()
   return id
 }
+/** The command `bulk-change:run`. Gives what it writes, and whether everything went well. */
+async function run(actions?: ContactActions, signal = new AbortController().signal) {
+  const log: string[] = []
+  const write = (line: string) => void log.push(line)
+  const good = await runBackground('bulk-change:run', {
+    ...{ db, signal, activityDays: 31, log: { log: write, error: write } },
+    openApp: async () => ({ bulk: another(actions) }) as never,
+  })
+  return { log, good }
+}
 function another(actions: ContactActions = new Map()) {
   const allow = () => () => {}
   const confirmChanges = () => {}
   const timeZone = async () => 'UTC'
   return createBulkChanges({
     ...{ db, allow: allow as never, confirmChanges, rules: new Map(), timeZone, actions },
+    checkFew: async () => {},
   })
 }
 const statusOf = (id: string) =>
@@ -204,16 +217,36 @@ const statusOf = (id: string) =>
     .where('id', '=', id)
     .executeTakeFirstOrThrow()
 
-test('goes on after a restart, and two copies of Vocator do nothing twice', async () => {
+test('of two commands at the same time, one does the work and the other one stops', async () => {
   const ids = await many(1100)
   const id = await waiting({ kind: 'tags', add: ['Again'], remove: [] }, ids, await idOf(admin))
-  const [one, two] = [another(), another()]
-  await Promise.all([one.resume(), two.resume()])
-  await vi.waitFor(async () => expect((await statusOf(id)).endedAt).not.toBeNull(), 10_000)
-  await Promise.all([one.stop(), two.stop()])
+  const runs = await Promise.all([run(), run()])
+  expect(runs.map(({ log }) => log).toSorted()).toEqual([
+    ['1100 of 1100 contacts changed'],
+    ['bulk-change:run is busy already, so this one stops.'],
+  ])
   expect(await statusOf(id)).toMatchObject({ changed: 1100, problem: null })
+  expect(await db.selectFrom('contactEvents').select('id').execute()).toHaveLength(1100)
+  expect((await run()).log).toEqual(['There was nothing to change.'])
+})
+
+test('goes on where it was after an interruption, and a small change does not wait for a large one', async () => {
+  const ids = await many(1100)
+  const userId = await idOf(admin)
+  const large = await waiting({ kind: 'tags', add: ['Large'], remove: [] }, ids, userId)
+  const small = await waiting({ kind: 'tags', add: ['Small'], remove: [] }, ids.slice(0, 2), userId)
+  const stop = new AbortController()
+  const going = run(undefined, stop.signal)
+  await vi.waitFor(async () => expect((await statusOf(small)).endedAt).not.toBeNull(), 10_000)
+  stop.abort()
+  await going
+  // The first part of the large one came before the small one.
+  const before = (await statusOf(large)).changed
+  expect(before).toBeGreaterThanOrEqual(500)
+  await run()
+  expect(await statusOf(large)).toMatchObject({ changed: 1100, problem: null })
   const events = await db.selectFrom('contactEvents').select('id').execute()
-  expect(events).toHaveLength(1100)
+  expect(events).toHaveLength(1102)
 })
 
 test('stops when someone wants that, and what is done stays', async () => {
@@ -223,9 +256,7 @@ test('stops when someone wants that, and what is done stays', async () => {
   const status = await answer(admin(`${bulk}/${id}/stop`, { json: {} }))
   expect(status).toMatchObject({ ended: true, problem: 'stopped', changed: 0 })
   expect(await db.selectFrom('bulkChangeContacts').selectAll().execute()).toEqual([])
-  const again = another()
-  await again.resume()
-  await again.stop()
+  await run()
   expect(await db.selectFrom('contacts').select('id').execute()).toHaveLength(3)
 })
 
@@ -236,28 +267,24 @@ test('stops when the colleague is gone or cannot sign in any more', async () => 
   const off = await idOf(send)
   await db.updateTable('users').set({ active: false }).where('id', '=', off).execute()
   const blocked = await waiting({ kind: 'delete' }, ids, off)
-  const bulk = another()
-  await bulk.resume()
-  for (const id of [gone, blocked]) {
-    await vi.waitFor(async () => expect((await statusOf(id)).problem).toBe('stopped'))
-  }
-  await bulk.stop()
+  await run()
+  for (const id of [gone, blocked]) expect((await statusOf(id)).problem).toBe('stopped')
   expect(await db.selectFrom('contacts').select('id').execute()).toHaveLength(2)
 })
 
 test('an error of a plugin undoes that part and stops the change', async () => {
   const quiet = vi.spyOn(console, 'error').mockImplementation(() => {})
   const ids = await many(2)
-  const run = async (transaction: typeof db) => {
+  const breaks = async (transaction: typeof db) => {
     await transaction.updateTable('contacts').set({ phone: '1' }).execute()
     throw new Error('Broken')
   }
-  const actions: ContactActions = new Map([['shop:break', { run }]])
+  const actions: ContactActions = new Map([['shop:break', { run: breaks }]])
   const id = await waiting({ kind: 'plugin', action: 'shop:break' }, ids, await idOf(admin))
-  const bulk = another(actions)
-  await bulk.resume()
-  await vi.waitFor(async () => expect((await statusOf(id)).problem).toBe('failed'))
-  await bulk.stop()
+  const { log, good } = await run(actions)
+  expect(good).toBe(false)
+  expect(log).toEqual(['0 of 2 contacts changed, and then it failed'])
+  expect((await statusOf(id)).problem).toBe('failed')
   quiet.mockRestore()
   const phones = await db.selectFrom('contacts').select('phone').execute()
   expect(phones).toEqual([{ phone: null }, { phone: null }])

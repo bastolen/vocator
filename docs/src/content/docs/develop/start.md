@@ -119,7 +119,7 @@ Run these in the folder of the project.
 | `pnpm dev:reset` | **Deletes the database of this folder**, so the next `pnpm dev` begins empty |
 | `pnpm admin:create` | Makes an administrator in the database of this folder |
 | `pnpm segment:update` | Finds out who is in each [segment](../use/segments.md) in the database of this folder |
-| `pnpm import:run` | Checks and imports [large files](../use/import.md#large-files) in the database of this folder |
+| `pnpm bulk-change:run`, `pnpm import:run`, `pnpm duplicate:find` and `pnpm cleanup:run` | Do the [work that waits](../install/commands.md#run-commands-on-a-schedule) in the database of this folder |
 | `pnpm typecheck` | Checks the types |
 | `pnpm test` | Runs all tests |
 | `pnpm build` | Builds the screens and the emails |

@@ -111,6 +111,8 @@ interface RouterOptions {
   db: Kysely<Database>
   allow: PluginContext['allow']
   fieldTypes: FieldTypes
+  /** Looks for duplicates right away, when that is little work. */
+  checkFew: () => Promise<void>
 }
 
 /** Whoever works with contacts needs the fields too. */
@@ -119,7 +121,7 @@ const reader = guard(({ user }) => {
 })
 
 /** The routes of custom fields, at `/auth/api/contact-fields`. */
-export function contactFieldsRouter({ db, allow, fieldTypes }: RouterOptions) {
+export function contactFieldsRouter({ db, allow, fieldTypes, checkFew }: RouterOptions) {
   const router = Router().use(fieldGroupsRouter(db, allow))
 
   router.get('/', reader, async ({ user }, response) => {
@@ -206,6 +208,8 @@ export function contactFieldsRouter({ db, allow, fieldTypes }: RouterOptions) {
       if (searchChanged) await refreshSearch(transaction, old.name)
       await write(transaction, request, 'field.changed', { id, name: field.title })
     })
+    // A unique field also says who is the same.
+    await checkFew()
     response.json({ id })
   })
 
@@ -247,6 +251,7 @@ export function contactFieldsRouter({ db, allow, fieldTypes }: RouterOptions) {
       if (field.searchable) await refreshSearch(transaction, field.name)
       await write(transaction, request, 'field.deleted', { id, name: field.title })
     })
+    await checkFew()
     response.json({ id })
   })
 
@@ -264,6 +269,7 @@ export function contactFieldsRouter({ db, allow, fieldTypes }: RouterOptions) {
       if (field.searchable) await refreshSearch(transaction, field.name)
       await write(transaction, request, 'field.restored', { id, name: field.title })
     })
+    await checkFew()
     response.json({ id })
   })
 

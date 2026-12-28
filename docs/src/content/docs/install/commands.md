@@ -14,21 +14,74 @@ the examples below.
 | [`vocator admin:create`](#make-an-administrator) | Makes an administrator | When no administrator can sign in |
 | [`vocator user:two-step:reset`](#take-away-a-second-step) | Takes away the second step of someone | When someone lost their phone, passkeys and backup codes |
 | [`vocator ip-list:disable`](#let-every-ip-address-in) | Switches the list of IP addresses off | When nobody can open Vocator |
-| [`vocator segment:update`](#update-segments) | Finds out who is in each segment | On a schedule, for example every hour |
-| [`vocator import:run`](#import-large-files) | Checks and imports large files | On a schedule, for example every minute |
+| [`vocator segment:update`](#update-segments) | Finds out who is in each segment | [On a schedule](#run-commands-on-a-schedule) |
+| [`vocator bulk-change:run`](#change-many-contacts) | Changes many contacts at once | On a schedule |
+| [`vocator import:run`](#import-large-files) | Checks and imports large files | On a schedule |
+| [`vocator duplicate:find`](#find-duplicates) | Looks for possible duplicates | On a schedule |
+| [`vocator cleanup:run`](#clean-up) | Deletes what is too old | On a schedule |
 | [`vocator plugin:add`, `plugin:list` and `plugin:remove`](#plugins) | Installs, shows and removes plugins | When you want another plugin |
 
-`--help` after a command explains it. To work on Vocator itself, there are
+`--help` after a command explains it. **Settings → Commands** in Vocator shows the same commands, when each one ran last
+and how long that took. To work on Vocator itself, there are
 [other commands](../develop/start.md#all-commands).
+
+## Run commands on a schedule
+
+Vocator never starts these commands by itself. You choose which ones you need and how often they run, for example
+with cron. Run `crontab -e` on the server and add a line for each command:
+
+```bash
+*/15 * * * * cd /path/to/vocator && docker compose exec -T vocator vocator segment:update > /dev/null
+* * * * * cd /path/to/vocator && docker compose exec -T vocator vocator bulk-change:run > /dev/null
+* * * * * cd /path/to/vocator && docker compose exec -T vocator vocator import:run > /dev/null
+*/5 * * * * cd /path/to/vocator && docker compose exec -T vocator vocator duplicate:find > /dev/null
+0 3 * * * cd /path/to/vocator && docker compose exec -T vocator vocator cleanup:run > /dev/null
+```
+
+Without Docker, the lines look like this:
+
+```bash
+*/15 * * * * cd /path/to/vocator && node server/src/cli.ts segment:update > /dev/null
+```
+
+Cron looks for programs in only a few folders. If it cannot find `docker` or `node`, write the whole path, which
+`which docker` or `which node` shows.
+
+These times are examples: every 15 minutes, every minute, every 5 minutes, and every night at 3. `> /dev/null` leaves
+out what a command says when all is well, so cron only sends an email about an error. A command that could not do
+everything ends with exit code 1.
+
+**Each command runs once at a time.** When it starts while the same one is still busy, also on another server with the
+same database, the second one says so and stops. Only `segment:update` does that for each segment. So a short time
+between two runs does no harm. When a command is interrupted, or the server stops, the next run goes on after the last
+part that was saved.
+
+**Settings → Commands** shows when each command ran last, how long that took and whether it failed. While one runs, it
+says since when, so you can find one that hangs. A run that stopped because another one was busy does not count.
+Vocator keeps only the last run, and never what you typed after the name of a command. You need permission to see the
+general settings for this page, and nobody can start a command there.
+
+| Without this command | What happens |
+| --- | --- |
+| `segment:update` | The rules of a segment add and remove nobody |
+| `bulk-change:run` | A change of more than 500 contacts waits. The list of contacts says so |
+| `import:run` | A file with more than 500 rows waits. The page of the import says so |
+| `duplicate:find` | With more than 500 contacts, a new rule finds nothing in the contacts that you have |
+| `cleanup:run` | Old sign-ins, old entries of the activity log and values of deleted fields stay in the database |
+
+:::caution
+Always put `cleanup:run` on a schedule. It deletes names, email addresses and IP addresses that you do not want to keep
+longer than needed.
+:::
 
 ## Start Vocator
 
-`vocator start` runs Vocator until you stop it: the server that shows the screens and does the work behind them. Docker
+`vocator start` runs Vocator until you stop it: the server that shows the screens. Work that takes long has
+commands of its own. Docker
 does this each time Vocator starts, so you never need it there.
 
 First it makes everything ready. It brings the tables in the database up to date, so an update needs nothing else, and
-loads the plugins. It deletes sign-ins and entries of the [activity log](../use/activity.md) that are too old, and goes
-on with changes to many contacts that were interrupted.
+loads the plugins.
 
 ## Make an administrator
 
@@ -72,20 +125,27 @@ docker compose exec vocator vocator segment:update
 ```
 
 It finds out who fits the rules of each [segment](../use/segments.md) now, and says how many people joined and left.
-Vocator does not do this by itself, so run it as often as you like. With cron, this does it every hour:
-
-```bash
-0 * * * * cd /path/to/vocator && docker compose exec -T vocator vocator segment:update
-```
 
 For one segment, add its name or ID: `segment:update "Active in the Netherlands"`. The segments that it has a rule
 about are updated first.
 
-When two updates run at the same time, the second one skips a segment that the first one is busy with. When the rule of
+When two updates run at the same time, the second one skips a segment that the first one is busy with.
+
+When the rule of
 a plugin is not there, because the plugin is off, the people in that segment stay as they are and the command ends with
 an error.
 
 Rules such as **is today** follow the [time zone](../use/segments.md#time-zone) in the settings.
+
+## Change many contacts
+
+```bash
+docker compose exec vocator vocator bulk-change:run
+```
+
+It does the [changes of many contacts](../use/contacts.md#change-many-contacts-at-once) that people started. Vocator
+does a change of at most 500 contacts right away, and a larger one waits for this command. All changes take turns, 500
+contacts at a time, so a small one is ready soon.
 
 ## Import large files
 
@@ -94,16 +154,34 @@ docker compose exec vocator vocator import:run
 ```
 
 It checks and [imports](../use/import.md#large-files) files with more than 500 rows, and sends an email to who started an
-import when it is done. Vocator does this right away with at most 500 rows. With cron, this looks every minute if there
-is something to import:
+import when it is done. Vocator does this right away with at most 500 rows.
+
+It saves 300 rows at a time, and all imports take turns. After an interruption, the next one goes on after the last rows
+that were saved, and never does a row twice. It ends with exit code 1 when an import stopped by itself.
+
+## Find duplicates
 
 ```bash
-* * * * * cd /path/to/vocator && docker compose exec -T vocator vocator import:run > /dev/null
+docker compose exec vocator vocator duplicate:find
 ```
 
-It saves 300 rows at a time, and all imports take turns. It runs once at a time: a second one that starts in the meantime
-says so and stops, also on another server with the same database. After an interruption, the next one goes on after the
-last rows that were saved, and never does a row twice. It ends with exit code 1 when an import stopped by itself.
+It compares contacts for [possible duplicates](../use/duplicates.md): with a rule that is new or different, after
+another default country, and when a plugin changed contacts. Vocator does this right away with at most 500 contacts. When
+someone adds or changes one contact, Vocator always looks for duplicates of that contact right away.
+
+## Clean up
+
+```bash
+docker compose exec vocator vocator cleanup:run
+```
+
+It deletes for good:
+
+- sign-ins that ended
+- entries of the [activity log](../use/activity.md#how-long-entries-stay) that are too old
+- the values of [contact fields](../use/contact-fields.md) that someone deleted 30 days ago
+- what Vocator remembers about a change of many contacts, a day after it ended. The timelines keep what changed
+- the rows of old [imports](../use/import.md)
 
 ## Plugins
 
