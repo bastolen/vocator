@@ -19,7 +19,7 @@ import { randomNames, splitNames } from './path-names.ts'
 import { campaignWords } from './words.ts'
 
 /** One path in the settings of a split. */
-function PathCard({
+export function PathCard({
   title,
   name,
   onName,

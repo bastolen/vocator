@@ -125,3 +125,13 @@ test('a path that is not in the settings any more goes away with its steps', () 
   expect(say(withPaths(steps, 's', ['p0', 'p2']))).toBe('s(b|d)')
   expect(say(withPaths(steps, 's', ['p0', 'new', 'p1', 'p2']))).toBe('s(b||c|d >c)')
 })
+
+test('a copied split on an email looks at the copy of that email', () => {
+  let made = 0
+  const inside: CampaignStep = { id: 'in', type: 'response', settings: { step: 'mail', paths: [] } }
+  const both = { ...split('s', ['x']), paths: [{ id: 'p', steps: [{ id: 'mail', type: 'email', settings: {} }, inside] }] }
+  const [mail, response] = again(both, () => `new${made++}`).paths![0]!.steps
+  expect(response!.settings.step).toBe(mail!.id)
+  // Alone, it still looks at the first one.
+  expect(again(inside, () => 'copy').settings.step).toBe('mail')
+})

@@ -11,6 +11,7 @@ import { ownTools } from './context.ts'
 import { useSayWho } from './path-fields.tsx'
 import { describe, pathTitles, useStepKinds } from './steps.tsx'
 import { useChoices } from './use-choices.ts'
+import { isAboutOther } from './wait-steps.ts'
 import { campaignWords, type CampaignWords } from './words.ts'
 
 /** How a run is doing, or why it ended. */
@@ -72,7 +73,7 @@ function Steps({ run, choices }: { run: Run; choices: CampaignChoices }) {
   const form = choices.forms.find(({ id }) => id === run.form)
   const { say } = useSayWho(form?.subjects ?? [])
   const tools = {
-    ...{ language, locale, ...ownTools(choices, language) },
+    ...{ language, locale, ...ownTools(choices, language, run.steps.flatMap(({ step }) => (step ? [step as CampaignStep] : []))) },
     fields: [...(form?.fields ?? []), ...choices.contact],
   }
 
@@ -90,7 +91,10 @@ function Steps({ run, choices }: { run: Run; choices: CampaignChoices }) {
         const shown = step && describe(step as CampaignStep, kinds, tools, text.email)
         const lines: ReactNode[] = [
           // The name of an owner or a segment does not say what happened with it.
-          shown && isAction(step.type) && shown.kind !== shown.title && shown.kind,
+          shown &&
+            (isAction(step.type) || isAboutOther(step.type)) &&
+            shown.kind !== shown.title &&
+            shown.kind,
           skipped && text.skippedStep,
           started && own.started[started],
           told && own.told[told],

@@ -259,6 +259,12 @@ export function targetsOf(steps: CampaignStep[], { row, column }: Omit<Place, 'i
   )
 }
 
+/** The steps with an email that can come before this one. */
+export function emailsBefore(steps: CampaignStep[], id: string) {
+  const ways = followers(steps)
+  return allSteps(steps).filter((step) => step.type === 'email' && reachable(step.id, ways).has(id))
+}
+
 /** Lets a path go on at a step of another one, or end there. */
 export const join = (steps: CampaignStep[], place: Omit<Place, 'index'>, to?: string) =>
   changeList(steps, place, (list) => ({ list, to }))
@@ -295,6 +301,10 @@ export function again(step: CampaignStep, newId: () => string): CampaignStep {
   const copy = (step: CampaignStep): CampaignStep => ({
     ...structuredClone(step),
     id: ids.get(step.id)!,
+    // It looks at the copy of its email, when that is copied too.
+    ...(ids.has(step.settings.step as string) && {
+      settings: { ...structuredClone(step.settings), step: ids.get(step.settings.step as string)! },
+    }),
     ...(step.paths && {
       paths: step.paths.map(({ id, steps, to }) => {
         // It only goes on at a step that is copied too.

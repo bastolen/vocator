@@ -1,7 +1,9 @@
 import {
   ClockIcon,
+  CursorClickIcon,
   EnvelopeSimpleIcon,
   GitBranchIcon,
+  HourglassIcon,
   PuzzlePieceIcon,
   ShuffleIcon,
 } from '@phosphor-icons/react'
@@ -22,10 +24,13 @@ import {
 } from 'react'
 import {
   elsePath,
+  happenedPath,
   type CampaignStep,
   type EmailSettings,
   type RandomSettings,
+  type ResponseSettings,
   type SplitSettings,
+  type UntilSettings,
   type WaitSettings,
 } from '../../../server/src/campaign-content.ts'
 import type { Plugin } from '../app.tsx'
@@ -37,6 +42,9 @@ import { RandomFields, SplitFields } from './path-fields.tsx'
 import { randomNames, splitNames } from './path-names.ts'
 import { WaitFields } from './time-fields.tsx'
 import { sayWait } from './timing.ts'
+import { ResponseFields, UntilFields } from './wait-fields.tsx'
+import { emailOf, responseNames, sayUntil } from './wait-steps.ts'
+import { waitWords } from './wait-words.ts'
 import { campaignWords } from './words.ts'
 
 /** A kind of step that someone can add. Those of Vocator work in the same way as those of plugins. */
@@ -95,6 +103,40 @@ const random: CampaignStepScreen<RandomSettings> = {
     })
   },
   Settings: RandomFields,
+}
+
+type Own<Settings> = Omit<CampaignStepScreen<Settings>, 'title' | 'paths' | 'Settings'> & {
+  title: (settings: Settings, tools: OwnTools) => string | undefined
+  paths: (settings: Settings, tools: OwnTools) => { id: string; title: string }[]
+  Settings: (props: any) => ReactNode
+}
+
+const response: Own<ResponseSettings> = {
+  icon: CursorClickIcon,
+  start: { paths: [{ id: 'first', did: 'clicked' }] },
+  title: emailOf,
+  paths(settings, { language }) {
+    const ids = [...settings.paths.map(({ id }) => id), elsePath]
+    const { everyoneElse } = language === 'nl' ? campaignWords.nl : campaignWords.en
+    return responseNames(settings, language, everyoneElse).map((title, index) => ({
+      ...{ id: ids[index]!, title },
+    }))
+  },
+  Settings: ResponseFields,
+}
+
+const until: Own<UntilSettings> = {
+  icon: HourglassIcon,
+  start: { for: 'email', did: 'clicked', amount: 3, unit: 'days' },
+  title: sayUntil,
+  paths(_settings, { language }) {
+    const { happened, late } = language === 'nl' ? waitWords.nl : waitWords.en
+    return [
+      { id: happenedPath, title: happened },
+      { id: elsePath, title: late },
+    ]
+  },
+  Settings: UntilFields,
 }
 
 type Screens = Record<string, CampaignStepScreen<any>>
@@ -162,6 +204,7 @@ export function CampaignStepsProvider({
 export function useStepKinds() {
   const text = useWords(campaignWords)
   const { kinds: titles } = useWords(actionWords)
+  const { kinds: waits } = useWords(waitWords)
   const { language } = useLanguage()
   const { may } = useUser()
   const { added, load } = useContext(StepsContext)
@@ -171,7 +214,15 @@ export function useStepKinds() {
     const kinds: StepKind[] = [
       { ...own, type: 'email', title: text.email, icon: EnvelopeSimpleIcon, screen: email },
       { ...own, type: 'wait', title: text.wait, icon: ClockIcon, screen: wait },
+      {
+        ...{ ...own, type: 'until', title: waits.until, icon: HourglassIcon },
+        screen: until as CampaignStepScreen<any>,
+      },
       { ...own, type: 'split', title: text.split, icon: GitBranchIcon, screen: split },
+      {
+        ...{ ...own, type: 'response', title: waits.response, icon: CursorClickIcon },
+        screen: response as CampaignStepScreen<any>,
+      },
       { ...own, type: 'random', title: text.random, icon: ShuffleIcon, screen: random },
       ...actionSteps(language).map(([type, screen, permission]) => ({
         ...{ ...own, type, title: titles[type], icon: screen.icon as Icon },
@@ -188,7 +239,7 @@ export function useStepKinds() {
       choices: kinds.filter(({ mayAdd, screen }) => mayAdd && screen),
       find: (step: CampaignStep) => kinds.find(({ type }) => type === step.type),
     }
-  }, [added, text, titles, language, may])
+  }, [added, text, titles, waits, language, may])
 }
 export type StepKinds = ReturnType<typeof useStepKinds>
 
