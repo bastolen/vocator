@@ -349,6 +349,13 @@ const en = {
           ? `${who} changed the websites that may show forms to ${to}`
           : `${who} let every website show forms`,
     },
+    'general.allowed-hosts': {
+      label: 'Allowed hosts changed',
+      sentence: (who, _, { to }) =>
+        to
+          ? `${who} changed the hosts that Vocator may send data to: ${to}`
+          : `${who} removed every host that Vocator may send data to`,
+    },
     'general.unsubscribe-line': {
       label: 'Line to unsubscribe changed',
       sentence: (who, _, { to }) =>
@@ -1099,6 +1106,13 @@ const nl: typeof en = {
         to
           ? `${who} heeft de websites die formulieren mogen tonen gewijzigd naar ${to}`
           : `${who} heeft elke website toegestaan om formulieren te tonen`,
+    },
+    'general.allowed-hosts': {
+      label: 'Toegestane hosts gewijzigd',
+      sentence: (who, _, { to }) =>
+        to
+          ? `${who} heeft gewijzigd naar welke hosts Vocator gegevens mag sturen: ${to}`
+          : `${who} heeft alle hosts verwijderd waar Vocator gegevens naar mag sturen`,
     },
     'general.unsubscribe-line': {
       label: 'Regel om uit te schrijven gewijzigd',

@@ -58,6 +58,8 @@ import { createPluginQuestions } from './form-questions.ts'
 import { formPreviewRouter, publicFormsRouter } from './form-routes.ts'
 import { createSpamChecks, createVisits } from './form-visits.ts'
 import { openFormWebsites } from './form-websites.ts'
+import { openAllowedHosts } from './allowed-hosts.ts'
+import { sendOutgoing } from './outgoing.ts'
 import { formsRouter } from './forms.ts'
 import { forSearchEngines, notFoundPage, pagesRouter, publicPages } from './pages.ts'
 import { createImportWork } from './import-work.ts'
@@ -202,6 +204,7 @@ export async function createApp({
   const mailSettings = openMailSettings(settings, db)
   const timeZone = openTimeZone(settings)
   const formWebsites = openFormWebsites(settings)
+  const allowedHosts = openAllowedHosts(settings)
   const pace = openPace(settings)
   const following = openFollowing(settings)
   const limit = openLimit(settings, timeZone.current)
@@ -449,7 +452,7 @@ export async function createApp({
   api.use(
     '/general',
     generalRouter({
-      ...{ db, allow, timeZone, country, formWebsites, unsubscribeLines },
+      ...{ db, allow, timeZone, country, formWebsites, allowedHosts, unsubscribeLines },
       checkFew: checkNow,
     }),
   )
@@ -549,6 +552,9 @@ export async function createApp({
           whenContactsMerge(move) {
             if (mover) throw new Error('A plugin can use whenContactsMerge once.')
             mover = move
+          },
+          async callSystem(request) {
+            return sendOutgoing(request, await allowedHosts.current())
           },
           saveContact: (db, details) => saveContact(db, details, { fieldTypes, ways, plugin: title }),
           setContactable: (db, contactId, way, reason) =>

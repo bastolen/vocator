@@ -1,10 +1,14 @@
 import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+import { PlusIcon, TrashIcon } from '@phosphor-icons/react'
 import {
   Button,
   ChoiceField,
   Content,
   Details,
+  Field,
+  FieldFrame,
   Form,
+  IconButton,
   Notice,
   Page,
   TextArea,
@@ -12,8 +16,9 @@ import {
   useLanguage,
   useWords,
 } from '@vocator/ui-kit'
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { mostWebsites, readWebsite } from '../../../server/src/form-place.ts'
+import { mostHosts, readHost } from '../../../server/src/host-names.ts'
 import { LineText } from '../../../server/src/unsubscribe-text.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
@@ -30,6 +35,7 @@ interface General {
   country: Setting
   /** The names with a comma between them, or empty for every website. */
   formWebsites: Setting
+  allowedHosts: Setting
   unsubscribeEn: Setting
   unsubscribeNl: Setting
   /** The codes of the countries with phone numbers. */
@@ -59,18 +65,20 @@ function useCountryName() {
 
 export function GeneralPage() {
   const text = useWords(words)
-  const mayEdit = useUser().may('general.edit')
+  const { may, admin } = useUser()
+  const mayEdit = may('general.edit')
   const countryName = useCountryName()
   const general = useApi<General>('/general')
   return (
     <Page title={text.general}>
       <Content {...general} kind="form">
         {(data) => {
-          const { timeZone, country, formWebsites } = data
+          const { timeZone, country, formWebsites, allowedHosts } = data
           const inEnv = [
             timeZone.inEnv && 'TIME_ZONE',
             country.inEnv && 'DEFAULT_COUNTRY',
             formWebsites.inEnv && 'FORM_WEBSITES',
+            allowedHosts.inEnv && 'ALLOWED_HOSTS',
             ...lines.map(({ key, env }) => data[key].inEnv && env),
           ]
           const fixed = [
@@ -88,6 +96,9 @@ export function GeneralPage() {
                   },
                 ]
               : []),
+            ...(!mayEdit || !admin || allowedHosts.inEnv
+              ? [{ name: text.allowedHosts, value: namesIn(allowedHosts.value).join(', ') || text.noHosts }]
+              : []),
             ...lines
               .filter(({ key }) => !mayEdit || data[key].inEnv)
               .map(({ key, language }) => ({
@@ -99,9 +110,9 @@ export function GeneralPage() {
             <div className="flex max-w-[560px] flex-col gap-8">
               {inEnv.map((name) => name && <Notice key={name}>{text.fromEnv(name)}</Notice>)}
               {fixed.length > 0 && <Details items={fixed} />}
-              {fixed.length < 5 && (
+              {fixed.length < 6 && (
                 <GeneralForm
-                  key={[timeZone, country, formWebsites, data.unsubscribeEn, data.unsubscribeNl]
+                  key={[timeZone, country, formWebsites, allowedHosts, data.unsubscribeEn, data.unsubscribeNl]
                     .map(({ version }) => version)
                     .join(' ')}
                   data={data}
@@ -126,6 +137,10 @@ function GeneralForm({ data, reload }: { data: General; reload: () => void }) {
   const oldWebsites = namesIn(data.formWebsites.value).join('\n')
   const [websites, setWebsites] = useState(oldWebsites)
   const [websitesError, setWebsitesError] = useState<string>()
+  const { admin } = useUser()
+  const oldHosts = namesIn(data.allowedHosts.value)
+  const [hosts, setHosts] = useState(oldHosts)
+  const [badHosts, setBadHosts] = useState<number[]>([])
   const [texts, setTexts] = useState({
     unsubscribeEn: data.unsubscribeEn.value,
     unsubscribeNl: data.unsubscribeNl.value,
@@ -140,6 +155,8 @@ function GeneralForm({ data, reload }: { data: General; reload: () => void }) {
   const newZone = timeZone !== data.timeZone.value
   const newCountry = country !== data.country.value
   const newWebsites = websites !== oldWebsites
+  const typedHosts = hosts.map((host) => host.trim()).filter(Boolean)
+  const newHosts = typedHosts.join() !== oldHosts.join()
   const newLines = lines.filter(({ key }) => texts[key].trim() !== data[key].value)
 
   const save = async (event: FormEvent) => {
@@ -150,6 +167,9 @@ function GeneralForm({ data, reload }: { data: General; reload: () => void }) {
     if (names.length > mostWebsites) {
       return setWebsitesError(text.tooManyWebsites(number(mostWebsites)))
     }
+    const wrongHosts = hosts.flatMap((host, index) => (host.trim() && !readHost(host) ? index : []))
+    setBadHosts(wrongHosts)
+    if (wrongHosts.length) return
     const bad = newLines.filter(({ key }) => !LineText.safeParse(texts[key]).success)
     setBadLines(bad.map(({ key }) => key))
     if (bad.length) return
@@ -158,6 +178,9 @@ function GeneralForm({ data, reload }: { data: General; reload: () => void }) {
       ...(newCountry && { country: { value: country, version: data.country.version } }),
       ...(newWebsites && {
         formWebsites: { value: websites, version: data.formWebsites.version },
+      }),
+      ...(newHosts && {
+        allowedHosts: { value: typedHosts.join(','), version: data.allowedHosts.version },
       }),
       ...Object.fromEntries(
         newLines.map(({ key }) => [key, { value: texts[key], version: data[key].version }]),
@@ -209,6 +232,17 @@ function GeneralForm({ data, reload }: { data: General; reload: () => void }) {
           }}
         />
       )}
+      {admin && !data.allowedHosts.inEnv && (
+        <HostRows
+          rows={hosts}
+          errors={badHosts}
+          onChange={(rows) => {
+            clear()
+            setBadHosts([])
+            setHosts(rows)
+          }}
+        />
+      )}
       {lines
         .filter(({ key }) => !data[key].inEnv)
         .map(({ key, language }) => (
@@ -233,11 +267,89 @@ function GeneralForm({ data, reload }: { data: General; reload: () => void }) {
       <div>
         <Button
           busy={busy}
-          disabled={!newZone && !newCountry && !newWebsites && !newLines.length}
+          disabled={!newZone && !newCountry && !newWebsites && !newHosts && !newLines.length}
         >
           {text.save}
         </Button>
       </div>
     </Form>
+  )
+}
+
+/** The hosts that Vocator may send data to, each in a row of its own. */
+function HostRows({
+  rows,
+  errors,
+  onChange,
+}: {
+  rows: string[]
+  /** The rows that are no host. */
+  errors: number[]
+  onChange: (rows: string[]) => void
+}) {
+  const text = useWords(words)
+  const { number } = useLanguage()
+  const place = useRef<HTMLDivElement>(null)
+  /** Goes to a row, or to the button after the last one. */
+  const focus = (index: number) =>
+    requestAnimationFrame(() => {
+      const inputs = place.current?.querySelectorAll('input')
+      const last = place.current?.querySelector<HTMLElement>('[data-add]')
+      ;(inputs?.[index] ?? last)?.focus()
+    })
+  const add = () => {
+    onChange([...rows, ''])
+    focus(rows.length)
+  }
+  return (
+    <FieldFrame group label={text.allowedHosts} hint={text.allowedHostsHint}>
+      {() => (
+        <div ref={place} className="flex flex-col gap-2">
+          {rows.length > 0 && (
+            <ul className="flex flex-col gap-2">
+              {rows.map((row, index) => (
+                <li key={index} className="flex items-start gap-2">
+                  <div className="min-w-0 grow">
+                    <Field
+                      hideLabel
+                      dir="ltr"
+                      autoComplete="off"
+                      spellCheck={false}
+                      maxLength={300}
+                      label={text.host(number(index + 1))}
+                      error={errors.includes(index) ? text.notHost : undefined}
+                      value={row}
+                      onChange={({ target }) => onChange(rows.with(index, target.value))}
+                    />
+                  </div>
+                  <IconButton
+                    type="button"
+                    icon={TrashIcon}
+                    label={text.removeHost(
+                      row.trim() ? `\u2068${row.trim()}\u2069` : text.host(number(index + 1)),
+                    )}
+                    onClick={() => {
+                      onChange(rows.toSpliced(index, 1))
+                      focus(index)
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+          <Button
+            type="button"
+            kind="second"
+            icon={PlusIcon}
+            data-add
+            className="self-start"
+            disabled={rows.length >= mostHosts}
+            onClick={add}
+          >
+            {text.addHost}
+          </Button>
+        </div>
+      )}
+    </FieldFrame>
   )
 }

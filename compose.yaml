@@ -31,6 +31,7 @@ services:
       DEFAULT_COUNTRY: ${DEFAULT_COUNTRY:-}
       TIME_ZONE: ${TIME_ZONE:-}
       FORM_WEBSITES: ${FORM_WEBSITES:-}
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-}
       UNSUBSCRIBE_LINE_EN: ${UNSUBSCRIBE_LINE_EN:-}
       UNSUBSCRIBE_LINE_NL: ${UNSUBSCRIBE_LINE_NL:-}
     # Only reachable from this computer. For visitors from elsewhere, see

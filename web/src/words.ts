@@ -428,6 +428,14 @@ const en = {
   formWebsitesHint:
     'One on each line, such as example.com. That includes www.example.com. Leave it empty to allow every website.',
   everyWebsite: 'Every website',
+  allowedHosts: 'Allowed hosts',
+  allowedHostsHint:
+    'Campaigns and plugins can only send data to these hosts: a domain, *.example.com for all its subdomains, an IP address, or a subnet such as 10.0.0.0/24.',
+  noHosts: 'None, so nothing goes to other systems',
+  host: (number: string) => `Host ${number}`,
+  addHost: 'Add a host',
+  removeHost: (name: string) => `Remove ${name}`,
+  notHost: 'Fill in a domain, an IP address or a subnet, such as *.example.com or 10.0.0.0/24',
   notWebsites: (names: string) => `This is not a website: ${names}`,
   tooManyWebsites: (most: string) => `Give at most ${most} websites`,
   unsubscribeLine: { en: 'Line to unsubscribe in English', nl: 'Line to unsubscribe in Dutch' },
@@ -1250,6 +1258,14 @@ const nl: typeof en = {
   formWebsitesHint:
     'Eén per regel, zoals voorbeeld.nl. Dan mag www.voorbeeld.nl ook. Laat het leeg om elke website toe te staan.',
   everyWebsite: 'Elke website',
+  allowedHosts: 'Toegestane hosts',
+  allowedHostsHint:
+    'Campagnes en plugins kunnen alleen gegevens sturen naar deze hosts: een domein, *.voorbeeld.nl voor alle subdomeinen, een IP-adres, of een subnet zoals 10.0.0.0/24.',
+  noHosts: 'Geen, dus er gaat niets naar andere systemen',
+  host: (number) => `Host ${number}`,
+  addHost: 'Host toevoegen',
+  removeHost: (name) => `${name} verwijderen`,
+  notHost: 'Vul een domein, IP-adres of subnet in, zoals *.voorbeeld.nl of 10.0.0.0/24',
   notWebsites: (names) => `Dit is geen website: ${names}`,
   tooManyWebsites: (most) => `Geef hoogstens ${most} websites`,
   unsubscribeLine: {
