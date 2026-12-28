@@ -56,7 +56,8 @@ const countries = [
 ]
 
 test('a new Vocator starts with a few fields that people can delete', () => {
-  expect(atFirst.map(({ name }) => name)).toEqual(['city', 'country', 'language', 'birthdate'])
+  const names = ['city', 'country', 'language', 'birthdate', 'time_zone']
+  expect(atFirst.map(({ name }) => name)).toEqual(names)
   expect(atFirst[1]!.options).toContainEqual({ label: 'Netherlands', value: 'NL' })
 })
 

@@ -51,7 +51,11 @@ export function useFields() {
 /** The titles of the fields that Vocator starts with, by their name. */
 export const dutch: Record<string, string> = {
   ...{ city: 'Woonplaats', country: 'Land', language: 'Taal', birthdate: 'Geboortedatum' },
+  time_zone: 'Tijdzone',
 }
+
+/** Added later than the others. */
+const timeZone = { name: 'time_zone', title: 'Time zone', options: [] as Option[] }
 
 /** Shows the fields that Vocator starts with in the language of whoever looks. */
 export function useTranslated<Field extends { name: string; title: string; options?: Option[] }>(
@@ -69,7 +73,7 @@ function translate<Field extends { name: string; title: string; options?: Option
   language: string,
   locale: string,
 ): Field {
-  const ready = readyFields.find(({ name }) => name === field.name)
+  const ready = [...readyFields, timeZone].find(({ name }) => name === field.name)
   if (!ready || language === 'en') return field
   const isSame = language === 'nl' && field.title === ready.title
   const title = (isSame && dutch[field.name]) || field.title

@@ -68,6 +68,8 @@ export interface ContactChanges {
   automatic?: number
   /** The broadcast that it was a part of. */
   broadcast?: { id: string }
+  /** The run of a campaign. What it did is read from the run itself. */
+  campaign?: { id: string; name: string; run: string }
   /** Why it did not go out, such as `recipient`. */
   problem?: string
   /** Why something of a plugin held the email back. */
@@ -91,6 +93,7 @@ interface NewEvent {
     | `contact.${'unsubscribed' | 'subscribed' | 'blocked' | 'unblocked'}`
     | `segment.${'joined' | 'left'}`
     | 'form.sent'
+    | 'campaign.started'
     | `email.${'sent' | 'waiting' | 'failed' | 'held' | 'unclear' | 'opened' | 'clicked'}`
     | 'note'
     | `${string}:${string}`

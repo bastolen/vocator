@@ -344,6 +344,24 @@ export interface CampaignStep<Settings = unknown> {
    * have letters, numbers, `-` and `_`, and at most 40 of them.
    */
   paths?(settings: Settings): string[]
+  /**
+   * Does the step for one contact. The command `campaign:run` calls it when it is their turn. After an
+   * error it tries again, for a day at most. When the server stops halfway, it can also happen a second
+   * time, so give another system the `key`, which is the same then. A step that splits says which path
+   * it is.
+   */
+  run?(settings: Settings, run: CampaignRun): Promise<{ path?: string } | void>
+}
+
+/** A contact who is at a step of a campaign. */
+export interface CampaignRun {
+  db: Kysely<Database>
+  /** Different for every step of every run. */
+  key: string
+  campaign: { id: string; name: string }
+  contactId: string
+  /** What came with the start, such as `entry:course`. It stays as it was then. */
+  values: Record<string, string | number | boolean | string[]>
 }
 
 /** An entry that a spam check looks at. */

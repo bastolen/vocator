@@ -220,6 +220,7 @@ async function moveOwn(
   await db.updateTable('contactEvents').set({ contactId }).where('contactId', '=', oldId).execute()
   await db.updateTable('formEntries').set({ contactId }).where('contactId', '=', oldId).execute()
   await db.updateTable('sentEmails').set({ contactId }).where('contactId', '=', oldId).execute()
+  await db.updateTable('campaignRuns').set({ contactId }).where('contactId', '=', oldId).execute()
   const { rows: tags } = await sql<{ name: string }>`
     with added as (
       insert into contact_tags (contact_id, tag_id)

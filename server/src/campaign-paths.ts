@@ -10,20 +10,40 @@ import type { CampaignStep } from './campaign-content.ts'
 export const allSteps = (steps: CampaignStep[]): CampaignStep[] =>
   steps.flatMap((step) => [step, ...(step.paths ?? []).flatMap(({ steps }) => allSteps(steps))])
 
-/** The ids of the steps that can come right after each step. */
-export function followers(steps: CampaignStep[]) {
-  const found = new Map<string, string[]>()
+/** Where someone goes on after a step. Without a step there, they are at the end of their path. */
+export interface Way {
+  step: CampaignStep
+  next?: string
+  /** For a step that splits, by the id of the path. */
+  paths?: Record<string, string | undefined>
+}
+
+export function waysOf(steps: CampaignStep[]) {
+  const ways = new Map<string, Way>()
   function walk(list: CampaignStep[], after?: string) {
-    list.forEach(({ id, type, paths }, index) => {
-      const next = list[index + 1]?.id ?? after
-      const ways = paths ? paths.map(({ steps, to }) => steps[0]?.id ?? to) : [next]
-      found.set(id, type === 'leave' ? [] : ways.filter((id) => id !== undefined))
+    list.forEach((step, index) => {
+      const { id, paths } = step
+      ways.set(id, {
+        step,
+        ...(paths
+          ? { paths: Object.fromEntries(paths.map(({ id, steps, to }) => [id, steps[0]?.id ?? to])) }
+          : { next: list[index + 1]?.id ?? after }),
+      })
       for (const { steps, to } of paths ?? []) walk(steps, to)
     })
   }
   walk(steps)
-  return found
+  return ways
 }
+
+/** The ids of the steps that can come right after each step. */
+export const followers = (steps: CampaignStep[]) =>
+  new Map(
+    [...waysOf(steps)].map(([id, { step, next, paths }]) => {
+      const ways = step.type === 'leave' ? [] : paths ? Object.values(paths) : [next]
+      return [id, ways.filter((id) => id !== undefined)]
+    }),
+  )
 
 /** Everything that can come after this step, also much later. */
 export function reachable(from: string, ways: Map<string, string[]>) {
