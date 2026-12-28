@@ -188,17 +188,37 @@ function stepAt(level: number): z.ZodType<CampaignStep> {
 export const CampaignStepSchema = stepAt(0)
 
 /** The kind of start never changes, because the steps can use what comes with it. */
-const Start = z.object({
-  type: z.literal('form'),
-  /** Someone who sends this form starts the campaign. */
-  form: z.uuid().toLowerCase().optional(),
+const again = {
   /** Each contact goes through it once, counted over all versions. */
   once: z.literal(true).optional(),
   /** While a contact is in it, a new start does nothing. */
   single: z.literal(true).optional(),
-})
+}
+const Start = z.discriminatedUnion('type', [
+  z.object({
+    type: z.literal('form'),
+    /** Someone who sends this form starts the campaign. */
+    form: z.uuid().toLowerCase().optional(),
+    ...again,
+  }),
+  z.object({
+    type: z.literal('segment'),
+    /** Someone who joins this segment starts the campaign, by its rules or by hand. */
+    segment: z.uuid().toLowerCase().optional(),
+    /** Whoever is in the segment already when the campaign goes live does not start. */
+    skipPresent: z.literal(true).optional(),
+    /** Leaving the segment also ends the run. */
+    endOnLeave: z.literal(true).optional(),
+    ...again,
+  }),
+])
 export type CampaignStart = z.infer<typeof Start>
 export const CampaignStartSchema = Start
+
+/** The form that it starts with, if it is a form and someone chose one. */
+export const formOf = (start: CampaignStart) => (start.type === 'form' ? start.form : undefined)
+export const segmentOf = (start: CampaignStart) =>
+  start.type === 'segment' ? start.segment : undefined
 
 export const CampaignContent = z.object({
   format: z.literal(1),
@@ -233,6 +253,8 @@ export interface CampaignProblem {
     | 'no-form'
     | 'form-gone'
     | 'form-draft'
+    | 'no-segment'
+    | 'segment-gone'
     | 'no-steps'
     /** Everyone leaves the campaign at the step before it. */
     | 'after-leave'

@@ -1,5 +1,6 @@
 import type { Database } from '@vocator/plugin-kit/server'
 import { sql, type Kysely } from 'kysely'
+import { endLeft, startJoined } from './campaign-segments.ts'
 import { addEvent } from './contact-events.ts'
 import { sensitiveSegments } from './rule-access.ts'
 import type { PluginRules } from './rule-query.ts'
@@ -83,6 +84,7 @@ export async function mergeSegments(
     } else if (staysIn && !wasIn) {
       await db.insertInto('segmentMembers').values({ segmentId, contactId }).execute()
       await recount(db, contactId, 1, segmentId)
+      await startJoined(db, segmentId, { contactIds: [contactId] })
     }
     // They are one person now, or nobody in it.
     for (const id of [oldWasIn && !takesPlace && oldId, wasIn && !staysIn && contactId]) {
@@ -94,6 +96,9 @@ export async function mergeSegments(
         .where('contactId', '=', id)
         .execute()
     }
+
+    // Their runs are of one person now too.
+    if (!staysIn) await endLeft(db, segmentId)
 
     // The timelines come together, so it also has what the other contact joined.
     const isNews = staysIn ? !wasIn : wasIn || oldWasIn

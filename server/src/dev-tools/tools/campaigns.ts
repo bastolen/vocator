@@ -1,4 +1,4 @@
-import { CampaignContent, type CampaignStep } from '../../campaign-content.ts'
+import { CampaignContent, formOf, type CampaignStep } from '../../campaign-content.ts'
 import { allSteps, waysOf, type Way } from '../../campaign-paths.ts'
 import { addEvent } from '../../contact-events.ts'
 import { newRevision, past, pick, since, type Tool } from '../tool.ts'
@@ -8,7 +8,7 @@ const office = { days: [1, 2, 3, 4, 5], from: '09:00', to: '17:00' }
 
 /** Nobody can delete these while the campaign is live. */
 const usesOf = ({ start, steps }: CampaignContent) => [
-  { type: 'form', id: start.form },
+  { type: 'form', id: formOf(start) },
   ...allSteps(steps).flatMap(({ type, settings }) =>
     type === 'email' ? { type, id: settings.email } : [],
   ),

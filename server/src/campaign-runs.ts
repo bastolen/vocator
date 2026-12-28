@@ -1,6 +1,13 @@
 import type { Database, CampaignRun as RunOfPlugin } from '@vocator/plugin-kit/server'
 import { sql, type Generated, type Kysely } from 'kysely'
-import type { CampaignContent, CampaignStep, WaitSettings } from './campaign-content.ts'
+import {
+  formOf,
+  segmentOf,
+  type CampaignContent,
+  type CampaignStart,
+  type CampaignStep,
+  type WaitSettings,
+} from './campaign-content.ts'
 import { waysOf, type Way } from './campaign-paths.ts'
 import type { CampaignSteps } from './campaign-steps.ts'
 import { momentOf, nextAllowed } from './campaign-time.ts'
@@ -29,11 +36,13 @@ export interface Context {
     /** The contact fields that the answers went to. One of them can be sensitive. */
     fields: Record<string, string>
   }
+  /** The segment that someone joined, as it was called then, and when that was. */
+  segment?: { id: string; name: string; joined: string }
 }
 
 /** Why a run ended: at the end of a path, at a step, or because someone stopped it. `failed` is for one
  * that someone ended because a step did not work. */
-export type EndReason = 'end' | 'leave' | 'stopped' | 'new-version' | 'failed'
+export type EndReason = 'end' | 'leave' | 'left-segment' | 'stopped' | 'new-version' | 'failed'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -56,6 +65,7 @@ declare module '@vocator/plugin-kit/server' {
       contactId: string
       context: Context
       once: string
+      userId: string | null
       at: Generated<Date>
     }
     campaignRuns: {
@@ -133,7 +143,15 @@ interface Start {
   context: Context
   /** The same start twice gives one run. */
   once: string
+  /** Who added this person by hand. */
+  userId?: string | null
 }
+
+/**
+ * Whether someone who is added by hand starts: yes, after the pause, or no because they went through it
+ * before or are still in it.
+ */
+export type HandResult = 'started' | 'kept' | 'before' | 'busy'
 
 type Run = Pick<
   Database['campaignRuns'],
@@ -166,7 +184,7 @@ export function createCampaignRuns({ db, steps, timeZone, mail, publicUrl }: Opt
       .executeTakeFirstOrThrow()
     const values: Record<string, unknown> = {
       ...prefixed('contact', contact.fields),
-      ...prefixed('entry', context.entry?.answers ?? {}),
+      ...valuesOf(context),
     }
     return momentOf(time, {
       ...{ from: new Date(), timeZone: await zoneOf(contact.fields, time.ownZone) },
@@ -179,22 +197,9 @@ export function createCampaignRuns({ db, steps, timeZone, mail, publicUrl }: Opt
    * step happens here, so a visitor never waits for a campaign. During a pause, it is only kept.
    */
   async function startWithForm(db: Kysely<Database>, form: string, start: Start) {
-    const campaigns = await db
-      .selectFrom('campaigns')
-      // The command can be a little later than the moment that someone planned.
-      .innerJoin('campaignVersions', (join) =>
-        join.on(
-          'campaignVersions.id',
-          '=',
-          sql<string>`case when planned_for <= now() then planned_version else live_version end`,
-        ),
-      )
-      .select(['campaigns.id', 'name', 'campaignVersions.id as versionId', 'content', 'pausedAt'])
-      .where((row) => row.or([row('endsAt', 'is', null), row('endsAt', '>', sql<Date>`now()`)]))
+    const campaigns = await liveNow(db)
       .where(sql<string>`content #>> '{start,form}'`, '=', form)
       .orderBy('campaigns.id')
-      // Someone who stops it now waits, and then sees this run too.
-      .forShare('campaigns')
       .execute()
     for (const { pausedAt, ...campaign } of campaigns) {
       if (pausedAt) await keep(db, campaign.id, start)
@@ -209,7 +214,7 @@ export function createCampaignRuns({ db, steps, timeZone, mail, publicUrl }: Opt
       .onConflict((conflict) => conflict.doNothing())
       .execute()
 
-  /** Starts what was kept during a pause, for the campaigns that go on. */
+  /** Starts who joined a segment, and what was kept during a pause, for the campaigns that go on. */
   async function startKept(signal: AbortSignal) {
     let last = '00000000-0000-0000-0000-000000000000'
     while (!signal.aborted) {
@@ -239,10 +244,9 @@ export function createCampaignRuns({ db, steps, timeZone, mail, publicUrl }: Opt
         const kept = await transaction
           .deleteFrom('campaignKeptStarts')
           .where('id', '=', id)
-          .returning(['contactId', 'context', 'once'])
+          .returning(['contactId', 'context', 'once', 'userId'])
           .executeTakeFirst()
-        // The version that is live now can start with another form.
-        if (!kept || kept.context.entry?.form.id !== content.start.form) return
+        if (!kept || !fits(kept.context, content.start)) return
         await startOne(transaction, { id: campaignId, name, versionId, content }, kept)
       })
     }
@@ -251,8 +255,8 @@ export function createCampaignRuns({ db, steps, timeZone, mail, publicUrl }: Opt
   async function startOne(
     db: Kysely<Database>,
     campaign: { id: string; name: string; versionId: string; content: CampaignContent },
-    { contactId, context, once }: Start,
-  ) {
+    { contactId, context, once, userId }: Start,
+  ): Promise<Exclude<HandResult, 'kept'> | undefined> {
     const { id: campaignId, name, versionId, content } = campaign
     const { once: onlyOnce, single } = content.start
     if (onlyOnce || single) {
@@ -262,13 +266,14 @@ export function createCampaignRuns({ db, steps, timeZone, mail, publicUrl }: Opt
       )
       const other = await db
         .selectFrom('campaignRuns')
-        .select('id')
+        .select('endedAt')
         .where('campaignId', '=', campaignId)
         .where('contactId', '=', contactId)
         .$if(!onlyOnce, (query) => query.where('endedAt', 'is', null))
+        .orderBy('endedAt', (order) => order.desc().nullsFirst())
         .limit(1)
         .executeTakeFirst()
-      if (other) return
+      if (other) return other.endedAt ? 'before' : 'busy'
     }
     const [first] = content.steps
     if (!first) return
@@ -285,8 +290,11 @@ export function createCampaignRuns({ db, steps, timeZone, mail, publicUrl }: Opt
     const details = {
       campaign: { id: campaignId, name, run: run.id },
       ...(context.entry && { form: { ...context.entry.form, entry: context.entry.id } }),
+      ...(context.segment && { joined: { id: context.segment.id, name: context.segment.name } }),
     }
-    await addEvent(db, { contactId, kind: 'campaign.started', details })
+    const by = userId ?? undefined
+    await addEvent(db, { contactId, kind: 'campaign.started', userId: by, details })
+    return 'started'
   }
 
   /** Does the step where someone is, and brings them to the next one. Says how it went. */
@@ -312,7 +320,7 @@ export function createCampaignRuns({ db, steps, timeZone, mail, publicUrl }: Opt
       const result = await steps.run(step, {
         ...{ db, run: id, contactId, context, key: `${id}:${at}` },
         campaign: { id: campaignId, name },
-        values: prefixed('entry', context.entry?.answers ?? {}),
+        values: valuesOf(context),
       })
       if (result.later) {
         await stay(run, { dueAt: result.later })
@@ -452,6 +460,33 @@ export function createCampaignRuns({ db, steps, timeZone, mail, publicUrl }: Opt
     },
   }
 }
+
+/** The campaigns that someone can start now, each with the version that new runs get. */
+const liveNow = (db: Kysely<Database>) =>
+  db
+    .selectFrom('campaigns')
+    // The command can be a little later than the moment that someone planned.
+    .innerJoin('campaignVersions', (join) =>
+      join.on(
+        'campaignVersions.id',
+        '=',
+        sql<string>`case when planned_for <= now() then planned_version else live_version end`,
+      ),
+    )
+    .select(['campaigns.id', 'name', 'campaignVersions.id as versionId', 'content', 'pausedAt'])
+    .where((row) => row.or([row('endsAt', 'is', null), row('endsAt', '>', sql<Date>`now()`)]))
+    // Someone who stops it now waits, and then sees this run too.
+    .forShare('campaigns')
+
+/** The version that is live now can start with another form or segment. By hand always fits. */
+const fits = ({ entry, segment }: Context, start: CampaignStart) =>
+  (!entry || entry.form.id === formOf(start)) && (!segment || segment.id === segmentOf(start))
+
+/** What the steps can use of the start, by the names in merge tags. */
+const valuesOf = ({ entry, segment }: Context) => ({
+  ...prefixed('entry', entry?.answers ?? {}),
+  ...(segment && { 'segment:name': segment.name, 'segment:joined': segment.joined }),
+})
 
 /** Ends the runs of a campaign that are not done, or only those of other versions than this one. */
 export const endRuns = (

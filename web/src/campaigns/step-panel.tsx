@@ -23,7 +23,7 @@ import {
   type Icon,
 } from '@vocator/ui-kit'
 import { Component, type ReactNode } from 'react'
-import type { CampaignStart, CampaignStep } from '../../../server/src/campaign-content.ts'
+import { formOf, type CampaignStart, type CampaignStep } from '../../../server/src/campaign-content.ts'
 import type { CampaignChoices } from '../../../server/src/campaigns.ts'
 import { usePhone } from '../use-phone.ts'
 import { words } from '../words.ts'
@@ -118,7 +118,7 @@ export function StartPanel({
 }) {
   const text = useWords(campaignWords)
   const { may } = useUser()
-  const form = forms.find(({ id }) => id === start.form)
+  const form = forms.find(({ id }) => id === formOf(start))
   return (
     <Panel {...panel} title={text.formStart} icon={TextboxIcon}>
       <Problems problems={problems} />
@@ -127,7 +127,7 @@ export function StartPanel({
           forms={forms}
           hint={text.formHint}
           value={form?.id ?? ''}
-          onChange={(form) => onChange({ ...start, form })}
+          onChange={(form) => start.type === 'form' && onChange({ ...start, form })}
         />
         <Switch
           label={text.startAgain}

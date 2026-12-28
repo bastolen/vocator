@@ -143,7 +143,7 @@ const goLive = (id: string, revision: string, more = {}, from = admin) =>
 /** A campaign that is live. */
 async function start(
   steps: CampaignStep[],
-  options: Partial<CampaignContent['start']> = {},
+  options: Partial<CampaignContent['start'] & { type: 'form' }> = {},
   more: object = {},
 ) {
   const form = options.form ?? (await addForm())

@@ -24,11 +24,7 @@ import {
 } from '@vocator/ui-kit'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import type {
-  CampaignContent,
-  CampaignProblem,
-  SplitSettings,
-} from '../../../server/src/campaign-content.ts'
+import { formOf, type CampaignContent, type CampaignProblem, type SplitSettings } from '../../../server/src/campaign-content.ts'
 import { allSteps } from '../../../server/src/campaign-paths.ts'
 import type { CampaignChoices } from '../../../server/src/campaigns.ts'
 import { useDraft, type Doc, type Home } from '../emails/draft.ts'
@@ -273,7 +269,7 @@ function OpenCampaign({
                 )}
                 <CampaignMenu
                   campaign={{ ...campaign, status: live.status }}
-                  form={content.start.form}
+                  form={formOf(content.start)}
                   onVersions={live.version ? () => setAsked('versions') : undefined}
                   beforeCopy={() => draft.flush()}
                   onRenamed={reload}
@@ -412,7 +408,7 @@ function OpenCampaign({
 function useOpen(id: string, { start }: CampaignContent, choices: CampaignChoices) {
   const { language, locale } = useLanguage()
   const { emails, forms, contact, timeZone } = choices
-  const form = forms.find(({ id }) => id === start.form)
+  const form = forms.find(({ id }) => id === formOf(start))
   return useMemo(
     () => ({
       ...{ id, timeZone, answers: form?.subjects ?? [] },

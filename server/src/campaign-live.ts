@@ -8,6 +8,7 @@ import type { CampaignContent, CampaignProblem } from './campaign-content.ts'
 import { allSteps } from './campaign-paths.ts'
 import { noPause, noPlan, type PauseReason } from './campaign-pauses.ts'
 import { endRuns } from './campaign-runs.ts'
+import { countPresent, holdSegment, startPresent } from './campaign-segments.ts'
 import { momentOf } from './campaign-time.ts'
 import { fail } from './errors.ts'
 import { notAllowed } from './permissions.ts'
@@ -126,6 +127,7 @@ export function addLiveRoutes(router: Router, options: Options) {
       throw fail(400, 'The end is before the start.', 'end-early')
     }
     const number = await db.transaction().execute(async (transaction) => {
+      if (!plannedFor) await holdSegment(transaction, checked.start)
       const campaign = await transaction
         .selectFrom('campaigns')
         .select(['name', 'draft', 'revision', 'plannedVersion'])
@@ -167,6 +169,7 @@ export function addLiveRoutes(router: Router, options: Options) {
         const planned = { ...details, at: plannedFor }
         await write(transaction, request, 'campaign.planned', { id, name }, planned)
       } else {
+        await startPresent(transaction, id, draft.start)
         if (endOlder) await endRuns(transaction, id, 'new-version', version.id)
         await write(transaction, request, 'campaign.live', { id, name }, details)
       }
@@ -227,7 +230,12 @@ export function addLiveRoutes(router: Router, options: Options) {
         .where('endedAt', 'is', null)
         .execute()
       if (!startKept) {
-        await transaction.deleteFrom('campaignKeptStarts').where('campaignId', '=', id).execute()
+        await transaction
+          .deleteFrom('campaignKeptStarts')
+          .where('campaignId', '=', id)
+          // Who joined a segment right before the pause would have started too.
+          .where('at', '>', pausedAt)
+          .execute()
       }
       await transaction
         .updateTable('campaigns')
@@ -258,6 +266,13 @@ export function addLiveRoutes(router: Router, options: Options) {
       if (isEnding) await endRuns(transaction, id, 'stopped')
     })
     response.json({ id })
+  })
+
+  /** How many people start right away when the draft goes live. */
+  router.get('/:id/present', allow('campaigns.view'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { draft } = await find(db, id)
+    response.json({ people: await countPresent(db, id, draft.start) })
   })
 
   router.get('/:id/versions', allow('campaigns.view'), async (request, response) => {
@@ -408,7 +423,8 @@ async function countPause(db: Kysely<Database>, id: string, pausedAt: Date) {
       where campaign_id = ${id} and ended_at is null and not failed and step is not null
         and due_at > ${pausedAt}::timestamptz and due_at <= now()
     ) as waited, (
-      select count(*)::int from campaign_kept_starts where campaign_id = ${id}
+      select count(*)::int from campaign_kept_starts
+      where campaign_id = ${id} and at > ${pausedAt}::timestamptz
     ) as kept`.execute(db)
   return rows[0]!
 }

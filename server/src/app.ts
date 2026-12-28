@@ -392,7 +392,9 @@ export async function createApp({
       work: entries,
     }))
   api.use('/pages', pagesRouter({ db, allow, maker, timeZone: zone }))
-  api.use('/campaigns', campaignsRouter({ db, allow, steps, questions, rules, timeZone: zone }))
+  api.use('/campaigns', campaignsRouter({
+    ...{ db, allow, steps, questions, rules, timeZone: zone },
+  }))
   api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources, (id) => startSources(db, questions, id)))
   api.use('/pictures', picturesRouter({ db, allow }))
   api.use('/themes', themesRouter({ db, allow }))

@@ -74,6 +74,8 @@ export interface ContactChanges {
   broadcast?: { id: string }
   /** The run of a campaign. What it did is read from the run itself. */
   campaign?: { id: string; name: string; run: string }
+  /** The segment that started the campaign, because this person joined it. */
+  joined?: { id?: string; name: string }
   /** Why it did not go out, such as `recipient`. */
   problem?: string
   /** Why something of a plugin held the email back. */

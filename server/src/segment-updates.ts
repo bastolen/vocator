@@ -1,5 +1,6 @@
 import type { Database } from '@vocator/plugin-kit/server'
 import { sql, type Kysely } from 'kysely'
+import { endLeft, startJoined } from './campaign-segments.ts'
 import { readSubjects, toCondition, UnknownRule, type PluginRules } from './rule-query.ts'
 import { sensitiveSegments } from './rule-access.ts'
 import { movedDetails, segmentsIn } from './segment-uses.ts'
@@ -127,6 +128,8 @@ const update = (db: Kysely<Database>, plugins: PluginRules, timeZone: string, id
       .set({ updatedAt: at, people, withEmail, withPhone, joined, left })
       .where('id', '=', id)
       .execute()
+    if (joined) await startJoined(transaction, id, { at })
+    if (left) await endLeft(transaction, id)
     // A line in the graph stays flat by itself, so only a change is worth a point.
     if (!segment.updatedAt || people !== segment.people || joined || left) {
       await transaction

@@ -6,6 +6,7 @@ import { record, type Kind } from './activity.ts'
 import {
   CampaignContent,
   CampaignStartSchema,
+  formOf,
   type CampaignField,
   type CampaignProblem,
   type CampaignStart,
@@ -95,6 +96,7 @@ export interface CampaignChoices {
   }[]
   /** The fields of a contact. */
   contact: CampaignField[]
+  segments: { id: string; name: string; people: number }[]
   timeZone: string
 }
 
@@ -122,7 +124,14 @@ interface Options {
 }
 
 /** The routes of campaigns, at `/auth/api/campaigns`. */
-export function campaignsRouter({ db, allow, steps, questions, rules, timeZone }: Options) {
+export function campaignsRouter({
+  db,
+  allow,
+  steps,
+  questions,
+  rules,
+  timeZone,
+}: Options) {
   const router = Router()
 
   router.get('/', allow('campaigns.view'), async (_request, response) => {
@@ -176,7 +185,13 @@ export function campaignsRouter({ db, allow, steps, questions, rules, timeZone }
       .select(['id', 'name', 'draft', 'published'])
       .orderBy((row) => row.fn('lower', ['name']))
       .execute()
+    const segments = await db
+      .selectFrom('segments')
+      .select(['id', 'name', 'people'])
+      .orderBy((row) => row.fn('lower', ['name']))
+      .execute()
     const choices: CampaignChoices = {
+      segments,
       emails,
       forms: forms.map(({ id, name, draft, published }) => ({
         ...{ id, name, published: published !== null },
@@ -231,12 +246,15 @@ export function campaignsRouter({ db, allow, steps, questions, rules, timeZone }
     await db.transaction().execute(async (transaction) => {
       const campaign = await transaction
         .selectFrom('campaigns')
-        .select('revision')
+        .select(['revision', 'draft'])
         .where('id', '=', id)
         .forUpdate()
         .executeTakeFirst()
       if (!campaign) throw noCampaign()
       if (!from.includes(campaign.revision)) throw draftChanged()
+      if (campaign.draft.start.type !== content.start.type) {
+        throw fail(400, 'A campaign always starts in the same way.', 'other-start')
+      }
       await transaction
         .updateTable('campaigns')
         .set({ draft: content, revision: to })
@@ -320,7 +338,14 @@ export function campaignsRouter({ db, allow, steps, questions, rules, timeZone }
   async function problemsOf({ start, steps: all }: CampaignContent): Promise<CampaignProblem[]> {
     const form = await findForm(db, start)
     const problems: CampaignProblem[] = []
-    if (!start.form) problems.push({ at: 'start', problem: 'no-form' })
+    if (start.type === 'segment') {
+      const segment =
+        start.segment &&
+        (await db.selectFrom('segments').select('id').where('id', '=', start.segment).executeTakeFirst())
+      if (!segment) {
+        problems.push({ at: 'start', problem: start.segment ? 'segment-gone' : 'no-segment' })
+      }
+    } else if (!start.form) problems.push({ at: 'start', problem: 'no-form' })
     else if (!form) problems.push({ at: 'start', problem: 'form-gone' })
     else if (!form.published) {
       problems.push({ at: 'start', problem: 'form-draft', detail: form.name })
@@ -328,7 +353,8 @@ export function campaignsRouter({ db, allow, steps, questions, rules, timeZone }
     if (!all.length) problems.push({ at: 'steps', problem: 'no-steps' })
     const content = form && (form.published ?? form.draft)
     const entry = content ? entryFields(content, questions) : []
-    const fields = [...entry, ...(await contactFields(db))]
+    const joined = start.type === 'segment' ? segmentFields : []
+    const fields = [...entry, ...joined, ...(await contactFields(db))]
     const subjects = [...(content ? subjectsOf(content) : []), ...(await readSubjects(db, rules)),
       ...(await campaignSubjects(db)),
     ]
@@ -342,14 +368,22 @@ export function campaignsRouter({ db, allow, steps, questions, rules, timeZone }
   return router
 }
 
-const findForm = async (db: Kysely<Database>, { form }: CampaignStart) =>
-  form
+const findForm = async (db: Kysely<Database>, start: CampaignStart) => {
+  const form = formOf(start)
+  return form
     ? db
         .selectFrom('forms')
         .select(['name', 'draft', 'published'])
         .where('id', '=', form)
         .executeTakeFirst()
     : undefined
+}
+
+/** What comes with someone who joined a segment. */
+const segmentFields: CampaignField[] = [
+  { id: 'segment:name', title: 'Name of the segment', type: 'text' },
+  { id: 'segment:joined', title: 'Joined the segment on', type: 'date-time' },
+]
 
 /** The answers of a form, as the steps of a campaign can use them. */
 export const entryFields = (
@@ -372,6 +406,13 @@ export async function startSources(
     .select('draft')
     .where('id', '=', id)
     .executeTakeFirst()
+  if (campaign?.draft.start.type === 'segment') {
+    const nl = ['Naam van het segment', 'Bij het segment gekomen op']
+    const fields = segmentFields.map(({ id, title }, index) => ({
+      ...{ id, title, titles: { nl: nl[index]! }, sample: '' },
+    }))
+    return [{ id: 'segment', title: 'Segment', titles: { nl: 'Segment' }, fields }]
+  }
   const form = campaign && (await findForm(db, campaign.draft.start))
   if (!form) return []
   const fields = entryFields(form.published ?? form.draft, questions).map(({ id, title }) => ({

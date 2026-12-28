@@ -41,6 +41,7 @@ const choices: CampaignChoices = {
       ],
     },
   ],
+  segments: [{ id: 'newsletter', name: 'Newsletter', people: 3 }],
   contact: [{ id: 'contact:birthdate', title: 'Birthdate', type: 'date' }],
   timeZone: 'Europe/Amsterdam',
 }

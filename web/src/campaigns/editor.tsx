@@ -24,7 +24,7 @@ import {
   type RefObject,
 } from 'react'
 import { flushSync } from 'react-dom'
-import {
+import { formOf,
   campaignLimits,
   type CampaignContent,
   type CampaignProblem,
@@ -158,7 +158,7 @@ export function CampaignEditor({
   }
   const first: Shown = {
     ...{ id: startId, icon: TextboxIcon, kind: text.formSent },
-    title: forms.find(({ id }) => id === start.form)?.name ?? text.chooseForm,
+    title: forms.find(({ id }) => id === formOf(start))?.name ?? text.chooseForm,
     problem: problemsOf(startId).join(' ') || undefined,
   }
   /** In the order of the list. */
