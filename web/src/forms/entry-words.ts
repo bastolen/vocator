@@ -24,6 +24,32 @@ const en = {
   notFound: 'No entry fits this',
   notFoundText: 'Try other words, or another filter.',
 
+  failed: 'Something went wrong',
+  result: 'Result',
+  everyResult: 'Every entry',
+  keep: 'How long entries stay',
+  keepText:
+    'After this time, the command form:entry:clean-up deletes the entries of this form for good. What they changed in contacts stays. Suspected spam goes after 30 days at the latest.',
+  keepFor: 'Delete entries',
+  keepAlways: 'Never',
+  keepDays: (count: number) => plural('en', count, { one: 'After 1 day', other: `After ${count} days` }),
+  keepDone: 'How long entries stay is saved',
+  save: 'Save',
+
+  // A file with entries
+  export: 'Export',
+  exportTitle: 'Export entries',
+  exportText: (count: number, shown: string) =>
+    plural('en', count, {
+      one: 'The file has the 1 entry that you see in the list now.',
+      other: `The file has the ${shown} entries that you see in the list now.`,
+    }),
+  exportHint: 'The timeline of every contact will say that you exported their answers.',
+  download: (count: number, shown: string) =>
+    plural('en', count, { one: 'Download 1 entry', other: `Download ${shown} entries` }),
+  downloadReason: (count: number, shown: string) =>
+    plural('en', count, { one: 'download 1 entry', other: `download ${shown} entries` }),
+
   sentAt: 'Sent',
   contact: 'Contact',
   noContact: 'No contact',
@@ -88,6 +114,31 @@ const nl: typeof en = {
   noSpamText: 'Inzendingen die op spam lijken wachten hier, en wijzigen geen contact.',
   notFound: 'Geen inzending past hierbij',
   notFoundText: 'Probeer andere woorden, of een ander filter.',
+
+  failed: 'Er ging iets mis',
+  result: 'Resultaat',
+  everyResult: 'Elke inzending',
+  keep: 'Hoe lang inzendingen blijven',
+  keepText:
+    'Na deze tijd verwijdert het commando form:entry:clean-up de inzendingen van dit formulier definitief. Wat ze in contacten hebben gewijzigd, blijft. Vermoedelijke spam gaat uiterlijk na 30 dagen weg.',
+  keepFor: 'Inzendingen verwijderen',
+  keepAlways: 'Nooit',
+  keepDays: (count) => plural('nl', count, { one: 'Na 1 dag', other: `Na ${count} dagen` }),
+  keepDone: 'Hoe lang inzendingen blijven is opgeslagen',
+  save: 'Opslaan',
+
+  export: 'Exporteren',
+  exportTitle: 'Inzendingen exporteren',
+  exportText: (count, shown) =>
+    plural('nl', count, {
+      one: 'In het bestand staat de ene inzending die je nu in de lijst ziet.',
+      other: `In het bestand staan de ${shown} inzendingen die je nu in de lijst ziet.`,
+    }),
+  exportHint: 'In de tijdlijn van elk contact komt te staan dat je de antwoorden hebt geëxporteerd.',
+  download: (count, shown) =>
+    plural('nl', count, { one: '1 inzending downloaden', other: `${shown} inzendingen downloaden` }),
+  downloadReason: (count, shown) =>
+    plural('nl', count, { one: '1 inzending te downloaden', other: `${shown} inzendingen te downloaden` }),
 
   sentAt: 'Verstuurd',
   contact: 'Contact',

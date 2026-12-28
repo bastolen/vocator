@@ -164,6 +164,36 @@ const After = z.object({
 })
 export type FormAfter = z.infer<typeof After>
 
+/** How many actions a form can have. */
+export const mostActions = 20
+const TagList = z.array(Words(100)).max(50)
+/**
+ * What Vocator does after someone sent the form. A draft may be unfinished, so what it is about can
+ * still be missing. What each one does is in form-actions.ts.
+ */
+const Action = z.discriminatedUnion('type', [
+  z.object({ id, type: z.literal('tags'), add: TagList, remove: TagList }),
+  z.object({
+    ...{ id, type: z.literal('segment'), way: z.enum(['in', 'out']) },
+    segment: z.uuid().optional(),
+  }),
+  z.object({
+    ...{ id, type: z.literal('colleague'), user: z.uuid().optional() },
+    /** Puts the answers in the email too, without those for sensitive contact fields. */
+    answers: z.literal(true).optional(),
+    /** The language of the email. */
+    language: z.enum(['en', 'nl']),
+  }),
+  z.object({
+    ...{ id, type: z.literal('plugin'), plugin: PluginName, action: PluginName },
+    /** What they are called, for when the plugin is not there any more. */
+    ...{ name: Words(200), pluginName: Words(200) },
+    /** What someone filled in, by the key of the field. */
+    settings: z.record(z.string().max(100), Words(2000)),
+  }),
+])
+export type FormAction = z.infer<typeof Action>
+
 /** The texts that only a form with steps shows. */
 export const stepTextKeys = ['next', 'back', 'step'] as const
 /** The texts of the buttons and of the messages. A word such as `{most}` is a place for a number. */
@@ -181,6 +211,11 @@ export const FormContent = z
     blocks: z.array(Block),
     texts: z.record(z.enum(formTextKeys), Words(500)),
     after: After,
+    actions: z
+      .array(Action)
+      .max(mostActions)
+      .refine((actions) => new Set(actions.map(({ id }) => id)).size === actions.length)
+      .optional(),
     /** The id of a theme. Without it, a form has the look of Vocator itself. */
     theme: z.uuid().optional(),
     /** Takes over the look of the website, where the script shows it. A frame always has the theme. */

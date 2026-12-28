@@ -1,13 +1,16 @@
 import type { Database, PluginContext, User } from '@vocator/plugin-kit/server'
-import { Router, type Request } from 'express'
+import { Router, type Request, type RequestHandler } from 'express'
 import { sql, type Generated, type Kysely, type SqlBool } from 'kysely'
 import { z } from 'zod'
 import { record, type Kind } from './activity.ts'
 import { maySeeSensitive, type FieldTypes } from './contact-fields.ts'
+import { addEvents } from './contact-events.ts'
 import { contactWasActive, titleOf } from './contacts.ts'
 import type { PluginWays } from './duplicates.ts'
 import { Words } from './email-content.ts'
 import { fail } from './errors.ts'
+import { csv } from './export-csv.ts'
+import { send } from './export-contacts.ts'
 import type { FieldType, FieldValue, Option } from './field-types.ts'
 import {
   detailsFrom,
@@ -21,8 +24,11 @@ import {
   hasOptions,
   questionsIn,
   standardFields,
+  type FormAction,
   type FormContent,
 } from './form-content.ts'
+import { isOpen, retryDays, type ActionStatus, type FormActions } from './form-actions.ts'
+import type { FormCounts } from './form-counts.ts'
 import type { PluginQuestions } from './form-questions.ts'
 import { networkOf, type Visit } from './form-visits.ts'
 import { readFormFields } from './forms.ts'
@@ -56,6 +62,8 @@ interface Work {
   fieldTypes: FieldTypes
   ways: PluginWays
   questions: PluginQuestions
+  actions: FormActions
+  counts: FormCounts
   /** Looks for duplicates of who was changed. */
   checkFew: () => Promise<unknown>
 }
@@ -63,7 +71,7 @@ interface Work {
 export type EntryWork = ReturnType<typeof createEntryWork>
 
 /** Keeps what people send with a form, and gives it to a contact. */
-export function createEntryWork({ db, fieldTypes, ways, questions, checkFew }: Work) {
+export function createEntryWork({ db, fieldTypes, ways, questions, actions, counts, checkFew }: Work) {
   /**
    * Saves an entry. Sending the same one twice, such as with two clicks, gives one entry. `false` is
    * for other answers from a form that was sent already.
@@ -74,17 +82,21 @@ export function createEntryWork({ db, fieldTypes, ways, questions, checkFew }: W
     { answers, labels, consents }: ReadAnswers,
     { address, spam }: { address?: string; spam: string[] },
   ) {
-    const entry = await db
-      .insertInto('formEntries')
-      .values({
-        ...{ formId: form.id, visit: visit.id, answers, labels, consents },
-        ...{ fields: fieldsOf(form.published), page: visit.page ?? null, utm: visit.utm },
-        ...{ address: address ?? null, network: networkOf(address) },
-        spam: spam.length ? spam : null,
-      })
-      .onConflict((conflict) => conflict.column('visit').doNothing())
-      .returning('id')
-      .executeTakeFirst()
+    const entry = await db.transaction().execute(async (transaction) => {
+      const entry = await transaction
+        .insertInto('formEntries')
+        .values({
+          ...{ formId: form.id, visit: visit.id, answers, labels, consents },
+          ...{ fields: fieldsOf(form.published), page: visit.page ?? null, utm: visit.utm },
+          ...{ address: address ?? null, network: networkOf(address) },
+          spam: spam.length ? spam : null,
+        })
+        .onConflict((conflict) => conflict.column('visit').doNothing())
+        .returning('id')
+        .executeTakeFirst()
+      if (entry && !spam.length) await actions.plan(transaction, entry.id, form.published)
+      return entry
+    })
     if (!entry) {
       const same = await db
         .selectFrom('formEntries')
@@ -95,8 +107,19 @@ export function createEntryWork({ db, fieldTypes, ways, questions, checkFew }: W
       return Boolean(same)
     }
     // It is saved, so whatever goes wrong now is not a problem of the visitor.
-    if (!spam.length) await give(entry.id).catch((error) => failed(entry.id, error))
+    // Nobody can see the form in someone's own HTML, so then this is the first that Vocator knows of it.
+    const isUnseen = visit.at === undefined && { seen: 1, started: 1 }
+    await counts.add(form.id, spam.length ? { spam: 1 } : { sent: 1, ...isUnseen })
+    if (!spam.length) await handle(entry.id)
     return true
+  }
+
+  /** Everything that happens with an entry that is not spam. Emails go out after the visitor is done. */
+  async function handle(id: string) {
+    await give(id).catch((error) => failed(id, error))
+    const say = (error: unknown) => console.error(`The actions after the entry ${id} stopped.`, error)
+    await actions.run(id, 'quick').catch(say)
+    void actions.run(id, 'slow').catch(say)
   }
 
   async function failed(id: string, error: unknown) {
@@ -150,7 +173,60 @@ export function createEntryWork({ db, fieldTypes, ways, questions, checkFew }: W
     if (isSaved) await checkFew()
   }
 
-  return { save, give, failed }
+  /** Tries again what failed for one entry. Gives whether everything went well. */
+  async function retry(id: string) {
+    const entry = await db
+      .selectFrom('formEntries')
+      .select(['problem', 'contactId'])
+      .where('id', '=', id)
+      .executeTakeFirst()
+    let good = true
+    if (entry?.problem === 'failed' && !entry.contactId) {
+      await give(id).catch(async (error) => {
+        good = false
+        await failed(id, error)
+      })
+    }
+    return (await actions.run(id)) && good
+  }
+
+  /** The command `form:entry:retry`. An entry of the last minute can still be busy. */
+  async function retryAll(signal: AbortSignal, log: Pick<Console, 'log' | 'error'>) {
+    const { rows } = await sql<{ id: string }>`
+      select id from form_entries where spam is null and created_at < now() - interval '1 minute' and (
+        (problem = 'failed' and created_at > now() - ${retryDays} * interval '1 day')
+        or id in (
+          select entry_id from form_entry_actions
+          where ${isOpen} and added_at < now() - interval '1 minute'
+            and added_at > now() - ${retryDays} * interval '1 day'
+        )
+      ) order by id`.execute(db)
+    let failures = 0
+    let tried = 0
+    for (const { id } of rows) {
+      if (signal.aborted) break
+      tried++
+      if (!(await retry(id))) failures++
+    }
+    if (signal.aborted) log.log('Stopped. The next time goes on from here.')
+    else if (!tried) log.log('There was nothing to try again.')
+    else log.log(`${tried - failures} of ${tried} entries went well now.`)
+    if (failures) log.error(`${failures} entries failed again. The next time tries them again.`)
+    return !failures
+  }
+
+  /** Someone said that it is not spam, so it is an entry like all others now. */
+  async function release(transaction: Kysely<Database>, id: string) {
+    const entry = await transaction
+      .selectFrom('formEntries')
+      .innerJoin('forms', 'forms.id', 'formId')
+      .select('published')
+      .where('formEntries.id', '=', id)
+      .executeTakeFirst()
+    if (entry?.published) await actions.plan(transaction, id, entry.published)
+  }
+
+  return { save, handle, release, retry, retryAll, countAgain: counts.add }
 }
 
 /** An answer as people read it. */
@@ -235,19 +311,38 @@ const Search = z.object({
    * checkboxes, one of them is enough.
    */
   answers: z.record(Name, z.string().max(200)).default({}),
+  /** Only the ones where something went wrong. */
+  failed: z.boolean().default(false),
   down: z.boolean().default(true),
   page: z.int().min(1).max(1_000_000).default(1),
 })
+const Title = Words(500).pipe(z.string().trim().min(1))
+const Export = Search.omit({ page: true }).extend({
+  /** `sent`, `contact`, `page`, `address`, `utm:` with a name, or `answer:` with the name of a question. */
+  columns: z.array(z.object({ id: z.string().max(100), title: Title })).min(1).max(500),
+  yes: Title.default('Yes'),
+  no: Title.default('No'),
+})
+/** Nothing keeps the entries for good. */
+const Keep = z.object({ days: z.int().min(1).max(3650).nullable() })
+
+/** Why something went wrong with an entry, or with one of its actions. */
+const wentWrong = sql<SqlBool>`(problem is not null or exists (
+  select from form_entry_actions where entry_id = form_entries.id and status = 'failed'
+))`
+/** How many entries an export reads at once. */
+const batch = 500
 
 interface Options {
   db: Kysely<Database>
   allow: PluginContext['allow']
   work: EntryWork
+  confirmChanges: RequestHandler
   timeZone: () => Promise<string>
 }
 
 /** The routes of what people sent, at `/auth/api/forms/<id>/entries`. */
-export function entriesRouter({ db, allow, work, timeZone }: Options) {
+export function entriesRouter({ db, allow, work, confirmChanges, timeZone }: Options) {
   const router = Router()
 
   const columns = [
@@ -268,17 +363,13 @@ export function entriesRouter({ db, allow, work, timeZone }: Options) {
     return new Map(contacts.map((contact) => [contact.id, titleOf(contact)]))
   }
 
-  // A POST, because what someone looks for can be a name, and that belongs in no address or log.
-  router.post('/:id/entries/search', allow('entries.view'), async ({ user, params, body }, response) => {
-    const { id } = Form.parse(params)
-    const { query, spam, from, to, answers, down, page } = Search.parse(body)
-    const form = await db
-      .selectFrom('forms')
-      .select(['name', 'published'])
-      .where('id', '=', id)
-      .executeTakeFirst()
-    if (!form) throw noForm()
-    const open = await openFields(db, user)
+  /** The entries of a form that fit what someone looks for. */
+  async function matching(
+    id: string,
+    published: FormContent | null,
+    open: string[] | undefined,
+    { query, spam, from, to, answers, failed }: Omit<z.infer<typeof Search>, 'page' | 'down'>,
+  ) {
     /** Searching in an answer that someone may not see would tell what is in it. */
     const mayRead = (name: ReturnType<typeof sql>) =>
       open
@@ -290,6 +381,7 @@ export function entriesRouter({ db, allow, work, timeZone }: Options) {
       .selectFrom('formEntries')
       .where('formId', '=', id)
       .where('spam', spam ? 'is not' : 'is', null)
+      .$if(failed, (all) => all.where(wentWrong))
       .$if(Boolean(query.trim()), (all) =>
         all.where(sql<SqlBool>`exists (
           select from (
@@ -304,7 +396,7 @@ export function entriesRouter({ db, allow, work, timeZone }: Options) {
       .$if(to !== undefined, (all) =>
         all.where(sql<SqlBool>`created_at < (${to}::date + 1)::timestamp at time zone ${zone}`),
       )
-    const questions = questionsIn(form.published?.blocks ?? [])
+    const questions = questionsIn(published?.blocks ?? [])
     for (const [name, value] of Object.entries(answers)) {
       const question = questions.find((question) => question.name === name)
       const isBox = question && answerType(question) === 'yes-no'
@@ -313,10 +405,25 @@ export function entriesRouter({ db, allow, work, timeZone }: Options) {
         sql<SqlBool>`answers -> ${name}::text @> ${one}::jsonb and ${mayRead(sql`${name}::text`)}`,
       )
     }
+    return found
+  }
+
+  // A POST, because what someone looks for can be a name, and that belongs in no address or log.
+  router.post('/:id/entries/search', allow('entries.view'), async ({ user, params, body }, response) => {
+    const { id } = Form.parse(params)
+    const { down, page, ...search } = Search.parse(body)
+    const form = await db
+      .selectFrom('forms')
+      .select(['name', 'published', 'keepDays'])
+      .where('id', '=', id)
+      .executeTakeFirst()
+    if (!form) throw noForm()
+    const open = await openFields(db, user)
+    const found = await matching(id, form.published, open, search)
     const order = down ? 'desc' : 'asc'
     const entries = await found
       .select(columns)
-      .select('contactId')
+      .select(['contactId', wentWrong.as('failed')])
       .orderBy('createdAt', order)
       .orderBy('id', order)
       .limit(pageSize)
@@ -333,16 +440,132 @@ export function entriesRouter({ db, allow, work, timeZone }: Options) {
       .executeTakeFirstOrThrow()
     const contacts = await contactsOf(user, entries.map(({ contactId }) => contactId))
     response.json({
-      form: { id, name: form.name },
+      form: { id, name: form.name, keepDays: form.keepDays },
       questions: await questionsOf(id, form.published),
       entries: entries.map((entry) => ({
         ...{ id: entry.id, createdAt: entry.createdAt, spam: entry.spam, address: entry.address },
+        failed: entry.failed,
         answers: showAnswers({ ...entry, published: form.published }, open),
         ...contactOf(entry.contactId, contacts),
       })),
       ...{ total: Number(total), pageSize },
       counts: { entries: Number(counts.entries), spam: Number(counts.spam) },
     })
+  })
+
+  /** Downloads the entries that someone sees in the list, as a CSV file. No copy of it stays here. */
+  router.post(
+    '/:id/entries/export',
+    allow('entries.export'),
+    confirmChanges,
+    async ({ user, params, body, ip }, response) => {
+      const { id } = Form.parse(params)
+      const { down, columns: asked, yes, no, ...search } = Export.parse(body)
+      const form = await db
+        .selectFrom('forms')
+        .select(['name', 'published'])
+        .where('id', '=', id)
+        .executeTakeFirst()
+      if (!form) throw noForm()
+      const open = await openFields(db, user)
+      const order = down ? 'desc' : 'asc'
+      const ids = (
+        await (await matching(id, form.published, open, search))
+          .select('id')
+          .orderBy('createdAt', order)
+          .orderBy('id', order)
+          .execute()
+      ).map(({ id }) => id)
+      if (!ids.length) throw fail(400, 'There are no entries to export.', 'no-entries')
+      // Before the first entry goes out, so it is also there when someone stops halfway.
+      await record(db, {
+        ...{ kind: 'entry.exported', userId: user.id, address: ip, subject: { id, name: form.name } },
+        details: { entries: ids.length },
+      })
+      const file = csv({ yes, no }, await timeZone())({
+        columns: asked.map((column) => ({
+          ...column,
+          type: column.id === 'sent' ? ('date-time' as const) : ('text' as const),
+        })),
+        rows: rowsOf(user, form.published, { form: { id, name: form.name }, ids, open, asked }),
+      })
+      await send(response, file, 'text/csv; charset=utf-8')
+    },
+  )
+
+  /** Reads the entries in parts. The timelines of the contacts say it before the answers go out. */
+  async function* rowsOf(
+    user: User,
+    published: FormContent | null,
+    about: {
+      form: { id: string; name: string }
+      ids: string[]
+      open: string[] | undefined
+      asked: { id: string }[]
+    },
+  ) {
+    const { form, ids, open, asked } = about
+    /** Someone who sent the form more than once gets one event. */
+    const told = new Set<string>()
+    for (let at = 0; at < ids.length; at += batch) {
+      const part = ids.slice(at, at + batch)
+      const entries = await db.transaction().execute(async (transaction) => {
+        const entries = await transaction
+          .selectFrom('formEntries')
+          .select(columns)
+          .select('contactId')
+          .where('id', 'in', part)
+          .orderBy('id')
+          .forKeyShare()
+          .execute()
+        const events = entries.flatMap(({ contactId }) => {
+          if (!contactId || told.has(contactId)) return []
+          told.add(contactId)
+          return [{ contactId, details: { exported: ids.length, form } }]
+        })
+        await addEvents(transaction, events, { kind: 'contact.exported', userId: user.id })
+        return new Map(entries.map((entry) => [entry.id, entry]))
+      })
+      const contacts = await contactsOf(
+        user,
+        [...entries.values()].map(({ contactId }) => contactId),
+      )
+      for (const id of part) {
+        const entry = entries.get(id)
+        if (!entry) continue
+        const answers = new Map(
+          showAnswers({ ...entry, published }, open).map((answer) => [answer.name, answer]),
+        )
+        yield asked.map(({ id: column }) => {
+          if (column === 'sent') return `${entry.createdAt.toISOString().slice(0, 19)}Z`
+          if (column === 'contact') return contacts.get(entry.contactId ?? '') ?? null
+          if (column === 'page') return entry.page
+          if (column === 'address') return entry.address
+          if (column.startsWith('utm:')) return entry.utm[column.slice(4)] ?? null
+          const answer = answers.get(column.replace(/^answer:/, ''))
+          return answer?.value === null ? null : (answer?.label ?? answer?.value ?? null)
+        })
+      }
+    }
+  }
+
+  /** How long the entries stay. The command `form:entry:clean-up` deletes them after that. */
+  router.put('/:id/entries/keep', allow('entries.delete'), async (request, response) => {
+    const { id } = Form.parse(request.params)
+    const { days } = Keep.parse(request.body)
+    await db.transaction().execute(async (transaction) => {
+      const form = await transaction
+        .selectFrom('forms')
+        .select('keepDays')
+        .where('id', '=', id)
+        .forUpdate()
+        .executeTakeFirst()
+      if (!form) throw noForm()
+      if (form.keepDays === days) return
+      await transaction.updateTable('forms').set({ keepDays: days }).where('id', '=', id).execute()
+      await write(transaction, request, 'entry.kept', id, { days })
+    })
+    response.json({ days })
   })
 
   /** For the columns and the filter. Questions that are gone come last, by their name. */
@@ -374,30 +597,65 @@ export function entriesRouter({ db, allow, work, timeZone }: Options) {
       .executeTakeFirst()
     if (!entry) throw noEntry()
     const { createdAt, spam, address, page, utm, problem, contactId, formName } = entry
+    const actions = await db
+      .selectFrom('formEntryActions')
+      .select(['actionId as id', 'action', 'status', 'problem'])
+      .where('entryId', '=', entryId)
+      .orderBy('position')
+      .execute()
     response.json({
       ...{ id: entryId, createdAt, spam, address, page, utm, problem },
       form: { id, name: formName },
+      actions: await withNames(actions),
       answers: showAnswers(entry, await openFields(db, user)),
       ...contactOf(contactId, await contactsOf(user, [contactId])),
     })
   })
 
-  /** Then it is an entry like all others, so it goes to a contact now. */
+  /** The actions with the names of what they are about. What is gone has no name. */
+  async function withNames<Row extends { action: FormAction }>(rows: Row[]) {
+    const names = await namesIn(db, rows.map(({ action }) => action))
+    return rows.map((row) => {
+      const { action } = row
+      const about =
+        action.type === 'segment' ? action.segment : action.type === 'colleague' ? action.user : ''
+      return { ...row, about: names.get(about ?? '') ?? null }
+    })
+  }
+
+  /** The same as the command `form:entry:retry`, for one entry. */
+  router.post('/:id/entries/:entry/retry', allow('entries.edit'), async ({ params }, response) => {
+    const { id, entry } = OneEntry.parse(params)
+    const found = await db
+      .selectFrom('formEntries')
+      .select('id')
+      .where('id', '=', entry)
+      .where('formId', '=', id)
+      .where('spam', 'is', null)
+      .executeTakeFirst()
+    if (!found) throw noEntry()
+    response.json({ good: await work.retry(entry) })
+  })
+
+  /** Then it is an entry like all others, so it goes to a contact now, and its actions run. */
   router.post('/:id/entries/:entry/not-spam', allow('entries.edit'), async (request, response) => {
     const { id, entry } = OneEntry.parse(request.params)
-    await db.transaction().execute(async (transaction) => {
+    const { createdAt } = await db.transaction().execute(async (transaction) => {
       const changed = await transaction
         .updateTable('formEntries')
         .set({ spam: null })
         .where('id', '=', entry)
         .where('formId', '=', id)
         .where('spam', 'is not', null)
-        .returning('id')
+        .returning('createdAt')
         .executeTakeFirst()
       if (!changed) throw noEntry()
+      await work.release(transaction, entry)
       await write(transaction, request, 'entry.not-spam', id)
+      return changed
     })
-    await work.give(entry).catch((error) => work.failed(entry, error))
+    await work.countAgain(id, { sent: 1, spam: -1 }, createdAt)
+    await work.handle(entry)
     response.json({ id: entry })
   })
 
@@ -425,13 +683,58 @@ const contactOf = (id: string | null, contacts: Map<string, string>) => ({
 })
 
 /** With the name of the form, and without whose entry it was, because this log stays. */
-async function write(db: Kysely<Database>, request: Request, kind: Kind, id: string) {
+async function write(
+  db: Kysely<Database>,
+  request: Request,
+  kind: Kind,
+  id: string,
+  details = {},
+) {
   const { name } = await db
     .selectFrom('forms')
     .select('name')
     .where('id', '=', id)
     .executeTakeFirstOrThrow()
-  await record(db, { kind, userId: request.user.id, subject: { id, name }, address: request.ip })
+  const about = { kind, userId: request.user.id, subject: { id, name }, address: request.ip }
+  await record(db, { ...about, details })
+}
+
+/** The names of the segments and the colleagues that actions are about. */
+export async function namesIn(db: Kysely<Database>, actions: FormAction[]) {
+  const ids = actions.flatMap((action) =>
+    action.type === 'segment' ? (action.segment ?? []) : action.type === 'colleague' ? (action.user ?? []) : [],
+  )
+  if (!ids.length) return new Map<string, string>()
+  const { rows } = await sql<{ id: string; name: string }>`
+    select id, name from segments where id = any(${ids}::uuid[])
+    union all select id, name from users where id = any(${ids}::uuid[])`.execute(db)
+  return new Map(rows.map(({ id, name }) => [id, name]))
+}
+
+/** How long suspected spam stays, in days. */
+const spamDays = 30
+
+/** The command `form:entry:clean-up`. It works in parts, so nobody waits long for it. */
+export async function cleanUpEntries(
+  db: Kysely<Database>,
+  signal: AbortSignal,
+  log: Pick<Console, 'log'>,
+) {
+  let total = 0
+  for (;;) {
+    if (signal.aborted) break
+    const { rows } = await sql`
+      delete from form_entries where id in (
+        select form_entries.id from form_entries join forms on forms.id = form_id
+        where form_entries.created_at < now() - interval '1 day' * case
+          when spam is null then keep_days else least(keep_days, ${spamDays}::int) end
+        limit 1000
+      ) returning id`.execute(db)
+    total += rows.length
+    if (rows.length < 1000) break
+  }
+  if (signal.aborted) log.log('Stopped. The next time goes on from here.')
+  log.log(total ? `Deleted ${total} entries.` : 'There was nothing to delete.')
 }
 
 const noForm = () => fail(404, 'This form does not exist.', 'no-form')

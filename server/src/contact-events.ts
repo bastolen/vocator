@@ -45,7 +45,10 @@ export interface ContactChanges {
   match?: Match
   /** How many contacts someone changed at once, when it was more than this one. */
   bulk?: number
-  /** How many contacts were in the file that someone downloaded, in `contact.exported`. */
+  /**
+   * How many contacts were in the file that someone downloaded, in `contact.exported`. With a form, how
+   * many of its entries.
+   */
   exported?: number
   /** It followed from something else: someone replaced an option of a field, or deleted the owner. */
   reason?: 'option' | 'owner-deleted'

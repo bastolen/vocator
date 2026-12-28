@@ -11,6 +11,7 @@ import { forgetResults } from './dashboard.ts'
 import { forgetOldImports } from './import-work.ts'
 import { forgetTokens } from './oauth.ts'
 import { forgetRequests } from './public-api.ts'
+import { cleanUpEntries } from './form-entries.ts'
 import { runOnce } from './run-once.ts'
 import { openDatabase } from './start.ts'
 
@@ -68,6 +69,18 @@ contact then says so, and Vocator never sends it twice.`,
       if (failed) log.error(`Could not send emails about ${failed} apps. The next time tries again.`)
       else log.log(told ? `Sent emails about ${told} apps.` : 'No app stops soon.')
       return !failed
+    },
+  },
+  'form:entry:retry': {
+    more: `It tries for 7 days: giving the answers to a contact, and the actions of the form. What went well
+never happens twice.`,
+    work: async ({ openApp, signal, log }) => (await openApp()).retryEntries(signal, log),
+  },
+  'form:entry:clean-up': {
+    more: 'How long entries stay is a setting of each form. Without it, they stay.',
+    async work({ db, signal, log }) {
+      await cleanUpEntries(db, signal, log)
+      return true
     },
   },
   'cleanup:run': {

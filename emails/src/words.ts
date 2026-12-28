@@ -66,6 +66,13 @@ export interface Words {
     button: string
     surprise: string
   }
+  formSent: {
+    subject: (form: string) => string
+    text: (form: string, when: string) => string
+    next: string
+    button: string
+    surprise: string
+  }
   security: {
     from: (address: string) => string
     button: string
@@ -135,6 +142,13 @@ const en: Words = {
     next: 'Is the app still in use? Then choose a later end date. The key stays the same.',
     button: 'Open the app',
     surprise: 'You get this email because you made this app, or because you are an administrator.',
+  },
+  formSent: {
+    subject: (form) => `New entry of ${form}`,
+    text: (form, when) => `Someone sent the form ${form} on ${when}.`,
+    next: 'You can see everything about this entry in Vocator.',
+    button: 'Open the entry',
+    surprise: 'You get this email because a colleague chose you in the actions of this form.',
   },
   security: {
     from: (address) => `It was done from the IP address ${address}.`,
@@ -264,6 +278,13 @@ const nl: Words = {
     next: 'Is de app nog in gebruik? Kies dan een latere einddatum. De sleutel blijft hetzelfde.',
     button: 'App openen',
     surprise: 'Je krijgt deze e-mail omdat je deze app hebt gemaakt, of omdat je beheerder bent.',
+  },
+  formSent: {
+    subject: (form) => `Nieuwe inzending van ${form}`,
+    text: (form, when) => `Iemand heeft het formulier ${form} verstuurd op ${when}.`,
+    next: 'Alles over deze inzending zie je in Vocator.',
+    button: 'Inzending openen',
+    surprise: 'Je krijgt deze e-mail omdat een collega jou heeft gekozen in de acties van dit formulier.',
   },
   security: {
     from: (address) => `Dit gebeurde vanaf het IP-adres ${address}.`,

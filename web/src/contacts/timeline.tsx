@@ -338,8 +338,11 @@ function useItem(
         : { title: text.sameAfterAll(other), icon: ArrowsMergeIcon }
     }
     if (kind === 'contact.exported') {
-      const { exported = 1 } = details
-      return { title: text.exported(exported, number(exported)), icon: FileArrowDownIcon }
+      const { exported = 1, form } = details
+      const title = form
+        ? text.exportedAnswers(isolate(form.name), number(exported), exported)
+        : text.exported(exported, number(exported))
+      return { title, icon: FileArrowDownIcon }
     }
     if (kind.startsWith('email.')) {
       const status = kind.slice('email.'.length) as keyof typeof sent.events
@@ -534,7 +537,8 @@ function useReason(fields: ContactField[]) {
       )
       return { icon: FileArrowUpIcon, title, detail: stack(...more) }
     }
-    if (details.form) {
+    // A colleague exports, and not the form.
+    if (details.form && kind !== 'contact.exported') {
       const { id, name, entry } = details.form
       const isSent = kind === 'form.sent'
       const words = isSent ? text.entry : <bdi>{name}</bdi>

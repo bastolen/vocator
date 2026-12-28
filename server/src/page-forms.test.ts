@@ -158,6 +158,11 @@ test('nothing is saved from the preview', async () => {
     expect.stringContaining('We received your answers'),
   ])
   expect(await countEntries()).toBe(before)
+
+  await fetch(`${vocator.publicUrl}/e/forms/${form}/started`, {
+    ...{ method: 'POST', body: new URLSearchParams(hidden.map(([, name, value]) => [name!, value!])) },
+  })
+  expect(await answer(send(`/auth/api/forms/${form}/results`))).toMatchObject({ seen: 0, started: 0 })
 })
 
 test('says where a form is, also when it is in a pattern', async () => {

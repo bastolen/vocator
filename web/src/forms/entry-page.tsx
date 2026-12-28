@@ -1,34 +1,52 @@
-import { TrashIcon } from '@phosphor-icons/react'
+import { ArrowClockwiseIcon, TrashIcon } from '@phosphor-icons/react'
 import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
   Content,
   DeleteDialog,
   Details,
+  IconTile,
   Notice,
   Page,
   Section,
   Stack,
+  Status,
   TextLink,
   toast,
   useLanguage,
   useWords,
+  type Tone,
 } from '@vocator/ui-kit'
 import { useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router'
+import type { ActionStatus } from '../../../server/src/form-actions.ts'
+import type { FormAction } from '../../../server/src/form-content.ts'
 import type { ShownAnswer as Answer } from '../../../server/src/form-entries.ts'
 import { lastAddress } from '../list-address.ts'
 import { useSpamChecks } from '../plugin-parts.tsx'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
+import { actionWords } from './action-words.ts'
 import { entryWords } from './entry-words.ts'
+import { useDescribeAction } from './form-actions.tsx'
 import { ShownAnswer, useTitleOf } from './shown-answer.tsx'
+
+interface RanAction {
+  id: string
+  action: FormAction
+  status: ActionStatus
+  problem: string | null
+  /** The name of its segment or colleague. */
+  about: string | null
+}
 
 interface Entry {
   id: string
   createdAt: string
   form: { id: string; name: string }
   answers: Answer[]
+  /** What the form does after sending, in order. */
+  actions: RanAction[]
   /** Why it looks like spam, or nothing when it does not. */
   spam: string[] | null
   problem: string | null
@@ -49,6 +67,8 @@ export function EntryPage() {
   const { may } = useUser()
   const navigate = useNavigate()
   const { run, busy, problem } = useTask()
+  const own = useWords(actionWords)
+  const retrying = useTask()
   const deleting = useTask()
   const [asks, setAsks] = useState(false)
   const path = `/forms/${id}/entries/${entry}`
@@ -59,6 +79,12 @@ export function EntryPage() {
     run(async () => {
       await api(`${path}/not-spam`, { method: 'POST' })
       toast({ title: text.notSpamDone })
+      found.reload()
+    })
+  const retry = () =>
+    retrying.run(async () => {
+      const { good } = await api<{ good: boolean }>(`${path}/retry`, { method: 'POST' })
+      toast(good ? { title: own.retried } : { kind: 'failed', title: own.retryFailed })
       found.reload()
     })
   const remove = () =>
@@ -114,9 +140,35 @@ export function EntryPage() {
               <Section title={text.answers}>
                 <Answers answers={entry.answers} />
               </Section>
-              <Section title={text.about}>
-                <About entry={entry} />
-              </Section>
+              <Stack gap="large">
+                <Section title={text.about}>
+                  <About entry={entry} />
+                </Section>
+              {!entry.spam && (entry.actions.length > 0 || entry.problem) && (
+                <Section title={own.happened}>
+                  <Stack>
+                    {entry.actions.length > 0 && <Actions actions={entry.actions} />}
+                    {isFailed(entry) && (
+                      <>
+                        {may('entries.edit') && (
+                          <Button
+                            kind="second"
+                            icon={ArrowClockwiseIcon}
+                            busy={retrying.busy}
+                            onClick={retry}
+                            className="self-start"
+                          >
+                            {own.retry}
+                          </Button>
+                        )}
+                        <Quiet>{own.retryText}</Quiet>
+                        {retrying.problem && <p className="text-danger">{retrying.problem}</p>}
+                      </>
+                    )}
+                  </Stack>
+                </Section>
+              )}
+              </Stack>
             </div>
           </Stack>
         )}
@@ -138,6 +190,40 @@ export function EntryPage() {
         </DeleteDialog>
       )}
     </Page>
+  )
+}
+
+const isFailed = ({ problem, actions }: Entry) =>
+  Boolean(problem) || actions.some(({ status }) => status === 'failed')
+
+const tones: Record<ActionStatus, Tone> = {
+  ...{ waiting: 'wait', running: 'wait', done: 'good' },
+  ...{ failed: 'bad', skipped: 'quiet' },
+}
+
+function Actions({ actions }: { actions: RanAction[] }) {
+  const text = useWords(actionWords)
+  const describe = useDescribeAction()
+  return (
+    <ul aria-label={text.happened} className="flex flex-col gap-4">
+      {actions.map(({ id, action, status, problem, about }) => {
+        const { icon, title, detail } = describe(action, about)
+        return (
+          <li key={id} className="flex items-start gap-3">
+            <IconTile icon={icon} />
+            <span className="min-w-0 grow">
+              <span className="wrap-anywhere">{title}</span>
+              {(problem || detail) && (
+                <span className="block text-small text-text-muted">
+                  {problem ? (text.problems[problem] ?? text.problems.failed) : detail}
+                </span>
+              )}
+            </span>
+            <Status tone={tones[status]}>{text.statuses[status]}</Status>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

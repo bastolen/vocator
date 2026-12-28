@@ -450,6 +450,25 @@ export type ContactAction = (
   },
 ) => Promise<void>
 
+/**
+ * Does something after someone sent a form. The visitor does not wait for it. An error undoes what it
+ * did in the database, and `form:entry:retry` runs it again later. So when it also does something in
+ * another system, make sure that twice does no harm.
+ */
+export type FormActionRun = (
+  db: Kysely<Database>,
+  about: {
+    form: { id: string; name: string }
+    entry: { id: string; createdAt: Date }
+    /** Who sent it. Empty when nobody knows. */
+    contactId: string | null
+    /** By the name of the question. Answers for sensitive contact fields are not in it. */
+    answers: Record<string, string | number | boolean | string[]>
+    /** What someone filled in for this form, by the key of the field. */
+    settings: Record<string, string>
+  },
+) => Promise<void>
+
 /** Where people can import contacts from, next to a file. */
 export interface ImportSource {
   /**
@@ -524,7 +543,7 @@ export type DashboardPart<Data = unknown> = DashboardSource<Data>
 
 /** The icons for something that needs attention. */
 export type AttentionIcon =
-  'command' | 'import' | 'file' | 'people' | 'email' | 'key' | 'money' | 'calendar' | 'connection' | 'warning'
+  'command' | 'import' | 'file' | 'form' | 'people' | 'email' | 'key' | 'money' | 'calendar' | 'connection' | 'warning'
 
 /** Something under "Needs attention" on the dashboard. */
 export interface AttentionRow {
@@ -831,6 +850,8 @@ export interface PluginContext {
   addEmailPattern(key: string, pattern: EmailPattern): void
   /** Says how a question for forms works, by its key under `questions` in the package.json. */
   addFormQuestion<Settings>(key: string, question: FormQuestion<Settings>): void
+  /** Adds something that can happen after someone sent a form, by its key under `formActions`. */
+  addFormAction(key: string, run: FormActionRun): void
   /** Adds a step to campaigns. Its key is one under `campaignSteps` in the package.json. */
   addCampaignStep<Settings>(key: string, step: CampaignStep<Settings>): void
   /** Looks for spam in the entries of forms, by its key under `spamChecks` in the package.json. */

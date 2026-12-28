@@ -118,6 +118,26 @@ export function emails(acceptLanguage?: string | null) {
       })
     },
 
+    /** Someone sent a form. The answers are only there when the form says so. */
+    formSent(about: {
+      name: string
+      form: string
+      at: Date
+      timeZone: string
+      answers: { name: string; value: string }[]
+      link: string
+    }) {
+      const { name, form, at, timeZone, answers, link } = about
+      const when = at.toLocaleString(language, { dateStyle: 'long', timeStyle: 'short', timeZone })
+      const { subject, text: body, next, button, surprise } = text.formSent
+      const title = subject(form)
+      const what = body(form, when)
+      return make(title, {
+        ...{ title, button, surprise, preview: what, link, details: answers },
+        paragraphs: [text.hello(name), what, next],
+      })
+    },
+
     /** Something about signing in changed. `link` goes to the page where people can look at it. */
     security(about: { name: string; event: SecurityEvent; address?: string; link: string }) {
       const { name, event, address, link } = about

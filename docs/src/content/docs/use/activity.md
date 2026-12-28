@@ -29,9 +29,9 @@ The newest entries are at the top, and you can filter on a person, a kind of ent
 - Emails that were made, copied, published, put back, tested, sent to a contact or deleted, but not every change to a
   draft, and not who got them
 - Patterns that were made, renamed, published or deleted
-- Form entries that someone deleted, or marked as not spam
-- Forms that were made, copied, renamed, published or deleted, drafts that someone discarded, and
-  own HTML that was turned on or off
+- Form entries that someone deleted, exported or marked as not spam, and changes to how long they stay
+- Forms that were made, copied, renamed, published or deleted, or got another description, drafts that someone
+  discarded, and own HTML that was turned on or off
 - Landing pages that were made, copied, renamed, published, unpublished or deleted, or got another address, and drafts that
   someone discarded
 - Themes that were added, replaced, deleted or chosen for everything new, and templates that were made or deleted

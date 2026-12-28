@@ -276,6 +276,12 @@ export const corePermissions: PermissionGroup[] = [
         description: 'Delete entries for good. The contacts stay.',
         descriptions: { nl: 'Inzendingen definitief verwijderen. De contacten blijven.' },
       },
+      {
+        ...{ key: 'entries.export', title: 'Export', titles: { nl: 'Exporteren' } },
+        ...{ owned: false, needs: 'entries.view' },
+        description: 'Download what people filled in as a file, with their IP address.',
+        descriptions: { nl: 'Downloaden wat mensen hebben ingevuld, met hun IP-adres.' },
+      },
     ],
   },
   {

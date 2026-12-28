@@ -59,20 +59,22 @@ import { QuestionPanel, useKindGroups } from './question-panel.tsx'
 import { formWords } from './words.ts'
 
 /** What Undo can change. */
-type Made = Pick<FormContent, 'blocks' | 'texts' | 'after' | 'theme' | 'look'>
+type Made = Pick<FormContent, 'blocks' | 'texts' | 'after' | 'actions' | 'theme' | 'look'>
 
 /**
  * The form itself, where someone writes, adds and moves questions. It works as the editor for emails,
  * and shares its parts with it.
  */
 export function FormEditor({
-  content: { blocks, texts, after, theme, look },
+  id,
+  content: { blocks, texts, after, actions, theme, look },
   published,
   onChange,
   problems,
   say,
   go,
 }: {
+  id: string
   content: FormContent
   /** The questions of the published version by their id. */
   published: ReadonlyMap<string, Question>
@@ -104,7 +106,10 @@ export function FormEditor({
   const adder = useRef<HTMLDivElement>(null)
   // The space below it is that of `Page`.
   const { element: desk, room } = useRoom({ least: 200 })
-  const history = useHistory<FormBlock, Made>({ blocks, texts, after, theme, look }, onChange)
+  const history = useHistory<FormBlock, Made>(
+    { blocks, texts, after, actions, theme, look },
+    onChange,
+  )
   const { now } = history
   const shownLook = useFormLook({ theme, look })
   const nameOfKind = useNameOfKind()
@@ -145,9 +150,10 @@ export function FormEditor({
   function openSettings(field: string) {
     flushSync(() => select())
     if (!side?.parentElement?.checkVisibility()) flushSync(() => setSheet(true))
-    goTo(field)
+    // The actions are behind one button.
+    goTo(field.startsWith('action-') ? 'actions' : field)
   }
-  go.current = (at) => void (/^(texts|after)-/.test(at) ? openSettings(at) : goTo(at))
+  go.current = (at) => void (/^(texts|after|action)-/.test(at) ? openSettings(at) : goTo(at))
 
   /** The form itself is everywhere where no question is. */
   function press(event: MouseEvent) {
@@ -373,7 +379,8 @@ export function FormEditor({
 
   const settings = (
     <FormSettings
-      {...{ texts, after, theme, look, problems, say }}
+      {...{ id, texts, after, actions, theme, look, problems, say }}
+      onActions={(actions) => history.save({ actions }, '')}
       themeName={shownLook.name}
       isThemeDeleted={shownLook.deleted}
       onLook={(change) => history.save(change, '')}

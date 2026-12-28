@@ -124,6 +124,16 @@ test.each(['en', 'nl'])(
   },
 )
 
+test.each(['en', 'nl'])('a sent form shows its answers as plain text in %s', async (language) => {
+  const { subject, text, html } = await emails(language).formSent({
+    ...{ name: 'Bo', form: 'Brochure', at: new Date('2027-01-14T22:59:59Z'), link },
+    ...{ timeZone: 'Europe/Amsterdam', answers: [{ name: 'Why', value: '<b>Clay</b>' }] },
+  })
+  expect(subject).toContain('Brochure')
+  for (const part of ['Bo', ':59', 'Why', '<b>Clay</b>', link]) expect(text).toContain(part)
+  expect(html).toContain('&lt;b&gt;Clay&lt;/b&gt;')
+})
+
 test('a language without translations gets English', async () => {
   expect((await emails('fr-FR,fr;q=0.9').invitation(invited)).subject).toBe(
     'Bas invited you to Vocator',

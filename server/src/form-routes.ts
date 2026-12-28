@@ -23,15 +23,18 @@ import {
   type Picture,
 } from './form-page.ts'
 import { frameAncestors, isAllowed } from './form-place.ts'
+import type { FormCounts } from './form-counts.ts'
 import type { PluginQuestions } from './form-questions.ts'
 import { vocatorLook } from './form-style.ts'
 import { findSpam, secondsSince, type SpamChecks, type Visits } from './form-visits.ts'
+import { isPerson } from './page-views.ts'
 import { mediaPath } from './pictures.ts'
 import { formLookOf } from './themes.ts'
 
 interface Options {
   db: Kysely<Database>
   visits: Visits
+  counts: FormCounts
   questions: PluginQuestions
   /** Which ones may show the forms. Without any, that is every website. */
   websites: () => Promise<string[]>
@@ -47,7 +50,7 @@ interface Options {
  * cookie, so they never show anything that Vocator knows about someone.
  */
 export function publicFormsRouter(options: Options) {
-  const { db, visits, questions, spamChecks, websites, work, publicUrl } = options
+  const { db, visits, counts, questions, spamChecks, websites, work, publicUrl } = options
   const router = Router()
 
   async function find(request: Request<{ id: string }>) {
@@ -63,6 +66,11 @@ export function publicFormsRouter(options: Options) {
     return { ...more, published, look: publishedLook ?? vocatorLook }
   }
   type Form = NonNullable<Awaited<ReturnType<typeof find>>>
+
+  /** Nobody waits for this. Express also comes here for HEAD, which shows nothing. */
+  const wasSeen = (form: Form, request: Request) => {
+    if (isPerson(request)) void counts.add(form.id, { seen: 1 })
+  }
 
   /** `more` is what someone sent. Without it, they get an empty form. */
   async function show(
@@ -118,6 +126,7 @@ export function publicFormsRouter(options: Options) {
       return void response.status(403).json({ error })
     }
     const { published: content } = form
+    if (!preview) wasSeen(form, request)
     const visit = visits.open(form.id, request.get('Referer'), preview)
     response.json({
       html: await show(form, request, visit, startWith(content, request.query)),
@@ -132,8 +141,16 @@ export function publicFormsRouter(options: Options) {
     const form = await find(request)
     response.set(formHeaders(form?.published.after, frameAncestors(await websites())))
     if (!form) return void response.status(404).send(drawGone(languageOf(request)))
+    wasSeen(form, request)
     const visit = visits.open(form.id, request.get('Referer'))
     response.send(await show(form, request, visit, startWith(form.published, request.query)))
+  })
+
+  /** The browser says it once, when someone begins to fill in the form. */
+  router.post('/forms/:id/started', readBody, async ({ params, body }, response) => {
+    const visit = visits.read(String(params.id), readSent(body)._token?.[0])
+    if (visit && !visit.preview) await counts.start(visit.form, visit.id)
+    response.status(204).end()
   })
 
   router.post(

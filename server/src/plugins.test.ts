@@ -1265,6 +1265,43 @@ test.each([
   expect(() => addPlugin(pluginsDir, makePackage('typo', { vocator }))).toThrow(message)
 })
 
+test('a plugin has to add the form actions in its package.json', async () => {
+  const formActions = [{ key: 'gift', title: 'Send a gift card' }]
+  const vocator = { id: 'no-card', title: 'No card', formActions }
+  addPlugin(pluginsDir, makePackage('no-card', { vocator }, 'export default () => {}'))
+  onTestFinished(() => removePlugin(pluginsDir, 'no-card'))
+  const send = await startApp()
+  const plugins = await (await send('/auth/api/plugins')).json()
+  expect(plugins).toContainEqual(
+    expect.objectContaining({
+      ...{ id: 'no-card', error: expect.stringContaining('"Send a gift card"') },
+    }),
+  )
+  expect(plugins.find(({ id }: { id: string }) => id === 'hello').formActions).toEqual([
+    {
+      ...{ key: 'greet', title: 'Say hello', titles: { nl: 'Hallo zeggen' }, needsContact: true },
+      permission: 'hello.greet',
+      fields: [
+        {
+          ...{ key: 'note', title: 'Note for your colleagues', required: false },
+          titles: { nl: "Notitie voor je collega's" },
+        },
+      ],
+    },
+  ])
+})
+
+test.each([
+  ['a wrong key', [{ key: '1', title: 'One' }], 'cannot be the key'],
+  ['no title', [{ key: 'one' }], 'has no title'],
+  ['the same key twice', [1, 2].map(() => ({ key: 'one', title: 'One' })), 'is there twice'],
+  ['an unknown permission', [{ key: 'one', title: 'One', permission: 'x' }], 'no permission "x"'],
+  ['a field without a title', [{ key: 'one', title: 'One', fields: [{ key: 'a' }] }], 'has no title'],
+])('a form action with %s is not installed', (_name, formActions, message) => {
+  const vocator = { id: 'typo', title: 'Typo', formActions }
+  expect(() => addPlugin(pluginsDir, makePackage('typo', { vocator }))).toThrow(message)
+})
+
 test('a plugin makes a file of contacts, without sensitive fields', async () => {
   const send = await startApp()
   const json = { title: 'Diet', name: 'export_diet', type: 'text', sensitive: true }

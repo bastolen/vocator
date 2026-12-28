@@ -721,7 +721,7 @@ function InUse({ title, use, onClose }: { title: string; use: Use; onClose: () =
           <ListItem key={id} title={name} detail={text.usesPattern} to={`/patterns/${id}`} />
         ))}
         {forms.map(({ id, name }) => (
-          <ListItem key={id} title={name} detail={text.usesForm} to={`/forms/${id}`} />
+          <ListItem key={id} title={name} detail={text.usesForm} to={`/forms/${id}?tab=editor`} />
         ))}
         {rules > 0 && (
           <ListItem
