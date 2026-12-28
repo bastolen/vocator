@@ -262,7 +262,7 @@ export const corePermissions: PermissionGroup[] = [
     ...{ id: 'pages', title: 'Landing pages', titles: { nl: 'Landingspagina’s' }, plugin: false },
     permissions: [
       {
-        ...{ key: 'pages.view', ...usualTitles.view!, owned: false },
+        ...{ key: 'pages.view', api: true, ...usualTitles.view!, owned: false },
         description: 'See every landing page, also drafts, and every picture.',
         descriptions: { nl: 'Alle landingspagina’s zien, ook concepten, en alle afbeeldingen.' },
       },

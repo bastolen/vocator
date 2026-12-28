@@ -1,6 +1,6 @@
 ---
 title: Read other parts
-description: Emails, patterns, themes, imports and the activity log.
+description: Emails, patterns, themes, landing pages, imports and the activity log.
 sidebar:
   order: 7
 ---
@@ -21,6 +21,20 @@ curl "https://vocator.example.com/api/v1/emails/0199f200-1a2b-7c3d-8e4f-5a6b7c8d
 is not about one person, so in the place of a contact field is the text that people chose for when it is empty.
 
 [Patterns](../use/patterns.md) need the permission to view patterns. [Themes](../use/themes.md) go with the permission to view emails.
+
+## Landing pages
+
+`GET /pages` gives the [landing pages](../use/pages.md) with their title, address and status, for example to link to them from
+another website. With `status=published` you only get the ones that visitors can open:
+
+```bash
+curl "https://vocator.example.com/api/v1/pages?status=published" \
+  --header "Authorization: Bearer $VOCATOR_KEY"
+```
+
+`url` is the full address, and is empty for a page that is not published. The title of a published page is the one that visitors
+see, also when the draft has a newer one. This needs the permission to view landing pages. An app that you made earlier does not
+have it, so switch it on there first.
 
 ## Imports
 

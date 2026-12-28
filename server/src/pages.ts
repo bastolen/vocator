@@ -743,6 +743,6 @@ const write = (
   details = {},
 ) => record(db, { kind, userId: request.user.id, subject, details, address: request.ip })
 
-const noPage = () => fail(404, 'This landing page does not exist.', 'no-page')
+export const noPage = () => fail(404, 'This landing page does not exist.', 'no-page')
 const draftChanged = () => fail(409, 'Someone else changed this draft.', 'draft-changed')
 const addressTaken = () => fail(409, 'Another landing page has this address.', 'address-taken')
