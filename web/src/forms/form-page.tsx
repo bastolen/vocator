@@ -5,14 +5,16 @@ import {
   Dialog,
   FormErrors,
   Page,
+  Tabs,
   toast,
   useWords,
 } from '@vocator/ui-kit'
 import { useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { flushSync } from 'react-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { questionsIn, type FormContent } from '../../../server/src/form-content.ts'
 import type { FormProblem } from '../../../server/src/form-problems.ts'
-import { Discard, Which, type Version } from '../editor/versions.tsx'
+import { Discard, type Version } from '../editor/versions.tsx'
 import { useDraft, type Home } from '../emails/draft.ts'
 import { NotSaved, useLeave } from '../emails/not-saved.tsx'
 import { lastAddress } from '../list-address.ts'
@@ -20,8 +22,8 @@ import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { keepNames } from './blocks.ts'
 import { FormEditor } from './form-editor.tsx'
-import { FormLook } from './form-look.tsx'
 import { FormMenu } from './form-menu.tsx'
+import { FormPreview } from './form-preview.tsx'
 import { FormStatus } from './forms-page.tsx'
 import { FormFieldsContext, useLoadFields } from './use-form-fields.ts'
 import { useSayForm } from './use-say-form.ts'
@@ -82,12 +84,24 @@ const explain = (text: FormWords, is: { published: boolean; changed: boolean; li
         ? text.newerText
         : text.liveText
 
+/** The tab and the version are in the address, so Back and a reload keep them. */
+function useView(first: Version) {
+  const [search, setSearch] = useSearchParams()
+  const version = search.get('version')
+  return {
+    tab: search.get('tab') === 'preview' ? ('preview' as const) : ('editor' as const),
+    which: version === 'live' || version === 'draft' ? version : first,
+    go: (tab: 'editor' | 'preview', version?: Version) =>
+      setSearch({ tab, ...(version && { version }) }, { replace: true, flushSync: true }),
+  }
+}
+
 /** For someone who may only look. */
 function ReadForm({ form, reload }: Props) {
   const text = useWords(formWords)
   const navigate = useNavigate()
   const { name, revision, published: live, publishedRevision } = form
-  const [which, setWhich] = useState<Version>(live ? 'live' : 'draft')
+  const { which, go } = useView(live ? 'live' : 'draft')
   const published = live !== null
   const changed = revision !== publishedRevision
   return (
@@ -103,10 +117,14 @@ function ReadForm({ form, reload }: Props) {
         />
       }
     >
-      <Which text={text} published={published && changed} which={which} onWhich={setWhich}>
-        {explain(text, { published, changed, live: which === 'live' })}
-      </Which>
-      <FormLook content={which === 'live' && live ? live : form.draft} />
+      <FormPreview
+        content={which === 'live' && live ? live : form.draft}
+        published={published && changed}
+        which={which}
+        onWhich={(version) => go('preview', version)}
+      >
+        {explain(text, { published, changed, live: which === 'live' && published })}
+      </FormPreview>
     </Page>
   )
 }
@@ -118,7 +136,7 @@ function EditForm({ form, reload }: Props) {
   const { name, published: live, publishedRevision } = form
   const { content, problems, status } = state
   const [asking, setAsking] = useState<'publish' | 'discard'>()
-  const [which, setWhich] = useState<Version>('draft')
+  const { tab, which, go: show } = useView('draft')
   /** What was still missing when someone wanted to publish. `round` makes the list come back. */
   const [wanted, setWanted] = useState<{ problems: FormProblem[]; round: number }>()
   const say = useSayForm(content.blocks)
@@ -144,7 +162,7 @@ function EditForm({ form, reload }: Props) {
     if (!(await draft.flush())) return
     const { problems, revision } = draft.get()
     if (problems.length) {
-      setWhich('draft')
+      show('editor')
       return setWanted((before) => ({ problems, round: (before?.round ?? 0) + 1 }))
     }
     if (revision === publishedRevision) {
@@ -156,7 +174,7 @@ function EditForm({ form, reload }: Props) {
   const done = () => {
     setAsking(undefined)
     setWanted(undefined)
-    setWhich('draft')
+    show('editor')
     reload()
   }
 
@@ -193,34 +211,51 @@ function EditForm({ form, reload }: Props) {
       }
     >
       <NotSaved draft={draft} reload={reload} own={text} />
-      <Which text={text} published={published} which={which} onWhich={setWhich}>
-        {explain(text, { published, changed, live: which === 'live' })}
-      </Which>
       {wanted && problems.length > 0 && (
         <FormErrors
           compact
           key={wanted.round}
           errors={wanted.problems.map((problem) => ({ field: problem.at, text: say(problem) }))}
-          onGo={(at) => go.current(at)}
+          onGo={(at) => {
+            flushSync(() => show('editor'))
+            go.current(at)
+          }}
         />
       )}
-      {which === 'live' && live ? (
-        <FormLook content={live} />
-      ) : (
-        <FormEditor
-          content={content}
-          published={known}
-          // An Undo can go back to before it was published, when a name could still change.
-          onChange={({ blocks, texts }) =>
-            draft.change({
-              content: { ...draft.get().content, texts, blocks: keepNames(blocks, known) },
-            })
-          }
-          problems={shown}
-          say={say}
-          go={go}
-        />
-      )}
+      <Tabs
+        label={text.parts}
+        value={tab}
+        onChange={(tab) => show(tab)}
+        tabs={[
+          { id: 'editor', title: text.editor },
+          { id: 'preview', title: text.preview },
+        ]}
+      >
+        {tab === 'editor' ? (
+          <FormEditor
+            content={content}
+            published={known}
+            // An Undo can go back to before it was published, when a name could still change.
+            onChange={({ blocks, texts }) =>
+              draft.change({
+                content: { ...draft.get().content, texts, blocks: keepNames(blocks, known) },
+              })
+            }
+            problems={shown}
+            say={say}
+            go={go}
+          />
+        ) : (
+          <FormPreview
+            content={which === 'live' && live ? live : content}
+            published={published}
+            which={which}
+            onWhich={(version) => show('preview', version)}
+          >
+            {explain(text, { published, changed, live: which === 'live' && published })}
+          </FormPreview>
+        )}
+      </Tabs>
       {asking === 'discard' && (
         <Discard text={text} draft={draft} onClose={() => setAsking(undefined)} onDone={done} />
       )}

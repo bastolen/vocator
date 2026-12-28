@@ -92,13 +92,18 @@ starts with texts in your own language. A form has no language setting, so make 
 
 In some messages, `{least}` and `{most}` become the number that you chose.
 
+## Preview
+
+Open the tab **Preview** to see the form on an example of a landing page. Choose **Computer** or **Phone** for its width,
+and **Draft** or **Published** for the version. The gray page around the form is only an example, and you cannot fill in
+the form there. Visitors do not see hidden fields, so those are listed above the page.
+
 ## Draft and publish
 
 Everything you change is saved in the draft. Visitors get the published version, so nothing changes for them until you
 choose **Publish**. When something is not finished, Vocator says what it is and brings you there.
 
-- Choose **Published** above the form to see what visitors get.
-- With **Discard changes**, the draft is the same as the published version again.
+With **Discard changes**, the draft is the same as the published version again.
 
 Vocator keeps the draft and the published version, and no older ones.
 
