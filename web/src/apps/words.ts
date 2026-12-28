@@ -59,7 +59,9 @@ const en = {
   onlyFrom: 'Only from some IP addresses',
   onlyFromHint: 'The key then does not work anywhere else. Only administrators see this.',
   addresses: 'IP addresses',
-  addressesHint: 'One on each line. A range such as 192.0.2.0/24 is possible too.',
+  addressesHint: 'A range such as 192.0.2.0/24 is possible too.',
+  ipRow: (number: string) => `IP address ${number}`,
+  addIpRow: 'Add an IP address',
   noAddress: 'Fill in at least one IP address.',
   save: 'Save changes',
   cancel: 'Cancel',
@@ -89,7 +91,9 @@ const en = {
   forSystemDetail: 'The system does its work by itself, such as each night.',
   returnAddresses: 'Redirect URLs',
   returnAddressesHint:
-    'Where people go back to after they allowed the app. One on each line. The other app tells you which.',
+    'Where people go back to after they allowed the app. The other app tells you which.',
+  returnAddress: (number: string) => `Redirect URL ${number}`,
+  addReturnAddress: 'Add a redirect URL',
   keepsSecret: 'The app can keep a secret',
   keepsSecretHint:
     'Turn this off for an app on a phone or a computer, or one that only runs in the browser. Others can read a secret there.',
@@ -334,7 +338,9 @@ const nl: typeof en = {
   onlyFrom: 'Alleen vanaf bepaalde IP-adressen',
   onlyFromHint: 'De sleutel werkt dan nergens anders. Alleen beheerders zien dit.',
   addresses: 'IP-adressen',
-  addressesHint: 'Eén per regel. Een reeks zoals 192.0.2.0/24 kan ook.',
+  addressesHint: 'Een reeks zoals 192.0.2.0/24 kan ook.',
+  ipRow: (number) => `IP-adres ${number}`,
+  addIpRow: 'IP-adres toevoegen',
   noAddress: 'Vul minstens één IP-adres in.',
   save: 'Wijzigingen opslaan',
   cancel: 'Annuleren',
@@ -362,7 +368,9 @@ const nl: typeof en = {
   forSystemDetail: 'Het systeem doet zijn werk zelf, bijvoorbeeld elke nacht.',
   returnAddresses: 'Redirect-URL’s',
   returnAddressesHint:
-    'Waar mensen naar teruggaan nadat ze de app hebben toegestaan. Eén per regel. De andere app vertelt je welke.',
+    'Waar mensen naar teruggaan nadat ze de app hebben toegestaan. De andere app vertelt je welke.',
+  returnAddress: (number) => `Redirect-URL ${number}`,
+  addReturnAddress: 'Redirect-URL toevoegen',
   keepsSecret: 'De app kan een geheim bewaren',
   keepsSecretHint:
     'Zet dit uit voor een app op een telefoon of computer, of een app die alleen in de browser draait. Anderen kunnen een geheim daar lezen.',

@@ -132,7 +132,11 @@ test('a limit to some IP addresses needs at least one', async () => {
   await page.getByRole('button', { name: /^Save/ }).click()
   await expect.element(page.getByText('Fill in at least one IP address.')).toBeVisible()
   expect(sent.some(({ method }) => method === 'PUT')).toBe(false)
-  await page.getByLabelText('IP addresses', { exact: true }).fill('192.0.2.1\n198.51.100.0/24')
+  await page.getByLabelText('IP address 1').fill('192.0.2.1')
+  await page.getByRole('button', { name: 'Add an IP address' }).click()
+  await page.getByLabelText('IP address 2').fill('198.51.100.0/24')
+  // An empty row is not an address.
+  await page.getByRole('button', { name: 'Add an IP address' }).click()
   await page.getByRole('button', { name: /^Save/ }).click()
   await vi.waitFor(() =>
     expect(sent.find(({ method }) => method === 'PUT')?.body.addresses).toEqual([
@@ -218,7 +222,7 @@ test('makes an app with OAuth, which needs an address to go back to', async () =
   await page.getByRole('button', { name: 'Make app' }).click()
   await expect.element(page.getByText('Fill in at least one address.')).toBeVisible()
   expect(sent.some(({ method }) => method === 'POST')).toBe(false)
-  await page.getByLabelText('Redirect URLs').fill('https://agenda.example.com/back')
+  await page.getByLabelText('Redirect URL 1').fill('https://agenda.example.com/back')
   await page.getByRole('button', { name: 'Make app' }).click()
   // The other app needs both.
   await expect.element(page.getByText('voc_secret')).toBeVisible()
@@ -233,7 +237,7 @@ test('an app without a user has no address, and one on a phone has no secret', a
   await page.getByLabelText('Name').fill('Warehouse')
   await page.getByRole('radio', { name: /^OAuth/ }).click()
   await page.getByRole('radio', { name: /Without a user/ }).click()
-  await expect.element(page.getByLabelText('Redirect URLs')).not.toBeInTheDocument()
+  await expect.element(page.getByLabelText('Redirect URL 1')).not.toBeInTheDocument()
   await page.getByRole('button', { name: 'Make app' }).click()
   await vi.waitFor(() =>
     expect(sent.find(({ method }) => method === 'POST')?.body).toMatchObject({

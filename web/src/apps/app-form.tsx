@@ -9,7 +9,7 @@ import {
   Radios,
   Section,
   Switch,
-  TextArea,
+  RowsField,
   useLanguage,
   useWords,
 } from '@vocator/ui-kit'
@@ -24,7 +24,7 @@ export interface Draft {
   access: Access
   /** Only for an app that works for users, as is what is after it. */
   hasSecret: boolean
-  returnAddresses: string
+  returnAddresses: string[]
   permissions: string[]
   /** The IDs of the roles that it can give. */
   roles: string[]
@@ -33,13 +33,13 @@ export interface Draft {
   lastDay: string
   /** Whether it only works from some addresses. */
   limited: boolean
-  addresses: string
+  addresses: string[]
 }
 
 export const emptyDraft: Draft = {
-  ...{ access: 'key', hasSecret: true, returnAddresses: '' },
+  ...{ access: 'key', hasSecret: true, returnAddresses: [] },
   ...{ name: '', permissions: [], roles: [], perMinute: '6000', lastDay: '' },
-  ...{ limited: false, addresses: '' },
+  ...{ limited: false, addresses: [] },
 }
 
 export const toDraft = (app: App): Draft => ({
@@ -47,22 +47,23 @@ export const toDraft = (app: App): Draft => ({
   ...{
     access: app.access,
     hasSecret: app.hasSecret,
-    returnAddresses: app.returnAddresses.join('\n'),
+    returnAddresses: app.returnAddresses,
   },
   roles: app.roles.map(({ id }) => id),
   ...{ lastDay: app.lastDay ?? '', limited: Boolean(app.addresses?.length) },
-  addresses: app.addresses?.join('\n') ?? '',
+  addresses: app.addresses ?? [],
 })
 
-const linesOf = (text: string) => text.split(/[\s,]+/).filter(Boolean)
+/** Without the empty rows. */
+const filled = (rows: string[]) => rows.map((row) => row.trim()).filter(Boolean)
 
 /** Only an administrator sends addresses, because nobody else sees them. */
 export const toJson = (draft: Draft, isAdmin: boolean) => ({
   ...{ name: draft.name, permissions: draft.permissions, perMinute: Number(draft.perMinute) },
   roles: managesUsers(draft.permissions) ? draft.roles : [],
   lastDay: draft.lastDay || null,
-  returnAddresses: draft.access === 'user' ? linesOf(draft.returnAddresses) : [],
-  ...(isAdmin && { addresses: draft.limited ? linesOf(draft.addresses) : [] }),
+  returnAddresses: draft.access === 'user' ? filled(draft.returnAddresses) : [],
+  ...(isAdmin && { addresses: draft.limited ? filled(draft.addresses) : [] }),
 })
 
 export const isSameDraft = (one: Draft, other: Draft) =>
@@ -70,6 +71,7 @@ export const isSameDraft = (one: Draft, other: Draft) =>
 
 const sorted = ({ permissions, roles, ...draft }: Draft) => ({
   ...{ ...draft, permissions: permissions.toSorted(), roles: roles.toSorted() },
+  ...{ addresses: filled(draft.addresses), returnAddresses: filled(draft.returnAddresses) },
 })
 
 /** What nobody can change later. */
@@ -79,8 +81,8 @@ export const toNewJson = (draft: Draft, isAdmin: boolean) => ({
 })
 
 const missesReturn = ({ access, returnAddresses }: Draft) =>
-  access === 'user' && !linesOf(returnAddresses).length
-const missesAddress = (draft: Draft) => draft.limited && !linesOf(draft.addresses).length
+  access === 'user' && !filled(returnAddresses).length
+const missesAddress = (draft: Draft) => draft.limited && !filled(draft.addresses).length
 
 /** A switch that is on without an address would let the app work from everywhere. */
 export const misses = (draft: Draft) => missesAddress(draft) || missesReturn(draft)
@@ -133,21 +135,18 @@ export function AppFields({
       />
       {isNew && <Way {...{ draft, set }} />}
       {draft.access === 'user' && (
-        <TextArea
+        <RowsField
+          required
           label={text.returnAddresses}
           hint={text.returnAddressesHint}
-          dir="ltr"
-          rows={3}
-          autoComplete="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          className="font-mono text-small"
-          value={draft.returnAddresses}
+          rowLabel={text.returnAddress}
+          addLabel={text.addReturnAddress}
+          rows={draft.returnAddresses}
           error={
             of('app-return', 'app-return-missing') ??
             (tried && missesReturn(draft) ? common.errors['app-return-missing'] : undefined)
           }
-          onChange={(event) => set({ returnAddresses: event.target.value })}
+          onChange={(returnAddresses) => set({ returnAddresses })}
         />
       )}
       {isNew && draft.access === 'user' && (
@@ -225,21 +224,18 @@ export function AppFields({
             />
           )}
           {admin && draft.limited && (
-            <TextArea
+            <RowsField
+              required
               label={text.addresses}
               hint={text.addressesHint}
-              dir="ltr"
-              rows={3}
-              autoComplete="off"
-              autoCapitalize="off"
-              spellCheck={false}
-              className="font-mono text-small"
-              value={draft.addresses}
+              rowLabel={text.ipRow}
+              addLabel={text.addIpRow}
+              rows={draft.addresses}
               error={
                 of('bad-address', 'range-start') ??
                 (tried && missesAddress(draft) ? text.noAddress : undefined)
               }
-              onChange={(event) => set({ addresses: event.target.value })}
+              onChange={(addresses) => set({ addresses })}
             />
           )}
         </div>
