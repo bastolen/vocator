@@ -2,6 +2,7 @@ import {
   ClockCounterClockwiseIcon,
   CopyIcon, 
   DotsThreeIcon,
+  FlaskIcon,
   PencilSimpleIcon,
   TrashIcon,
 } from '@phosphor-icons/react'
@@ -38,6 +39,8 @@ interface Props {
   beforeCopy?: () => Promise<boolean>
   /** Shows the versions, for a campaign that was live. */
   onVersions?: () => void
+  /** Tests the draft with one person. */
+  onTest?: () => void
   onRenamed: () => void
   onDeleted: () => void
 }
@@ -48,6 +51,7 @@ export function CampaignMenu({
   startNow,
   beforeCopy,
   onVersions,
+  onTest,
   onRenamed,
   onDeleted,
 }: Props) {
@@ -63,6 +67,7 @@ export function CampaignMenu({
     clear()
     setOpen(what)
   }
+  if (onTest) items.push({ label: text.test, icon: FlaskIcon, onSelect: onTest })
   if (onVersions) {
     items.push({ label: text.versions, icon: ClockCounterClockwiseIcon, onSelect: onVersions })
   }

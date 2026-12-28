@@ -56,6 +56,7 @@ import { startFields, startSubjects } from './start-choice.tsx'
 import { describe, useStepKinds } from './steps.tsx'
 import { useChoices } from './use-choices.ts'
 import { useSay } from './use-say.ts'
+import { TestDialog } from './test-dialog.tsx'
 import { campaignWords } from './words.ts'
 
 type Campaign = Doc<CampaignContent, CampaignProblem> & {
@@ -125,7 +126,7 @@ function OpenCampaign({
   /** The version that someone looks at. Without it, it is the draft. */
   const version = Number(wantedVersion) || undefined
   const counted = versions.data?.find(({ number }) => number === version)
-  const [asked, setAsked] = useState<'live' | 'stop' | 'versions' | 'continue' | 'failed'>()
+  const [asked, setAsked] = useState<'live' | 'stop' | 'versions' | 'continue' | 'failed' | 'test'>()
   const pausing = useTask()
   const wantedView = search.get('view')
   // On a phone there is little room for a canvas, so it starts with the list.
@@ -171,6 +172,11 @@ function OpenCampaign({
       return void toast({ kind: 'info', title: text.sameAsLive })
     }
     setAsked('live')
+  }
+  // A test is about the draft, with someone from the contacts.
+  const mayTest = !version && mayEdit && may('contacts.view')
+  const test = async () => {
+    if (await isComplete()) setAsked('test')
   }
   function loadAgain() {
     setAsked(undefined)
@@ -276,6 +282,8 @@ function OpenCampaign({
                   campaign={{ ...campaign, status: live.status }}
                   startNow={content.start}
                   onVersions={live.version ? () => setAsked('versions') : undefined}
+                  // Next to the other buttons there is no room for it on a phone.
+                  onTest={phone && mayTest ? test : undefined}
                   beforeCopy={() => draft.flush()}
                   onRenamed={reload}
                   onDeleted={() => {
@@ -284,6 +292,11 @@ function OpenCampaign({
                   }}
                 />
               </span>
+              {mayTest && !phone && (
+                <Button kind="second" onClick={test}>
+                  {text.testShort}
+                </Button>
+              )}
               {!version && (
                 <Button
                   kind="second"
@@ -370,6 +383,9 @@ function OpenCampaign({
             loadAgain()
           }}
         />
+      )}
+      {asked === 'test' && (
+        <TestDialog {...{ id, content }} revision={state.revision} onClose={() => setAsked(undefined)} />
       )}
       {asked === 'stop' && (
         <StopCampaign
