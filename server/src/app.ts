@@ -361,7 +361,10 @@ export async function createApp({
     ...{ db, maker, mail, timeZone: zone, lineFor, pacer, bounces },
     following: following.current,
   })
-  const broadcasts = createBroadcasts({ db, allow, rules, mail, sending, pace: pace.current })
+  const broadcasts = createBroadcasts({
+    ...{ db, allow, rules, mail, sending, bounces, publicUrl },
+    pace: pace.current,
+  })
   api.use('/broadcasts', broadcasts.router)
   api.use('/contacts', sentEmailsRouter({ db, allow, mail, sending, publicUrl }))
   api.use('/patterns', patternsRouter({ db, allow, maker }))

@@ -213,3 +213,73 @@ test('an email has its own number at the service, and can say that it arrived', 
   const { people } = await (await admin(`${emails}/${id}/results/people?only=bounced`)).json()
   expect(people).toMatchObject([{ contactId: ada.id, bounceReason: 'no-mailbox', status: 'sent' }])
 })
+
+/** A broadcast that goes out now, of which so many emails are gone. */
+async function broadcast(gone: number) {
+  const user = await theAdmin()
+  const id = crypto.randomUUID()
+  await db
+    .insertInto('broadcasts')
+    .values({
+      ...{ id, name: 'Spring', segments: '[]', without: '[]', again: false },
+      ...{ way: 'background', status: 'sending', userId: user.id, userName: user.name },
+      ...{ startAt: new Date(), startedAt: new Date(), total: gone + 1, language: 'nl' },
+    } as never)
+    .execute()
+  const { id: contactId } = await person()
+  await sql`
+    insert into sent_emails (contact_id, name, code, source, broadcast_id, status, ended_at, service_id)
+    select ${contactId}, 'Spring', md5(${id} || n), '{"type":"broadcast"}', ${id}, 'sent', now(),
+      'mailjet:' || ${id} || n
+    from generate_series(1, ${gone}::int) n`.execute(db)
+  // One still waits, so it does not end.
+  await sql`
+    insert into sent_emails (contact_id, name, code, source, broadcast_id)
+    values (${contactId}, 'Spring', md5(${id}), '{"type":"broadcast"}', ${id})`.execute(db)
+  const now = () =>
+    db
+      .selectFrom('broadcasts')
+      .select(['status', 'problem', 'ignoresReports'])
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow()
+  const tellAbout = (from: number, to: number, event: object) => tellMany(id, from, to, event)
+  return { id, now, tellAbout }
+}
+
+async function tellMany(id: string, from: number, to: number, event: object) {
+  const all = Array.from({ length: to - from + 1 }, (_, n) => ({
+    ...{ ...event, CustomID: `${id}${from + n}` },
+  }))
+  expect((await report(all)).status).toBe(200)
+}
+
+test('a broadcast pauses at 5% bounces, tells who started it, and does so once', async () => {
+  const { id, now, tellAbout } = await broadcast(500)
+  await tellAbout(1, 24, full)
+  expect(await now()).toMatchObject({ status: 'sending' })
+  await tellAbout(25, 25, full)
+  expect(await now()).toMatchObject({ status: 'paused', problem: 'bounces' })
+  expect(mails).toMatchObject([{ Subject: expect.stringContaining('Spring') }])
+  expect(mails[0]!.Subject).toContain('gepauzeerd')
+
+  const json = { way: 'background' }
+  const answer = await admin(`/auth/api/broadcasts/${id}/continue`, { json })
+  expect(answer.status, await answer.text()).toBe(200)
+  expect(await now()).toMatchObject({ status: 'sending', ignoresReports: true })
+  await tellAbout(26, 40, full)
+  expect(await now()).toMatchObject({ status: 'sending' })
+  expect(mails).toHaveLength(1)
+})
+
+test('a broadcast pauses at 0.3% spam reports, but not in its first 500 emails', async () => {
+  const small = await broadcast(499)
+  await small.tellAbout(1, 40, { event: 'spam' })
+  expect(await small.now()).toMatchObject({ status: 'sending' })
+  const { now, tellAbout } = await broadcast(1000)
+  await tellAbout(1, 2, { event: 'spam' })
+  // What the service never sent, says nothing about the list.
+  await tellAbout(100, 200, { event: 'blocked', error: 'preblocked' })
+  expect(await now()).toMatchObject({ status: 'sending' })
+  await tellAbout(3, 3, { event: 'spam' })
+  expect(await now()).toMatchObject({ status: 'paused', problem: 'spam' })
+})

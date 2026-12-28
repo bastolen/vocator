@@ -31,7 +31,7 @@ import {
   useWords,
   type StatusProps,
 } from '@vocator/ui-kit'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { SkipReason } from '../../../server/src/broadcast-people.ts'
 import { sentWords } from '../contacts/sent-words.ts'
 import { useExplain, useTask } from '../use-task.ts'
@@ -413,7 +413,7 @@ function Ask({
   onDone,
 }: {
   title: string
-  intro: string
+  intro: ReactNode
   action: string
   cancel?: string
   onClose: () => void
@@ -489,11 +489,13 @@ function Current({
   const text = useWords(sendWords)
   const sent = useWords(sentWords)
   const { may } = useUser()
-  const { date } = useLanguage()
+  const { date, number } = useLanguage()
   const titleOf = useTitle()
   const countsOf = useCounts()
   const { busy, run, problem } = useTask()
   const [isStopping, setIsStopping] = useState(false)
+  /** How they want to continue, while they read what the risk is. */
+  const [asks, setAsks] = useState<'browser' | 'background'>()
   const { id, status, way, count, total, startAt, startedAt, nextTry, isWaiting } = broadcast
   const by = `\u2068${broadcast.userName}\u2069`
   const isHere = sends === id
@@ -501,8 +503,20 @@ function Current({
   const isDue = Date.parse(startAt) <= Date.now()
   const done = (total ?? 0) - (count.waiting ?? 0) - (count.sending ?? 0)
   const why = broadcast.problem
+  const { reports } = broadcast
+  function whyPaused() {
+    if ((why === 'bounces' || why === 'spam') && reports) {
+      const { sent, bounced, spam } = reports
+      const count = why === 'spam' ? spam : bounced
+      const part = number(sent && count / sent, { style: 'percent', maximumFractionDigits: 1 })
+      return text.tooMany[why](number(count), number(sent), part)
+    }
+    return text.whyPaused[why!] ?? sent.problems[why as keyof typeof sent.problems]
+  }
+  const goOnIn = async (way: 'browser' | 'background') =>
+    follow(await api<Broadcast>(`/broadcasts/${id}/continue`, { json: { way } }))
   const goOn = (way: 'browser' | 'background') =>
-    run(async () => follow(await api<Broadcast>(`/broadcasts/${id}/continue`, { json: { way } })))
+    reports ? setAsks(way) : void run(() => goOnIn(way))
   return (
     <Card id={id} tabIndex={-1} role="group" aria-label={titleOf(broadcast)}>
       <Stack>
@@ -527,7 +541,7 @@ function Current({
         )}
         {status === 'paused' && why && (
           <Notice tone={why === 'closed' ? 'wait' : 'bad'}>
-            {text.whyPaused[why] ?? sent.problems[why as keyof typeof sent.problems]}
+            {whyPaused()}
           </Notice>
         )}
         {status === 'sending' && nextTry && (
@@ -552,8 +566,8 @@ function Current({
             {status === 'paused' && (
               <Menu
                 items={[
-                  { label: text.goOnBackground, onSelect: () => void goOn('background') },
-                  { label: text.goOnHere, onSelect: () => void goOn('browser') },
+                  { label: text.goOnBackground, onSelect: () => goOn('background') },
+                  { label: text.goOnHere, onSelect: () => goOn('browser') },
                 ]}
                 trigger={(open) => (
                   <Button {...open} icon={PlayIcon} busy={busy}>
@@ -568,6 +582,23 @@ function Current({
           </div>
         )}
       </Stack>
+      {asks && (
+        <Ask
+          title={text.goOnQuestion}
+          intro={
+            <>
+              <span className="block font-semibold">{whyPaused()}</span>
+              <span className="mt-2 block">{text.goOnRisk}</span>
+            </>
+          }
+          action={text.goOnAnyway}
+          onClose={() => setAsks(undefined)}
+          onDone={async () => {
+            await goOnIn(asks)
+            setAsks(undefined)
+          }}
+        />
+      )}
       {isStopping && (
         <Ask
           title={text.stopQuestion}

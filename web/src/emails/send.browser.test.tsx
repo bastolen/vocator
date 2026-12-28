@@ -22,7 +22,7 @@ const base: Broadcast = {
   ...{ id: 'b1', emailId: 'e1', again: false, way: 'background', status: 'planned', problem: null },
   ...{ segments: [{ id: 'readers', name: 'Readers' }], without: [], userName: 'Robin' },
   ...{ startAt: now, startedAt: null, endedAt: null, createdAt: now, total: null, count: {} },
-  ...{ nextTry: null, isWaiting: false },
+  ...{ nextTry: null, isWaiting: false, reports: null },
 }
 
 interface Options {
@@ -187,4 +187,25 @@ test('who may only look sees what was sent, and an email without a version canno
   stop()
   open({ versions: [] })
   await expect.element(page.getByText('Publish this email first')).toBeVisible()
+})
+
+test('a broadcast with many bounces only goes on after a question', async () => {
+  const paused = {
+    ...({ status: 'paused', problem: 'bounces', total: 900 } as const),
+    count: { sent: 600, waiting: 300 },
+    reports: { sent: 600, bounced: 33, spam: 0 },
+  }
+  const sent = open({
+    broadcasts: [paused],
+    answer: () => ({ ...base, ...paused, problem: null, status: 'sending', reports: null }),
+  })
+  const why = 'Vocator paused it, because 33 of the 600 emails did not arrive (5.5%).'
+  await expect.element(page.getByText(why)).toBeVisible()
+  await button('Continue').click()
+  await page.getByRole('menuitem', { name: 'Continue in the background' }).click()
+  await expect.element(page.getByRole('dialog').getByText(why)).toBeVisible()
+  expect(requests(sent, '/continue')).toHaveLength(0)
+  await inDialog('Continue anyway').click()
+  await vi.waitFor(() => expect(requests(sent, '/continue')).toHaveLength(1))
+  await expect.element(button('Pause')).toBeVisible()
 })

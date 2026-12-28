@@ -150,6 +150,26 @@ export function emails(acceptLanguage?: string | null) {
       })
     },
 
+    /** Too many emails of a broadcast came back, or were marked as spam. */
+    broadcastPaused(about: {
+      name: string
+      email: string
+      isSpam: boolean
+      sent: number
+      count: number
+      link: string
+    }) {
+      const { name, email, isSpam, sent, count, link } = about
+      const { subject, spam, bounces, next, button, surprise } = text.broadcastPaused
+      const shown = (count: number) => count.toLocaleString(language)
+      const title = subject(email)
+      const what = (isSpam ? spam : bounces)(shown(count), shown(sent))
+      return make(title, {
+        ...{ title, button, surprise, preview: what, link },
+        paragraphs: [text.hello(name), what, next],
+      })
+    },
+
     /** Something about signing in changed. `link` goes to the page where people can look at it. */
     security(about: { name: string; event: SecurityEvent; address?: string; link: string }) {
       const { name, event, address, link } = about

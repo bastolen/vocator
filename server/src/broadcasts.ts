@@ -1,3 +1,4 @@
+import { emails } from '@vocator/emails'
 import type { Database, PluginContext, User } from '@vocator/plugin-kit/server'
 import { Router, type Request } from 'express'
 import {
@@ -10,6 +11,7 @@ import {
 } from 'kysely'
 import { z } from 'zod'
 import { record, type Kind } from './activity.ts'
+import { countReports, type Bounces } from './bounces.ts'
 import { addPeople, countAudience, type Audience } from './broadcast-people.ts'
 import { noEmail } from './emails.ts'
 import { fail } from './errors.ts'
@@ -28,9 +30,9 @@ interface Segment {
 export type BroadcastStatus = 'planned' | 'sending' | 'paused' | 'sent' | 'stopped'
 /**
  * Why Vocator paused a broadcast by itself: the page that sent it was closed, who sent it may not do so
- * any more, or the mail service refuses every email.
+ * any more, the mail service refuses every email, or too many came back or were marked as spam.
  */
-export type BroadcastProblem = 'closed' | 'no-right' | SendProblem
+export type BroadcastProblem = 'closed' | 'no-right' | 'bounces' | 'spam' | SendProblem
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -53,6 +55,10 @@ declare module '@vocator/plugin-kit/server' {
       userId: string | null
       userName: string
       createdAt: Generated<Date>
+      /** Someone saw how many came back, and continued it. */
+      ignoresReports: Generated<boolean>
+      /** For the email that says that it paused. */
+      language: string | null
     }
   }
 }
@@ -90,10 +96,13 @@ interface Options {
   sending: Sending
   /** How many emails go out in a second. */
   pace: () => Promise<number>
+  bounces: Pick<Bounces, 'whenPaused'>
+  publicUrl: string
 }
 
 /** Sends an email to everyone in segments, at `/auth/api/broadcasts`. */
-export function createBroadcasts({ db, allow, rules, mail, sending, pace }: Options) {
+export function createBroadcasts(options: Options) {
+  const { db, allow, rules, mail, sending, pace, bounces, publicUrl } = options
   const router = Router()
 
   async function readAudience(user: User, { email: id, ...wanted }: z.output<typeof People>) {
@@ -174,6 +183,7 @@ export function createBroadcasts({ db, allow, rules, mail, sending, pace }: Opti
           ...{ id, emailId: audience.emailId, name, again: audience.again },
           ...{ segments: JSON.stringify(segments), without: JSON.stringify(without) },
           ...{ userId: user.id, userName: user.name, ...(start && { startAt: start }) },
+          language: request.headers['accept-language']?.slice(0, 100),
           // Nobody keeps a page open for a moment that is still to come.
           way: start ? 'background' : way,
           ...(!start && way === 'browser' && { seenAt: sql<Date>`now()` }),
@@ -233,11 +243,13 @@ export function createBroadcasts({ db, allow, rules, mail, sending, pace }: Opti
     const going = await change(
       request,
       { kind: 'broadcast.continued', from: ['paused'] },
-      async (transaction, { id, startedAt }) => {
+      async (transaction, { id, startedAt, problem }) => {
+        const sawReports = problem === 'bounces' || problem === 'spam'
         await transaction
           .updateTable('broadcasts')
           .set({ status: startedAt ? 'sending' : 'planned', problem: null, way })
           .set({ seenAt: way === 'browser' ? sql`now()` : null })
+          .set(sawReports ? { ignoresReports: true } : {})
           // Before the start, it goes to the people that this person may reach.
           .set(startedAt ? {} : { userId: user.id, userName: user.name })
           .where('id', '=', id)
@@ -376,6 +388,26 @@ export function createBroadcasts({ db, allow, rules, mail, sending, pace }: Opti
       )
       .execute()
 
+  bounces.whenPaused(async (id) => {
+    const row = await db
+      .selectFrom('broadcasts')
+      .innerJoin('users', 'users.id', 'userId')
+      .select(['broadcasts.name', 'emailId', 'problem', 'broadcasts.language'])
+      .select(['users.name as to', 'users.email as address'])
+      .where('broadcasts.id', '=', id)
+      .where('users.active', '=', true)
+      .executeTakeFirst()
+    if (!row || !(await mail.canSend())) return
+    const { to, address, name, emailId, language } = row
+    const { sent, bounced, spam } = await countReports(db, id)
+    const isSpam = row.problem === 'spam'
+    const message = await emails(language).broadcastPaused({
+      ...{ name: to, email: name, isSpam, sent, count: isSpam ? spam : bounced },
+      link: `${publicUrl}/auth/emails/${emailId}?tab=send`,
+    })
+    await mail.send({ to: address, ...message })
+  })
+
   return {
     router,
 
@@ -458,6 +490,13 @@ async function list(
     .where('broadcastId', 'in', rows.map(({ id }) => id))
     .groupBy(['broadcastId', 'status'])
     .execute()
+  const reports = new Map(
+    await Promise.all(
+      rows
+        .filter(({ problem }) => problem === 'bounces' || problem === 'spam')
+        .map(async ({ id }) => [id, await countReports(db, id)] as const),
+    ),
+  )
   const closed = user.may('segments.view') ? await findClosed(db, user, rules) : undefined
   const open = (segments: Segment[]) =>
     segments.map(({ id, name }) => ({ id, name: closed && !closed.has(id) ? name : null }))
@@ -473,6 +512,8 @@ async function list(
     const isDue = status === 'planned' && startAt.getTime() <= Date.now()
     return {
       ...{ ...row, segments: open(segments), without: open(without), count },
+      /** What came back, when it paused because of that. */
+      reports: reports.get(row.id) ?? null,
       /** When all that is left waits for another try, this is the moment of the first one. */
       nextTry: next && next.getTime() > Date.now() ? next : null,
       /** Its turn came, and the command does not run now. */

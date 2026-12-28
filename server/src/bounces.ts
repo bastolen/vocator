@@ -9,13 +9,21 @@ const leastDays = 14
 /** Longer answers have nothing more to say. */
 const longestAnswer = 1000
 
+/** How many emails of a broadcast have to be gone before Vocator looks at the reports. */
+export const firstEmails = 500
+/** From this part of them on, a broadcast pauses. Mail services block senders who go over it. */
+export const mostSpam = 0.003
+export const mostBounces = 0.05
+
 type Told = (bounce: BouncedEmail) => Promise<unknown>
+type Paused = (broadcastId: string) => Promise<unknown>
 
 export type Bounces = ReturnType<typeof createBounces>
 
 /** What happens after an email did not arrive, or after someone marked it as spam. */
 export function createBounces(db: Kysely<Database>) {
   const listeners: Told[] = []
+  const pauseListeners: Paused[] = []
 
   /** Saves a report. The same one can come in more than once, and then changes nothing. */
   async function save(report: MailReport, serviceId: string) {
@@ -44,6 +52,7 @@ export function createBounces(db: Kysely<Database>) {
   }
 
   async function tell(told: BouncedEmail) {
+    if (told.broadcastId) await pauseWhenBad(told.broadcastId)
     for (const listener of listeners) {
       await listener(told).catch((error) =>
         console.error('Something after a bounce failed.', error),
@@ -59,10 +68,55 @@ export function createBounces(db: Kysely<Database>) {
         as report("serviceId" text, at timestamptz)
       where service_id = report."serviceId" and arrived_at is null`.execute(db)
 
+  async function pauseWhenBad(id: string) {
+    const { sent, bounced, spam } = await countReports(db, id)
+    if (sent < firstEmails) return
+    const problem =
+      spam / sent >= mostSpam ? 'spam' : bounced / sent >= mostBounces ? 'bounces' : undefined
+    if (!problem) return
+    const paused = await db
+      .updateTable('broadcasts')
+      .set({ status: 'paused', problem })
+      .where('id', '=', id)
+      .where('status', '=', 'sending')
+      .where('ignoresReports', '=', false)
+      .returning('id')
+      .executeTakeFirst()
+    if (!paused) return
+    for (const listener of pauseListeners) {
+      await listener(id).catch((error) => console.error('Could not tell about a broadcast.', error))
+    }
+  }
+
   return {
     ...{ save, refused, arrived },
     whenBounced: (listener: Told) => void listeners.push(listener),
+    whenPaused: (listener: Paused) => void pauseListeners.push(listener),
   }
+}
+
+export interface ReportCount {
+  sent: number
+  bounced: number
+  spam: number
+}
+
+/** What came back of a broadcast. What the mail service held back says nothing about the list. */
+export async function countReports(
+  db: Kysely<Database>,
+  broadcastId: string,
+): Promise<ReportCount> {
+  const { rows } = await sql<ReportCount>`
+    select
+      (count(*) filter (
+        where status in ('sent', 'unclear') or bounced_at is not null
+      ))::int as sent,
+      (count(*) filter (
+        where bounced_at is not null and bounce ->> 'reason' <> 'suppressed'
+      ))::int as bounced,
+      (count(*) filter (where spam_at is not null))::int as spam
+    from sent_emails where broadcast_id = ${broadcastId}`.execute(db)
+  return rows[0]!
 }
 
 const columns = [

@@ -55,6 +55,7 @@ const en = {
     hidden: 'Contacts that your role does not let you see',
     'no-address': 'Without an email address',
     blocked: 'Do not contact',
+    bounced: 'Emails do not arrive at their address',
     unsubscribed: 'Unsubscribed',
     got: 'Already got this email',
   } satisfies Reasons as Reasons,
@@ -111,6 +112,17 @@ const en = {
   stopQuestion: 'Stop this broadcast?',
   stopText: 'Who did not get it yet does not get it. You cannot continue it after this.',
   keepGoing: 'Keep it',
+  /** Why it paused by itself, with the numbers. */
+  tooMany: {
+    bounces: (count: string, sent: string, part: string) =>
+      `Vocator paused it, because ${count} of the ${sent} emails did not arrive (${part}).`,
+    spam: (count: string, sent: string, part: string) =>
+      `Vocator paused it, because ${count} of the ${sent} emails were marked as spam (${part}).`,
+  },
+  goOnQuestion: 'Continue this broadcast anyway?',
+  goOnRisk:
+    'When too many emails come back or are marked as spam, inboxes put your next emails in the spam folder, and your mail service can close your account. Look at who is in the segments first. Vocator does not pause this broadcast by itself again.',
+  goOnAnyway: 'Continue anyway',
   whyPaused: {
     closed: 'The page that sent it was closed.',
     'no-right': 'Who made it may not send emails any more. Continue it to send it yourself.',
@@ -172,6 +184,7 @@ const nl: typeof en = {
     hidden: 'Contacten die je met jouw rol niet kunt zien',
     'no-address': 'Zonder e-mailadres',
     blocked: 'Niet benaderen',
+    bounced: 'E-mails komen niet aan op hun adres',
     unsubscribed: 'Uitgeschreven',
     got: 'Kreeg deze e-mail al',
   },
@@ -226,6 +239,16 @@ const nl: typeof en = {
   stopQuestion: 'Deze broadcast stoppen?',
   stopText: 'Wie hem nog niet kreeg, krijgt hem niet meer. Je kunt hierna niet doorgaan.',
   keepGoing: 'Behouden',
+  tooMany: {
+    bounces: (count, sent, part) =>
+      `Vocator heeft hem gepauzeerd, omdat ${count} van de ${sent} e-mails niet aankwamen (${part}).`,
+    spam: (count, sent, part) =>
+      `Vocator heeft hem gepauzeerd, omdat ${count} van de ${sent} e-mails als spam zijn gemarkeerd (${part}).`,
+  },
+  goOnQuestion: 'Toch doorgaan met deze broadcast?',
+  goOnRisk:
+    'Als te veel e-mails terugkomen of als spam worden gemarkeerd, zetten inboxen je volgende e-mails in de spammap en kan je maildienst je account sluiten. Kijk eerst wie er in de segmenten zitten. Vocator pauzeert deze broadcast niet nog een keer vanzelf.',
+  goOnAnyway: 'Toch doorgaan',
   whyPaused: {
     closed: 'De pagina die hem verstuurde, is gesloten.',
     'no-right':

@@ -368,6 +368,14 @@ async function failedEntries({ db }: LoadTools): Promise<AttentionRow[]> {
   }))
 }
 
+const whyPaused: Record<string, [en: string, nl: string]> = {
+  bounces: ['Many emails did not arrive. The rest waits.', 'Veel e-mails kwamen niet aan. De rest wacht.'],
+  spam: [
+    'Too many people marked it as spam. The rest waits.',
+    'Te veel mensen markeerden hem als spam. De rest wacht.',
+  ],
+}
+
 /** Broadcasts that stopped before the end, also the ones whose page was closed. */
 async function pausedBroadcasts({ db }: LoadTools): Promise<AttentionRow[]> {
   await pauseClosed(db)
@@ -381,12 +389,15 @@ async function pausedBroadcasts({ db }: LoadTools): Promise<AttentionRow[]> {
     .execute()
   return paused.map(({ emailId, name, problem }) => {
     const isBad = problem !== null && problem !== 'closed'
+    const [detail, nl] = whyPaused[problem ?? ''] ?? [
+      isBad ? 'Something went wrong. The rest still waits.' : 'The rest still waits.',
+      isBad ? 'Er ging iets mis. De rest wacht nog.' : 'De rest wacht nog.',
+    ]
     return {
       ...{ level: isBad ? 'bad' : 'warning', icon: 'email', to: `/emails/${emailId}?tab=send` },
       text: 'The broadcast of {name} is paused',
       texts: { nl: 'De broadcast van {name} is gepauzeerd' },
-      detail: isBad ? 'Something went wrong. The rest still waits.' : 'The rest still waits.',
-      details: { nl: isBad ? 'Er ging iets mis. De rest wacht nog.' : 'De rest wacht nog.' },
+      ...{ detail, details: { nl } },
       values: { name },
       ...{ action: 'Open broadcast', actions: { nl: 'Broadcast openen' } },
     }
