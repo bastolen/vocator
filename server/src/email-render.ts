@@ -53,6 +53,7 @@ import {
 } from './email-style.ts'
 import { nowCalled } from './old-fields.ts'
 import { findOwnProblems, pluginBlocksIn, reasonOf, type PluginBlocks } from './plugin-blocks.ts'
+import { tagLink } from './utm.ts'
 
 /** A part of an email in MJML. */
 export interface Node {
@@ -816,17 +817,6 @@ export const goodLink = ({ link }: { link: string }) =>
   isGoodLink(link.trim()) ? link.trim() : undefined
 
 const isWebLink = (link: string) => /^https?:/i.test(link)
-
-/** Puts the UTM tags behind a web address. A tag that is there already stays as it is. */
-function tagLink(link: string, utm: Utm) {
-  const [, address, hash] = link.match(/^([^#]*)(.*)$/s)!
-  const tags = utmTags
-    .filter((tag) => utm[tag] && !address!.includes(`utm_${tag}=`))
-    .map((tag) => `utm_${tag}=${encodeURIComponent(utm[tag]!)}`)
-  if (!tags.length) return link
-  const start = !address!.includes('?') ? '?' : /[?&]$/.test(address!) ? '' : '&'
-  return `${address}${start}${tags.join('&')}${hash}`
-}
 
 /** Gives every link in the finished HTML its place, however someone wrote it in code. */
 const placeLinks = (html: string, putLink: PutLink) =>

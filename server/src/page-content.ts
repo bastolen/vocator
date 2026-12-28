@@ -10,6 +10,7 @@ import {
   type Problem,
 } from './email-content.ts'
 import { EmailStyle, pageWidth } from './email-style.ts'
+import { slugOf } from './slug.ts'
 
 /**
  * What a landing page is made of. Its blocks and its look are the same as those of an email, see
@@ -87,18 +88,7 @@ export function addressProblem(address: string): 'address-letters' | 'address-re
 
 /** An address that fits a name: `Café & bar` becomes `cafe-bar`. */
 export function addressFrom(name: string) {
-  const address = name
-    .replaceAll('ß', 'ss')
-    .replaceAll('ø', 'o')
-    .replaceAll('Ø', 'o')
-    .replaceAll('ł', 'l')
-    .normalize('NFKD')
-    .replace(/\p{M}/gu, '')
-    .toLowerCase()
-    .replace(/['’]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .slice(0, 80)
-    .replace(/^-+|-+$/g, '')
+  const address = slugOf(name)
   if (!address) return 'page'
   return addressProblem(address) ? `page-${address}` : address
 }

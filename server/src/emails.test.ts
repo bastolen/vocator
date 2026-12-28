@@ -134,6 +134,21 @@ test('every route needs its permission', async () => {
   expect(mails).toEqual([])
 })
 
+test('a new email has UTM tags, and its campaign follows the name', async () => {
+  const id = await make('Spring & summer')
+  const { draft } = await read(id)
+  const utm = { source: 'newsletter', medium: 'email', campaign: 'spring-summer' }
+  expect(draft.utm).toEqual(utm)
+  const copy = async (name: string) => {
+    const response = await send(`${path}/${id}/copy`, { json: { name } })
+    return (await read((await response.json()).id)).draft.utm
+  }
+  expect(await copy('Autumn')).toEqual({ ...utm, campaign: 'autumn' })
+  // What someone wrote themselves stays.
+  await save(id, { ...draft, utm: { campaign: 'mine' } }, 'Spring & summer')
+  expect(await copy('Winter')).toEqual({ campaign: 'mine' })
+})
+
 test('make, write, copy and delete an email, with entries in the activity log', async () => {
   await db.deleteFrom('activity').execute()
   const id = await make('Spring')

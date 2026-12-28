@@ -39,6 +39,7 @@ import { findPatternProblems, readContent, withPatterns } from './patterns.ts'
 import { findGone, keepPictures, picturesOf } from './pictures.ts'
 import type { Maker } from './plugin-blocks.ts'
 import { startContent, themeOf, type UsedTheme } from './themes.ts'
+import { renameCampaign, startUtm } from './utm.ts'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -133,7 +134,8 @@ export function emailsRouter({ db, allow, maker, mail, timeZone }: Options) {
     const { name, template } = NewEmail.parse(request.body)
     const id = await db.transaction().execute(async (transaction) => {
       const start = await startContent(transaction, template)
-      const id = await insert(transaction, name, start.content, request.user)
+      const content = { ...start.content, utm: startUtm(name, start.content.utm) }
+      const id = await insert(transaction, name, content, request.user)
       await record(transaction, {
         kind: 'email.made',
         userId: request.user.id,
@@ -211,7 +213,8 @@ export function emailsRouter({ db, allow, maker, mail, timeZone }: Options) {
         .where('id', '=', from)
         .executeTakeFirst()
       if (!email) throw noEmail()
-      const id = await insert(transaction, name, email.draft, request.user)
+      const draft = renameCampaign(email.draft, email.name, name)
+      const id = await insert(transaction, name, draft, request.user)
       await record(transaction, {
         kind: 'email.copied',
         userId: request.user.id,
