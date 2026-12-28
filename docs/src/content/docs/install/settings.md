@@ -26,6 +26,8 @@ docker compose up --detach
 | `MAILJET_API_KEY` and `MAILJET_SECRET_KEY` | [Mailjet](#mailjet), in the place of a mail server. Needs `MAIL_FROM` too | The one in **Settings**, **Email** |
 | `MAIL_FROM` | The first [sender](../use/email.md#senders) of the emails | The one in **Settings**, **Email** |
 | `MAIL_DKIM_RECORD` | With SMTP, the [name of the DKIM record](../use/email.md#with-smtp) for the sender in `MAIL_FROM`, such as `mail._domainkey.example.com` | The one in **Settings**, **Email** |
+| `MAIL_BOUNCE_ADDRESS` | With `SMTP_URL`, the address of the [mailbox for bounces](../use/email.md#with-smtp-a-mailbox-for-bounces). Set `MAIL_BOUNCE_MAILBOX` too | The one in **Settings**, **Email** |
+| `MAIL_BOUNCE_MAILBOX` | How to read that mailbox, such as `imaps://name:password@imap.example.com`. Write an `@` in the name as `%40`, and other characters as in `SMTP_URL`. Set `MAIL_BOUNCE_ADDRESS` too | The one in **Settings**, **Email** |
 | `MAIL_PER_SECOND` | The [most emails per second](../use/email.md#sending-speed) to contacts, from 1 to 1000 | The one in **Settings**, **Email**, or 10 |
 | `MAIL_LIMIT_EMAILS` | The most marketing emails per person of the [frequency limit](../use/email.md#frequency-limit), from 1 to 100, or `0` for no limit. Set `MAIL_LIMIT_DAYS` too | The one in **Settings**, **Email**, or no limit |
 | `MAIL_LIMIT_DAYS` | In how many days, from 1 to 365. Set `MAIL_LIMIT_EMAILS` too | The one in **Settings**, **Email** |

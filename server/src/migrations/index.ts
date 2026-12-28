@@ -62,6 +62,7 @@ import { domainChecks } from './0064-domain-checks.ts'
 import { mailSenders } from './0065-mail-senders.ts'
 import { broadcastLimit } from './0066-broadcast-limit.ts'
 import { emailApi } from './0067-email-api.ts'
+import { bounceMailboxes } from './0068-bounce-mailboxes.ts'
 
 /**
  * Every change to the database tables, in order. Vocator runs the new ones when it starts, so
@@ -131,4 +132,5 @@ export const migrations: Migrations = {
   '0065-mail-senders': mailSenders,
   '0066-broadcast-limit': broadcastLimit,
   '0067-email-api': emailApi,
+  '0068-bounce-mailboxes': bounceMailboxes,
 }

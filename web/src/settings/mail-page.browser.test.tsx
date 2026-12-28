@@ -248,3 +248,47 @@ test('a frequency limit from .env can only be read', async () => {
   await expect.element(page.getByText('In how many days')).toBeVisible()
   expect(page.getByRole('checkbox', { name: /^Limit/ }).elements()).toHaveLength(0)
 })
+
+const server = {
+  ...{ host: 'smtp.a.example', port: 465, security: 'tls', user: 'news' },
+  ...{ hasPassword: true, local: false },
+}
+const mailbox = {
+  ...{ version: 0, broken: false, inEnv: false, env: [] },
+  ...{ checkedAt: null, problem: null, heardAt: null },
+}
+const smtp = { ...example, id: 'own', kind: 'smtp', saved: server, mailbox }
+
+test('a mail server gets a mailbox for bounces in a dialog', async () => {
+  const asked = open('/services/own', { change: { services: [smtp] } })
+  await page.getByRole('button', { name: 'Set up mailbox' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabelText('Address for bounces').fill('bounces@a.example')
+  await dialog.getByLabelText('Server').fill('imap.a.example')
+  await dialog.getByLabelText('Username').fill('bounces')
+  await dialog.getByLabelText('Password', { exact: true }).fill('secret')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await expect.element(dialog).not.toBeInTheDocument()
+  expect(asked).toEqual([
+    [
+      ...['PUT', '/services/own/mailbox'],
+      {
+        ...{ address: 'bounces@a.example', version: 0 },
+        typed: {
+          ...{ host: 'imap.a.example', port: 993, security: 'tls' },
+          ...{ user: 'bounces', password: 'secret' },
+        },
+      },
+    ],
+  ])
+})
+
+test('says why a mailbox cannot be read, and who may only look has no buttons', async () => {
+  const saved = { ...server, host: 'imap.a.example', address: 'bounces@a.example' }
+  const at = '2026-12-28T10:00:00Z'
+  const broken = { ...mailbox, version: 1, saved, checkedAt: at, problem: 'login' }
+  open('/services/own', { change: { services: [{ ...smtp, mailbox: broken }] }, may: false })
+  await expect.element(page.getByText(/could not read it on/)).toBeVisible()
+  await expect.element(page.getByText(/refuses the username or password/)).toBeVisible()
+  await expect.element(page.getByRole('button', { name: 'Change mailbox' })).not.toBeInTheDocument()
+})

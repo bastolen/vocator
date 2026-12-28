@@ -58,6 +58,24 @@ export interface Service {
     turnedOnAt: string | null
     heardAt: string | null
   }
+  /** Where its emails come back, when it does not tell it itself. */
+  mailbox?: Mailbox
+}
+
+export interface Mailbox {
+  version: number
+  /** Its password cannot be read any more. */
+  broken: boolean
+  inEnv: boolean
+  /** What it is called in .env. */
+  env: string[]
+  saved?: Server & { address: string }
+  /** When the command last tried to read it. */
+  checkedAt: string | null
+  /** Why that did not work. */
+  problem: string | null
+  /** When the last email came back. */
+  heardAt: string | null
 }
 
 export interface Sender {

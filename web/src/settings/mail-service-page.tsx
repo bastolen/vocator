@@ -20,6 +20,7 @@ import { useNavigate, useParams } from 'react-router'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { nameOf, type MailData, type Server, type Service, type Titles } from './mail-data.ts'
+import { Mailbox } from './mail-mailbox.tsx'
 import { Code } from './mail-parts.tsx'
 import { securityNames, ServiceForm } from './mail-service-form.tsx'
 import { mailWords } from './mail-words.ts'
@@ -116,7 +117,11 @@ export function ServicePage({ reloadSession }: { reloadSession: () => void }) {
                   }}
                 />
               )}
-              <Reports service={service} reload={mail.reload} />
+              {service.mailbox && service.saved ? (
+                <Mailbox service={service} mailbox={service.mailbox} reload={mail.reload} />
+              ) : (
+                <Reports service={service} reload={mail.reload} />
+              )}
               {deletes && (
                 <DeleteService
                   service={service}

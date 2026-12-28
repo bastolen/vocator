@@ -9,6 +9,7 @@ import type {
 } from '@vocator/plugin-kit/server'
 import type { Generated, Kysely, Selectable } from 'kysely'
 import { z } from 'zod'
+import { openMailboxSettings } from './bounce-mailbox.ts'
 import { providerService } from './mail-providers.ts'
 import { mailjet } from './mailjet.ts'
 import { ses } from './ses.ts'
@@ -41,6 +42,8 @@ type Message = Email & {
   id?: string
   to: string
   replyTo?: string
+  /** Where it comes back to when it cannot arrive. */
+  returnTo?: string
   headers?: Record<string, string>
 }
 export type SendMail = (mail: Message) => Promise<unknown>
@@ -69,6 +72,8 @@ export interface Failure {
   maybeSent: boolean
   /** When the service says right away that the address is wrong. */
   bounce?: Bounce
+  /** How the service calls it, when it may have been sent. */
+  serviceId?: string
 }
 
 export interface Sender {
@@ -108,6 +113,8 @@ export interface MailService<S extends Record<string, Setting> = any> {
   problemOf(error: unknown): MailProblem
   /** How it tells later what happened to an email. */
   reports?: MailReports
+  /** Whether its emails come back in a mailbox, because it does not tell anything itself. */
+  hasMailbox?: boolean
   /** How it finds out whether the domain of a sender is right. */
   checkDomain?: MailProvider['checkDomain']
 }
@@ -221,6 +228,7 @@ export function openMailSettings(open: Settings, db: Kysely<Database>) {
     kinds.push(kind)
   }
   services.forEach(add)
+  const mailbox = openMailboxSettings(open, inEnv()?.service.hasMailbox)
 
   const kindOf = (id: string) => kinds.find(({ service }) => service.id === id)?.service
 
@@ -302,6 +310,7 @@ export function openMailSettings(open: Settings, db: Kysely<Database>) {
     kindOf,
     add,
     storeOf,
+    mailbox,
     accounts,
     account,
     senders,
@@ -323,7 +332,11 @@ export function openMailSettings(open: Settings, db: Kysely<Database>) {
       if (!found || !found.service || !found.values) return
       const { service, values } = found
       const { name, address } = sender
-      return { account: found.id, service, values, from: { name, address } }
+      const { values: returns } = service.hasMailbox ? await mailbox(found.id).read() : {}
+      return {
+        ...{ account: found.id, service, values, from: { name, address } },
+        returnTo: returns?.address,
+      }
     },
   }
 }
@@ -366,20 +379,28 @@ export function createMail(
     },
     async send({ sender, kind, ...mail }) {
       const found = await settings.find({ sender, kind })
-      if (found) return found.service.send(found.values, { from: found.from, ...mail })
+      if (found) {
+        const { service, values, from, returnTo } = found
+        return service.send(values, { from, returnTo, ...mail })
+      }
       if (!otherwise) throw new Error('Vocator has no mail server to send this with.')
       return otherwise(mail)
     },
     async attempt({ sender, kind, ...mail }) {
       const found = await settings.find({ sender, kind })
       if (!found && !otherwise) return { problem: 'no-service', forNow: true, maybeSent: false }
-      try {
-        const answer = found
-          ? await found.service.send(found.values, { from: found.from, ...mail })
-          : await otherwise!(mail)
+      /** What it gave back, or the error, can say how the service calls the email. */
+      const nameIn = (answer: unknown) => {
         const { id } = (answer ?? {}) as { id?: unknown }
-        const hasId = found?.service.reports && typeof id === 'string' && id
-        return hasId ? { serviceId: `${found.account}:${id}` } : {}
+        const tellsLater = found?.service.reports || found?.service.hasMailbox
+        return tellsLater && typeof id === 'string' && id
+          ? { serviceId: `${found.account}:${id}` }
+          : {}
+      }
+      try {
+        if (!found) return nameIn(await otherwise!(mail))
+        const { service, values, from, returnTo } = found
+        return nameIn(await service.send(values, { from, returnTo, ...mail }))
       } catch (error) {
         const { maybeSent = false, bounce, ...rest } = (error ?? {}) as Partial<Failure>
         // A wrong address says something about one person, and nothing about the service.
@@ -389,7 +410,11 @@ export function createMail(
         const forNow = found?.service.isForNow(error) ?? rest.forNow ?? false
         // Only the kind, because the answer of a server can have an email address in it.
         console.warn(`An email could not be sent: ${problem}.`)
-        return { problem, forNow, maybeSent, ...(bounce && { bounce }) }
+        return {
+          ...{ problem, forNow, maybeSent },
+          ...(bounce && { bounce }),
+          ...(maybeSent && nameIn(error)),
+        }
       }
     },
   }

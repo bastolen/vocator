@@ -286,6 +286,18 @@ const en = {
     'reports-limit': 'The service takes no more requests for now. Try again later.',
     'reports-refused': 'The service refused to turn on the reports.',
     'reports-need-https': 'The address of Vocator has to start with https for this.',
+    'bad-bounce-address': 'This is not an email address, such as bounces@example.com.',
+    'imap-host': 'This is not the name of a server, such as imap.example.com.',
+    'mailbox-user': 'Fill in the username of the mailbox.',
+    'mailbox-unreachable':
+      'The mail server cannot be reached. Check its name and port, and whether your server can connect to it.',
+    'mailbox-timeout':
+      'The mail server does not answer. Check its name and port, or try again later.',
+    'mailbox-tls':
+      'There is no safe connection with the mail server. Check the security and the port. If those are right, its certificate may not be.',
+    'mailbox-login':
+      'The mail server refuses the username or password. Some providers want an app password, or want you to turn on IMAP first.',
+    'mailbox-refused': 'The mail server does not let Vocator read this mailbox.',
     'mail-offline':
       'The service cannot be reached. Check what you filled in, and whether your server can connect to the internet.',
     'mail-key': 'The service refuses the key. Check both parts of it, or make a new one.',
@@ -1094,6 +1106,18 @@ const nl: typeof en = {
     'reports-limit': 'De dienst neemt nu geen verzoeken meer aan. Probeer het later opnieuw.',
     'reports-refused': 'De dienst weigerde om de rapporten aan te zetten.',
     'reports-need-https': 'Het adres van Vocator moet hiervoor met https beginnen.',
+    'bad-bounce-address': 'Dit is geen e-mailadres, zoals bounces@example.com.',
+    'imap-host': 'Dit is geen naam van een server, zoals imap.example.com.',
+    'mailbox-user': 'Vul de gebruikersnaam van de mailbox in.',
+    'mailbox-unreachable':
+      'De mailserver is niet bereikbaar. Controleer de naam en de poort, en of je server daarmee kan verbinden.',
+    'mailbox-timeout':
+      'De mailserver antwoordt niet. Controleer de naam en de poort, of probeer het later opnieuw.',
+    'mailbox-tls':
+      'Er is geen veilige verbinding met de mailserver. Controleer de beveiliging en de poort. Als die kloppen, klopt misschien het certificaat niet.',
+    'mailbox-login':
+      'De mailserver weigert de gebruikersnaam of het wachtwoord. Sommige providers willen een app-wachtwoord, of je moet IMAP daar eerst aanzetten.',
+    'mailbox-refused': 'De mailserver laat Vocator deze mailbox niet lezen.',
     'mail-offline':
       'De dienst is niet bereikbaar. Controleer wat je hebt ingevuld, en of je server verbinding heeft met internet.',
     'mail-key': 'De dienst weigert de sleutel. Controleer beide delen, of maak een nieuwe.',

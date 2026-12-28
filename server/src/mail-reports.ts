@@ -56,11 +56,9 @@ interface Options {
 
 /** Where mail services say what happened to an email, at `/webhooks/mail/<service>/<secret>`. */
 export function mailReportsRouter({
-  db,
   settings,
   address,
-  bounces,
-  patience = secondLook,
+  ...tools
 }: Options) {
   const router = Router()
 
@@ -85,44 +83,51 @@ export function mailReportsRouter({
         console.warn(`A report of ${service} was not right: ${(error as Error).message}`)
         return void response.status(400).end()
       }
-      await remember(db, service, { heardAt: new Date() })
-      await handle(found.map((report) => ({ report, serviceId: `${service}:${report.id}` })))
+      await remember(tools.db, service, { heardAt: new Date() })
+      await saveReports(tools, service, found)
       response.status(200).end()
     },
   )
 
-  async function handle(all: { report: MailReport; serviceId: string }[]) {
-    if (!all.length) return
-    const known = await findKnown(all)
-    const rest = all.filter(({ serviceId }) => !known.has(serviceId))
-    if (rest.length) {
-      await wait(patience)
-      for (const id of await findKnown(rest)) known.add(id)
-    }
-    // The others are emails of Vocator itself, or of something else with the same account.
-    const ours = all.filter(({ serviceId }) => known.has(serviceId))
-    const arrived = ours.filter(({ report }) => report.kind === 'arrived')
-    if (arrived.length) {
-      await bounces.arrived(arrived.map(({ report: { at }, serviceId }) => ({ serviceId, at })))
-    }
-    for (const { report, serviceId } of ours) {
-      if (report.kind !== 'arrived') await bounces.save(report, serviceId)
-    }
-  }
-
-  const findKnown = async (all: { serviceId: string }[]) =>
-    new Set(
-      (
-        await db
-          .selectFrom('sentEmails')
-          .select('serviceId')
-          .where('serviceId', 'in', all.map(({ serviceId }) => serviceId))
-          .execute()
-      ).map(({ serviceId }) => serviceId!),
-    )
-
   return router
 }
+
+/** Saves what happened to emails of Vocator, and gives how many it knew. */
+export async function saveReports(
+  { db, bounces, patience = secondLook }: Pick<Options, 'db' | 'bounces' | 'patience'>,
+  service: string,
+  reports: MailReport[],
+) {
+  const all = reports.map((report) => ({ report, serviceId: `${service}:${report.id}` }))
+  if (!all.length) return 0
+  const known = await findKnown(db, all)
+  const rest = all.filter(({ serviceId }) => !known.has(serviceId))
+  if (rest.length) {
+    await wait(patience)
+    for (const id of await findKnown(db, rest)) known.add(id)
+  }
+  // The others are emails of Vocator itself, or of something else with the same account.
+  const ours = all.filter(({ serviceId }) => known.has(serviceId))
+  const arrived = ours.filter(({ report }) => report.kind === 'arrived')
+  if (arrived.length) {
+    await bounces.arrived(arrived.map(({ report: { at }, serviceId }) => ({ serviceId, at })))
+  }
+  for (const { report, serviceId } of ours) {
+    if (report.kind !== 'arrived') await bounces.save(report, serviceId)
+  }
+  return ours.length
+}
+
+const findKnown = async (db: Kysely<Database>, all: { serviceId: string }[]) =>
+  new Set(
+    (
+      await db
+        .selectFrom('sentEmails')
+        .select('serviceId')
+        .where('serviceId', 'in', all.map(({ serviceId }) => serviceId))
+        .execute()
+    ).map(({ serviceId }) => serviceId!),
+  )
 
 /** Saves when a service told something, or when someone turned its reports on. */
 export const remember = (

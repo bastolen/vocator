@@ -18,7 +18,8 @@ import { SenderFields, technical, TestedEnd, useTested } from './mail-parts.tsx'
 import { mailWords } from './mail-words.ts'
 
 /** The usual port for each. */
-const ports = { tls: 465, starttls: 587 }
+const smtpPorts = { tls: 465, starttls: 587 }
+type Ports = typeof smtpPorts
 export const securityNames = { tls: 'TLS', starttls: 'STARTTLS' }
 
 const isLocal = (host: string) =>
@@ -27,7 +28,10 @@ const isLocal = (host: string) =>
 const emptyServer = { host: '', port: '', security: 'tls' as Security, user: '', password: '' }
 type TypedServer = typeof emptyServer
 
-function serverOf(saved?: Server): TypedServer {
+export const portNumber = ({ port, security }: TypedServer, ports: Ports) =>
+  port ? Number(port) : ports[security]
+
+export function serverOf(saved?: Server, ports = smtpPorts): TypedServer {
   if (!saved) return emptyServer
   const { host, port, security, user } = saved
   // Only when it is an unusual one, so another choice for the security also changes it.
@@ -67,8 +71,7 @@ export function ServiceForm({
   // The one in .env can still be without a service, and then it is the first to use this one.
   const envSender = senders.find(({ inEnv, service }) => inEnv && !service)
   const texts = { ...savedTexts, ...typed[kind.id] }
-  const port = server.port ? Number(server.port) : ports[server.security]
-  const smtp = way === 'url' ? { url } : { ...server, port }
+  const smtp = way === 'url' ? { url } : { ...server, port: portNumber(server, smtpPorts) }
   const isChanged =
     !service ||
     !service.saved ||
@@ -176,7 +179,7 @@ export function ServiceForm({
                 <ServerFields
                   server={server}
                   saved={savedServer}
-                  at={at}
+                  at={(code) => at(code === 'host' ? 'smtp-host' : code)}
                   onChange={(change) => {
                     setServer((before) => ({ ...before, ...change }))
                     clear()
@@ -296,23 +299,32 @@ function KindFields({
   })
 }
 
-/** The fields of a mail server. */
-function ServerFields({
-  server: { host, port, security, user, password },
+/** The fields of a mail server, to send with or to read a mailbox. */
+export function ServerFields({
+  server,
   saved,
+  ports = smtpPorts,
+  texts,
+  needsLogin,
   at,
   onChange,
 }: {
   server: TypedServer
   saved?: Server
+  ports?: Ports
+  /** In the place of the ones for sending. */
+  texts?: { server: string; user: string } & Record<Security, string>
+  needsLogin?: boolean
+  /** The mistake with this code, or `host` for the server. */
   at: (code: string) => string | undefined
   onChange: (change: Partial<TypedServer>) => void
 }) {
   const text = useWords(words)
+  const { host, port, security, user, password } = server
   const keepsPassword =
     saved?.hasPassword &&
     saved.host === host &&
-    saved.port === (port ? Number(port) : ports[security]) &&
+    saved.port === portNumber(server, ports) &&
     saved.security === security &&
     saved.user === user
   return (
@@ -320,11 +332,11 @@ function ServerFields({
       <Field
         {...technical}
         label={text.server}
-        hint={isLocal(host) ? text.serverOwn : text.serverHint}
+        hint={isLocal(host) ? text.serverOwn : (texts?.server ?? text.serverHint)}
         maxLength={253}
         required
         value={host}
-        error={at('smtp-host')}
+        error={at('host')}
         onChange={(event) => onChange({ host: event.target.value.trim() })}
       />
       <Radios
@@ -332,8 +344,11 @@ function ServerFields({
         value={security}
         onChange={(security) => onChange({ security })}
         options={[
-          { value: 'tls', label: securityNames.tls, detail: text.tlsText },
-          { value: 'starttls', label: securityNames.starttls, detail: text.startTlsText },
+          { value: 'tls', label: securityNames.tls, detail: texts?.tls ?? text.tlsText },
+          {
+            ...{ value: 'starttls', label: securityNames.starttls },
+            detail: texts?.starttls ?? text.startTlsText,
+          },
         ]}
       />
       <Field
@@ -350,12 +365,14 @@ function ServerFields({
       <Field
         {...technical}
         label={text.username}
-        hint={text.usernameHint}
+        hint={texts?.user ?? text.usernameHint}
         maxLength={500}
+        required={needsLogin}
+        error={at('mailbox-user')}
         value={user}
         onChange={(event) => onChange({ user: event.target.value.trim() })}
       />
-      {user && (
+      {(user || needsLogin) && (
         <PasswordField
           {...technical}
           // So a browser does not fill in the password for Vocator itself.

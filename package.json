@@ -17,6 +17,7 @@
     "duplicate:find": "node --import ./server/src/development-database.ts server/src/cli.ts duplicate:find",
     "cleanup:run": "node --import ./server/src/development-database.ts server/src/cli.ts cleanup:run",
     "api:app:notify": "node --import ./server/src/development-database.ts server/src/cli.ts api:app:notify",
+    "bounce:read": "node --import ./server/src/development-database.ts server/src/cli.ts bounce:read",
     "domain:check": "node --import ./server/src/development-database.ts server/src/cli.ts domain:check",
     "import:run": "node --import ./server/src/development-database.ts server/src/cli.ts import:run",
     "dev:examples": "node server/src/examples.ts",

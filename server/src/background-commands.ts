@@ -89,6 +89,11 @@ never happens twice.`,
       return true
     },
   },
+  'bounce:read': {
+    more: `Vocator then stops sending to addresses that do not work. It only looks at emails that came in since the
+last time, and never changes or deletes anything in the mailbox.`,
+    work: async ({ openApp, signal, log }) => (await openApp()).mailboxes.run(signal, log),
+  },
   'domain:check': {
     more: 'The dashboard and the page about email then show what is wrong. It never stops an email.',
     async work({ openApp, log }) {
