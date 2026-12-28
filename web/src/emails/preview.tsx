@@ -19,6 +19,7 @@ import { sentWords } from '../contacts/sent-words.ts'
 import { usePhone } from '../use-phone.ts'
 import { useQuickTask } from '../use-task.ts'
 import { words } from '../words.ts'
+import { dataFields } from '../../../server/src/email-content.ts'
 import { fillIn, nameOf, type Content as Written, type Email, type Person } from './draft.ts'
 import { emailWords } from './words.ts'
 
@@ -217,7 +218,14 @@ export function Preview({
       {person === 'contact' && contact ? (
         <InboxOf {...{ id: email.id, which, revision, contact: contact.id }} />
       ) : (
-        <Inbox {...shown} person={known === 'tags' ? known : email.people[known]} />
+        <Inbox
+          {...shown}
+          person={
+            known === 'tags'
+              ? known
+              : { ...email.people[known], ...(known === 'sample' && dataFields(content)) }
+          }
+        />
       )}
       <Frame
         {...{ email, which, revision, person: known, width }}

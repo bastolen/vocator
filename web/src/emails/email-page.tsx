@@ -1,5 +1,5 @@
 import { PaperPlaneTiltIcon, PencilSimpleIcon } from '@phosphor-icons/react'
-import { api, MergeFieldsContext, useApi, useUser } from '@vocator/plugin-kit/screen'
+import { api, MergeFieldsContext, useApi, useMergeFields, useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
   Content,
@@ -15,8 +15,9 @@ import {
   useLanguage,
   useWords,
 } from '@vocator/ui-kit'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { dataPrefix } from '../../../server/src/email-content.ts'
 import { renameCampaign } from '../../../server/src/utm.ts'
 import { EntryChoice } from '../forms/entry-choice.tsx'
 import { Named } from '../forms/form-menu.tsx'
@@ -92,6 +93,21 @@ function useTab(first: Tab) {
       { replace: true },
     )
   return { tab: wanted ?? first, which: search.get('version') ?? 'draft', go }
+}
+
+/** The merge tags, also those of the extra data that this email says it can get. */
+function useWithData({ data }: Email['draft']) {
+  const text = useWords(emailWords)
+  const others = useMergeFields()
+  return useMemo(
+    () => [
+      ...others,
+      ...(data ?? []).map(({ name }) => ({
+        ...{ id: `${dataPrefix}${name}`, label: name, group: text.extraData },
+      })),
+    ],
+    [others, data, text],
+  )
 }
 
 /** For someone who may only look. */
@@ -193,6 +209,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
 
   const { content, problems } = state
   const say = useSay(content.blocks)
+  const fields = useWithData(content)
   // Nobody has to see what is missing before they want to publish. But a picture or a
   // pattern that someone deleted was there before, so nobody expects that.
   const shown = problems.filter(
@@ -300,12 +317,14 @@ function EditEmail({ email, reload, canEmail }: Props) {
       >
         {tab === 'send' && <Send email={email} canEmail={canEmail} />}
         {tab === 'results' && <Results email={email} />}
-        {tab === 'details' && (
-          <Details {...{ email, draft, content, errorOf }} {...state} />
-        )}
-        {tab === 'editor' && (
-          <Write draft={draft} content={content} problems={problems} open={shown} say={say} />
-        )}
+        <MergeFieldsContext value={fields}>
+          {tab === 'details' && (
+            <Details {...{ email, draft, content, errorOf }} {...state} />
+          )}
+          {tab === 'editor' && (
+            <Write draft={draft} content={content} problems={problems} open={shown} say={say} />
+          )}
+        </MergeFieldsContext>
         {tab === 'preview' && (
           <Preview
             email={email}

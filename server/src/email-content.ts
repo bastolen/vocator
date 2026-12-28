@@ -23,11 +23,11 @@ export interface KnownFields {
 
 /**
  * Whether nothing can fill in this field. The fields of a contact and of the email itself are always
- * there. Another one can come with a campaign or from a plugin, and without that people read the
- * words for an empty field.
+ * there, and the email says which extra data it can get. Another one can come with a campaign or
+ * from a plugin, and without that people read the words for an empty field.
  */
 const isMissing = (id: string, { ids, complete }: KnownFields) =>
-  !ids.has(id) && (complete || /^(contact|email):/.test(id) || !ids.size)
+  !ids.has(id) && (complete || /^(contact|email|data):/.test(id) || !ids.size)
 
 /** PostgreSQL cannot keep these in JSON: a zero, and half of a character that takes two. */
 export const Words = (most: number) =>
@@ -338,6 +338,19 @@ export const manySelectors = {
   params: { problem: 'size' },
 }
 
+/** What an app can send along with an email, such as an order number. */
+const ExtraData = z.object({
+  name: z.string().regex(/^[a-z][a-z0-9_]{0,59}$/),
+  /** What a preview and a test show. */
+  example: Words(200),
+})
+export type ExtraData = z.infer<typeof ExtraData>
+export const mostExtraData = 50
+/** In front of the name in a merge tag. */
+export const dataPrefix = 'data:'
+export const dataFields = ({ data = [] }: { data?: ExtraData[] }): Person =>
+  Object.fromEntries(data.map(({ name, example }) => [`${dataPrefix}${name}`, example]))
+
 export const Content = z
   .object({
     format: z.literal(3),
@@ -349,6 +362,12 @@ export const Content = z
     /** Where answers go. Without it, that is the sender. */
     replyTo: Words(254).optional(),
     utm: Utm.optional(),
+    /** What an app can send along with it. Each name is in it once. */
+    data: z
+      .array(ExtraData)
+      .max(mostExtraData)
+      .refine((all) => new Set(all.map(({ name }) => name)).size === all.length)
+      .optional(),
     /** Whether links go through Vocator, so it can count clicks. Without it, they do. */
     clicks: z.boolean().optional(),
     /** How opens count. Without it, the settings decide. */
@@ -708,9 +727,10 @@ function pictureProblems(
  * field that is written well is good.
  */
 export function findProblems(
-  { subject, preview, replyTo, blocks, mjml }: Content,
-  known?: KnownFields,
+  { subject, preview, replyTo, blocks, mjml, data }: Content,
+  always?: KnownFields,
 ): Problem[] {
+  const known = always && { ids: new Set([...always.ids, ...Object.keys(dataFields({ data }))]) }
   const problems: Problem[] = []
   if (isEmpty(subject)) problems.push({ at: 'subject', problem: 'empty' })
   for (const [at, parts] of Object.entries({ subject, preview })) {

@@ -2,6 +2,7 @@ import { useApi } from '@vocator/plugin-kit/screen'
 import { Columns, Content, Page, SelectField, Stack, useWords } from '@vocator/ui-kit'
 import { useParams, useSearchParams } from 'react-router'
 import { useWhen } from '../when.ts'
+import { dataFields } from '../../../server/src/email-content.ts'
 import type { Email } from './draft.ts'
 import { Frame, Inbox, useVersions } from './preview.tsx'
 import { emailWords } from './words.ts'
@@ -77,7 +78,7 @@ function Side({
         <p className="text-small text-text-muted">
           {text.by(when.moment(made.at), `\u2068${made.by}\u2069`)}
         </p>
-        <Inbox {...(version ?? email.draft)} person={email.people.sample} />
+        <Inbox {...(version ?? email.draft)} person={{ ...email.people.sample, ...dataFields(email.draft) }} />
       </div>
       <Frame email={email} which={which} revision={email.revision} person="sample" width="phone" />
     </Stack>

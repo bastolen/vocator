@@ -3,6 +3,7 @@ import { Field, MergeTextField, Section, Stack, useWords, type TextPart } from '
 import { useWide } from '../use-phone.ts'
 import { Advanced } from './advanced.tsx'
 import type { Content, Draft, Email } from './draft.ts'
+import { ExtraData } from './extra-data.tsx'
 import { InboxCard } from './inbox-card.tsx'
 import { ResultsSummary } from './results.tsx'
 import { SenderOf } from './sender.tsx'
@@ -86,6 +87,11 @@ export function Details({
           }}
         />
         <hr className="border-line" />
+        <ExtraData
+          data={content.data ?? noData}
+          onChange={(data) => set({ data: data.length ? data : undefined })}
+        />
+        <hr className="border-line" />
         <Advanced usual={email.usualOpens} content={content} onChange={set} />
       </Stack>
       {wide && <div className="sticky top-6">{inbox}</div>}
@@ -100,6 +106,8 @@ export function Details({
     </Stack>
   )
 }
+
+const noData: NonNullable<Content['data']> = []
 
 /** Without formatting, both are the same. */
 const known = (parts: TextPart[]) => parts as Content['subject']

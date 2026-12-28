@@ -258,3 +258,30 @@ test('under Advanced, an email can count opens and clicks in its own way', async
   await expect.poll(() => Object.keys(saved(sent)!.body.content)).not.toContain('clicks')
   expect(Object.keys(saved(sent)!.body.content)).not.toContain('opens')
 })
+
+test('extra data gives merge tags, and shows its example in the inbox', async () => {
+  const subject = [{ type: 'field' as const, field: 'data:order_number', fallback: '' }]
+  const sent = open('page', { draft: { ...draft, subject } })
+  await page.getByRole('button', { name: 'Add extra data' }).click()
+  // The place to type is ready.
+  await userEvent.keyboard('Order número')
+  const row = page.getByRole('group', { name: 'order_numero' })
+  await expect.element(row.getByRole('textbox', { name: 'Name' })).toHaveValue('order_numero')
+  await row.getByRole('textbox', { name: 'Name' }).fill('order_number')
+  await page.getByRole('textbox', { name: 'Example' }).fill('1042')
+  const data = [{ name: 'order_number', example: '1042' }]
+  await expect.poll(() => saved(sent)?.body.content.data).toEqual(data)
+  await page.getByRole('combobox', { name: 'Shown with' }).click()
+  await page.getByRole('option', { name: /Robin Bell/ }).click()
+  await expect.poll(inboxText).toMatch(/1042/)
+
+  // The second one with the same name is not saved.
+  await page.getByRole('button', { name: 'Add extra data' }).click()
+  await userEvent.keyboard('order_number')
+  await expect.element(page.getByText('There is already extra data with this name.')).toBeVisible()
+  expect(saved(sent)!.body.content.data).toEqual(data)
+  await page.getByRole('button', { name: 'Delete order_number' }).last().click()
+  await page.getByRole('button', { name: 'Delete order_number' }).click()
+  await expect.element(page.getByRole('button', { name: 'Add extra data' })).toHaveFocus()
+  await expect.poll(() => Object.keys(saved(sent)!.body.content)).not.toContain('data')
+})
