@@ -18,6 +18,7 @@ the examples below.
 | [`vocator bulk-change:run`](#change-many-contacts) | Changes many contacts at once | On a schedule |
 | [`vocator import:run`](#import-large-files) | Checks and imports large files | On a schedule |
 | [`vocator duplicate:find`](#find-duplicates) | Looks for possible duplicates | On a schedule |
+| [`vocator api:app:notify`](#warn-about-apps) | Emails people about apps that stop soon | On a schedule |
 | [`vocator cleanup:run`](#clean-up) | Deletes what is too old | On a schedule |
 | [`vocator plugin:add`, `plugin:list` and `plugin:remove`](#plugins) | Installs, shows and removes plugins | When you want another plugin |
 
@@ -35,6 +36,7 @@ with cron. Run `crontab -e` on the server and add a line for each command:
 * * * * * cd /path/to/vocator && docker compose exec -T vocator vocator bulk-change:run > /dev/null
 * * * * * cd /path/to/vocator && docker compose exec -T vocator vocator import:run > /dev/null
 */5 * * * * cd /path/to/vocator && docker compose exec -T vocator vocator duplicate:find > /dev/null
+0 8 * * * cd /path/to/vocator && docker compose exec -T vocator vocator api:app:notify > /dev/null
 0 3 * * * cd /path/to/vocator && docker compose exec -T vocator vocator cleanup:run > /dev/null
 ```
 
@@ -47,7 +49,7 @@ Without Docker, the lines look like this:
 Cron looks for programs in only a few folders. If it cannot find `docker` or `node`, write the whole path, which
 `which docker` or `which node` shows.
 
-These times are examples: every 15 minutes, every minute, every 5 minutes, and every night at 3. `> /dev/null` leaves
+These times are examples: every 15 minutes, every minute, every 5 minutes, every morning at 8, and every night at 3. `> /dev/null` leaves
 out what a command says when all is well, so cron only sends an email about an error. A command that could not do
 everything ends with exit code 1.
 
@@ -67,7 +69,8 @@ general settings for this page, and nobody can start a command there.
 | `bulk-change:run` | A change of more than 500 contacts waits. The list of contacts says so |
 | `import:run` | A file with more than 500 rows waits. The page of the import says so |
 | `duplicate:find` | With more than 500 contacts, a new rule finds nothing in the contacts that you have |
-| `cleanup:run` | Old sign-ins, old entries of the activity log and values of deleted fields stay in the database |
+| `api:app:notify` | Nobody hears that an app for the API stops soon |
+| `cleanup:run` | Old sign-ins, old entries of the activity log, old requests of apps and values of deleted fields stay in the database |
 
 :::caution
 Always put `cleanup:run` on a schedule. It deletes names, email addresses and IP addresses that you do not want to keep
@@ -169,6 +172,15 @@ It compares contacts for [possible duplicates](../use/duplicates.md): with a rul
 another default country, and when a plugin changed contacts. Vocator does this right away with at most 500 contacts. When
 someone adds or changes one contact, Vocator always looks for duplicates of that contact right away.
 
+## Warn about apps
+
+```bash
+docker compose exec vocator vocator api:app:notify
+```
+
+It sends an email 14 days and 1 day before the last day of an [app for the API](../use/apps.md#before-the-last-day), to
+who made it. Run it once a day. It never sends the same warning twice.
+
 ## Clean up
 
 ```bash
@@ -182,6 +194,7 @@ It deletes for good:
 - the values of [contact fields](../use/contact-fields.md) that someone deleted 30 days ago
 - what Vocator remembers about a change of many contacts, a day after it ended. The timelines keep what changed
 - the rows of old [imports](../use/import.md)
+- the [requests of apps](../use/apps.md#see-what-an-app-does) of more than 7 days ago, and their old keys
 
 ## Plugins
 

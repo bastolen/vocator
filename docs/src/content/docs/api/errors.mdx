@@ -1,0 +1,34 @@
+---
+title: Errors
+description: What the API answers when something is not right.
+sidebar:
+  order: 2
+---
+
+import ApiErrors from '../../../components/ApiErrors.astro'
+
+An error has a status of 400 or higher, and always looks the same, as in
+[RFC 9457](https://www.rfc-editor.org/rfc/rfc9457):
+
+```json
+{
+  "type": "https://docs.vocator.app/api/errors/#check-input",
+  "title": "Something in the request is not right",
+  "status": 422,
+  "code": "check-input",
+  "detail": "The list \"errors\" says which fields are not right, and why.",
+  "errors": [{ "field": "email", "message": "Invalid email address" }]
+}
+```
+
+Let your code look at `code`, because it never changes. The other texts are for people, in English, and
+can become clearer later. Only `check-input` has the list `errors`.
+
+With status 429 or 500 you can send the same request again. With 429, first wait as many seconds as the
+header `Retry-After` says. For any other error, change something first.
+
+## All codes
+
+A request can have codes of its own too, also one of a plugin.
+
+<ApiErrors />

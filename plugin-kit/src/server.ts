@@ -372,6 +372,60 @@ export type ContactsMerged = (
   contacts: { oldId: string; contactId: string },
 ) => Promise<void>
 
+/** The app that sent a request to the API. */
+export interface ApiApp {
+  id: string
+  /** What people call it, such as "Webshop". */
+  name: string
+  /** What the app may do, such as `contacts.view`. An app is never limited to items of its own. */
+  permissions: string[]
+  may(permission: string): boolean
+}
+
+/** Checks what is in a request, and describes it in the documentation. A Zod 4 schema is one. */
+export interface ApiSchema<Output = any> {
+  '~standard': {
+    validate(value: unknown): unknown
+    jsonSchema: Record<'input' | 'output', (options: { target: any }) => Record<string, unknown>>
+    types?: { output: Output } | undefined
+  }
+}
+
+/** A request that apps can send to the API. Everything in it is in English, also the errors. */
+export interface ApiRequest<Params = any, Query = any, Body = any, Answer = any> {
+  /** A `GET` only reads. Anything else runs in one transaction, so an error undoes all of it. */
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  /** Such as `/greetings/{id}`. */
+  path: string
+  /** One with `"api": true` in the package.json, or `null` when every app may send it. */
+  permission: string | null
+  title: string
+  description: string
+  /** Leaves this request out of the limit per minute of the app. It is still in its log. */
+  unlimited?: boolean
+  /** What is between { and } in the path. Every value is a text. */
+  params?: ApiSchema<Params>
+  /** What comes after the ? in the address. Every value is a text, or a list of them. */
+  query?: ApiSchema<Query>
+  /** The JSON in the request. */
+  body?: ApiSchema<Body>
+  /** What comes back, as JSON. What is not in it is left out. Without it, there is no answer. */
+  answer?: ApiSchema<Answer>
+  /** For in the documentation. */
+  example?: { body?: unknown; answer?: unknown }
+  /** Throw an error with a `status` from 400 to 499, a `code` and a message to refuse something. */
+  run(request: {
+    app: ApiApp
+    params: Params
+    query: Query
+    body: Body
+    /** Use only this one, because it is the transaction. */
+    db: Kysely<Database>
+    /** The address that the request came from. */
+    address?: string
+  }): Promise<Answer>
+}
+
 /** What Vocator gives to the server part of a plugin. */
 export interface PluginContext {
   /** An Express router. Its routes live under `/auth/api/plugins/<id>`, only for logged-in users. */
@@ -461,6 +515,15 @@ export interface PluginContext {
    * Values of sensitive fields do not come here.
    */
   addExportFormat(key: string, format: ExportFormat): void
+  /**
+   * Adds a request to the API, under `/api/v1/plugins/<id>`. Vocator checks the key, the permission,
+   * the limit and what is in the request, writes it in the log of the app and adds it to the
+   * documentation. The key says which one it is in the log, such as `greetings.list`.
+   */
+  addApiRequest<Params, Query, Body, Answer>(
+    key: string,
+    request: ApiRequest<Params, Query, Body, Answer>,
+  ): void
   /**
    * Adds a way to send email to the page about email, next to those of Vocator. One for each plugin.
    * It is used once an administrator chooses it.

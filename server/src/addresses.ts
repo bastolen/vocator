@@ -244,6 +244,10 @@ function isWide(range: string) {
   return size !== undefined && Number(size) < (isIP(address) === 6 ? 16 : 8)
 }
 
+/** Whether an address is in one of these ranges. */
+export const rangesCover = (ranges: string[], address: string | undefined) =>
+  makeList(ranges.map((address) => ({ address, name: '' })))(address)
+
 /** Makes a quick check for whether an address is on the list. */
 function makeList(allowed: Allowed[]) {
   // Apart, because in one list a range of IPv6 such as ::/64 would let in all of IPv4.

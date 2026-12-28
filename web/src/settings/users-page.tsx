@@ -30,11 +30,13 @@ import {
   Status,
   Table,
   toast,
+  useLanguage,
   useWords,
   type MenuItem,
 } from '@vocator/ui-kit'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import { appWords } from '../apps/words.ts'
 import { usePhone } from '../use-phone.ts'
 import { useRoleName } from '../use-role-name.ts'
 import { useQuickTask, useTask } from '../use-task.ts'
@@ -651,7 +653,11 @@ function DeleteUser({
   onDeleted: () => void
 }) {
   const text = useWords(words)
+  const own = useWords(appWords)
+  const { locale } = useLanguage()
   const { busy, run, problem } = useTask()
+  const apps = useApi<{ id: string; name: string }[]>(`/users/${user.id}/apps`).data ?? []
+  const names = new Intl.ListFormat(locale).format(apps.map(({ name }) => `\u2068${name}\u2069`))
   return (
     <DeleteDialog
       open
@@ -664,7 +670,13 @@ function DeleteUser({
       title={text.deleteQuestion(user.name)}
       deleteLabel={text.deleteUser}
     >
-      {problem ?? text.deleteUserText(firstName(user))}
+      {problem ??
+        [
+          text.deleteUserText(firstName(user)),
+          apps.length > 0 && own.appsStay(firstName(user), apps.length, names),
+        ]
+          .filter(Boolean)
+          .join(' ')}
     </DeleteDialog>
   )
 }

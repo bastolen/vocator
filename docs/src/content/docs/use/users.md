@@ -27,6 +27,9 @@ The link works once, for 48 hours. You can make a new one in the menu behind the
 | Stop them from signing in, and keep the account | **Switch off** |
 | Remove the account for good | **Delete** |
 
+When someone made [apps for the API](apps.md), those keep working after **Switch off** and **Delete**.
+Vocator says which ones these are before you delete someone.
+
 Switching someone off signs them out at once. Their work stays. You cannot change your own role,
 switch yourself off or delete yourself, so there is always an administrator.
 

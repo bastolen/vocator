@@ -19,6 +19,8 @@ export interface Permission extends Titled {
   owned: boolean
   /** Another permission that a role gets with this one, because it is of no use without it. */
   needs?: string
+  /** Whether an app can have it too, for the API. */
+  api?: boolean
   /** The plugin that added it to a category of Vocator, so nobody takes it for one of Vocator. */
   plugin?: Titled
 }
@@ -45,19 +47,19 @@ export const corePermissions: PermissionGroup[] = [
     ...{ id: 'contacts', title: 'Contacts', titles: { nl: 'Contacten' }, plugin: false },
     permissions: [
       {
-        ...{ key: 'contacts.view', ...usualTitles.view!, owned: true },
+        ...{ key: 'contacts.view', api: true, ...usualTitles.view!, owned: true },
         description: 'See contacts with their details, tags, owner, notes and timeline.',
         descriptions: { nl: 'Contacten zien, met hun gegevens, tags, eigenaar, notities en tijdlijn.' },
       },
       {
-        ...{ key: 'contacts.edit', ...usualTitles.edit!, owned: true, needs: 'contacts.view' },
+        ...{ key: 'contacts.edit', api: true, ...usualTitles.edit!, owned: true, needs: 'contacts.view' },
         description: 'Add contacts, change their details, tags and owner, and write notes.',
         descriptions: {
           nl: 'Contacten toevoegen, hun gegevens, tags en eigenaar wijzigen, en notities schrijven.',
         },
       },
       {
-        ...{ key: 'contacts.delete', ...usualTitles.delete!, owned: true, needs: 'contacts.view' },
+        ...{ key: 'contacts.delete', api: true, ...usualTitles.delete!, owned: true, needs: 'contacts.view' },
         description: 'Delete contacts for good.',
         descriptions: { nl: 'Contacten definitief verwijderen.' },
       },
@@ -68,7 +70,7 @@ export const corePermissions: PermissionGroup[] = [
         descriptions: { nl: 'Contacten downloaden als bestand. Vocator vraagt om het wachtwoord.' },
       },
       {
-        ...{ key: 'contacts.sensitive', title: 'See sensitive fields' },
+        ...{ key: 'contacts.sensitive', api: true, title: 'See sensitive fields' },
         ...{ titles: { nl: 'Gevoelige velden zien' }, owned: false, needs: 'contacts.view' },
         description: 'See and change the values of fields that are marked as sensitive.',
         descriptions: {
@@ -81,17 +83,17 @@ export const corePermissions: PermissionGroup[] = [
     ...{ id: 'fields', title: 'Contact fields', titles: { nl: 'Contactvelden' }, plugin: false },
     permissions: [
       {
-        ...{ key: 'fields.view', ...usualTitles.view!, owned: false },
+        ...{ key: 'fields.view', api: true, ...usualTitles.view!, owned: false },
         description: 'See the settings of contact fields.',
         descriptions: { nl: 'De instellingen van contactvelden zien.' },
       },
       {
-        ...{ key: 'fields.edit', ...usualTitles.edit!, owned: false, needs: 'fields.view' },
+        ...{ key: 'fields.edit', api: true, ...usualTitles.edit!, owned: false, needs: 'fields.view' },
         description: 'Add, change and order contact fields.',
         descriptions: { nl: 'Contactvelden toevoegen, wijzigen en ordenen.' },
       },
       {
-        ...{ key: 'fields.delete', ...usualTitles.delete!, owned: false, needs: 'fields.view' },
+        ...{ key: 'fields.delete', api: true, ...usualTitles.delete!, owned: false, needs: 'fields.view' },
         description: 'Delete contact fields, bring them back and erase their values.',
         descriptions: {
           nl: 'Contactvelden verwijderen, terugzetten en hun waarden wissen.',
@@ -108,12 +110,12 @@ export const corePermissions: PermissionGroup[] = [
     plugin: false,
     permissions: [
       {
-        ...{ key: 'duplicates.view', ...usualTitles.view!, owned: false },
+        ...{ key: 'duplicates.view', api: true, ...usualTitles.view!, owned: false },
         description: 'See the rules that say when two contacts are the same person.',
         descriptions: { nl: 'De regels zien die bepalen wanneer twee contacten dezelfde zijn.' },
       },
       {
-        ...{ key: 'duplicates.edit', ...usualTitles.edit!, owned: false, needs: 'duplicates.view' },
+        ...{ key: 'duplicates.edit', api: true, ...usualTitles.edit!, owned: false, needs: 'duplicates.view' },
         description:
           'Add, change and order duplicate rules. A rule can let new details change contacts, also those of others.',
         descriptions: {
@@ -121,7 +123,7 @@ export const corePermissions: PermissionGroup[] = [
         },
       },
       {
-        ...{ key: 'duplicates.delete', ...usualTitles.delete! },
+        ...{ key: 'duplicates.delete', api: true, ...usualTitles.delete! },
         ...{ owned: false, needs: 'duplicates.view' },
         description: 'Delete duplicate rules.',
         descriptions: { nl: 'Deze regels verwijderen.' },
@@ -132,7 +134,7 @@ export const corePermissions: PermissionGroup[] = [
     ...{ id: 'segments', title: 'Segments', titles: { nl: 'Segmenten' }, plugin: false },
     permissions: [
       {
-        ...{ key: 'segments.view', ...usualTitles.view!, owned: false },
+        ...{ key: 'segments.view', api: true, ...usualTitles.view!, owned: false },
         description:
           'See segments with their rules and how many people are in them. Seeing who they are also needs View for contacts.',
         descriptions: {
@@ -140,14 +142,14 @@ export const corePermissions: PermissionGroup[] = [
         },
       },
       {
-        ...{ key: 'segments.edit', ...usualTitles.edit!, owned: false, needs: 'segments.view' },
+        ...{ key: 'segments.edit', api: true, ...usualTitles.edit!, owned: false, needs: 'segments.view' },
         description: 'Make, change and copy segments, and add or remove people by hand.',
         descriptions: {
           nl: 'Segmenten maken, wijzigen en kopiëren, en mensen met de hand toevoegen of verwijderen.',
         },
       },
       {
-        ...{ key: 'segments.delete', ...usualTitles.delete!, owned: false, needs: 'segments.view' },
+        ...{ key: 'segments.delete', api: true, ...usualTitles.delete!, owned: false, needs: 'segments.view' },
         description: 'Delete segments for good. The contacts stay.',
         descriptions: { nl: 'Segmenten definitief verwijderen. De contacten blijven.' },
       },
@@ -157,7 +159,7 @@ export const corePermissions: PermissionGroup[] = [
     ...{ id: 'emails', title: 'Emails', titles: { nl: 'E-mails' }, plugin: false },
     permissions: [
       {
-        ...{ key: 'emails.view', ...usualTitles.view!, owned: false },
+        ...{ key: 'emails.view', api: true, ...usualTitles.view!, owned: false },
         description: 'See every email with its versions, and every picture.',
         descriptions: { nl: 'Alle e-mails met hun versies en alle afbeeldingen zien.' },
       },
@@ -182,7 +184,7 @@ export const corePermissions: PermissionGroup[] = [
     permissions: [
       {
         // Whoever sees a pattern also sees which emails have it, and its pictures.
-        ...{ key: 'patterns.view', ...usualTitles.view!, owned: false, needs: 'emails.view' },
+        ...{ key: 'patterns.view', api: true, ...usualTitles.view!, owned: false, needs: 'emails.view' },
         description: 'See every pattern and where it is used, and insert patterns in emails.',
         descriptions: { nl: 'Alle patronen zien, en waar ze worden gebruikt, en ze invoegen.' },
       },
@@ -220,12 +222,12 @@ export const corePermissions: PermissionGroup[] = [
     ...{ id: 'users', title: 'Users', titles: { nl: 'Gebruikers' }, plugin: false },
     permissions: [
       {
-        ...{ key: 'users.view', ...usualTitles.view!, owned: false },
+        ...{ key: 'users.view', api: true, ...usualTitles.view!, owned: false },
         description: 'See who can sign in, and with which role.',
         descriptions: { nl: 'Zien wie kan inloggen, en met welke rol.' },
       },
       {
-        ...{ key: 'users.edit', ...usualTitles.edit!, owned: false, needs: 'users.view' },
+        ...{ key: 'users.edit', api: true, ...usualTitles.edit!, owned: false, needs: 'users.view' },
         description:
           'Invite people, change them and their email address, switch them off and send a link for a new password.',
         descriptions: {
@@ -233,7 +235,7 @@ export const corePermissions: PermissionGroup[] = [
         },
       },
       {
-        ...{ key: 'users.delete', ...usualTitles.delete!, owned: false, needs: 'users.view' },
+        ...{ key: 'users.delete', api: true, ...usualTitles.delete!, owned: false, needs: 'users.view' },
         description: 'Delete anyone for good, except administrators.',
         descriptions: { nl: 'Iedereen definitief verwijderen, behalve beheerders.' },
       },
@@ -292,10 +294,35 @@ export const corePermissions: PermissionGroup[] = [
     ],
   },
   {
+    ...{ id: 'apps', title: 'API', titles: {}, plugin: false },
+    permissions: [
+      {
+        ...{ key: 'apps.view', ...usualTitles.view!, owned: false },
+        description: 'See which apps can use the API, what they may do and their requests.',
+        descriptions: {
+          nl: 'Zien welke apps de API kunnen gebruiken, wat ze mogen en wat ze opvragen.',
+        },
+      },
+      {
+        ...{ key: 'apps.edit', ...usualTitles.edit!, owned: false, needs: 'apps.view' },
+        description:
+          'Make and change apps and their keys. An app never gets more permissions than the person who makes it.',
+        descriptions: {
+          nl: 'Apps en hun sleutels maken en wijzigen. Een app krijgt nooit meer rechten dan wie hem maakt.',
+        },
+      },
+      {
+        ...{ key: 'apps.delete', ...usualTitles.delete!, owned: false, needs: 'apps.view' },
+        description: 'Delete any app. Its key stops working right away.',
+        descriptions: { nl: 'Elke app verwijderen. De sleutel werkt dan meteen niet meer.' },
+      },
+    ],
+  },
+  {
     ...{ id: 'activity', title: 'Activity', titles: { nl: 'Activiteit' }, plugin: false },
     permissions: [
       {
-        ...{ key: 'activity.view', ...usualTitles.view!, owned: false },
+        ...{ key: 'activity.view', api: true, ...usualTitles.view!, owned: false },
         description: 'See what everyone did, and from which IP address.',
         descriptions: { nl: 'Zien wat iedereen deed, en vanaf welk IP-adres.' },
       },

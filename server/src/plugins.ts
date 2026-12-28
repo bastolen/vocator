@@ -134,7 +134,8 @@ export interface ActivityKind {
  *   }]
  *
  * An `owned` one can be limited to someone's own items. The keys `view`, `edit` and `delete` have a
- * title already, and whoever gets `edit` or `delete` also gets `view`.
+ * title already, and whoever gets `edit` or `delete` also gets `view`. One with `"api": true` can also
+ * go to apps, for the requests that the plugin adds with `addApiRequest`.
  *
  * A permission is in the category of the plugin, unless it has a `category`: one of Vocator, such as
  * "users", or another one of the plugin:
@@ -457,6 +458,7 @@ interface Manifest {
     descriptions?: Record<string, string>
     category?: string
     owned?: boolean
+    api?: boolean
   }[]
 }
 
@@ -469,11 +471,12 @@ function readPermissions({ id, categories = [], permissions = [] }: Manifest) {
   return {
     categories: categories.map((own) => ({ titles: {}, ...own, id: `${id}.${own.id}` })),
     permissions: permissions.map(({ key, category, ...permission }) => {
-      const { title = '', titles = {}, description, descriptions = {}, owned = false } = permission
+      const { title = '', titles = {}, description, descriptions = {} } = permission
+      const { owned = false, api = false } = permission
       const view = key.replace(/(^|\.)(edit|delete)$/, '$1view')
       const own = categories.some((known) => known.id === category)
       return {
-        ...{ key: `${id}.${key}`, description, descriptions, owned },
+        ...{ key: `${id}.${key}`, description, descriptions, owned, ...(api && { api }) },
         ...(title ? { title, titles } : usualTitles[lastPart(key)]!),
         needs: view !== key && keys.includes(view) ? `${id}.${view}` : undefined,
         category: own ? `${id}.${category}` : (category ?? id),

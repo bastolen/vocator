@@ -32,6 +32,7 @@ const help = `Usage:
   vocator bulk-change:run
   vocator import:run
   vocator duplicate:find
+  vocator api:app:notify
   vocator cleanup:run
   vocator plugin:list
   vocator plugin:add <npm package, .tgz file, folder or URL>

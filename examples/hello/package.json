@@ -19,7 +19,8 @@
         "descriptions": {
           "nl": "Zien wie er begroet is."
         },
-        "owned": true
+        "owned": true,
+        "api": true
       },
       {
         "key": "greet",

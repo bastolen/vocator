@@ -26,6 +26,9 @@ import type {
   PluginPart,
 } from '../../server/src/plugins.ts'
 import { Link, Navigate, Route, Routes, useNavigate } from 'react-router'
+import { AppPage } from './apps/app-page.tsx'
+import { AppsPage } from './apps/apps-page.tsx'
+import { NewAppPage } from './apps/new-app-page.tsx'
 import { ConfirmPassword } from './confirm-password.tsx'
 import { ContactPage } from './contacts/contact-page.tsx'
 import { ContactsPage } from './contacts/contacts-page.tsx'
@@ -249,6 +252,15 @@ function Workspace({
                     )}
                     {user.may('mail.view') && (
                       <Route path="/settings/email" element={<MailPage reloadSession={reload} />} />
+                    )}
+                    {user.may('apps.view') && (
+                      <>
+                        <Route path="/settings/api" element={<AppsPage />} />
+                        {user.may('apps.edit') && (
+                          <Route path="/settings/api/new" element={<NewAppPage />} />
+                        )}
+                        <Route path="/settings/api/:id" element={<AppPage />} />
+                      </>
                     )}
                     {user.may('plugins.view') && (
                       <Route path="/settings/plugins" element={<PluginsPage plugins={plugins} />} />

@@ -67,6 +67,10 @@ const en = {
     template: 'Template',
     synced: 'Synced',
     emails: 'Emails that changed',
+    perMinute: 'Requests per minute',
+    lastDay: 'Last day',
+    addresses: 'Only from some IP addresses',
+    oldKeyStays: 'The old key works for 24 more hours',
   } as Record<string, string>,
   /** What someone used besides their password. */
   steps: { app: 'authenticator app', email: 'code by email', backup: 'backup code' } as Record<
@@ -93,6 +97,7 @@ const en = {
     duplicates: 'Duplicate rules',
     field: 'Contact fields',
     segment: 'Segments',
+    app: 'API',
     plugin: 'Plugins',
   } as Record<string, string>,
   kinds: {
@@ -409,6 +414,22 @@ const en = {
       label: 'Segment deleted',
       sentence: (who, what) => `${who} deleted the segment ${what}`,
     },
+    'app.made': {
+      label: 'App made',
+      sentence: (who, what) => `${who} made the app ${what} for the API`,
+    },
+    'app.changed': {
+      label: 'App changed',
+      sentence: (who, what) => `${who} changed the app ${what}`,
+    },
+    'app.key': {
+      label: 'New API key',
+      sentence: (who, what) => `${who} made a new key for the app ${what}`,
+    },
+    'app.deleted': {
+      label: 'App deleted',
+      sentence: (who, what) => `${who} deleted the app ${what}`,
+    },
     'plugin.added': {
       label: 'Plugin added',
       sentence: (_who, what) => `The plugin ${what} was added`,
@@ -478,6 +499,10 @@ const nl: typeof en = {
     template: 'Template',
     synced: 'Gesynchroniseerd',
     emails: 'E-mails die zijn gewijzigd',
+    perMinute: 'Verzoeken per minuut',
+    lastDay: 'Laatste dag',
+    addresses: 'Alleen vanaf bepaalde IP-adressen',
+    oldKeyStays: 'De oude sleutel werkt nog 24 uur',
   },
   steps: { app: 'authenticator-app', email: 'code per e-mail', backup: 'back-upcode' },
   groups: {
@@ -500,6 +525,7 @@ const nl: typeof en = {
     duplicates: 'Dubbele contacten',
     field: 'Contactvelden',
     segment: 'Segmenten',
+    app: 'API',
     plugin: 'Plugins',
   },
   kinds: {
@@ -838,6 +864,22 @@ const nl: typeof en = {
     'segment.deleted': {
       label: 'Segment verwijderd',
       sentence: (who, what) => `${who} heeft het segment ${what} verwijderd`,
+    },
+    'app.made': {
+      label: 'App gemaakt',
+      sentence: (who, what) => `${who} heeft de app ${what} gemaakt voor de API`,
+    },
+    'app.changed': {
+      label: 'App gewijzigd',
+      sentence: (who, what) => `${who} heeft de app ${what} gewijzigd`,
+    },
+    'app.key': {
+      label: 'Nieuwe API-sleutel',
+      sentence: (who, what) => `${who} heeft een nieuwe sleutel gemaakt voor de app ${what}`,
+    },
+    'app.deleted': {
+      label: 'App verwijderd',
+      sentence: (who, what) => `${who} heeft de app ${what} verwijderd`,
     },
     'plugin.added': {
       label: 'Plugin toegevoegd',

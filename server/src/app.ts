@@ -16,6 +16,8 @@ import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
 import { sql, type Kysely } from 'kysely'
 import { record, recordPlugins } from './activity.ts'
 import { activityRouter } from './activity-routes.ts'
+import { tellAboutApps } from './app-notices.ts'
+import { appsRouter } from './apps.ts'
 import { addressesRouter, createAddresses } from './addresses.ts'
 import { createAuth } from './auth.ts'
 import { addPluginField, contactFieldsRouter, type FieldTypes } from './contact-fields.ts'
@@ -45,6 +47,7 @@ import { pluginProvider } from './mail-providers.ts'
 import { mailRouter } from './mail-routes.ts'
 import { adminOnly, createAllow, listPermissions } from './permissions.ts'
 import { patternsRouter } from './patterns.ts'
+import { createPublicApi } from './public-api.ts'
 import { mediaRouter, picturesRouter } from './pictures.ts'
 import { createPluginBlocks } from './plugin-blocks.ts'
 import {
@@ -276,6 +279,9 @@ export async function createApp({
   api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups))
   api.use('/addresses', adminOnly, auth.confirmChanges, addressesRouter(db, addresses))
   api.use('/commands', commandsRouter(db, allow))
+  // Plugins start later, and add their requests then.
+  const publicApi = createPublicApi({ db, groups, publicUrl })
+  api.use('/apps', appsRouter({ db, allow, confirmChanges, groups, publicApi, publicUrl, timeZone: zone }))
   api.use('/general', generalRouter({ db, allow, timeZone, country, checkFew: checkNow }))
   api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings }))
   api.use(
@@ -398,6 +404,7 @@ export async function createApp({
           },
           migrate: (migrations) =>
             migrate(db, `plugin_${id.replaceAll('-', '_')}_migrations`, migrations),
+          addApiRequest: (key, request) => publicApi.add(key, request, { id, title }),
           addMailProvider(added) {
             if (provider) throw new Error('A plugin can add one mail provider.')
             provider = added
@@ -435,6 +442,7 @@ export async function createApp({
       } catch (cause) {
         // One broken plugin must not stop Vocator, so its error is kept and shown instead.
         error = cause instanceof Error ? cause.message : String(cause)
+        publicApi.removePlugin(id)
         console.error(`Plugin ${packageName} did not start.`, cause)
       }
     }
@@ -484,6 +492,9 @@ export async function createApp({
       style: screenDir && existsSync(join(screenDir, 'style.css')) ? `${files}/style.css` : null,
     })
   }
+  publicApi.open()
+  app.use('/api/v1', publicApi.router)
+
   // So a page never answers in the place of data.
   api.use(() => {
     throw fail(404, 'Not found')
@@ -514,6 +525,9 @@ export async function createApp({
     checkContacts: async () => checkSomeContacts(db, ways, await country.current()),
     /** The imports that wait, for the command `import:run`. */
     imports,
+    /** Emails about apps that stop soon, for the command `api:app:notify`. */
+    tellAboutApps: (signal?: AbortSignal) =>
+      tellAboutApps(db, { mail, publicUrl, timeZone: zone }, signal),
   })
 }
 

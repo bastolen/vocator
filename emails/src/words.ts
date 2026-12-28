@@ -59,6 +59,13 @@ export interface Words {
     button: string
     surprise: string
   }
+  appEnds: {
+    subject: (app: string) => string
+    text: (app: string, day: string) => string
+    next: string
+    button: string
+    surprise: string
+  }
   security: {
     from: (address: string) => string
     button: string
@@ -120,6 +127,14 @@ const en: Words = {
     goOn: 'What was imported stays. You can go on with the rest within 24 hours.',
     button: 'See the report',
     surprise: 'You get this email because you started this import in Vocator.',
+  },
+  appEnds: {
+    subject: (app) => `The app ${app} stops soon`,
+    text: (app, day) =>
+      `The app ${app} can use the API of Vocator up to and including ${day}. After that, its key stops working.`,
+    next: 'Is the app still in use? Then choose a later end date. The key stays the same.',
+    button: 'Open the app',
+    surprise: 'You get this email because you made this app, or because you are an administrator.',
   },
   security: {
     from: (address) => `It was done from the IP address ${address}.`,
@@ -241,6 +256,14 @@ const nl: Words = {
     goOn: 'Wat al geïmporteerd is, blijft. Je kunt binnen 24 uur doorgaan met de rest.',
     button: 'Rapport bekijken',
     surprise: 'Je krijgt deze e-mail omdat je deze import in Vocator hebt gestart.',
+  },
+  appEnds: {
+    subject: (app) => `De app ${app} stopt binnenkort`,
+    text: (app, day) =>
+      `De app ${app} kan de API van Vocator gebruiken tot en met ${day}. Daarna werkt de sleutel niet meer.`,
+    next: 'Is de app nog in gebruik? Kies dan een latere einddatum. De sleutel blijft hetzelfde.',
+    button: 'App openen',
+    surprise: 'Je krijgt deze e-mail omdat je deze app hebt gemaakt, of omdat je beheerder bent.',
   },
   security: {
     from: (address) => `Dit gebeurde vanaf het IP-adres ${address}.`,
