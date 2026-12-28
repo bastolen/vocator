@@ -103,7 +103,7 @@ export type WriteCampaign = (
 interface Options {
   db: Kysely<Database>
   allow: PluginContext['allow']
-  problemsOf: (content: CampaignContent) => Promise<CampaignProblem[]>
+  problemsOf: (id: string, content: CampaignContent) => Promise<CampaignProblem[]>
   usesOf: (content: CampaignContent) => CampaignUse[]
   write: WriteCampaign
   timeZone: () => Promise<string>
@@ -122,7 +122,7 @@ export function addLiveRoutes(router: Router, options: Options) {
     const { revision, endOlder, at, until } = Live.parse(request.body)
     const { user } = request
     const { draft: checked } = await find(db, id)
-    if ((await problemsOf(checked)).length) {
+    if ((await problemsOf(id, checked)).length) {
       throw fail(409, 'Something is still missing in this campaign.', 'campaign-problems')
     }
     const live = await db

@@ -1,6 +1,6 @@
 import { PuzzlePieceIcon, TextboxIcon, UsersThreeIcon } from '@phosphor-icons/react'
 import { ChoiceField, Radios, useLanguage, useWords, type Icon } from '@vocator/ui-kit'
-import { kindOfStart, type CampaignField, type CampaignStart } from '../../../server/src/campaign-content.ts'
+import { formOf, kindOfStart, type CampaignField, type CampaignStart } from '../../../server/src/campaign-content.ts'
 import type { CampaignChoices } from '../../../server/src/campaigns.ts'
 import type { EntrySubject } from '../../../server/src/form-conditions.ts'
 import { campaignWords, type CampaignWords } from './words.ts'
@@ -77,7 +77,8 @@ export function startFields(
       ...{ id: field.id, type: field.type, title: inLanguage(field, language) },
     }))
   }
-  return choices.forms.find(({ id }) => id === start.form)?.fields ?? []
+  const form = formOf(start)
+  return choices.forms.find(({ id }) => id === form)?.fields ?? []
 }
 
 /** What the rules of a split can be about, next to the contact. */
@@ -99,7 +100,7 @@ interface Props {
 export function StartWith({ start, onChange, choices, hint, later }: Props) {
   const text = useWords(campaignWords)
   const { number } = useLanguage()
-  if (start.type === 'plugin') return null
+  if (start.type !== 'segment' && start.type !== 'form') return null
   const isSegment = start.type === 'segment'
   const options = isSegment
     ? (choices?.segments ?? []).map(({ id, name, people }) => ({
@@ -119,7 +120,11 @@ export function StartWith({ start, onChange, choices, hint, later }: Props) {
       // It can be deleted meanwhile.
       value={options.some((option) => option.value === value) ? value! : ''}
       onChange={(id) =>
-        onChange(isSegment ? { ...start, segment: id || undefined } : { ...start, form: id || undefined })
+        onChange(
+          start.type === 'segment'
+            ? { ...start, segment: id || undefined }
+            : { ...start, form: id || undefined },
+        )
       }
     />
   )

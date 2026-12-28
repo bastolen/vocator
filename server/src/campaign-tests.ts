@@ -16,6 +16,7 @@ import { elsePath } from './campaign-content.ts'
 import { momentOf } from './campaign-time.ts'
 import { limitOf } from './campaign-waits.ts'
 import { changesContact } from './campaign-changes.ts'
+import { eventFields, givenWith, lastEvent } from './campaign-events.ts'
 import type { Exits } from './campaign-exits.ts'
 import { closedRules, exitOf } from './campaign-history.ts'
 import { endsHere, waysOf } from './campaign-paths.ts'
@@ -93,6 +94,8 @@ export interface TestAnswer {
   start: {
     /** When this person sent the form for the last time. */
     entry?: Date
+    /** From when the data of another system is, which can be about someone else. */
+    event?: Date
     /** This person never sent the form, or nothing is known about the start of a plugin. */
     isEmpty?: true
   }
@@ -120,7 +123,7 @@ interface Options {
   timeZone: () => Promise<string>
   momentFor: CampaignRuns['momentFor']
   findExit: Exits['findExit']
-  problemsOf: (content: CampaignContent) => Promise<CampaignProblem[]>
+  problemsOf: (id: string, content: CampaignContent) => Promise<CampaignProblem[]>
   typesOf: (content: FormContent) => NonNullable<Context['entry']>['types']
 }
 
@@ -139,11 +142,11 @@ export function addTestRoutes(router: Router, options: Options) {
         throw fail(409, 'Someone changed this campaign.', 'draft-changed')
       }
       const { draft, name } = campaign
-      if ((await problemsOf(draft)).length) {
+      if ((await problemsOf(id, draft)).length) {
         throw fail(409, 'Something is still missing in this campaign.', 'campaign-problems')
       }
       const contactId = await findContact(user, contact)
-      const { context, start } = await contextFor(user, draft.start, contactId, began)
+      const { context, start } = await contextFor(user, id, draft.start, contactId, began)
       const isClosed = await closedRules(db, user, rules)
       const isFieldClosed = (on: string) =>
         isClosed({ match: 'all', rules: [{ on, is: 'filled' }] }, context)
@@ -273,7 +276,7 @@ export function addTestRoutes(router: Router, options: Options) {
     if (!user.may('emails.view')) throw notAllowed()
     const { draft } = await find(id)
     const contactId = await findContact(user, contact)
-    const { context } = await contextFor(user, draft.start, contactId, began)
+    const { context } = await contextFor(user, id, draft.start, contactId, began)
     const found = waysOf(draft.steps).get(step)?.step
     const email = found?.type === 'email' && (found.settings as unknown as EmailSettings).email
     if (!email) throw fail(404, 'This step does not exist.', 'step-gone')
@@ -305,6 +308,7 @@ export function addTestRoutes(router: Router, options: Options) {
   /** What would come with the start for this person: the last entry of the form, or the segment. */
   async function contextFor(
     user: User,
+    campaignId: string,
     start: CampaignStart,
     contactId: string,
     began: Date,
@@ -327,6 +331,12 @@ export function addTestRoutes(router: Router, options: Options) {
             .executeTakeFirst()
       const joined = (member?.joinedAt ?? began).toISOString()
       return { context: { segment: { ...segment, joined } }, start: {} }
+    }
+    if (start.type === 'event') {
+      const last = await lastEvent(db, campaignId, user)
+      if (!last) return { context: {}, start: { isEmpty: true } }
+      const given = givenWith(await eventFields(db, campaignId, start), last.values)
+      return { context: { given }, start: { event: last.at } }
     }
     if (start.type === 'plugin') return { context: {}, start: { isEmpty: true } }
     const entry = await db

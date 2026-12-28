@@ -1509,7 +1509,7 @@ test.each([
 })
 
 const event = {
-  ...{ key: 'event', title: 'Event', titles: { nl: 'Evenement' } },
+  ...{ key: 'workshop', title: 'Event', titles: { nl: 'Evenement' } },
   fields: [{ name: 'title', title: 'Event title', sample: 'Wheel throwing' }],
 }
 
@@ -1517,7 +1517,7 @@ test('a plugin sends emails, fills in its own fields, and can hold an email back
   const server = `export default ({ router, allow, db, sendEmail, holdBackEmails, whenEmailSent, whenEmailClicked, addMergeValues }) => {
     const told = []
     const clicks = []
-    addMergeValues('event', () => ({ title: 'Throwing <clay>' }))
+    addMergeValues('workshop', () => ({ title: 'Throwing <clay>' }))
     holdBackEmails(async (_db, { contactId }) => {
       const { lastName } = await db.selectFrom('contacts').select('lastName').where('id', '=', contactId).executeTakeFirst()
       return lastName === 'Away' ? { text: 'Is on holiday', texts: { nl: 'Is op vakantie' } } : undefined
@@ -1548,8 +1548,8 @@ test('a plugin sends emails, fills in its own fields, and can hold an email back
 
   const { id: emailId } = await read('/emails', { json: { name: 'Reminder' } })
   const { draft, revision } = await read(`/emails/${emailId}`)
-  const text = [{ type: 'field', field: 'event:title', fallback: '' }]
-  const link = 'https://example.com/{{event:title}}'
+  const text = [{ type: 'field', field: 'workshop:title', fallback: '' }]
+  const link = 'https://example.com/{{workshop:title}}'
   const blocks = [
     { id: 'a', type: 'heading', text },
     { id: 'b', type: 'button', text, link },
@@ -1673,15 +1673,15 @@ test('a plugin adds a source of merge tags, and an email can keep it without the
   })
   const send = await startApp()
   const sources = await (await send('/auth/api/merge-sources')).json()
-  expect(sources.find(({ id }: { id: string }) => id === 'event')).toEqual({
-    ...{ id: 'event', title: 'Event', titles: { nl: 'Evenement' } },
-    fields: [{ id: 'event:title', title: 'Event title', titles: {} }],
+  expect(sources.find(({ id }: { id: string }) => id === 'workshop')).toEqual({
+    ...{ id: 'workshop', title: 'Event', titles: { nl: 'Evenement' } },
+    fields: [{ id: 'workshop:title', title: 'Event title', titles: {} }],
   })
 
   const { id } = await (await send('/auth/api/emails', { json: { name: 'Invitation' } })).json()
   const email = async (one = send) => (await one(`/auth/api/emails/${id}`)).json()
   const { draft, revision } = await email()
-  const text = [{ type: 'field', field: 'event:title', fallback: '' }]
+  const text = [{ type: 'field', field: 'workshop:title', fallback: '' }]
   const content = { ...draft, subject: text, blocks: [{ id: 'a', type: 'heading', text }] }
   const json = { name: 'Invitation', content, from: [revision], to: 'a'.repeat(32) }
   expect(await (await send(`/auth/api/emails/${id}`, { method: 'PUT', json })).json()).toEqual({
@@ -1716,7 +1716,7 @@ test('a landing page only gets the merge tags of a plugin that says so', async (
   const sources = await (await send('/auth/api/merge-sources?for=page')).json()
   const ids = sources.map(({ id }: { id: string }) => id)
   expect(ids).toEqual(expect.arrayContaining(['contact', 'open']))
-  expect(ids).not.toContain('event')
+  expect(ids).not.toContain('workshop')
 })
 
 test('a plugin adds a source to import contacts from', async () => {

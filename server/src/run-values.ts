@@ -1,5 +1,6 @@
 import type { Database, MergeValues } from '@vocator/plugin-kit/server'
 import type { Kysely } from 'kysely'
+import type { Given } from './campaign-plugin-starts.ts'
 import type { Context } from './campaign-runs.ts'
 import { localeOf, writeValue } from './merge-values.ts'
 import type { EmailSource } from './sending.ts'
@@ -21,6 +22,15 @@ export function withContext(
   read: (db: Kysely<Database>) => Promise<Context | undefined>,
   timeZone: () => Promise<string>,
 ): Map<string, MergeValues> {
+  const writeGiven = async (db: Kysely<Database>, contactId: string, given: Given) => {
+    const to = { locale: await localeFor(db, contactId), timeZone: await timeZone() }
+    return Object.fromEntries(
+      Object.entries(given.values).map(([name, value]) => [
+        name,
+        writeValue({ type: given.types[name] ?? 'text', options: [] }, value, to),
+      ]),
+    )
+  }
   return new Map([
     ...values,
     [
@@ -37,14 +47,14 @@ export function withContext(
       'start',
       async (db, contactId) => {
         const given = (await read(db))?.given
-        if (!given) return {}
-        const to = { locale: await localeFor(db, contactId), timeZone: await timeZone() }
-        return Object.fromEntries(
-          Object.entries(given.values).map(([name, value]) => [
-            name,
-            writeValue({ type: given.types[name] ?? 'text', options: [] }, value, to),
-          ]),
-        )
+        return given && given.start !== 'event' ? writeGiven(db, contactId, given) : {}
+      },
+    ],
+    [
+      'event',
+      async (db, contactId) => {
+        const given = (await read(db))?.given
+        return given?.start === 'event' ? writeGiven(db, contactId, given) : {}
       },
     ],
     [

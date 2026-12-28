@@ -178,7 +178,8 @@ const startSubjectsOf = ({ entry, given }: Context): Subject[] =>
   [
     ...Object.entries(entry?.types ?? {}).map(([name, { kind }]) => [`entry:${name}`, kind] as const),
     ...Object.entries(given?.types ?? {}).map(
-      ([name, type]) => [`start:${name}`, kindOfGiven(type)] as const,
+      ([name, type]) =>
+        [`${given!.start === 'event' ? 'event' : 'start'}:${name}`, kindOfGiven(type)] as const,
     ),
   ].flatMap(([on, kind]) =>
     kind
@@ -218,7 +219,7 @@ async function fits(
     return Boolean(found)
   } catch (error) {
     // The form of this entry did not have that question, or someone added this person by hand.
-    if (error instanceof UnknownRule && /^(entry|start):/.test(error.on)) return false
+    if (error instanceof UnknownRule && /^(entry|start|event):/.test(error.on)) return false
     throw error
   }
 }

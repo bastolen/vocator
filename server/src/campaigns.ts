@@ -42,6 +42,14 @@ import { countries } from './fuzzy.ts'
 import type { Subject } from './rules.ts'
 import type { MergeSource } from './merge-sources.ts'
 import { notAllowed } from './permissions.ts'
+import { eventSubjects, type EventName } from './campaign-event-fields.ts'
+import {
+  eventFields,
+  lastEvent,
+  learn,
+  learnedNames,
+  valuesIn,
+} from './campaign-events.ts'
 import { spamProblems } from './campaign-spam.ts'
 import { aboutRules } from './rule-access.ts'
 import { campaignSubjects, readSubjects, type PluginRules } from './rule-query.ts'
@@ -76,6 +84,7 @@ declare module '@vocator/plugin-kit/server' {
 
 const Id = z.object({ id: z.uuid() })
 const Named = z.object({ name: Words(200).pipe(z.string().trim().min(1)) })
+const PastedEvent = z.object({ data: z.record(z.string(), z.unknown()) })
 const NewCampaign = Named.extend({ start: CampaignStartSchema })
 const Revision = z.string().regex(/^[0-9a-f]{32}$/)
 /** The same as for the draft of an email. */
@@ -117,7 +126,18 @@ export interface CampaignChoices {
   tags: string[]
   /** What plugins add. */
   starts: (PluginStart & { subjects: Subject[] })[]
+  /** Of the campaign that someone has open, when another system starts it. The editor asks for it. */
+  event?: CampaignEvent
   timeZone: string
+}
+
+/** What another system sends with the start of a campaign. */
+export interface CampaignEvent {
+  /** What the requests had until now. The start of a campaign can add names, and choose other types. */
+  names: EventName[]
+  /** The values of the last request, by the name of the field. */
+  examples: Record<string, string>
+  at: Date | null
 }
 
 /** One in the list. */
@@ -269,6 +289,29 @@ export function campaignsRouter({
     response.json((await readFollowed(db, id, await following())) ?? nothing)
   })
 
+  /** What other systems sent with the start of this campaign, with the last values as examples. */
+  router.get('/:id/event', allow('campaigns.view'), async ({ user, params }, response) => {
+    const { id } = Id.parse(params)
+    await findDraft(db, id)
+    const last = await lastEvent(db, id, user)
+    const examples = Object.fromEntries(
+      Object.entries(last?.values ?? {}).map(([name, value]) => [name, String(value).slice(0, 200)]),
+    )
+    response.json({
+      ...{ names: await learnedNames(db, id), examples, at: last?.at ?? null },
+    } satisfies CampaignEvent)
+  })
+
+  /** Someone pastes an example, before the first request. */
+  router.post('/:id/event', allow('campaigns.edit'), async ({ params, body }, response) => {
+    const { id } = Id.parse(params)
+    const { data } = PastedEvent.parse(body)
+    const { draft } = await findDraft(db, id)
+    if (draft.start.type !== 'event') throw fail(409, 'This campaign starts in another way.', 'other-start')
+    await learn(db, id, valuesIn(data), null)
+    response.json({ id })
+  })
+
   /** Which campaigns need something that someone wants to delete. */
   router.get('/uses', allow('signed-in'), async ({ user, query }, response) => {
     const use = Use.parse(query)
@@ -289,7 +332,7 @@ export function campaignsRouter({
     if (!campaign) throw noCampaign()
     response.json({
       ...campaign,
-      ...{ state: await readState(db, id), problems: await problemsOf(campaign.draft) },
+      ...{ state: await readState(db, id), problems: await problemsOf(id, campaign.draft) },
     })
   })
 
@@ -316,7 +359,7 @@ export function campaignsRouter({
         .where('id', '=', id)
         .execute()
     })
-    response.json({ problems: await problemsOf(content) })
+    response.json({ problems: await problemsOf(id, content) })
   })
 
   router.put('/:id/name', allow('campaigns.edit'), async (request, response) => {
@@ -394,7 +437,10 @@ export function campaignsRouter({
   })
 
   /** Everything that is missing, from the start to the last step. */
-  async function problemsOf({ start, exits, steps: all, spam }: CampaignContent): Promise<CampaignProblem[]> {
+  async function problemsOf(
+    id: string,
+    { start, exits, steps: all, spam }: CampaignContent,
+  ): Promise<CampaignProblem[]> {
     const form = await findForm(db, start)
     const given = start.type === 'plugin' ? starts.get(start.start) : undefined
     const problems: CampaignProblem[] = []
@@ -410,9 +456,9 @@ export function campaignsRouter({
         const detail = start.pluginName || start.start.split(':')[0]!
         problems.push({ at: 'start', problem: 'start-gone', detail })
       }
-    } else if (!start.form) problems.push({ at: 'start', problem: 'no-form' })
-    else if (!form) problems.push({ at: 'start', problem: 'form-gone' })
-    else if (!form.published) {
+    } else if (start.type === 'form' && !start.form) problems.push({ at: 'start', problem: 'no-form' })
+    else if (start.type === 'form' && !form) problems.push({ at: 'start', problem: 'form-gone' })
+    else if (form && !form.published) {
       problems.push({ at: 'start', problem: 'form-draft', detail: form.name })
     }
     if (!all.length) problems.push({ at: 'steps', problem: 'no-steps' })
@@ -420,11 +466,13 @@ export function campaignsRouter({
     const content = form && (form.published ?? form.draft)
     const entry = content ? entryFields(content, questions) : []
     const joined = start.type === 'segment' ? segmentFields : []
-    const fields = [...entry, ...joined, ...(given?.fields ?? []), ...(await contactFields(db))]
+    const sent = await eventFields(db, id, start)
+    const fields = [...entry, ...joined, ...sent, ...(given?.fields ?? []), ...(await contactFields(db))]
     const everywhere = [...(await readSubjects(db, rules)), ...(await campaignSubjects(db))]
     const subjects = [
       ...(content ? subjectsOf(content) : []),
       ...(given ? givenSubjects(given) : []),
+      ...eventSubjects(sent),
       ...everywhere,
     ]
     if (exits && (await findBroken(db, [exits], everywhere)).length) {
@@ -446,6 +494,16 @@ export function campaignsRouter({
     entrySubjects(blocks, (question) => questions.baseOf(question), countries)
 
   return router
+}
+
+async function findDraft(db: Kysely<Database>, id: string) {
+  const campaign = await db
+    .selectFrom('campaigns')
+    .select('draft')
+    .where('id', '=', id)
+    .executeTakeFirst()
+  if (!campaign) throw fail(404, 'This campaign does not exist.', 'no-campaign')
+  return campaign
 }
 
 const findForm = async (db: Kysely<Database>, start: CampaignStart) => {
@@ -499,6 +557,13 @@ export async function startSources(
     if (!start?.fields.length) return []
     const fields = start.fields.map(({ type: _, ...field }) => ({ ...field, sample: '' }))
     return [{ id: 'start', title: start.title, titles: start.titles, fields }]
+  }
+  if (campaign?.draft.start.type === 'event') {
+    const fields = (await eventFields(db, id, campaign.draft.start)).map((field) => ({
+      ...{ id: field.id, title: field.title, titles: {}, sample: '' },
+    }))
+    const title = { title: 'Data from another system', titles: { nl: 'Gegevens van een ander systeem' } }
+    return fields.length ? [{ id: 'event', ...title, fields }] : []
   }
   const form = campaign && (await findForm(db, campaign.draft.start))
   if (!form) return []

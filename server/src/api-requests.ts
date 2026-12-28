@@ -1,5 +1,6 @@
 import type { ApiRequest } from '@vocator/plugin-kit/server'
 import { z } from 'zod'
+import { campaignRequests } from './api-campaigns.ts'
 import { contactRequests } from './api-contacts.ts'
 import { duplicateRuleRequests } from './api-duplicate-rules.ts'
 import { fieldRequests } from './api-fields.ts'
@@ -73,6 +74,7 @@ export const coreRequests = (
   ...contactRequests(tools),
   ...fieldRequests(tools),
   ...segmentRequests(tools),
+  ...campaignRequests(tools),
   ...duplicateRuleRequests(tools),
   ...emailRequests(tools),
   ...sentEmailRequests(tools),

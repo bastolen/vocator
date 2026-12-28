@@ -177,6 +177,12 @@ export const corePermissions: PermissionGroup[] = [
         },
       },
       {
+        ...{ key: 'campaigns.start', api: true, title: 'Start through the API' },
+        ...{ titles: { nl: 'Starten via de API' }, owned: false },
+        description: 'Start campaigns for contacts with an app.',
+        descriptions: { nl: 'Campagnes voor contacten starten met een app.' },
+      },
+      {
         ...{ key: 'campaigns.delete', ...usualTitles.delete!, owned: false, needs: 'campaigns.view' },
         description: 'Delete campaigns for good.',
         descriptions: { nl: 'Campagnes definitief verwijderen.' },
