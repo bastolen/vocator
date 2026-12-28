@@ -58,6 +58,9 @@ Choose **Try again** when the problem is solved, such as when there is a mail se
 again. The command [`form:entry:retry`](../install/commands.md#try-form-actions-again) does the same by itself, for 7
 days.
 
+**Skipped** means that trying again does not help, such as when nobody filled in an email address, or when that address got
+enough emails today.
+
 ## Spam
 
 Vocator looks at each entry before it goes to a contact:

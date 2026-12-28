@@ -174,6 +174,7 @@ Under **When someone sends it**, on the tab **Form**, you choose what else happe
 | **Add or remove tags** | Changes the tags of the contact |
 | **Add to or remove from a segment** | Does the same as adding or removing someone by hand in a [segment](segments.md). What a colleague chose for that contact stays |
 | **Email a colleague** | Sends an email with a link to the entry. **Put the answers in the email** also adds the answers, except those for sensitive contact fields |
+| **Email the person who sent it** | Sends an [email](emails.md) that you made to the address that someone filled in |
 
 [Plugins](../plugins/form-actions.md) can add more. A form can have several actions, and they run from top to bottom.
 You can change them on the tab **Details**, and in the editor with **Edit actions**. They belong to the draft, so they start to work after you publish. An entry keeps the actions that the form had when
@@ -184,7 +185,31 @@ The entry is always saved first, and visitors never wait for an email. When an a
 
 Tags and segments need a contact. Without an email address or an external ID in the form, Vocator skips those actions.
 
-You can only choose a segment that you may change yourself, and a colleague who may see entries.
+You can only choose a segment that you may change yourself, and a colleague who may see entries. To email the person, you
+need the permission **Send** for emails.
+
+### Email the person
+
+Use this for a reply, such as a thank you or a link to a brochure. The email can have the
+[answers of the form](emails.md#answers-of-a-form) and details of the contact. It is always the newest published version, and
+the [timeline](contacts.md#timeline-and-notes) of the contact shows it, with the entry it is about.
+
+The form needs an email question that goes to the contact field **Email address**. Without an answer there, nothing is sent.
+
+For a confirmation, choose a [service email](emails.md#marketing-or-service). A marketing email does not go to someone who
+unsubscribed.
+
+Anyone can fill in the address of someone else, so Vocator is careful:
+
+- One address gets at most 5 of these emails a day, from all forms together.
+- An entry that looks like spam sends nothing, until you choose **Not spam**.
+- When a form changed the email address of a contact, such as through an external ID, the email has no details of
+  that contact. The merge tags then have the words for when they are empty.
+
+:::tip
+Whoever fills in the form decides what is in the answers. Leave out questions with a long answer, so nobody can use your form to
+send their own message to someone else.
+:::
 
 ## Results
 
