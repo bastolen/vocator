@@ -50,6 +50,11 @@ export type PartPlace = (typeof partPlaces)[number]
 
 /** A part of a page. What it shows is in the code of the plugin. */
 export interface PluginPart {
+  /** Says what it is about, for who chooses it. Only on the dashboard. */
+  description?: string
+  descriptions?: Record<string, string>
+  /** False when people have to add it to their dashboard themselves. */
+  default?: boolean
   place: PartPlace
   key: string
   title: string
@@ -374,8 +379,11 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
       }),
     ),
     parts: (problem ? [] : ((vocator as Manifest).parts ?? [])).map(
-      ({ place, key, title, titles = {}, permission }) => ({
+      ({ place, key, title, titles = {}, description, descriptions = {}, permission, ...rest }) => ({
         ...{ place: place as PartPlace, key, title, titles },
+        ...(place === 'dashboard.part' && {
+          ...{ description, descriptions, default: rest.default ?? true },
+        }),
         ...(permission && { permission: `${vocator.id}.${permission}` }),
       }),
     ),
@@ -445,7 +453,10 @@ interface Manifest {
     key: string
     title: string
     titles?: Record<string, string>
+    description?: string
+    descriptions?: Record<string, string>
     permission?: string
+    default?: boolean
   }[]
   fieldTypes?: { key: string; title: string; titles?: Record<string, string>; base: string }[]
   comparisons?: { key: string; title: string; titles?: Record<string, string>; types: string[] }[]
@@ -586,12 +597,15 @@ function findQuestionMistake({ questions = [], permissions = [] }: Manifest) {
 
 function findPartMistake({ parts = [], permissions = [] }: Manifest) {
   const keys = new Set<string>()
-  for (const { place, key, title, permission } of parts) {
+  for (const { place, key, title, permission, description } of parts) {
     if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
       return `"${key}" cannot be the key of a part.`
     }
     if (keys.has(key)) return `The part "${key}" is there twice.`
     if (!title) return `The part "${key}" has no title.`
+    if (place === 'dashboard.part' && !description) {
+      return `The part "${key}" has no description.`
+    }
     if (!partPlaces.some((known) => known === place)) {
       return `There is no place "${place}" for the part "${key}".`
     }

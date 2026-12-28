@@ -6,8 +6,9 @@ sidebar:
 ---
 
 A plugin can add two things to the [dashboard](../use/dashboard.md): a part of its own, and lines under
-**Needs attention**. The parts of Vocator are made in the same way. They come first, and then those of plugins. A plugin
-cannot remove or change a part of Vocator.
+**Needs attention**. The parts of Vocator are made in the same way. They come first, and then those of plugins, until
+someone [arranges their dashboard](../use/dashboard.md#arrange-your-dashboard). A plugin cannot remove or change a part of
+Vocator.
 
 ## Add a part
 
@@ -23,13 +24,22 @@ List it under `parts` in `package.json`, with the place `dashboard.part`:
       "key": "orders",
       "title": "Latest orders",
       "titles": { "nl": "Laatste bestellingen" },
+      "description": "The last orders and what they cost.",
+      "descriptions": { "nl": "De laatste bestellingen en wat ze kosten." },
       "permission": "view"
     }
   ]
 }
 ```
 
-Only people with this [permission](permissions.md) of your plugin see the part. Then say on the server what is in it:
+Only people with this [permission](permissions.md) of your plugin see the part. The `description` is what someone reads
+under **Add a part**, and it has to be there.
+
+The part shows up by itself for everyone who did not arrange their dashboard. With `"default": false` people have to add
+it themselves, which is better for a part that only some of them need. Vocator only runs `load` for a part that is on
+someone's dashboard.
+
+Then say on the server what is in it:
 
 ```ts title="src/server.ts"
 addDashboardPart('orders', {

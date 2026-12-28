@@ -431,10 +431,13 @@ export async function createApp({
           addDashboardPart(key, source) {
             const part = parts.find((known) => known.key === key && known.place === 'dashboard.part')
             if (!part) throw new Error(`"${key}" is not a part of the dashboard in the package.json.`)
-            const { permission } = part
+            const { permission, default: isDefault } = part
             // Throws when one of them does not exist.
             source.dependsOn?.forEach((key) => allow(key))
-            dashboardParts.set(key, { ...source, id: `${id}:${key}`, version, permission })
+            dashboardParts.set(key, {
+              ...source,
+              ...{ id: `${id}:${key}`, version, permission, isDefault },
+            })
           },
           addAttention(key, source) {
             // Throws when one of them does not exist.

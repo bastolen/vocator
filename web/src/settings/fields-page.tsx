@@ -1,7 +1,6 @@
 import {
   ArrowDownIcon,
   ArrowUpIcon,
-  DotsSixVerticalIcon,
   DotsThreeIcon,
   FolderPlusIcon,
   FolderSimpleIcon,
@@ -30,8 +29,9 @@ import {
   useWords,
   type MenuItem,
 } from '@vocator/ui-kit'
-import { useId, useState, type ComponentProps, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import type { FieldGroup } from '../../../server/src/contact-field-groups.ts'
+import { DragHandle, DragShown } from '../drag.tsx'
 import { FieldForm, GroupChoice } from '../fields/field-form.tsx'
 import {
   fillGroups,
@@ -148,7 +148,11 @@ export function FieldsPage() {
 
   const line = (what: Moved, title: string, isFirst: boolean, isLast: boolean) => ({
     handle: mayEdit && (
-      <Handle {...handle(what, title)} label={text.move(isolate(title))} isPicked={isPicked(what)} />
+      <DragHandle
+        {...handle(what, title)}
+        label={text.move(isolate(title))}
+        isPicked={isPicked(what)}
+      />
     ),
     isHeld:
       shown !== undefined && shown.what.field === what.field && shown.what.group === what.group,
@@ -243,21 +247,7 @@ export function FieldsPage() {
       <p role="status" className="sr-only">
         {said}
       </p>
-      {shown?.line && (
-        <div aria-hidden className="pointer-events-none fixed inset-0 z-50">
-          <div
-            className="absolute h-1 rounded-full bg-link forced-colors:bg-[Highlight]"
-            style={{ ...shown.line, top: shown.line.top - 2 }}
-          />
-          <div
-            dir="auto"
-            className="absolute flex max-w-72 items-center gap-2 truncate rounded-control bg-float px-3 py-2.5 font-semibold shadow-panel outline-2 outline-link"
-            style={{ left: shown.x + 14, top: shown.y + 14 }}
-          >
-            {shown.label}
-          </div>
-        </div>
-      )}
+      <DragShown shown={shown} />
       {(open?.kind === 'new' || (open?.kind === 'edit' && field)) && (
         <FieldForm
           field={field}
@@ -297,20 +287,6 @@ export function FieldsPage() {
       )}
       {gone && <EraseField field={gone} onClose={close} reload={reload} />}
     </Page>
-  )
-}
-
-function Handle({
-  isPicked,
-  ...props
-}: Omit<ComponentProps<typeof IconButton>, 'icon'> & { isPicked: boolean }) {
-  return (
-    <IconButton
-      {...props}
-      icon={DotsSixVerticalIcon}
-      // A finger on it moves the field, and not the page.
-      className={cx('-ms-2 shrink-0 cursor-grab touch-none', isPicked && 'bg-action text-on-action')}
-    />
   )
 }
 
