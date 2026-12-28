@@ -39,7 +39,7 @@ import { emailsRouter } from './emails.ts'
 import { exportRouter, type ExportFormats } from './export-contacts.ts'
 import { createEntryWork, entriesRouter } from './form-entries.ts'
 import { createPluginQuestions } from './form-questions.ts'
-import { publicFormsRouter } from './form-routes.ts'
+import { formPreviewRouter, publicFormsRouter } from './form-routes.ts'
 import { createSpamChecks, createVisits } from './form-visits.ts'
 import { formsRouter } from './forms.ts'
 import { pagesRouter, publicPages } from './pages.ts'
@@ -299,6 +299,7 @@ export async function createApp({
   const spamChecks = createSpamChecks()
   const entries = createEntryWork({ db, fieldTypes, ways, questions, checkFew: checkNow })
   api.use('/forms', formsRouter({ db, allow, questions, publicUrl }))
+  api.use('/forms', formPreviewRouter({ db, allow, questions }))
   api.use('/forms', entriesRouter({ db, allow, work: entries, timeZone: zone }))
   // For visitors of websites, so everyone can open what is under /e, from any address.
   const visits = createVisits(secret)

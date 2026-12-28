@@ -125,6 +125,8 @@ function ReadForm({ form, reload }: Props) {
       }
     >
       <FormPreview
+        id={form.id}
+        revision={revision}
         content={which === 'live' && live ? live : form.draft}
         published={published && changed}
         which={which}
@@ -256,6 +258,8 @@ function EditForm({ form, reload }: Props) {
           />
         ) : (
           <FormPreview
+            id={form.id}
+            revision={state.revision}
             content={which === 'live' && live ? live : content}
             published={published}
             which={which}

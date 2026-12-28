@@ -1,4 +1,5 @@
 import { formAfter, FormContent, formTexts, type FormBlock } from '../../form-content.ts'
+import type { RuleGroup } from '../../rules.ts'
 import { newRevision, past, pick, random, since, unique, type Tool } from '../tool.ts'
 
 const titles = [
@@ -14,7 +15,6 @@ const makeBlocks = (title: string): FormBlock[] => {
   const id = unique
   const extra: FormBlock[] = [
     { id: id(), type: 'phone', title: 'Phone number', name: 'phone', field: 'phone' },
-    { id: id(), type: 'dropdown', title: 'Which course?', name: 'course', options: courses },
     { id: id(), type: 'radio', title: 'Your level', name: 'level', options: courses.slice(0, 2) },
     { id: id(), type: 'checkboxes', title: 'Interests', name: 'interests', options: courses },
     { id: id(), type: 'long-text', title: 'Your message', name: 'message' },
@@ -27,6 +27,27 @@ const makeBlocks = (title: string): FormBlock[] => {
     { id: id(), type: 'hidden', title: 'Campaign', name: 'campaign', default: 'spring' },
   ]
   const chosen = extra.filter(() => random(3) === 0)
+  const course = id()
+  const ofCourse = (value: string): RuleGroup => ({
+    ...{ match: 'all', rules: [{ on: course, is: 'any', value: [value] }] },
+  })
+  /** For half of the forms: another step, with questions that only some people get. */
+  const more: FormBlock[] = [
+    { id: id(), type: 'step' },
+    {
+      ...{ id: course, type: 'dropdown', title: 'Which course?', name: 'course' },
+      ...{ required: true, options: courses },
+    },
+    {
+      ...{ id: id(), type: 'section', showIf: ofCourse('Ceramics') },
+      blocks: [
+        { id: id(), type: 'checkbox', title: 'I bring my own clay', name: 'own_clay' },
+        { id: id(), type: 'text', title: 'What do you want to make?', name: 'plan' },
+      ],
+    },
+    { id: id(), type: 'step', showIf: ofCourse('Etching') },
+    { id: id(), type: 'date', title: 'Which day suits you?', name: 'day', required: true },
+  ]
   return [
     { id: id(), type: 'heading', level: 1, text: title },
     {
@@ -41,6 +62,7 @@ const makeBlocks = (title: string): FormBlock[] => {
       ...{ field: 'email', required: true },
     },
     ...chosen,
+    ...(random(2) ? more : []),
     { id: id(), type: 'consent', title: 'I want to receive emails', name: 'newsletter' },
   ]
 }

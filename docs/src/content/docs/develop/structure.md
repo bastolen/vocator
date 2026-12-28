@@ -76,6 +76,7 @@ sidebar:
   `web/src/editor`, and know nothing about emails or forms.
 - **Form entries.** Visitors use `/e/forms`, in `form-routes.ts`, without a cookie or a session. `form-page.ts` makes the
   page, `form-answers.ts` reads what came back, and `form-visits.ts` has the token and the spam checks.
+  `form-conditions.ts` decides which questions someone gets. The browser runs the same function as the server.
   `form-entries.ts` saves the entry first, and gives it to a contact in a second transaction. A mistake there never
   loses the entry.
 - **Landing pages.** `page-content.ts` says what a page is made of, with the blocks of an email, and which addresses are
