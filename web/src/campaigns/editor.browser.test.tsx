@@ -631,6 +631,36 @@ test('the start says who can start again, and what happens at the end', async ()
   expect(saved?.start.single).toBeUndefined()
 })
 
+test('someone chooses who leaves early, changes it, and takes it away again', async () => {
+  await open()
+  at('start').click()
+  const group = page.getByRole('group', { name: 'Who leaves early' })
+  const said = () => group.element().textContent!.replace(/[\u2068\u2069“”]/g, '')
+  await vi.waitFor(() => expect(said()).toContain('Nobody'))
+  await group.getByRole('button', { name: 'Choose who' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Who leaves early' })
+  // An answer is not in it, because these rules are about the contact.
+  await dialog.getByText('Choose what it is about').click()
+  await expect.element(page.getByRole('option', { name: 'First lesson' })).not.toBeInTheDocument()
+  await page.getByRole('option', { name: 'City' }).click()
+  await dialog.getByRole('textbox').last().fill('Utrecht')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await vi.waitFor(() =>
+    expect(saved?.exits).toEqual({
+      match: 'all',
+      rules: [{ on: 'contact:city', is: 'is', value: 'Utrecht' }],
+    }),
+  )
+  await vi.waitFor(() => expect(said()).toContain('City is Utrecht'))
+  await group.getByRole('button', { name: 'Change who' }).click()
+  await dialog.getByRole('button', { name: 'Nobody leaves early' }).click()
+  await vi.waitFor(() => expect(saved?.exits).toBeUndefined())
+  await vi.waitFor(() => expect(said()).toContain('Nobody'))
+  // Undo brings the rules back.
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await vi.waitFor(() => expect(saved?.exits?.rules).toHaveLength(1))
+})
+
 test('a copy can start with a segment or a plugin, and then goes once', async () => {
   await open()
   await page.getByRole('button', { name: 'More for Welcome' }).click()

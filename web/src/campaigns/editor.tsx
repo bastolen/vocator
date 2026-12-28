@@ -31,6 +31,7 @@ import {
   type CampaignStart,
   type CampaignStep,
 } from '../../../server/src/campaign-content.ts'
+import type { RuleGroup } from '../../../server/src/rules.ts'
 import { allSteps } from '../../../server/src/campaign-paths.ts'
 import type { CampaignChoices } from '../../../server/src/campaigns.ts'
 import { stepOf, useHistory } from '../editor/history.ts'
@@ -72,7 +73,7 @@ import { campaignWords } from './words.ts'
 
 export type View = 'canvas' | 'list'
 /** What Undo can change. */
-type Made = { start: CampaignStart; stay?: true; blocks: CampaignStep[] }
+type Made = { start: CampaignStart; stay?: true; exits?: RuleGroup; blocks: CampaignStep[] }
 
 export interface EditorHandle {
   /** Goes to the step with this id, to the start or to the place for a new step. */
@@ -137,10 +138,11 @@ export function CampaignEditor({
   /** The path for which someone chooses where it goes on. */
   const [joining, setJoining] = useState<{ row: string; column: number }>()
   const scroller = useRef<HTMLDivElement>(null)
-  const { start, stay, steps } = content
+  const { start, stay, exits, steps } = content
   const history = useHistory<CampaignStep, Made>(
-    { start, stay, blocks: steps },
-    ({ start, stay, blocks }) => onChange({ format: 1, start, stay, steps: blocks }),
+    { start, stay, exits, blocks: steps },
+    ({ start, stay, exits, blocks }) =>
+      onChange({ format: 1, start, stay, exits, steps: blocks }),
   )
   const { canUndo, canRedo } = history
   useEffect(() => onSteps({ undo: canUndo, redo: canRedo }), [canUndo, canRedo])
@@ -498,9 +500,10 @@ export function CampaignEditor({
   const panel = (className: string) =>
     open === startId ? (
       <StartPanel
-        {...{ ...common, className, start, stay, choices }}
+        {...{ ...common, className, start, stay, exits, choices }}
         onChange={(start) => history.save({ start }, '')}
         onStay={(stay) => history.save({ stay }, '')}
+        onExits={(exits) => history.save({ exits }, '')}
       />
     ) : (
       step && (

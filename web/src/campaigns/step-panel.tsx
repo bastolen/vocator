@@ -27,6 +27,8 @@ import type { CampaignChoices } from '../../../server/src/campaigns.ts'
 import { usePhone } from '../use-phone.ts'
 import { words } from '../words.ts'
 import { useCampaign } from './context.ts'
+import type { RuleGroup } from '../../../server/src/rules.ts'
+import { ExitRules } from './exit-rules.tsx'
 import { startFields, startId, StartWith, useStartLook } from './start-choice.tsx'
 import { useStepKinds } from './steps.tsx'
 import { WhenFields } from './time-fields.tsx'
@@ -102,9 +104,11 @@ const Problems = ({ problems }: { problems: string[] }) =>
 export function StartPanel({
   start,
   stay,
+  exits,
   choices,
   onChange,
   onStay,
+  onExits,
   problems,
   mayEdit,
   ...panel
@@ -113,6 +117,9 @@ export function StartPanel({
   /** Whether people stay in the campaign at the end of a path. */
   stay?: true
   onStay: (stay?: true) => void
+  /** Who leaves early. */
+  exits?: RuleGroup
+  onExits: (exits?: RuleGroup) => void
   choices: CampaignChoices
   onChange: (start: CampaignStart) => void
 }) {
@@ -169,6 +176,7 @@ export function StartPanel({
           on={!stay}
           onChange={(on) => onStay(on ? undefined : true)}
         />
+        <ExitRules exits={exits} onChange={onExits} />
       </Fields>
       {name !== undefined && (
         <>

@@ -402,6 +402,13 @@ const en = {
   atOnceHint: 'Without this, a new start does nothing while someone is still in it.',
   leaveAtEnd: 'Leave at the end of a path',
   leaveAtEndHint: 'Without this, people stay in the campaign after their last step.',
+  exits: 'Who leaves early',
+  exitsHint: 'Whoever fits these rules leaves the campaign, at whichever step they are.',
+  noExits: 'Nobody',
+  exitsText:
+    'Vocator looks at this every time that campaigns run, and right before each step. For example: someone became a customer.',
+  exitsGoneText: 'It was deleted. Remove the rule.',
+  removeExits: 'Nobody leaves early',
   ownZone: 'In the time zone of the contact',
   ownZoneHint: 'Vocator uses the field Time zone. Without one, its own time zone counts.',
 
@@ -840,6 +847,13 @@ const nl: CampaignWords = {
   atOnceHint: 'Zonder dit doet een nieuwe start niets zolang iemand er nog in zit.',
   leaveAtEnd: 'Verlaten aan het einde van een pad',
   leaveAtEndHint: 'Zonder dit blijven mensen na hun laatste stap in de campagne.',
+  exits: 'Wie eerder weggaat',
+  exitsHint: 'Wie aan deze regels voldoet, verlaat de campagne, bij welke stap diegene ook is.',
+  noExits: 'Niemand',
+  exitsText:
+    'Vocator kijkt hiernaar telkens als campagnes lopen, en vlak voor elke stap. Bijvoorbeeld: iemand is klant geworden.',
+  exitsGoneText: 'Het is verwijderd. Haal de regel weg.',
+  removeExits: 'Niemand gaat eerder weg',
   ownZone: 'In de tijdzone van het contact',
   ownZoneHint: 'Vocator gebruikt het veld Tijdzone. Zonder waarde geldt de eigen tijdzone.',
 
