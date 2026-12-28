@@ -46,7 +46,7 @@ export default defineConfig({
             sidebar: { label: 'Requests', collapsed: false },
           },
         ]),
-        linksValidator({ exclude: ['/storybook/'], errorOnLocalLinks: false }),
+        linksValidator({ errorOnLocalLinks: false }),
       ],
     }),
   ],

@@ -124,7 +124,7 @@ Run these in the folder of the project.
 | `pnpm test` | Runs all tests |
 | `pnpm build` | Builds the screens and the emails |
 | `pnpm docs` | Shows [this site](documentation.md) at http://localhost:4110 |
-| `pnpm docs:build` | Builds this site, with Storybook in it |
+| `pnpm docs:build` | Builds this site, in `docs/dist` |
 | `pnpm storybook` | Shows the [components](components.mdx) at http://localhost:6006 |
-| `pnpm storybook:build` | Builds Storybook |
+| `pnpm storybook:build` | Builds Storybook, in `ui-kit/dist` |
 | `pnpm vocator` | Runs the [commands of a server](../install/commands.md) without Docker, such as `pnpm vocator plugin:list`. Most need `DATABASE_URL` in `.env` |

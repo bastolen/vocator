@@ -21,7 +21,7 @@
     "build": "pnpm --filter @vocator/web --filter @vocator/emails build",
     "storybook:build": "pnpm --filter @vocator/ui-kit build-storybook",
     "docs": "pnpm --filter @vocator/docs dev",
-    "docs:build": "pnpm storybook:build && pnpm --filter @vocator/docs build && cp -R ui-kit/dist docs/dist/storybook",
+    "docs:build": "pnpm --filter @vocator/docs build",
     "vocator": "node server/src/cli.ts",
     "storybook": "pnpm --filter @vocator/ui-kit storybook",
     "typecheck": "tsc",
