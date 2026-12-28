@@ -1,14 +1,27 @@
-import { CursorClickIcon, DotsThreeIcon, EnvelopeOpenIcon, NoteIcon } from '@phosphor-icons/react'
-import { IconButton, Menu, Page, Timeline } from '@vocator/ui-kit'
+import {
+  CursorClickIcon,
+  DotsThreeIcon,
+  EnvelopeOpenIcon,
+  FunnelSimpleIcon,
+  NoteIcon,
+  PencilSimpleIcon,
+  TagIcon,
+} from '@phosphor-icons/react'
+import { Changes, IconButton, Menu, Page, Row, Tag, Timeline } from '@vocator/ui-kit'
 import preview from '../.storybook/preview.tsx'
 
 /**
  * What happened, newest first, with a heading per day.
  *
- * - Start each line with what someone did: "Opened Autumn open evening".
+ * - Say in the title what happened: "Opened Autumn open evening".
+ * - Put who did it or what caused it in `why`. It has a column of its own in a wide timeline, and is under
+ *   the title in a narrow one. A person gets their letters, anything automatic an icon.
+ * - Everything that people need to understand it stays visible. Only put the rest in `fold`, such as what
+ *   every value was, with `Changes` for a list of them.
+ * - Put what someone wrote in `text`. Only the start of a long one shows.
  * - Right under the title of a screen, set `heading` to `h2`. Inside a `Section`, leave it out.
  * - Put what people can do with one line in `actions`, as a menu with three dots.
- * - Use `person` when it matters who did it, and `icon` when it matters what it was.
+ * - Without `why`, use `person` when the title says who did it, and `icon` when it matters what it was.
  */
 const meta = preview.meta({
   title: 'Data/Timeline',
@@ -41,6 +54,79 @@ export const Examples = meta.story(function Example() {
               person: 'Noor Visser',
               title: 'Noor added a note',
               detail: 'Would like to come with a friend.',
+            },
+          ],
+        },
+      ]}
+    />
+  )
+})
+
+/** With who did it or what caused it, and with things to open. */
+export const WithReasons = meta.story(function Example() {
+  return (
+    <Timeline
+      days={[
+        {
+          title: 'Today',
+          events: [
+            {
+              id: '1',
+              time: '11:20',
+              icon: FunnelSimpleIcon,
+              title: 'Joined 2 segments',
+              detail: (
+                <Row>
+                  <Tag wrap>Evening courses</Tag>
+                  <Tag wrap>Lives near Utrecht</Tag>
+                </Row>
+              ),
+              why: { icon: FunnelSimpleIcon, title: 'Fits the rules' },
+            },
+            {
+              id: '2',
+              time: '10:05',
+              icon: TagIcon,
+              title: 'Tags changed',
+              detail: (
+                <Row>
+                  <Tag wrap change="added">
+                    Ceramics
+                  </Tag>
+                  <Tag wrap change="removed">
+                    Newsletter
+                  </Tag>
+                </Row>
+              ),
+              why: { person: 'Noor Visser', detail: 'Changed 1,250 contacts at once' },
+            },
+            {
+              id: '3',
+              time: '09:42',
+              icon: PencilSimpleIcon,
+              title: '2 details changed',
+              detail: 'Phone, City',
+              why: { person: 'Lotte Smit' },
+              fold: {
+                show: 'Show changes',
+                hide: 'Hide changes',
+                content: (
+                  <Changes
+                    items={[
+                      { name: 'Phone', now: '+31 6 5550 1234', before: 'Was empty' },
+                      { name: 'City', now: 'Utrecht', before: 'Was Amsterdam' },
+                    ]}
+                  />
+                ),
+              },
+            },
+            {
+              id: '4',
+              time: '09:30',
+              icon: NoteIcon,
+              title: 'Note',
+              why: { person: 'Noor Visser' },
+              text: 'Called about parking. Would like to come by car, and asked if there is a place near the entrance on Tuesday evening. Also asked if the studio is open in the holidays, if a friend can join for one evening, and if we can keep the clay of last week. I said that I would ask Daan and call back before the end of the week.',
             },
           ],
         },
@@ -91,8 +177,9 @@ export const WithActions = meta.story(function Example() {
               id: '1',
               time: '11:20',
               icon: NoteIcon,
-              title: 'Noor Visser wrote a note',
-              detail: 'Called about parking.',
+              title: 'Note',
+              why: { person: 'Noor Visser' },
+              text: 'Called about parking.',
               actions: (
                 <Menu
                   align="end"

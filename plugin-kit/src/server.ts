@@ -126,6 +126,11 @@ export interface NewContactEvent {
   what?: string
   /** A line under the title. */
   detail?: string
+  /**
+   * What caused it, in a few words, such as "Campaign Spring". It has a place of its own, next to who
+   * did it or the name of the plugin.
+   */
+  why?: string
 }
 
 /** One thing to fill in for a mail provider, such as an API key. It is text, and never empty. */

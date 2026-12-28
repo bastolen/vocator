@@ -96,7 +96,8 @@ When you [merge two contacts](duplicates.md#merge-two-contacts), what someone ch
 When one was added and the other removed, the contact stays out of the segment.
 
 The [timeline](contacts.md#timeline-and-notes) of a contact says when they joined or left a segment, and what caused it:
-the rules, an import, or the name of the colleague who did it by hand. Vocator does not keep a
+the rules, an import, or the name of the colleague who did it by hand. Segments that they joined or left at about
+the same moment are together in one item. Vocator does not keep a
 list of who was in a segment before.
 
 ## Export a segment

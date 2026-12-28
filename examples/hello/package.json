@@ -110,9 +110,9 @@
     "contactEvents": [
       {
         "key": "greeted",
-        "title": "{who} said hello",
+        "title": "Greeted",
         "titles": {
-          "nl": "{who} heeft hallo gezegd"
+          "nl": "Begroet"
         }
       }
     ],

@@ -6,6 +6,8 @@ import preview from '../.storybook/preview.tsx'
  *
  * - Tags have small corners. Only people are fully round.
  * - Give it `onRemove` only where someone is editing.
+ * - In a list of what changed, `change` says whether it was added or removed. Use `wrap` where a long
+ *   name has to stay whole.
  * - For a word that Vocator or a plugin gives, such as "Plugin" or "Beta", use `Label`.
  */
 const meta = preview.meta({
@@ -23,6 +25,8 @@ export const Examples = meta.story(function Example() {
       <Tag>Ceramics</Tag>
       <Tag>Evening course</Tag>
       <Tag onRemove={() => {}}>Newsletter</Tag>
+      <Tag change="added">Student</Tag>
+      <Tag change="removed">Teacher</Tag>
       <Label>Plugin</Label>
     </Row>
   )

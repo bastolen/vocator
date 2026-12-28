@@ -23,6 +23,10 @@ const en = {
   remove: (name: string) => `Remove ${name}`,
   added: (name: string) => `${name} added`,
   removed: (name: string) => `${name} removed`,
+  by: 'By',
+  reason: 'Reason:',
+  wholeText: 'Show the whole text',
+  lessText: 'Show less',
 
   // Menus and navigation
   skip: 'Go to the content',
@@ -163,6 +167,10 @@ const nl: Words = {
   remove: (name) => `${name} verwijderen`,
   added: (name) => `${name} toegevoegd`,
   removed: (name) => `${name} verwijderd`,
+  by: 'Door',
+  reason: 'Reden:',
+  wholeText: 'Hele tekst tonen',
+  lessText: 'Minder tonen',
 
   skip: 'Naar de inhoud',
   mainMenu: 'Hoofdmenu',

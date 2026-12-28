@@ -152,7 +152,16 @@ The page of a contact has a timeline, with the newest first. It shows:
 - who [exported](export.md) the contact
 - what [plugins](../plugins/contacts.md#add-to-the-timeline) add
 
-With the button above it you choose what you see, such as only the notes.
+Each item says what happened, who did it or what caused it, and when. A person has a round picture with their
+letters. An import, a segment rule or a plugin has an icon. An old item can say **Not recorded** when Vocator did
+not keep who did it.
+
+When details change, you see which ones. Choose **Show changes** to see what they became and what they were. A long note
+shows its first lines, and **Show the whole text** opens the rest. **Open all** does this for the whole timeline.
+Segments that a contact joined or left at about the same moment are together in one item.
+
+With the button above it you choose what you see, such as only the notes or only what people did. It says how many
+there are of each. For segments, it counts every segment that the contact joined or left.
 
 The timeline of a contact from before Vocator had one starts with who added it. Earlier changes are not in it.
 When someone replaces an option of a [contact field](contact-fields.md), or deletes the account of an owner, all

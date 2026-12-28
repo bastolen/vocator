@@ -162,16 +162,35 @@ export function Status({ tone, icon, filled, children }: StatusProps) {
 }
 
 /** A word someone put on a contact. One colour for all, so it never looks like a status. */
-export function Tag({ children, onRemove }: { children: string; onRemove?: () => void }) {
+export function Tag({
+  children,
+  onRemove,
+  change,
+  wrap,
+}: {
+  children: string
+  onRemove?: () => void
+  /** In a list of what changed. Says it to a screen reader too. */
+  change?: 'added' | 'removed'
+  /** Shows all of a long name, on more lines when it has to. */
+  wrap?: boolean
+}) {
   const text = useText()
   return (
     <span
       className={cx(
-        'inline-flex items-center gap-0.5 rounded-tag bg-surface-strong ps-2 text-[12.5px] font-medium whitespace-nowrap',
-        onRemove ? 'h-[26px] pe-0.5' : 'h-[22px] pe-2',
+        'inline-flex items-center gap-0.5 rounded-tag ps-2 text-[12.5px] font-medium',
+        change === 'removed'
+          ? 'text-text-muted line-through shadow-[inset_0_0_0_1px_var(--color-edge)]'
+          : 'bg-surface-strong',
+        wrap
+          ? 'min-h-[22px] max-w-full py-0.5 leading-[18px] wrap-anywhere'
+          : cx('whitespace-nowrap', onRemove ? 'h-[26px]' : 'h-[22px]'),
+        onRemove ? 'pe-0.5' : 'pe-2',
       )}
     >
-      <bdi>{children}</bdi>
+      <bdi aria-hidden={change && true}>{children}</bdi>
+      {change && <span className="sr-only">{text[change](children)}</span>}
       {onRemove && (
         <RemoveButton label={text.remove(children)} onClick={onRemove} className="-mx-px" />
       )}

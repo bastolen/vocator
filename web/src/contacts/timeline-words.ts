@@ -6,6 +6,7 @@ const en = {
   show: 'Show',
   only: {
     '': 'Everything',
+    people: 'Done by people',
     notes: 'Notes',
     changes: 'Changes',
     segments: 'Segments',
@@ -16,54 +17,47 @@ const en = {
   noOlder: 'There is nothing older.',
   shown: (count: number, shown: string) =>
     plural('en', count, { one: '1 event', other: `${shown} events` }),
-  showAll: 'Show all',
-  showLess: 'Show less',
+  openAll: 'Open all',
+  foldAll: 'Close all',
+  allOpen: 'Everything is open',
+  allFolded: 'Everything is closed',
+  showChanges: 'Show changes',
+  hideChanges: 'Hide changes',
 
-  // `who` is empty when it was not a colleague.
-  added: (who: string) => (who ? `${who} added this contact` : 'Added to contacts'),
-  changedDetails: (who: string) => (who ? `${who} changed the details` : 'Details changed'),
-  changedTags: (who: string) => (who ? `${who} changed the tags` : 'Tags changed'),
-  changedOwner: (who: string) => (who ? `${who} changed the owner` : 'Owner changed'),
+  // What happened. Who did it, or what caused it, has a place of its own.
+  added: 'Added to contacts',
+  changed: 'Details changed',
+  oneChanged: (field: string) => `${field} changed`,
+  manyChanged: (count: number, shown: string) =>
+    plural('en', count, { one: '1 detail changed', other: `${shown} details changed` }),
+  changedTags: 'Tags changed',
+  newOwner: (owner: string) => `Owner changed to ${owner}`,
+  noOwner: 'No longer has an owner',
   joined: (segment: string) => `Joined the segment ${segment}`,
+  joinedMany: (shown: string) => `Joined ${shown} segments`,
   left: (segment: string) => `Left the segment ${segment}`,
-  /** What made them join or leave. */
-  causes: {
-    rules: { joined: () => 'Fits the rules', left: () => 'No longer fits the rules' },
-    user: {
-      joined: (who: string) => (who ? `Added by ${who}` : 'Added by hand'),
-      left: (who: string) => (who ? `Removed by ${who}` : 'Removed by hand'),
-    },
-    merge: { joined: (who: string) => `Merged by ${who}`, left: (who: string) => `Merged by ${who}` },
-  },
-  wroteNote: (who: string) => (who ? `${who} wrote a note` : 'Note'),
-  /** Around two values that can be more than text. */
-  change: (field: string, from: ReactNode, to: ReactNode): ReactNode[] => [
-    `${field}: from `,
-    from,
-    ' to ',
-    to,
-  ],
-  merged: (who: string, other: string) =>
-    who ? `${who} merged ${other} into this contact` : `${other} was merged into this contact`,
-  different: (who: string, other: string) =>
-    who ? `${who} said that this is not ${other}` : `Not the same person as ${other}`,
-  sameAfterAll: (who: string, other: string) =>
-    who
-      ? `${who} said that this may be ${other} after all`
-      : `Maybe the same person as ${other} after all`,
-  exported: (who: string) => (who ? `${who} exported this contact` : 'Exported'),
-  inFile: (count: number, shown: string) =>
+  leftMany: (shown: string) => `Left ${shown} segments`,
+  merged: (other: string) => `Merged with ${other}`,
+  different: (other: string) => `Not the same person as ${other}`,
+  sameAfterAll: (other: string) => `Maybe the same person as ${other} after all`,
+  exported: (count: number, shown: string) =>
     plural('en', count, {
-      one: 'In a file with only this contact',
-      other: `In a file with ${shown} contacts`,
+      one: 'Exported in a file with only this contact',
+      other: `Exported in a file with ${shown} contacts`,
     }),
   anotherContact: 'another contact',
   /** What the merged contact had, and what did not stay. */
-  notKept: (field: string, value: ReactNode): ReactNode[] => [`Did not stay: ${field} `, value],
-  notKeptHidden: (field: string) => `Did not stay: ${field}`,
+  notKept: 'Did not stay',
+
+  // What caused it, when it was not a colleague.
+  fitsRules: 'Fits the rules',
+  leftRules: 'No longer fits the rules',
+  byHand: 'By hand',
+  byMerging: 'By merging contacts',
   /** With the name of the file. */
-  addedByImport: 'Added with import ',
-  changedByImport: 'Updated with import ',
+  byImport: 'Import ',
+  byPlugin: (plugin: string) => `Plugin ${plugin}`,
+  unknown: 'Not recorded',
   /** Why details from elsewhere changed this contact, or why it is a possible duplicate. */
   matched: {
     id: 'Matched by the Vocator ID',
@@ -80,16 +74,17 @@ const en = {
     rule: (fields: string) => `Possible duplicate by the rule ${fields}`,
   },
   /** What caused a change that nobody made on the page of this contact. */
-  bulk: (count: string) => `In a change of ${count} contacts at once`,
+  bulk: (count: string) => `Changed ${count} contacts at once`,
   reasons: {
-    option: 'Because an option of the field was replaced',
-    'owner-deleted': 'Because the account of the owner was deleted',
+    option: 'An option of the field was replaced',
+    'owner-deleted': 'The account of the owner was deleted',
   },
-  onlyChanged: (field: string) => `${field}: changed`,
-  empty: 'nothing',
+  hiddenValue: 'Changed',
+  was: (value: ReactNode): ReactNode[] => ['Was ', value],
+  wasEmpty: 'Was empty',
+  empty: 'Empty',
+  owner: 'Owner',
   deletedField: 'A deleted field',
-  addedTags: (tags: string) => `Added: ${tags}`,
-  removedTags: (tags: string) => `Removed: ${tags}`,
   edited: (when: string) => `Edited on ${when}`,
   pluginGone: 'Something from a plugin that is not here now',
 
@@ -111,6 +106,7 @@ const nl: typeof en = {
   show: 'Tonen',
   only: {
     '': 'Alles',
+    people: 'Gedaan door mensen',
     notes: 'Notities',
     changes: 'Wijzigingen',
     segments: 'Segmenten',
@@ -121,44 +117,43 @@ const nl: typeof en = {
   noOlder: 'Er is niets ouders.',
   shown: (count, shown) =>
     plural('nl', count, { one: '1 gebeurtenis', other: `${shown} gebeurtenissen` }),
-  showAll: 'Alles tonen',
-  showLess: 'Minder tonen',
+  openAll: 'Alles openen',
+  foldAll: 'Alles sluiten',
+  allOpen: 'Alles is open',
+  allFolded: 'Alles is gesloten',
+  showChanges: 'Wijzigingen tonen',
+  hideChanges: 'Wijzigingen verbergen',
 
-  added: (who) => (who ? `${who} heeft dit contact toegevoegd` : 'Toegevoegd aan contacten'),
-  changedDetails: (who) => (who ? `${who} heeft de gegevens gewijzigd` : 'Gegevens gewijzigd'),
-  changedTags: (who) => (who ? `${who} heeft de tags gewijzigd` : 'Tags gewijzigd'),
-  changedOwner: (who) => (who ? `${who} heeft de eigenaar gewijzigd` : 'Eigenaar gewijzigd'),
+  added: 'Toegevoegd aan contacten',
+  changed: 'Gegevens gewijzigd',
+  oneChanged: (field) => `${field} gewijzigd`,
+  manyChanged: (count, shown) =>
+    plural('nl', count, { one: '1 gegeven gewijzigd', other: `${shown} gegevens gewijzigd` }),
+  changedTags: 'Tags gewijzigd',
+  newOwner: (owner) => `Eigenaar gewijzigd in ${owner}`,
+  noOwner: 'Heeft geen eigenaar meer',
   joined: (segment) => `Zit nu in het segment ${segment}`,
+  joinedMany: (shown) => `Zit nu in ${shown} segmenten`,
   left: (segment) => `Zit niet meer in het segment ${segment}`,
-  causes: {
-    rules: { joined: () => 'Past bij de regels', left: () => 'Past niet meer bij de regels' },
-    user: {
-      joined: (who) => (who ? `Toegevoegd door ${who}` : 'Met de hand toegevoegd'),
-      left: (who) => (who ? `Verwijderd door ${who}` : 'Met de hand verwijderd'),
-    },
-    merge: { joined: (who) => `Samengevoegd door ${who}`, left: (who) => `Samengevoegd door ${who}` },
-  },
-  wroteNote: (who) => (who ? `${who} heeft een notitie geschreven` : 'Notitie'),
-  change: (field, from, to) => [`${field}: van `, from, ' naar ', to],
-  merged: (who, other) =>
-    who ? `${who} heeft ${other} hiermee samengevoegd` : `${other} is hiermee samengevoegd`,
-  different: (who, other) =>
-    who ? `${who} heeft aangegeven dat dit niet ${other} is` : `Niet dezelfde persoon als ${other}`,
-  sameAfterAll: (who, other) =>
-    who
-      ? `${who} heeft aangegeven dat dit toch ${other} kan zijn`
-      : `Misschien toch dezelfde persoon als ${other}`,
-  exported: (who) => (who ? `${who} heeft dit contact geëxporteerd` : 'Geëxporteerd'),
-  inFile: (count, shown) =>
+  leftMany: (shown) => `Zit niet meer in ${shown} segmenten`,
+  merged: (other) => `Samengevoegd met ${other}`,
+  different: (other) => `Niet dezelfde persoon als ${other}`,
+  sameAfterAll: (other) => `Misschien toch dezelfde persoon als ${other}`,
+  exported: (count, shown) =>
     plural('nl', count, {
-      one: 'In een bestand met alleen dit contact',
-      other: `In een bestand met ${shown} contacten`,
+      one: 'Geëxporteerd in een bestand met alleen dit contact',
+      other: `Geëxporteerd in een bestand met ${shown} contacten`,
     }),
   anotherContact: 'een ander contact',
-  notKept: (field, value) => [`Niet gebleven: ${field} `, value],
-  notKeptHidden: (field) => `Niet gebleven: ${field}`,
-  addedByImport: 'Toegevoegd met import ',
-  changedByImport: 'Bijgewerkt met import ',
+  notKept: 'Niet gebleven',
+
+  fitsRules: 'Past bij de regels',
+  leftRules: 'Past niet meer bij de regels',
+  byHand: 'Met de hand',
+  byMerging: 'Door contacten samen te voegen',
+  byImport: 'Import ',
+  byPlugin: (plugin) => `Plugin ${plugin}`,
+  unknown: 'Niet vastgelegd',
   matched: {
     id: 'Herkend aan het Vocator-ID',
     externalId: 'Herkend aan het externe ID',
@@ -173,16 +168,17 @@ const nl: typeof en = {
       `Meerdere contacten passen bij het unieke veld ${fields}, daarom is dit contact toegevoegd`,
     rule: (fields) => `Mogelijk dubbel door de regel ${fields}`,
   },
-  bulk: (count) => `In een wijziging van ${count} contacten tegelijk`,
+  bulk: (count) => `Wijzigde ${count} contacten tegelijk`,
   reasons: {
-    option: 'Omdat een optie van het veld is vervangen',
-    'owner-deleted': 'Omdat het account van de eigenaar is verwijderd',
+    option: 'Een optie van het veld is vervangen',
+    'owner-deleted': 'Het account van de eigenaar is verwijderd',
   },
-  onlyChanged: (field) => `${field}: gewijzigd`,
-  empty: 'niets',
+  hiddenValue: 'Gewijzigd',
+  was: (value) => ['Was ', value],
+  wasEmpty: 'Was leeg',
+  empty: 'Leeg',
+  owner: 'Eigenaar',
   deletedField: 'Een verwijderd veld',
-  addedTags: (tags) => `Toegevoegd: ${tags}`,
-  removedTags: (tags) => `Verwijderd: ${tags}`,
   edited: (when) => `Bewerkt op ${when}`,
   pluginGone: 'Iets van een plugin die er nu niet is',
 

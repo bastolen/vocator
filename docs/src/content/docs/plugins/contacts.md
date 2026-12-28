@@ -74,8 +74,9 @@ the name of the field. Sensitive fields are never in it.
 ## Add to the timeline
 
 People look at the timeline to see what happened with a contact, and what caused it. So when your plugin changes a contact, or
-something happens to one, always add it. Say what caused it in a few words
-in `detail` when that is not clear by itself, such as `Added by the campaign Spring`.
+something happens to one, always add it. Who did it or what caused it has a place of its own there: the colleague, or else
+the name of your plugin. When that does not say enough, give the cause in a few words in `why`, such as
+`Campaign Spring`.
 
 Describe what can happen with a contact in `package.json`:
 
@@ -89,7 +90,8 @@ Describe what can happen with a contact in `package.json`:
 }
 ```
 
-In the title, `{who}` becomes the colleague who did it, and `{what}` what you give. Then call `addContactEvent` in
+In the title, `{what}` becomes what you give. Leave out who did it, because that is next to the title. A title can still
+have `{who}`, which becomes the name of the colleague or of your plugin. Then call `addContactEvent` in
 the same transaction as the change, so both are saved or neither is:
 
 ```ts title="src/server.ts"
@@ -100,6 +102,7 @@ await db.transaction().execute(async (transaction) => {
     kind: 'ordered',
     what: order.number,
     detail: 'Two mugs and a bowl',
+    why: 'Campaign Spring',
     at: order.createdAt,
   })
 })
@@ -111,6 +114,7 @@ await db.transaction().execute(async (transaction) => {
 | `userId` | The colleague who did it, such as `request.user.id`. Leave it out for what the contact did |
 | `what` | Comes in the place of `{what}` |
 | `detail` | The text under the title |
+| `why` | What caused it, in a few words |
 | `at` | When it was. Without it, it is now |
 
 Everyone who can see the contact can read the event. The timeline goes away with the contact. When the contact did it

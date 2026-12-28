@@ -217,6 +217,39 @@ test('shows the newest first, some at a time and of one kind', async () => {
   expect([await more(3), await more(4)]).toEqual([true, false])
 })
 
+test('counts what each choice in the filter shows', async () => {
+  const id = await made()
+  await noted(id, 'Hi')
+  await addEvent(db, { contactId: id, kind: 'hello:ordered' })
+  // Someone started the import, but did not do this by hand.
+  await addEvent(db, {
+    ...{ contactId: id, kind: 'contact.changed', userId: await idOf(admin) },
+    details: { import: { id: crypto.randomUUID(), name: 'students.csv' } },
+  })
+  const { counts } = await (await admin(`${address}/${id}/events?limit=1`)).json()
+  expect(counts).toEqual({ all: 4, people: 2, notes: 1, changes: 2, segments: 0, plugins: 1 })
+  expect((await events(id, '?only=people')).map(({ kind }) => kind)).toEqual(['note', 'contact.added'])
+})
+
+test('segments that belong together are never cut in two', async () => {
+  const id = await made()
+  const at = new Date(Date.UTC(2020, 0, 1))
+  for (const segmentId of ['a', 'b', 'c', 'd']) {
+    const details = { segmentId, segment: segmentId, cause: 'rules' }
+    await addEvent(db, { contactId: id, kind: 'segment.joined', at, details })
+  }
+  await addEvent(db, { contactId: id, kind: 'contact.changed', at: new Date(0) })
+  const read = async (limit: number) =>
+    (await admin(`${address}/${id}/events?limit=${limit}`)).json()
+  const part = await read(2)
+  expect(part.events).toHaveLength(5)
+  expect(part.more).toBe(true)
+  expect(await read(6)).toMatchObject({ more: false })
+  const viewer = await vocator.logInWithRole({ 'contacts.view': 'all' })
+  const { counts } = await (await viewer(`${address}/${id}/events`)).json()
+  expect(counts).toMatchObject({ all: 2, segments: 0 })
+})
+
 test('an event is never in the future', async () => {
   const contactId = await made()
   const at = new Date(Date.now() + 86_400_000)
