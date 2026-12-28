@@ -37,6 +37,7 @@ const en = {
   uploaded: 'The theme is uploaded',
   /** For the theme that is always there. */
   builtIn: 'Part of Vocator',
+  fromPlugin: (name: string) => `From the plugin ${name}`,
   changed: (when: string, who: string) => `${when}, by ${who}`,
   someone: 'someone who is deleted',
   forNew: 'For everything new',
@@ -149,6 +150,7 @@ const nl: typeof en = {
   fileChanged: 'Dit bestand is gewijzigd of bestaat niet meer. Kies het opnieuw.',
   uploaded: 'Het thema is geüpload',
   builtIn: 'Onderdeel van Vocator',
+  fromPlugin: (name: string) => `Van de plugin ${name}`,
   changed: (when, who) => `${when}, door ${who}`,
   someone: 'iemand die is verwijderd',
   forNew: 'Voor alles wat nieuw is',

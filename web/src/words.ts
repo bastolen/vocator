@@ -198,6 +198,7 @@ const en = {
     'no-email': 'This email does not exist any more.',
     'no-version': 'This version does not exist.',
     'no-theme': 'This theme does not exist any more.',
+    'plugin-theme': 'This theme is of a plugin, so only the plugin can change it.',
     'theme-exists':
       'There is already a theme with this name. Replace that one, or change the name in theme.json.',
     'no-template': 'This template does not exist any more.',
@@ -1011,6 +1012,7 @@ const nl: typeof en = {
     'no-email': 'Deze e-mail bestaat niet meer.',
     'no-version': 'Deze versie bestaat niet.',
     'no-theme': 'Dit thema bestaat niet meer.',
+    'plugin-theme': 'Dit thema is van een plugin, dus alleen de plugin kan het aanpassen.',
     'theme-exists':
       'Er is al een thema met deze naam. Vervang dat thema, of wijzig de naam in theme.json.',
     'no-template': 'Deze template bestaat niet meer.',
