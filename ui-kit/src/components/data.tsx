@@ -512,7 +512,16 @@ export function Figure({
 }
 
 /** Something to copy exactly: a snippet, a key or an address. */
-export function Code({ children, label }: { children: string; label?: string }) {
+export function Code({
+  children,
+  label,
+  stacked,
+}: {
+  children: string
+  label?: string
+  /** With the button below it, where there is little room. */
+  stacked?: boolean
+}) {
   const text = useText()
   const [copied, setCopied] = useState(false)
   async function copy() {
@@ -521,7 +530,12 @@ export function Code({ children, label }: { children: string; label?: string }) 
     setTimeout(() => setCopied(false), 2000)
   }
   return (
-    <div className="flex items-start gap-3 rounded-card bg-surface-tint py-2 pe-2 ps-4">
+    <div
+      className={cx(
+        'flex rounded-card bg-surface-tint py-2 pe-2 ps-4',
+        stacked ? 'flex-col items-stretch *:last:self-end' : 'items-start gap-3',
+      )}
+    >
       <pre
         dir="ltr"
         className="min-w-0 grow overflow-x-auto py-2.5 font-mono text-small break-words whitespace-pre-wrap"

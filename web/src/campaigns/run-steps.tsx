@@ -1,5 +1,5 @@
 import { Glyph, useLanguage, useWords } from '@vocator/ui-kit'
-import type { ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import type { CampaignStep, SplitSettings } from '../../../server/src/campaign-content.ts'
 import type { RuleGroup } from '../../../server/src/rules.ts'
 import type { CampaignChoices } from '../../../server/src/campaigns.ts'
@@ -12,6 +12,7 @@ import { useSayWho } from './path-fields.tsx'
 import { describe, pathTitles, useStepKinds } from './steps.tsx'
 import { useChoices } from './use-choices.ts'
 import { isAboutOther } from './wait-steps.ts'
+import { eventFieldsOf, eventSubjects } from '../../../server/src/campaign-event-fields.ts'
 import { campaignWords, type CampaignWords } from './words.ts'
 
 /** How a run is doing, or why it ended. */
@@ -71,10 +72,14 @@ function Steps({ run, choices }: { run: Run; choices: CampaignChoices }) {
   const { language, locale, date } = useLanguage()
   const kinds = useStepKinds()
   const form = choices.forms.find(({ id }) => id === run.form)
-  const { say } = useSayWho(form?.subjects ?? [])
+  const { names } = run
+  // Always the same list, so nothing is worked out again.
+  const sentData = useMemo(() => eventFieldsOf(names ?? [], { type: 'event' }), [names])
+  const subjects = useMemo(() => eventSubjects(sentData), [sentData])
+  const { say } = useSayWho(names ? subjects : (form?.subjects ?? noAnswers))
   const tools = {
     ...{ language, locale, ...ownTools(choices, language, run.steps.flatMap(({ step }) => (step ? [step as CampaignStep] : []))) },
-    fields: [...(form?.fields ?? []), ...choices.contact],
+    fields: [...(form?.fields ?? []), ...sentData, ...choices.contact],
   }
 
   function taken(step: CampaignStep, path: string): string {

@@ -23,6 +23,7 @@ import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { useCampaign } from './context.ts'
 import { MomentFields } from './time-fields.tsx'
+import { eventWords } from './event-words.ts'
 import { campaignWords } from './words.ts'
 
 /** As the browser gets it. */
@@ -91,6 +92,7 @@ export function GoLive({
   onDone: (version: number) => void
 }) {
   const text = useWords(campaignWords)
+  const event = useWords(eventWords)
   const own = useWords(words)
   const { number, date } = useLanguage()
   const { busy, run, problem } = useTask()
@@ -127,7 +129,9 @@ export function GoLive({
           ? text.goLiveSegment
           : startsWith === 'plugin'
             ? text.goLivePlugin
-            : text.goLiveText
+            : startsWith === 'event'
+              ? event.goLive
+              : text.goLiveText
       }
       actions={
         <>

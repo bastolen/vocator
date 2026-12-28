@@ -163,6 +163,8 @@ const failedSteps = [
   },
 ]
 
+/** The examples that someone pasted. */
+const pasted: unknown[] = []
 /** What was asked about the results. */
 const looked: string[] = []
 const results = {
@@ -210,6 +212,17 @@ async function open({
     if (String(path).includes('/campaigns/followed/')) {
       const links = ['https://school.example', 'https://school.example/pottery']
       return Response.json({ links, clicks: true, opens: 'person' })
+    }
+    if (String(path).endsWith('/event')) {
+      if (request?.body) pasted.push(JSON.parse(String(request.body)))
+      return Response.json({
+        names: [
+          { name: 'order.total', type: 'number' },
+          { name: 'products.1.name', type: 'text' },
+          { name: 'products.count', type: 'number' },
+        ],
+        ...{ examples: { 'order.total': '49.95' }, at: '2026-12-04T10:00:00Z' },
+      })
     }
     if (String(path).endsWith('/campaigns/about')) return Response.json(about)
     if (String(path).endsWith('/contacts/search')) return Response.json(found)
@@ -775,6 +788,49 @@ test('a start of a plugin shows what comes with it, also when the plugin is gone
   stop()
   await open({ start: { type: 'plugin', start: 'old:bought', pluginName: 'Old shop' } })
   expect(at('start').textContent).toContain('Old shop')
+})
+
+test('a start by another system shows its address, and what it sent', async () => {
+  await open({ start: { type: 'event' } })
+  at('start').click()
+  await expect.element(page.getByText(/^http.*\/api\/v1\/campaigns\/campaign-\d+\/runs$/)).toBeVisible()
+  await page.getByText('Example request').click()
+  // Invented values, in the shape of what came in before.
+  const example = page.getByText(/^curl /).element().textContent
+  expect(example).toContain('"products": [')
+  expect(example).not.toContain('49.95')
+  await expect.element(page.getByText(/\{event:order\.total\}/)).toBeVisible()
+  await expect.element(page.getByText(/49\.95/)).toBeVisible()
+
+  await page.getByRole('combobox', { name: /Type of .*order\.total/ }).click()
+  await page.getByRole('option', { name: 'Text', exact: true }).click()
+  await vi.waitFor(() =>
+    expect(saved?.start).toEqual({
+      ...{ type: 'event', types: [{ name: 'order.total', type: 'text' }] },
+    }),
+  )
+  await page.getByRole('button', { name: 'Add a name' }).click()
+  await page.getByLabelText('Name', { exact: true }).fill('order date')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect.element(page.getByText(/Use letters without accents/)).toBeVisible()
+  await page.getByLabelText('Name', { exact: true }).fill('order.date')
+  await page.getByRole('button', { name: 'Add', exact: true }).click()
+  await expect.element(page.getByText(/\{event:order\.date\}/)).toBeVisible()
+  await page.getByRole('button', { name: /Remove .*order\.date/ }).click()
+  expect(page.getByText(/\{event:order\.date\}/).elements()).toEqual([])
+})
+
+test('someone pastes a whole request, and only its data counts', async () => {
+  await open({ start: { type: 'event' } })
+  at('start').click()
+  await page.getByRole('button', { name: 'Paste an example' }).click()
+  const json = page.getByLabelText('Data in JSON')
+  await json.fill('{ "order": ')
+  await page.getByRole('button', { name: 'Read example' }).click()
+  await expect.element(page.getByText(/This is not valid JSON/)).toBeVisible()
+  await json.fill('{ "contact": { "email": "eva@example.com" }, "data": { "code": "A1" } }')
+  await page.getByRole('button', { name: 'Read example' }).click()
+  await vi.waitFor(() => expect(pasted).toEqual([{ data: { code: 'A1' } }]))
 })
 
 test('nothing goes live again when nothing changed', async () => {

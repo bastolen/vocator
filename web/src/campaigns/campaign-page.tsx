@@ -69,6 +69,7 @@ import { startFields, startSubjects } from './start-choice.tsx'
 import { describe, useStepKinds } from './steps.tsx'
 import { isWaitChosen } from './wait-steps.ts'
 import { useChoices } from './use-choices.ts'
+import { useEventChoices } from './use-event.ts'
 import { useSay } from './use-say.ts'
 import { TestDialog } from './test-dialog.tsx'
 import { campaignWords } from './words.ts'
@@ -112,7 +113,7 @@ export function CampaignPage() {
 
 function OpenCampaign({
   campaign,
-  choices,
+  choices: all,
   reload,
 }: {
   campaign: Campaign
@@ -155,9 +156,10 @@ function OpenCampaign({
   const editor = useRef<EditorHandle>(null)
   useLeave(draft)
 
-  const { emails, forms } = choices
   const { id, name } = campaign
-  const open = useOpen(id, content, choices)
+  const { choices, refresh } = useEventChoices(id, content.start, all)
+  const { emails, forms } = choices
+  const open = useOpen(id, content, choices, refresh)
 
   // A new step is never finished, so what is missing in it only shows after someone asks. But nobody
   // expects that what they chose does not work any more.
@@ -459,19 +461,24 @@ function OpenCampaign({
 }
 
 /** What the steps need to know about the campaign that is open. */
-function useOpen(id: string, { start, steps }: CampaignContent, choices: CampaignChoices) {
+function useOpen(
+  id: string,
+  { start, steps }: CampaignContent,
+  choices: CampaignChoices,
+  refresh: () => Promise<void>,
+) {
   const { language, locale } = useLanguage()
   const text = useWords(campaignWords)
   const { contact, timeZone } = choices
   return useMemo(
     () => ({
-      ...{ id, timeZone, choices, answers: startSubjects(start, choices) },
+      ...{ id, timeZone, choices, refresh, answers: startSubjects(start, choices) },
       tools: {
         ...{ language, locale, ...ownTools(choices, language, allSteps(steps)) },
         fields: [...startFields(start, choices, text, language), ...contact],
       },
     }),
-    [id, timeZone, language, locale, contact, start, steps, choices, text],
+    [id, timeZone, language, locale, contact, start, steps, choices, refresh, text],
   )
 }
 
@@ -502,13 +509,14 @@ function OldSteps({
   version,
   content,
   view,
-  choices,
+  choices: all,
   isPlanned,
   onFailed,
 }: Old & { content: CampaignContent }) {
   const text = useWords(resultWords)
   const { may } = useUser()
-  const open = useOpen(id, content, choices)
+  const { choices, refresh } = useEventChoices(id, content.start, all)
+  const open = useOpen(id, content, choices, refresh)
   const editor = useRef<EditorHandle>(null)
   const { days } = usePeriod()
   const { data } = useResults(id, version, days)

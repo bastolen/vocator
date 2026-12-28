@@ -45,6 +45,8 @@ interface Open {
   tools: OwnTools
   timeZone: string
   choices: CampaignChoices
+  /** Asks again what other systems sent. */
+  refresh: () => Promise<void>
   /** The steps with an email that can come before the step that someone has open. */
   before?: CampaignStep[]
   /** What a rule about the answers of the form can be about. */

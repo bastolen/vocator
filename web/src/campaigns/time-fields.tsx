@@ -22,6 +22,7 @@ import {
 } from '../../../server/src/campaign-content.ts'
 import { useCampaign } from './context.ts'
 import { weekday } from './timing.ts'
+import { eventWords } from './event-words.ts'
 import { campaignWords } from './words.ts'
 
 const morning = '09:00'
@@ -248,6 +249,7 @@ function FieldFields({
   onChange: (change: Partial<FieldWait>) => void
   fields: CampaignStepScreenTools['fields']
 }) {
+  const event = useWords(eventWords)
   const text = useWords(campaignWords)
   const dates = fields.filter(isDate)
   if (!dates.length && !field) return <p className="text-text-muted">{text.noDates}</p>
@@ -264,7 +266,9 @@ function FieldFields({
               ? text.segment
               : id.startsWith('start:')
                 ? text.ofStart
-                : text.ofEntry,
+                : id.startsWith('event:')
+                  ? event.ofEvent
+                  : text.ofEntry,
         }))}
         value={dates.some(({ id }) => id === field) ? field : ''}
         onChange={(field) => onChange({ field })}

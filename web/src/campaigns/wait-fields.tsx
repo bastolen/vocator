@@ -26,6 +26,7 @@ import { RulesField } from './rules-field.tsx'
 import { AmountFields } from './time-fields.tsx'
 import { responseNames } from './wait-steps.ts'
 import { waitWords } from './wait-words.ts'
+import { eventWords } from './event-words.ts'
 import { campaignWords } from './words.ts'
 
 type Props<Settings> = {
@@ -319,16 +320,19 @@ function SameFields({
 }) {
   const text = useWords(waitWords)
   const own = useWords(campaignWords)
+  const event = useWords(eventWords)
   const { number } = useLanguage()
   const others = fields
-    .filter(({ id }) => /^(entry|start|contact):/.test(id))
+    .filter(({ id }) => /^(entry|start|event|contact):/.test(id))
     .map(({ id, title }) => ({
       ...{ value: id, label: title },
       group: id.startsWith('contact:')
         ? own.ofContact
         : id.startsWith('start:')
           ? own.ofStart
-          : own.ofEntry,
+          : id.startsWith('event:')
+            ? event.ofEvent
+            : own.ofEntry,
     }))
   if (!same.length && !(values.length && others.length)) return null
   const change = (index: number, part: Partial<Same>) =>

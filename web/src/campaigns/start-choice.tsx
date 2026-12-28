@@ -1,11 +1,13 @@
-import { PuzzlePieceIcon, TextboxIcon, UsersThreeIcon } from '@phosphor-icons/react'
+import { PlugsConnectedIcon, PuzzlePieceIcon, TextboxIcon, UsersThreeIcon } from '@phosphor-icons/react'
 import { ChoiceField, Radios, useLanguage, useWords, type Icon } from '@vocator/ui-kit'
-import { formOf, kindOfStart, type CampaignField, type CampaignStart } from '../../../server/src/campaign-content.ts'
+import { kindOfStart, type CampaignField, type CampaignStart } from '../../../server/src/campaign-content.ts'
 import type { CampaignChoices } from '../../../server/src/campaigns.ts'
+import { eventFieldsOf, eventSubjects } from '../../../server/src/campaign-event-fields.ts'
 import type { EntrySubject } from '../../../server/src/form-conditions.ts'
+import { eventWords } from './event-words.ts'
 import { campaignWords, type CampaignWords } from './words.ts'
 
-type Kind = 'form' | 'segment'
+type Kind = 'form' | 'segment' | 'event'
 
 interface Look {
   icon: Icon
@@ -37,7 +39,12 @@ const inLanguage = (
 /** How the start of a campaign looks. */
 export function useStartLook(start: CampaignStart, choices: CampaignChoices): Look {
   const text = useWords(campaignWords)
+  const event = useWords(eventWords)
   const { language } = useLanguage()
+  if (start.type === 'event') {
+    const { start: title, short, name } = event
+    return { icon: PlugsConnectedIcon, title, short, name, choose: name }
+  }
   if (start.type === 'plugin') {
     const given = givenOf(start, choices)
     const title = given ? inLanguage(given, language) : text.pluginStart
@@ -77,15 +84,17 @@ export function startFields(
       ...{ id: field.id, type: field.type, title: inLanguage(field, language) },
     }))
   }
-  const form = formOf(start)
-  return choices.forms.find(({ id }) => id === form)?.fields ?? []
+  if (start.type === 'event') return eventFieldsOf(choices.event?.names ?? [], start)
+  return choices.forms.find(({ id }) => id === start.form)?.fields ?? []
 }
 
 /** What the rules of a split can be about, next to the contact. */
 export const startSubjects = (start: CampaignStart, choices: CampaignChoices): EntrySubject[] =>
   start.type === 'form'
     ? (choices.forms.find(({ id }) => id === start.form)?.subjects ?? [])
-    : (givenOf(start, choices)?.subjects ?? [])
+    : start.type === 'event'
+      ? eventSubjects(eventFieldsOf(choices.event?.names ?? [], start))
+      : (givenOf(start, choices)?.subjects ?? [])
 
 interface Props {
   start: CampaignStart
@@ -134,6 +143,7 @@ export function StartWith({ start, onChange, choices, hint, later }: Props) {
 export function StartChoice({ start, onChange, choices }: Omit<Props, 'hint' | 'later'>) {
   const text = useWords(campaignWords)
   const { language } = useLanguage()
+  const event = useWords(eventWords)
   const isSegment = start.type === 'segment'
   const ofPlugins = choices?.starts ?? []
   function choose(kind: string) {
@@ -152,6 +162,7 @@ export function StartChoice({ start, onChange, choices }: Omit<Props, 'hint' | '
         options={[
           { value: 'form', label: text.formStart, detail: text.formStartText },
           { value: 'segment', label: text.segmentStart, detail: text.segmentStartText },
+          { value: 'event', label: event.start, detail: event.startText },
           ...ofPlugins.map((given) => ({
             value: given.id,
             label: inLanguage(given, language),
@@ -168,6 +179,7 @@ export function StartChoice({ start, onChange, choices }: Omit<Props, 'hint' | '
         hint={isSegment ? text.segmentStartHint : text.startHint}
         later={isSegment ? text.segmentLater : text.startLater}
       />
+      {start.type === 'event' && <p className="text-small text-text-muted">{event.startHint}</p>}
     </>
   )
 }
