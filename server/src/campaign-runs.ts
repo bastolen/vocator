@@ -28,8 +28,9 @@ export interface Context {
   }
 }
 
-/** Why a run ended: at the end of a path, at a step, or because someone stopped it. */
-export type EndReason = 'end' | 'leave' | 'stopped' | 'new-version'
+/** Why a run ended: at the end of a path, at a step, or because someone stopped it. `failed` is for one
+ * that someone ended because a step did not work. */
+export type EndReason = 'end' | 'leave' | 'stopped' | 'new-version' | 'failed'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -89,6 +90,8 @@ export interface StepDetails {
   sent?: string
   status?: string
   problem?: string
+  /** Someone let the run go on without this step. */
+  skipped?: true
 }
 
 /** What a step says after it was the turn of someone. */
@@ -130,7 +133,7 @@ interface Start {
 type Run = Pick<
   Database['campaignRuns'],
   'campaignId' | 'versionId' | 'contactId' | 'context' | 'failingSince'
-> & { id: string; step: string; tries: number; name: string }
+> & { id: string; step: string; tries: number; name: string; skip: boolean }
 
 export type CampaignRuns = ReturnType<typeof createCampaignRuns>
 
@@ -287,6 +290,13 @@ export function createCampaignRuns({ db, steps, timeZone }: Options) {
     const way = ways.get(at)
     try {
       if (!way) throw new CannotGoOn('This step is not in the campaign.')
+      if (run.skip) {
+        // Nobody chose a path, so it is the last one, which is for everyone else.
+        const path = way.paths && Object.keys(way.paths).at(-1)
+        const next = path === undefined ? way.next : way.paths![path]
+        await go(run, { path, details: { skipped: true } }, next, ways, content)
+        return 'done'
+      }
       const { step } = way
       // It can be later than it had to be, such as after a problem or when nothing ran for a while.
       const allowed = await allowedAt(step, contactId)
@@ -359,7 +369,7 @@ export function createCampaignRuns({ db, steps, timeZone }: Options) {
           ? undefined
           : 'end'
       await isStill(transaction, run)
-        .set({ tries: 0, failingSince: null, problem: null, failedAt: null })
+        .set({ tries: 0, failingSince: null, problem: null, failedAt: null, skip: false })
         .set({ step: following?.id ?? null })
         .set({
           dueAt: following ? await dueAt(transaction, following, now.contactId, run.context) : null,
@@ -403,7 +413,7 @@ export function createCampaignRuns({ db, steps, timeZone }: Options) {
           .selectFrom('campaignRuns')
           .innerJoin('campaigns', 'campaigns.id', 'campaignId')
           .select(['campaignRuns.id', 'campaignId', 'versionId', 'contactId', 'context', 'name'])
-          .select(['step', 'tries', 'failingSince'])
+          .select(['step', 'tries', 'failingSince', 'skip'])
           .where('dueAt', '<=', sql<Date>`clock_timestamp()`)
           .where('endedAt', 'is', null)
           .where('failed', '=', false)

@@ -3,6 +3,7 @@ import type { Request, Router } from 'express'
 import { sql, type Kysely } from 'kysely'
 import { z } from 'zod'
 import type { Kind } from './activity.ts'
+import { addFailureRoutes } from './campaign-failures.ts'
 import type { CampaignContent, CampaignProblem } from './campaign-content.ts'
 import { allSteps } from './campaign-paths.ts'
 import { noPause, noPlan, type PauseReason } from './campaign-pauses.ts'
@@ -102,6 +103,8 @@ interface Options {
 /** The routes to put a campaign live and to stop it, next to those in campaigns.ts. */
 export function addLiveRoutes(router: Router, options: Options) {
   const { db, allow, problemsOf, usesOf, write, timeZone } = options
+  addFailureRoutes(router, options)
+
   router.post('/:id/live', allow('campaigns.run'), async (request, response) => {
     const { id } = Id.parse(request.params)
     const { revision, endOlder, at, until } = Live.parse(request.body)

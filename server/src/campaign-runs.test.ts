@@ -673,6 +673,22 @@ test('waits can last longer by the time of the pause, and kept entries can be le
   expect(await db.selectFrom('campaignKeptStarts').selectAll().execute()).toEqual([])
 })
 
+test('trying again during a pause does not count as a wait', async () => {
+  const { id, form } = await start([step('email', 'email', { email: await addEmail() })])
+  await fillIn(form, { email: newPerson() })
+  failure = { problem: 'key', forNow: false }
+  await run()
+  failure = undefined
+  await act(id, 'pause')
+  await pausedFor(id, 90)
+  await act(id, 'failed', { what: 'again', which: { version: 1, step: 'email' } })
+  expect((await stateOf(id)).pause).toMatchObject({ waited: 0 })
+  await act(id, 'continue', { waitLonger: true, startKept: true })
+  await run()
+  expect(mails).toHaveLength(1)
+  expect(await runs(id)).toMatchObject([{ reason: 'end' }])
+})
+
 test('stopping a campaign that is paused ends the pause', async () => {
   const { id, form } = await start([step('wait', 'wait', hour)])
   await fillIn(form, { email: newPerson() })
@@ -684,6 +700,56 @@ test('stopping a campaign that is paused ends the pause', async () => {
   expect(await stateOf(id)).toMatchObject({ status: 'stopped', pause: null })
   expect(await runs(id)).toMatchObject([{ reason: 'end' }])
   await expectRefused(admin(`${path}/${id}/pause`, { json: {} }), 409, 'campaign-not-live')
+})
+
+test('someone tries a failed step again, skips it or ends the run', async () => {
+  const email = await addEmail()
+  const { id, form } = await start([step('email', 'email', { email }), step('wait', 'wait', hour)])
+  const to = [newPerson(), newPerson(), newPerson()]
+  for (const email of to) await fillIn(form, { email })
+  failure = { problem: 'key', forNow: false }
+  await run()
+  const [group] = await answer(admin(`${path}/${id}/failed`))
+  expect(group).toMatchObject({ version: 1, runs: 3, step: { id: 'email', type: 'email' } })
+  expect(group.people).toHaveLength(3)
+  expect(group.people[0]).toMatchObject({ problem: 'key', contact: { name: expect.any(String) } })
+  failure = undefined
+
+  const [first, second] = await runs(id)
+  await act(id, 'failed', { what: 'skip', which: { run: first!.id } })
+  await act(id, 'failed', { what: 'end', which: { run: second!.id } })
+  const which = { version: 1, step: 'email' }
+  expect(await act(id, 'failed', { what: 'again', which })).toEqual({ runs: 1 })
+  await run()
+  expect(await runs(id)).toMatchObject([
+    { step: 'wait', failed: false },
+    { reason: 'failed' },
+    { step: 'wait', failed: false },
+  ])
+  // Only the one that was tried again got the email.
+  expect(mails.map(({ to }) => to)).toEqual([to[2]])
+  expect(await act(id, 'failed', { what: 'again', which })).toEqual({ runs: 0 })
+  expect((await logged(id)).slice(-3)).toEqual([
+    'campaign.failed-skipped',
+    'campaign.failed-ended',
+    'campaign.failed-again',
+  ])
+  const { events } = await answer(admin(`/auth/api/contacts/${first!.contactId}/events`))
+  const started = events.find(({ kind }: { kind: string }) => kind === 'campaign.started')
+  expect(started.run.steps).toMatchObject([{ step: { id: 'email' }, skipped: true }])
+})
+
+test('who may not see contacts does not see who failed or why', async () => {
+  const { id, form } = await start([step('email', 'email', { email: await addEmail() })])
+  await fillIn(form, { email: newPerson() })
+  failure = { problem: 'key', forNow: false }
+  await run()
+  const viewer = await vocator.logInWithRole({ 'campaigns.view': 'all' })
+  const [group] = await answer(viewer(`${path}/${id}/failed`))
+  expect(group.people).toMatchObject([{ contact: null, problem: null }])
+  const json = { what: 'end', which: { version: 1, step: 'email' } }
+  expect((await viewer(`${path}/${id}/failed`, { json })).status).toBe(403)
+  expect((await viewer(`${path}/${id}/pause`, { json: {} })).status).toBe(403)
 })
 
 test('a version goes live at the planned time, and stops at its end', async () => {
