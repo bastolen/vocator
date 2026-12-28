@@ -1,16 +1,23 @@
 import { api, ApiError } from '@vocator/plugin-kit/screen'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
 import type { DashboardAnswer } from '../../../server/src/dashboard.ts'
 
 /** After this many seconds, coming back to the page counts again. The server has the same number. */
 const staysNew = 5 * 60
+
+type Answers = Map<string, DashboardAnswer<any> & { at: number }>
+/** What the page got before, because a part that moves to the other column starts again. */
+export const AnswersContext = createContext<Answers>(new Map())
 
 /**
  * The numbers of one part. First it shows what was counted last, however old that is, and then it asks for
  * new numbers when it is time. A page that stays open asks nothing, until someone comes back to it.
  */
 export function usePart<Data>(id: string) {
-  const [answer, setAnswer] = useState<DashboardAnswer<Data> & { at: number }>()
+  const before = useContext(AnswersContext)
+  const [answer, setAnswer] = useState<(DashboardAnswer<Data> & { at: number }) | undefined>(() =>
+    before.get(id),
+  )
   const [error, setError] = useState<unknown>()
   const [busy, setBusy] = useState(false)
   const latest = useRef(answer)
@@ -42,10 +49,12 @@ export function usePart<Data>(id: string) {
         count ? `${path}/count` : path,
         count && { json: count },
       )
-      if (isOpen.current) setAnswer({ ...answer, at: Date.now() })
+      const now = { ...answer, at: Date.now() }
+      before.set(id, now)
+      if (isOpen.current) setAnswer(now)
       return answer
     },
-    [path],
+    [path, id, before],
   )
 
   useEffect(() => {

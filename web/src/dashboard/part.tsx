@@ -10,6 +10,7 @@ import {
   useWords,
 } from '@vocator/ui-kit'
 import { useEffect, useState, type ReactNode } from 'react'
+import { useArranging } from './arrange.tsx'
 import { usePart } from './use-part.ts'
 import { dashboardWords } from './words.ts'
 
@@ -103,8 +104,9 @@ export function Part<Data>({
 }) {
   const text = useWords(dashboardWords)
   const part = usePart<Data>(id)
-  return (
-    <Section title={title} actions={<Updated part={part} title={title} hideAge />}>
+  const arranging = useArranging()
+  const inside = (
+    <>
       <NotUpdated part={part} />
       <Content
         state={part.state}
@@ -114,6 +116,12 @@ export function Part<Data>({
       >
         {children}
       </Content>
+    </>
+  )
+  if (arranging) return arranging.frame(id, title, inside)
+  return (
+    <Section title={title} actions={<Updated part={part} title={title} hideAge />}>
+      {inside}
       {link && part.state === 'ready' && (
         <p>
           <TextLink alone to={link.to}>
