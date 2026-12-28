@@ -831,6 +831,8 @@ export interface PluginContext {
   addEmailPattern(key: string, pattern: EmailPattern): void
   /** Says how a question for forms works, by its key under `questions` in the package.json. */
   addFormQuestion<Settings>(key: string, question: FormQuestion<Settings>): void
+  /** Adds a step to campaigns. Its key is one under `campaignSteps` in the package.json. */
+  addCampaignStep<Settings>(key: string, step: CampaignStep<Settings>): void
   /** Looks for spam in the entries of forms, by its key under `spamChecks` in the package.json. */
   addSpamCheck(key: string, check: SpamCheck): void
 }
