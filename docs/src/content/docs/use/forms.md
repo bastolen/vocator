@@ -153,6 +153,9 @@ For another page, the whole website goes there.
 
 ## Place a form on your website
 
+For a landing page that you make in Vocator, you do not need any code. Add the block [Form](pages.md#add-a-form) there.
+On any other website:
+
 1. Publish the form.
 2. Choose **Place on a website**, and then the way that fits your website.
 3. Copy the code, and paste it in the HTML of your website, where the form should be.
@@ -251,4 +254,5 @@ Vocator keeps the draft and the published version, and no older ones.
 ## Duplicate, rename or delete a form
 
 Open the menu with the three dots. A copy starts as a draft, with everything that is in the draft of the form. When you
-delete a form, all its [entries](form-entries.md) go too, and you cannot undo that. The contacts stay.
+delete a form, all its [entries](form-entries.md) go too, and you cannot undo that. The contacts stay. Vocator shows which
+landing pages and patterns have the form, because visitors do not see it there any more.

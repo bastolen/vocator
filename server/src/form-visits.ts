@@ -18,6 +18,8 @@ const Visit = z.object({
   id: z.string(),
   page: z.string().optional(),
   utm: z.record(z.string(), z.string()),
+  /** In the preview of a landing page. Nothing that someone sends there is saved. */
+  preview: z.literal(true).optional(),
 })
 type OpenVisit = z.infer<typeof Visit>
 /** Nobody knows when someone opened a form that is not from Vocator, so then there is no time. */
@@ -29,10 +31,10 @@ const longest = 24 * 60 * 60 * 1000
 export function createVisits(secret: string) {
   const signer = createSigner(secret, 'form')
   return {
-    open(form: string, referer?: string) {
+    open(form: string, referer?: string, preview?: true) {
       const visit: OpenVisit = {
         ...{ form, at: Date.now(), id: randomBytes(12).toString('base64url') },
-        ...pageOf(referer),
+        ...{ ...pageOf(referer), preview },
       }
       return { token: signer.sign(visit), puzzle: visit.id }
     },

@@ -230,7 +230,7 @@ export async function render(content: Content, theme: Look = ownLook, media = no
       if (block.type === 'preformatted') return plainPreformatted(block, put)
       if (block.type === 'social') return plainSocial(block, sameLink)
       // Only pages have one.
-      if (block.type === 'menu') return ''
+      if (block.type === 'menu' || block.type === 'form') return ''
       if (block.type === 'plugin') return plainPlugin(block, media.plugins!, rich, sameLink)
       const text = write(block.text, put)
       if (block.type !== 'button') return text
@@ -962,6 +962,7 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node | Node[] {
     case 'social':
       return drawSocial(block, own())
     case 'menu':
+    case 'form':
       return []
     case 'plugin':
       return tools.media.plugins ? drawPlugin(block, tools.media.plugins, own()) : []

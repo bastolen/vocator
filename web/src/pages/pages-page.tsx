@@ -36,6 +36,8 @@ export interface PageRow {
   changed: boolean
   changedAt: string
   changedBy: string | null
+  /** In the last 30 days. */
+  views: number
 }
 
 const statuses = ['draft', 'published', 'changed'] as const
@@ -47,6 +49,8 @@ const statusOf = ({ published, changed }: Pick<PageRow, 'published' | 'changed'>
 const orders = {
   name: { id: 'name', down: false },
   'name-desc': { id: 'name', down: true },
+  views: { id: 'views', down: true },
+  'views-asc': { id: 'views', down: false },
   changed: { id: 'changed', down: true },
   'changed-asc': { id: 'changed', down: false },
 }
@@ -80,7 +84,9 @@ export function PagesPage() {
   const compare = (one: PageRow, other: PageRow) =>
     order.id === 'name'
       ? one.name.localeCompare(other.name, locale, { numeric: true })
-      : one.changedAt.localeCompare(other.changedAt)
+      : order.id === 'views'
+        ? one.views - other.views
+        : one.changedAt.localeCompare(other.changedAt)
   const find = (rows: PageRow[]) =>
     rows
       .filter((page) => (!status || statusOf(page) === status) && matches(wanted, page.name, page.address))
@@ -146,6 +152,9 @@ export function PagesPage() {
                         <>
                           <PageStatus {...page} />
                           <bdi className="block">/{page.address}</bdi>
+                          <span className="block">
+                            {text.viewsOf(page.views, number(page.views))}
+                          </span>
                           <span className="block">{lastChange(page)}</span>
                         </>
                       }
@@ -161,8 +170,8 @@ export function PagesPage() {
                   rowLabel={({ name }) => name}
                   sort={order}
                   onSort={({ id, down }) => {
-                    // The newest change comes first, when someone starts to sort by it.
-                    const isDown = id === order.id ? down : id === 'changed'
+                    // The newest change and the most views come first, when someone starts to sort.
+                    const isDown = id === order.id ? down : id !== 'name'
                     const next = (Object.keys(orders) as Order[]).find(
                       (name) => orders[name].id === id && orders[name].down === isDown,
                     )
@@ -170,7 +179,7 @@ export function PagesPage() {
                   }}
                   columns={[
                     {
-                      ...{ id: 'name', title: text.name, width: '33%', sortable: true },
+                      ...{ id: 'name', title: text.name, width: '28%', sortable: true },
                       cell: ({ id, name }) => (
                         <TextLink alone to={`/pages/${id}`} className="text-[15px] text-text">
                           <bdi>{name}</bdi>
@@ -178,17 +187,21 @@ export function PagesPage() {
                       ),
                     },
                     {
-                      ...{ id: 'address', title: text.address, width: '21%' },
+                      ...{ id: 'address', title: text.address, width: '19%' },
                       cell: ({ address, published }) => (
                         <PageLink url={published && `${publicUrl}/${address}`} address={address} />
                       ),
                     },
                     {
-                      ...{ id: 'status', title: text.status, width: '20%' },
+                      ...{ id: 'status', title: text.status, width: '18%' },
                       cell: (page) => <PageStatus {...page} />,
                     },
                     {
-                      ...{ id: 'changed', title: text.lastChanged, width: '20%', sortable: true },
+                      ...{ id: 'views', title: text.views30, width: '13%', sortable: true },
+                      cell: ({ views }) => number(views),
+                    },
+                    {
+                      ...{ id: 'changed', title: text.lastChanged, width: '16%', sortable: true },
                       cell: (page) => (
                         <span className="text-text-muted">{lastChange(page)}</span>
                       ),

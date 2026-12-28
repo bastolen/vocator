@@ -16,6 +16,7 @@ import {
 } from './form-content.ts'
 import { findFormProblems, type FormProblem } from './form-problems.ts'
 import type { PluginQuestions } from './form-questions.ts'
+import { findFormUses } from './page-forms.ts'
 import type { FormLook } from './form-style.ts'
 import { countries } from './fuzzy.ts'
 import { keepFormPictures } from './pictures.ts'
@@ -131,6 +132,14 @@ export function formsRouter({ db, allow, questions, websites, publicUrl }: Optio
       /** Which websites may show all forms. Whoever places one has to know, also without the settings. */
       websites: await websites(),
     })
+  })
+
+  /** The landing pages and patterns with this form. The names are only for who may see those. */
+  router.get('/:id/uses', allow('forms.view'), async ({ params, user }, response) => {
+    const { id } = Id.parse(params)
+    const uses = await findFormUses(db, id)
+    const shown = uses.filter(({ kind }) => user.may(`${kind}s.view`))
+    response.json({ uses: shown, hidden: uses.length - shown.length })
   })
 
   // The draft saves by itself, so this is not in the activity log.

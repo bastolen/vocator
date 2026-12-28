@@ -1,7 +1,19 @@
 import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
-import { Button, Content, Dialog, FormErrors, goTo, Page, Tabs, toast, useWords } from '@vocator/ui-kit'
+import {
+  Button,
+  Content,
+  Dialog,
+  FormErrors,
+  goTo,
+  Page,
+  Stack,
+  Tabs,
+  toast,
+  useWords,
+} from '@vocator/ui-kit'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { leavesOf } from '../../../server/src/email-content.ts'
 import { directionOf, type PageContent } from '../../../server/src/page-content.ts'
 import { Discard, type Version } from '../editor/versions.tsx'
 import {
@@ -21,6 +33,7 @@ import { PageMenu } from './page-menu.tsx'
 import { PagePreview } from './page-preview.tsx'
 import { PageSettings } from './page-settings.tsx'
 import { PageStatus } from './pages-page.tsx'
+import { PageViews } from './page-views.tsx'
 import { pageWords, type PageWords } from './words.ts'
 
 interface LandingPage {
@@ -79,7 +92,14 @@ const explain = (text: PageWords, is: { published: boolean; changed: boolean; li
         ? text.newerText
         : text.liveText
 
-const tabs = ['editor', 'settings', 'preview'] as const
+/** Someone who tries a form in the preview wants to know where the answers go. */
+function useWithForm() {
+  const { tryForm } = useWords(pageWords)
+  return (text: string, blocks: PageContent['blocks']) =>
+    leavesOf(blocks).some(({ type }) => type === 'form') ? `${text} ${tryForm}` : text
+}
+
+const tabs = ['details', 'editor', 'preview'] as const
 type Tab = (typeof tabs)[number]
 
 /** The tab and the version are in the address, so Back and a reload keep them. */
@@ -87,7 +107,7 @@ function useView(first: Version) {
   const [search, setSearch] = useSearchParams()
   const version = search.get('version')
   return {
-    tab: tabs.find((tab) => tab === search.get('tab')) ?? 'editor',
+    tab: tabs.find((tab) => tab === search.get('tab')) ?? 'details',
     which: version === 'live' || version === 'draft' ? version : first,
     go: (tab: Tab, version?: Version) =>
       setSearch({ tab, ...(version && { version }) }, { replace: true }),
@@ -98,9 +118,10 @@ function useView(first: Version) {
 function ReadPage({ page, reload }: Props) {
   const text = useWords(pageWords)
   const navigate = useNavigate()
+  const withForm = useWithForm()
   const { id, name, address, isHome, publicUrl, revision, publishedRevision } = page
   const published = page.published !== null
-  const { which, go } = useView(published ? 'live' : 'draft')
+  const { tab, which, go } = useView(published ? 'live' : 'draft')
   const changed = revision !== publishedRevision
   const isLive = which === 'live' && published
   return (
@@ -121,15 +142,29 @@ function ReadPage({ page, reload }: Props) {
         />
       }
     >
-      <PagePreview
-        {...{ id, name }}
-        revision={isLive ? publishedRevision! : revision}
-        published={published && changed}
-        which={isLive ? 'live' : 'draft'}
-        onWhich={(version) => go('preview', version)}
+      <Tabs
+        label={text.parts}
+        value={tab === 'preview' ? 'preview' : 'details'}
+        onChange={(tab) => go(tab)}
+        tabs={(['details', 'preview'] as const).map((id) => ({ id, title: text[id] }))}
       >
-        {explain(text, { published, changed, live: isLive })}
-      </PagePreview>
+        {tab !== 'preview' ? (
+          <PageViews {...{ id, published }} />
+        ) : (
+          <PagePreview
+            {...{ id, name }}
+            revision={isLive ? publishedRevision! : revision}
+            published={published && changed}
+            which={isLive ? 'live' : 'draft'}
+            onWhich={(version) => go('preview', version)}
+          >
+            {withForm(
+              explain(text, { published, changed, live: isLive }),
+              (isLive ? page.published! : page.draft).blocks,
+            )}
+          </PagePreview>
+        )}
+      </Tabs>
     </Page>
   )
 }
@@ -137,6 +172,7 @@ function ReadPage({ page, reload }: Props) {
 function EditPage({ page, reload }: Props) {
   const text = useWords(pageWords)
   const navigate = useNavigate()
+  const withForm = useWithForm()
   const { draft, state } = useDraft(page, home)
   const { id, name, address, isHome, publicUrl, publishedRevision } = page
   const { content, problems, status } = state
@@ -247,7 +283,7 @@ function EditPage({ page, reload }: Props) {
             text: say(problem),
           }))}
           onGo={(field) => {
-            show(['title', 'picture'].includes(field) ? 'settings' : 'editor')
+            show(['title', 'picture'].includes(field) ? 'details' : 'editor')
             setAim(field)
           }}
         />
@@ -258,6 +294,17 @@ function EditPage({ page, reload }: Props) {
         onChange={(tab) => show(tab)}
         tabs={tabs.map((id) => ({ id, title: text[id] }))}
       >
+        {tab === 'details' && (
+          <Stack gap="large">
+            <PageViews {...{ id, published }} />
+            <hr className="border-line" />
+            <PageSettings
+              {...{ page, published, content, errorOf }}
+              onChange={change}
+              onMoved={reload}
+            />
+          </Stack>
+        )}
         {tab === 'editor' && (
           <Editor
             content={asEmail}
@@ -269,13 +316,6 @@ function EditPage({ page, reload }: Props) {
             direction={directionOf(content.language)}
           />
         )}
-        {tab === 'settings' && (
-          <PageSettings
-            {...{ page, published, content, errorOf }}
-            onChange={change}
-            onMoved={reload}
-          />
-        )}
         {tab === 'preview' && (
           <PagePreview
             {...{ id, name, published }}
@@ -283,7 +323,10 @@ function EditPage({ page, reload }: Props) {
             which={isLive ? 'live' : 'draft'}
             onWhich={(version) => show('preview', version)}
           >
-            {explain(text, { published, changed, live: isLive })}
+            {withForm(
+              explain(text, { published, changed, live: isLive }),
+              (isLive ? page.published! : content).blocks,
+            )}
           </PagePreview>
         )}
       </Tabs>

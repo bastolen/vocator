@@ -1,5 +1,5 @@
 import { CopyIcon, DotsThreeIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react'
-import { api, useUser } from '@vocator/plugin-kit/screen'
+import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
   DeleteDialog,
@@ -8,6 +8,7 @@ import {
   IconButton,
   Menu,
   toast,
+  useLanguage,
   useWords,
   type MenuItem,
 } from '@vocator/ui-kit'
@@ -96,9 +97,32 @@ export function FormMenu({ form, beforeCopy, onRenamed, onDeleted }: Props) {
           title={own.deleteQuestion(name)}
           deleteLabel={text.deleteForm}
         >
-          {problem ? <span className="text-danger">{problem}</span> : text.deleteText}
+          {problem ? (
+            <span className="text-danger">{problem}</span>
+          ) : (
+            <>
+              {text.deleteText} <Uses id={id} />
+            </>
+          )}
         </DeleteDialog>
       )}
+    </>
+  )
+}
+
+/** Where the form is, so nobody takes it away from a page without knowing. */
+function Uses({ id }: { id: string }) {
+  const text = useWords(formWords)
+  const { locale } = useLanguage()
+  const { data } = useApi<{ uses: { id: string; name: string }[]; hidden: number }>(
+    `/forms/${id}/uses`,
+  )
+  if (!data?.uses.length) return data?.hidden ? text.usedElsewhere : null
+  const names = data.uses.map(({ name }) => isolate(name))
+  return (
+    <>
+      {text.usedOn(new Intl.ListFormat(locale).format(names))}
+      {data.hidden > 0 && ` ${text.usedElsewhere}`}
     </>
   )
 }

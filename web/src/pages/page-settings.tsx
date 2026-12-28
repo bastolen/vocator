@@ -48,38 +48,40 @@ export function PageSettings({
   }, [locale])
   return (
     <Stack gap="large" className="max-w-2xl">
-      <Stack className="gap-5!">
-        <Field
-          name="title"
-          label={text.title}
-          hint={text.titleHint}
-          error={errorOf('title')}
-          autoComplete="off"
-          maxLength={200}
-          value={title}
-          onChange={({ target }) => onChange({ title: target.value })}
-        />
-        <div role="group" aria-label={text.address} className="flex flex-col gap-1.5">
-          <span aria-hidden className="text-[13.5px] leading-[18px] font-semibold">
-            {text.address}
-          </span>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <PageLink url={published && `${publicUrl}/${address}`} address={address} />
-            {mayEdit && (
-              <Button type="button" kind="second" size="small" onClick={() => setMoving(true)}>
-                {text.changeAddress}
-              </Button>
-            )}
+      <Section title={text.settings}>
+        <Stack className="gap-5!">
+          <Field
+            name="title"
+            label={text.title}
+            hint={text.titleHint}
+            error={errorOf('title')}
+            autoComplete="off"
+            maxLength={200}
+            value={title}
+            onChange={({ target }) => onChange({ title: target.value })}
+          />
+          <div role="group" aria-label={text.address} className="flex flex-col gap-1.5">
+            <span aria-hidden className="text-[13.5px] leading-[18px] font-semibold">
+              {text.address}
+            </span>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <PageLink url={published && `${publicUrl}/${address}`} address={address} />
+              {mayEdit && (
+                <Button type="button" kind="second" size="small" onClick={() => setMoving(true)}>
+                  {text.changeAddress}
+                </Button>
+              )}
+            </div>
           </div>
-        </div>
-        <SelectField
-          label={text.language}
-          hint={text.languageHint}
-          options={languages}
-          value={language}
-          onChange={(language) => onChange({ language: language as PageLanguage })}
-        />
-      </Stack>
+          <SelectField
+            label={text.language}
+            hint={text.languageHint}
+            options={languages}
+            value={language}
+            onChange={(language) => onChange({ language: language as PageLanguage })}
+          />
+        </Stack>
+      </Section>
       <Section title={text.sharing}>
         <Stack className="gap-5!">
           <TextArea

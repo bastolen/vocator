@@ -23,6 +23,7 @@ import { previewHeaders } from './headers.ts'
 import { readKnown } from './merge-sources.ts'
 import { withSources } from './old-fields.ts'
 import { newPage } from './page-content.ts'
+import { findMissingForms } from './page-forms.ts'
 import { findPagePluginProblems, limitsOf } from './page-plugins.ts'
 import { makePage, renewPages } from './pages.ts'
 import { notAllowed } from './permissions.ts'
@@ -451,6 +452,7 @@ export function patternsRouter({ db, allow, maker }: Options) {
   })
 
   const problemsOf = async ({ blocks }: PatternContent) => [
+    ...(await findMissingForms(db, blocks)),
     ...findBlockProblems(blocks, await readKnown(db, maker.plugins.sources)),
     ...(await pluginProblemsOf(blocks, maker.plugins)),
     ...(await findPatternProblems(db, { blocks }, maker)),

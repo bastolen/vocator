@@ -4,6 +4,7 @@ import { typed } from './email-blocks/preformatted.ts'
 import {
   fieldInText,
   isGoodLink,
+  leavesOf,
   nest,
   standardMenu,
   standardOverlay,
@@ -45,6 +46,7 @@ import {
   type Style,
 } from './email-style.ts'
 import { directionOf, type PageContent } from './page-content.ts'
+import { formScript, formsPath } from './page-forms.ts'
 import { drawPageBlock, pluginPath } from './page-plugins.ts'
 import { playPath } from './picture-limits.ts'
 import { nameOf, type PluginBlocks } from './plugin-blocks.ts'
@@ -69,6 +71,8 @@ export interface MadePage {
   styles: string
   /** The blocks of plugins in it, such as `hello/countdown`. They say what else it may load. */
   plugins?: string[]
+  /** Whether there is a form of Vocator in it, which has a script. */
+  forms?: true
 }
 
 /** Below this width, columns are under each other. */
@@ -524,6 +528,18 @@ function drawLeaf(block: Leaf, groups: Group[], tools: Tools): string {
           `${list(under, { ...inLink, display: 'block', 'padding-block': '10px' })}</details></nav>`,
       )
     }
+    case 'form': {
+      if (!block.form) return ''
+      const id = escape(block.form)
+      const title = page.language === 'nl' ? 'Formulier' : 'Form'
+      const css = sheet.use({ display: 'block', width: '100%', height: '800px', border: '0' })
+      // The script puts the form right after itself, as on any website. Without scripts, the page of
+      // the form is in a frame. That one cannot say how high it is, so it scrolls.
+      return around(
+        `<script defer src="${formScript}" data-vocator-form="${id}"></script>` +
+          `<noscript><iframe src="${formsPath}${id}" title="${title}"${classed(css)}></iframe></noscript>`,
+      )
+    }
     case 'plugin': {
       const known = tools.own?.plugins.findPage(block)
       if (!known || tools.own!.leftOut.has(block.id)) return ''
@@ -737,5 +753,8 @@ ${inside}
     html: cut(html),
     styles: `sha256-${createHash('sha256').update(styles).digest('base64')}`,
     ...(used.size && { plugins: [...used] }),
+    ...(leavesOf(page.blocks).some((leaf) => leaf.type === 'form' && leaf.form) && {
+      forms: true as const,
+    }),
   }
 }
