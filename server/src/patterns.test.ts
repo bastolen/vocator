@@ -799,7 +799,7 @@ test('the pictures in a pattern count as used', async () => {
     ...{ id, type: 'image', alt: 'Clay' },
     picture,
   })
-  const none = { versions: [], drafts: [], templates: [], patterns: [], forms: [] }
+  const none = { versions: [], drafts: [], templates: [], patterns: [], forms: [], pages: [] }
 
   const [shown, drafted, live] = [await upload(), await upload(), await upload()]
   const id = await make([image(shown.id)])

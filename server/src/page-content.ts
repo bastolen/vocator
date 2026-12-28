@@ -74,7 +74,7 @@ export const mostAddress = 200
  * after the first account that is an address like any other, and only then someone can make pages.
  */
 export const reservedAddresses = [
-  ...['auth', 'api', 'assets', 'media', 'dev-tools'],
+  ...['auth', 'api', 'assets', 'media'],
   ...['r', 'e', 'v', 'unsubscribe', 'preferences', 'webhooks'],
 ]
 
