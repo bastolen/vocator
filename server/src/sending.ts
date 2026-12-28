@@ -3,7 +3,9 @@ import type { Database, EmailHold, SentEmail } from '@vocator/plugin-kit/server'
 import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { addEvent, type ContactChanges } from './contact-events.ts'
 import { currentId } from './contacts.ts'
+import { isTheirAddress, readEntryValues } from './entry-values.ts'
 import type { Part, Person } from './email-content.ts'
+import { fail } from './errors.ts'
 import { fieldsIn, fill, fillHtml, fillSubject } from './email-render.ts'
 import { findNewestHtml, lockHtml } from './finished-html.ts'
 import type { Failure, Mail } from './mail.ts'
@@ -20,6 +22,8 @@ import { within } from './within.ts'
 export type EmailSource =
   | { type: 'user'; id: string; name: string }
   | { type: 'plugin'; id: string; name: string; why?: string }
+  /** The reply to an entry of a form. */
+  | { type: 'form'; id: string; name: string; entry: string }
 
 export type SentStatus = 'waiting' | 'sending' | 'sent' | 'failed' | 'held' | 'unclear'
 
@@ -58,7 +62,7 @@ declare module '@vocator/plugin-kit/server' {
 /** Why an email did not go out. The screens have a text for each. */
 export type SendProblem =
   | Failure['problem']
-  | ('no-address' | 'no-email' | 'broken' | 'unsubscribed' | 'blocked')
+  | ('no-address' | 'no-email' | 'no-entry' | 'broken' | 'unsubscribed' | 'blocked')
 
 export interface SendResult {
   id: string
@@ -102,7 +106,15 @@ interface NewEmail {
   source: EmailSource
   /** The same text twice sends one email. */
   once?: string
+  /** The address that someone filled in, for the reply to an entry. Others go to the one of the contact. */
+  address?: string
 }
+
+/**
+ * How many replies to forms one address gets in a day. Otherwise anyone can fill the inbox of someone
+ * else by sending a form with their address again and again.
+ */
+export const mostReplies = 5
 
 export type Sending = ReturnType<typeof createSending>
 
@@ -116,23 +128,27 @@ export function createSending({ db, maker, mail, timeZone, lineFor }: Options) {
   const { publicUrl, plugins } = maker
 
   /** Adds an email and sends it right away. When that does not work now, `email:send` tries again. */
-  async function send({ contactId, emailId, source, once }: NewEmail): Promise<SendResult> {
+  async function send({ contactId, emailId, source, once, address }: NewEmail): Promise<SendResult> {
     const email = await db
       .selectFrom('emails')
       .select('name')
       .where('id', '=', emailId)
       .executeTakeFirst()
-    const added = await db
-      .insertInto('sentEmails')
-      .values({
-        ...{ contactId: await currentId(db, contactId), name: email?.name ?? '' },
-        ...{ emailId: email ? emailId : null, source: JSON.stringify(source), once },
-        code: randomBytes(24).toString('base64url'),
-        tryAt: sql`now() + ${headStart} * interval '1 minute'`,
-      })
-      .onConflict((conflict) => conflict.column('once').doNothing())
-      .returning('id')
-      .executeTakeFirst()
+    const values = {
+      ...{ contactId: await currentId(db, contactId), name: email?.name ?? '' },
+      ...{ emailId: email ? emailId : null, source: JSON.stringify(source), once, address },
+      code: randomBytes(24).toString('base64url'),
+      tryAt: sql<Date>`now() + ${headStart} * interval '1 minute'`,
+    }
+    const added = await db.transaction().execute(async (transaction) => {
+      if (source.type === 'form') await checkReplies(transaction, address!, once)
+      return transaction
+        .insertInto('sentEmails')
+        .values(values)
+        .onConflict((conflict) => conflict.column('once').doNothing())
+        .returning('id')
+        .executeTakeFirst()
+    })
     if (added) await attempt(added.id)
     return db
       .selectFrom('sentEmails')
@@ -140,6 +156,22 @@ export function createSending({ db, maker, mail, timeZone, lineFor }: Options) {
       .select((row) => row.ref('problem').$castTo<SendProblem | null>().as('problem'))
       .where(added ? 'id' : 'once', '=', added?.id ?? once!)
       .executeTakeFirstOrThrow()
+  }
+
+  /** Refuses one more reply to an address that got enough of them. The same one again is no problem. */
+  async function checkReplies(transaction: Kysely<Database>, address: string, once = '') {
+    // Two entries at the same time would both see the same number.
+    await sql`select pg_advisory_xact_lock(hashtextextended(${`reply:${address.toLowerCase()}`}, 0))`.execute(
+      transaction,
+    )
+    const { rows } = await sql`
+      select from sent_emails
+      where source ->> 'type' = 'form' and lower(address) = lower(${address})
+        and created_at > now() - interval '1 day' and once is distinct from ${once}
+      limit ${mostReplies}`.execute(transaction)
+    if (rows.length === mostReplies) {
+      throw fail(429, 'This address got enough emails today.', 'too-many-replies')
+    }
   }
 
   /** Tries to send one that waits. Says whether it went out, and the problem if there is one. */
@@ -203,12 +235,13 @@ export function createSending({ db, maker, mail, timeZone, lineFor }: Options) {
         .executeTakeFirst())
     if (!newest) return stop('no-email')
     const { kind } = newest
-    const { email: address, language, ...state } = await transaction
+    const { email: own, language, ...state } = await transaction
       .selectFrom('contacts')
       .select(['email', 'unsubscribedAt', 'blockedAt'])
       .select(sql<string | null>`fields ->> 'language'`.as('language'))
       .where('id', '=', contactId)
       .executeTakeFirstOrThrow()
+    const address = source.type === 'form' ? row.address : own
     if (!address) return stop('no-address')
     // Right before it goes out, because someone can unsubscribe while it waits.
     const refusal = refusalFor(state, kind)
@@ -216,6 +249,11 @@ export function createSending({ db, maker, mail, timeZone, lineFor }: Options) {
       await end(id, 'held', { problem: refusal }, transaction)
       return { problem: refusal }
     }
+
+    const zone = await timeZone()
+    const answers =
+      source.type === 'form' ? await readEntryValues(transaction, source.entry, zone) : {}
+    if (!answers) return stop('no-entry')
 
     const email: SentEmail = {
       ...{ id, contactId, emailId, name: newest.name, kind, version: newest.number },
@@ -234,8 +272,12 @@ export function createSending({ db, maker, mail, timeZone, lineFor }: Options) {
     const { html, plain, htmlId } = line ? withLine(made, line) : made
     const pieces = subject.map((part) => (part.type === 'text' ? part.text : part))
     const used = [...new Set([html, plain, pieces].flatMap(fieldsIn))]
+    const mayKnow =
+      source.type !== 'form' || (await isTheirAddress(transaction, contactId, address))
     const person: Person = {
-      ...(await readPerson(transaction, contactId, used, { values: plugins.values, timeZone })),
+      ...(mayKnow &&
+        (await readPerson(transaction, contactId, used, { values: plugins.values, timeZone }))),
+      ...Object.fromEntries(Object.entries(answers).filter(([id]) => used.includes(id))),
       ...Object.fromEntries(
         Object.entries(linksFor(publicUrl, code)).filter(([link]) => used.includes(link)),
       ),
@@ -325,6 +367,9 @@ export function createSending({ db, maker, mail, timeZone, lineFor }: Options) {
         ...(hold?.plugin
           ? { plugin: hold.plugin }
           : source.type === 'plugin' && { plugin: source.name, why: source.why }),
+        ...(source.type === 'form' && {
+          form: { id: source.id, name: source.name, entry: source.entry },
+        }),
       }
       const userId =
         source.type === 'user' && !hold?.plugin

@@ -5,7 +5,8 @@ import { findUser } from './bulk-changes.ts'
 import { addChange, addTagsTo, removeTagsFrom } from './contacts.ts'
 import { fail } from './errors.ts'
 import type { FieldValue } from './field-types.ts'
-import type { FormAction, FormContent } from './form-content.ts'
+import { entryAddress } from './entry-values.ts'
+import { questionsIn, type FormAction, type FormContent } from './form-content.ts'
 import { openFields, showAnswers, type ShownAnswer } from './form-entries.ts'
 import type { FormProblem } from './form-problems.ts'
 import type { Mail } from './mail.ts'
@@ -14,6 +15,7 @@ import { sensitiveSegments } from './rule-access.ts'
 import type { PluginRules } from './rule-query.ts'
 import { segmentToFill } from './segment-import.ts'
 import { chooseByHand } from './segments.ts'
+import type { Sending } from './sending.ts'
 
 /**
  * What Vocator does after someone sent a form. Each action of an entry has a row, from the moment that
@@ -73,6 +75,7 @@ interface PluginAction {
 interface Tools {
   db: Kysely<Database>
   mail: Mail
+  sending: Sending
   publicUrl: string
   rules: PluginRules
   timeZone: () => Promise<string>
@@ -80,7 +83,7 @@ interface Tools {
 
 export type FormActions = ReturnType<typeof createFormActions>
 
-export function createFormActions({ db, mail, publicUrl, rules, timeZone }: Tools) {
+export function createFormActions({ db, mail, sending, publicUrl, rules, timeZone }: Tools) {
   const plugins = new Map<string, PluginAction>()
   const pluginOf = (action: FormAction) =>
     action.type === 'plugin' ? plugins.get(`${action.plugin}/${action.action}`) : undefined
@@ -161,6 +164,30 @@ export function createFormActions({ db, mail, publicUrl, rules, timeZone }: Tool
         await mail.send({ to: user.email, ...email })
       },
     },
+    person: {
+      ...{ needsContact: true, quick: false },
+      async run(db, { form, entry, contactId }, { id: actionId, email: emailId }) {
+        const email =
+          emailId &&
+          (await db
+            .selectFrom('emails')
+            .select('publishedRevision')
+            .where('id', '=', emailId)
+            .executeTakeFirst())
+        if (!email) throw fail(404, 'This email does not exist.', 'no-email')
+        if (!email.publishedRevision) throw fail(409, 'Publish this email first.', 'not-published')
+        if (!(await mail.canSend())) throw fail(409, 'There is no mail server.', 'no-mail')
+        const address = await entryAddress(db, entry.id)
+        if (!address) throw fail(400, 'The entry has no email address.', 'no-address')
+        const { status } = await sending.send({
+          ...{ contactId: contactId!, emailId, address, once: `entry:${entry.id}:${actionId}` },
+          source: { type: 'form', ...form, entry: entry.id },
+        })
+        // One that waits is for `email:send`, which goes on trying.
+        if (status === 'failed') throw fail(400, 'The email was refused.', 'not-sent')
+        if (status === 'held') throw fail(409, 'The email was held back.', 'held')
+      },
+    },
   }
 
   function kindOf(action: FormAction): ActionKind | undefined {
@@ -232,9 +259,13 @@ export function createFormActions({ db, mail, publicUrl, rules, timeZone }: Tool
           await end(transaction, 'done')
         })
       } catch (error) {
+        const { code = '' } = error as { code?: string }
+        if (final.includes(code)) {
+          await end(db, 'skipped', code)
+          continue
+        }
         good = false
-        const { code } = error as { code?: string }
-        const isKnown = ['no-segment', 'no-colleague', 'no-mail', 'no-plugin'].includes(code ?? '')
+        const isKnown = canChange.includes(code)
         if (!isKnown) console.error(`An action after the entry ${id} failed.`, error)
         await end(db, 'failed', isKnown ? code : 'failed')
       }
@@ -275,11 +306,11 @@ export function createFormActions({ db, mail, publicUrl, rules, timeZone }: Tool
     run,
 
     /** What someone still has to fill in, and what is gone since they chose it. */
-    async findProblems(db: Kysely<Database>, { actions = [] }: FormContent) {
+    async findProblems(db: Kysely<Database>, content: FormContent) {
       const problems: FormProblem[] = []
-      for (const action of actions) {
+      for (const action of content.actions ?? []) {
         const at = `action-${action.id}`
-        const problem = await problemOf(db, action)
+        const problem = await problemOf(db, action, content)
         if (problem) problems.push({ at, problem, ...pluginDetail(action, problem) })
       }
       return problems
@@ -291,13 +322,14 @@ export function createFormActions({ db, mail, publicUrl, rules, timeZone }: Tool
       for (const action of next.actions ?? []) {
         if (before.has(JSON.stringify(action))) continue
         if (action.type === 'segment') await segmentToFill(db, user, rules, action.segment!)
-        const permission = pluginOf(action)?.permission
+        const permission =
+          action.type === 'person' ? 'emails.send' : pluginOf(action)?.permission
         if (permission && !user.may(permission)) throw notAllowed()
       }
     },
   }
 
-  async function problemOf(db: Kysely<Database>, action: FormAction) {
+  async function problemOf(db: Kysely<Database>, action: FormAction, { blocks }: FormContent) {
     if (action.type === 'tags') {
       return action.add.length + action.remove.length ? undefined : 'action'
     }
@@ -314,6 +346,17 @@ export function createFormActions({ db, mail, publicUrl, rules, timeZone }: Tool
       if (!action.user) return 'action'
       return (await findUser(db, action.user))?.may('entries.view') ? undefined : 'action-gone'
     }
+    if (action.type === 'person') {
+      if (!action.email) return 'action'
+      const email = await db
+        .selectFrom('emails')
+        .select('publishedRevision')
+        .where('id', '=', action.email)
+        .executeTakeFirst()
+      if (!email) return 'action-gone'
+      if (!email.publishedRevision) return 'action-unpublished'
+      return questionsIn(blocks).some(({ field }) => field === 'email') ? undefined : 'action-address'
+    }
     const plugin = pluginOf(action)
     if (!plugin) return 'plugin'
     const isMissing = plugin.fields.some(
@@ -322,6 +365,11 @@ export function createFormActions({ db, mail, publicUrl, rules, timeZone }: Tool
     return isMissing ? 'action' : undefined
   }
 }
+
+/** What someone can solve, so trying again helps. */
+const canChange = ['no-segment', 'no-colleague', 'no-mail', 'no-plugin', 'no-email', 'not-published']
+/** Trying again gives the same. The timeline of the contact says more about the last two. */
+const final = ['no-address', 'too-many-replies', 'not-sent', 'held']
 
 const pluginDetail = (action: FormAction, problem: string) =>
   action.type === 'plugin' && problem === 'plugin'

@@ -133,6 +133,15 @@ export function formsRouter(options: Options) {
       segments: user.may('segments.view') ? await names('segments') : [],
       tags: tags.map(({ name }) => name),
       colleagues: await possibleColleagues(db),
+      // An action always sends the newest version, so a draft is no choice.
+      emails: user.may('emails.send')
+        ? await db
+            .selectFrom('emails')
+            .select(['id', 'name'])
+            .where('publishedRevision', 'is not', null)
+            .orderBy((row) => row.fn('lower', ['name']))
+            .execute()
+        : [],
     })
   })
 

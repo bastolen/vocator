@@ -4,6 +4,7 @@ import type { Kysely } from 'kysely'
 import { z } from 'zod'
 import { record } from './activity.ts'
 import { currentId, noContact } from './contacts.ts'
+import { hideAnswers } from './entry-values.ts'
 import { fieldsIn, fillHtml, fillSubject } from './email-render.ts'
 import { noEmail } from './emails.ts'
 import { fail } from './errors.ts'
@@ -85,6 +86,7 @@ export function sentEmailsRouter({ db, allow, mail, sending, publicUrl }: Option
       .selectFrom('sentEmails')
       .innerJoin('emailHtml', 'emailHtml.id', 'htmlId')
       .select(['sentEmails.id', 'name', 'version', 'subject', 'filled', 'address', 'startedAt'])
+      .select('source')
       .select(['html', 'plain', 'line'])
       .where('sentEmails.id', '=', sent)
       .where('contactId', '=', contact.id)
@@ -92,8 +94,11 @@ export function sentEmailsRouter({ db, allow, mail, sending, publicUrl }: Option
     if (!found) throw noSent()
     const subject = (found.subject ?? []).map((part) => (part.type === 'text' ? part.text : part))
     const used = [found.html, found.plain, subject].flatMap(fieldsIn)
+    const { source } = found
+    const entry = source.type === 'form' ? source.entry : undefined
+    const open = await hideSensitive(db, found.filled, used, user)
     const person = {
-      ...(await hideSensitive(db, found.filled, used, user)),
+      ...(await hideAnswers(db, open, { entry, used, user })),
       // The real page shows everything to whoever has its address, so a colleague never gets it here.
       ...linksFor(publicUrl, exampleCode),
     }

@@ -273,13 +273,15 @@ const en = {
   problem: ({ at, problem, detail }: FormProblem, block?: string): string => {
     if (at.startsWith('action-')) {
       if (problem === 'plugin') return `An action after sending: the plugin ${detail} is not installed or did not start. Install it again, or remove the action.`
+      if (problem === 'action-unpublished') return 'An action after sending: publish the email first, or choose another one.'
+      if (problem === 'action-address') return 'An action after sending emails the person. Add an email question that goes to the contact field Email address.'
       return problem === 'action-gone'
         ? 'An action after sending: what you chose is gone. Choose something else, or remove the action.'
         : 'An action after sending: fill in what is missing.'
     }
     if (at === 'blocks') return 'Add at least one question that visitors can fill in.'
     if (!block) return 'Every message and the button need a text.'
-    const what: Record<Exclude<FormProblem['problem'], 'action' | 'action-gone'>, string> = {
+    const what: Record<Exclude<FormProblem['problem'], `action${string}`>, string> = {
       empty: 'add a question.',
       title: 'write the question.',
       name: 'give it a name with a-z, 0-9 and underscores.',
@@ -620,13 +622,15 @@ const nl: typeof en = {
   problem: ({ at, problem, detail }, block) => {
     if (at.startsWith('action-')) {
       if (problem === 'plugin') return `Een actie na het versturen: de plugin ${detail} is niet geïnstalleerd of niet gestart. Installeer die opnieuw, of verwijder de actie.`
+      if (problem === 'action-unpublished') return 'Een actie na het versturen: publiceer eerst de e-mail, of kies een andere.'
+      if (problem === 'action-address') return 'Een actie na het versturen e-mailt de persoon. Voeg een e-mailvraag toe die naar het contactveld E-mailadres gaat.'
       return problem === 'action-gone'
         ? 'Een actie na het versturen: wat je koos, is er niet meer. Kies iets anders, of verwijder de actie.'
         : 'Een actie na het versturen: vul in wat er nog mist.'
     }
     if (at === 'blocks') return 'Voeg minstens één vraag toe die bezoekers kunnen invullen.'
     if (!block) return 'Elke melding en de knop hebben een tekst nodig.'
-    const what: Record<Exclude<FormProblem['problem'], 'action' | 'action-gone'>, string> = {
+    const what: Record<Exclude<FormProblem['problem'], `action${string}`>, string> = {
       empty: 'voeg een vraag toe.',
       title: 'schrijf de vraag.',
       name: 'geef een naam met a-z, 0-9 en underscores.',
