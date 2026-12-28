@@ -2,6 +2,7 @@ import { FastForwardIcon, PlayIcon } from '@phosphor-icons/react'
 import { api, useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
+  Code,
   Dialog,
   Glyph,
   Notice,
@@ -17,6 +18,7 @@ import type { TestAnswer, TestDone } from '../../../server/src/campaign-tests.ts
 import { ContactChoice } from '../contacts/contact-choice.tsx'
 import { ShownEmail } from '../contacts/send-email.tsx'
 import { sentWords } from '../contacts/sent-words.ts'
+import { systemWords } from './system-words.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { useCampaign } from './context.ts'
@@ -241,6 +243,7 @@ export function TestDialog({
                         </p>
                       ))}
                       <PluginText done={done} />
+                      {done.request && <TestedRequest request={done.request} />}
                       {done.email && contact && (
                         <TestedEmail
                           email={done.email}
@@ -298,6 +301,21 @@ export function TestDialog({
       )}
       {problem && <Notice tone="bad">{problem}</Notice>}
     </Dialog>
+  )
+}
+
+/** What another system would get. The headers can have a key in them, so they are not here. */
+function TestedRequest({ request }: { request: NonNullable<TestDone['request']> }) {
+  const text = useWords(systemWords)
+  const { method, address, content } = request
+  return (
+    <div className="flex w-full flex-col gap-2">
+      <p className="text-text-muted">{text.wouldSend(method)}</p>
+      <p dir="ltr" className="font-mono text-small wrap-anywhere">
+        {address}
+      </p>
+      {content !== undefined && <Code>{content}</Code>}
+    </div>
   )
 }
 

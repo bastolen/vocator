@@ -49,7 +49,7 @@ const without = (tags: string[], others: string[]) =>
   tags.filter((tag) => !others.some((other) => other.toLowerCase() === tag.toLowerCase()))
 
 /** What can be filled in here. The links of an email have no use outside of one. */
-function useSources() {
+export function useSources() {
   const { id, isSpam } = useCampaign()
   const { fields } = useMergeSources({ campaign: id })
   return useMemo(

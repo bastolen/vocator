@@ -25,6 +25,8 @@ export interface MergeTextFieldProps extends Omit<FieldProps, 'height' | 'invali
   multiline?: boolean
   /** For where there is little room: the button to add a field is only a plus. */
   compact?: boolean
+  /** For JSON or an address: every letter is as wide, and it always reads from left to right. */
+  code?: boolean
   onBlur?: () => void
   /** Enter in a field of one line. */
   onEnter?: () => void
@@ -48,6 +50,7 @@ export function MergeTextField({
   fields,
   multiline,
   compact,
+  code,
   onBlur,
   onEnter,
   name,
@@ -198,6 +201,8 @@ export function MergeTextField({
             aria-labelledby={`${id}-label`}
             aria-multiline={multiline}
             data-name={name}
+            dir={code ? 'ltr' : undefined}
+            spellCheck={code ? false : undefined}
             tabIndex={0}
             contentEditable="plaintext-only"
             suppressContentEditableWarning
@@ -218,6 +223,7 @@ export function MergeTextField({
               edge(error),
               'py-2 break-words whitespace-pre-wrap',
               multiline && 'min-h-32',
+              code && 'font-mono text-small',
             )}
           />
         )}

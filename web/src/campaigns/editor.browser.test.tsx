@@ -231,6 +231,10 @@ async function open({
       asked.push(body)
       return Response.json(options.answers!(body))
     }
+    if (String(path).endsWith('/campaigns/secrets')) {
+      asked.push(JSON.parse(String(request?.body)))
+      return Response.json({ id: secret })
+    }
     if (String(path).endsWith('/present')) return Response.json({ people: 3 })
     if (String(path).endsWith('/copy')) {
       copies.push(JSON.parse(String(request?.body)))
@@ -1063,6 +1067,38 @@ test('steps can follow after leaving another campaign, and not after leaving thi
   await vi.waitFor(() => expect(saved?.steps[0]!.settings).toEqual({}))
 })
 
+const secret = '0199f1e2-7d35-7c18-a0f4-3b9d5e6c2a81'
+test('a system gets data, and a secret value only stays as a number', async () => {
+  const start = { method: 'POST', address: [], headers: [], format: 'json', content: [] }
+  await open({ steps: [act('one', 'system', start)] })
+  await userEvent.click(at('one'))
+  await page.getByRole('textbox', { name: 'Address' }).click()
+  await userEvent.keyboard('https://shop.example/orders')
+  await page.getByRole('textbox', { name: 'Content', exact: true }).click()
+  await userEvent.keyboard('{{"email": "{{{{contact:first_name}}"}')
+  await page.getByRole('button', { name: 'Add a header' }).click()
+  await page.getByRole('textbox', { name: 'Header', exact: true }).fill('Authorization')
+  await page.getByRole('switch', { name: 'Keep it secret' }).click()
+  const address = [{ type: 'text', text: 'https://shop.example/orders' }]
+  asked.length = 0
+  await page.getByLabelText('Value', { exact: true }).fill('Bearer abc')
+  await page.getByRole('button', { name: 'Save the value' }).click()
+  await expect.element(page.getByText('The value is saved.')).toBeVisible()
+  expect(asked).toEqual([{ value: 'Bearer abc', address }])
+  await vi.waitFor(() =>
+    expect(saved?.steps[0]!.settings).toEqual({
+      ...{ method: 'POST', format: 'json', address },
+      headers: [{ name: 'Authorization', value: [], secret }],
+      content: [
+        { type: 'text', text: '{"email": "' },
+        { type: 'field', field: 'contact:first_name', fallback: '' },
+        { type: 'text', text: '"}' },
+      ],
+    }),
+  )
+  expect(at('one').textContent).toContain('shop.\u200bexample')
+})
+
 test('nobody can add a step that does what they may not do', async () => {
   await open({ may: (key) => key !== 'contacts.edit' })
   const shelf = page.getByRole('region', { name: 'Add a step' })
@@ -1130,7 +1166,7 @@ test('the route only takes steps that work without a contact', async () => {
   await open({ spam })
   await page.getByRole('button', { name: /Add a step on the path .*Suspected spam/ }).click()
   const names = [...document.querySelectorAll(':popover-open [role=menuitem]')].map((one) => one.textContent)
-  expect(names).toEqual(['Wait', 'Split on data', 'Tell a colleague'])
+  expect(names).toEqual(['Wait', 'Split on data', 'Tell a colleague', 'Tell a system'])
   await userEvent.keyboard('{Escape}')
   // An email cannot go there, not with the keyboard either.
   at('one').focus()

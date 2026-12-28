@@ -26,6 +26,7 @@ import { useState } from 'react'
 import type { FailedStep } from '../../../server/src/campaign-failures.ts'
 import type { CampaignStep } from '../../../server/src/campaign-content.ts'
 import { sentWords } from '../contacts/sent-words.ts'
+import { saySystemProblem, systemWords } from './system-words.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { useCampaign } from './context.ts'
@@ -59,6 +60,7 @@ export function FailedRuns({
   const { may } = useUser()
   const mayRun = may('campaigns.run')
   const failed = useApi<Failed[]>(`/campaigns/${id}/failed`)
+  const system = useWords(systemWords)
   const { busy, run, problem } = useTask()
   /** What someone wants to end. That cannot be undone, so it asks first. */
   const [ending, setEnding] = useState<{ which: Which; runs: number }>()
@@ -83,7 +85,9 @@ export function FailedRuns({
     },
   ]
   const why = (problem: string | null) =>
-    problem && (sent.problems[problem as keyof typeof sent.problems] ?? problem)
+    problem && (sent.problems[problem as keyof typeof sent.problems] ??
+      saySystemProblem(problem, system) ??
+      problem)
 
   if (ending) {
     const { which, runs } = ending
