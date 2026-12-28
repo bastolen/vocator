@@ -27,13 +27,14 @@ const redirects: Plugin = {
         return response.end(await (await ask('GET')).text())
       }
       const policy = answer?.headers.get('content-security-policy')
-      // A landing page, or the page for an address without one. The screens of Vocator have another
-      // policy, and those are here.
+      // A landing page or an email, or the page for an address without one. The screens of Vocator
+      // have another policy, and those are here.
       if ([200, 404].includes(answer?.status ?? 0) && policy?.startsWith("default-src 'none'")) {
         const page = await ask('GET')
         response.writeHead(page.status, Object.fromEntries(page.headers))
         return response.end(await page.text())
       }
+      if (answer?.status === 404) return response.writeHead(404).end('There is nothing here.')
       if (answer?.status !== 302 && answer?.status !== 301) return next()
       const location = answer.headers.get('location')!
       response.writeHead(answer.status, { location, 'cache-control': 'no-store' }).end()

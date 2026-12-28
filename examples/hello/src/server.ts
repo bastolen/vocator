@@ -30,6 +30,7 @@ const plugin: ServerPlugin = async ({
   addEmailBlock,
   addPageBlock,
   addEmailPattern,
+  addMergeValues,
   addFormQuestion,
   addSpamCheck,
   checkFieldType,
@@ -48,6 +49,15 @@ const plugin: ServerPlugin = async ({
   addPageBlock('greeting', greetingOnPage)
   addPageBlock('countdown', countdownBlock)
   addEmailPattern('welcome', welcomePattern)
+  // Fills in {{greeting:from}}: who greeted this contact last. It gives nothing for someone who was never
+  // greeted, and the email then has the words for when it is empty.
+  addMergeValues('greeting', async (db, contactId) => {
+    const { rows } = await sql<{ from: string }>`
+      select users.name as "from" from contact_events join users on users.id = user_id
+      where contact_id = ${contactId} and kind = 'hello:greeted'
+      order by at desc limit 1`.execute(db)
+    return { from: rows[0]?.from }
+  })
   addFormQuestion('scale', scaleQuestion)
   // People rarely write more than two links in one answer.
   addSpamCheck('links', ({ answers }) =>

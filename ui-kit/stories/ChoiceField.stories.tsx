@@ -44,6 +44,37 @@ export const Examples = meta.story({
   },
 })
 
+const people = ['Anna Bakker', 'Bilal Aziz', 'Chen Wei', 'Dewi Putri']
+
+/** For a very long list. `onSearch` gets what someone types, and `options` is what the server found. */
+export const SearchedByTheServer = meta.story({
+  render: function Searched() {
+    const [query, setQuery] = useState('')
+    const [person, setPerson] = useState('Chen Wei')
+    const found = people.filter((name) => name.toLowerCase().includes(query.toLowerCase()))
+    return (
+      <ChoiceField
+        label="Contact"
+        value={person}
+        // It can be missing from what was found.
+        chosen={{ value: person, label: person }}
+        onSearch={setQuery}
+        onChange={setPerson}
+        options={found.slice(0, 2).map((name) => ({ value: name, label: name }))}
+      />
+    )
+  },
+  play: async ({ canvas, userEvent }) => {
+    const button = canvas.getByRole('button', { name: 'Contact Chen Wei' })
+    await userEvent.click(button)
+    await waitFor(() => expect(screen.getByRole('combobox')).toHaveFocus())
+    await userEvent.keyboard('dewi')
+    await expect(await screen.findByRole('option', { name: 'Dewi Putri' })).toBeVisible()
+    await userEvent.keyboard('{Enter}')
+    await expect(button).toHaveAccessibleName('Contact Dewi Putri')
+  },
+})
+
 export const WithTheKeyboard = Examples.extend({
   tags: ['!autodocs'],
   play: async ({ canvas, userEvent }) => {

@@ -78,11 +78,20 @@ export async function keepHtml(
 }
 
 /** The newest finished HTML of a version. */
-export const findHtml = (db: Kysely<Database>, versionId: string): Promise<Finished> =>
+export async function findHtml(db: Kysely<Database>, versionId: string): Promise<Finished> {
+  const { htmlId: _, ...finished } = await findNewestHtml(db, versionId)
+  return finished
+}
+
+/** The same with its id, to remember what someone got. */
+export const findNewestHtml = (
+  db: Kysely<Database>,
+  versionId: string,
+): Promise<Finished & { htmlId: string }> =>
   db
     .selectFrom('emailVersionHtml')
     .innerJoin('emailHtml', 'emailHtml.id', 'htmlId')
-    .select(['html', 'plain'])
+    .select(['html', 'plain', 'htmlId'])
     .where('versionId', '=', versionId)
     .orderBy('emailVersionHtml.id', 'desc')
     .limit(1)
@@ -93,7 +102,9 @@ export async function dropHtml(transaction: Kysely<Database>, ids: string[]) {
   if (!ids.length) return
   await sql`
     delete from email_html where id = any(${ids}::uuid[])
-      and not exists (select from email_version_html where html_id = email_html.id)`.execute(
+      and not exists (select from email_version_html where html_id = email_html.id)
+      -- What people got can always be shown again.
+      and not exists (select from sent_emails where html_id = email_html.id)`.execute(
     transaction,
   )
 }

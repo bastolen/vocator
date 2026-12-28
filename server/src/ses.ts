@@ -34,12 +34,13 @@ export const ses: MailProvider<'region' | 'keyId' | 'secret'> = {
     },
   },
 
-  async send({ region, keyId, secret }, { from, to, subject, html, text, attachments }) {
+  async send({ region, keyId, secret }, { from, to, replyTo, subject, html, text, attachments }) {
     const data = (Data: string) => ({ Data, Charset: 'UTF-8' })
     const sender = ascii(from.address)
     const body = JSON.stringify({
       FromEmailAddress: from.name ? `${encodeName(from.name)} <${sender}>` : sender,
       Destination: { ToAddresses: [ascii(to)] },
+      ...(replyTo && { ReplyToAddresses: [ascii(replyTo)] }),
       Content: {
         Simple: {
           Subject: data(subject),

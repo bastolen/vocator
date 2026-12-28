@@ -278,6 +278,13 @@ export interface ChoiceFieldProps extends FieldProps {
   placeholder?: string
   /** For `FormErrors`, so a line about this field goes to it. */
   name?: string
+  /**
+   * For a list that the server searches. It gets what someone types, and an empty text when the list
+   * closes. Give what was found as `options`.
+   */
+  onSearch?: (query: string) => void
+  /** The choice of now, when it can be missing from `options`. */
+  chosen?: Option
 }
 
 /** A long list with a search field on top. */
@@ -287,6 +294,8 @@ export function ChoiceField({
   onChange,
   placeholder,
   name,
+  onSearch,
+  chosen,
   height,
   ...frame
 }: ChoiceFieldProps) {
@@ -295,9 +304,11 @@ export function ChoiceField({
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const search = useRef<HTMLInputElement>(null)
-  const found = options.filter((option) =>
-    option.label.toLowerCase().includes(query.trim().toLowerCase()),
-  )
+  const found = onSearch
+    ? options
+    : options.filter((option) =>
+        option.label.toLowerCase().includes(query.trim().toLowerCase()),
+      )
   const current = Math.min(active, found.length - 1)
   const list = `${id}-list`
   useActiveInView(found[current] && optionId(list, current))
@@ -334,7 +345,7 @@ export function ChoiceField({
           >
             <span id={`${field.id}-value`} className="flex min-w-0 grow items-center gap-2.5">
               <Chosen
-                option={options.find((option) => option.value === value)}
+                option={options.find((option) => option.value === value) ?? chosen}
                 placeholder={placeholder}
               />
             </span>
@@ -352,7 +363,10 @@ export function ChoiceField({
               )
               search.current?.focus()
             }}
-            onClose={() => setQuery('')}
+            onClose={() => {
+              setQuery('')
+              onSearch?.('')
+            }}
           >
             <div className={searchBar}>
               <Glyph icon={MagnifyingGlassIcon} size={16} className="text-text-muted" />
@@ -368,6 +382,7 @@ export function ChoiceField({
                 onChange={(event) => {
                   setActive(0)
                   setQuery(event.target.value)
+                  onSearch?.(event.target.value)
                 }}
                 onKeyDown={pressed}
                 className="min-w-0 grow bg-transparent outline-none placeholder:text-text-muted"

@@ -447,6 +447,9 @@ async function erase(db: Kysely<Database>, ids: string[]) {
     await sql`
       update contacts set fields = fields - ${name}::text where fields ? ${name}`.execute(db)
     await forgetValues(db, name)
+    await sql`
+      update sent_emails set filled = filled - ${[`contact:${name}`, `contact:${name}.value`]}::text[]
+      where filled ?| ${[`contact:${name}`, `contact:${name}.value`]}::text[]`.execute(db)
   }
   return erased.map(({ title }) => title)
 }

@@ -242,7 +242,7 @@ test('a version never changes, also not in the database', async () => {
   const row = () =>
     db.selectFrom('emailVersions').selectAll().where('id', '=', version).executeTakeFirst()
   const before = await row()
-  const page = await (await send(`${path}/${id}/preview?version=${version}`)).text()
+  const page = await (await send(`${path}/${id}/preview?person=sample&version=${version}`)).text()
   await save(id, content('Two'))
 
   for (const statement of [
@@ -253,7 +253,7 @@ test('a version never changes, also not in the database', async () => {
     await expect(statement.execute(db)).rejects.toThrow('never changes')
   }
   expect(await row()).toEqual(before)
-  expect(await (await send(`${path}/${id}/preview?version=${version}`)).text()).toBe(page)
+  expect(await (await send(`${path}/${id}/preview?person=sample&version=${version}`)).text()).toBe(page)
   expect(page).toContain('One for Noor')
 
   // Not when its maker is deleted either.
@@ -320,7 +320,7 @@ test('an old version becomes the draft again', async () => {
 test('the preview has headers of its own', async () => {
   const id = await make()
   await save(id, content('<script>alert(1)</script>'))
-  const response = await send(`${path}/${id}/preview`)
+  const response = await send(`${path}/${id}/preview?person=sample`)
   const headers = Object.fromEntries(response.headers)
   expect(headers['content-type']).toBe('text/html; charset=utf-8')
   expect(headers['content-security-policy']).toBe(

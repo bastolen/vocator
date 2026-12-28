@@ -128,14 +128,36 @@ Emails can fill in [personal fields](../use/emails.md#personal-fields) from cont
 ```
 
 People find **Event title** in the list under **Event**, and the tag is `{{event:title}}`. The `sample` is what the
-preview and a test show. A key has small letters, numbers and `-`, and a name has small letters, numbers and `_`. Both
-start with a letter. You cannot use `contact` or the key of another plugin.
+preview and a test show for the made-up person. A key has small letters, numbers and `-`, and a name has small letters, numbers and `_`. Both
+start with a letter. You cannot use `contact`, `email` or the key of another plugin.
 
 When someone removes your plugin, emails keep the tag. Nobody can publish them until your plugin is back or the tag is
 gone.
 
-:::note
-Vocator does not send emails to contacts yet. Until then, only the preview and a test fill in the fields of your source.
+Your server says what they are for a contact:
+
+```ts title="src/server.ts"
+addMergeValues('event', async (db, contactId) => {
+  const event = await db
+    .selectFrom('eventsVisitors')
+    .select('title')
+    .where('contactId', '=', contactId)
+    .orderBy('startsAt', 'desc')
+    .limit(1)
+    .executeTakeFirst()
+  return { title: event?.title }
+})
+```
+
+Give text that is ready to read, so write a date or an amount as people see it. Without a value, the email has the
+words for when it is empty. Vocator makes everything safe for HTML and links.
+
+It runs right before an email goes out and for the preview of a contact, and only for an email that uses your source.
+After an error or ten seconds, the email waits and Vocator tries again.
+
+:::caution
+Everyone who may see emails and this contact can see these values in the preview. So do not give anything that needs
+another permission.
 :::
 
 ## Patterns

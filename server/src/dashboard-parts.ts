@@ -180,6 +180,7 @@ const activity =
 
 /** What stays undone while a command does not run. */
 const consequences: Partial<Record<CommandName, { text: string; nl: string }>> = {
+  'email:send': { text: 'Emails to contacts are waiting.', nl: 'E-mails aan contacten wachten.' },
   'segment:update': {
     text: 'Segments may be out of date.',
     nl: 'Segmenten kunnen verouderd zijn.',
@@ -207,6 +208,9 @@ const consequences: Partial<Record<CommandName, { text: string; nl: string }>> =
 async function brokenCommands({ db }: LoadTools): Promise<AttentionRow[]> {
   const { rows } = await sql<{ command: CommandName }>`
     select command from (values
+      ('email:send', exists (
+        select from sent_emails where status = 'waiting' and try_at < now() - interval '10 minutes'
+      )),
       ('segment:update', exists (
         select from segments where updated_at is null or rules_changed_at > updated_at
       )),

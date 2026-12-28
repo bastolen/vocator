@@ -14,6 +14,7 @@ import type {
   FormQuestion,
   ImportSource,
   MailProvider,
+  MergeValues,
   SpamCheck,
 } from '@vocator/plugin-kit/server'
 import express, { type ErrorRequestHandler, type RequestHandler, type Response } from 'express'
@@ -85,6 +86,8 @@ import type { PluginRules } from './rule-query.ts'
 import { createVault, useNewestSecret } from './secrets.ts'
 import { securityRouter } from './security.ts'
 import { segmentsRouter } from './segments.ts'
+import { createSending } from './sending.ts'
+import { sentEmailsRouter, viewRouter } from './sent-emails.ts'
 import { templatesRouter, themesRouter } from './themes.ts'
 import { createSettings, type Env } from './settings.ts'
 import { timelineRouter } from './timeline.ts'
@@ -175,6 +178,8 @@ export async function createApp({
 
   // The pictures in emails. Everyone who gets an email has to see them, from any address.
   app.use('/media', mediaRouter(db))
+  // An email in the browser, for who got it. Only the link in that email leads there.
+  app.use('/v', viewRouter(db))
 
   // Browsers say which site a change comes from. Refuse other sites, which could abuse a login.
   const { origin } = new URL(publicUrl)
@@ -295,7 +300,9 @@ export async function createApp({
   api.use('/segments', segmentsRouter({ db, allow, rules, timeZone: timeZone.current }))
   // Plugins start later, and add their blocks then.
   const maker = { publicUrl, plugins: createPluginBlocks() }
-  api.use('/emails', emailsRouter({ db, allow, maker, mail }))
+  api.use('/emails', emailsRouter({ db, allow, maker, mail, timeZone: zone }))
+  const sending = createSending({ db, maker, mail, timeZone: zone })
+  api.use('/contacts', sentEmailsRouter({ db, allow, mail, sending, publicUrl }))
   api.use('/patterns', patternsRouter({ db, allow, maker }))
   const questions = createPluginQuestions()
   const spamChecks = createSpamChecks()
@@ -381,6 +388,9 @@ export async function createApp({
     const readers = new Map<string, ImportSource>()
     const dashboardParts = new Map<string, Source>()
     const attention: Source<AttentionRow[]>[] = []
+    const holds: Parameters<typeof sending.holdBack>[0][] = []
+    const tells: Parameters<typeof sending.whenSent>[0][] = []
+    const fillers = new Map<string, MergeValues>()
     if (problem) console.error(`Plugin ${packageName} did not start. ${problem}`)
     else if (serverFile) {
       try {
@@ -404,6 +414,25 @@ export async function createApp({
             mover = move
           },
           saveContact: (db, details) => saveContact(db, details, { fieldTypes, ways, plugin: title }),
+          async sendEmail({ contactId, emailId, why, once }) {
+            const source = { type: 'plugin' as const, id, name: title, why }
+            const own = once === undefined ? undefined : `${id}:${once}`
+            const { status, ...sent } = await sending.send({ contactId, emailId, source, once: own })
+            return { id: sent.id, status, ...(sent.problem && { problem: sent.problem }) }
+          },
+          holdBackEmails(check) {
+            holds.push(async (db, email) => {
+              const hold = await check(db, email)
+              return hold && { ...hold, plugin: title }
+            })
+          },
+          whenEmailSent: (tell) => void tells.push(tell),
+          addMergeValues(source, read) {
+            if (!mergeSources.some((known) => known.id === source)) {
+              throw new Error(`"${source}" is not under "mergeSources" in the package.json.`)
+            }
+            fillers.set(source, read)
+          },
           addComparison(key, comparison) {
             if (!comparisons.some((known) => known.key === key)) {
               throw new Error(`"${key}" is not under "comparisons" in the package.json.`)
@@ -558,6 +587,9 @@ export async function createApp({
     }
     if (!error) {
       maker.plugins.sources.push(...mergeSources)
+      for (const [source, read] of fillers) maker.plugins.values.set(source, read)
+      holds.forEach(sending.holdBack)
+      tells.forEach(sending.whenSent)
       for (const rule of ownRules) {
         const subject = { ...rule, sensitive: false, plugin: { title, titles } }
         rules.set(rule.on, { subject, value: values.get(rule.on)! })
@@ -647,6 +679,8 @@ export async function createApp({
     checkContacts: async () => checkSomeContacts(db, ways, await country.current()),
     /** The imports that wait, for the command `import:run`. */
     imports,
+    /** Emails to contacts that wait, for the command `email:send`. */
+    sending,
     /** Emails about apps that stop soon, for the command `api:app:notify`. */
     tellAboutApps: (signal?: AbortSignal) =>
       tellAboutApps(db, { mail, publicUrl, timeZone: zone }, signal),

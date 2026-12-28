@@ -1,4 +1,6 @@
-import { afterAll, expect, test } from 'vitest'
+import { once } from 'node:events'
+import { createServer, type AddressInfo } from 'node:net'
+import { afterAll, expect, onTestFinished, test, vi } from 'vitest'
 import { createMail, openMailSettings } from './mail.ts'
 import { createVault } from './secrets.ts'
 import { createSettings, type Env } from './settings.ts'
@@ -83,4 +85,41 @@ test('.env has one service, with everything that belongs to it', () => {
   // Without repeating what is there.
   const typo = { ...amazon, MAIL_FROM, SES_SECRET_ACCESS_KEY: 'made up' }
   expect(() => openMail(typo)).toThrow(/^SES_SECRET_ACCESS_KEY is not right\.$/)
+})
+
+test('knows whether it can try an email again', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const attempt = async (answers: Record<string, string>) => {
+    const { port } = await startMailServer({ answers })
+    return openMail({ SMTP_URL: `smtp://127.0.0.1:${port}`, MAIL_FROM }).attempt(mail)
+  }
+  expect(await attempt({})).toBeUndefined()
+  // The server says that it did not take it.
+  expect(await attempt({ '.': '451 later' })).toMatchObject({ forNow: true, maybeSent: false })
+  expect(await attempt({ '.': '550 never' })).toMatchObject({ forNow: false, maybeSent: false })
+  expect(await attempt({ RCPT: '550 no' })).toEqual({
+    ...{ problem: 'address', forNow: false, maybeSent: false },
+  })
+  const nobody = openMail({ SMTP_URL: 'smtp://127.0.0.1:1', MAIL_FROM })
+  expect(await nobody.attempt(mail)).toEqual({
+    ...{ problem: 'unreachable', forNow: true, maybeSent: false },
+  })
+  expect(await openMail({}).attempt(mail)).toMatchObject({ problem: 'no-service', forNow: true })
+})
+
+test('an email that the server got without an answer can have been sent', async () => {
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  const server = createServer((socket) => {
+    socket.on('error', () => {})
+    socket.write('220 mail\r\n')
+    socket.on('data', (data) => {
+      if (/^\.\r\n|\r\n\.\r\n/.test(data.toString())) return void socket.destroy()
+      socket.write(/^DATA/m.test(data.toString()) ? '354 go\r\n' : '250 ok\r\n')
+    })
+  }).listen(0, '127.0.0.1')
+  onTestFinished(() => void server.close())
+  await once(server, 'listening')
+  const { port } = server.address() as AddressInfo
+  const failure = await openMail({ SMTP_URL: `smtp://127.0.0.1:${port}`, MAIL_FROM }).attempt(mail)
+  expect(failure).toMatchObject({ maybeSent: true })
 })
