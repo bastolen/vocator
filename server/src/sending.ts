@@ -254,7 +254,7 @@ export function createSending(options: Options) {
     else await end(id, 'failed', failure)
     return {
       ...{ went: false, problem: failure.problem },
-      isServiceBusy: failure.forNow && serviceProblems.includes(failure.problem),
+      ...{ isServiceBusy: failure.forNow && serviceProblems.includes(failure.problem), broadcastId },
     }
   }
 
@@ -411,6 +411,7 @@ export function createSending(options: Options) {
         ...{ id, to: address, subject: fillSubject(subject, person), attachments: [] },
         html: fillHtml(page, person, linkTo),
         text: fill(plain, person, undefined, linkTo),
+        ...{ sender: newest.content.sender, kind },
         ...(replyTo.trim() && { replyTo: replyTo.trim() }),
         ...(kind === 'marketing' && {
           headers: inboxButton(unsubscribeAddress(publicUrl, code)),
@@ -545,7 +546,7 @@ export function createSending(options: Options) {
           if (signal?.aborted) return
           const result = await attempt(id)
           results.push(result)
-          // The others would only get the same answer.
+          // Most of the others would only get the same answer. They get another turn.
           if (result.isServiceBusy) ids.length = 0
         }
       }
@@ -560,6 +561,7 @@ interface Attempt {
   problem?: SendProblem
   /** The mail service takes nothing for now, whoever it is for. */
   isServiceBusy?: boolean
+  broadcastId?: string | null
 }
 
 type Which = Expression<SqlBool>

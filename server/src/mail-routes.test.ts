@@ -1,3 +1,4 @@
+import { sql } from 'kysely'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import type { Env } from './settings.ts'
 import { startMailServer } from './testing-mail-server.ts'
@@ -18,6 +19,8 @@ beforeAll(async () => {
 afterAll(() => vocator.stop())
 
 beforeEach(async () => {
+  await db.deleteFrom('mailSenders').execute()
+  await db.deleteFrom('mailServices').execute()
   await db.deleteFrom('settings').where('name', 'like', 'mail.%').execute()
   await db.deleteFrom('activity').execute()
   await db.deleteFrom('emailLimits' as never).execute()
@@ -43,26 +46,41 @@ const ask = async (send: Send, path: string, json: unknown, method = 'POST') => 
   const response = await send(`/auth/api${path}`, { method, json })
   return { status: response.status, ...(await response.json()) }
 }
+interface Service {
+  id: string
+  kind: string
+  inEnv: boolean
+  version: number
+  saved?: any
+}
 /** `server` is what the page shows of the mail server. */
 async function read(send = admin) {
   const all = await (await send('/auth/api/mail')).json()
-  const saved = (id: string) => all.services?.find((one: { id: string }) => one.id === id)?.saved
+  const saved = (kind: string) => all.services?.find((one: Service) => one.kind === kind)?.saved
   return { ...all, server: saved('smtp'), ses: saved('ses'), mailjet: saved('mailjet') }
 }
-/** Saves as the screen does, which sends a test email first. */
-const saveIt = async (typed: unknown, change = {}, send = admin) => {
-  const { version = 0 } = await read(send)
-  return ask(send, '/mail', { service: 'smtp', typed, sender, version, ...change }, 'PUT')
+/** Saves as the screen does, which sends a test email first. A new kind comes with a sender. */
+const saveIt = async (typed: unknown, change: Record<string, unknown> = {}, send = admin) => {
+  const { kind = 'smtp', ...rest } = change
+  const { services = [] } = await read(send)
+  const now = services.find((one: Service) => one.kind === kind)
+  if (!now) return ask(send, '/mail/services', { kind, typed, sender, ...rest })
+  const json = { name: '', typed, version: now.version, ...rest }
+  return ask(send, `/mail/services/${now.id}`, json, 'PUT')
 }
 async function setUp(typed: unknown, change = {}) {
-  expect(await saveIt(typed, change)).toEqual({ status: 200, to: 'admin@example.com' })
+  expect(await saveIt(typed, change)).toMatchObject({ status: 200, to: 'admin@example.com' })
 }
+const kindsOfActivity = async () =>
+  (await db.selectFrom('activity').select('kind').orderBy('id').execute())
+    .map(({ kind }) => kind)
+    .filter((kind) => kind.startsWith('mail.'))
 const canEmail = async (one = vocator) =>
   (await (await one.browser()('/auth/api/session')).json()).canEmail
 
 test('saving sends a test email with these settings, and then they count at once', async () => {
   const server = await startMailServer({ login })
-  expect(await read()).toMatchObject({ version: 0, inEnv: false, broken: false })
+  expect(await read()).toMatchObject({ services: [], senders: [] })
   expect(await canEmail()).toBe(false)
 
   await setUp(fields(server.port))
@@ -72,14 +90,18 @@ test('saving sends a test email with these settings, and then they count at once
   const now = await read()
   expect(now).toMatchObject({
     server: { host: '127.0.0.1', port: server.port, user: login.user, hasPassword: true },
-    sender,
-    version: 1,
+    services: [{ kind: 'smtp', version: 1, inEnv: false, broken: false }],
+    senders: [{ ...sender, inEnv: false, emails: 0 }],
   })
+  const { marketing, service } = now.defaults
+  expect([marketing, service]).toEqual([now.senders[0].id, now.senders[0].id])
   // The password is nowhere: not in an answer, the log, the activity log or the database.
   const rows = await db.selectFrom('settings').selectAll().execute()
   const entries = await db.selectFrom('activity').selectAll().execute()
-  const changed = entries.filter(({ kind }) => kind === 'mail.changed')
-  expect(changed).toMatchObject([{ userName: 'Admin', details: {} }])
+  expect(entries.filter(({ kind }) => kind.startsWith('mail.'))).toMatchObject([
+    { kind: 'mail.service.added', userName: 'Admin', subjectName: 'SMTP', details: {} },
+    { kind: 'mail.sender.added', subjectName: 'Atelier Noord (studio@example.com)' },
+  ])
   const everything = JSON.stringify([now, rows, entries, log.map(({ mock }) => mock.calls)])
   for (const text of [login.password, encodeURIComponent(login.password)]) {
     expect(everything).not.toContain(text)
@@ -104,11 +126,11 @@ test('saving without a change sends nothing, in any way of typing it', async () 
   }
   expect(server.got).toEqual([])
   expect(await read()).toEqual(before)
-  const name = { sender: { ...sender, name: 'Other' } }
-  expect(await saveIt(fields(server.port, { password: '' }), name)).toMatchObject({
-    to: 'admin@example.com',
-  })
-  expect(server.got).toContain('RCPT TO:<admin@example.com>')
+  // A name does not need a test either.
+  const named = await saveIt(fields(server.port, { password: '' }), { name: 'Own server' })
+  expect(named).toEqual({ status: 200 })
+  expect((await read()).services[0]).toMatchObject({ name: 'Own server' })
+  expect(server.got).toEqual([])
 })
 
 test('an SMTP URL does the same as separate fields', async () => {
@@ -128,23 +150,21 @@ test('without a test email nothing is saved, and the old settings stay in use', 
   const server = await startMailServer({ login })
   const wrong = fields(server.port, { password: 'wrong' })
   expect(await saveIt(wrong)).toMatchObject({ status: 400, code: 'mail-login' })
-  expect(await read()).toMatchObject({ version: 0 })
+  expect(await read()).toMatchObject({ services: [], senders: [] })
   expect(await canEmail()).toBe(false)
 
   await setUp(fields(server.port))
   const before = await read()
   const refusing = await startMailServer({ login, answers: { '.': '550 no' } })
-  const other = { sender: { name: 'Other', address: 'other@example.com' } }
-  expect(await saveIt(fields(refusing.port), other)).toMatchObject({ code: 'mail-refused' })
+  expect(await saveIt(fields(refusing.port))).toMatchObject({ code: 'mail-refused' })
+  const { id, version, service } = before.senders[0]
+  const other = { name: 'Other', address: 'other@example.com', service, version }
+  // The server that is saved takes this one, so also its password is still the old one.
   expect(await read()).toEqual(before)
-  // Also the password is still the old one.
-  await setUp(fields(server.port, { password: '' }), other)
-  const changes = await db
-    .selectFrom('activity')
-    .where('kind', '=', 'mail.changed')
-    .selectAll()
-    .execute()
-  expect(changes).toHaveLength(2)
+  expect(await ask(admin, `/mail/senders/${id}`, other, 'PUT')).toMatchObject({ status: 200 })
+  expect(await kindsOfActivity()).toEqual([
+    ...['mail.service.added', 'mail.sender.added', 'mail.sender.changed'],
+  ])
 })
 
 test('an empty password keeps the saved one, but only for the same server and user', async () => {
@@ -152,7 +172,7 @@ test('an empty password keeps the saved one, but only for the same server and us
   const other = await startMailServer({ login })
   await setUp(fields(server.port))
   const without = (change = {}) => fields(server.port, { password: '', ...change })
-  await setUp(without(), { sender: { ...sender, name: 'Other' } })
+  expect(await saveIt(without())).toEqual({ status: 200 })
   for (const change of [
     { port: other.port },
     { host: 'localhost' },
@@ -225,11 +245,12 @@ test('only who may do it, after giving their password', async () => {
 })
 
 test('two administrators cannot overwrite each other', async () => {
+  const first = await startMailServer({ login })
+  await setUp(fields(first.port))
   let accept = () => {}
   const hold = new Promise<void>((resolve) => (accept = resolve))
   const { port, got } = await startMailServer({ login, hold })
-  const save = (name: string) =>
-    saveIt(fields(port), { version: 0, sender: { name, address: 'studio@example.com' } })
+  const save = (name: string) => saveIt(fields(port), { version: 1, name })
   const both = [save('One'), save('Two')]
   // Both are now past the first look at the version.
   await vi.waitFor(() => expect(got.filter((line) => line === '.')).toHaveLength(2))
@@ -237,12 +258,107 @@ test('two administrators cannot overwrite each other', async () => {
   const answers = await Promise.all(both)
   expect(answers.map(({ status }) => status).sort()).toEqual([200, 409])
   const winner = answers[0]!.status === 200 ? 'One' : 'Two'
-  expect(await read()).toMatchObject({ version: 1, sender: { name: winner } })
+  const now = await read()
+  expect(now.services).toMatchObject([{ version: 2, name: winner }])
 
   // Someone who is late does not even get an email.
   got.length = 0
   expect(await save('Three')).toMatchObject({ status: 409, code: 'changed-meanwhile' })
+  const { id, service } = now.senders[0]
+  const json = { ...sender, name: 'Late', service, version: 0 }
+  expect(await ask(admin, `/mail/senders/${id}`, json, 'PUT')).toMatchObject({
+    code: 'changed-meanwhile',
+  })
   expect(got).toEqual([])
+})
+
+test('several senders use one mail service, and each kind of email has its default', async () => {
+  const [server, other] = [await startMailServer({ login }), await startMailServer({ login })]
+  await setUp(fields(server.port))
+  const { services } = await read()
+  const news = { name: 'News', address: 'news@example.com', service: services[0].id }
+  server.got.length = 0
+  const added = await ask(admin, '/mail/senders', news)
+  expect(added).toMatchObject({ status: 200, to: 'admin@example.com' })
+  expect(server.got).toContain('MAIL FROM:<news@example.com>')
+  const wrong = await ask(admin, '/mail/senders', { ...news, address: 'x' })
+  expect(wrong).toMatchObject({ code: 'bad-sender' })
+
+  // Another account of the same kind, with its own first sender.
+  const second = await ask(admin, '/mail/services', {
+    ...{ kind: 'smtp', name: 'Second', typed: fields(other.port) },
+    sender: { name: 'Shop', address: 'shop@example.com' },
+  })
+  expect(second.status).toBe(200)
+  const now = await read()
+  const [first, , shop] = now.senders
+  expect(now.senders.map(({ address }: { address: string }) => address)).toEqual([
+    ...['studio@example.com', 'news@example.com', 'shop@example.com'],
+  ])
+  expect(now.defaults).toMatchObject({ marketing: first.id, service: first.id, version: 0 })
+
+  const choose = (marketing: string, service: string, version: number) =>
+    ask(admin, '/mail/defaults', { marketing, service, version }, 'PUT')
+  expect(await choose(added.id, 'nobody', 0)).toMatchObject({ code: 'no-sender' })
+  expect((await choose(added.id, shop.id, 0)).status).toBe(200)
+  expect(await choose(first.id, shop.id, 0)).toMatchObject({ code: 'changed-meanwhile' })
+  const details = await db
+    .selectFrom('activity')
+    .select(['subjectName', 'details'])
+    .where('kind', '=', 'mail.sender.default')
+    .orderBy('id')
+    .execute()
+  expect(details).toEqual([
+    { subjectName: 'News (news@example.com)', details: { for: 'marketing' } },
+    { subjectName: 'Shop (shop@example.com)', details: { for: 'service' } },
+  ])
+
+  // Vocator's own emails are service emails.
+  server.got.length = 0
+  other.got.length = 0
+  await vocator.browser()('/auth/api/auth/request-password-reset', {
+    json: { email: 'admin@example.com' },
+  })
+  await vi.waitFor(() => expect(other.got).toContain('MAIL FROM:<shop@example.com>'))
+  expect(server.got).toEqual([])
+})
+
+test('what is in use cannot be deleted, and nothing stays of what is', async () => {
+  const server = await startMailServer({ login })
+  await setUp(fields(server.port))
+  const { services, senders } = await read()
+  const remove = (path: string) => ask(admin, `/mail/${path}`, {}, 'DELETE')
+  const [service, first] = [services[0].id, senders[0].id]
+  expect(await remove(`services/${service}`)).toMatchObject({ status: 409, code: 'service-used' })
+  expect(await remove(`senders/${first}`)).toMatchObject({ status: 409, code: 'sender-default' })
+
+  const news = await ask(admin, '/mail/senders', { ...sender, address: 'news@example.com', service })
+  const email = await ask(admin, '/emails', { name: 'With a sender' })
+  await db
+    .updateTable('emails')
+    .set({ draft: sql`draft || jsonb_build_object('sender', ${news.id}::text)` })
+    .where('id', '=', email.id)
+    .execute()
+  const seen = (await read()).senders.map(({ emails }: { emails: number }) => emails)
+  expect(seen).toEqual([0, 1])
+  // The email comes from the default after this.
+  expect((await remove(`senders/${news.id}`)).status).toBe(200)
+  expect((await ask(admin, `/emails/${email.id}/test`, { to: 'ada@example.com' })).status).toBe(200)
+  await vi.waitFor(() => expect(server.got.at(-1)).toBeDefined())
+  expect(server.got.filter((line) => line.startsWith('MAIL FROM')).at(-1)).toBe(
+    'MAIL FROM:<studio@example.com>',
+  )
+
+  // One that nobody uses can change without a test email, and go.
+  await db.updateTable('mailSenders').set({ service: null }).execute()
+  server.got.length = 0
+  expect(await saveIt(fields(server.port, { user: 'new', password: 'new' }))).toEqual({
+    status: 200,
+  })
+  expect(server.got).toEqual([])
+  expect((await remove(`services/${service}`)).status).toBe(200)
+  const left = await db.selectFrom('settings').select('name').execute()
+  expect(left.map(({ name }) => name)).not.toContain(`mail.${service}`)
 })
 
 /** Starts again on the same database, as after a change of .env. */
@@ -253,18 +369,38 @@ async function restart(env: Env, secret = testSecret) {
   return { next, send }
 }
 
-test('.env wins from what was saved, and that counts again without it', async () => {
+test('what is in .env goes first, next to what was saved', async () => {
   const [saved, inEnv] = [await startMailServer({ login }), await startMailServer()]
   await setUp(fields(saved.port))
   const SMTP_URL = `smtp://127.0.0.1:${inEnv.port}`
 
   const { next, send } = await restart({ SMTP_URL, MAIL_FROM: 'Env <env@example.com>' })
-  expect(await read(send)).toMatchObject({
-    inEnv: true,
-    server: { port: inEnv.port, hasPassword: false },
-    sender: { name: 'Env', address: 'env@example.com' },
+  const now = await read(send)
+  expect(now).toMatchObject({
+    services: [
+      { id: 'env', inEnv: true, saved: { port: inEnv.port, hasPassword: false } },
+      { inEnv: false, saved: { port: saved.port } },
+    ],
+    senders: [
+      { id: 'env', name: 'Env', address: 'env@example.com', service: 'env', inEnv: true },
+      { ...sender, inEnv: false },
+    ],
+    defaults: { marketing: 'env', service: 'env' },
+    canMoveEnvSender: false,
   })
-  expect(await saveIt(fields(saved.port), {}, send)).toMatchObject({ code: 'set-in-env' })
+  const typed = { name: '', typed: fields(saved.port), version: 0 }
+  for (const [path, json, method] of [
+    ['services/env', typed, 'PUT'],
+    ['services/env', {}, 'DELETE'],
+    ['senders/env', { service: now.services[1].id, version: 0 }, 'PUT'],
+    ['senders/env', {}, 'DELETE'],
+  ] as const) {
+    expect(await ask(send, `/mail/${path}`, json, method)).toMatchObject({ code: 'set-in-env' })
+  }
+  // Another sender can use the one in .env too.
+  const more = { name: '', address: 'more@example.com', service: 'env' }
+  expect((await ask(send, '/mail/senders', more)).status).toBe(200)
+  expect(inEnv.got).toContain('MAIL FROM:<more@example.com>')
   saved.got.length = 0
   await next.browser()('/auth/api/auth/request-password-reset', {
     json: { email: 'admin@example.com' },
@@ -274,29 +410,37 @@ test('.env wins from what was saved, and that counts again without it', async ()
   next.stop()
 
   const back = await restart({ SMTP_URL: '', MAIL_FROM: '' })
-  expect(await read(back.send)).toMatchObject({
-    inEnv: false,
-    server: { port: saved.port },
-    sender,
-  })
+  const without = await read(back.send)
+  expect(without.services).toMatchObject([{ saved: { port: saved.port } }])
+  expect(without.senders).toHaveLength(2)
+  expect(without.defaults.service).toBe(without.senders[0].id)
   back.next.stop()
   await expect(startVocator({ db, env: { SMTP_URL: 'mail.example.com' } })).rejects.toThrow(
     'SMTP_URL',
   )
 })
 
-test('a sender in .env goes with the mail server that was saved', async () => {
-  const server = await startMailServer({ login })
+test('a sender in .env goes with a mail server that was saved', async () => {
+  const [server, other] = [await startMailServer({ login }), await startMailServer({ login })]
   const { next, send } = await restart({ MAIL_FROM: 'env@example.com' })
   const typed = fields(server.port)
   expect(await saveIt(typed, { sender: undefined }, send)).toMatchObject({ status: 200 })
   expect(server.got).toContain('MAIL FROM:<env@example.com>')
-  expect(await read(send)).toMatchObject({ senderInEnv: true, inEnv: false })
+  expect(await read(send)).toMatchObject({
+    canMoveEnvSender: true,
+    senders: [{ id: 'env', inEnv: true, version: 1 }],
+  })
+  // Later it can go with another one, but its address stays the one in .env.
+  const { id } = await ask(send, '/mail/services', {
+    ...{ kind: 'smtp', typed: fields(other.port), sender },
+  })
+  const change = { service: id, name: 'No', address: 'no@example.com', version: 1 }
+  expect((await ask(send, '/mail/senders/env', change, 'PUT')).status).toBe(200)
+  expect(other.got).toContain('MAIL FROM:<env@example.com>')
+  expect((await read(send)).senders[0]).toMatchObject({ address: 'env@example.com', service: id })
   next.stop()
-  // Without it in .env, there still is a sender.
   await signIn()
-  expect((await read()).sender.address).toBe('env@example.com')
-  expect(await canEmail()).toBe(true)
+  expect((await read()).senders).toMatchObject([sender])
 })
 
 test('after a new SECRET email keeps working, and without the old one the page says so', async () => {
@@ -311,10 +455,12 @@ test('after a new SECRET email keeps working, and without the old one the page s
   next.next.stop()
 
   const lost = await restart({}, `3:${third}`)
-  expect(await read(lost.send)).toMatchObject({ broken: true })
+  expect(await read(lost.send)).toMatchObject({ services: [{ broken: true }] })
   expect(await canEmail(lost.next)).toBe(false)
   expect(await saveIt(fields(server.port), {}, lost.send)).toMatchObject({ status: 200 })
-  expect(await read(lost.send)).toMatchObject({ broken: false, server: { hasPassword: true } })
+  expect(await read(lost.send)).toMatchObject({
+    ...{ services: [{ broken: false }], server: { hasPassword: true } },
+  })
   lost.next.stop()
 })
 
@@ -323,15 +469,17 @@ const keys = {
   keyId: 'AKIDEXAMPLE000000',
   secret: 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY',
 }
-const ses = { service: 'ses' }
+const ses = { kind: 'ses' }
 
 test('Amazon SES counts once it sent the test email, and its secret stays on the server', async () => {
   const amazon = await startProvider()
-  expect(await saveIt(keys, ses)).toEqual({ status: 200, to: 'admin@example.com' })
+  await setUp(keys, ses)
   expect(await canEmail()).toBe(true)
   const now = await read()
   const { secret, ...open } = keys
-  expect(now).toMatchObject({ service: 'ses', ses: open, broken: false, gone: false })
+  expect(now).toMatchObject({
+    ...{ ses: open, services: [{ kind: 'ses', broken: false, gone: false }] },
+  })
   const rows = await db.selectFrom('settings').selectAll().execute()
   const entries = await db.selectFrom('activity').selectAll().execute()
   const calls = log.map(({ mock }) => mock.calls)
@@ -346,10 +494,7 @@ test('Amazon SES counts once it sent the test email, and its secret stays on the
   expect(await read()).toEqual(now)
 
   // Empty keeps it, but only with the same key in the same region.
-  const other = { ...ses, sender: { ...sender, name: 'Other' } }
-  await setUp({ ...open, secret: '' }, other)
-  expect(amazon.got).toHaveLength(1)
-  amazon.got.length = 0
+  expect(await saveIt({ ...open, secret: '' }, ses)).toEqual({ status: 200 })
   for (const change of [{ region: 'us-east-1' }, { keyId: 'AKIDEXAMPLE000001' }]) {
     const answer = await saveIt({ ...open, ...change, secret: '' }, ses)
     expect(answer).toMatchObject({ status: 400, code: 'secret-needed:secret' })
@@ -362,40 +507,16 @@ test('Amazon SES counts once it sent the test email, and its secret stays on the
   expect(amazon.got).toEqual([])
 })
 
-test('another service keeps the settings of the first one', async () => {
-  const server = await startMailServer({ login })
-  const amazon = await startProvider()
-  await setUp(fields(server.port))
-  await saveIt(keys, ses)
-  expect(await read()).toMatchObject({
-    service: 'ses',
-    server: { port: server.port, hasPassword: true },
-  })
-  // When this does not work, the one that did stays.
-  expect(await saveIt(fields(1, { password: 'wrong' }))).toMatchObject({ code: 'mail-unreachable' })
-  expect(await read()).toMatchObject({ service: 'ses', server: { port: server.port } })
-
-  amazon.got.length = 0
-  server.got.length = 0
-  // Going back is a change, so there is a test email again.
-  await setUp(fields(server.port, { password: '' }))
-  expect(server.got).toContain('RCPT TO:<admin@example.com>')
-  expect(await read()).toMatchObject({ service: 'smtp', ses: { keyId: keys.keyId } })
-  expect(amazon.got).toEqual([])
-  await setUp({ ...keys, secret: '' }, ses)
-  expect(amazon.got).toHaveLength(1)
-})
-
 test('Mailjet goes next to Amazon SES, and each keeps its own key', async () => {
   const amazon = await startProvider()
   expect(await saveIt(keys, ses)).toMatchObject({ status: 200 })
   amazon.stop()
   const provider = await startProvider({ body: { Messages: [{ Status: 'success' }] } })
   const own = { key: 'a1'.repeat(16), secret: 'b2'.repeat(16) }
-  const service = { service: 'mailjet' }
-  expect(await saveIt(own, service)).toEqual({ status: 200, to: 'admin@example.com' })
+  const service = { kind: 'mailjet' }
+  await setUp(own, service)
   const now = await read()
-  expect(now).toMatchObject({ service: 'mailjet', mailjet: { key: own.key } })
+  expect(now).toMatchObject({ mailjet: { key: own.key } })
   expect(now.ses.keyId).toBe(keys.keyId)
   const rows = await db.selectFrom('settings').selectAll().execute()
   expect(JSON.stringify([now, rows, log.map(({ mock }) => mock.calls)])).not.toContain(own.secret)
@@ -405,13 +526,12 @@ test('Mailjet goes next to Amazon SES, and each keeps its own key', async () => 
     expect(await saveIt(same, service)).toEqual({ status: 200 })
   }
   expect(provider.got).toHaveLength(1)
-  await setUp({ ...own, secret: '' }, { ...service, sender: { ...sender, name: 'Other' } })
   const other = await saveIt({ key: 'c3'.repeat(16), secret: '' }, service)
   expect(other).toMatchObject({ code: 'secret-needed:secret' })
-  expect(provider.got).toHaveLength(2)
+  expect(provider.got).toHaveLength(1)
 })
 
-test('Amazon SES in .env wins from a mail server that was saved', async () => {
+test('Amazon SES in .env goes before a mail server that was saved', async () => {
   const [server, amazon] = [await startMailServer({ login }), await startProvider()]
   await setUp(fields(server.port))
   const inEnv = {
@@ -422,16 +542,11 @@ test('Amazon SES in .env wins from a mail server that was saved', async () => {
   }
   const { next, send } = await restart(inEnv)
   const seen = await read(send)
-  expect(seen).toMatchObject({ inEnv: true, service: 'ses', ses: { keyId: keys.keyId } })
-  // What is saved does not count now, so the page does not show it either.
-  expect(seen.server).toBeUndefined()
+  expect(seen).toMatchObject({
+    services: [{ id: 'env', kind: 'ses', inEnv: true }, { kind: 'smtp', inEnv: false }],
+    ses: { keyId: keys.keyId },
+  })
   expect(JSON.stringify(seen)).not.toContain(keys.secret)
-  for (const [typed, change] of [
-    [fields(server.port), {}],
-    [keys, ses],
-  ] as const) {
-    expect(await saveIt(typed, change, send)).toMatchObject({ code: 'set-in-env' })
-  }
   server.got.length = 0
   await next.browser()('/auth/api/auth/request-password-reset', {
     json: { email: 'admin@example.com' },
@@ -441,7 +556,9 @@ test('Amazon SES in .env wins from a mail server that was saved', async () => {
   expect(server.got).toEqual([])
   next.stop()
   await signIn()
-  expect(await read()).toMatchObject({ service: 'smtp', server: { port: server.port } })
+  expect(await read()).toMatchObject({
+    ...{ services: [{ kind: 'smtp' }], server: { port: server.port } },
+  })
 })
 
 test('the sending speed is a setting of its own, and .env wins', async () => {

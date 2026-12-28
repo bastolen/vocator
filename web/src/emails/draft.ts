@@ -32,12 +32,15 @@ export interface Email {
   versions: Version[]
   /** Who the preview is filled in for. */
   people: { sample: Person; nobody: Person }
-  /** Who the email comes from. `null` when this Vocator has no sender yet. */
-  sender: {
+  /** Who the email can come from. */
+  senders: {
+    id: string
     name: string
     address: string
     service: { title: string; titles?: Record<string, string> }
-  } | null
+  }[]
+  /** The id of the default for this kind of email. */
+  usualSender: string | null
   /** Whether it went out to someone, so there are results. */
   wasSent: boolean
   /** How opens count when the email itself says nothing about it. */

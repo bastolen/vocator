@@ -12,7 +12,7 @@ afterAll(drop)
 
 const mail = { to: 'ada@example.com', subject: 'Hello', html: '', text: 'secret', attachments: [] }
 const openMail = (env: Env) =>
-  createMail(openMailSettings(createSettings(db, createVault(testSecret), env)))
+  createMail(openMailSettings(createSettings(db, createVault(testSecret), env), db))
 const MAIL_FROM = 'vocator@example.com'
 
 test('email only goes over an encrypted connection, except on this computer', async () => {
@@ -140,4 +140,35 @@ test('an email that the server got without an answer can have been sent', async 
   const { port } = server.address() as AddressInfo
   const failure = await openMail({ SMTP_URL: `smtp://127.0.0.1:${port}`, MAIL_FROM }).attempt(mail)
   expect(failure).toMatchObject({ maybeSent: true })
+})
+
+test('an email comes from its own sender, or else from the default for its kind', async () => {
+  const { got, port } = await startMailServer()
+  const env = { SMTP_URL: `smtp://127.0.0.1:${port}`, MAIL_FROM }
+  const settings = openMailSettings(createSettings(db, createVault(testSecret), env), db)
+  const mails = createMail(settings)
+  const add = async (address: string) => {
+    const [row] = await db
+      .insertInto('mailSenders')
+      .values({ name: '', address, service: null })
+      .returning('id')
+      .execute()
+    return row!.id
+  }
+  const [news, shop] = [await add('news@example.com'), await add('shop@example.com')]
+  const fromOf = async (choice: object) => {
+    got.length = 0
+    await mails.attempt({ ...mail, ...choice })
+    return got.find((line) => line.startsWith('From:'))
+  }
+  expect(await fromOf({ kind: 'marketing' })).toBe(`From: ${MAIL_FROM}`)
+  await db.transaction().execute((transaction) =>
+    settings.defaults.save(transaction, { marketing: news, service: 'env' }, 0),
+  )
+  expect(await fromOf({ kind: 'marketing' })).toBe('From: news@example.com')
+  expect(await fromOf({ kind: 'service' })).toBe(`From: ${MAIL_FROM}`)
+  expect(await fromOf({})).toBe(`From: ${MAIL_FROM}`)
+  expect(await fromOf({ kind: 'service', sender: shop })).toBe('From: shop@example.com')
+  await db.deleteFrom('mailSenders').where('id', '=', shop).execute()
+  expect(await fromOf({ kind: 'marketing', sender: shop })).toBe('From: news@example.com')
 })

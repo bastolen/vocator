@@ -28,7 +28,13 @@ const email = {
   ...{ id: '', name: 'Spring', draft, revision: 'r1', publishedRevision: null, problems: [] },
   ...{ changedAt: new Date().toISOString(), changedById: null, changedBy: null, versions: [] },
   people: { sample: { 'contact:first_name': 'Robin', 'contact:last_name': 'Bell' }, nobody: {} },
-  sender: { name: 'The School', address: 'news@school.example', service: { title: 'Mailjet' } },
+  senders: [
+    {
+      ...{ id: 'school', name: 'The School', address: 'news@school.example' },
+      service: { title: 'Mailjet' },
+    },
+  ],
+  usualSender: 'school',
   ...{ wasSent: false, usualOpens: 'totals' },
 }
 const colors = [{ key: 'main', name: 'Main', value: '#1f5c45' }]
@@ -116,8 +122,25 @@ test('the inbox shows the sender and what someone writes, with merge tags or fil
 })
 
 test('without a sender it says what to do', async () => {
-  open('page', { sender: null } as object)
+  open('page', { senders: [], usualSender: null } as object)
   await expect.element(page.getByText('No sender yet')).toBeVisible()
+})
+
+test('chooses another sender, which the inbox shows, or goes back to the default', async () => {
+  const [school] = email.senders
+  const shop = { ...school!, id: 'shop', name: 'The Shop', address: 'shop@school.example' }
+  const sent = open('page', { senders: [school!, shop] })
+  const choose = async (name: string) => {
+    await page.getByRole('combobox', { name: 'Sender' }).click()
+    await page.getByRole('option', { name, exact: true }).click()
+  }
+  await choose('The Shop')
+  await expect.element(page.getByText('shop@school.example', { exact: false })).toBeVisible()
+  await expect.poll(inboxText).toMatch(/The Shop/)
+  await expect.poll(() => saved(sent)?.body.content.sender).toBe('shop')
+  await choose('The School (default)')
+  await expect.poll(inboxText).toMatch(/The School/)
+  await expect.poll(() => 'sender' in (saved(sent)?.body.content ?? { sender: 1 })).toBe(false)
 })
 
 test('the campaign follows the name until someone writes their own', async () => {

@@ -1,6 +1,6 @@
 ---
 title: Email
-description: Choose the service and sender for the emails that Vocator sends.
+description: Choose the mail services and senders for the emails that Vocator sends.
 sidebar:
   order: 6
 ---
@@ -21,20 +21,45 @@ copy the links and pass them on themselves, and nobody can email a contact.
    sends nothing.
 4. Check that the email arrived.
 
+The page then shows this sender and mail service. Add more of both when you need them.
+
 Vocator only saves settings that it could send that email with. If sending does not work, it says why,
 and keeps using the settings that you had. What you typed stays on the screen. Correct it, or choose
 **Back to the saved settings**.
 
 You can do this 20 times in an hour. Vocator can ask for your password first.
 
-When you choose another service, Vocator keeps the settings of the first one, so you can go back. That
-is a change too, so it sends a test email.
+## Senders
+
+A sender is a name and an email address, with the mail service that sends its emails. Add as many as you like with **Add
+sender**. Several senders can use the same mail service, which has to allow each address. Open one to change it, or to see
+its [domain check](#domain-check). Every change of a sender sends a test email first.
+
+An email chooses its sender in its [details](emails.md#details-of-an-email). One that does not choose comes from a default
+sender. With more than one sender, choose them under **Default senders**:
+
+- **For marketing emails**
+- **For service emails**, which are also the invitations, codes to sign in and other emails of Vocator itself.
+
+Google advises to use different addresses for the two. When people mark a newsletter as spam, your service emails then
+suffer less from it. It works best with another domain for each, such as `news.example.com`.
+
+You can delete a sender that is not a default. Vocator says how many emails chose it. Those come from the default sender
+after that. Emails that went out stay as they are.
+
+## Mail services
+
+Choose **Add mail service** for another one, also of the same kind, such as two accounts of Mailjet. Give it a name to
+tell them apart. You fill in its first sender at the same time.
+
+You can delete a mail service when no sender uses it. Vocator then forgets its keys. Reports that still come in about
+emails that it sent do not count any more.
 
 ## Domain check
 
 Gmail, Yahoo and Outlook.com look at three things before they trust an email. They ask all three of large senders, and
-Outlook.com refuses emails without them from 5,000 a day. Vocator checks them for the domain of your sender, without
-sending an email:
+Outlook.com refuses emails without them from 5,000 a day. Vocator checks them for the domain of each sender, without
+sending an email. You see the result when you open the sender:
 
 | Part | What it does |
 | --- | --- |
@@ -173,7 +198,8 @@ matters: inboxes and mail services block senders who go on.
 | Mailjet | Yes | Yes, with one button |
 | A [plugin](../plugins/email.md#tell-what-came-back) | Yes | When the plugin supports it |
 
-The service has to reach Vocator from the internet, at an address with `https://`. Reports come in under `/webhooks`.
+Each mail service has its own address for reports, which you find when you open it. The service has to reach Vocator from
+the internet, at an address with `https://`. Reports come in under `/webhooks`.
 When your own web server or firewall limits who can reach Vocator, leave that part open. The
 [list of IP addresses](../install/ip-addresses.md) in Vocator itself does not stop them.
 
@@ -192,7 +218,7 @@ Amazon sends its reports through its Simple Notification Service (SNS):
 3. In Amazon SES, open the identity that you send from. Under **Notifications**, choose this topic for bounces,
    complaints and deliveries.
 
-The page then says when the last report came in.
+The page of the mail service then says when the last report came in.
 
 :::caution
 The address for reports has a secret in it. Only give it to your mail service. Only people who may change the email
@@ -237,11 +263,11 @@ With another service than SMTP:
 
 ## You cannot change it
 
-The service is then in the file `.env` on the server, which always wins. See
-[Settings](../install/settings.md#email).
+The mail service or sender is then in the file `.env` on the server, and the list says **In .env**. You can still add
+others next to it. See [Settings](../install/settings.md#email).
 
 ## Who can see and change it
 
 Only administrators, until you give a [role](roles.md) the permission. The
-[activity log](activity.md) says who changed these settings, but not to what. It also says who dismissed a warning about the
+[activity log](activity.md) says who added, changed or deleted a sender or mail service, but not which settings changed. It also says who dismissed a warning about the
 domain, and what the name of the DKIM record became.

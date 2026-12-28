@@ -23,7 +23,7 @@ the examples below.
 | [`vocator form:entry:retry`](#try-form-actions-again) | Tries again what failed after people sent a form | On a schedule |
 | [`vocator form:entry:clean-up`](#clean-up-form-entries) | Deletes old form entries and suspected spam | On a schedule |
 | [`vocator api:app:notify`](#warn-about-apps) | Emails people about apps that stop soon | On a schedule |
-| [`vocator domain:check`](#check-the-domain) | Checks SPF, DKIM and DMARC of your sender | On a schedule |
+| [`vocator domain:check`](#check-the-domain) | Checks SPF, DKIM and DMARC of your senders | On a schedule |
 | [`vocator cleanup:run`](#clean-up) | Deletes what is too old | On a schedule |
 | [`vocator plugin:add`, `plugin:list` and `plugin:remove`](#plugins) | Installs, shows and removes plugins | When you want another plugin |
 
@@ -85,7 +85,7 @@ general settings for this page, and nobody can start a command there.
 | `form:entry:retry` | When an action of a form fails, such as an email to a colleague, only **Try again** at the entry runs it again |
 | `form:entry:clean-up` | Form entries and suspected spam stay in the database, also after the days that you chose |
 | `api:app:notify` | Nobody hears that an app for the API stops soon |
-| `domain:check` | The dashboard does not warn you when the domain of your sender is not right any more. The page about email still looks when you open it |
+| `domain:check` | The dashboard does not warn you when the domain of a sender is not right any more. The page of a sender still looks when you open it |
 | `cleanup:run` | Old sign-ins, old entries of the activity log, old requests of apps and values of deleted fields stay in the database |
 
 :::caution
@@ -262,7 +262,7 @@ who made it. Run it once a day. It never sends the same warning twice.
 docker compose exec vocator vocator domain:check
 ```
 
-It does the [domain check](../use/email.md#domain-check) of the sender again, without sending an email. When something is
+It does the [domain check](../use/email.md#domain-check) of every sender again, without sending an email. When something is
 wrong, the dashboard says so to everyone who may see the email settings. Once a day is enough.
 
 It ends with exit code 0, also when the domain is not right, because that never stops an email.

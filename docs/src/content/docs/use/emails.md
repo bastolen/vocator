@@ -208,8 +208,9 @@ show rules of a theme for all elements of one kind, such as `h1 { }`. The previe
 - **Name:** choose the pencil next to the title to change it.
 - **In the inbox:** shows the sender, the subject and the preview text. With **Shown with** you see the merge tags,
   the details of a contact, those of a made-up person, or what someone gets of whom you know nothing.
-- **Sender:** who the email comes from, and the mail service that sends it. An administrator sets it under
-  [Email](email.md).
+- **Sender:** who the email comes from, and the mail service that sends it. With more than one
+  [sender](email.md#senders), choose one here, or leave it at the default for this kind of email. The choice counts after
+  you publish. An administrator adds senders under [Email](email.md).
 - **Reply-to address:** when someone answers the email, the answer goes to the address of the sender. For another
   address, write it here.
 - **Advanced:** how [opens and clicks](#results) count for this email.

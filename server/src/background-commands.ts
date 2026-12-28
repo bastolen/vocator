@@ -93,9 +93,13 @@ never happens twice.`,
     more: 'The dashboard and the page about email then show what is wrong. It never stops an email.',
     async work({ openApp, log }) {
       const found = await (await openApp()).domains.run()
-      if (!found) log.log('There is no domain to check. Look under Settings, Email who the sender is.')
-      else if (!found.wrong.length) log.log(`Nothing is wrong with ${found.domain}.`)
-      else log.log(`Look at ${found.wrong.join(', ')} of ${found.domain}, under Settings, Email.`)
+      if (!found.length) {
+        log.log('There is no domain to check. Look under Settings, Email who the senders are.')
+      }
+      for (const { domain, wrong } of found) {
+        if (!wrong.length) log.log(`Nothing is wrong with ${domain}.`)
+        else log.log(`Look at ${wrong.join(', ')} of ${domain}, under Settings, Email.`)
+      }
       return true
     },
   },

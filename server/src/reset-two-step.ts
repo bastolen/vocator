@@ -39,7 +39,7 @@ export async function resetTwoStep(args: string[]) {
       .executeTakeFirst()
     if (!user) throw new Error(`Nobody uses Vocator with the address ${email}.`)
     const settings = createSettings(db, createVault(config.secret), config.env)
-    const mail = createMail(openMailSettings(settings))
+    const mail = createMail(openMailSettings(settings, db))
     await resetSteps(db, user)
     await createNotify({ publicUrl: config.publicUrl, mail })({ to: user }, { kind: 'reset' })
     console.log(`${user.name} can sign in with only a password now, at ${config.publicUrl}`)

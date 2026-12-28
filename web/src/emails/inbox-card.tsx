@@ -6,13 +6,14 @@ import { ContactChoice } from '../contacts/contact-choice.tsx'
 import { sentWords } from '../contacts/sent-words.ts'
 import { fillIn, nameOf, type Content, type Email, type Part, type Person } from './draft.ts'
 import { inboxAddress, type Shown, type Width } from './preview.tsx'
+import { senderOf } from './sender.tsx'
 import { emailWords } from './words.ts'
 
 /** What people see before they open the email. It changes while someone writes. */
 export function InboxCard({
   email,
   revision,
-  content: { subject, preview },
+  content,
 }: {
   email: Email
   revision: string
@@ -23,7 +24,9 @@ export function InboxCard({
   const [width, setWidth] = useState<Width>('phone')
   const [person, setPerson] = useState<Shown>('tags')
   const [contact, setContact] = useState<{ id: string; name: string }>()
-  const from = email.sender?.name || email.sender?.address || text.sender
+  const { subject, preview } = content
+  const sender = senderOf(email, content)
+  const from = sender?.name || sender?.address || text.sender
   const lines = (person: Person | 'tags') => ({
     subject: <Words parts={subject} person={person} />,
     preview: <Words parts={preview} person={person} />,

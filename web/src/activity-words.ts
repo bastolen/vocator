@@ -374,7 +374,8 @@ const en = {
     },
     'mail.reports': {
       label: 'Reports of emails turned on',
-      sentence: (who) => `${who} turned on the reports of the mail service`,
+      sentence: (who, what) =>
+        `${who} turned on the reports of ${what || 'the mail service'}`,
     },
     'mail.dkim': {
       label: 'Name of the DKIM record changed',
@@ -389,6 +390,35 @@ const en = {
         dismissed
           ? `${who} dismissed the warning about ${String(part).toUpperCase()} of ${domain}`
           : `${who} brought back the warning about ${String(part).toUpperCase()} of ${domain}`,
+    },
+    'mail.service.added': {
+      label: 'Mail service added',
+      sentence: (who, what) => `${who} added the mail service ${what}`,
+    },
+    'mail.service.changed': {
+      label: 'Mail service changed',
+      sentence: (who, what) => `${who} changed the mail service ${what}`,
+    },
+    'mail.service.deleted': {
+      label: 'Mail service deleted',
+      sentence: (who, what) => `${who} deleted the mail service ${what}`,
+    },
+    'mail.sender.added': {
+      label: 'Sender added',
+      sentence: (who, what) => `${who} added the sender ${what}`,
+    },
+    'mail.sender.changed': {
+      label: 'Sender changed',
+      sentence: (who, what) => `${who} changed the sender ${what}`,
+    },
+    'mail.sender.deleted': {
+      label: 'Sender deleted',
+      sentence: (who, what) => `${who} deleted the sender ${what}`,
+    },
+    'mail.sender.default': {
+      label: 'Default sender changed',
+      sentence: (who, what, { for: kind }) =>
+        `${who} made ${what} the default for ${kind === 'marketing' ? 'marketing' : 'service emails'}`,
     },
     'pattern.made': {
       label: 'Pattern made',
@@ -1079,7 +1109,8 @@ const nl: typeof en = {
     },
     'mail.reports': {
       label: 'Rapporten van e-mails aangezet',
-      sentence: (who) => `${who} heeft de rapporten van de maildienst aangezet`,
+      sentence: (who, what) =>
+        `${who} heeft de rapporten van ${what || 'de maildienst'} aangezet`,
     },
     'mail.dkim': {
       label: 'Naam van DKIM-record gewijzigd',
@@ -1094,6 +1125,35 @@ const nl: typeof en = {
         dismissed
           ? `${who} negeerde de waarschuwing over ${String(part).toUpperCase()} van ${domain}`
           : `${who} zette de waarschuwing over ${String(part).toUpperCase()} van ${domain} terug`,
+    },
+    'mail.service.added': {
+      label: 'Maildienst toegevoegd',
+      sentence: (who, what) => `${who} voegde de maildienst ${what} toe`,
+    },
+    'mail.service.changed': {
+      label: 'Maildienst gewijzigd',
+      sentence: (who, what) => `${who} wijzigde de maildienst ${what}`,
+    },
+    'mail.service.deleted': {
+      label: 'Maildienst verwijderd',
+      sentence: (who, what) => `${who} verwijderde de maildienst ${what}`,
+    },
+    'mail.sender.added': {
+      label: 'Afzender toegevoegd',
+      sentence: (who, what) => `${who} voegde de afzender ${what} toe`,
+    },
+    'mail.sender.changed': {
+      label: 'Afzender gewijzigd',
+      sentence: (who, what) => `${who} wijzigde de afzender ${what}`,
+    },
+    'mail.sender.deleted': {
+      label: 'Afzender verwijderd',
+      sentence: (who, what) => `${who} verwijderde de afzender ${what}`,
+    },
+    'mail.sender.default': {
+      label: 'Standaardafzender gewijzigd',
+      sentence: (who, what, { for: kind }) =>
+        `${who} maakte ${what} de standaard voor ${kind === 'marketing' ? 'marketing' : 'service-e-mails'}`,
     },
     'pattern.made': {
       label: 'Patroon gemaakt',

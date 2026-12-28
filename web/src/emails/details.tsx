@@ -59,7 +59,7 @@ export function Details({
               onChange={(preview) => set({ preview: known(preview) })}
             />
             <div className="grid gap-5 sm:grid-cols-2">
-              <SenderOf sender={email.sender} />
+              <SenderOf {...{ email, content }} onChange={(sender) => set({ sender })} />
               <Field
                 name="replyTo"
                 type="email"

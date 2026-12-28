@@ -56,7 +56,12 @@ export function useSettings() {
           icon: CopyIcon,
         },
         may('themes.manage') && { to: '/settings/themes', title: text.themes, icon: PaletteIcon },
-        may('mail.view') && { to: '/settings/email', title: text.mail, icon: EnvelopeSimpleIcon },
+        may('mail.view') && {
+          to: '/settings/email',
+          title: text.mail,
+          icon: EnvelopeSimpleIcon,
+          withBelow: true,
+        },
         may('plugins.view') && {
           to: '/settings/plugins',
           title: text.plugins,

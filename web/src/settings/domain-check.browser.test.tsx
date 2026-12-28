@@ -29,7 +29,7 @@ function open({ change = {}, may = true }: { change?: object; may?: boolean } = 
     }
     const parts = [spf, dkim, { ...dmarc, dismissed }]
     const check = { domain: 'a.example', checkedAt: '2027-01-12T10:00:00.000Z', parts }
-    const dkimName = { name: '', version: 0, inEnv: false }
+    const dkimName = { name: '', inEnv: false }
     return Response.json({ check: { ...check, dkimName, ...change } })
   })
   const place = document.body.appendChild(document.createElement('div'))
@@ -37,7 +37,7 @@ function open({ change = {}, may = true }: { change?: object; may?: boolean } = 
   root.render(
     <LanguageProvider>
       <UserContext value={{ id: 'u', may: () => may } as unknown as CurrentUser}>
-        <DomainCheck />
+        <DomainCheck sender="env" />
       </UserContext>
     </LanguageProvider>,
   )
@@ -66,7 +66,7 @@ test('dismisses a warning, and brings it back', async () => {
   expect(page.getByText('v=DMARC1; p=reject').elements()).toHaveLength(0)
   await button('Show the warning about DMARC again').click()
   await expect.element(page.getByText('v=DMARC1; p=reject')).toBeVisible()
-  const about = { part: 'dmarc', seen: '3' }
+  const about = { sender: 'env', part: 'dmarc', seen: '3' }
   expect(sent).toEqual([
     ['/auth/api/mail/domain/dismissed', { ...about, dismissed: true }],
     ['/auth/api/mail/domain/dismissed', { ...about, dismissed: false }],
@@ -83,17 +83,17 @@ test('asks for the name of the DKIM record, and says when it is not one', async 
   await button('Save').click()
   await expect.poll(() => sent.at(-1)).toEqual([
     '/auth/api/mail/domain/dkim',
-    { name: 'mail._domainkey.a.example', version: 0 },
+    { sender: 'env', name: 'mail._domainkey.a.example', was: '' },
   ])
 })
 
 test('who may only look can check again, and change nothing', async () => {
   const sent = open({ may: false })
   await button('Check again').click()
-  await expect.poll(() => sent).toEqual([['/auth/api/mail/domain', {}]])
+  await expect.poll(() => sent).toEqual([['/auth/api/mail/domain', { sender: 'env' }]])
   expect(button('Dismiss the warning about DMARC').elements()).toHaveLength(0)
   expect(page.getByLabelText('Name of the DKIM record').elements()).toHaveLength(0)
   stop()
-  open({ change: { dkimName: { name: 's1', version: 1, inEnv: true } } })
+  open({ change: { dkimName: { name: 's1', inEnv: true } } })
   await expect.element(page.getByText(/MAIL_DKIM_RECORD/)).toBeVisible()
 })

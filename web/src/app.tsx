@@ -80,6 +80,8 @@ import { ImportPage } from './imports/import-page.tsx'
 import { ImportNews } from './imports/import-news.tsx'
 import { ImportsPage } from './imports/imports-page.tsx'
 import { MailPage } from './settings/mail-page.tsx'
+import { NewSenderPage, SenderPage } from './settings/mail-sender-page.tsx'
+import { NewServicePage, ServicePage } from './settings/mail-service-page.tsx'
 import { PluginsPage } from './settings/plugins-page.tsx'
 import { RolePage, RolesPage } from './settings/roles-page.tsx'
 import { SecurityPage } from './settings/security-page.tsx'
@@ -313,10 +315,32 @@ function Workspace({
                           </>
                         )}
                         {user.may('mail.view') && (
-                          <Route
-                            path="/settings/email"
-                            element={<MailPage reloadSession={reload} />}
-                          />
+                          <>
+                            <Route
+                              path="/settings/email"
+                              element={<MailPage reloadSession={reload} />}
+                            />
+                            {user.may('mail.edit') && (
+                              <>
+                                <Route
+                                  path="/settings/email/services/new"
+                                  element={<NewServicePage reloadSession={reload} />}
+                                />
+                                <Route
+                                  path="/settings/email/senders/new"
+                                  element={<NewSenderPage reloadSession={reload} />}
+                                />
+                              </>
+                            )}
+                            <Route
+                              path="/settings/email/services/:id"
+                              element={<ServicePage reloadSession={reload} />}
+                            />
+                            <Route
+                              path="/settings/email/senders/:id"
+                              element={<SenderPage reloadSession={reload} />}
+                            />
+                          </>
                         )}
                         {user.may('apps.view') && (
                           <>

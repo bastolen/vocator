@@ -45,7 +45,7 @@ beforeEach(async () => {
 
 async function reportsOf(send: Send) {
   const { services } = await (await send('/auth/api/mail')).json()
-  return services.find(({ id }: { id: string }) => id === 'mailjet').reports
+  return services.find(({ kind }: { kind: string }) => kind === 'mailjet').reports
 }
 
 async function theAdmin() {
@@ -76,7 +76,7 @@ async function got({ id: contactId, email }: { id: string; email: string }, more
     .values({
       ...{ contactId, name: 'News', address: email, status: 'sent', endedAt: new Date() },
       ...{ code: crypto.randomUUID().replaceAll('-', ''), source: '{"type":"user"}' },
-      ...{ serviceId: `mailjet:${serviceId}`, ...more },
+      ...{ serviceId: `env:${serviceId}`, ...more },
     } as never)
     .execute()
   return serviceId
@@ -96,11 +96,11 @@ const kinds = async (id: string) =>
   )
 
 test('only takes reports at its own address, which not everyone sees', async () => {
-  expect(address).toMatch(/^\/webhooks\/mail\/mailjet\/[\w-]{32}$/)
+  expect(address).toMatch(/^\/webhooks\/mail\/env\/[\w-]{32}$/)
   expect((await reportsOf(viewer)).address).toBeNull()
   expect((await report([], `${address.slice(0, -1)}!`)).status).toBe(404)
-  expect((await report([], address.replace('mailjet', 'smtp'))).status).toBe(404)
-  expect((await report([], address.replace('mailjet', 'ses'))).status).toBe(404)
+  expect((await report([], address.replace('env', 'smtp'))).status).toBe(404)
+  expect((await report([], address.replace('env', 'ses'))).status).toBe(404)
   vi.spyOn(console, 'warn').mockImplementation(() => {})
   const broken = await vocator.visitor(address, { method: 'POST', body: 'no json' })
   expect(broken.status).toBe(400)
@@ -230,7 +230,7 @@ async function broadcast(gone: number) {
   await sql`
     insert into sent_emails (contact_id, name, code, source, broadcast_id, status, ended_at, service_id)
     select ${contactId}, 'Spring', md5(${id} || n), '{"type":"broadcast"}', ${id}, 'sent', now(),
-      'mailjet:' || ${id} || n
+      'env:' || ${id} || n
     from generate_series(1, ${gone}::int) n`.execute(db)
   // One still waits, so it does not end.
   await sql`
