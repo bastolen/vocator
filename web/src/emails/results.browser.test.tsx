@@ -15,6 +15,7 @@ afterEach(() => stop())
 const numbers: EmailResults['numbers'] = {
   ...{ sent: 708, failed: 3, single: 0, clicked: 86, followsClicks: 708, followsOpens: 708 },
   ...{ opensOfPeople: false, opened: 304, unsubscribed: 4, automatic: 12 },
+  ...{ arrived: 690, bounced: 12, spam: 1 },
 }
 const days = ['2027-01-12', '2027-01-13', '2027-01-14', '2027-01-15', '2027-01-16']
 const results: EmailResults = {
@@ -92,6 +93,7 @@ test('the results say what people did, with each part of what was sent', async (
   await expect.element(page.getByText('12.1% of sent')).toBeVisible()
   await expect.element(page.getByText('2 broadcasts')).toBeVisible()
   await expect.element(page.getByText(/^Programs that check links/)).toBeVisible()
+  await expect.element(page.getByText('690', { exact: true })).toBeVisible()
   await expect.element(page.getByRole('figure').getByText(/^To .Ceramics lovers.$/).first()).toBeVisible()
   await expect
     .element(page.getByRole('rowheader', { name: 'https://school.example/{{contact:first_name}}' }))

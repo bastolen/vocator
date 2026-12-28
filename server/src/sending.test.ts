@@ -485,3 +485,19 @@ test('service emails reach who unsubscribed, and nothing reaches who is blocked'
   })
   expect(refused.status).toBe(403)
 })
+
+test('an address that the mail server refuses right away gets nothing any more', async () => {
+  const [email, contact] = [await publish('One'), await person()]
+  const answer = '550 5.1.1 Nobody here'
+  failure = { problem: 'recipient', bounce: { reason: 'no-mailbox', permanent: true, answer } }
+  expect(await send(contact, email)).toMatchObject({ status: 'failed', problem: 'recipient' })
+  const { bouncedReason, unsubscribedCause } = await db
+    .selectFrom('contacts')
+    .select(['bouncedReason', 'unsubscribedCause'])
+    .where('id', '=', contact)
+    .executeTakeFirstOrThrow()
+  expect([bouncedReason, unsubscribedCause]).toEqual(['no-mailbox', 'bounce'])
+  failure = undefined
+  expect(await send(contact, email)).toMatchObject({ status: 'held', problem: 'bounced' })
+  expect(mails).toHaveLength(0)
+})

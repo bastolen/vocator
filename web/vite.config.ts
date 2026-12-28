@@ -72,6 +72,7 @@ export default defineConfig(({ command }) => ({
       '^/e/': server,
       '^/unsubscribe/': server,
       '^/r/': server,
+      '^/webhooks/': server,
       '/.well-known': server,
       // The developer tools only answer on this computer, so tell the server who asks.
       '/dev-tools': { target: server, xfwd: true },

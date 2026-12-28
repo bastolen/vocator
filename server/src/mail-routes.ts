@@ -6,6 +6,7 @@ import type { Kysely } from 'kysely'
 import { z } from 'zod'
 import { record } from './activity.ts'
 import type { Auth } from './auth.ts'
+import { lastReports, remember, type ReportAddress } from './mail-reports.ts'
 import { mayEmail } from './email-limits.ts'
 import { Following, type EmailFollowing } from './email-following.ts'
 import { Pace, type openPace } from './email-pace.ts'
@@ -44,10 +45,12 @@ interface Options {
   settings: MailSettings
   pace: ReturnType<typeof openPace>
   following: EmailFollowing
+  reportAddress: ReportAddress
 }
 
 /** The routes for how Vocator sends email, at `/auth/api/mail`. */
-export function mailRouter({ db, auth, allow, settings, pace, following }: Options) {
+export function mailRouter(options: Options) {
+  const { db, auth, allow, settings, pace, following, reportAddress } = options
   const router = Router()
   const { sender, chosen, ways } = settings
 
@@ -55,6 +58,9 @@ export function mailRouter({ db, auth, allow, settings, pace, following }: Optio
     const { version, values } = await sender.saved()
     const { id, way } = await settings.current()
     const inEnv = settings.inEnv()
+    const heard = await lastReports(db)
+    // Whoever has the address can report anything, so it is only for who may set it up.
+    const mayEdit = request.user.may('mail.edit')
     const services = await Promise.all(
       ways.map(async ({ service, store }) => {
         const { settings, describe, id, title, titles, description, descriptions, fields } = service
@@ -64,6 +70,16 @@ export function mailRouter({ db, auth, allow, settings, pace, following }: Optio
           fields,
           saved: saved && describe(saved),
           env: namesOf(settings),
+          ...(service.reports && {
+            reports: {
+              steps: service.reports.steps,
+              stepsIn: service.reports.stepsIn,
+              canTurnOn: Boolean(service.reports.turnOn),
+              address: mayEdit ? await reportAddress.of(db, id) : null,
+              turnedOnAt: heard.get(id)?.turnedOnAt ?? null,
+              heardAt: heard.get(id)?.heardAt ?? null,
+            },
+          }),
         }
       }),
     )
@@ -106,6 +122,32 @@ export function mailRouter({ db, auth, allow, settings, pace, following }: Optio
         })
       })
     }
+    response.json({})
+  })
+
+  /** Tells the mail service where its reports go. */
+  router.post('/reports', allow('mail.edit'), async (request, response) => {
+    const now = await settings.find()
+    const turnOn = now?.service.reports?.turnOn
+    if (!now || !turnOn) throw fail(409, 'This service has no reports to turn on.', 'no-reports')
+    const address = await reportAddress.of(db, now.service.id)
+    if (!address.startsWith('https:')) {
+      throw fail(409, 'Reports need an address with https.', 'reports-need-https')
+    }
+    try {
+      await turnOn(now.values as Record<string, string>, address)
+    } catch (error) {
+      if ((error as { problem?: string }).problem === 'taken') {
+        throw fail(409, 'The service sends its reports to something else.', 'reports-taken')
+      }
+      const problem = now.service.problemOf(error)
+      console.warn(`The reports could not be turned on: ${problem}.`)
+      throw fail(400, 'The reports could not be turned on.', `reports-${problem}`)
+    }
+    await remember(db, now.service.id, { turnedOnAt: new Date() })
+    await record(db, {
+      ...{ kind: 'mail.reports', userId: request.user.id, address: request.ip },
+    })
     response.json({})
   })
 

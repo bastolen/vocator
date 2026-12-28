@@ -33,7 +33,7 @@ export async function startProvider(
       url: `https://${host}${path}`,
       headers: request.headers,
       text,
-      body: JSON.parse(text),
+      body: text ? JSON.parse(text) : undefined,
     })
     if (answers === 'silent') return
     const answer = typeof answers === 'function' ? answers(got.at(-1)!) : answers
@@ -47,7 +47,7 @@ export async function startProvider(
   vi.stubGlobal('fetch', (input: string | URL | globalThis.Request, init: RequestInit = {}) => {
     const url = new URL(input instanceof Request ? input.url : input)
     if (['127.0.0.1', 'localhost'].includes(url.hostname)) return real(input, init)
-    const meant = JSON.stringify({ host: url.host, path: url.pathname })
+    const meant = JSON.stringify({ host: url.host, path: url.pathname + url.search })
     const headers = { ...(init.headers as Record<string, string>), 'x-meant-for': meant }
     return real(`http://127.0.0.1:${port}/`, { ...init, headers })
   })

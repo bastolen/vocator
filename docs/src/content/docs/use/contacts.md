@@ -126,6 +126,20 @@ Someone is subscribed again when:
 - they tick a [consent](forms.md#consent) question in a form
 - you choose **Subscribe again**. Only do that when they asked for it. You have to give a reason
 
+### Addresses that do not work
+
+When an address does not exist, Vocator unsubscribes the contact by itself. The same happens after five temporary
+problems in a row, such as a full mailbox, over at least two weeks. Service emails stop too, because they cannot arrive.
+At the top of the page you see why, since when, and with which email.
+
+Fill in another address, and this person gets emails again. Someone who unsubscribed themselves stays unsubscribed.
+When the address works again, choose **Subscribe again**.
+
+Someone who marks an email as spam is unsubscribed too. They still get service emails.
+
+Vocator hears most of this from your [mail service](email.md#bounces-and-spam-reports). In a
+[segment](segments.md), the rule **Unsubscribed by Vocator** finds these people.
+
 ### Do not contact
 
 **Do not contact** stops every email to someone, also service emails. You have to give a reason, and it
@@ -183,6 +197,8 @@ The page of a contact has a timeline, with the newest first. It shows:
   got, if your role lets you see emails
 - which links in those emails someone [clicked](emails.md#clicks), and when they opened an email that counts
   [opens](emails.md#opens) per person
+- which emails did not arrive and why, and which they marked as spam. **Show the answer** has the words of the other
+  server
 - when someone [unsubscribed](#unsubscribed), subscribed again or was put on do not contact, and why
 - what [plugins](../plugins/contacts.md#add-to-the-timeline) add
 

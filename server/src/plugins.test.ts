@@ -1483,6 +1483,66 @@ test('a plugin sends emails, fills in its own fields, and can hold an email back
   })
 }, 30_000)
 
+test('a mail service of a plugin tells what came back, and another plugin hears it', async () => {
+  const provider = `export default ({ addMailProvider, whenEmailBounced, router, allow }) => {
+    const bounces = []
+    addMailProvider({
+      ...{ title: 'Stork', description: 'By air' },
+      settings: { key: { env: 'STORK_KEY', title: 'Key', secret: true } },
+      send: async () => ({ id: 'feather' }),
+      reports: {
+        steps: ['Feed it'],
+        async read({ key }, { headers, body }) {
+          if (headers['x-key'] !== key) throw new Error('Not of the stork')
+          return JSON.parse(body)
+        },
+      },
+    })
+    whenEmailBounced(async (bounce) => void bounces.push(bounce))
+    router.get('/bounces', allow('signed-in'), (_request, response) => void response.json(bounces))
+  }`
+  addPlugin(pluginsDir, makePackage('stork', { vocator: { id: 'stork', title: 'Stork' } }, provider))
+  onTestFinished(() => removePlugin(pluginsDir, 'stork'))
+  const env = { STORK_KEY: 'grain', MAIL_FROM: 'news@example.com' }
+  const vocator = await startVocator({ ...{ db, pluginsDir, env, clickPatience: 100 } })
+  onTestFinished(vocator.stop)
+  const send = await vocator.logInAsAdmin()
+  const read = async (path: string, json?: object) => {
+    const response = await send(`/auth/api${path}`, json && { json })
+    expect(response.ok, await response.clone().text()).toBe(true)
+    return response.json()
+  }
+  const { services } = await read('/mail')
+  const { reports } = services.find(({ title }: { title: string }) => title === 'Stork')
+  expect(reports).toMatchObject({ steps: ['Feed it'], canTurnOn: false })
+
+  const { id: emailId } = await read('/emails', { name: 'Coo', kind: 'service' })
+  const { draft, revision } = await read(`/emails/${emailId}`)
+  const text = [{ type: 'text', text: 'Coo' }]
+  const content = { ...draft, subject: text, blocks: [{ id: 'a', type: 'heading', text }] }
+  const to = 'c'.repeat(32)
+  const json = { name: 'Coo', content, from: [revision], to }
+  await send(`/auth/api/emails/${emailId}`, { method: 'PUT', json })
+  await read(`/emails/${emailId}/publish`, { revision: to, note: '' })
+  const { id: contactId } = await read('/contacts', { email: 'roof@example.com' })
+  const sent = await read(`/contacts/${contactId}/emails`, { email: emailId, once: 'd'.repeat(32) })
+
+  const bounce = { reason: 'no-mailbox', permanent: true, answer: 'No roof' }
+  const report = (key: string) =>
+    fetch(reports.address, {
+      ...{ method: 'POST', headers: { 'x-key': key } },
+      body: JSON.stringify([{ id: 'feather', kind: 'bounced', ...bounce }]),
+    })
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
+  expect((await report('stone')).status).toBe(400)
+  expect(await read('/plugins/stork/bounces')).toEqual([])
+  expect((await report('grain')).status).toBe(200)
+  expect(await read('/plugins/stork/bounces')).toEqual([
+    { id: sent.id, contactId, emailId, name: 'Coo', version: 1, bounce },
+  ])
+  expect(await read(`/contacts/${contactId}`)).toMatchObject({ bouncedReason: 'no-mailbox' })
+}, 30_000)
+
 test('a plugin adds a source of merge tags, and an email can keep it without the plugin', async () => {
   addPlugin(
     pluginsDir,

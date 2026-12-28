@@ -1,4 +1,5 @@
 import { PassThrough } from 'node:stream'
+import type { Bounce } from '@vocator/plugin-kit/server'
 import nodemailer from 'nodemailer'
 import { z } from 'zod'
 import { fail } from './errors.ts'
@@ -151,7 +152,9 @@ export const smtp: MailService<{ url: { env: string; rule: typeof SmtpUrl; secre
     } catch (error) {
       const { responseCode } = error as { responseCode?: number }
       // The server had the email and then said nothing, so nobody knows whether it goes on.
-      throw Object.assign(error as Error, { maybeSent: handedOver && !responseCode })
+      const bounce = bounceOf(error)
+      const maybeSent = handedOver && !responseCode
+      throw Object.assign(error as Error, { maybeSent, ...(bounce && { bounce }) })
     }
   },
 
@@ -173,3 +176,28 @@ export const smtp: MailService<{ url: { env: string; rule: typeof SmtpUrl; secre
     return 'refused'
   },
 }
+
+/**
+ * What a server says about an address that does not work. It also refuses an address when Vocator may not
+ * send from there, so only an answer that is clearly about the mailbox counts.
+ */
+export function bounceOf(error: unknown): Bounce | undefined {
+  const { command, response = '', responseCode = 0 } = (error ?? {}) as {
+    command?: string
+    response?: string
+    responseCode?: number
+  }
+  if (responseCode < 500 || !['RCPT TO', 'DATA'].includes(command ?? '')) return
+  const [, code = ''] = response.match(/^\d{3}[ -](5\.\d{1,3}\.\d{1,3})\b/) ?? []
+  // This is about who sends it.
+  if (code.startsWith('5.7.')) return
+  const said = { permanent: true, answer: response }
+  if (['5.1.2', '5.1.10', '5.4.4'].includes(code)) return { ...said, reason: 'no-domain' }
+  if (['5.1.1', '5.1.3', '5.1.6', '5.2.1'].includes(code) || noMailbox.test(response)) {
+    return { ...said, reason: 'no-mailbox' }
+  }
+  if (code === '5.2.2') return { ...said, permanent: false, reason: 'full' }
+}
+
+const noMailbox =
+  /\b(user unknown|unknown user|no such (user|mailbox)|(user|mailbox|recipient) (not found|does not exist))\b/i

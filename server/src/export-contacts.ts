@@ -109,10 +109,20 @@ const mainColumns: Record<string, Pick<Column, 'type' | 'read'>> = {
   owner: { type: 'text', read: ({ owner }) => owner },
   activity: { type: 'date-time', read: ({ activeAt }) => toSecond(activeAt) },
   unsubscribed: { type: 'date-time', read: (contact) => toSecond(contact.unsubscribedAt) },
-  unsubscribedReason: { type: 'text', read: (contact) => contact.unsubscribedReason },
+  unsubscribedReason: { type: 'text', read: whyUnsubscribed },
   blocked: { type: 'date-time', read: ({ blockedAt }) => toSecond(blockedAt) },
   blockedReason: { type: 'text', read: ({ blockedReason }) => blockedReason },
   added: { type: 'date-time', read: ({ createdAt }) => toSecond(createdAt) },
+}
+
+/** In English, as the rest of the values in a file. What someone typed themselves stays as it is. */
+function whyUnsubscribed(contact: {
+  unsubscribedReason: string | null
+  unsubscribedCause: 'bounce' | 'spam' | null
+}) {
+  const { unsubscribedReason: reason, unsubscribedCause: cause } = contact
+  if (reason || !cause) return reason
+  return cause === 'spam' ? 'Marked as spam' : 'The email address does not work'
 }
 
 /** Refuses what someone may not see, and what is not for plugins. */
@@ -172,7 +182,8 @@ const readContacts = (db: Kysely<Database>, user: User, ids: string[]) =>
     .selectFrom('contacts')
     .leftJoin('users', 'users.id', 'contacts.ownerId')
     .select(contactColumns)
-    .select(['unsubscribedAt', 'unsubscribedReason', 'blockedAt', 'blockedReason'])
+    .select(['unsubscribedAt', 'unsubscribedReason', 'unsubscribedCause', 'bouncedReason'])
+    .select(['blockedAt', 'blockedReason'])
     .select(tagsOf)
     .where('contacts.id', 'in', ids)
     .where(user.reach('contacts.export', 'contacts.ownerId'))

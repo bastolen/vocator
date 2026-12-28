@@ -1,4 +1,4 @@
-import type { Database, PluginContext } from '@vocator/plugin-kit/server'
+import type { BounceReason, Database, PluginContext } from '@vocator/plugin-kit/server'
 import { Router } from 'express'
 import { sql, type Kysely, type SqlBool } from 'kysely'
 import { z } from 'zod'
@@ -10,11 +10,15 @@ const Id = z.object({ id: z.uuid() })
 const Which = z.object({ broadcast: z.uuid().optional() })
 const Period = Which.extend({ days: z.enum(['7', '30', 'all']).default('30') })
 const Filter = Which.extend({
-  only: z.enum(['clicked', 'opened', 'unsubscribed', 'failed']).optional(),
+  only: z.enum(['clicked', 'opened', 'unsubscribed', 'bounced', 'spam', 'failed']).optional(),
   /** A longer list is always the whole list, so nobody is in it twice after a change. */
   limit: z.coerce.number().int().min(1).max(10_000).default(25),
 })
 
+/** They did not go out. An address that was refused right away counts as a bounce. */
+const notSent = sql<SqlBool>`(
+  sent_emails.status in ('failed', 'held') and sent_emails.bounced_at is null
+)`
 /** Emails that went out, as far as Vocator knows. */
 const went = sql<SqlBool>`sent_emails.status in ('sent', 'unclear')`
 const wasClicked = sql<SqlBool>`exists (
@@ -25,7 +29,9 @@ const choices = {
   clicked: wasClicked,
   opened: sql<SqlBool>`opened_at is not null`,
   unsubscribed: sql<SqlBool>`sent_emails.unsubscribed_at is not null`,
-  failed: sql<SqlBool>`sent_emails.status in ('failed', 'held')`,
+  bounced: sql<SqlBool>`sent_emails.bounced_at is not null`,
+  spam: sql<SqlBool>`spam_at is not null`,
+  failed: notSent,
 }
 
 export interface EmailNumbers {
@@ -42,6 +48,10 @@ export interface EmailNumbers {
   opensOfPeople: boolean
   opened: number
   unsubscribed: number
+  /** Empty when the mail service does not tell it. */
+  arrived: number | null
+  bounced: number
+  spam: number
   /** Clicks of programs that check links. They are in none of the other numbers. */
   automatic: number
 }
@@ -80,6 +90,9 @@ export interface EmailPerson {
   openedAt: Date | null
   clickedAt: Date | null
   unsubscribedAt: Date | null
+  bouncedAt: Date | null
+  bounceReason: BounceReason | null
+  spamAt: Date | null
 }
 
 interface Options {
@@ -118,7 +131,8 @@ export function emailResultsRouter({ db, allow, timeZone }: Options) {
         .selectFrom('sentEmails')
         .innerJoin('contacts', 'contacts.id', 'contactId')
         .select(['sentEmails.id', 'contactId', 'status', 'problem', 'openedAt'])
-        .select(['sentEmails.unsubscribedAt', 'endedAt'])
+        .select(['sentEmails.unsubscribedAt', 'endedAt', 'sentEmails.bouncedAt', 'spamAt'])
+        .select(sql<BounceReason | null>`bounce ->> 'reason'`.as('bounceReason'))
         .select(['firstName', 'lastName', 'email', 'externalId'])
         .select((row) =>
           row
@@ -167,12 +181,15 @@ async function count(db: Kysely<Database>, which: Which): Promise<EmailNumbers> 
   const { rows } = await sql<Omit<EmailNumbers, 'opened'>>`
     select
       (count(*) filter (where ${went}))::int as sent,
-      (count(*) filter (where status in ('failed', 'held')))::int as failed,
+      (count(*) filter (where ${notSent}))::int as failed,
       (count(*) filter (where ${went} and broadcast_id is null))::int as single,
       (count(*) filter (where ${went} and follows_clicks))::int as follows_clicks,
       (count(*) filter (where ${went} and opens is not null))::int as follows_opens,
       coalesce(bool_or(opens = 'person'), false) as opens_of_people,
       (count(*) filter (where unsubscribed_at is not null))::int as unsubscribed,
+      nullif(count(arrived_at), 0)::int as arrived,
+      count(bounced_at)::int as bounced,
+      count(spam_at)::int as spam,
       (count(*) filter (where clicks.people > 0))::int as clicked,
       coalesce(sum(clicks.automatic), 0)::int as automatic
     from sent_emails

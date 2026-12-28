@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
 import { page } from 'vitest/browser'
 import '../style.css'
-import { Contactable } from './contactable.tsx'
+import { Contactable, StoppedNotice } from './contactable.tsx'
 import type { OneContact } from './use-contacts.ts'
 
 let stop = () => {}
@@ -13,6 +13,7 @@ afterEach(() => stop())
 const nothing = {
   ...{ id: 'ada', mayEdit: true, unsubscribedAt: null, unsubscribedReason: null },
   ...{ unsubscribedWith: null, blockedAt: null, blockedReason: null },
+  ...{ unsubscribedCause: null, bouncedAt: null, bouncedReason: null },
 }
 
 function open(change: Partial<OneContact> = {}) {
@@ -27,6 +28,7 @@ function open(change: Partial<OneContact> = {}) {
   root.render(
     <LanguageProvider>
       <MemoryRouter>
+        <StoppedNotice contact={{ ...nothing, ...change } as OneContact} />
         <Contactable contact={{ ...nothing, ...change } as OneContact} name="Ada" reload={reload} />
         <Toasts />
       </MemoryRouter>
@@ -89,4 +91,26 @@ test('a blocked contact can only be allowed again, by who may edit', async () =>
   open({ mayEdit: false })
   await expect.element(page.getByText('Gets all emails')).toBeVisible()
   expect(buttons()).toEqual([])
+})
+
+test('the page says why Vocator stopped the emails by itself', async () => {
+  const at = '2027-01-12T10:00:00.000Z'
+  open({
+    ...{ unsubscribedAt: at, unsubscribedCause: 'bounce', unsubscribedWith: 'News' },
+    ...{ bouncedAt: at, bouncedReason: 'no-mailbox' },
+  })
+  const title = 'Unsubscribed, because this address does not exist.'
+  await expect.element(page.getByText(title)).toBeVisible()
+  await expect.element(page.getByText(/News.\. Service emails stopped too/)).toBeVisible()
+  await expect.element(page.getByText(/^Gets no email, because/)).toBeVisible()
+  expect(buttons()).toEqual(['Subscribe again', 'Do not contact'])
+  stop()
+  open({ unsubscribedAt: at, unsubscribedCause: 'spam', unsubscribedWith: 'News' })
+  await expect.element(page.getByText(/They still get service emails/)).toBeVisible()
+  await expect.element(page.getByText('Gets service emails, but no marketing.')).toBeVisible()
+  stop()
+  // They did this themselves, so there is no warning.
+  open({ unsubscribedAt: at, unsubscribedWith: 'News' })
+  await expect.element(page.getByText('Unsubscribed')).toBeVisible()
+  expect(page.getByText(/because/).elements()).toHaveLength(0)
 })

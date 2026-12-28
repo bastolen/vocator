@@ -80,6 +80,14 @@ export interface Words {
     button: string
     surprise: string
   }
+  broadcastPaused: {
+    subject: (email: string) => string
+    spam: (count: string, sent: string) => string
+    bounces: (count: string, sent: string) => string
+    next: string
+    button: string
+    surprise: string
+  }
   security: {
     from: (address: string) => string
     button: string
@@ -165,6 +173,16 @@ const en: Words = {
     button: 'Open the campaign',
     surprise:
       'You get this email because you put this campaign live, or because you are an administrator.',
+  },
+  broadcastPaused: {
+    subject: (email) => `The broadcast of ${email} is paused`,
+    spam: (count, sent) =>
+      `Of the ${sent} emails that went out, ${count} were marked as spam. Vocator paused the rest.`,
+    bounces: (count, sent) =>
+      `Of the ${sent} emails that went out, ${count} did not arrive. Vocator paused the rest.`,
+    next: 'If you go on, inboxes and your mail service can start to refuse your emails. Look at who is in the segments first. After that, you can continue or stop the broadcast.',
+    button: 'Open the broadcast',
+    surprise: 'You get this email because you started this broadcast in Vocator.',
   },
   security: {
     from: (address) => `It was done from the IP address ${address}.`,
@@ -310,6 +328,16 @@ const nl: Words = {
     button: 'Campagne openen',
     surprise:
       'Je krijgt deze e-mail omdat je deze campagne live hebt gezet, of omdat je beheerder bent.',
+  },
+  broadcastPaused: {
+    subject: (email) => `De broadcast van ${email} is gepauzeerd`,
+    spam: (count, sent) =>
+      `Van de ${sent} verstuurde e-mails zijn er ${count} als spam gemarkeerd. Vocator heeft de rest gepauzeerd.`,
+    bounces: (count, sent) =>
+      `Van de ${sent} verstuurde e-mails zijn er ${count} niet aangekomen. Vocator heeft de rest gepauzeerd.`,
+    next: 'Als je doorgaat, kunnen inboxen en je maildienst je e-mails gaan weigeren. Kijk eerst wie er in de segmenten zitten. Daarna kun je de broadcast hervatten of stoppen.',
+    button: 'Broadcast openen',
+    surprise: 'Je krijgt deze e-mail omdat je deze broadcast in Vocator hebt gestart.',
   },
   security: {
     from: (address) => `Dit gebeurde vanaf het IP-adres ${address}.`,

@@ -1,4 +1,5 @@
 import { api, ApiError, useApi, type Contact } from '@vocator/plugin-kit/screen'
+import type { BounceReason } from '@vocator/plugin-kit/server'
 import { useWords } from '@vocator/ui-kit'
 import { useCallback, useEffect, useState } from 'react'
 import type { FieldGroup } from '../../../server/src/contact-field-groups.ts'
@@ -14,6 +15,10 @@ export interface OneContact extends Contact {
   unsubscribedAt: string | null
   unsubscribedReason: string | null
   unsubscribedWith: string | null
+  unsubscribedCause: 'bounce' | 'spam' | null
+  /** Since when nothing arrives at their address, and why. */
+  bouncedAt: string | null
+  bouncedReason: BounceReason | null
   /** Since when they get no email at all. */
   blockedAt: string | null
   blockedReason: string | null

@@ -289,3 +289,27 @@ test('a run of a campaign folds open, with which path it took and why', async ()
   expect(plain()).toContain('Your brochure')
   expect(plain()).toContain('The contact had no email address.')
 })
+
+test('an email that came back says why, with the answer of the other server', async () => {
+  const email = { id: 'e', name: 'News', version: 1, sent: 's' }
+  open([
+    event({ kind: 'contact.unsubscribed', details: { email, cause: 'bounce', bounce: { reason: 'full' } } }),
+    event({
+      kind: 'email.bounced',
+      details: { email, bounce: { reason: 'no-mailbox', permanent: true, answer: '550 5.1.1 gone' } },
+    }),
+    event({ kind: 'email.spam', details: { email } }),
+    event({ kind: 'contact.subscribed', details: { reason: 'new-address' } }),
+  ])
+  await expect.element(page.getByText('This address does not exist.')).toBeVisible()
+  for (const words of [
+    ...['Email News did not arrive', 'The mail service', 'The mailbox is full.'],
+    'By Vocator, after the email News',
+    ...['Marked email News as spam', 'The contact', 'There is a new email address'],
+  ]) {
+    expect(plain()).toContain(words)
+  }
+  expect(plain()).not.toContain('550')
+  await userEvent.click(button('Show the answer').first())
+  await expect.element(page.getByText('550 5.1.1 gone')).toBeVisible()
+})

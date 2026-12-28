@@ -609,16 +609,33 @@ You see how many emails are sent while a broadcast runs. **Pause** stops it for 
 did not get it yet, in the background or in your browser. **Stop** ends it for good. What went out cannot be taken back.
 
 Vocator pauses a broadcast by itself when the page that sends it is closed, when the mail service refuses every email,
-such as with a wrong key, and when who planned it may not send emails any more. The [dashboard](dashboard.md) shows a
+such as with a wrong key, when [too many emails come back](#the-automatic-pause), and when who planned it may not send
+emails any more. The [dashboard](dashboard.md) shows a
 paused broadcast. When the mail service takes no more for now, the broadcast goes on by itself later.
 
 An email or segment cannot be deleted while a broadcast still needs it.
+
+### The automatic pause
+
+After the first 500 emails, Vocator pauses a broadcast when 5% of them did not arrive, or when 0.3% were marked as
+spam. Mail services close the account of senders who go over such numbers. Emails that your mail service did not even
+try, because the address failed before, do not count.
+
+Who started the broadcast gets an email. Look at who is in the segments first. After that, you can still choose
+**Continue**. Vocator then shows the numbers and the risk, and does not pause this broadcast for them again. The
+[activity log](activity.md) says who continued it.
+
+This needs a mail service that [tells Vocator](email.md#bounces-and-spam-reports) what came back.
 
 ## Results
 
 Once an email went out, the tab **Results** says what people did with it, for everything together or for one broadcast:
 how many people opened it, clicked and unsubscribed, which links they clicked, and who did. The graph has the first time
 that each person opened or clicked, for each hour, day or week. The numbers above it are always of the whole time.
+
+You also see how many emails bounced, so did not arrive, and how many were marked as spam. **Arrived** is only there
+when your [mail service tells it](email.md#bounces-and-spam-reports). It says that the server of the inbox took the
+email, which can still be the spam folder.
 
 You need the permission **See** for emails. The list of people only has the contacts that your role lets you see.
 

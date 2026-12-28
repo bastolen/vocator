@@ -47,7 +47,7 @@ import { useQuickTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { Tags } from './columns.tsx'
 import { ContactForm } from './contact-form.tsx'
-import { Contactable } from './contactable.tsx'
+import { Contactable, StoppedNotice } from './contactable.tsx'
 import { contactableWords } from './contactable-words.ts'
 import { SendEmail } from './send-email.tsx'
 import { sentWords } from './sent-words.ts'
@@ -241,6 +241,7 @@ function Person({
         </>
       }
     >
+      <StoppedNotice contact={contact} />
       {tabs.length ? (
         <Tabs
           label={text.parts}

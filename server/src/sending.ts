@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import type { Database, EmailHold, SentEmail } from '@vocator/plugin-kit/server'
+import type { Bounce, Database, EmailHold, SentEmail } from '@vocator/plugin-kit/server'
 import {
   sql,
   type ColumnType,
@@ -8,6 +8,7 @@ import {
   type Kysely,
   type SqlBool,
 } from 'kysely'
+import type { Bounces } from './bounces.ts'
 import { addEvent, type ContactChanges } from './contact-events.ts'
 import { currentId } from './contacts.ts'
 import { isTheirAddress, readEntryValues } from './entry-values.ts'
@@ -81,6 +82,12 @@ declare module '@vocator/plugin-kit/server' {
       openedAt: Date | null
       /** When this person unsubscribed with the link in it. */
       unsubscribedAt: Date | null
+      /** What the mail service calls it, after the name of the service. */
+      serviceId: string | null
+      arrivedAt: Date | null
+      bouncedAt: Date | null
+      bounce: Json<Bounce | null>
+      spamAt: Date | null
     }
   }
 }
@@ -88,7 +95,7 @@ declare module '@vocator/plugin-kit/server' {
 /** Why an email did not go out. The screens have a text for each. */
 export type SendProblem =
   | Failure['problem']
-  | ('no-address' | 'no-email' | 'no-entry' | 'broken' | 'unsubscribed' | 'blocked')
+  | ('no-address' | 'no-email' | 'no-entry' | 'broken' | 'unsubscribed' | 'blocked' | 'bounced')
 
 export interface SendResult {
   id: string
@@ -131,6 +138,7 @@ interface Options {
   pacer: Pacer
   /** What counts when an email says nothing about it. */
   following: EmailFollowing['current']
+  bounces: Pick<Bounces, 'refused'>
 }
 
 interface NewEmail {
@@ -155,7 +163,8 @@ export type Sending = ReturnType<typeof createSending>
  * Sends emails to contacts. Everything that sends one goes through here: people, plugins, and the
  * parts of Vocator that do it by themselves.
  */
-export function createSending({ db, maker, mail, timeZone, lineFor, pacer, following }: Options) {
+export function createSending(options: Options) {
+  const { db, maker, mail, timeZone, lineFor, pacer, following, bounces } = options
   const checks: Check[] = []
   const listeners: Told[] = []
   const { publicUrl, plugins } = maker
@@ -224,15 +233,20 @@ export function createSending({ db, maker, mail, timeZone, lineFor, pacer, follo
     if ('problem' in ready) return { went: false, problem: ready.problem }
     const { email, message, broadcastId } = ready
     // From here on it can have gone out, so it never goes back to waiting without an answer.
-    const failure = await mail.attempt(message)
-    if (!failure) {
-      await end(id, 'sent')
+    const answer = await mail.attempt(message)
+    if (!('problem' in answer)) {
+      await end(id, 'sent', answer)
       for (const tell of listeners) {
         await tell(email).catch((error) => console.error('Something after an email failed.', error))
       }
       return { went: true }
     }
+    const failure = answer
     if (failure.maybeSent) await end(id, 'unclear', failure)
+    else if (failure.bounce) {
+      await end(id, 'failed', failure)
+      await bounces.refused(id, failure.bounce)
+    }
     // Everyone else would get the same answer, so the whole broadcast waits for someone.
     else if (broadcastId && settingsProblems.includes(failure.problem)) {
       await pauseBroadcast(broadcastId, id, failure.problem)
@@ -321,7 +335,7 @@ export function createSending({ db, maker, mail, timeZone, lineFor, pacer, follo
     const { kind } = newest
     const { email: own, language, ...state } = await transaction
       .selectFrom('contacts')
-      .select(['email', 'unsubscribedAt', 'blockedAt'])
+      .select(['email', 'unsubscribedAt', 'blockedAt', 'bouncedAt'])
       .select(sql<string | null>`fields ->> 'language'`.as('language'))
       .where('id', '=', contactId)
       .executeTakeFirstOrThrow()
@@ -394,7 +408,7 @@ export function createSending({ db, maker, mail, timeZone, lineFor, pacer, follo
     return {
       ...{ email, broadcastId },
       message: {
-        ...{ to: address, subject: fillSubject(subject, person), attachments: [] },
+        ...{ id, to: address, subject: fillSubject(subject, person), attachments: [] },
         html: fillHtml(page, person, linkTo),
         text: fill(plain, person, undefined, linkTo),
         ...(replyTo.trim() && { replyTo: replyTo.trim() }),
@@ -425,6 +439,7 @@ export function createSending({ db, maker, mail, timeZone, lineFor, pacer, follo
 
   interface Ending {
     problem?: SendProblem
+    serviceId?: string
     hold?: EmailHold & { plugin?: string }
     tries?: number
     tryAt?: Date
@@ -434,14 +449,14 @@ export function createSending({ db, maker, mail, timeZone, lineFor, pacer, follo
   async function end(
     id: string,
     status: Exclude<SentStatus, 'sending'>,
-    { problem, hold, tries, tryAt }: Ending = {},
+    { problem, serviceId, hold, tries, tryAt }: Ending = {},
     from?: Kysely<Database>,
   ) {
     const save = async (transaction: Kysely<Database>) => {
       const went = status === 'sent' || status === 'unclear'
       const row = await transaction
         .updateTable('sentEmails')
-        .set({ status, problem: problem ?? null })
+        .set({ status, problem: problem ?? null, serviceId })
         .set(status === 'waiting' ? { tries, tryAt } : { endedAt: sql`clock_timestamp()` })
         // Nobody got it, so there is nothing to show again.
         .set(went ? {} : { htmlId: null, subject: null, filled: '{}' })

@@ -6,7 +6,7 @@ import type { MailService } from './mail.ts'
 import type { Setting } from './settings.ts'
 
 /** Something that a provider said no to, with the reason that people see. */
-export const problem = (problem: ProviderProblem, message: string) =>
+export const problem = (problem: ProviderProblem | 'taken', message: string) =>
   Object.assign(new Error(message), { problem })
 
 /** `refused` is for everything else. */
@@ -60,6 +60,8 @@ export function providerService(id: string, provider: MailProvider<any>): MailSe
         }),
       }),
 
+    reports: provider.reports as MailService['reports'],
+
     isForNow(error) {
       return ['offline', 'limit'].includes(this.problemOf(error))
     },
@@ -89,10 +91,19 @@ export function ascii(address: string) {
 }
 
 /** Sends JSON to the API of a provider, and gives back what it says. */
-export async function post(url: string, headers: Record<string, string>, body: string) {
+export const post = (url: string, headers: Record<string, string>, body: string) =>
+  call('POST', url, headers, body)
+
+/** The same for any kind of request. */
+export async function call(
+  method: 'GET' | 'POST' | 'PUT',
+  url: string,
+  headers: Record<string, string>,
+  body?: string,
+) {
   try {
     const response = await fetch(url, {
-      ...{ method: 'POST', headers, body },
+      ...{ method, headers, body },
       // Nobody sends these emails on to another address.
       redirect: 'error',
       signal: AbortSignal.timeout(20_000),

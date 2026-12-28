@@ -73,6 +73,7 @@ export function useTitleOf() {
     ...{ 'contact:external_id': contact.externalId, tags: text.tags, owner: text.owner },
     ...{ added: text.added, activity: text.activity, segment: text.segment },
     ...{ unsubscribed: stops.unsubscribed, 'unsubscribed-reason': stops.unsubscribedReason },
+    'unsubscribed-cause': stops.unsubscribedCause,
     ...{ blocked: stops.blocked, 'blocked-reason': stops.blockedReason },
     ...{ campaign: text.inCampaign, 'campaign-done': text.throughCampaign },
   }
@@ -367,6 +368,7 @@ function Value({
 }) {
   const text = useWords(segmentWords)
   const titleOf = useTitleOf()
+  const stops = useWords(stopWords)
   const wrong = (isEmpty: boolean) => {
     if (isWrong) return isEmpty ? text.notFinished : text.notRight
   }
@@ -506,7 +508,13 @@ function Value({
       )
     case 'list': {
       const chosen = (Array.isArray(value) ? value : []) as string[]
-      const known = optionsOf(subject, about).filter(({ value }) => value !== segmentId)
+      const known = optionsOf(subject, about)
+        .filter(({ value }) => value !== segmentId)
+        .map((option) =>
+          subject.on === 'unsubscribed-cause'
+            ? { ...option, label: stops[option.value as 'bounce' | 'spam'] }
+            : option,
+        )
       // Someone who was deleted, for example. It stays visible, so the rule says what it does.
       const gone = chosen.filter((id) => !known.some(({ value }) => value === id))
       return (

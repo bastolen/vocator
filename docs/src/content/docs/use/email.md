@@ -103,6 +103,45 @@ answers within 96 hours, for each region apart.
    senders.
 3. Fill in the API key and secret key in Vocator.
 
+## Bounces and spam reports
+
+Some emails come back later, for example because the address does not exist. Others are marked as spam. Your mail
+service can tell Vocator, which then [stops sending](contacts.md#addresses-that-do-not-work) to those people. That
+matters: inboxes and mail services block senders who go on.
+
+| Service | Refused right away | Comes back later, or marked as spam |
+| --- | --- | --- |
+| SMTP | Yes | No |
+| Amazon SES | Yes | Yes, after the steps below |
+| Mailjet | Yes | Yes, with one button |
+| A [plugin](../plugins/email.md#tell-what-came-back) | Yes | When the plugin supports it |
+
+The service has to reach Vocator from the internet, at an address with `https://`. Reports come in under `/webhooks`.
+When your own web server or firewall limits who can reach Vocator, leave that part open. The
+[list of IP addresses](../install/ip-addresses.md) in Vocator itself does not stop them.
+
+### With Mailjet
+
+Choose **Turn on reports**. Vocator tells Mailjet where the reports go, with the key that is saved. When Mailjet already
+sends them to something else, Vocator changes nothing and says so.
+
+### With Amazon SES
+
+Amazon sends its reports through its Simple Notification Service (SNS):
+
+1. In Amazon SNS, make a **standard** topic in the same region as your SES.
+2. Add a subscription to that topic, with the protocol **HTTPS** and the address that Vocator shows. Leave **raw message
+   delivery** off. Vocator checks that it comes from Amazon and confirms it by itself.
+3. In Amazon SES, open the identity that you send from. Under **Notifications**, choose this topic for bounces,
+   complaints and deliveries.
+
+The page then says when the last report came in.
+
+:::caution
+The address for reports has a secret in it. Only give it to your mail service. Only people who may change the email
+settings see it.
+:::
+
 ## Tracking
 
 With Amazon SES and Mailjet, Vocator turns off their tracking of clicks and opens. So the links to sign in do not go

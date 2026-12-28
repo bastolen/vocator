@@ -36,6 +36,7 @@ import { aboutRules, checkUse } from './rule-access.ts'
 import { toCondition, type PluginRules } from './rule-query.ts'
 import { Rules } from './rules.ts'
 import { recountGone } from './segment-uses.ts'
+import { startAddress } from './bounces.ts'
 import { setContactable } from './unsubscribing.ts'
 
 declare module '@vocator/plugin-kit/server' {
@@ -302,7 +303,8 @@ export function contactsRouter(options: Options) {
       .select(contactColumns)
       .select(tagsOf)
       .select(['maker.name as createdBy', 'contacts.changedAt'])
-      .select(['unsubscribedAt', 'unsubscribedReason', 'blockedAt', 'blockedReason'])
+      .select(['unsubscribedAt', 'unsubscribedReason', 'unsubscribedCause'])
+      .select(['blockedAt', 'blockedReason', 'bouncedAt', 'bouncedReason'])
       // The email that they unsubscribed with, if it was one.
       .select((row) =>
         row
@@ -434,6 +436,7 @@ export const changeContact = (
       .where('id', '=', id)
       .execute()
     await addChange(db, id, changed, userId, { app })
+    await startAddress(db, id)
     await findDuplicates(db, [id], ways)
   })
 

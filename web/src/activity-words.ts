@@ -372,6 +372,10 @@ const en = {
           ? `${who} turned following clicks in new emails ${to}`
           : `${who} set opens to ${opens[to as OpensWay] ?? to}`,
     },
+    'mail.reports': {
+      label: 'Reports of emails turned on',
+      sentence: (who) => `${who} turned on the reports of the mail service`,
+    },
     'pattern.made': {
       label: 'Pattern made',
       sentence: (who, what) => `${who} made the pattern ${what}`,
@@ -1058,6 +1062,10 @@ const nl: typeof en = {
         what === 'clicks'
           ? `${who} heeft klikken volgen in nieuwe e-mails ${to === 'on' ? 'aangezet' : 'uitgezet'}`
           : `${who} heeft openingen ingesteld op ${opensNl[to as OpensWay] ?? to}`,
+    },
+    'mail.reports': {
+      label: 'Rapporten van e-mails aangezet',
+      sentence: (who) => `${who} heeft de rapporten van de maildienst aangezet`,
     },
     'pattern.made': {
       label: 'Patroon gemaakt',

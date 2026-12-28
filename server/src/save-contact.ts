@@ -5,6 +5,7 @@ import type {
   SavedContact,
   User,
 } from '@vocator/plugin-kit/server'
+import { startAddress } from './bounces.ts'
 import { sql, type Kysely } from 'kysely'
 import { z } from 'zod'
 import {
@@ -265,6 +266,7 @@ async function save(db: Kysely<Database>, given: NewContactDetails, tools: Tools
     const details = { ...all, match, ...why }
     await addEvent(db, { contactId: contact.id, kind: 'form.sent', details })
   } else await addChange(db, contact.id, all, user?.id, { match, ...why })
+  await startAddress(db, contact.id)
   const after = { ...contact, ...values, fields: { ...contact.fields, ...details.fields } }
   for (const name of emptied) delete after.fields[name]
   return finish(after, 'updated', candidates)

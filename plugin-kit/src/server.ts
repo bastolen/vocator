@@ -50,6 +50,12 @@ export interface Database {
     /** Since when they get no marketing. Empty for who gets it. */
     unsubscribedAt: Date | null
     unsubscribedReason: string | null
+    /** Vocator did it by itself, because the address does not work or they marked an email as spam. */
+    unsubscribedCause: 'bounce' | 'spam' | null
+    /** The address that does not work, since when, and why. It gets no email at all. */
+    bouncedAddress: string | null
+    bouncedAt: Date | null
+    bouncedReason: BounceReason | null
     /** Since when they get no email at all. */
     blockedAt: Date | null
     blockedReason: string | null
@@ -157,7 +163,61 @@ export interface MailSetting {
   secret?: true
 }
 
+/**
+ * Why an email did not arrive, the same for every provider:
+ *
+ * - `no-mailbox` and `no-domain`: the address does not exist, or nothing after the @ takes email.
+ * - `full`: the mailbox is full.
+ * - `suppressed`: the provider does not send there any more, because of what happened before.
+ * - `content` and `too-large`: the inbox does not want this email.
+ * - `refused`: the inbox gave no better reason.
+ * - `unknown`: anything else. People then see the answer.
+ */
+export type BounceReason =
+  | ('no-mailbox' | 'no-domain' | 'full' | 'suppressed')
+  | ('content' | 'too-large' | 'refused' | 'unknown')
+
+export interface Bounce {
+  reason: BounceReason
+  /** Whether nothing will ever arrive at this address. Vocator then stops sending there. */
+  permanent: boolean
+  /** What the other server said, as it came in. */
+  answer?: string
+}
+
+/** What a mail provider tells about an email after it took it. */
+export type MailReport = {
+  /** What `send` gave back for this email. */
+  id: string
+  /** When it was. Without it, it is now. */
+  at?: Date
+} & ({ kind: 'arrived' | 'spam' } | ({ kind: 'bounced' } & Bounce))
+
+/** A request that came in at the address for reports. Everyone can send one, so check it. */
+export interface ReportRequest {
+  headers: Record<string, string | string[] | undefined>
+  body: string
+}
+
+export interface MailReports<Key extends string = string> {
+  /** What someone has to do at the provider, one step at a time. Leave it out with `turnOn`. */
+  steps?: string[]
+  stepsIn?: Record<string, string[]>
+  /**
+   * Tells the provider itself where the reports go. The page about email then has a button for it. Throw
+   * an error with a `problem` when that does not work, and `taken` when another address is there already.
+   */
+  turnOn?(settings: Record<Key, string>, address: string): Promise<unknown>
+  /**
+   * Reads what the provider sent. The address has a secret in it, so it is hard to guess. Check a
+   * signature too when there is one, and throw an error when it is not right.
+   */
+  read(settings: Record<Key, string>, request: ReportRequest): Promise<MailReport[]>
+}
+
 export interface OutgoingMail {
+  /** What Vocator calls it. It is only there for an email to a contact. */
+  id?: string
   from: { name: string; address: string }
   to: string
   /** Where answers go. Without it, they go to the sender. */
@@ -198,8 +258,13 @@ export interface MailProvider<Key extends string = string> {
    * `offline` and `limit`, Vocator tries again later. When the provider may have taken the email, such as
    * when no answer came, add `maybeSent: true`. Vocator then never sends it twice.
    * Turn off the tracking of clicks, because these emails have links to sign in with.
+   *
+   * Give back an `id` when the provider has `reports`, so Vocator knows which email they are about. When
+   * the address turns out to be wrong right away, add a `bounce` to the error.
    */
-  send(settings: Record<Key, string>, mail: OutgoingMail): Promise<unknown>
+  send(settings: Record<Key, string>, mail: OutgoingMail): Promise<{ id?: string } | unknown>
+  /** How Vocator hears later what happened to an email. */
+  reports?: MailReports<Key>
 }
 
 export type { BlockLook }
@@ -625,6 +690,20 @@ export interface SentEmail {
   broadcastId?: string
 }
 
+/** An email to a contact that came back, or that they marked as spam. */
+export interface BouncedEmail {
+  /** The ID of what this contact got. */
+  id: string
+  contactId: string
+  /** Empty when someone deleted the email. */
+  emailId: string | null
+  name: string
+  version: number | null
+  broadcastId?: string
+  /** Empty for a spam report. */
+  bounce?: Bounce
+}
+
 /** A click of a person on a link in an email that they got. */
 export interface ClickedEmail {
   /** The email that this person got, with the same id as in `SentEmail`. */
@@ -906,6 +985,8 @@ export interface PluginContext {
    * not run for that click.
    */
   whenEmailClicked(run: (click: ClickedEmail) => Promise<unknown>): void
+  /** Runs after an email to a contact did not arrive, or after they marked it as spam. */
+  whenEmailBounced(run: (bounce: BouncedEmail) => Promise<unknown>): void
   /**
    * Fills in the fields of a source of merge tags, by its key under `mergeSources` in the package.json.
    * It only runs for an email that has one of those. Everyone who may see emails can see the values.

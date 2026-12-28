@@ -34,6 +34,14 @@ const standard: Subject[] = [
   { ...plain, on: 'activity', kind: 'date-time', past: true },
   { ...plain, on: 'unsubscribed', kind: 'date-time', past: true },
   { ...plain, on: 'unsubscribed-reason', kind: 'text' },
+  {
+    ...{ ...plain, on: 'unsubscribed-cause', kind: 'choice' },
+    // The screens have their own words for these.
+    options: [
+      { value: 'bounce', label: 'The email address does not work' },
+      { value: 'spam', label: 'Marked as spam' },
+    ],
+  },
   { ...plain, on: 'blocked', kind: 'date-time', past: true },
   { ...plain, on: 'blocked-reason', kind: 'text' },
   { ...plain, on: 'segment', kind: 'segment' },
@@ -124,6 +132,7 @@ const columns: Record<string, string> = {
   ...{ 'contact:external_id': 'externalId', owner: 'ownerId' },
   ...{ added: 'createdAt', activity: 'activeAt' },
   ...{ unsubscribed: 'unsubscribedAt', 'unsubscribed-reason': 'unsubscribedReason' },
+  'unsubscribed-cause': 'unsubscribedCause',
   ...{ blocked: 'blockedAt', 'blocked-reason': 'blockedReason' },
 }
 

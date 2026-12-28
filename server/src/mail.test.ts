@@ -1,7 +1,7 @@
 import { once } from 'node:events'
 import { createServer, type AddressInfo } from 'node:net'
 import { afterAll, expect, onTestFinished, test, vi } from 'vitest'
-import { createMail, openMailSettings } from './mail.ts'
+import { createMail, openMailSettings, type Failure } from './mail.ts'
 import { createVault } from './secrets.ts'
 import { createSettings, type Env } from './settings.ts'
 import { startMailServer } from './testing-mail-server.ts'
@@ -93,13 +93,26 @@ test('knows whether it can try an email again', async () => {
     const { port } = await startMailServer({ answers })
     return openMail({ SMTP_URL: `smtp://127.0.0.1:${port}`, MAIL_FROM }).attempt(mail)
   }
-  expect(await attempt({})).toBeUndefined()
+  expect(await attempt({})).toEqual({})
   // The server says that it did not take it.
   expect(await attempt({ '.': '451 later' })).toMatchObject({ forNow: true, maybeSent: false })
   expect(await attempt({ '.': '550 never' })).toMatchObject({ forNow: false, maybeSent: false })
   expect(await attempt({ RCPT: '550 no' })).toEqual({
     ...{ problem: 'address', forNow: false, maybeSent: false },
   })
+  // Only what is clearly about the mailbox says that the address is wrong.
+  const bounceOf = async (RCPT: string) => (await attempt({ RCPT }) as Failure).bounce
+  expect(await bounceOf('550 5.1.1 Nobody here')).toEqual({
+    ...{ reason: 'no-mailbox', permanent: true, answer: '550 5.1.1 Nobody here' },
+  })
+  // So a campaign goes on for everyone else.
+  expect(await attempt({ RCPT: '550 5.1.1 Nobody here' })).toMatchObject({ problem: 'recipient' })
+  expect(await bounceOf('550 User unknown')).toMatchObject({ reason: 'no-mailbox' })
+  expect(await bounceOf('550 5.1.2 No such domain')).toMatchObject({ reason: 'no-domain' })
+  expect(await bounceOf('552 5.2.2 Full')).toMatchObject({ reason: 'full', permanent: false })
+  for (const other of ['554 5.7.1 Relay access denied', '550 5.7.1 User unknown to us', '450 5.1.1']) {
+    expect(await bounceOf(other), other).toBeUndefined()
+  }
   const nobody = openMail({ SMTP_URL: 'smtp://127.0.0.1:1', MAIL_FROM })
   expect(await nobody.attempt(mail)).toEqual({
     ...{ problem: 'unreachable', forNow: true, maybeSent: false },
@@ -112,9 +125,14 @@ test('an email that the server got without an answer can have been sent', async 
   const server = createServer((socket) => {
     socket.on('error', () => {})
     socket.write('220 mail\r\n')
+    let got = ''
     socket.on('data', (data) => {
-      if (/^\.\r\n|\r\n\.\r\n/.test(data.toString())) return void socket.destroy()
-      socket.write(/^DATA/m.test(data.toString()) ? '354 go\r\n' : '250 ok\r\n')
+      got += data
+      const [, message] = got.split(/^DATA\r\n/m)
+      if (message === undefined) return void socket.write('250 ok\r\n')
+      // The email can come in parts, and has no answer before its end.
+      if (!message) socket.write('354 go\r\n')
+      else if (message.endsWith('\r\n.\r\n')) socket.destroy()
     })
   }).listen(0, '127.0.0.1')
   onTestFinished(() => void server.close())

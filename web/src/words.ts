@@ -274,6 +274,14 @@ const en = {
     'bad-sender': 'This is not an email address, such as vocator@example.com.',
     'check-setting': 'This is not right. Check that you copied all of it, and nothing else.',
     'secret-needed': 'Fill this in. A saved one is only kept when the other fields stay the same.',
+    'reports-taken':
+      'The service already sends its reports to another address. Remove that one at the service first, when nothing else needs it.',
+    'reports-offline': 'The service cannot be reached. Try again later.',
+    'reports-key': 'The service refuses the key. Check it above.',
+    'reports-access': 'The key works, but may not change where the reports go.',
+    'reports-limit': 'The service takes no more requests for now. Try again later.',
+    'reports-refused': 'The service refused to turn on the reports.',
+    'reports-need-https': 'The address of Vocator has to start with https for this.',
     'mail-offline':
       'The service cannot be reached. Check what you filled in, and whether your server can connect to the internet.',
     'mail-key': 'The service refuses the key. Check both parts of it, or make a new one.',
@@ -701,6 +709,24 @@ const en = {
   clicksInNew: 'Follow clicks in new emails',
   clicksInNewHint: 'Emails that are there already keep their own choice.',
   isOff: 'Off',
+  reports: 'Bounces and spam reports',
+  reportsText:
+    'The mail service tells Vocator when an email arrives, comes back or is marked as spam. Vocator then stops sending to addresses that do not work.',
+  reportsNone:
+    'With this service, Vocator only knows when an address is refused right away. It does not hear about emails that come back later, or that are marked as spam.',
+  reportsHeard: (when: string) => `The last report came in on ${when}.`,
+  reportsNothing: 'No report came in yet.',
+  reportsOn: (when: string) =>
+    `Turned on on ${when}. No report came in yet. That happens after the next email to a contact.`,
+  reportsTurnOn: 'Turn on reports',
+  reportsTurnOnAgain: 'Turn on again',
+  reportsTurnOnText: 'Vocator sets it up at the service, with the key that is saved.',
+  reportsDone: 'Reports are turned on',
+  reportsSteps: 'Set this up at the service:',
+  reportsAddress: 'Address for reports',
+  reportsSecret: 'This address has a secret in it. Only give it to the mail service.',
+  reportsNeedHttps:
+    'The mail service cannot reach this Vocator. For that, its address has to start with https and be open to the internet.',
   noMail: 'Vocator cannot send email yet.',
   noMailText: 'Until then, pass on the links for new users and new passwords yourself.',
   mailBroken: 'The saved password or key cannot be read, so Vocator sends no email.',
@@ -1045,6 +1071,14 @@ const nl: typeof en = {
     'check-setting': 'Dit klopt niet. Controleer of je alles hebt gekopieerd, en niets anders.',
     'secret-needed':
       'Vul dit in. Wat is opgeslagen blijft alleen bewaard als de andere velden hetzelfde blijven.',
+    'reports-taken':
+      'De dienst stuurt zijn rapporten al naar een ander adres. Haal dat eerst weg bij de dienst, als niets anders het nodig heeft.',
+    'reports-offline': 'De dienst is niet bereikbaar. Probeer het later opnieuw.',
+    'reports-key': 'De dienst weigert de sleutel. Controleer hem hierboven.',
+    'reports-access': 'De sleutel werkt, maar mag niet wijzigen waar de rapporten heen gaan.',
+    'reports-limit': 'De dienst neemt nu geen verzoeken meer aan. Probeer het later opnieuw.',
+    'reports-refused': 'De dienst weigerde om de rapporten aan te zetten.',
+    'reports-need-https': 'Het adres van Vocator moet hiervoor met https beginnen.',
     'mail-offline':
       'De dienst is niet bereikbaar. Controleer wat je hebt ingevuld, en of je server verbinding heeft met internet.',
     'mail-key': 'De dienst weigert de sleutel. Controleer beide delen, of maak een nieuwe.',
@@ -1466,6 +1500,24 @@ const nl: typeof en = {
   clicksInNew: 'Klikken volgen in nieuwe e-mails',
   clicksInNewHint: 'E-mails die er al zijn, houden hun eigen keuze.',
   isOff: 'Uit',
+  reports: 'Bounces en spammeldingen',
+  reportsText:
+    'De maildienst vertelt Vocator wanneer een e-mail aankomt, terugkomt of als spam is gemarkeerd. Vocator verstuurt dan niets meer naar adressen die niet werken.',
+  reportsNone:
+    'Met deze dienst weet Vocator alleen wanneer een adres meteen wordt geweigerd. Vocator hoort niet welke e-mails later terugkomen of als spam zijn gemarkeerd.',
+  reportsHeard: (when: string) => `Het laatste rapport kwam binnen op ${when}.`,
+  reportsNothing: 'Er is nog geen rapport binnengekomen.',
+  reportsOn: (when: string) =>
+    `Aangezet op ${when}. Er is nog geen rapport binnengekomen. Dat gebeurt na de volgende e-mail naar een contact.`,
+  reportsTurnOn: 'Rapporten aanzetten',
+  reportsTurnOnAgain: 'Opnieuw aanzetten',
+  reportsTurnOnText: 'Vocator stelt dit in bij de dienst, met de opgeslagen sleutel.',
+  reportsDone: 'Rapporten staan aan',
+  reportsSteps: 'Stel dit in bij de dienst:',
+  reportsAddress: 'Adres voor rapporten',
+  reportsSecret: 'In dit adres zit een geheim. Geef het alleen aan de maildienst.',
+  reportsNeedHttps:
+    'De maildienst kan deze Vocator niet bereiken. Daarvoor moet het adres met https beginnen en open staan voor internet.',
   noMail: 'Vocator kan nog geen e-mail versturen.',
   noMailText: 'Geef tot die tijd de links voor nieuwe gebruikers en wachtwoorden zelf door.',
   mailBroken:
