@@ -153,6 +153,24 @@ export type SubscriptionSettings = z.infer<typeof SubscriptionSettings>
 export const NoteSettings = z.object({ text: PlainParts })
 export type NoteSettings = z.infer<typeof NoteSettings>
 
+/** Who gets an email about a contact: a user, the owner of the contact, or another address. */
+export const ColleagueSettings = z.object({
+  to: z.enum(['user', 'owner', 'address']),
+  user: z.uuid().toLowerCase().optional(),
+  address: Words(254).optional(),
+  text: PlainParts,
+  /** The language of the words around the text. */
+  language: z.enum(['en', 'nl']),
+})
+export type ColleagueSettings = z.infer<typeof ColleagueSettings>
+
+/** Without a campaign, it is about the one that has this step. */
+export const OtherSettings = z.object({
+  other: z.literal(true).optional(),
+  campaign: z.uuid().toLowerCase().optional(),
+})
+export type OtherSettings = z.infer<typeof OtherSettings>
+
 /** The ids of the paths of a step of Vocator. */
 export const pathsOf = {
   split: ({ paths }: SplitSettings) => [...paths.map(({ id }) => id), elsePath],
@@ -164,14 +182,16 @@ const StepType = z.union([
   z.enum([
     ...(['email', 'wait', 'split', 'random', 'leave'] as const),
     ...(['fields', 'tags', 'owner', 'segment', 'subscription', 'note'] as const),
+    ...(['colleague', 'start'] as const),
   ]),
   z.string().regex(/^[a-z][a-z0-9-]{0,99}:[a-z][\w-]{0,99}$/i),
 ])
 const ownSettings: Record<string, z.ZodType> = {
-  ...{ email: EmailSettings, wait: WaitSettings, leave: z.strictObject({}) },
+  ...{ email: EmailSettings, wait: WaitSettings, leave: OtherSettings },
   ...{ split: SplitSettings, random: RandomSettings },
   ...{ fields: FieldsSettings, tags: TagsSettings, owner: OwnerSettings },
   ...{ segment: SegmentSettings, subscription: SubscriptionSettings, note: NoteSettings },
+  ...{ colleague: ColleagueSettings, start: OtherSettings },
 }
 
 const OneStep = z.object({

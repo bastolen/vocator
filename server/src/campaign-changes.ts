@@ -201,6 +201,10 @@ export async function checkSteps(
       const { changes } = FieldsSettings.parse(settings)
       if (changes.some(({ field }) => sensitive.includes(field))) throw notYours()
     }
+    // What is in it can leave Vocator, as with an email to contacts.
+    if (type === 'colleague' && settings.to === 'address' && !user.may('emails.send')) {
+      throw notYours()
+    }
   }
 }
 

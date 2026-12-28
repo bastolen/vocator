@@ -14,7 +14,7 @@ import type {
 import { changesContact } from './campaign-changes.ts'
 import type { Exits } from './campaign-exits.ts'
 import { closedRules, exitOf } from './campaign-history.ts'
-import { waysOf } from './campaign-paths.ts'
+import { endsHere, waysOf } from './campaign-paths.ts'
 import { valuesOf, type CampaignRuns, type Context } from './campaign-runs.ts'
 import type { CampaignSteps } from './campaign-steps.ts'
 import { takePath } from './campaign-work.ts'
@@ -75,7 +75,7 @@ export interface TestDone {
   /** What the plugin of the step says that it would do. */
   text?: string
   texts?: Record<string, string>
-  /** The step would change something. */
+  /** The step would change something, or tell someone. */
   isChange?: true
   /** A step of a plugin that says nothing about tests. */
   isSkipped?: true
@@ -181,9 +181,9 @@ export function addTestRoutes(router: Router, options: Options) {
         const chosen = (why: ChooseWhy) =>
           path === undefined ? { ...done, choose: why } : { ...done, path }
         if (step.type === 'wait') return done
-        if (step.type === 'leave') return { ...done, leave: true }
+        if (endsHere(step)) return { ...done, leave: true }
         // It only says what the step is called. The contact stays as it is.
-        if (changesContact(step)) {
+        if (changesContact(step) || ['leave', 'start', 'colleague'].includes(step.type)) {
           return { ...done, isChange: true }
         }
         if (step.type === 'random') return chosen('chance')

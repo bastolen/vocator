@@ -393,7 +393,7 @@ export async function createApp({
   // Plugins start later, and add their steps then.
   const steps = createCampaignSteps(
     createStepRuns({
-      ...{ sending, rules, timeZone: zone, fieldTypes, ways, maker },
+      ...{ sending, rules, timeZone: zone, fieldTypes, ways, maker, mail, publicUrl },
     }),
   )
   const starts: PluginStarts = new Map()

@@ -74,6 +74,8 @@ export interface ContactChanges {
   broadcast?: { id: string }
   /** The run of a campaign. What it did is read from the run itself. */
   campaign?: { id: string; name: string; run: string }
+  /** The campaign with the step that started this one. */
+  by?: { id?: string; name: string }
   /** The segment that started the campaign, because this person joined it. */
   joined?: { id?: string; name: string }
   /** What started the campaign, in the words of a plugin. */

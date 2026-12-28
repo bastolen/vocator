@@ -384,3 +384,144 @@ test('colleagues get contacts in turn, and whoever left misses a turn', async ()
   }
   expect(owners).toEqual([one, three, one])
 })
+
+test('a colleague gets a message, and an owner that is not there is skipped', async () => {
+  const { id: user } = await db
+    .selectFrom('users')
+    .select('id')
+    .orderBy('createdAt')
+    .executeTakeFirstOrThrow()
+  const settings = { language: 'en', text: text('Please call.') }
+  const { id } = await start([
+    step('a', 'colleague', { ...settings, to: 'user', user }),
+    step('b', 'colleague', { ...settings, to: 'owner' }),
+    step('c', 'colleague', { ...settings, to: 'address', address: 'desk@example.com' }),
+  ])
+  const contact = await addPerson({ firstName: 'Ada' })
+  await addByHand(id, contact)
+  await run()
+  expect(await runs(id)).toMatchObject([{ reason: 'end' }])
+  expect(mails.map(({ subject }) => subject)).toEqual(
+    Array(2).fill('Ada in the campaign Brochure follow-up'),
+  )
+  expect(mails[0]!.text).toContain('Please call.')
+  expect(mails[0]!.text).toContain(`/auth/contacts/${contact}`)
+  expect(mails[1]!.to).toBe('desk@example.com')
+  expect(mails[1]!.text).not.toContain('/auth/')
+  const { run: shown } = (await eventsOf(contact)).find((event: any) => event.run)
+  expect(shown.steps.map(({ told }: { told: string }) => told)).toEqual([
+    'sent',
+    'no-owner',
+    'sent',
+  ])
+})
+
+test('a campaign starts another one, which gets the answers of the same form', async () => {
+  const form = await addForm()
+  const wait = step('wait', 'wait', hour)
+  const same = await start([wait], { form })
+  const once = await start([wait], { once: true })
+  await db.deleteFrom('campaignRuns').execute()
+  const starts = [same, once, once].map(({ id }, index) =>
+    step(`s${index}`, 'start', { other: true, campaign: id }),
+  )
+  const { id } = await start(starts, { form: await addForm() })
+  const contact = await addPerson()
+  await addByHand(id, contact)
+  await run()
+  expect(await runs(same.id)).toMatchObject([{ step: 'wait' }])
+  expect(await runs(once.id)).toHaveLength(1)
+  const { run: shown } = (await eventsOf(contact)).find((event: any) => event.run?.campaign === id)
+  expect(shown.steps.map(({ started }: any) => started)).toEqual(['started', 'started', 'busy'])
+  const begun = (await eventsOf(contact)).find((event: any) => event.run?.campaign === same.id)
+  expect(begun.details.by).toEqual({ id, name: 'Brochure follow-up' })
+})
+
+test('a campaign that starts itself stops after ten times in a day', async () => {
+  const { id, form } = await start([step('a', 'start', {})], { single: true })
+  await fillIn(form, { email: newPerson(), course: 'pottery' })
+  await run()
+  const all = await runs(id)
+  expect(all).toHaveLength(11)
+  expect(all.filter(({ reason }) => reason === 'leave')).toHaveLength(10)
+  const contexts = await db.selectFrom('campaignRuns').select('context').execute()
+  for (const { context } of contexts) expect(context.entry?.answers.course).toBe('pottery')
+  const ends = await db.selectFrom('campaignRunSteps').select('details').orderBy('at').execute()
+  expect(ends.at(-1)!.details).toEqual({ started: 'circle' })
+})
+
+test('leaving another campaign ends all runs there, and this one goes on', async () => {
+  const other = await start([step('wait', 'wait', hour)])
+  const { id } = await start([
+    step('a', 'leave', { other: true, campaign: other.id }),
+    step('b', 'tags', { add: ['After'], remove: [] }),
+  ])
+  const [contact, someone] = [await addPerson(), await addPerson()]
+  for (const who of [contact, contact, someone]) await addByHand(other.id, who)
+  await addByHand(id, contact)
+  await run()
+  expect(await runs(id)).toMatchObject([{ reason: 'end' }])
+  expect((await person(contact)).tags).toEqual(['After'])
+  const left = await runs(other.id)
+  expect(left.map(({ contactId, reason }) => [contactId, reason])).toEqual([
+    ...[
+      [contact, 'leave'],
+      [contact, 'leave'],
+      [someone, null],
+    ],
+  ])
+})
+
+test('says what is missing in the new steps', async () => {
+  const gone = crypto.randomUUID()
+  const found = await problemsOf([
+    step('a', 'fields', { changes: [] }),
+    step('b', 'tags', { add: [], remove: [] }),
+    step('c', 'owner', { way: 'one', users: [gone] }),
+    step('d', 'segment', { way: 'in', segment: gone }),
+    step('e', 'subscription', { way: 'subscribed' }),
+    step('f', 'note', { text: [] }),
+    step('g', 'colleague', { to: 'address', address: 'no', text: text('Hi'), language: 'en' }),
+    step('h', 'start', { other: true, campaign: gone }),
+    step('i', 'leave', { other: true }),
+  ])
+  expect(found.map(([at]: string[]) => at)).toEqual([...'abcdefghi'])
+})
+
+test('only someone who may change all contacts puts such a step live', async () => {
+  const permissions: Permissions = {
+    ...{ 'campaigns.view': 'all', 'campaigns.edit': 'all', 'campaigns.run': 'all' },
+    ...{ 'contacts.view': 'all', 'contacts.edit': 'own' },
+  }
+  const editor = await vocator.logInWithRole(permissions)
+  const { id, form } = await start([step('a', 'wait', hour)])
+  const tags = step('b', 'tags', { add: ['New'], remove: [] })
+  const revision = await save(id, [tags], { form })
+  expect((await goLive(id, revision, {}, editor)).status).toBe(403)
+  await answer(goLive(id, revision))
+  // What was live already is not in the way of another change.
+  const next = await save(id, [tags, step('c', 'wait', hour)], { form })
+  await answer(goLive(id, next, {}, editor))
+  const mail = { to: 'address', address: 'a@example.com', text: text('Hi'), language: 'en' }
+  const last = await save(id, [step('d', 'colleague', mail)], { form })
+  expect((await goLive(id, last, {}, editor)).status).toBe(403)
+})
+
+test('a campaign that puts someone back in its own segment stops too', async () => {
+  const rules = { match: 'all', rules: [{ on: 'contact:first_name', is: 'is', value: 'Nobody' }] }
+  const { id: segment } = await answer(
+    admin('/auth/api/segments', { json: { name: 'Round', rules } }),
+    201,
+  )
+  const json = { name: 'Round and round', start: { type: 'segment', segment } }
+  const { id } = await answer(admin(path, { json }), 201)
+  const steps = [
+    step('a', 'segment', { way: 'out', segment }),
+    step('b', 'segment', { way: 'in', segment }),
+  ]
+  await answer(goLive(id, await save(id, steps, { type: 'segment', segment })))
+  // Not by hand in the segment, because the steps leave such a choice alone.
+  await addByHand(id, await addPerson())
+  for (let time = 0; time < 13; time++) await run()
+  expect(await runs(id)).toHaveLength(10)
+})

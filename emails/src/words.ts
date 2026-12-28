@@ -88,6 +88,14 @@ export interface Words {
     button: string
     surprise: string
   }
+  campaignMessage: {
+    subject: (contact: string, campaign: string) => string
+    text: (contact: string, campaign: string) => string
+    /** A contact without a name and an email address. */
+    someone: string
+    button: string
+    surprise: string
+  }
   security: {
     from: (address: string) => string
     button: string
@@ -183,6 +191,13 @@ const en: Words = {
     next: 'If you go on, inboxes and your mail service can start to refuse your emails. Look at who is in the segments first. After that, you can continue or stop the broadcast.',
     button: 'Open the broadcast',
     surprise: 'You get this email because you started this broadcast in Vocator.',
+  },
+  campaignMessage: {
+    subject: (contact, campaign) => `${contact} in the campaign ${campaign}`,
+    text: (contact, campaign) => `This is about ${contact}, who is in the campaign ${campaign}.`,
+    someone: 'A contact',
+    button: 'Open the contact',
+    surprise: 'You get this email because a campaign sends it to you.',
   },
   security: {
     from: (address) => `It was done from the IP address ${address}.`,
@@ -338,6 +353,13 @@ const nl: Words = {
     next: 'Als je doorgaat, kunnen inboxen en je maildienst je e-mails gaan weigeren. Kijk eerst wie er in de segmenten zitten. Daarna kun je de broadcast hervatten of stoppen.',
     button: 'Broadcast openen',
     surprise: 'Je krijgt deze e-mail omdat je deze broadcast in Vocator hebt gestart.',
+  },
+  campaignMessage: {
+    subject: (contact, campaign) => `${contact} in de campagne ${campaign}`,
+    text: (contact, campaign) => `Dit gaat over ${contact}, in de campagne ${campaign}.`,
+    someone: 'Een contact',
+    button: 'Contact openen',
+    surprise: 'Je krijgt deze e-mail omdat een campagne die aan jou stuurt.',
   },
   security: {
     from: (address) => `Dit gebeurde vanaf het IP-adres ${address}.`,

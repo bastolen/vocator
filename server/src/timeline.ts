@@ -230,6 +230,7 @@ async function importsToOpen(db: Kysely<Database>, user: User, ids: string[]) {
 
 /** What a reason can point to. */
 interface Links {
+  by?: ContactChanges['by']
   import?: { id?: string; name: string }
   form?: { id?: string; name: string; entry?: string }
   email?: { id?: string; name: string; version?: number; sent?: string }
@@ -280,7 +281,10 @@ const withBroadcast = (details: Links, segments: Map<string, string[]>) =>
 /** Leaves out the IDs for who cannot open the campaign. */
 const withCampaign = (details: Links, user: User) =>
   details.campaign && !user.may('campaigns.view')
-    ? { ...details, campaign: { name: details.campaign.name } }
+    ? {
+        ...{ ...details, campaign: { name: details.campaign.name } },
+        ...(details.by && { by: { name: details.by.name } }),
+      }
     : details
 
 /** The answers of the entries that are still there, for who may see those. */

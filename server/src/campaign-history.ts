@@ -10,7 +10,7 @@ import { allRules, comparedWith, type RuleGroup } from './rules.ts'
 import { segmentsIn } from './segment-uses.ts'
 
 /** A step that was done, for the timeline of a contact. */
-export interface StepDone extends Pick<StepDetails, 'status' | 'problem' | 'skipped'> {
+export interface StepDone extends Pick<StepDetails, 'status' | 'problem' | 'skipped' | 'started' | 'told'> {
   at: Date
   /** Nothing when the step is gone. */
   step?: Pick<CampaignStep, 'id' | 'type' | 'name' | 'kind' | 'settings' | 'paths'>
@@ -73,12 +73,12 @@ export async function readRuns(
       steps: (done.get(id) ?? []).flatMap(({ step: id, at, path, details }): StepDone[] => {
         const step = steps.get(id)
         if (step?.type === 'wait') return []
-        const { status, problem, skipped } = details
+        const { status, problem, skipped, started, told } = details
         const all = step?.type === 'split' ? (step.settings as unknown as SplitSettings).paths : []
         const hidden = all.some(({ rules }) => isClosed(rules, context))
         return [
           {
-            ...{ at, status, problem, skipped },
+            ...{ at, status, problem, skipped, started, told },
             ...(step && { step: withoutSteps(hidden ? { ...step, settings: {} } : step) }),
             ...(hidden ? { hidden } : path !== null && { path }),
           },
