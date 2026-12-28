@@ -171,9 +171,9 @@ export const corePermissions: PermissionGroup[] = [
       {
         ...{ key: 'campaigns.run', title: 'Run', titles: { nl: 'Uitvoeren' } },
         ...{ owned: false, needs: 'campaigns.view' },
-        description: 'Put campaigns live, pause and stop them. With emails in it, this also needs Send broadcasts for emails.',
+        description: 'Put campaigns live, pause and stop them.',
         descriptions: {
-          nl: 'Campagnes live zetten, pauzeren en stoppen. Met e-mails erin is ook Broadcasts versturen voor e-mails nodig.',
+          nl: 'Campagnes live zetten, pauzeren en stoppen.',
         },
       },
       {

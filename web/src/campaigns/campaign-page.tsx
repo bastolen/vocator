@@ -364,7 +364,6 @@ function OpenCampaign({
         <GoLive
           {...{ id, state: live, revision: state.revision }}
           startsWith={content.start.type}
-          hasEmails={allSteps(content.steps).some(({ type }) => type === 'email')}
           onClose={() => setAsked(undefined)}
           onDone={(version) => {
             look({ version: String(version) })

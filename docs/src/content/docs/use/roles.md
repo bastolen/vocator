@@ -50,8 +50,7 @@ Whoever may edit or delete can also view.
 | **Activity** | See what everyone did, and from which IP address | | |
 
 **Campaigns** also has **Run**: put a campaign [live](campaigns.md#put-it-live), add people to it, pause
-and stop it, and solve steps that do not work. When there is an email in it,
-someone also needs **Send broadcasts** for emails.
+and stop it, and solve steps that do not work. This also covers the emails in it, so it needs no permission to send emails.
 
 **Emails** has two more. **Send to one person** is for a published [email to a contact](emails.md#send-it-to-a-contact) that this
 person may see. **Send broadcasts** is for emails to [segments](emails.md#send-it-to-segments). Nobody gets them with **Edit**,

@@ -189,7 +189,7 @@ Choose **Check** to see what is missing, such as an email that is not published 
 Choose **Put live**. When something is missing, Vocator shows what. Otherwise the draft becomes a version with a number, and
 everyone who starts from then on gets that version. Whoever sent the form before does not start. With a segment, you see how
 many people start right away. You need the
-permission [**Run**](roles.md#parts-of-vocator) for campaigns, and **Send broadcasts** for emails when there is an email in it.
+permission [**Run**](roles.md#parts-of-vocator) for campaigns, also when there is an email in it.
 
 You can go on with the draft after that. Nobody notices until you put it live again. At the top you choose between the
 version that is live, on a dark background, and **Draft**. You cannot change a version.

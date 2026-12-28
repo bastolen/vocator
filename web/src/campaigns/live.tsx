@@ -1,5 +1,5 @@
 import { EyeIcon } from '@phosphor-icons/react'
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+import { api, useApi } from '@vocator/plugin-kit/screen'
 import {
   Button,
   Content,
@@ -80,7 +80,6 @@ export function GoLive({
   state,
   revision,
   startsWith,
-  hasEmails,
   onClose,
   onDone,
 }: {
@@ -88,14 +87,12 @@ export function GoLive({
   state: State
   revision: string
   startsWith: CampaignStart['type']
-  hasEmails: boolean
   onClose: () => void
   onDone: (version: number) => void
 }) {
   const text = useWords(campaignWords)
   const own = useWords(words)
   const { number, date } = useLanguage()
-  const { may } = useUser()
   const { busy, run, problem } = useTask()
   const [older, setOlder] = useState<EndOrFinish>('finish')
   const planned = usePlanMoment()
@@ -109,7 +106,6 @@ export function GoLive({
   const next = number(state.next)
   const isSegment = startsWith === 'segment'
   const { runsNow } = state.counts
-  const cannotSend = hasEmails && !may('emails.broadcast')
   async function save() {
     setAsked(true)
     if (missing(at) || missing(until)) return
@@ -138,7 +134,7 @@ export function GoLive({
           <Button type="button" kind="second" onClick={onClose}>
             {own.cancel}
           </Button>
-          <Button busy={busy} disabled={cannotSend}>
+          <Button busy={busy}>
             {at ? text.plan : text.goLive}
           </Button>
         </>
@@ -146,7 +142,6 @@ export function GoLive({
     >
       <Stack>
         {problem && <Notice tone="bad">{problem}</Notice>}
-        {cannotSend && <Notice tone="wait">{text.needsSend}</Notice>}
         {state.pause && <Notice>{text.livePaused}</Notice>}
         {state.plan && <Notice>{text.replacesPlan(date(state.plan.at, planned))}</Notice>}
         {isSegment && <WhoStarts id={id} later={Boolean(at)} />}
