@@ -13,7 +13,8 @@ of [contacts](contacts.md). You need a [role](roles.md) that lets you edit conta
 Vocator reads CSV files. Every spreadsheet program can make one, usually with **Save as** or **Download**. It sees by
 itself which sign is between the columns and how the letters are saved.
 
-A file can have 50 MB, 500 columns and 1,000,000 rows. Split a larger one in parts.
+A file can have as many rows as you want, up to 10 GB and 500 columns. It goes to Vocator in pieces. Keep the page open
+until the whole file is there. After that you can close it.
 
 [Plugins](../plugins/contacts.md#add-an-import-source) can add other sources. Those are buttons below the file.
 
@@ -74,12 +75,32 @@ others are skipped.
 updated, and which rows are skipped and why. It is what would happen now, so it can differ a little when contacts change
 before you import, or when people in the file look like each other.
 
-Then choose **Import**. You can leave the page, because Vocator goes on by itself, also after a restart. With **Stop** you
-can stop it at any moment. What was imported stays, and with **Go on** it continues where it was.
+Then choose **Import**. With **Stop** you can stop a large import at any moment. What was imported stays, and with
+**Go on** it continues where it was.
+
+### Large files
+
+Vocator checks and imports a file with at most 500 rows right away. For a larger one, the command
+[`import:run`](../install/commands.md#import-large-files) has to run on the server. Until then the page says **Waiting**.
+After that you see how far it is. You can close the page and come back later.
+
+### Run in background
+
+With a large file you can also choose **Run in background**. You then skip the check. That is useful for a very large file,
+because the check goes through the whole file too.
+
+Vocator saves a few hundred rows at a time, so your colleagues can go on with their work. How fast it goes depends on your
+server, the number of columns and your [duplicate rules](duplicates.md). The report says how fast it was. Two imports at the
+same time take turns, so a small one does not have to wait for a large one.
+
+When a large import is done, whoever started it gets a message in Vocator and an email. For the email, Vocator needs
+[a way to send it](email.md). Both also come when the import stops by itself, for example because the person who started
+it may not change contacts any more.
 
 ## Afterwards
 
-You see how many contacts were added and updated, and a list of the skipped rows with the reason. The number of a row is the
+The report says who imported which file, how many rows it has, how long it took and how fast that was. You see how many
+contacts were added and updated, and a list of the skipped rows with the reason. The number of a row is the
 same as in your spreadsheet. Fix them in the file and import it again. Contacts that have everything already do not change.
 
 **See all imported contacts** opens the list with everyone that this import added or updated. The
@@ -95,6 +116,11 @@ that this import caused. The others are under [possible duplicates](duplicates.m
 Pairs stay in the table afterwards. It says when they are merged, marked as different, or not the same any more. You only
 see a pair when your role shows you both contacts.
 
+## Import history
+
+Below the place to choose a file are all imports, the newest first. Choose one to see its report. Whoever started an
+import, or an administrator, can delete it from the history. The contacts stay as they are.
+
 ## Who can see an import
 
 Everyone who may change contacts sees all imports, with who started them, how far they are and what happened. Only who
@@ -104,8 +130,8 @@ sees the reasons, but not the names and values.
 
 ## What Vocator keeps
 
-Vocator does not keep the file. It keeps the rows until they are imported, and at most 24 hours when you do not finish. It
-deletes the list of skipped rows after 7 days.
+Vocator keeps the file until the import is done. When you do not finish or go on, it deletes the file after 24 hours. The
+list of skipped rows goes away after 90 days, and the rest of the report stays until someone deletes it.
 
 Some programs put a `'` before a text that starts with a sign such as `=`, so a spreadsheet does not see it as a formula.
 Vocator removes it.

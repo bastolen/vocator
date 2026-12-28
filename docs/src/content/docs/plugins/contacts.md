@@ -242,7 +242,9 @@ addImportSource('customers', {
 
 After that it works like a file: people match the columns, check and import. A column with the title or the name of a
 field is matched by itself. With `name` in the answer, the import gets another name than the title of the source.
-`read` also gets the `user` who asks. The same limits as for a file count, so give at most 1,000,000 rows.
+`read` also gets the `user` who asks. The rows can be an async
+generator, so a source with very many people does not have to be in memory. When it takes longer than a few seconds, the
+rows keep coming in while people see how many there are.
 
 With `permission`, only people with that permission of your plugin can use the source. They also need the permission to
 edit contacts.

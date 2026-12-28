@@ -3,6 +3,7 @@ import { api, ApiError } from '@vocator/plugin-kit/screen'
 import {
   Button,
   Content,
+  DeleteDialog,
   Details,
   Empty,
   List,
@@ -23,6 +24,7 @@ import type { ImportCounts } from '../../../server/src/imports.ts'
 import { useAboutContacts, type AboutContacts } from '../contacts/use-contacts.ts'
 import { useTask } from '../use-task.ts'
 import { useWhen } from '../when.ts'
+import { WaitsFor } from '../waits-for.tsx'
 import { words } from '../words.ts'
 import { DuplicatesOfImport } from './duplicates-of-import.tsx'
 import { MatchColumns } from './match-columns.tsx'
@@ -30,7 +32,7 @@ import { SkippedRows } from './skipped-rows.tsx'
 import { isWorking, useImport, useReason, type OneImport } from './use-imports.ts'
 import { importWords } from './words.ts'
 
-const stepOf = { ready: 1, checking: 2, checked: 2, running: 3, stopped: 3, done: 4 }
+const stepOf = { uploading: 0, ready: 1, checking: 2, checked: 2, running: 3, stopped: 3, done: 4 }
 
 /** One import, from its columns to what happened. */
 export function ImportPage() {
@@ -120,6 +122,7 @@ function Status({
   const navigate = useNavigate()
   const { busy, run, problem } = useTask()
   const duplicates = useRef<HTMLDivElement>(null)
+  const [removing, setRemoving] = useState(false)
   const { id, status, checked, result, hoursToFinish, mayChange, userName } = one
   const onlyOwner = !mayChange && text.onlyOwner(`\u2068${userName}\u2069`)
   const path = `/imports/${id}`
@@ -131,6 +134,31 @@ function Status({
     if (!(await run(() => api(path, { method: 'DELETE' })))) return
     if (result) reload()
     else navigate('/contacts/import')
+  }
+
+  if (status === 'uploading') {
+    // Only the rows of a plugin still come in when someone sees this.
+    return isWorking(one) && one.source ? (
+      <Section title={text.receiving}>
+        <p role="status" className="text-text-muted">
+          {text.receivingText(number(one.lines))}
+        </p>
+      </Section>
+    ) : (
+      <Notice
+        tone="wait"
+        title={one.problem ? (own.errors[one.problem] ?? one.problem) : text.notWhole}
+        action={
+          mayChange && (
+            <Button kind="second" size="small" busy={busy} onClick={forget}>
+              {text.forget}
+            </Button>
+          )
+        }
+      >
+        {onlyOwner || text.notWholeText}
+      </Notice>
+    )
   }
 
   if (isWorking(one)) {
@@ -149,13 +177,16 @@ function Status({
           }
         >
           <Stack>
+            {one.waiting && <WaitsFor command="import:run" />}
             <p className="text-text-muted">{isChecking ? text.checkingText : text.runningText}</p>
-            <Progress
-              label={isChecking ? text.checking : text.running}
-              value={one.done}
-              max={Math.max(one.total, 1)}
-              detail={text.rows}
-            />
+            {(!one.waiting || one.done > 0) && (
+              <Progress
+                label={isChecking ? text.checking : text.running}
+                value={one.done}
+                max={Math.max(one.total, 1)}
+                detail={text.rows}
+              />
+            )}
           </Stack>
         </Section>
       </Stack>
@@ -208,6 +239,7 @@ function Status({
           {text.stoppedText} {onlyOwner || text.waits(number(hoursToFinish))}
         </Notice>
       )}
+      <Report one={one} />
       <Counts
         title={text.resultTitle}
         counts={result!}
@@ -250,12 +282,73 @@ function Status({
             </Button>
           </>
         ) : (
-          <Button kind="second" to="/contacts/import">
-            {text.another}
-          </Button>
+          <>
+            {!isStopped && mayChange && (
+              <Button kind="quiet" onClick={() => setRemoving(true)}>
+                {text.remove}
+              </Button>
+            )}
+            <Button kind="second" to="/contacts/import">
+              {text.another}
+            </Button>
+          </>
         )}
       </Row>
+      <DeleteDialog
+        open={removing}
+        title={text.removeTitle}
+        deleteLabel={text.remove}
+        busy={busy}
+        onClose={() => setRemoving(false)}
+        onDelete={async () => {
+          if (await run(() => api(path, { method: 'DELETE' }))) navigate('/contacts/import')
+          else setRemoving(false)
+        }}
+      >
+        {text.removeText}
+      </DeleteDialog>
     </Stack>
+  )
+}
+
+/** Who imported what, and how fast it went. */
+function Report({ one }: { one: OneImport }) {
+  const text = useWords(importWords)
+  const { number, locale } = useLanguage()
+  const when = useWhen()
+  const { name, userName, lines, startedAt, workedMs, result } = one
+  const { added, updated, same, skipped } = result!
+  const isLong = workedMs >= 1000
+  const seconds = Math.round(workedMs / 1000)
+  const parts = [
+    ['hour', Math.floor(seconds / 3600)],
+    ['minute', Math.floor(seconds / 60) % 60],
+    ['second', seconds % 60],
+  ] as const
+  const listed = new Intl.ListFormat(locale, { type: 'unit' })
+  const took = parts
+    .filter(([, count]) => count)
+    .map(([unit, count]) =>
+      new Intl.NumberFormat(locale, { style: 'unit', unit, unitDisplay: 'long' }).format(count),
+    )
+  const speed = Math.round((added + updated + same + skipped) / (workedMs / 1000))
+  return (
+    <Section title={text.report}>
+      <Details
+        items={[
+          { name: text.file, value: <bdi className="wrap-anywhere">{name}</bdi> },
+          { name: text.startedBy, value: <bdi>{userName}</bdi> },
+          ...(startedAt ? [{ name: text.startedAt, value: when.moment(startedAt) }] : []),
+          { name: text.lines, value: number(lines) },
+          // An older import did not keep this.
+          ...(workedMs
+            ? [{ name: text.took, value: isLong ? listed.format(took) : text.underSecond }]
+            : []),
+          // It says nothing about a few rows.
+          ...(isLong ? [{ name: text.speed, value: text.perSecond(number(speed)) }] : []),
+        ]}
+      />
+    </Section>
   )
 }
 

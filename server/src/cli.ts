@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { allowAllAddresses } from './allow-all-addresses.ts'
+import { backgroundCommand, isBackground } from './background-commands.ts'
 import { config } from './config.ts'
 import { createAdmin } from './create-admin.ts'
 import { addPlugin, listPlugins, removePlugin } from './plugins.ts'
@@ -24,6 +25,7 @@ const help = `Usage:
   vocator user:two-step:reset --email <address>
   vocator ip-list:disable
   vocator segment:update [name or ID]
+  vocator import:run
   vocator plugin:list
   vocator plugin:add <npm package, .tgz file, folder or URL>
   vocator plugin:remove <package name>
@@ -38,6 +40,7 @@ async function run([command, ...args]: string[]) {
   if (command === 'user:two-step:reset') return resetTwoStep(args)
   if (command === 'ip-list:disable') return allowAllAddresses(args)
   if (command === 'segment:update') return updateSegments(args)
+  if (isBackground(command)) return backgroundCommand(command, args)
   if (wantsHelp || command === '--help' || command === '-h') return console.log(help)
   if (command === 'plugin:list') {
     for (const { packageName, version, title } of listPlugins(config.pluginsDir)) {

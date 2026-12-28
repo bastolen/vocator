@@ -1,19 +1,25 @@
 import { sql } from 'kysely'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
-import { forgetOldImports, importSome } from './imports.ts'
+import { runBackground } from './background-commands.ts'
+import { connect } from './database.ts'
+import { forgetOldImports, importSome } from './import-work.ts'
 import { createTestDatabase, startVocator, type Send } from './testing.ts'
 
-const { db, drop } = await createTestDatabase()
+const { db, url, drop } = await createTestDatabase()
+/** Another server with the same database. */
+const elsewhere = connect(url)
+const sendMail = vi.fn(async (_: { to: string; subject: string; text: string }) => {})
 let vocator: Awaited<ReturnType<typeof startVocator>>
 let admin: Send
 
 beforeAll(async () => {
-  vocator = await startVocator({ db })
+  vocator = await startVocator({ db, sendMail })
   admin = await vocator.logInAsAdmin()
 })
 
 afterAll(async () => {
   vocator.stop()
+  await elsewhere.destroy()
   await drop()
 })
 
@@ -30,17 +36,41 @@ const tools = { fieldTypes: new Map(), ways: new Map() }
 const settings = { titles: true, mode: 'both', dates: 'year', tags: [] }
 const refusal = async (response: Response) => [response.status, (await response.json()).code]
 
-async function work() {
-  while (await importSome(db, tools));
+/** More rows than Vocator does right away. */
+const many = (count = 700) =>
+  ['Email', ...Array.from({ length: count }, (_, n) => `person${n}@example.com`)].join('\n')
+
+/** Runs the command `import:run`, and gives what it says. */
+async function work({ from = db, signal = new AbortController().signal } = {}) {
+  const log: string[] = []
+  const write = (line: string) => void log.push(line)
+  const good = await runBackground('import:run', {
+    ...{ db: from, signal, log: { log: write, error: write }, openApp: async () => vocator.app },
+  })
+  return { good, log }
 }
 
-const upload = (text: string, send = admin, name = 'students.csv') =>
-  send(imports, {
-    ...{ method: 'POST', body: text },
-    headers: { 'Content-Type': 'text/csv', 'X-File-Name': encodeURIComponent(name) },
+/** Sends a file in pieces, as the screen does it. */
+async function upload(file: string | Buffer, send = admin, size = Infinity) {
+  const bytes = Buffer.from(file)
+  const begun = await send(imports, { json: { name: 'students.csv', size: bytes.length } })
+  if (!begun.ok) return begun
+  const { id } = await begun.clone().json()
+  for (let at = 0; at < bytes.length;) {
+    const sent = await sendPiece(id, at, bytes.subarray(at, at + size), send)
+    if (!sent.ok) return sent
+    at = (await sent.json()).received
+  }
+  return begun
+}
+
+const sendPiece = (id: string, at: number, body: Buffer<ArrayBuffer>, send = admin) =>
+  send(`${imports}/${id}/file?at=${at}`, {
+    ...{ method: 'PUT', body },
+    headers: { 'Content-Type': 'application/octet-stream' },
   })
 
-async function uploaded(text: string, send = admin): Promise<string> {
+async function uploaded(text: string | Buffer, send = admin): Promise<string> {
   const response = await upload(text, send)
   expect(response.status, await response.clone().text()).toBe(201)
   return (await response.json()).id
@@ -57,11 +87,9 @@ async function imported(text: string, json: object, send = admin) {
   const id = await uploaded(text, send)
   const checking = await check(id, json, send)
   expect(checking.status, await checking.clone().text()).toBe(200)
-  await work()
   const before = await read(id, send)
   expect(before.status).toBe('checked')
   expect((await step(id, 'start', send)).status).toBe(200)
-  await work()
   const after = await read(id, send)
   expect(after.status).toBe('done')
   expect({ ...before.checked, duplicates: 0 }).toEqual({ ...after.result, duplicates: 0 })
@@ -120,7 +148,7 @@ test('adds new people and updates the ones that are there', async () => {
   const many = await admin(`${contacts}/bulk/count`, { json: { target, kind: 'tags' } })
   expect(await many.json()).toEqual({ total: 2 })
   // Nothing of the file is left.
-  expect(await db.selectFrom('contactImportRows').selectAll().execute()).toEqual([])
+  expect(await db.selectFrom('contactImportFiles').selectAll().execute()).toEqual([])
 })
 
 test('a Vocator ID decides who is meant, so an email address can change', async () => {
@@ -182,7 +210,6 @@ test('two contacts can share an external ID after an import, until someone merge
   // The check says it already.
   const id = await uploaded(file)
   await check(id, { columns })
-  await work()
   expect((await read(id)).checked).toMatchObject({ updated: 1, skipped: 0, duplicates: 1 })
 
   expect(await imported(file, { columns })).toMatchObject({ updated: 1, duplicates: 1 })
@@ -268,7 +295,6 @@ test('an email address of someone else is not taken over with a Vocator ID', asy
   const file = `Vocator ID,Email\n${one},two@example.com`
   const id = await uploaded(file)
   await check(id, json)
-  await work()
   expect((await read(id)).checked).toMatchObject({ skipped: 1, duplicates: 1 })
   const taken = await imported(file, json)
   expect(taken).toMatchObject({
@@ -369,8 +395,8 @@ test('skips rows that do not fit, and says why', async () => {
     { number: 4, who: 'Nobody', problem: 'contact-not-known' },
     { number: 5, who: 'Level', value: 'z' },
   ])
-  // They go away after a week, and what happened stays.
-  await sql`update contact_imports set finished_at = now() - interval '8 days'`.execute(db)
+  // They go away after a while, and what happened stays.
+  await sql`update contact_imports set finished_at = now() - interval '91 days'`.execute(db)
   await forgetOldImports(db)
   expect((await (await admin(`${imports}/${result.id}/skipped`)).json()).rows).toEqual([])
   expect((await read(result.id)).result.skipped).toBe(3)
@@ -402,7 +428,6 @@ test('a shared email address adds a possible duplicate, and blocks nothing', asy
   // The check counts them in the same way.
   const id = await uploaded(file)
   await check(id, { columns: ['email'] })
-  await work()
   expect((await read(id)).checked).toMatchObject({ added: 1, duplicates: 2 })
   const result = await imported(file, { columns: ['email'] })
   expect(result).toMatchObject({ added: 1, duplicates: 2, skipped: 0 })
@@ -461,26 +486,75 @@ test('shows which possible duplicates it caused, and what happened with them', a
   expect(await find(id, limited)).toEqual([])
 })
 
-test('goes on where it was after a restart, and after someone stopped it', async () => {
-  const people = Array.from({ length: 250 }, (_, n) => `person${n}@example.com`)
-  const id = await uploaded(['Email', ...people].join('\n'))
+test('a large file waits for the command, and goes on where it was', async () => {
+  const id = await uploaded(many())
+  expect(await read(id)).toMatchObject({ isLarge: true, waiting: false })
   await check(id, { columns: ['email'] })
-  await work()
+  expect(await read(id)).toMatchObject({ status: 'checking', waiting: true, done: 0 })
+  expect(await work()).toEqual({
+    ...{ good: true, log: ['students.csv: checked, and nothing changed yet'] },
+  })
+  expect(await read(id)).toMatchObject({ status: 'checked', waiting: false })
   await step(id, 'start')
   await importSome(db, tools)
   const count = async () => (await everyone()).length
   const first = await count()
   expect(first).toBeGreaterThan(0)
-  expect(first).toBeLessThan(250)
+  expect(first).toBeLessThan(700)
+  // Someone stops the command.
+  const stopped = { good: true, log: ['Stopped. The next time goes on from here.'] }
+  expect(await work({ signal: AbortSignal.abort() })).toEqual(stopped)
+  const { imports: list } = await (await admin(imports)).json()
+  expect(list).toMatchObject([{ id, status: 'running', waiting: true, done: first }])
+  // Someone stops the import in Vocator.
   expect((await step(id, 'stop')).status).toBe(200)
-  expect(await importSome(db, tools)).toBe(false)
-  expect(await read(id)).toMatchObject({ status: 'stopped', done: first, total: 250 })
+  expect((await work()).log).toEqual(['No import was waiting.'])
+  expect(await read(id)).toMatchObject({ status: 'stopped', done: first, total: 700 })
+  // What is left is little, so that happens right away.
   await step(id, 'start')
-  await work()
-  expect(await count()).toBe(250)
-  expect((await read(id)).result.added).toBe(250)
+  expect(await count()).toBe(700)
+  expect(await read(id)).toMatchObject({ status: 'done', result: { added: 700 } })
   expect(await refusal(await step(id, 'start'))).toEqual([409, 'import-changed'])
 }, 30_000)
+
+test('of two times the command at the same moment, one does the work', async () => {
+  const id = await uploaded(many(900))
+  await check(id, { columns: ['email'], background: true })
+  const said = (await Promise.all([work(), work({ from: elsewhere })])).map(({ log }) => log[0])
+  expect(said.sort()).toEqual([
+    'import:run is busy already, so this one stops.',
+    'students.csv: 900 new, 0 updated, 0 skipped',
+  ])
+  expect(await everyone()).toHaveLength(900)
+  expect(await read(id)).toMatchObject({ status: 'done', result: { added: 900, skipped: 0 } })
+}, 30_000)
+
+test('a small import does not wait for a large one', async () => {
+  const large = await uploaded(many(900))
+  await check(large, { columns: ['email'], background: true })
+  await importSome(db, tools)
+  expect(await imported('Email\nsmall@example.com', { columns: ['email'] })).toMatchObject({
+    added: 1,
+  })
+  expect(await read(large)).toMatchObject({ status: 'running', done: 300 })
+})
+
+test('waits for the command when very many contacts still have to be compared', async () => {
+  const id = await uploaded('Email\na@example.com')
+  await check(id, { columns: ['email'] })
+  await db
+    .insertInto('contacts')
+    .values(Array.from({ length: 501 }, (_, n) => ({ email: `old${n}@example.com` })))
+    .execute()
+  await sql`insert into contacts_to_check (contact_id) select id from contacts
+    on conflict do nothing`.execute(db)
+  await step(id, 'start')
+  expect((await read(id)).status).toBe('running')
+  sendMail.mockClear()
+  expect((await work()).good).toBe(true)
+  expect((await read(id)).status).toBe('done')
+  expect(sendMail).toHaveBeenCalledOnce()
+})
 
 test('forgets a file that nobody comes back for', async () => {
   const id = await uploaded('Email\na@example.com')
@@ -489,7 +563,7 @@ test('forgets a file that nobody comes back for', async () => {
   await sql`update contact_imports set worked_at = now() - interval '25 hours'`.execute(db)
   await forgetOldImports(db)
   expect(await refusal(await admin(`${imports}/${id}`))).toEqual([404, 'no-import'])
-  expect(await db.selectFrom('contactImportRows').selectAll().execute()).toEqual([])
+  expect(await db.selectFrom('contactImportFiles').selectAll().execute()).toEqual([])
 })
 
 test('refuses files and columns that make no sense', async () => {
@@ -517,7 +591,7 @@ test('keeps to the role of who imports', async () => {
   const file = 'Email,Name\ntheirs@example.com,Changed\nmine@example.com,Mine'
   const id = await uploaded(file, own)
   // Another colleague sees that it is there, but cannot go on with it.
-  expect(await read(id, other)).toMatchObject({ mayChange: false, total: 3, sample: [] })
+  expect(await read(id, other)).toMatchObject({ mayChange: false, lines: 3, sample: [] })
   expect((await other(`${imports}/${id}`, { method: 'DELETE' })).status).toBe(404)
   expect((await check(id, { columns: ['email', null] }, other)).status).toBe(404)
   expect((await check(id, { columns: ['email', 'field:secret'] }, own)).status).toBe(403)
@@ -581,13 +655,15 @@ test('everyone who may import sees what an import did', async () => {
 
 test('stops when who started it may not do it any more', async () => {
   const editor = await vocator.logInWithRole({ 'contacts.view': 'all', 'contacts.edit': 'all' })
-  const id = await uploaded('Email\na@example.com', editor)
-  await check(id, { columns: ['email'] }, editor)
-  await work()
-  await step(id, 'start', editor)
+  const id = await uploaded(many(), editor)
+  await check(id, { columns: ['email'], background: true }, editor)
   const { user } = await (await editor('/auth/api/session')).json()
   await db.updateTable('users').set({ active: false }).where('id', '=', user.id).execute()
-  await work()
+  const { good, log } = await work()
+  expect(good).toBe(false)
+  expect(log).toEqual([
+    'students.csv: stopped (import-no-access). Until then: 0 new, 0 updated, 0 skipped',
+  ])
   expect(await read(id)).toMatchObject({ status: 'stopped', problem: 'import-no-access' })
   expect(await everyone()).toEqual([])
 })
@@ -602,12 +678,118 @@ test('one row that goes wrong does not stop the others', async () => {
     when (new.first_name = 'Bad') execute function no_bad_people()`.execute(db)
   const id = await uploaded('Email,Name\na@example.com,A\nb@example.com,Bad\nc@example.com,C')
   await check(id, { columns: ['email', 'firstName'] })
-  await work()
   await step(id, 'start')
-  await work()
   await sql`drop function no_bad_people cascade`.execute(db)
   silent.mockRestore()
   expect((await read(id)).result).toMatchObject({
     ...{ added: 2, skipped: 1, reasons: [{ problem: 'import-failed', rows: [3] }] },
   })
+})
+
+test('reads a file in pieces, whatever its letters are', async () => {
+  const rows = [
+    ['Naam', 'Plaats'],
+    ['Zoë', 'Łódź'],
+    ['a\nb', '😀'],
+    ...Array.from({ length: 60 }, (_, n) => [`É${n}`, 'Ede']),
+  ]
+  const text = rows.map((row) => row.map((cell) => `"${cell}"`).join(';')).join('\n')
+  const sample = rows.slice(0, 6)
+  const utf16 = Buffer.from(`\ufeff${text}`, 'utf16le')
+  for (const file of [text, `\ufeff${text}`, utf16, Buffer.from(utf16).swap16()]) {
+    for (const size of [101, 10_000]) {
+      const response = await upload(file, admin, size)
+      expect(response.status, await response.clone().text()).toBe(201)
+      const { id } = await response.json()
+      expect(await read(id)).toMatchObject({ status: 'ready', lines: 63, columns: 2, sample })
+    }
+  }
+  const id = await uploaded(Buffer.from('Naam;Plaats\nZoë;Café', 'latin1'))
+  expect((await read(id)).sample[1]).toEqual(['Zoë', 'Café'])
+})
+
+test('takes each piece of a file once, and in order', async () => {
+  const file = Buffer.from('Email\na@example.com')
+  const begun = await admin(imports, { json: { name: 'a.csv', size: file.length } })
+  const { id } = await begun.json()
+  const changed = [409, 'import-changed']
+  expect((await sendPiece(id, 0, file.subarray(0, 9))).status).toBe(200)
+  expect(await read(id)).toMatchObject({ status: 'uploading', received: 9, size: file.length })
+  expect(await refusal(await sendPiece(id, 0, file.subarray(0, 9)))).toEqual(changed)
+  expect(await refusal(await sendPiece(id, 9, file))).toEqual(changed)
+  expect(await refusal(await check(id, { columns: ['email'] }))).toEqual(changed)
+  const other = await vocator.logInWithRole({ 'contacts.view': 'all', 'contacts.edit': 'all' })
+  expect((await sendPiece(id, 9, file.subarray(9), other)).status).toBe(404)
+  expect((await sendPiece(id, 9, file.subarray(9))).status).toBe(200)
+  expect(await refusal(await sendPiece(id, file.length, file))).toEqual(changed)
+  const large = await admin(imports, { json: { name: 'a.csv', size: 11 * 1024 ** 3 } })
+  expect(await refusal(large)).toEqual([413, 'import-too-large'])
+})
+
+test('tells who started a large import once that it is done', async () => {
+  const news = async () =>
+    (await (await admin(`${imports}/news`, { method: 'POST' })).json()) as {
+      imports: object[]
+      working: boolean
+    }
+  sendMail.mockClear()
+  const id = await uploaded(`${many()}\nwrong`)
+  expect((await check(id, { columns: ['email'], background: true })).status).toBe(200)
+  expect(await news()).toEqual({ imports: [], working: true })
+  expect((await work()).log).toEqual(['students.csv: 700 new, 0 updated, 1 skipped'])
+  await work()
+  expect(sendMail).toHaveBeenCalledOnce()
+  expect(sendMail.mock.calls[0]![0].subject).toContain('students.csv')
+  expect(sendMail.mock.calls[0]![0].text).toContain(`/auth/contacts/import/${id}`)
+  expect(await news()).toMatchObject({ imports: [{ id, status: 'done' }], working: false })
+  expect((await news()).imports).toEqual([])
+
+  const { result, lines, workedMs, startedAt } = await read(id)
+  expect(result).toMatchObject({ added: 700, skipped: 1 })
+  expect({ lines, isTimed: workedMs > 0 && startedAt !== null }).toEqual({
+    lines: 701,
+    isTimed: true,
+  })
+  // The file is gone, and the report stays until someone deletes it.
+  expect(await db.selectFrom('contactImportFiles').selectAll().execute()).toEqual([])
+  const other = await vocator.logInWithRole({ 'contacts.view': 'all', 'contacts.edit': 'all' })
+  expect((await other(`${imports}/${id}`, { method: 'DELETE' })).status).toBe(404)
+  expect((await admin(`${imports}/${id}`, { method: 'DELETE' })).status).toBe(200)
+  expect(await everyone()).toHaveLength(700)
+
+  // Someone who waited for a few rows needs no email.
+  await imported('Email\na@example.com', { columns: ['email'] })
+  await work()
+  expect(sendMail).toHaveBeenCalledOnce()
+}, 30_000)
+
+test('says nothing to someone who stops it, and stops by itself after many failures', async () => {
+  const id = await uploaded(many())
+  await check(id, { columns: ['email'], background: true })
+  await step(id, 'stop')
+  const seen = () =>
+    db.selectFrom('contactImports').select(['seen', 'told']).where('id', '=', id).execute()
+  expect(await seen()).toEqual([{ seen: true, told: true }])
+
+  await step(id, 'start')
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  await sql`alter table contact_import_files rename to away`.execute(db)
+  try {
+    for (let n = 0; n < 5; n++) expect(await importSome(db, tools)).toEqual({ id, failed: true })
+    expect(await importSome(db, tools)).toBeUndefined()
+  } finally {
+    await sql`alter table away rename to contact_import_files`.execute(db)
+    log.mockRestore()
+  }
+  expect(await seen()).toEqual([{ seen: false, told: false }])
+  expect(await db.selectFrom('contactImports').select('problem').execute()).toEqual([
+    { problem: 'import-failed' },
+  ])
+})
+
+test('a skipped row leads to its contact', async () => {
+  const old = await make({ email: 'old@example.com' })
+  const { id } = await imported('Email\nold@example.com', { columns: ['email'], mode: 'add' })
+  const { rows } = await (await admin(`${imports}/${id}/skipped`)).json()
+  expect(rows).toMatchObject([{ number: 2, who: 'old@example.com', contactId: old }])
 })

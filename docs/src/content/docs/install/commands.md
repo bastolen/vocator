@@ -15,6 +15,7 @@ the examples below.
 | [`vocator user:two-step:reset`](#take-away-a-second-step) | Takes away the second step of someone | When someone lost their phone, passkeys and backup codes |
 | [`vocator ip-list:disable`](#let-every-ip-address-in) | Switches the list of IP addresses off | When nobody can open Vocator |
 | [`vocator segment:update`](#update-segments) | Finds out who is in each segment | On a schedule, for example every hour |
+| [`vocator import:run`](#import-large-files) | Checks and imports large files | On a schedule, for example every minute |
 | [`vocator plugin:add`, `plugin:list` and `plugin:remove`](#plugins) | Installs, shows and removes plugins | When you want another plugin |
 
 `--help` after a command explains it. To work on Vocator itself, there are
@@ -85,6 +86,24 @@ a plugin is not there, because the plugin is off, the people in that segment sta
 an error.
 
 Rules such as **is today** follow the [time zone](../use/segments.md#time-zone) in the settings.
+
+## Import large files
+
+```bash
+docker compose exec vocator vocator import:run
+```
+
+It checks and [imports](../use/import.md#large-files) files with more than 500 rows, and sends an email to who started an
+import when it is done. Vocator does this right away with at most 500 rows. With cron, this looks every minute if there
+is something to import:
+
+```bash
+* * * * * cd /path/to/vocator && docker compose exec -T vocator vocator import:run > /dev/null
+```
+
+It saves 300 rows at a time, and all imports take turns. It runs once at a time: a second one that starts in the meantime
+says so and stops, also on another server with the same database. After an interruption, the next one goes on after the
+last rows that were saved, and never does a row twice. It ends with exit code 1 when an import stopped by itself.
 
 ## Plugins
 
