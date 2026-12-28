@@ -62,6 +62,7 @@ function fromField({ name, title, type, options, least }: ContactField): MergeFi
 
 /** What belongs to one email that someone gets. */
 export const viewLink = 'email:view_online_link'
+export const unsubscribeLink = 'email:unsubscribe_link'
 const email = (publicUrl: string): MergeSource => ({
   ...{ id: 'email', title: 'This email', titles: { nl: 'Deze e-mail' } },
   fields: [
@@ -69,12 +70,24 @@ const email = (publicUrl: string): MergeSource => ({
       ...{ id: viewLink, title: 'View online link', titles: { nl: 'Link naar de online versie' } },
       sample: viewAddress(publicUrl, exampleCode),
     },
+    {
+      ...{ id: unsubscribeLink, title: 'Unsubscribe link', titles: { nl: 'Link om uit te schrijven' } },
+      sample: unsubscribeAddress(publicUrl, exampleCode),
+    },
   ],
 })
 
 /** The page with an email as someone got it. */
 export const viewAddress = (publicUrl: string, code: string) =>
   `${publicUrl.replace(/\/$/, '')}/v/${code}`
+/** The page where this person unsubscribes. */
+export const unsubscribeAddress = (publicUrl: string, code: string) =>
+  `${publicUrl.replace(/\/$/, '')}/unsubscribe/${code}`
+/** The links of an email that belong to one person. */
+export const linksFor = (publicUrl: string, code: string) => ({
+  [viewLink]: viewAddress(publicUrl, code),
+  [unsubscribeLink]: unsubscribeAddress(publicUrl, code),
+})
 /** For previews and tests, which nobody can open online. */
 export const exampleCode = 'example'
 

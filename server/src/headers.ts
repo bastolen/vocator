@@ -106,6 +106,18 @@ export const viewHeaders = {
   'X-Robots-Tag': 'noindex, nofollow, noarchive',
 }
 
+/** The same for a page of Vocator itself that someone gets to from an email, with a form in it. */
+export const formPageHeaders = {
+  ...viewHeaders,
+  'Content-Security-Policy': [
+    "default-src 'none'",
+    "style-src 'unsafe-inline'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; '),
+}
+
 /**
  * The same as `previewHeaders`, but the scripts of plugins work. The page is in a sandbox, so they
  * cannot get to Vocator or to the login of who looks.

@@ -57,6 +57,8 @@ const en = {
     'no-address': 'The contact had no email address.',
     'no-email': 'The email was deleted before it was sent.',
     broken: 'Vocator could not make the email. The log on the server says more.',
+    unsubscribed: 'This person unsubscribed.',
+    blocked: 'This person is on do not contact.',
   } satisfies Problems as Problems,
 }
 
@@ -119,6 +121,8 @@ const nl: typeof en = {
     'no-address': 'Het contact had geen e-mailadres.',
     'no-email': 'De e-mail is verwijderd voordat hij was verstuurd.',
     broken: 'Vocator kon de e-mail niet maken. Het logboek op de server zegt meer.',
+    unsubscribed: 'Deze persoon heeft zich uitgeschreven.',
+    blocked: 'Deze persoon staat op niet contacteren.',
   },
 }
 

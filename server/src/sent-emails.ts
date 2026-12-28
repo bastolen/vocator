@@ -9,9 +9,12 @@ import { noEmail } from './emails.ts'
 import { fail } from './errors.ts'
 import { previewHeaders, viewHeaders } from './headers.ts'
 import type { Mail } from './mail.ts'
-import { exampleCode, viewAddress, viewLink } from './merge-sources.ts'
+import { exampleCode, linksFor } from './merge-sources.ts'
 import { hidden, hideSensitive } from './merge-values.ts'
+import type { Finished } from './finished-html.ts'
 import type { Sending } from './sending.ts'
+import { withLine } from './unsubscribe-line.ts'
+import type { Line } from './unsubscribe-text.ts'
 
 const Contact = z.object({ id: z.uuid() })
 const Sent = Contact.extend({ sent: z.uuid() })
@@ -82,7 +85,7 @@ export function sentEmailsRouter({ db, allow, mail, sending, publicUrl }: Option
       .selectFrom('sentEmails')
       .innerJoin('emailHtml', 'emailHtml.id', 'htmlId')
       .select(['sentEmails.id', 'name', 'version', 'subject', 'filled', 'address', 'startedAt'])
-      .select(['html', 'plain'])
+      .select(['html', 'plain', 'line'])
       .where('sentEmails.id', '=', sent)
       .where('contactId', '=', contact.id)
       .executeTakeFirst()
@@ -92,9 +95,9 @@ export function sentEmailsRouter({ db, allow, mail, sending, publicUrl }: Option
     const person = {
       ...(await hideSensitive(db, found.filled, used, user)),
       // The real page shows everything to whoever has its address, so a colleague never gets it here.
-      [viewLink]: viewAddress(publicUrl, exampleCode),
+      ...linksFor(publicUrl, exampleCode),
     }
-    return { ...found, person, hides: Object.values(person).includes(hidden) }
+    return { ...found, ...shown(found), person, hides: Object.values(person).includes(hidden) }
   }
 
   router.get('/:id/emails/:sent', allow('emails.view'), async ({ user, params }, response) => {
@@ -128,19 +131,23 @@ export function viewRouter(db: Kysely<Database>) {
     if (code === exampleCode) return void response.send(drawPage(language, 'example'))
     const found = /^[\w-]{32}$/.test(code) ? await find(code) : undefined
     if (!found) return void response.status(404).send(drawPage(language, 'gone'))
-    response.send(fillHtml(found.html, found.filled))
+    response.send(fillHtml(shown(found).html, found.filled))
   })
 
   const find = (code: string) =>
     db
       .selectFrom('sentEmails')
       .innerJoin('emailHtml', 'emailHtml.id', 'htmlId')
-      .select(['html', 'filled'])
+      .select(['html', 'plain', 'filled', 'line'])
       .where('code', '=', code)
       .executeTakeFirst()
 
   return router
 }
+
+/** With the line to unsubscribe, when Vocator added it to what this person got. */
+const shown = <Row extends Finished & { line: Line | null }>(row: Row) =>
+  row.line ? withLine(row, row.line) : row
 
 const pages = {
   en: {

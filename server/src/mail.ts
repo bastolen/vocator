@@ -13,7 +13,9 @@ import {
 } from './settings.ts'
 import { smtp } from './smtp.ts'
 
-export type SendMail = (mail: Email & { to: string; replyTo?: string }) => Promise<unknown>
+export type SendMail = (
+  mail: Email & { to: string; replyTo?: string; headers?: Record<string, string> },
+) => Promise<unknown>
 
 /** Sends Vocator's own emails, such as invitations. */
 export interface Mail {
@@ -66,7 +68,7 @@ export interface MailService<S extends Record<string, Setting> = any> {
    * when everything that it belongs to is the same.
    */
   complete(typed: unknown, saved?: Values<S>): { [Key in keyof S]: string }
-  send(values: Values<S>, mail: Email & { to: string; replyTo?: string; from: Sender }): Promise<unknown>
+  send(values: Values<S>, mail: Parameters<SendMail>[0] & { from: Sender }): Promise<unknown>
   /** Whether the same email can work later, without a change of the settings. */
   isForNow(error: unknown): boolean
   problemOf(error: unknown): MailProblem

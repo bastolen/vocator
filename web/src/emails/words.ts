@@ -9,6 +9,15 @@ const en = {
   name: 'Name',
   nameHint: 'Only people who work in this Vocator see it.',
   nameEmpty: 'Give the email a name.',
+  kind: 'Kind',
+  kindHint: 'You cannot change this later.',
+  emailKinds: { marketing: 'Marketing email', service: 'Service email' },
+  kindDetails: {
+    marketing:
+      'News and offers. It always has a link to unsubscribe, and people who unsubscribed do not get it.',
+    service:
+      'About something that someone did, such as an order. People who unsubscribed get it too.',
+  },
   startWith: 'Start with',
   emptyEmail: 'Empty',
   themeHint: 'The colors and fonts of the email. You can change it later in the editor.',
@@ -471,6 +480,15 @@ const nl: typeof en = {
   name: 'Naam',
   nameHint: 'Alleen mensen die in deze Vocator werken zien deze naam.',
   nameEmpty: 'Geef de e-mail een naam.',
+  kind: 'Soort',
+  kindHint: 'Je kunt dit later niet wijzigen.',
+  emailKinds: { marketing: 'Marketingmail', service: 'Servicemail' },
+  kindDetails: {
+    marketing:
+      'Nieuws en aanbiedingen. Er staat altijd een link in om uit te schrijven, en mensen die zich hebben uitgeschreven krijgen hem niet.',
+    service:
+      'Over iets wat iemand deed, zoals een bestelling. Mensen die zich hebben uitgeschreven krijgen hem ook.',
+  },
   startWith: 'Beginnen met',
   emptyEmail: 'Leeg',
   themeHint: 'De kleuren en lettertypen van de e-mail. Je kunt dit later wijzigen in de editor.',

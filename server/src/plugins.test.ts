@@ -1313,7 +1313,10 @@ test('a plugin sends emails, fills in its own fields, and can hold an email back
   const sent = await read('/plugins/lessons/send', { json: order })
   expect(sent).toMatchObject({ status: 'sent' })
   expect(sent.told).toEqual([
-    { id: sent.id, contactId, emailId, name: 'Reminder', version: 1, source: 'plugin:lessons' },
+    {
+      ...{ id: sent.id, contactId, emailId, name: 'Reminder', version: 1, kind: 'marketing' },
+      source: 'plugin:lessons',
+    },
   ])
   expect((await read('/plugins/lessons/send', { json: order })).id).toBe(sent.id)
   expect(mails).toHaveLength(1)

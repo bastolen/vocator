@@ -27,7 +27,7 @@ const { id, status } = await sendEmail({
 | `sent` | The mail service took it |
 | `waiting` | It did not work now. Vocator [tries again](../install/commands.md#send-emails-that-wait) for a day |
 | `failed` | It did not work, and `problem` says why |
-| `held` | A plugin held it back |
+| `held` | A plugin held it back, or the contact unsubscribed or is on do not contact |
 | `unclear` | Nobody knows whether it went out, so Vocator does not send it again |
 | `sending` | With the same `once`, another request is busy with it |
 
@@ -45,6 +45,23 @@ holdBackEmails(async (db, { contactId, emailId, name, version, source }) => {
 
 The reason is in the timeline, with the name of your plugin. Vocator does not send that email later. After an error or
 ten seconds, the email waits and Vocator tries again, so nothing goes out that you wanted to stop.
+
+Vocator itself already stops marketing emails to people who
+[unsubscribed](../use/emails.md#marketing-or-service), and every email to people on do not contact. The `kind` of the
+email is `marketing` or `service`.
+
+## Unsubscribe someone
+
+When someone unsubscribes in another system, tell Vocator with `setContactable`:
+
+```ts title="src/server.ts"
+await db.transaction().execute((transaction) =>
+  setContactable(transaction, contactId, 'unsubscribed', 'Asked for it in the webshop'),
+)
+```
+
+Besides `unsubscribed`, it can be `subscribed`, `blocked` for no email at all, or `unblocked`. The timeline shows the
+reason with the name of your plugin. Only use `subscribed` when the person asked for it.
 
 ## Do something after an email
 
@@ -73,11 +90,11 @@ const plugin: ServerPlugin = ({ addMailProvider }) => {
         secret: true,
       },
     },
-    async send({ key }, { from, to, replyTo, subject, html, text, attachments }) {
+    async send({ key }, { from, to, replyTo, subject, html, text, attachments, headers }) {
       const response = await fetch('https://api.example.com/send', {
         method: 'POST',
         headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ from, to, replyTo, subject, html, text, attachments }),
+        body: JSON.stringify({ from, to, replyTo, subject, html, text, attachments, headers }),
       })
       if (response.status === 401) {
         throw Object.assign(new Error('Example Mail refuses the key'), { problem: 'key' })
@@ -96,7 +113,7 @@ const plugin: ServerPlugin = ({ addMailProvider }) => {
 | `hint` and `hints` | A line under the field |
 | `pattern` | What the text has to look like |
 | `secret` | Encrypts it, and never sends it to a browser |
-| `send` | Sends one email. When it throws an error, the email was not sent. `replyTo` is where answers go, and can be empty |
+| `send` | Sends one email. When it throws an error, the email was not sent. `replyTo` is where answers go, and can be empty. Send the `headers` along when they are there, because the button to unsubscribe in an inbox needs them |
 
 A `problem` on the error makes Vocator say what to do. It can be `offline`, `key`, `access`, `sender`,
 `recipient`, `limit` or `refused`. Vocator does not show the message of the error.

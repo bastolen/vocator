@@ -17,8 +17,10 @@ import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router'
 import type { Theme } from '../../../server/src/email-style.ts'
 import { themeWords } from '../settings/theme-words.ts'
+import type { EmailKind } from '../../../server/src/unsubscribing.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
+import { KindField } from './kind.tsx'
 import { DeleteTemplate, savedDetail, type Saved } from './templates.tsx'
 import { SmallPreview } from './small-preview.tsx'
 import { styleWords } from './style-words.ts'
@@ -46,6 +48,7 @@ export function NewEmail({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate()
   const found = useApi<Templates>('/themes')
   const [name, setName] = useState('')
+  const [kind, setKind] = useState<EmailKind>('marketing')
   const [start, setStart] = useState(empty)
   /** Until someone chooses, it is the theme for new emails. */
   const [wanted, setWanted] = useState<string | null>()
@@ -91,7 +94,10 @@ export function NewEmail({ onClose }: { onClose: () => void }) {
 
   const make = () =>
     run(async () => {
-      const json = { name, ...(chosen === empty ? { theme: theme?.id } : { template: chosen }) }
+      const json = {
+        ...{ name, kind },
+        ...(chosen === empty ? { theme: theme?.id } : { template: chosen }),
+      }
       try {
         const { id } = await api<{ id: string }>('/emails', { json })
         navigate(`/emails/${id}`)
@@ -141,6 +147,7 @@ export function NewEmail({ onClose }: { onClose: () => void }) {
           value={name}
           onChange={(event) => setName(event.target.value)}
         />
+        <KindField value={kind} onChange={setKind} />
         {isGone && <Notice tone="bad">{problem}</Notice>}
         {found.state === 'failed' && (
           <Notice
@@ -176,7 +183,7 @@ export function NewEmail({ onClose }: { onClose: () => void }) {
           // The buttons stay in view with many templates. The space is for the lines around a card.
           <div
             ref={choices}
-            className="-m-1.5 max-h-[max(240px,100dvh-480px)] overflow-y-auto p-1.5 max-sm:max-h-[48dvh]"
+            className="-m-1.5 max-h-[max(240px,100dvh-620px)] overflow-y-auto p-1.5 max-sm:max-h-[48dvh]"
           >
             <PreviewCards
               label={text.startWith}

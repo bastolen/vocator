@@ -176,6 +176,8 @@ const en = {
     'import-no-person': 'Choose the column with the email address or external ID.',
     'import-no-access': 'The person who started it may not change contacts any more.',
     'import-failed': 'Something went wrong. Try again.',
+    'import-since': 'It is not clear whether this says yes, no or a day in the past.',
+    'reason-needed': 'Fill in a reason.',
     'no-import-source': 'The plugin with this source does not run now.',
     'import-source-failed': 'This source did not answer. Try again later.',
     'no-owner': 'This person cannot be the owner. Choose someone who can see contacts.',
@@ -387,6 +389,10 @@ const en = {
   everyWebsite: 'Every website',
   notWebsites: (names: string) => `This is not a website: ${names}`,
   tooManyWebsites: (most: string) => `Give at most ${most} websites`,
+  unsubscribeLine: { en: 'Line to unsubscribe in English', nl: 'Line to unsubscribe in Dutch' },
+  unsubscribeLineHint:
+    'At the bottom of marketing emails without a link of their own. The words between [ and ] are the link. Leave it empty for the line of Vocator.',
+  badUnsubscribeLine: 'Put one link between [ and ], such as [Unsubscribe].',
   accountMenu: (name: string) => `${name}, your account`,
 
   // Your account
@@ -904,6 +910,8 @@ const nl: typeof en = {
     'import-no-person': 'Kies de kolom met het e-mailadres of externe ID.',
     'import-no-access': 'Wie de import startte, mag geen contacten meer wijzigen.',
     'import-failed': 'Er ging iets mis. Probeer het opnieuw.',
+    'import-since': 'Het is niet duidelijk of hier ja, nee of een dag in het verleden staat.',
+    'reason-needed': 'Vul een reden in.',
     'no-import-source': 'De plugin met deze bron werkt nu niet.',
     'import-source-failed': 'Deze bron gaf geen antwoord. Probeer het later opnieuw.',
     'no-owner': 'Deze persoon kan geen eigenaar zijn. Kies iemand die contacten kan zien.',
@@ -1121,6 +1129,13 @@ const nl: typeof en = {
   everyWebsite: 'Elke website',
   notWebsites: (names) => `Dit is geen website: ${names}`,
   tooManyWebsites: (most) => `Geef hoogstens ${most} websites`,
+  unsubscribeLine: {
+    en: 'Regel om uit te schrijven in het Engels',
+    nl: 'Regel om uit te schrijven in het Nederlands',
+  },
+  unsubscribeLineHint:
+    'Onderaan marketingmails zonder eigen link. De woorden tussen [ en ] zijn de link. Laat het leeg voor de regel van Vocator.',
+  badUnsubscribeLine: 'Zet één link tussen [ en ], zoals [Uitschrijven].',
   accountMenu: (name) => `${name}, je account`,
 
   yourAccount: 'Je account',

@@ -25,6 +25,7 @@ import { Details } from './details.tsx'
 import { nameOf, useDraft, type Email, type Problem, type Version } from './draft.ts'
 import { EmailMenu } from './email-menu.tsx'
 import { State } from './emails-page.tsx'
+import { KindOf } from './kind.tsx'
 import { useMergeSources } from './merge-fields.ts'
 import { NotSaved, useLeave, useSay } from './not-saved.tsx'
 import { isDraft, Preview, useVersions } from './preview.tsx'
@@ -78,15 +79,18 @@ function ReadEmail({ email }: Props) {
   const text = useWords(emailWords)
   const navigate = useNavigate()
   const { tab, which, go } = useTab('preview')
-  const { id, name, draft, revision, publishedRevision, versions } = email
+  const { id, name, kind, draft, revision, publishedRevision, versions } = email
   return (
     <Page
       title={name}
       back="/emails"
       intro={
-        <State version={versions[0]?.number ?? null} changed={revision !== publishedRevision} />
+        <span className="flex flex-wrap items-center gap-x-4 text-small">
+          <KindOf kind={kind} />
+          <State version={versions[0]?.number ?? null} changed={revision !== publishedRevision} />
+        </span>
       }
-      actions={<EmailMenu id={id} name={name} onDeleted={() => navigate('/emails')} />}
+      actions={<EmailMenu id={id} name={name} kind={kind} onDeleted={() => navigate('/emails')} />}
     >
       <Tabs
         label={text.parts}
@@ -202,6 +206,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
       back="/emails"
       intro={
         <span className="flex flex-wrap items-center gap-x-4 text-small">
+          <KindOf kind={email.kind} />
           <State version={newest} changed={changed} />
           {state.status === 'saved' && text.saved}
           {state.status === 'saving' && text.saving}
@@ -212,6 +217,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
           <EmailMenu
             id={id}
             name={state.name.trim() || email.name}
+            kind={email.kind}
             draft={draft}
             onDeleted={() => {
               draft.forget()

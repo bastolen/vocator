@@ -29,6 +29,7 @@ docker compose up --detach
 | `DEFAULT_COUNTRY` | The country of phone numbers without a country code, such as `NL`, for [duplicate rules](../use/duplicates.md#exact-or-fuzzy) | The one in **Settings**, **General** |
 | `TIME_ZONE` | The [time zone](../use/segments.md#time-zone), such as `Europe/Amsterdam` | The one in **Settings**, **General** |
 | `FORM_WEBSITES` | The [websites that may show your forms](../use/forms.md#allowed-websites), with a comma between them | The ones in **Settings**, **General** |
+| `UNSUBSCRIBE_LINE_EN` and `UNSUBSCRIBE_LINE_NL` | The [line to unsubscribe](../use/emails.md#the-link-to-unsubscribe) in English and Dutch, with the words of the link between `[` and `]` | The ones in **Settings**, **General** |
 
 Put single quotes around a value with a `$`, a `#` or a space in it.
 

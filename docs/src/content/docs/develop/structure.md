@@ -33,6 +33,8 @@ sidebar:
   the [API](../api/start.md) for other systems. `redirects.ts` decides what a visitor sees first.
 - **Sending.** Every email to a contact goes through `send` in `sending.ts`, also those of plugins. It keeps each one
   in the table `sent_emails`, with what was filled in, and the finished HTML is there only once for everyone.
+- **Unsubscribing.** `setContactable` in `unsubscribing.ts` is the only way to change who gets emails, so the timeline
+  always says why. `unsubscribe-page.ts` is the page for people, and `unsubscribe-line.ts` adds the line to an email.
 - **Contacts.** `contacts.ts` has the routes, and the rules for a shared email address are in the database
   itself, in the migration, so an import cannot go around them. Searching is a `POST`, because names and email
   addresses do not belong in an address or a log.

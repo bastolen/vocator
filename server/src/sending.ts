@@ -7,10 +7,13 @@ import type { Part, Person } from './email-content.ts'
 import { fieldsIn, fill, fillHtml, fillSubject } from './email-render.ts'
 import { findNewestHtml, lockHtml } from './finished-html.ts'
 import type { Failure, Mail } from './mail.ts'
-import { viewAddress, viewLink } from './merge-sources.ts'
+import { linksFor, unsubscribeAddress } from './merge-sources.ts'
 import { readPerson } from './merge-values.ts'
 import { withSources } from './old-fields.ts'
 import type { Maker } from './plugin-blocks.ts'
+import { needsLine, withLine, type LineFor } from './unsubscribe-line.ts'
+import type { Line } from './unsubscribe-text.ts'
+import { refusalFor, type EmailKind } from './unsubscribing.ts'
 import { within } from './within.ts'
 
 /** What sent an email. The names are copies, for when it is gone. */
@@ -46,12 +49,16 @@ declare module '@vocator/plugin-kit/server' {
       tryAt: Generated<Date>
       startedAt: Date | null
       endedAt: Date | null
+      kind: EmailKind | null
+      line: ColumnType<Line | null, never, string | null>
     }
   }
 }
 
 /** Why an email did not go out. The screens have a text for each. */
-export type SendProblem = Failure['problem'] | 'no-address' | 'no-email' | 'broken'
+export type SendProblem =
+  | Failure['problem']
+  | ('no-address' | 'no-email' | 'broken' | 'unsubscribed' | 'blocked')
 
 export interface SendResult {
   id: string
@@ -85,6 +92,8 @@ interface Options {
   maker: Maker
   mail: Mail
   timeZone: () => Promise<string>
+  /** The line to unsubscribe, in the language of the contact. */
+  lineFor: LineFor
 }
 
 interface NewEmail {
@@ -101,7 +110,7 @@ export type Sending = ReturnType<typeof createSending>
  * Sends emails to contacts. Everything that sends one goes through here: people, plugins, and the
  * parts of Vocator that do it by themselves.
  */
-export function createSending({ db, maker, mail, timeZone }: Options) {
+export function createSending({ db, maker, mail, timeZone, lineFor }: Options) {
   const checks: Check[] = []
   const listeners: Told[] = []
   const { publicUrl, plugins } = maker
@@ -187,21 +196,29 @@ export function createSending({ db, maker, mail, timeZone }: Options) {
       (await transaction
         .selectFrom('emailVersions')
         .innerJoin('emails', 'emails.id', 'emailId')
-        .select(['emailVersions.id', 'name', 'number', 'content'])
+        .select(['emailVersions.id', 'name', 'number', 'content', 'kind'])
         .where('emailId', '=', emailId)
         .orderBy('number', 'desc')
         .limit(1)
         .executeTakeFirst())
     if (!newest) return stop('no-email')
-    const { email: address } = await transaction
+    const { kind } = newest
+    const { email: address, language, ...state } = await transaction
       .selectFrom('contacts')
-      .select('email')
+      .select(['email', 'unsubscribedAt', 'blockedAt'])
+      .select(sql<string | null>`fields ->> 'language'`.as('language'))
       .where('id', '=', contactId)
       .executeTakeFirstOrThrow()
     if (!address) return stop('no-address')
+    // Right before it goes out, because someone can unsubscribe while it waits.
+    const refusal = refusalFor(state, kind)
+    if (refusal) {
+      await end(id, 'held', { problem: refusal }, transaction)
+      return { problem: refusal }
+    }
 
     const email: SentEmail = {
-      ...{ id, contactId, emailId, name: newest.name, version: newest.number },
+      ...{ id, contactId, emailId, name: newest.name, kind, version: newest.number },
       source: source.type === 'plugin' ? `plugin:${source.id}` : source.type,
     }
     for (const check of checks) {
@@ -212,18 +229,23 @@ export function createSending({ db, maker, mail, timeZone }: Options) {
     }
 
     const { subject, replyTo = '' } = withSources(newest.content)
-    const { html, plain, htmlId } = await findNewestHtml(transaction, newest.id)
+    const made = await findNewestHtml(transaction, newest.id)
+    const line = needsLine({ ...made, kind }) ? await lineFor(language) : null
+    const { html, plain, htmlId } = line ? withLine(made, line) : made
     const pieces = subject.map((part) => (part.type === 'text' ? part.text : part))
     const used = [...new Set([html, plain, pieces].flatMap(fieldsIn))]
     const person: Person = {
       ...(await readPerson(transaction, contactId, used, { values: plugins.values, timeZone })),
-      ...(used.includes(viewLink) && { [viewLink]: viewAddress(publicUrl, code) }),
+      ...Object.fromEntries(
+        Object.entries(linksFor(publicUrl, code)).filter(([link]) => used.includes(link)),
+      ),
     }
     await transaction
       .updateTable('sentEmails')
       .set({
         ...{ status: 'sending', startedAt: sql`now()`, tries: sql`tries + 1`, problem: null },
-        ...{ name: newest.name, version: newest.number, htmlId, address },
+        ...{ name: newest.name, version: newest.number, htmlId, address, kind },
+        line: line && JSON.stringify(line),
         ...{ subject: JSON.stringify(subject), filled: JSON.stringify(person) },
       })
       .where('id', '=', id)
@@ -234,6 +256,9 @@ export function createSending({ db, maker, mail, timeZone }: Options) {
         ...{ to: address, subject: fillSubject(subject, person), attachments: [] },
         ...{ html: fillHtml(html, person), text: fill(plain, person) },
         ...(replyTo.trim() && { replyTo: replyTo.trim() }),
+        ...(kind === 'marketing' && {
+          headers: inboxButton(unsubscribeAddress(publicUrl, code)),
+        }),
       },
     }
   }
@@ -351,6 +376,12 @@ export function createSending({ db, maker, mail, timeZone }: Options) {
     },
   }
 }
+
+/** Gives inboxes such as Gmail their own button to unsubscribe. With one click it needs https. */
+const inboxButton = (address: string): Record<string, string> => ({
+  'List-Unsubscribe': `<${address}>`,
+  ...(address.startsWith('https:') && { 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' }),
+})
 
 /** What someone has to change in the settings of Vocator or at the service. */
 const settingsProblems: SendProblem[] = ['no-service', 'key', 'access', 'sender', 'login', 'broken']

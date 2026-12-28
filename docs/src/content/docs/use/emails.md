@@ -11,7 +11,8 @@ HTML and use it somewhere else.
 
 ## Write an email
 
-1. Choose **New email** and give it a name. Only people who work in your Vocator see the name. When you have
+1. Choose **New email** and give it a name. Only people who work in your Vocator see the name. Choose the
+   [kind](#marketing-or-service), which you cannot change later. When you have
    [themes](themes.md), choose one. It starts with the theme for new emails. When there are
    [templates](#templates), choose what to start with.
 2. Under **Details**, write the subject and the preview text. The inbox shows the preview text after the
@@ -211,6 +212,37 @@ show rules of a theme for all elements of one kind, such as `h1 { }`. The previe
   [Email](email.md).
 - **Reply-to address:** when someone answers the email, the answer goes to the address of the sender. For another
   address, write it here.
+
+## Marketing or service
+
+Every email is one of two kinds. You see it below the name of the email.
+
+| | Marketing email | Service email |
+| --- | --- | --- |
+| For | News and offers | Something that someone did, such as an order |
+| Link to unsubscribe | Always | Only when you add it |
+| Someone who unsubscribed | Does not get it | Gets it |
+| Someone on [do not contact](contacts.md#do-not-contact) | Does not get it | Does not get it |
+
+Choose the kind when you make an email. You cannot change it later, but a copy can have another kind. Emails from
+before Vocator had the two kinds are marketing emails.
+
+Vocator checks this right before it sends. When someone does not get an email, their timeline says why.
+
+### The link to unsubscribe
+
+Put `{{email:unsubscribe_link}}` in the text, in the address of a button or link, or in your own code, also in a
+[theme](themes.md) or [pattern](patterns.md). When a marketing email does not have it, Vocator adds a short line with
+the link at the bottom. The preview shows that line.
+
+An administrator can change the line under **Settings**, **General**, in English and in Dutch. The words between `[` and
+`]` are the link. A contact gets the line in their own language. Without a language, the default country decides.
+
+The link opens a page that asks people to confirm with one click, because security scanners open every link in an
+email. After that they can say why, or subscribe again. The page has the look of the theme for everything new.
+
+Marketing emails also tell the inbox how to unsubscribe, so many inboxes show their own button for it. For
+that button, Vocator needs an address with `https://`.
 
 ## UTM tags
 
@@ -520,5 +552,5 @@ After you delete the contact, the page is gone. In a preview and a test, the lin
 ## Copy or delete
 
 The menu with the three dots has **Make a copy** and **Delete**. A copy starts with the draft and has no
-versions. When you delete an email, all its versions go too. You cannot undo that. What contacts already got stays
+versions. You choose its [kind](#marketing-or-service) again. When you delete an email, all its versions go too. You cannot undo that. What contacts already got stays
 in their timeline.

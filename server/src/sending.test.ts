@@ -1,14 +1,13 @@
-import type { Email } from '@vocator/emails'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { runBackground } from './background-commands.ts'
 import type { Content } from './email-content.ts'
-import type { Failure } from './mail.ts'
+import type { Failure, SendMail } from './mail.ts'
 import { readPerson } from './merge-values.ts'
 import { createTestDatabase, startVocator, type Send } from './testing.ts'
 
 const { db, drop } = await createTestDatabase()
-const mails: (Email & { to: string; replyTo?: string })[] = []
+const mails: Parameters<SendMail>[0][] = []
 /** What goes wrong with every email, until a test empties it. */
 let failure: Partial<Failure> | undefined
 let whileSending = async () => {}
@@ -406,4 +405,82 @@ test('dates and choices are in the language of the contact', async () => {
   expect(await read()).toBe('17 May 1990')
   expect(await read('nl')).toBe('17 mei 1990')
   expect(await read('not a language')).toBe('17 May 1990')
+})
+
+const linkIn = (html: string) => html.match(/\/unsubscribe\/[\w-]{32}/)?.[0] ?? ''
+const page = async (path: string, form?: Record<string, string>) => {
+  const response = await fetch(vocator.publicUrl + path, {
+    ...(form && { method: 'POST', body: new URLSearchParams(form) }),
+  })
+  return { status: response.status, headers: response.headers, html: await response.text() }
+}
+const stateOf = (id: string) =>
+  db
+    .selectFrom('contacts')
+    .select(['unsubscribedAt', 'unsubscribedReason', 'blockedAt', 'blockedReason'])
+    .where('id', '=', id)
+    .executeTakeFirstOrThrow()
+
+test('marketing always has a way to unsubscribe, and opening the page changes nothing', async () => {
+  const contact = await person({ fields: JSON.stringify({ language: 'nl' }) })
+  const email = await publish('News')
+  expect(await send(contact, email)).toMatchObject({ http: 201, status: 'sent' })
+  const [{ html, text, headers }] = mails as [(typeof mails)[number]]
+  const link = linkIn(html)
+  expect(html).toContain('Uitschrijven</a></div>')
+  expect(html.indexOf(link)).toBeLessThan(html.indexOf('</body>'))
+  expect(text).toContain(link)
+  expect(headers!['List-Unsubscribe']).toMatch(new RegExp(`^<https?://.*${link}>$`))
+
+  expect((await page(link)).html).toContain('<button')
+  expect((await stateOf(contact)).unsubscribedAt).toBe(null)
+  // As the button of an inbox does it.
+  expect((await page(link, { 'List-Unsubscribe': 'One-Click' })).status).toBe(200)
+  expect((await stateOf(contact)).unsubscribedAt).toBeInstanceOf(Date)
+  await page(link, { do: 'unsubscribe' })
+  await page(link, { do: 'reason', reason: ' Too <many> ' })
+  expect((await stateOf(contact)).unsubscribedReason).toBe('Too <many>')
+
+  mails.length = 0
+  expect(await send(contact, email)).toMatchObject({ status: 'held', problem: 'unsubscribed' })
+  expect(mails).toEqual([])
+  await page(link, { do: 'undo' })
+  expect(await stateOf(contact)).toMatchObject({ unsubscribedAt: null, unsubscribedReason: null })
+  expect(await send(contact, email)).toMatchObject({ status: 'sent' })
+  expect((await page(`/unsubscribe/${'x'.repeat(32)}`, {})).status).toBe(404)
+
+  const { rows } = await sql<{ kind: string; details: any }>`
+    select kind, details from contact_events
+    where contact_id = ${contact} and kind like 'contact.%subscribed' order by at`.execute(db)
+  expect(rows).toEqual([
+    {
+      kind: 'contact.unsubscribed',
+      details: { why: 'Too <many>', email: expect.objectContaining({ id: email, version: 1 }) },
+    },
+    { kind: 'contact.subscribed', details: { email: expect.objectContaining({ id: email }) } },
+  ])
+})
+
+test('service emails reach who unsubscribed, and nothing reaches who is blocked', async () => {
+  const contact = await person()
+  const made = await admin('/auth/api/emails', { json: { name: 'Welcome', kind: 'service' } })
+  const email = await publish('Order', (await made.json()).id)
+  const set = async (way: string, reason?: string) =>
+    (await admin(`/auth/api/contacts/${contact}/contactable`, { json: { way, reason } })).status
+  expect(await set('unsubscribed')).toBe(200)
+  expect(await send(contact, email)).toMatchObject({ status: 'sent' })
+  expect(mails[0]!.html).not.toContain('/unsubscribe/')
+  expect(mails[0]!.headers).toBe(undefined)
+  expect(await set('subscribed')).toBe(400)
+  expect(await set('subscribed', 'Asked by phone')).toBe(200)
+
+  expect(await set('blocked', 'Asked for it')).toBe(200)
+  expect(await stateOf(contact)).toMatchObject({ blockedReason: 'Asked for it' })
+  expect(await send(contact, email)).toMatchObject({ status: 'held', problem: 'blocked' })
+  expect(await set('unblocked')).toBe(200)
+  expect(await send(contact, email)).toMatchObject({ status: 'sent' })
+  const refused = await writer(`/auth/api/contacts/${contact}/contactable`, {
+    json: { way: 'blocked' },
+  })
+  expect(refused.status).toBe(403)
 })

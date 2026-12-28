@@ -52,6 +52,14 @@ const en = {
       other: `Exported in a file with ${shown} contacts`,
     }),
   anotherContact: 'another contact',
+  contactable: {
+    'contact.unsubscribed': 'Unsubscribed',
+    'contact.subscribed': 'Subscribed again',
+    'contact.blocked': 'Do not contact',
+    'contact.unblocked': 'Contact allowed again',
+  },
+  /** With the link in the email of this name. */
+  withEmail: (email: string) => `Link in the email ${email}`,
   /** With the name of the form. */
   sent: (form: string) => `Sent the form ${form}`,
   /** What the merged contact had, and what did not stay. */
@@ -163,6 +171,13 @@ const nl: typeof en = {
       other: `Geëxporteerd in een bestand met ${shown} contacten`,
     }),
   anotherContact: 'een ander contact',
+  contactable: {
+    'contact.unsubscribed': 'Uitgeschreven',
+    'contact.subscribed': 'Weer ingeschreven',
+    'contact.blocked': 'Niet contacteren',
+    'contact.unblocked': 'Contact weer toegestaan',
+  },
+  withEmail: (email) => `Link in de e-mail ${email}`,
   sent: (form) => `Verstuurde het formulier ${form}`,
   notKept: 'Niet gebleven',
 

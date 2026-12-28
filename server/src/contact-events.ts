@@ -63,7 +63,7 @@ export interface ContactChanges {
   problem?: string
   /** Why something of a plugin held the email back. */
   held?: { text: string; texts?: Record<string, string> }
-  /** What caused it, in the words of a plugin. */
+  /** What caused it, in the words of a plugin or of who did it. */
   why?: string
   /** Who was merged into this contact. */
   merged?: string
@@ -79,6 +79,7 @@ interface NewEvent {
   /** One of a plugin looks like `hello:greeted`. */
   kind:
     | `contact.${'added' | 'changed' | 'merged' | 'different' | 'exported'}`
+    | `contact.${'unsubscribed' | 'subscribed' | 'blocked' | 'unblocked'}`
     | `segment.${'joined' | 'left'}`
     | 'form.sent'
     | `email.${'sent' | 'waiting' | 'failed' | 'held' | 'unclear'}`

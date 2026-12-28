@@ -1,5 +1,6 @@
 import { api, ApiError } from '@vocator/plugin-kit/screen'
 import { useState, useSyncExternalStore } from 'react'
+import type { EmailKind } from '../../../server/src/unsubscribing.ts'
 import type { Block, Content, Part, Person, Problem } from '../../../server/src/email-content.ts'
 
 export type { Block, Content, Part, Person, Problem }
@@ -17,6 +18,7 @@ export interface Version {
 export interface Email {
   id: string
   name: string
+  kind: EmailKind
   draft: Content
   revision: string
   /** The revision that became the newest version. */

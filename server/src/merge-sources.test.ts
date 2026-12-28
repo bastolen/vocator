@@ -65,7 +65,10 @@ const deleteField = (id: string) =>
 
 test('the editor gets every contact field, and the label and value of a choice', async () => {
   const [contact, email] = await json('/merge-sources')
-  expect(email).toMatchObject({ id: 'email', fields: [{ id: 'email:view_online_link' }] })
+  expect(email).toMatchObject({
+    id: 'email',
+    fields: [{ id: 'email:view_online_link' }, { id: 'email:unsubscribe_link' }],
+  })
   expect(contact).toMatchObject({ id: 'contact', title: 'Contact' })
   const ids = contact.fields.map(({ id }: { id: string }) => id)
   expect(ids.slice(0, 5)).toEqual(
@@ -225,8 +228,9 @@ test('a version from before still fills in its fields, also after putting it bac
     const query = `version=${version}&person=${person}`
     return (await admin(`/auth/api/emails/${id}/preview?${query}`)).text()
   }
-  expect(await preview('sample')).toBe('Hi Noorhttps://a.com/?a=Bakker')
-  expect(await preview('nobody')).toBe('Hi youhttps://a.com/?a=')
+  // It also gets the line to unsubscribe now.
+  expect(await preview('sample')).toMatch(/^Hi Noorhttps:\/\/a\.com\/\?a=Bakker<div.*>Unsubscribe</)
+  expect(await preview('nobody')).toMatch(/^Hi youhttps:\/\/a\.com\/\?a=<div/)
 
   const now = await json(`/emails/${id}`)
   const back = await admin(`/auth/api/emails/${id}/put-back`, {
