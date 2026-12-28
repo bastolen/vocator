@@ -20,19 +20,20 @@ import {
 } from '@vocator/ui-kit'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import type { CampaignStart } from '../../../server/src/campaign-content.ts'
 import { isolate, Named } from '../forms/form-menu.tsx'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import type { State } from './live.tsx'
-import { FormChoice } from './step-panel.tsx'
+import { newStart, StartChoice } from './start-choice.tsx'
 import { useChoices } from './use-choices.ts'
 import { CampaignUses } from './uses.tsx'
 import { campaignWords } from './words.ts'
 
 interface Props {
   campaign: { id: string; name: string; status: State['status'] }
-  /** The form that it starts with now, when that is known. */
-  form?: string
+  /** What it starts with now, when that is known. */
+  startNow?: CampaignStart
   /** For a campaign that is open: saves what is still on its way, and says whether that worked. */
   beforeCopy?: () => Promise<boolean>
   /** Shows the versions, for a campaign that was live. */
@@ -42,7 +43,14 @@ interface Props {
 }
 
 /** The name, a copy and deleting, for whoever may do that. */
-export function CampaignMenu({ campaign, form, beforeCopy, onVersions, onRenamed, onDeleted }: Props) {
+export function CampaignMenu({
+  campaign,
+  startNow,
+  beforeCopy,
+  onVersions,
+  onRenamed,
+  onDeleted,
+}: Props) {
   const text = useWords(campaignWords)
   const own = useWords(words)
   const { may } = useUser()
@@ -76,10 +84,10 @@ export function CampaignMenu({ campaign, form, beforeCopy, onVersions, onRenamed
       onClose()
       onRenamed()
     })
-  const copy = (name: string, form?: string) =>
+  const copy = (name: string, start: CampaignStart) =>
     run(async () => {
       if (beforeCopy && !(await beforeCopy())) return onClose()
-      const json = { name, start: { type: 'form', form } }
+      const json = { name, start }
       const copy = await api<{ id: string }>(`/campaigns/${id}/copy`, { json })
       toast({ title: text.copied(isolate(name.trim())) })
       onClose()
@@ -100,7 +108,7 @@ export function CampaignMenu({ campaign, form, beforeCopy, onVersions, onRenamed
       {open === 'rename' && (
         <Named {...{ busy, problem, onClose }} title={text.rename} name={name} onSave={rename} />
       )}
-      {open === 'copy' && <Copy {...{ busy, problem, onClose, form }} name={name} onCopy={copy} />}
+      {open === 'copy' && <Copy {...{ busy, problem, onClose, startNow }} name={name} onCopy={copy} />}
       {open === 'delete' && (
         <DeleteDialog
           open
@@ -121,30 +129,30 @@ export function CampaignMenu({ campaign, form, beforeCopy, onVersions, onRenamed
 /** A copy can start with something else, so this asks for that again. */
 function Copy({
   name: first,
-  form: now,
+  startNow = newStart('form'),
   busy,
   problem,
   onClose,
   onCopy,
 }: {
   name: string
-  form?: string
+  startNow?: CampaignStart
   busy: boolean
   problem?: string
   onClose: () => void
-  onCopy: (name: string, form?: string) => void
+  onCopy: (name: string, start: CampaignStart) => void
 }) {
   const text = useWords(campaignWords)
   const own = useWords(words)
   const [name, setName] = useState(text.copyOf(first).slice(0, 200))
-  const [form, setForm] = useState(now ?? '')
-  const forms = useChoices().data?.forms ?? []
+  const [start, setStart] = useState(startNow)
+  const choices = useChoices().data
   return (
     <Dialog
       large
       open
       onClose={onClose}
-      onSubmit={() => onCopy(name, form || undefined)}
+      onSubmit={() => onCopy(name, start)}
       title={text.copy}
       intro={text.copyText}
       actions={
@@ -168,13 +176,7 @@ function Copy({
           value={name}
           onChange={({ target }) => setName(target.value)}
         />
-        <FormChoice
-          forms={forms}
-          hint={text.startHint}
-          later={text.startLater}
-          value={forms.some(({ id }) => id === form) ? form : ''}
-          onChange={setForm}
-        />
+        <StartChoice {...{ start, choices }} onChange={setStart} />
       </Stack>
     </Dialog>
   )

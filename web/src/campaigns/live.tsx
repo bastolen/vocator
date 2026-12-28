@@ -17,6 +17,7 @@ import {
   useWords,
 } from '@vocator/ui-kit'
 import { useState } from 'react'
+import type { CampaignStart } from '../../../server/src/campaign-content.ts'
 import type { CampaignState, RunCounts, VersionRow } from '../../../server/src/campaign-live.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
@@ -78,6 +79,7 @@ export function GoLive({
   id,
   state,
   revision,
+  startsWith,
   hasEmails,
   onClose,
   onDone,
@@ -85,6 +87,7 @@ export function GoLive({
   id: string
   state: State
   revision: string
+  startsWith: CampaignStart['type']
   hasEmails: boolean
   onClose: () => void
   onDone: (version: number) => void
@@ -104,6 +107,7 @@ export function GoLive({
   const errorOf = (moment: DayAndTime) =>
     isAsked && missing(moment) ? text.problems['no-date'] : undefined
   const next = number(state.next)
+  const isSegment = startsWith === 'segment'
   const { runsNow } = state.counts
   const cannotSend = hasEmails && !may('emails.send')
   async function save() {
@@ -122,7 +126,13 @@ export function GoLive({
       onClose={onClose}
       onSubmit={save}
       title={text.goLiveTitle(next)}
-      intro={text.goLiveText}
+      intro={
+        isSegment
+          ? text.goLiveSegment
+          : startsWith === 'plugin'
+            ? text.goLivePlugin
+            : text.goLiveText
+      }
       actions={
         <>
           <Button type="button" kind="second" onClick={onClose}>
@@ -139,6 +149,7 @@ export function GoLive({
         {cannotSend && <Notice tone="wait">{text.needsSend}</Notice>}
         {state.pause && <Notice>{text.livePaused}</Notice>}
         {state.plan && <Notice>{text.replacesPlan(date(state.plan.at, planned))}</Notice>}
+        {isSegment && <WhoStarts id={id} later={Boolean(at)} />}
         <Radios
           label={text.when}
           options={[
@@ -186,6 +197,15 @@ export function GoLive({
       </Stack>
     </Dialog>
   )
+}
+
+/** How many people in the segment start as soon as the draft goes live. */
+function WhoStarts({ id, later }: { id: string; later: boolean }) {
+  const text = useWords(campaignWords)
+  const { number } = useLanguage()
+  const people = useApi<{ people: number }>(`/campaigns/${id}/present`).data?.people
+  if (people === undefined) return null
+  return <Notice>{text[later ? 'startThen' : 'startNow'](people, number(people))}</Notice>
 }
 
 /** Asks what happens to whoever is in it now. For a campaign that stopped, it only ends those. */

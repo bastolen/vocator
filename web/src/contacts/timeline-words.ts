@@ -81,6 +81,7 @@ const en = {
   /** Another system, which used the API. */
   byForm: 'Form',
   byCampaign: 'Campaign',
+  byJoining: 'Joined segment',
   /** The link to what someone sent. */
   entry: 'Form entry',
   byApp: (app: string) => `App ${app}`,
@@ -209,6 +210,7 @@ const nl: typeof en = {
   byImport: 'Import ',
   byForm: 'Formulier',
   byCampaign: 'Campagne',
+  byJoining: 'In segment gekomen',
   entry: 'Inzending',
   byApp: (app) => `App ${app}`,
   byPlugin: (plugin) => `Plugin ${plugin}`,

@@ -6,6 +6,11 @@ const en = {
   nameHint: 'Only people who work in this Vocator see it.',
   startsWith: 'What starts it',
   startHint: 'You can choose another form later.',
+  formStartText: 'The steps can use the answers of the form.',
+  segmentStart: 'Someone joins a segment',
+  segmentStartText: 'By the rules of the segment, or because someone adds them.',
+  segmentStartHint: 'You can choose another segment later.',
+  segmentLater: 'Choose a segment later',
   startLater: 'Choose a form later',
   made: (name: string) => `${name} is made`,
   none: 'No campaigns yet',
@@ -89,11 +94,54 @@ const en = {
   answersText: 'The answers stay as they were when this person sent the form.',
   noAnswers: 'This form has no questions yet.',
   tag: (tag: string) => `In an email: ${tag}`,
+  segment: 'Segment',
+  segmentJoined: 'Joined segment',
+  chooseSegment: 'Choose a segment',
+  segmentHint: 'Everyone who joins this segment starts the campaign.',
+  inSegment: (count: number, shown: string) =>
+    count === 1 ? '1 contact in it now' : `${shown} contacts in it now`,
+  openSegment: 'Open segment',
+  segmentText: 'This stays as it was when this person joined the segment.',
+  segmentName: 'Name of the segment',
+  joinedOn: 'Joined the segment on',
+  startPresent: 'Whoever is in the segment already starts too',
+  pluginStart: 'Something in a plugin',
+  fromPlugin: (plugin: string) => `From ${plugin}.`,
+  givenText: 'This stays as it was when the campaign started for this person.',
+  nothingGiven: 'Only the fields of the contact.',
+  ofStart: 'What came with the start',
+  startPresentHint: 'That happens as soon as the campaign goes live.',
+  endOnLeave: 'End the run when someone leaves the segment',
+  endOnLeaveHint: 'Without this, they still get the rest of the steps.',
+  joinAgainHint:
+    'With this, joining the segment again starts it again. Without this, each contact goes through it once.',
+
+  // Adding someone by hand
+  addPerson: 'Add to campaign',
+  addPersonText: (name: string) => `${name} starts right away, at the first step.`,
+  addPeopleText: 'They start right away, at the first step.',
+  whichCampaign: 'Campaign',
+  chooseCampaign: 'Choose a campaign',
+  campaignNeeded: 'Choose a campaign.',
+  byHandHint: 'Nothing comes with the start, so emails show their default text instead of an answer.',
+  noneLive: 'No campaign is live now',
+  noneLiveText: 'Put a campaign live first. Then you can add contacts to it.',
+  toCampaigns: 'To campaigns',
+  results: {
+    started: (name: string): string => `${name} starts the campaign`,
+    kept: (name: string): string => `${name} starts as soon as the campaign goes on`,
+    before: (name: string): string => `${name} went through this campaign before`,
+    busy: (name: string): string => `${name} is still in this campaign`,
+  },
+  resultsText: {
+    before: 'In this campaign, each contact starts once.',
+    busy: 'In this campaign, a contact can only be in it once at the same time.',
+  },
 
   // Email
   email: 'Email',
   chooseEmail: 'Choose an email',
-  emailHint: 'You can use the answers of the form in it.',
+  emailHint: 'It can use what comes with the start, such as the answers of a form.',
   openEmail: 'Open email',
   newEmail: 'New email',
   makeEmail: 'Make email',
@@ -116,7 +164,7 @@ const en = {
   date: 'Date',
   field: 'Which date',
   chooseField: 'Choose a date',
-  noDates: 'The form and your contacts have no dates.',
+  noDates: 'There are no dates to choose from.',
   ofEntry: 'Answers of the form',
   ofContact: 'Contact',
   days: 'Days',
@@ -242,7 +290,7 @@ const en = {
   pausedBy: (when: string, who: string) => `Paused since ${when} by ${who}.`,
   pausedItself: (when: string) => `Vocator paused this campaign on ${when}.`,
   pausedWhy: (runs: string) => `Within an hour, a step did not work for ${runs} runs.`,
-  pausedText: 'Nobody goes on to a next step, and new form entries are kept.',
+  pausedText: 'Nobody goes on to a next step, and whoever would start now is kept.',
   continue: 'Continue',
   continueTitle: 'Continue this campaign?',
   continueText: 'Everyone goes on where they were.',
@@ -258,11 +306,11 @@ const en = {
   waitsLonger: 'Wait longer',
   waitsLongerText: 'All waits last longer by the time of the pause, also those until a date.',
   kept: (count: number, shown: string): string =>
-    count === 1 ? '1 form entry was kept' : `${shown} form entries were kept`,
+    count === 1 ? '1 new start was kept' : `${shown} new starts were kept`,
   keptStart: 'Let them start now',
   keptStartText: 'Their waits count from now.',
   keptLeave: 'Leave them out',
-  keptLeaveText: 'The entries stay with the form, but do not start this campaign.',
+  keptLeaveText: 'They do not start this campaign for this any more.',
 
   // Runs that stay at a step
   seeFailed: 'See what does not work',
@@ -294,6 +342,18 @@ const en = {
   goLive: 'Put live',
   goLiveTitle: (version: string) => `Put version ${version} live?`,
   goLiveText: 'From then on, everyone who sends the form gets this version.',
+  goLiveSegment: 'From then on, everyone who joins the segment gets this version.',
+  goLivePlugin: 'From then on, everyone who starts gets this version.',
+  startNow: (count: number, shown: string) =>
+    count === 0
+      ? 'Nobody starts right away.'
+      : count === 1
+        ? '1 contact who is in the segment now starts right away.'
+        : `${shown} contacts who are in the segment now start right away.`,
+  startThen: (count: number, shown: string) =>
+    count === 1
+      ? 'Whoever is in the segment at that moment starts then. Now that is 1 contact.'
+      : `Whoever is in the segment at that moment starts then. Now that are ${shown} contacts.`,
   needsSend: 'This campaign has emails. To put it live, your role also needs Send for emails.',
   isLive: (version: string) => `Version ${version} is live`,
   sameAsLive: 'This is already live, nothing has changed',
@@ -383,6 +443,11 @@ const nl: CampaignWords = {
   nameHint: 'Alleen mensen die in deze Vocator werken zien dit.',
   startsWith: 'Waarmee het begint',
   startHint: 'Je kunt later een ander formulier kiezen.',
+  formStartText: 'De stappen kunnen de antwoorden van het formulier gebruiken.',
+  segmentStart: 'Iemand komt in een segment',
+  segmentStartText: 'Door de regels van het segment, of omdat iemand diegene toevoegt.',
+  segmentStartHint: 'Je kunt later een ander segment kiezen.',
+  segmentLater: 'Later een segment kiezen',
   startLater: 'Later een formulier kiezen',
   made: (name) => `${name} is gemaakt`,
   none: 'Nog geen campagnes',
@@ -462,10 +527,53 @@ const nl: CampaignWords = {
   answersText: 'De antwoorden blijven zoals ze waren toen deze persoon het formulier verstuurde.',
   noAnswers: 'Dit formulier heeft nog geen vragen.',
   tag: (tag) => `In een e-mail: ${tag}`,
+  segment: 'Segment',
+  segmentJoined: 'In segment gekomen',
+  chooseSegment: 'Kies een segment',
+  segmentHint: 'Voor iedereen die in dit segment komt, begint de campagne.',
+  inSegment: (count, shown) =>
+    count === 1 ? 'nu 1 contact erin' : `nu ${shown} contacten erin`,
+  openSegment: 'Segment openen',
+  segmentText: 'Dit blijft zoals het was toen deze persoon in het segment kwam.',
+  segmentName: 'Naam van het segment',
+  joinedOn: 'In het segment gekomen op',
+  startPresent: 'Wie al in het segment zit, begint ook',
+  pluginStart: 'Iets in een plugin',
+  fromPlugin: (plugin) => `Van ${plugin}.`,
+  givenText: 'Dit blijft zoals het was toen de campagne voor deze persoon begon.',
+  nothingGiven: 'Alleen de velden van het contact.',
+  ofStart: 'Wat met de start meekwam',
+  startPresentHint: 'Dat gebeurt zodra de campagne live gaat.',
+  endOnLeave: 'De doorloop beëindigen als iemand het segment verlaat',
+  endOnLeaveHint: 'Zonder dit krijgt diegene de rest van de stappen nog.',
+  joinAgainHint:
+    'Hiermee begint iemand die opnieuw in het segment komt ook opnieuw. Zonder dit doorloopt elk contact de campagne één keer.',
+
+  addPerson: 'Aan campagne toevoegen',
+  addPersonText: (name) => `${name} begint meteen, bij de eerste stap.`,
+  addPeopleText: 'Ze beginnen meteen, bij de eerste stap.',
+  whichCampaign: 'Campagne',
+  chooseCampaign: 'Kies een campagne',
+  campaignNeeded: 'Kies een campagne.',
+  byHandHint:
+    'Er komt niets mee met de start, dus e-mails tonen hun standaardtekst in plaats van een antwoord.',
+  noneLive: 'Er is nu geen campagne live',
+  noneLiveText: 'Zet eerst een campagne live. Daarna kun je er contacten aan toevoegen.',
+  toCampaigns: 'Naar campagnes',
+  results: {
+    started: (name) => `${name} begint aan de campagne`,
+    kept: (name) => `${name} begint zodra de campagne verdergaat`,
+    before: (name) => `${name} heeft deze campagne al doorlopen`,
+    busy: (name) => `${name} zit nog in deze campagne`,
+  },
+  resultsText: {
+    before: 'In deze campagne begint elk contact één keer.',
+    busy: 'In deze campagne kan een contact maar één keer tegelijk zitten.',
+  },
 
   email: 'E-mail',
   chooseEmail: 'Kies een e-mail',
-  emailHint: 'Je kunt de antwoorden van het formulier erin gebruiken.',
+  emailHint: 'Die kan gebruiken wat met de start meekomt, zoals de antwoorden van een formulier.',
   openEmail: 'E-mail openen',
   newEmail: 'Nieuwe e-mail',
   makeEmail: 'E-mail maken',
@@ -487,7 +595,7 @@ const nl: CampaignWords = {
   date: 'Datum',
   field: 'Welke datum',
   chooseField: 'Kies een datum',
-  noDates: 'Het formulier en je contacten hebben geen datums.',
+  noDates: 'Er zijn geen datums om uit te kiezen.',
   ofEntry: 'Antwoorden van het formulier',
   ofContact: 'Contact',
   days: 'Dagen',
@@ -610,7 +718,7 @@ const nl: CampaignWords = {
   pausedBy: (when, who) => `Gepauzeerd sinds ${when} door ${who}.`,
   pausedItself: (when) => `Vocator heeft deze campagne gepauzeerd op ${when}.`,
   pausedWhy: (runs) => `Binnen een uur werkte een stap niet bij ${runs} doorlopen.`,
-  pausedText: 'Niemand gaat verder naar een volgende stap, en nieuwe inzendingen worden bewaard.',
+  pausedText: 'Niemand gaat verder naar een volgende stap, en wie nu zou beginnen, wordt bewaard.',
   continue: 'Hervatten',
   continueTitle: 'Deze campagne hervatten?',
   continueText: 'Iedereen gaat verder waar die was.',
@@ -627,11 +735,11 @@ const nl: CampaignWords = {
   waitsLongerText:
     'Elke wachttijd duurt zoveel langer als de pauze duurde, ook het wachten tot een datum.',
   kept: (count, shown) =>
-    count === 1 ? '1 inzending is bewaard' : `${shown} inzendingen zijn bewaard`,
+    count === 1 ? '1 nieuwe start is bewaard' : `${shown} nieuwe starts zijn bewaard`,
   keptStart: 'Nu laten beginnen',
   keptStartText: 'Hun wachttijden tellen vanaf nu.',
   keptLeave: 'Niet laten beginnen',
-  keptLeaveText: 'De inzendingen blijven bij het formulier, maar beginnen niet aan deze campagne.',
+  keptLeaveText: 'Ze beginnen hiervoor niet meer aan deze campagne.',
 
   seeFailed: 'Bekijken wat niet werkt',
   failedTitle: 'Stappen die niet werken',
@@ -667,6 +775,18 @@ const nl: CampaignWords = {
   goLive: 'Live zetten',
   goLiveTitle: (version) => `Versie ${version} live zetten?`,
   goLiveText: 'Vanaf dan krijgt iedereen die het formulier verstuurt deze versie.',
+  goLiveSegment: 'Vanaf dan krijgt iedereen die in het segment komt deze versie.',
+  goLivePlugin: 'Vanaf dan krijgt iedereen die begint deze versie.',
+  startNow: (count, shown) =>
+    count === 0
+      ? 'Er begint niemand meteen.'
+      : count === 1
+        ? '1 contact dat nu in het segment zit, begint meteen.'
+        : `${shown} contacten die nu in het segment zitten, beginnen meteen.`,
+  startThen: (count, shown) =>
+    count === 1
+      ? 'Wie op dat moment in het segment zit, begint dan. Nu is dat 1 contact.'
+      : `Wie op dat moment in het segment zit, begint dan. Nu zijn dat ${shown} contacten.`,
   needsSend:
     'Deze campagne heeft e-mails. Om die live te zetten, heeft je rol ook Versturen voor e-mails nodig.',
   isLive: (version) => `Versie ${version} is live`,
