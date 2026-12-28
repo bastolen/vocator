@@ -20,6 +20,7 @@ function open(service: object = {}, answer = () => Response.json({})) {
       asked.push(String(url))
       return answer()
     }
+    if (String(url).endsWith('/mail/domain')) return Response.json({ check: null })
     const example = {
       ...{ id: 'example', title: 'Example', description: 'With a key', fields: [], env: [] },
       ...{ saved: {}, ...service },

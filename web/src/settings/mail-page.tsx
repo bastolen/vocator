@@ -21,6 +21,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type { OpensWay } from '../../../server/src/email-following.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
+import { DomainCheck } from './domain-check.tsx'
 
 type Security = 'tls' | 'starttls'
 
@@ -121,6 +122,7 @@ export function MailPage({ reloadSession }: { reloadSession: () => void }) {
             ) : (
               <Overview data={data} />
             )}
+            <DomainCheck key={`${data.version} ${data.service}`} />
             <Reports data={data} reload={mail.reload} />
             <Pace key={data.pace.version} pace={data.pace} reload={mail.reload} />
             <Following

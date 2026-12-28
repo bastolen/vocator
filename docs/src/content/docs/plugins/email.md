@@ -190,6 +190,35 @@ addMailProvider({
 The same report may come in more than once. When `send` already hears that the address is wrong, add `bounce` to the
 error, with the same `reason`, `permanent` and `answer`.
 
+### Check the domain
+
+Add `checkDomain` when your service can tell whether SPF and DKIM are right for a domain. The
+[domain check](../use/email.md#domain-check) then shows what it says, with the records to add:
+
+```ts title="src/server.ts"
+addMailProvider({
+  // …
+  async checkDomain({ key }, { domain }, { findTxt }) {
+    const { spf, dkim } = await askExampleMail(key, domain)
+    const record = { type: 'TXT', name: dkim.name, value: dkim.value } as const
+    return {
+      spf: spf.valid ? { state: 'good' } : { state: 'wrong', why: 'missing' },
+      dkim: dkim.valid ? { state: 'good' } : { state: 'wrong', why: 'missing', records: [record] },
+    }
+  },
+})
+```
+
+| Part | What it is for |
+| --- | --- |
+| `state` | `good`, `advice` when it can be stronger, `wrong`, or `unknown` when your service does not say it |
+| `why` | The reason, which Vocator shows in the language of the reader. The type `DomainWhy` lists them |
+| `records` | What to add to the DNS, with the whole name |
+| `findTxt` | Finds the TXT records with a name, for what your service does not tell |
+
+Throw an error with a `problem`, as in `send`, when the service does not answer. Without `checkDomain`, Vocator looks in the
+DNS itself, and asks people for the name of the DKIM record. It always looks up DMARC itself.
+
 - A plugin adds one service. It cannot replace or change one of Vocator.
 - An administrator still has to choose it, so nothing changes when they add your plugin.
 - For the settings in `.env`, Docker Compose has to pass on their names. Tell people to add them to a

@@ -376,6 +376,20 @@ const en = {
       label: 'Reports of emails turned on',
       sentence: (who) => `${who} turned on the reports of the mail service`,
     },
+    'mail.dkim': {
+      label: 'Name of the DKIM record changed',
+      sentence: (who, _, { to }) =>
+        to
+          ? `${who} changed the name of the DKIM record to ${to}`
+          : `${who} removed the name of the DKIM record`,
+    },
+    'mail.warning': {
+      label: 'Warning about the domain',
+      sentence: (who, _, { part, domain, dismissed }) =>
+        dismissed
+          ? `${who} dismissed the warning about ${String(part).toUpperCase()} of ${domain}`
+          : `${who} brought back the warning about ${String(part).toUpperCase()} of ${domain}`,
+    },
     'pattern.made': {
       label: 'Pattern made',
       sentence: (who, what) => `${who} made the pattern ${what}`,
@@ -1066,6 +1080,20 @@ const nl: typeof en = {
     'mail.reports': {
       label: 'Rapporten van e-mails aangezet',
       sentence: (who) => `${who} heeft de rapporten van de maildienst aangezet`,
+    },
+    'mail.dkim': {
+      label: 'Naam van DKIM-record gewijzigd',
+      sentence: (who, _, { to }) =>
+        to
+          ? `${who} wijzigde de naam van het DKIM-record in ${to}`
+          : `${who} haalde de naam van het DKIM-record weg`,
+    },
+    'mail.warning': {
+      label: 'Waarschuwing over het domein',
+      sentence: (who, _, { part, domain, dismissed }) =>
+        dismissed
+          ? `${who} negeerde de waarschuwing over ${String(part).toUpperCase()} van ${domain}`
+          : `${who} zette de waarschuwing over ${String(part).toUpperCase()} van ${domain} terug`,
     },
     'pattern.made': {
       label: 'Patroon gemaakt',

@@ -43,6 +43,9 @@ sidebar:
 - **Bounces.** `mail-reports.ts` takes the reports of mail services under `/webhooks/mail`, and `bounces.ts` decides what
   they change. The mail provider reads them, such as `ses.ts` with `sns.ts` for the signature of Amazon. Everything finds
   its email with `service_id`, which is the name of the service and the id that it gave.
+- **Domain check.** `domain-records.ts` judges the records in the DNS, and `domain-check.ts` keeps the last result for each
+  domain and mail service, with the warnings that someone dismissed. A mail provider with `checkDomain` answers for SPF
+  and DKIM itself.
 - **Unsubscribing.** `setContactable` in `unsubscribing.ts` is the only way to change who gets emails, so the timeline
   always says why. `unsubscribe-page.ts` is the page for people, and `unsubscribe-line.ts` adds the line to an email.
 - **Contacts.** `contacts.ts` has the routes, and the rules for a shared email address are in the database

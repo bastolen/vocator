@@ -30,6 +30,52 @@ You can do this 20 times in an hour. Vocator can ask for your password first.
 When you choose another service, Vocator keeps the settings of the first one, so you can go back. That
 is a change too, so it sends a test email.
 
+## Domain check
+
+Gmail, Yahoo and Outlook.com look at three things before they trust an email. They ask all three of large senders, and
+Outlook.com refuses emails without them from 5,000 a day. Vocator checks them for the domain of your sender, without
+sending an email:
+
+| Part | What it does |
+| --- | --- |
+| SPF | Says which servers may send for your domain |
+| DKIM | Signs each email, so nobody can change it on the way |
+| DMARC | Says what inboxes do with fakes of your domain |
+
+When something is not right, Vocator shows which record to add at the company that manages your domain. It looks again
+when you open the page and the last check is more than ten minutes old, when you choose **Check again**, and with the
+command [`domain:check`](../install/commands.md#check-the-domain). The dashboard shows what is wrong too.
+
+The check never stops an email. Choose **Dismiss** when you know better. That warning then stays away for everyone, until
+the result changes.
+
+### DMARC
+
+Vocator suggests the strongest setting, `p=reject`, which makes inboxes refuse fakes. A weaker one counts as right too.
+
+:::caution
+`p=reject` also stops other emails from your domain when their SPF or DKIM is not right, such as those of your invoices or
+your website. Check those first.
+:::
+
+A domain such as `news.example.com` without a DMARC record follows the one of `example.com`.
+
+### With Amazon SES and Mailjet
+
+These services tell Vocator themselves whether SPF and DKIM are right. For Amazon SES, the key needs
+[one more right](#amazon-ses) for that. Without it, sending works, and SPF and DKIM are **Not known**.
+
+Amazon SES takes care of SPF with its own domain. When you set up a custom MAIL FROM domain there, Vocator checks that one.
+
+### With SMTP
+
+Vocator looks up SPF in the DNS. It cannot see whether the servers of your mail provider are in the record, so ask your
+provider what has to be in it.
+
+Only your mail server knows the name of its DKIM record. Your provider can tell you, or look in an email that you got from
+that server: the header `DKIM-Signature` has `s=mail` and `d=example.com`, and the name is then
+`mail._domainkey.example.com`. Fill it in under **DKIM**.
+
 ## Sending speed
 
 **Most emails per second** says how fast emails to contacts go out, for all [broadcasts](emails.md#send-it-to-segments)
@@ -37,6 +83,11 @@ together. It starts at 10, and can be from 1 to 1,000. Your mail service says ho
 the maximum send rate.
 
 An email that you send to one contact does not wait for this.
+
+:::tip
+Inboxes do not know a new domain yet, and can put many emails at once from it in the spam folder. Start with a small
+[segment](segments.md) of people who know you well, and send to more people each week. Vocator has no limit for this.
+:::
 
 ## Opens and clicks
 
@@ -69,7 +120,8 @@ Vocator in Docker, every mail server is on another computer.
 1. Open Amazon SES in the region that you want to use, and verify the domain or address of the sender
    there. Each region has its own list.
 2. Make a user in IAM that is only for Vocator, without access to the console, and give it this policy.
-   It can then send email from this one address, and nothing else:
+   It can then send email from this one address, see whether your domain is right for the
+   [domain check](#domain-check), and nothing else:
 
    ```json
    {
@@ -80,6 +132,11 @@ Vocator in Docker, every mail server is on another computer.
          "Action": "ses:SendEmail",
          "Resource": "*",
          "Condition": { "StringEquals": { "ses:FromAddress": "vocator@example.com" } }
+       },
+       {
+         "Effect": "Allow",
+         "Action": "ses:GetEmailIdentity",
+         "Resource": "*"
        }
      ]
    }
@@ -186,4 +243,5 @@ The service is then in the file `.env` on the server, which always wins. See
 ## Who can see and change it
 
 Only administrators, until you give a [role](roles.md) the permission. The
-[activity log](activity.md) says who changed these settings, but not to what.
+[activity log](activity.md) says who changed these settings, but not to what. It also says who dismissed a warning about the
+domain, and what the name of the DKIM record became.

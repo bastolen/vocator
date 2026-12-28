@@ -274,6 +274,8 @@ const en = {
     'bad-sender': 'This is not an email address, such as vocator@example.com.',
     'check-setting': 'This is not right. Check that you copied all of it, and nothing else.',
     'secret-needed': 'Fill this in. A saved one is only kept when the other fields stay the same.',
+    'bad-dkim-name':
+      'This is not the name of a DNS record. It looks like mail._domainkey.example.com.',
     'reports-taken':
       'The service already sends its reports to another address. Remove that one at the service first, when nothing else needs it.',
     'reports-offline': 'The service cannot be reached. Try again later.',
@@ -1071,6 +1073,8 @@ const nl: typeof en = {
     'check-setting': 'Dit klopt niet. Controleer of je alles hebt gekopieerd, en niets anders.',
     'secret-needed':
       'Vul dit in. Wat is opgeslagen blijft alleen bewaard als de andere velden hetzelfde blijven.',
+    'bad-dkim-name':
+      'Dit is niet de naam van een DNS-record. Zo ziet het eruit: mail._domainkey.example.com.',
     'reports-taken':
       'De dienst stuurt zijn rapporten al naar een ander adres. Haal dat eerst weg bij de dienst, als niets anders het nodig heeft.',
     'reports-offline': 'De dienst is niet bereikbaar. Probeer het later opnieuw.',
