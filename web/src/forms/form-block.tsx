@@ -30,9 +30,10 @@ import {
   TextTIcon,
 } from '@phosphor-icons/react'
 import { cx, SelectField, Stack, useLanguage, useWords } from '@vocator/ui-kit'
-import { Fragment, useRef, type CSSProperties, type ReactNode } from 'react'
+import { Fragment, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { layouts } from '../../../server/src/email-content.ts'
 import {
+  hasOptions,
   isQuestion,
   type FormBlock,
   type FormColumns,
@@ -50,6 +51,7 @@ import { EditText, useTextEditor } from '../emails/rich-text.tsx'
 import { emailWords } from '../emails/words.ts'
 import { PictureField } from '../pictures/picture-field.tsx'
 import { isColumns, isConditional, withTitle } from './blocks.ts'
+import { OptionsDialog, OptionsOnForm } from './options.tsx'
 import { ConditionLine, ConditionSettings } from './conditions.tsx'
 import { useNameOfKind } from './plugin-questions.tsx'
 import { headingLook, headingSizes, QuestionLook, textLook } from './question-look.tsx'
@@ -192,6 +194,7 @@ function PlainText({
 
 function QuestionBlock({ block, label, tools }: Props<Question>) {
   const { write } = useWords(formWords)
+  const [all, setAll] = useState(false)
   const isStatement = block.type === 'checkbox' || block.type === 'consent'
   return (
     <Frame
@@ -221,8 +224,16 @@ function QuestionBlock({ block, label, tools }: Props<Question>) {
               }
             />
           }
+          options={
+            hasOptions(block) && (
+              <OptionsOnForm block={block} tools={tools} onAll={() => setAll(true)} />
+            )
+          }
         />
       </div>
+      {hasOptions(block) && (
+        <OptionsDialog block={block} tools={tools} open={all} onClose={() => setAll(false)} />
+      )}
     </Frame>
   )
 }

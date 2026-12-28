@@ -9,7 +9,9 @@ import {
   changeOption,
   duplicate,
   followOptions,
+  insertOptions,
   keepNames,
+  linesOf,
   kindGroups,
   newBlock,
   removeOption,
@@ -116,4 +118,14 @@ test('in a copy of a group, a condition is about the question in that copy', () 
   const [first, second] = copy.blocks
   expect(second).toMatchObject({ name: 'email_2', showIf: { rules: [{ on: first!.id }] } })
   expect(first!.id).not.toBe('c')
+})
+
+test('a pasted list gives each line once, without dashes, and no more than fit', () => {
+  expect(linesOf('- Clay\r\n\n * Paint \nClay\n-5 degrees')).toEqual(['Clay', 'Paint', '-5 degrees'])
+  const labels = (block: WithOptions) => block.options.map(({ label }) => label)
+  expect(labels(insertOptions(course, 1, ['Wood', 'Glass']))).toEqual([
+    ...['Clay', 'Wood', 'Glass', 'Paint'],
+  ])
+  const many = Array.from({ length: 600 }, (_, index) => `${index}`)
+  expect(insertOptions(course, 2, many).options).toHaveLength(500)
 })

@@ -140,10 +140,14 @@ test('the name follows the title until the form is published', async () => {
 test('it says which options the contact field has', async () => {
   await open()
   find('[data-block="course"]').focus()
+  await page.getByRole('button', { name: 'Edit options' }).click()
   await expect.element(page.getByText('The contact field has this option')).toBeVisible()
   await expect.element(page.getByText('Not in the contact field')).toBeVisible()
+  await page.getByRole('button', { name: 'Done' }).click()
   await page.getByRole('button', { name: 'Use the options of the contact field' }).click()
   await vi.waitFor(() => expect(now.blocks[2]).toMatchObject({ options: course.options }))
+  await page.getByRole('button', { name: 'Edit options' }).click()
+  await expect.element(page.getByText('The contact field has this option').first()).toBeVisible()
   expect(page.getByText('Not in the contact field').elements()).toHaveLength(0)
 })
 
@@ -195,6 +199,7 @@ test('a group only shows for one answer, also when that option gets another valu
   expect(find(`[data-block="${group().id}"]`).textContent).toContain('Shows when')
 
   find('[data-block="course"]').focus()
+  await page.getByRole('button', { name: 'Edit options' }).click()
   await page.getByRole('textbox', { name: /^Value/ }).last().fill('oak')
   await vi.waitFor(() => expect(group()).toMatchObject(showIf('oak')))
 })
@@ -207,4 +212,58 @@ test('a first question has no condition, and a step says its place', async () =>
   await vi.waitFor(() => expect(now.blocks[1]).toMatchObject({ type: 'step' }))
   await expect.element(page.getByText('Step 2 of 2')).toBeVisible()
   await expect.element(page.getByText('Everyone gets this step.')).toBeVisible()
+})
+
+const labels = () =>
+  (now.blocks.find(({ id }) => id === 'course') as { options: { label: string }[] }).options.map(
+    ({ label }) => label,
+  )
+const option = (place: number) =>
+  page.getByRole('textbox', { name: `Label of option ${place}`, exact: true })
+
+test('someone types, moves and deletes options on the form', async () => {
+  await open()
+  find('[data-block="course"]').focus()
+  await option(1).click()
+  await userEvent.keyboard('{End}{Enter}Glass')
+  await vi.waitFor(() => expect(labels()).toEqual(['Clay', 'Glass', 'Wood']))
+  await userEvent.keyboard('{Alt>}{ArrowUp}{/Alt}')
+  await vi.waitFor(() => expect(labels()).toEqual(['Glass', 'Clay', 'Wood']))
+  await expect.element(option(1)).toHaveFocus()
+  // The question itself stays where it is.
+  expect(ids()).toEqual(['name', 'email', 'course'])
+  await userEvent.keyboard('{Enter}{Backspace}')
+  await vi.waitFor(() => expect(labels()).toEqual(['Glass', 'Clay', 'Wood']))
+  await expect.element(option(1)).toHaveFocus()
+  await page.getByRole('button', { name: 'Delete \u2068Clay\u2069' }).click()
+  await vi.waitFor(() => expect(labels()).toEqual(['Glass', 'Wood']))
+  await userEvent.keyboard('{Escape}')
+  expect(document.activeElement).toBe(find('[data-block="course"]'))
+})
+
+test('a long list is folded on the form, and the window has all of it', async () => {
+  await open()
+  find('[data-block="course"]').focus()
+  await page.getByRole('button', { name: 'Edit options' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Edit options' })
+  // Wood is not in the contact field, and has another value than Clay.
+  await expect.element(dialog.getByText('Not in the contact field')).toBeVisible()
+  await expect.element(dialog.getByLabelText('Value of option 1')).toHaveValue('clay')
+
+  await dialog.getByRole('button', { name: 'Move \u2068Wood\u2069' }).element().focus()
+  await userEvent.keyboard('{Enter}{ArrowUp}{Enter}')
+  await vi.waitFor(() => expect(labels()).toEqual(['Wood', 'Clay']))
+  await vi.waitFor(() =>
+    expect(document.activeElement?.getAttribute('aria-label')).toBe('Move \u2068Wood\u2069'),
+  )
+
+  await dialog.getByRole('button', { name: 'Paste a list' }).click()
+  const list = ['Clay', ...Array.from({ length: 18 }, (_, index) => `Course ${index}`)]
+  await dialog.getByRole('textbox', { name: 'Paste a list' }).fill(list.join('\n'))
+  await dialog.getByRole('button', { name: 'Add to the options' }).click()
+  await vi.waitFor(() => expect(labels()).toHaveLength(20))
+  await dialog.getByRole('button', { name: 'Done' }).click()
+  find('[data-block="course"]').focus()
+  await expect.element(page.getByRole('button', { name: 'All 20 options' })).toBeVisible()
+  await expect.element(option(11)).not.toBeInTheDocument()
 })
