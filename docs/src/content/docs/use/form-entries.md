@@ -78,6 +78,12 @@ An entry that looks like spam goes to the tab **Spam**, and changes no contact. 
 everyone else. Open the entry to see why it is there. Choose **Not spam** when it is real, and Vocator handles it as
 every other entry, with the actions of the form. For spam, no action runs.
 
+When a [campaign](campaigns.md#a-form) starts with this form, Vocator asks what happens there. Both choices are on at first:
+
+- **Start the campaigns of this form**, as with every other entry.
+- **End the route for suspected spam**, when the entry is on [such a route](campaigns.md#suspected-spam). Without this, the
+  steps that are left there still happen.
+
 :::note
 When many people in one building use your form at the same time, such as at an open day, they can have the same IP
 address. Look at the tab **Spam** afterwards.

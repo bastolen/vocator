@@ -130,6 +130,8 @@ sidebar:
   segment never waits for a campaign. The command makes the runs from those lines, and from what was kept during a pause.
   A pause changes nothing in the runs: the command leaves them alone. `campaign-pauses.ts` pauses a campaign by itself
   and does what is planned, and `campaign-failures.ts` is for steps that do not work.
+  A run on the route for suspected spam has an entry and no contact, so it goes away with the entry. `campaign-spam.ts` checks
+  that its steps work without a contact. On the canvas, that route and the normal one are the two paths of the start.
 - **Finished HTML.** `finished-html.ts` keeps the HTML of published versions, each only once. A version can
   have several over time, and the newest is what people get. HTML never changes. Start with `lockHtml` in
   every transaction that adds or deletes some, so publishing an email and a pattern at the same time works.
