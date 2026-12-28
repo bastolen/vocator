@@ -99,6 +99,8 @@ export const kinds = [
   'page.moved',
   'page.published',
   'page.unpublished',
+  'page.home',
+  'page.not-home',
   'page.discarded',
   'page.deleted',
   'contact.deleted',

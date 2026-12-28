@@ -16,6 +16,7 @@ import {
   ImagesIcon,
   LinkIcon,
   ListBulletsIcon,
+  ListIcon,
   ListNumbersIcon,
   MinusIcon,
   MonitorPlayIcon,
@@ -137,6 +138,7 @@ import { VideoBlock } from './video.tsx'
 import { DetailsBlock } from './details-block.tsx'
 import { PluginBlock } from './plugin-block.tsx'
 import { useNameOfKind } from './plugin-blocks.tsx'
+import { MenuBlock } from './menu.tsx'
 import { PreformattedBlock } from './preformatted.tsx'
 import { SocialBlock } from './social.tsx'
 import { TableBlock } from './table.tsx'
@@ -153,6 +155,7 @@ export const blockIcons = {
   details: CaretCircleDownIcon,
   preformatted: CodeSimpleIcon,
   social: ShareNetworkIcon,
+  menu: ListIcon,
   columns: ColumnsIcon,
   line: MinusIcon,
   spacer: ArrowsVerticalIcon,
@@ -1242,6 +1245,7 @@ export function AnyBlock({ block, tools }: { block: Block; tools: Tools }) {
   if (block.type === 'table') return <TableBlock block={block} label={label} tools={tools} />
   if (block.type === 'details') return <DetailsBlock block={block} label={label} tools={tools} />
   if (block.type === 'social') return <SocialBlock block={block} label={label} tools={tools} />
+  if (block.type === 'menu') return <MenuBlock block={block} label={label} tools={tools} />
   if (block.type === 'preformatted') {
     return <PreformattedBlock block={block} label={label} tools={tools} />
   }

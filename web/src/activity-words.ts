@@ -405,6 +405,14 @@ const en = {
       label: 'Landing page unpublished',
       sentence: (who, what) => `${who} unpublished the landing page ${what}`,
     },
+    'page.home': {
+      label: 'Home page chosen',
+      sentence: (who, what) => `${who} made the landing page ${what} the home page`,
+    },
+    'page.not-home': {
+      label: 'Home page removed',
+      sentence: (who, what) => `${who} stopped using the landing page ${what} as the home page`,
+    },
     'page.discarded': {
       label: 'Changes to a landing page discarded',
       sentence: (who, what) => `${who} discarded the draft of the landing page ${what}`,
@@ -946,6 +954,14 @@ const nl: typeof en = {
     'page.unpublished': {
       label: 'Landingspagina offline gehaald',
       sentence: (who, what) => `${who} heeft de landingspagina ${what} offline gehaald`,
+    },
+    'page.home': {
+      label: 'Homepage gekozen',
+      sentence: (who, what) => `${who} heeft van de landingspagina ${what} de homepage gemaakt`,
+    },
+    'page.not-home': {
+      label: 'Homepage weggehaald',
+      sentence: (who, what) => `${who} gebruikt de landingspagina ${what} niet meer als homepage`,
     },
     'page.discarded': {
       label: 'Wijzigingen van landingspagina weggegooid',

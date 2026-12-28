@@ -146,33 +146,36 @@ export function MergeTextField({
         {...frame}
         error={error}
         aside={
-          <Menu
-            align="end"
-            items={fieldItems(fields, add)}
-            trigger={(open) =>
-              compact ? (
-                <IconButton
-                  {...open}
-                  type="button"
-                  icon={PlusIcon}
-                  label={`${text.addMergeField}: ${frame.label}`}
-                  className="-my-2.5"
-                />
-              ) : (
-                <Button
-                  {...open}
-                  type="button"
-                  kind="quiet"
-                  size="small"
-                  icon={PlusIcon}
-                  aria-label={`${text.addMergeField}: ${frame.label}`}
-                  className="-my-1.5"
-                >
-                  {text.addMergeField}
-                </Button>
-              )
-            }
-          />
+          // Without any fields, such as on a landing page, there is nothing to add.
+          fields.length > 0 && (
+            <Menu
+              align="end"
+              items={fieldItems(fields, add)}
+              trigger={(open) =>
+                compact ? (
+                  <IconButton
+                    {...open}
+                    type="button"
+                    icon={PlusIcon}
+                    label={`${text.addMergeField}: ${frame.label}`}
+                    className="-my-2.5"
+                  />
+                ) : (
+                  <Button
+                    {...open}
+                    type="button"
+                    kind="quiet"
+                    size="small"
+                    icon={PlusIcon}
+                    aria-label={`${text.addMergeField}: ${frame.label}`}
+                    className="-my-1.5"
+                  >
+                    {text.addMergeField}
+                  </Button>
+                )
+              }
+            />
+          )
         }
       >
         {({ id, ...field }) => (

@@ -27,6 +27,7 @@ interface LandingPage {
   id: string
   name: string
   address: string
+  isHome: boolean
   publicUrl: string
   draft: PageContent
   revision: string
@@ -97,7 +98,7 @@ function useView(first: Version) {
 function ReadPage({ page, reload }: Props) {
   const text = useWords(pageWords)
   const navigate = useNavigate()
-  const { id, name, address, publicUrl, revision, publishedRevision } = page
+  const { id, name, address, isHome, publicUrl, revision, publishedRevision } = page
   const published = page.published !== null
   const { which, go } = useView(published ? 'live' : 'draft')
   const changed = revision !== publishedRevision
@@ -108,13 +109,13 @@ function ReadPage({ page, reload }: Props) {
       back={lastAddress('/pages')}
       intro={
         <span className="flex flex-wrap items-center gap-x-4">
-          <PageStatus published={published} changed={changed} />
+          <PageStatus {...{ published, changed, isHome }} />
           <PageLink url={published && `${publicUrl}/${address}`} address={address} />
         </span>
       }
       actions={
         <PageMenu
-          page={{ id, name, address, published }}
+          page={{ id, name, address, isHome, published }}
           onChanged={reload}
           onDeleted={() => navigate(lastAddress('/pages'))}
         />
@@ -137,7 +138,7 @@ function EditPage({ page, reload }: Props) {
   const text = useWords(pageWords)
   const navigate = useNavigate()
   const { draft, state } = useDraft(page, home)
-  const { id, name, address, publicUrl, publishedRevision } = page
+  const { id, name, address, isHome, publicUrl, publishedRevision } = page
   const { content, problems, status } = state
   const [asking, setAsking] = useState<'publish' | 'discard'>()
   const { tab, which, go: show } = useView('draft')
@@ -210,7 +211,7 @@ function EditPage({ page, reload }: Props) {
       back={lastAddress('/pages')}
       intro={
         <span className="flex flex-wrap items-center gap-x-4 text-small">
-          <PageStatus published={published} changed={changed} />
+          <PageStatus {...{ published, changed, isHome }} />
           <PageLink url={published && `${publicUrl}/${address}`} address={address} />
           {status === 'saved' && (changed ? text.draftSaved : text.saved)}
           {status === 'saving' && text.saving}
@@ -219,7 +220,7 @@ function EditPage({ page, reload }: Props) {
       actions={
         <>
           <PageMenu
-            page={{ id, name, address, published }}
+            page={{ id, name, address, isHome, published }}
             beforeCopy={() => draft.flush()}
             onChanged={reload}
             onDeleted={() => {

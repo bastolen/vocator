@@ -56,7 +56,9 @@ async function open(...start: Block[]) {
 
 beforeEach(async () => {
   await page.viewport(1280, 720)
-  vi.spyOn(window, 'fetch').mockImplementation(async () => Response.json([]))
+  vi.spyOn(window, 'fetch').mockImplementation(async (path) =>
+    Response.json(String(path).endsWith('/pages') ? { pages: [], publicUrl: '' } : []),
+  )
 })
 afterEach(() => {
   stop()

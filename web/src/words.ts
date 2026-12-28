@@ -200,6 +200,13 @@ const en = {
     'pattern-in-pattern': 'A synced pattern cannot have another synced pattern in it.',
     'pattern-plugin-gone':
       'A published email with this pattern has a block of a plugin that does not work now. Install that plugin again first.',
+    'pattern-in-emails':
+      'This pattern has something that only a landing page can have, and it is in an email or a template.',
+    'pattern-on-pages':
+      'This pattern has a personal field or something else for emails, and it is on a landing page.',
+    'pattern-nowhere':
+      'This pattern has something for emails and something for landing pages, so nothing can have it.',
+    'page-too-large': 'This landing page is too long. Delete some blocks.',
     'pattern-too-large':
       'With this change, an email that has this pattern gets too long. Make the pattern shorter.',
     'draft-changed': 'Someone else changed this in the meantime. Reload the page to see it.',
@@ -703,6 +710,8 @@ const en = {
   didNotStart: (plugin: string) => `${plugin} did not start.`,
   noPlugins: 'No plugins yet',
   noPluginsText: 'A plugin is ready to use as soon as you add it and restart Vocator.',
+  websitesOf: (websites: string): string =>
+    `Blocks on landing pages can load from ${websites}`,
   adds: 'Adds',
   oneMenuItem: '1 menu item',
   permissions: (count: number, shown: string) =>
@@ -918,6 +927,13 @@ const nl: typeof en = {
       'In een gesynchroniseerd patroon kan geen ander gesynchroniseerd patroon.',
     'pattern-plugin-gone':
       'Een gepubliceerde e-mail met dit patroon heeft een blok van een plugin die nu niet werkt. Installeer die plugin eerst opnieuw.',
+    'pattern-in-emails':
+      'In dit patroon zit iets dat alleen op een landingspagina kan, en het staat in een e-mail of een sjabloon.',
+    'pattern-on-pages':
+      'In dit patroon zit een persoonlijk veld of iets anders voor e-mails, en het staat op een landingspagina.',
+    'pattern-nowhere':
+      'In dit patroon zit iets voor e-mails en iets voor landingspagina’s, dus het kan nergens in.',
+    'page-too-large': 'Deze landingspagina is te lang. Verwijder een paar blokken.',
     'pattern-too-large':
       'Met deze wijziging wordt een e-mail met dit patroon te lang. Maak het patroon korter.',
     'draft-changed':
@@ -1419,6 +1435,7 @@ const nl: typeof en = {
   didNotStart: (plugin) => `${plugin} is niet gestart.`,
   noPlugins: 'Nog geen plugins',
   noPluginsText: 'Je kunt een plugin gebruiken zodra je die toevoegt en Vocator herstart.',
+  websitesOf: (websites) => `Blokken op landingspagina’s kunnen laden van ${websites}`,
   adds: 'Voegt toe',
   oneMenuItem: '1 menu-item',
   permissions: (count, shown) =>

@@ -1,12 +1,14 @@
 import { useMergeFields } from '@vocator/plugin-kit/screen'
 import { MergeTextField } from '@vocator/ui-kit'
 import { useRef } from 'react'
+import { PageChoice } from '../pages/page-choice.tsx'
 import { complete, linkOf, partsOfLink } from './link-parts.ts'
 
 /** The address of a link, which can have personal fields after the domain. */
 export function LinkField({
   value = '',
   onChange,
+  noPages,
   ...props
 }: {
   label: string
@@ -15,12 +17,14 @@ export function LinkField({
   value?: string
   onChange: (link: string) => void
   onEnter?: () => void
+  /** For a link that never goes to a landing page, such as the one of a video. */
+  noPages?: boolean
 }) {
   const fields = useMergeFields()
   /** The same parts as long as nobody else changes the address, so the cursor stays. */
   const last = useRef({ link: value, parts: partsOfLink(value) })
   if (last.current.link !== value) last.current = { link: value, parts: partsOfLink(value) }
-  return (
+  const field = (
     <MergeTextField
       {...props}
       compact
@@ -36,5 +40,12 @@ export function LinkField({
         if (link !== value) onChange(link)
       }}
     />
+  )
+  if (noPages) return field
+  return (
+    <>
+      {field}
+      <PageChoice link={value} onChoose={onChange} />
+    </>
   )
 }

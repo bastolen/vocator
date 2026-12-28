@@ -1,11 +1,11 @@
 ---
 title: Patterns
-description: Use the same part of an email more than once, and change it in one place.
+description: Use the same part of emails and landing pages more than once, and change it in one place.
 sidebar:
   order: 7
 ---
 
-A pattern is a part of an email that you use more than once, such as a header, a product or a footer.
+A pattern is a part of an email or a [landing page](pages.md) that you use more than once, such as a header, a product or a footer.
 There are two kinds:
 
 | | Normal | Synced |
@@ -13,6 +13,8 @@ There are two kinds:
 | What an email gets | Its own blocks, which you change as you like | One block that is the same in every email |
 | When you change the pattern | Emails stay as they are | Every email that has it changes too |
 | Good for | A layout that you fill in each time | The address of your company |
+
+Everything on this page about emails is the same for landing pages, unless it says something else.
 
 What you can do with patterns depends on your [role](roles.md).
 
@@ -63,6 +65,9 @@ You cannot write in a synced pattern in an email. Its toolbar has:
 
 A pattern takes the colors and fonts of the email that it is in.
 
+You only see patterns that fit. One with a **Menu** is not in the list of an email, and one with a personal field is not
+in the list of a landing page.
+
 ### Patterns of a theme or a plugin
 
 A [theme](themes.md) and a plugin can bring patterns too. They are in the same list, with **From** and the name under
@@ -71,7 +76,7 @@ cannot change the pattern itself. To make your own version, insert it, change it
 
 ## Change a pattern
 
-Under **Content**, **Patterns** in the menu you see all patterns, with the number of emails that use a synced one. Choose a
+Under **Content**, **Patterns** in the menu you see all patterns, with the number of emails and landing pages that use a synced one. Choose a
 pattern to change it in the same editor as an email. The menu with the three dots has **Name and
 category** and **Delete**.
 
@@ -84,12 +89,14 @@ you choose **Publish**.
 
 - **Normal**: people insert the live version. Emails that already have the pattern never change.
 - **Synced**: all emails show the live version, so they change when you publish. Vocator first shows which
-  published emails change. You also need permission to edit emails for this.
+  published emails and landing pages change. You also need permission to edit emails for this, and to edit landing
+  pages when one of those changes.
 
 After you publish a synced pattern:
 
 - Every published email with this pattern has the new one. Only the pattern changes. The email keeps its version
   number.
+- Every published landing page with it changes right away, for everyone who opens it.
 - What someone changed in the draft of an email does not go along.
 - Drafts show the new pattern too.
 - An email that you switched to [code](emails.md#edit-code) keeps the pattern as it was then.
@@ -102,5 +109,5 @@ A synced pattern cannot have another synced pattern in it. A normal one can.
 
 ## Delete a pattern
 
-Before you delete a synced pattern, Vocator shows which emails, templates and other patterns have it. They keep
+Before you delete a synced pattern, Vocator shows which emails, landing pages, templates and other patterns have it. They keep
 the content as normal blocks, also in published versions. You cannot undo this.

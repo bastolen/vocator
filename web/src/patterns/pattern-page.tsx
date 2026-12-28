@@ -16,6 +16,7 @@ import { useNavigate, useParams } from 'react-router'
 import type { Content as EmailContent, PatternContent } from '../../../server/src/email-content.ts'
 import { useDraft, type Doc, type Home, type Problem } from '../emails/draft.ts'
 import { Editor } from '../emails/editor.tsx'
+import { PageBlocksContext } from '../emails/in-page.ts'
 import { useMergeSources } from '../emails/merge-fields.ts'
 import { NotSaved, useLeave, useSay } from '../emails/not-saved.tsx'
 import { Discard, Which, type Version } from '../editor/versions.tsx'
@@ -208,13 +209,15 @@ function EditPattern({ pattern, reload }: Props) {
       {which === 'live' ? (
         <Shown id={id} name={name} which="live" />
       ) : (
-        <Editor
-          content={content}
-          onChange={(change) => draft.change({ content: { ...draft.get().content, ...change } })}
-          problems={shown}
-          say={say}
-          inPattern={synced ? 'synced' : 'normal'}
-        />
+        <PageBlocksContext value={true}>
+          <Editor
+            content={content}
+            onChange={(change) => draft.change({ content: { ...draft.get().content, ...change } })}
+            problems={shown}
+            say={say}
+            inPattern={synced ? 'synced' : 'normal'}
+          />
+        </PageBlocksContext>
       )}
       {/* Not below the editor, which fills the window. */}
       {asking === 'uses' && (
@@ -229,7 +232,7 @@ function EditPattern({ pattern, reload }: Props) {
             </Button>
           }
         >
-          <EmailsWith pattern={pattern} />
+          <PlacesWith pattern={pattern} />
         </Dialog>
       )}
       {asking === 'discard' && (
@@ -295,7 +298,7 @@ function UsedIn({ pattern }: { pattern: Pattern }) {
         {text.usedIn}
       </h2>
       {pattern.synced ? (
-        <EmailsWith pattern={pattern} />
+        <PlacesWith pattern={pattern} />
       ) : (
         <p className="text-text-muted">{text.normalText}</p>
       )}
@@ -303,17 +306,21 @@ function UsedIn({ pattern }: { pattern: Pattern }) {
   )
 }
 
-function EmailsWith({ pattern }: { pattern: Pattern }) {
+function PlacesWith({ pattern }: { pattern: Pattern }) {
   const text = useWords(patternWords)
   const { data } = useApi<Uses>(`/patterns/${pattern.id}/uses`)
   if (!data) return null
+  const places = [
+    ...data.emails.map((email) => ({ ...email, to: '/emails' })),
+    ...data.pages.map((page) => ({ ...page, to: '/pages' })),
+  ]
   return (
     <>
-      <p className="text-text-muted">{data.emails.length ? text.usedText : text.usedNowhere}</p>
+      <p className="text-text-muted">{places.length ? text.usedText : text.usedNowhere}</p>
       <ul>
-        {data.emails.map(({ id, name }) => (
+        {places.map(({ id, name, to }) => (
           <li key={id} className="py-1">
-            <TextLink to={`/emails/${id}`}>
+            <TextLink to={`${to}/${id}`}>
               <bdi>{name}</bdi>
             </TextLink>
           </li>
@@ -323,7 +330,7 @@ function EmailsWith({ pattern }: { pattern: Pattern }) {
   )
 }
 
-/** Says first which emails change. */
+/** Says first which emails and landing pages change. */
 function Publish({
   pattern: { id, name, synced },
   revision,
@@ -337,17 +344,24 @@ function Publish({
 }) {
   const text = useWords(patternWords)
   const own = useWords(words)
-  const { number } = useLanguage()
+  const { number, locale } = useLanguage()
+  const list = (places: string[]) => new Intl.ListFormat(locale).format(places)
   const uses = useApi<Uses>(`/patterns/${id}/uses`)
   const { busy, run, problem } = useTask()
   const publish = () =>
     run(async () => {
       const json = { revision }
-      const { emails } = await api<{ emails: number }>(`/patterns/${id}/publish`, { json })
-      toast({ title: text.published(emails, number(emails)) })
+      const changed = await api<{ emails: number; pages: number }>(`/patterns/${id}/publish`, {
+        json,
+      })
+      const places = (['emails', 'pages'] as const).flatMap((kind) =>
+        changed[kind] ? text[kind](changed[kind], number(changed[kind])) : [],
+      )
+      toast({ title: text.published(list(places)) })
       onDone()
     })
   const changing = uses.data?.emails.filter(({ version }) => version !== null) ?? []
+  const pages = uses.data?.pages.filter(({ published }) => published) ?? []
   return (
     <Dialog
       open
@@ -368,12 +382,22 @@ function Publish({
       <Content {...uses} kind="form">
         {() => (
           <div>
-            <p>
-              {synced
-                ? text.publishText(changing.length, number(changing.length))
-                : text.copyPublish}
-            </p>
-            <Names names={changing} />
+            {(changing.length > 0 || !pages.length) && (
+              <p>
+                {synced
+                  ? text.publishText(changing.length, number(changing.length))
+                  : text.copyPublish}
+              </p>
+            )}
+            {changing.length > 0 && <Names names={changing} />}
+            {pages.length > 0 && (
+              <>
+                <p className={changing.length ? 'mt-4' : undefined}>
+                  {text.publishPages(pages.length, number(pages.length))}
+                </p>
+                <Names names={pages} />
+              </>
+            )}
           </div>
         )}
       </Content>

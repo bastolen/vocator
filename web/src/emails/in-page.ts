@@ -11,6 +11,16 @@ import type { Look } from './look.ts'
 export const InPageContext = createContext(false)
 export const useInPage = () => useContext(InPageContext)
 
+/**
+ * Whether the blocks that only a page can have are there too, such as a menu. In a pattern they
+ * are: it can then be on pages, and not in emails.
+ */
+export const PageBlocksContext = createContext(false)
+export function usePageBlocks() {
+  const inPattern = useContext(PageBlocksContext)
+  return useInPage() || inPattern
+}
+
 /** Words for the editor. Those that say something about emails have others for a page. */
 export function useEditorWords<W extends { inPage: object }>(all: { en: W; nl: W }): W {
   const text = useWords(all)

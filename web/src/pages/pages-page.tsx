@@ -1,4 +1,4 @@
-import { BrowserIcon, PlusIcon } from '@phosphor-icons/react'
+import { BrowserIcon, HouseIcon, PlusIcon } from '@phosphor-icons/react'
 import { useApi, useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
@@ -30,6 +30,7 @@ export interface PageRow {
   id: string
   name: string
   address: string
+  isHome: boolean
   published: boolean
   /** Whether the draft is newer than what visitors get. */
   changed: boolean
@@ -214,11 +215,12 @@ export function PagesPage() {
 }
 
 /** Whether visitors can get it, and whether there is something to publish. */
-export function PageStatus(page: Pick<PageRow, 'published' | 'changed'>) {
+export function PageStatus(page: Pick<PageRow, 'published' | 'changed' | 'isHome'>) {
   const text = useWords(pageWords)
   const status = statusOf(page)
   return (
     <span className="inline-flex flex-wrap items-center gap-x-3">
+      {page.isHome && <Status tone="quiet" icon={HouseIcon}>{text.homePage}</Status>}
       {status !== 'draft' && <Status tone="good">{text.live}</Status>}
       {status !== 'published' && (
         <Status tone="draft">{status === 'draft' ? text.draft : text.newerDraft}</Status>

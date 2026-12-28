@@ -27,6 +27,7 @@ export function VideoBlock({ block, label, tools }: { block: Video; label: strin
         <>
           <p className="text-small text-text-muted">{text.videoText}</p>
           <LinkField
+            noPages
             label={text.videoLink}
             hint={text.videoLinkHint}
             value={block.link}

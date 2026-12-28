@@ -7,7 +7,7 @@ import {
   useLanguage,
   useWords,
 } from '@vocator/ui-kit'
-import { useId, useState, type PointerEvent } from 'react'
+import { useId, useMemo, useState, type PointerEvent } from 'react'
 import { findPatterns, PatternCards, PatternList } from '../patterns/choose-pattern.tsx'
 import type { Choice } from '../patterns/use-patterns.ts'
 import { patternWords } from '../patterns/words.ts'
@@ -18,7 +18,7 @@ import type { Added, NewKind, PluginKind } from './blocks.ts'
 import { matches } from './find.ts'
 import type { Dragged } from './use-drag.ts'
 import { usePluginBlocks } from './plugin-blocks.tsx'
-import { useInPage } from './in-page.ts'
+import { useEditorWords, usePageBlocks } from './in-page.ts'
 import { emailWords } from './words.ts'
 
 /** The kinds of blocks that someone can add, with what belongs together in one group. */
@@ -28,10 +28,20 @@ export const kindGroups = [
     kinds: ['heading', 'text', 'list', 'quote', 'pullQuote', 'table', 'details', 'preformatted'],
   },
   { group: 'media', kinds: ['image', 'gallery', 'cover', 'video'] },
-  { group: 'design', kinds: ['button', 'columns', 'section', 'line', 'spacer', 'social'] },
+  { group: 'design', kinds: ['button', 'columns', 'section', 'line', 'spacer', 'social', 'menu'] },
 ] as const satisfies { group: string; kinds: NewKind[] }[]
 
-export const kinds: NewKind[] = kindGroups.flatMap(({ kinds }) => [...kinds])
+/** The groups with only what fits here: an email cannot have a menu. */
+export function useKinds() {
+  const isPage = usePageBlocks()
+  return useMemo(() => {
+    const groups = kindGroups.map(({ group, kinds }) => ({
+      group,
+      kinds: (kinds as readonly NewKind[]).filter((kind) => isPage || kind !== 'menu'),
+    }))
+    return { groups, kinds: groups.flatMap(({ kinds }) => kinds) }
+  }, [isPage])
+}
 
 /** Everything someone can add to an email, next to it. */
 export function AddPanel({
@@ -56,19 +66,19 @@ export function AddPanel({
   isLow?: boolean
   className?: string
 }) {
-  const text = useWords(emailWords)
+  const text = useEditorWords(emailWords)
   const ofPattern = useWords(patternWords)
   const { number } = useLanguage()
-  const inPage = useInPage()
-  const mayView = useUser().may('patterns.view') && !inPage
+  const mayView = useUser().may('patterns.view')
   const [shown, setShown] = useState<'blocks' | 'patterns'>('blocks')
   const [typed, setTyped] = useState('')
   const wanted = typed.trim()
   const { iconOf } = usePluginBlocks()
+  const { groups: kindGroupsHere } = useKinds()
   const searchId = useId()
 
   const groups: TileGroup<Added>[] = [
-    ...kindGroups.map(({ group, kinds }) => ({
+    ...kindGroupsHere.map(({ group, kinds }) => ({
       ...{ id: group, title: text.kindGroups[group] },
       kinds: kinds.map((type) => ({ type, name: text.kinds[type], icon: blockIcons[type] })),
     })),

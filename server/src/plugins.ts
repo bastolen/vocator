@@ -6,6 +6,7 @@ import type { ServerPlugin } from '@vocator/plugin-kit/server'
 import { FieldName, FieldType, type Option } from './field-types.ts'
 import type { MergeSource } from './merge-sources.ts'
 import { kindOf } from './rule-query.ts'
+import type { PageBlockInfo } from './page-plugins.ts'
 import type { Subject } from './rules.ts'
 import { corePermissions, usualTitles, type PluginPermissions } from './permissions.ts'
 
@@ -30,6 +31,12 @@ export interface PluginBlockInfo {
   titles: Record<string, string>
   /** Only people with this permission can add it, such as `hello.greet`. */
   permission?: string
+}
+
+/** A block for the editor. */
+export interface PluginEditorBlock extends PluginBlockInfo, PageBlockInfo {
+  /** Where it can be. */
+  on: ('email' | 'page')[]
 }
 
 /** A question for forms. What it does is in the code of the plugin. */
@@ -235,10 +242,11 @@ export interface ActivityKind {
  *
  *   "rules": [{ "key": "orders", "title": "Orders", "titles": { "nl": "Bestellingen" }, "type": "number" }]
  *
- * It has one or both of these files:
+ * It has one or more of these files:
  *
  *   dist/server.js         adds API routes, loaded when Vocator starts
  *   dist/screen/index.js   adds a screen, loaded by the browser when someone opens it
+ *   dist/page/index.js     makes its blocks on landing pages do something, loaded by visitors
  *
  * The plugins folder is an ordinary npm project. Its dependencies are the installed plugins.
  */
@@ -249,7 +257,7 @@ export interface Plugin extends PluginPermissions {
   description: string
   activity: ActivityKind[]
   menu: PluginMenu
-  blocks: PluginBlockInfo[]
+  blocks: PluginEditorBlock[]
   questions: PluginQuestionInfo[]
   spamChecks: PluginSpamCheck[]
   parts: PluginPart[]
@@ -265,6 +273,8 @@ export interface Plugin extends PluginPermissions {
   problem?: string
   serverFile?: string
   screenDir?: string
+  /** The script for landing pages, which everyone may load. */
+  pageDir?: string
 }
 
 export function listPlugins(pluginsDir: string): Plugin[] {
@@ -336,6 +346,8 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
   const serverFile = join(dir, 'dist/server.js')
   const screenDir = join(dir, 'dist/screen')
   const hasBoth = existsSync(serverFile) && existsSync(join(screenDir, 'index.js'))
+  const pageDir = join(dir, 'dist/page')
+  const hasPage = existsSync(join(pageDir, 'index.js'))
   const dashboardParts = ((vocator as Manifest).parts ?? []).filter(
     ({ place }) => place === 'dashboard.part',
   )
@@ -343,6 +355,8 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
     findMistake(vocator) ??
     (vocator.blocks?.length && !hasBoth
       ? 'A plugin with blocks needs both server.ts and screen.tsx.'
+      : (vocator as Manifest).blocks?.some(({ script }) => script) && !hasPage
+      ? 'A plugin with a script for landing pages needs page.ts.'
       : vocator.questions?.length && !hasBoth
       ? 'A plugin with questions needs both server.ts and screen.tsx.'
       : vocator.parts?.length && !existsSync(join(screenDir, 'index.js'))
@@ -383,8 +397,9 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
     ),
     menu: problem ? { category: 'plugins', items: [] } : readMenu(vocator),
     blocks: (problem ? [] : ((vocator as Manifest).blocks ?? [])).map(
-      ({ key, title, titles = {}, permission }) => ({
-        ...{ key, title, titles },
+      ({ key, title, titles = {}, permission, on = ['email'], script = false, websites = {} }) => ({
+        ...{ key, title, titles, on, script },
+        websites: { data: websites.data ?? [], frames: websites.frames ?? [] },
         ...(permission && { permission: `${vocator.id}.${permission}` }),
       }),
     ),
@@ -448,6 +463,7 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
     ),
     serverFile: existsSync(serverFile) ? serverFile : undefined,
     screenDir: existsSync(join(screenDir, 'index.js')) ? screenDir : undefined,
+    pageDir: hasPage ? pageDir : undefined,
   }
 }
 
@@ -459,7 +475,15 @@ interface Manifest {
     category?: string | { title: string; titles?: Record<string, string> }
     items?: { path?: string; title: string; titles?: Record<string, string>; permission?: string }[]
   }
-  blocks?: { key: string; title: string; titles?: Record<string, string>; permission?: string }[]
+  blocks?: {
+    key: string
+    title: string
+    titles?: Record<string, string>
+    permission?: string
+    on?: ('email' | 'page')[]
+    script?: boolean
+    websites?: { data?: string[]; frames?: string[] }
+  }[]
   questions?: {
     key: string
     title: string
@@ -582,9 +606,12 @@ function findMenuMistake({ menu = {}, permissions = [] }: Manifest) {
   }
 }
 
+const blockPlaces = ['email', 'page']
+const isWebsite = /^https:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/
+
 function findBlockMistake({ blocks = [], permissions = [] }: Manifest) {
   const keys = new Set<string>()
-  for (const { key, title, permission } of blocks) {
+  for (const { key, title, permission, on = ['email'], script, websites = {} } of blocks) {
     if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
       return `"${key}" cannot be the key of a block.`
     }
@@ -592,6 +619,17 @@ function findBlockMistake({ blocks = [], permissions = [] }: Manifest) {
     if (!title) return `The block "${key}" has no title.`
     if (permission && !permissions.some((known) => known.key === permission)) {
       return `There is no permission "${permission}" for the block "${key}".`
+    }
+    if (!Array.isArray(on) || !on.length || on.some((place) => !blockPlaces.includes(place))) {
+      return `The block "${key}" has to be on "email", "page" or both.`
+    }
+    if ((script || Object.keys(websites).length) && !on.includes('page')) {
+      return `The block "${key}" is not for pages, so it cannot have a script or websites.`
+    }
+    // These go in the security policy of a page, so nothing else can be in them.
+    for (const website of [websites.data ?? [], websites.frames ?? []].flat()) {
+      if (typeof website === 'string' && isWebsite.test(website)) continue
+      return `"${website}" is not a website for the block "${key}". Write it as "https://example.com".`
     }
     keys.add(key)
   }

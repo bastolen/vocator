@@ -3,9 +3,12 @@ import { iconPath, sizesOf } from './email-blocks/social-icon.ts'
 import { typed } from './email-blocks/preformatted.ts'
 import {
   fieldInText,
+  isGoodLink,
   nest,
+  standardMenu,
   standardOverlay,
   startOf,
+  Parts,
   type Block,
   type Branch,
   type Columns,
@@ -42,7 +45,9 @@ import {
   type Style,
 } from './email-style.ts'
 import { directionOf, type PageContent } from './page-content.ts'
+import { drawPageBlock, pluginPath } from './page-plugins.ts'
 import { playPath } from './picture-limits.ts'
+import { nameOf, type PluginBlocks } from './plugin-blocks.ts'
 
 /**
  * Makes the HTML of a landing page. Emails go through MJML, because email programs only understand
@@ -62,6 +67,8 @@ export interface MadePage {
   html: Pieces
   /** The hash of the styles, for the security policy. */
   styles: string
+  /** The blocks of plugins in it, such as `hello/countdown`. They say what else it may load. */
+  plugins?: string[]
 }
 
 /** Below this width, columns are under each other. */
@@ -110,6 +117,8 @@ function createSheet({ css: ofTheme = '' }: Look) {
       add(style.css, own, kind)
       return [own, `v-${kind}`, ...(style.classes ?? [])]
     },
+    /** The CSS of a plugin that is installed. It stays as it is, but cannot end the `<style>`. */
+    addPlain: (css = '') => void custom.push(css.replaceAll('</', '<\\/')),
     addPage: (css?: string) => add(css, 'v-email', 'email', 2),
     write() {
       const rules = [...classes].map(([key, name]) => {
@@ -127,6 +136,12 @@ function createSheet({ css: ofTheme = '' }: Look) {
   }
 }
 
+/** The blocks of plugins, and the ids of those that do not work. */
+interface OwnBlocks {
+  plugins: PluginBlocks
+  leftOut: ReadonlySet<string>
+}
+
 interface Tools {
   sheet: ReturnType<typeof createSheet>
   look: Look
@@ -137,6 +152,9 @@ interface Tools {
   address: (link: string) => string
   /** Browsers wait with pictures that nobody sees yet, but not with the first one. */
   loading: () => string
+  own?: OwnBlocks
+  /** The names of the blocks of plugins that are in the page. */
+  used: Set<string>
 }
 
 const classed = (...names: string[]) => {
@@ -468,8 +486,72 @@ function drawLeaf(block: Leaf, groups: Group[], tools: Tools): string {
         'font-size': px(fontSize),
       })
     }
-    case 'plugin':
-      return ''
+    case 'menu': {
+      const items = block.links.flatMap((one) => {
+        const link = goodLink(one)
+        const words = escape(one.text.trim())
+        return link && words ? [{ link, words }] : []
+      })
+      if (!items.length) return ''
+      const title = escape(block.title?.trim() || standardMenu)
+      const list = (row: Record<string, string>, anchor: Record<string, string>, narrow = {}) => {
+        const css = classed(sheet.use({ 'text-decoration': 'none', ...anchor }))
+        const lines = items.map(
+          ({ link, words }) => `<li><a href="${tools.address(link)}"${css}>${words}</a></li>`,
+        )
+        const all = sheet.use({ 'list-style': 'none', ...row }, narrow)
+        return `<ul role="list"${classed(all)}>${lines.join('')}</ul>`
+      }
+      const inLink = {
+        ...only({ color: linkColor }),
+        // Large enough for a finger.
+        ...{ display: 'inline-block', 'padding-block': '4px' },
+      }
+      const under = { display: 'flex', 'flex-direction': 'column', gap: '4px' }
+      const wide = block.stacked
+        ? under
+        : {
+            ...{ display: 'flex', 'flex-wrap': 'wrap', gap: '4px 24px' },
+            'justify-content': final.align,
+          }
+      if (!block.folds) return around(`<nav aria-label="${title}">${list(wide, inLink)}</nav>`)
+      // Both are in the page, and only one shows. A list that folds by itself needs no script.
+      const button = sheet.use({ cursor: 'pointer', 'padding-block': '10px' })
+      const folded = sheet.use({ display: 'none' }, { display: 'block' })
+      return around(
+        `<nav aria-label="${title}">${list(wide, inLink, { display: 'none' })}` +
+          `<details${classed(folded)}><summary${classed(button)}>${title}</summary>` +
+          `${list(under, { ...inLink, display: 'block', 'padding-block': '10px' })}</details></nav>`,
+      )
+    }
+    case 'plugin': {
+      const known = tools.own?.plugins.findPage(block)
+      if (!known || tools.own!.leftOut.has(block.id)) return ''
+      const rightToLeft = directionOf(page.language) === 'rtl'
+      const [start, end] = rightToLeft ? (['right', 'left'] as const) : (['left', 'right'] as const)
+      const html = drawPageBlock(block, known, {
+        text: (text) => {
+          const parts = Parts.safeParse(typeof text === 'string' ? [{ type: 'text', text }] : text)
+          return parts.success ? plain(parts.data, tools) : ''
+        },
+        link: (link) => (isGoodLink(link.trim()) ? tools.address(link.trim()) : undefined),
+        look: {
+          ...{ color, linkColor: linkColor ?? color, font: final.font, fontSize, rightToLeft },
+          lineHeight: Math.round(fontSize * final.lineHeight),
+          align: { start, end, center: 'center' as const }[final.align],
+          background:
+            final.background ??
+            backgroundIn(look, page.style, groups) ??
+            resolvePage(look, page).contentBackground,
+        },
+      })
+      if (!html.trim()) return ''
+      const name = nameOf(block)
+      if (!tools.used.has(name)) sheet.addPlain(known.block.css)
+      tools.used.add(name)
+      // The script of the plugin finds its blocks by this name.
+      return around(`<div data-block="${escape(name)}">${html}</div>`)
+    }
   }
 }
 
@@ -566,6 +648,7 @@ export function renderPage(
   page: PageContent,
   look: Look = ownLook,
   pictures: PagePictures = new Map(),
+  own?: OwnBlocks,
 ): MadePage {
   // Nobody can write this in a page, because it is different every time.
   const mark = crypto.randomUUID()
@@ -585,8 +668,9 @@ export function renderPage(
   }
   let seen = 0
   const sheet = createSheet(look)
+  const used = new Set<string>()
   const tools: Tools = {
-    ...{ sheet, look, page, pictures, put, address },
+    ...{ sheet, look, page, pictures, put, address, own, used },
     loading: () => (seen++ ? ' loading="lazy" decoding="async"' : ''),
   }
 
@@ -631,6 +715,13 @@ ${[
       ]
     : []),
   `<style>${styles}</style>`,
+  // One for every plugin, however many blocks it has. It waits until the page is there.
+  ...new Set(
+    [...used].flatMap((name) => {
+      const { script, plugin } = own!.plugins.findPage(name)!
+      return script ? `<script type="module" src="${pluginPath(plugin)}index.js"></script>` : []
+    }),
+  ),
 ]
   .filter(Boolean)
   .join('\n')}
@@ -645,5 +736,6 @@ ${inside}
   return {
     html: cut(html),
     styles: `sha256-${createHash('sha256').update(styles).digest('base64')}`,
+    ...(used.size && { plugins: [...used] }),
   }
 }

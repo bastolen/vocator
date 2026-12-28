@@ -1,7 +1,10 @@
-import type { EmailBlock } from '@vocator/plugin-kit/server'
+import type { EmailBlock, PageBlock } from '@vocator/plugin-kit/server'
 import { z } from 'zod'
 
-/** A block for the email editor. What is stored for it is not finished while someone still writes. */
+/**
+ * A block for emails and landing pages. What is stored for it is not finished while someone still
+ * writes.
+ */
 const Settings = z.object({
   /** Text with personal fields, as `MergeTextField` of the UI kit gives it. */
   text: z.array(z.looseObject({ type: z.string() })).default([]),
@@ -23,4 +26,11 @@ export const greetingBlock: EmailBlock<z.infer<typeof Settings>> = {
 
   // For people who only see text.
   plain: ({ text }, tools) => tools.text(text),
+}
+
+/** The same on a landing page, where it is HTML. */
+export const greetingOnPage: PageBlock<z.infer<typeof Settings>> = {
+  settings: Settings,
+  findProblems: greetingBlock.findProblems,
+  draw: ({ text, emoji }, tools) => `${emoji ? '👋 ' : ''}<strong>${tools.text(text)}</strong>`,
 }
