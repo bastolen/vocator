@@ -93,7 +93,7 @@ test('knows whether it can try an email again', async () => {
     const { port } = await startMailServer({ answers })
     return openMail({ SMTP_URL: `smtp://127.0.0.1:${port}`, MAIL_FROM }).attempt(mail)
   }
-  expect(await attempt({})).toEqual({})
+  expect(await attempt({})).toEqual({ serviceId: expect.stringMatching(/^env:[\da-f-]{36}$/) })
   // The server says that it did not take it.
   expect(await attempt({ '.': '451 later' })).toMatchObject({ forNow: true, maybeSent: false })
   expect(await attempt({ '.': '550 never' })).toMatchObject({ forNow: false, maybeSent: false })
