@@ -27,6 +27,7 @@ any more, its answers stay. You then see the name of the question.
 - The page of your website with the form, and its `utm_` values. Vocator does not keep the rest of that address.
   Some websites and browsers do not say which page it is.
 - The IP address. Everyone who can see entries sees it.
+- The app, when the entry came [through the API](../api/forms.md).
 
 An answer for a [sensitive contact field](contact-fields.md) is hidden for people who may not see sensitive fields. They
 do not find the entry by it either.
@@ -81,6 +82,9 @@ every other entry, with the actions of the form. For spam, no action runs.
 When many people in one building use your form at the same time, such as at an open day, they can have the same IP
 address. Look at the tab **Spam** afterwards.
 :::
+
+Entries that come [through the API](../api/forms.md) skip these checks, because Vocator does not see the visitor. The other
+system has to keep spam out.
 
 ## Export entries
 

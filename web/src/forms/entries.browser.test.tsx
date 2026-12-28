@@ -123,7 +123,8 @@ test('an entry shows what someone agreed to, and why an answer is only here', as
     answer({ name: 'health', title: 'Health', value: null }),
     answer({ name: 'country', title: 'Country', value: 'NL', country: true }),
   ]
-  await open('/forms/f/entries/e1', { entry: { answers } })
+  const app = { id: 'a', name: 'Our website' }
+  await open('/forms/f/entries/e1', { entry: { answers, app } })
   await expect.element(page.getByText('The box was ticked in advance.')).toBeVisible()
   const words = plain()
   expect(words).toContain('Agreed to: Send me news Privacy (https://x.example)')
@@ -131,6 +132,7 @@ test('an entry shows what someone agreed to, and why an answer is only here', as
   expect(words).toContain('Your role does not let you see sensitive contact fields.')
   expect(words).toContain('Netherlands')
   expect(words).toContain('192.0.2.1')
+  expect(words).toContain('Our website')
 })
 
 test('suspected spam says why, and can become a normal entry', async () => {

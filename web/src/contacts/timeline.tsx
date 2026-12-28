@@ -557,7 +557,7 @@ function useReason(fields: ContactField[]) {
       return {
         icon: ListChecksIcon,
         title: isSent ? (link ?? text.byForm) : <>{text.byForm} {link ?? words}</>,
-        detail: stack(...more),
+        detail: stack(itsApp, ...more),
       }
     }
     if (details.email && kind.startsWith('contact.')) {

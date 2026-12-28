@@ -235,7 +235,7 @@ export const corePermissions: PermissionGroup[] = [
     ...{ id: 'forms', title: 'Forms', titles: { nl: 'Formulieren' }, plugin: false },
     permissions: [
       {
-        ...{ key: 'forms.view', ...usualTitles.view!, owned: false },
+        ...{ key: 'forms.view', api: true, ...usualTitles.view!, owned: false },
         description: 'See every form, the names of contact fields and every picture.',
         descriptions: { nl: 'Alle formulieren, de namen van contactvelden en alle afbeeldingen zien.' },
       },
@@ -259,9 +259,17 @@ export const corePermissions: PermissionGroup[] = [
     ...{ id: 'entries', title: 'Form entries', titles: { nl: 'Inzendingen' }, plugin: false },
     permissions: [
       {
-        ...{ key: 'entries.view', ...usualTitles.view!, owned: false, needs: 'forms.view' },
+        ...{ key: 'entries.view', api: true, ...usualTitles.view!, owned: false, needs: 'forms.view' },
         description: 'See what people filled in, with their IP address.',
         descriptions: { nl: 'Zien wat mensen hebben ingevuld, met hun IP-adres.' },
+      },
+      {
+        ...{ key: 'entries.send', api: true, title: 'Send through the API' },
+        ...{ titles: { nl: 'Versturen via de API' }, owned: false },
+        description: 'Send entries with an app. They add or change contacts, also those of someone else.',
+        descriptions: {
+          nl: 'Inzendingen versturen met een app. Die voegen contacten toe of wijzigen ze, ook die van iemand anders.',
+        },
       },
       {
         ...{ key: 'entries.edit', ...usualTitles.edit!, owned: false, needs: 'entries.view' },

@@ -366,7 +366,7 @@ export async function createApp({
   const publicApi = createPublicApi({
     ...{ db, groups, publicUrl, fieldTypes, ways, rules },
     ...{ country: country.current, checkFew: checkNow, plugins: maker.plugins, activityDays },
-    ...{ auth, mail },
+    ...{ auth, mail, questions, entries },
   })
   api.use('/connect', connectRouter({ db, auth, allow, groups, publicUrl }))
   api.use('/apps', appsRouter({ db, allow, confirmChanges, groups, publicApi, publicUrl, timeZone: zone }))

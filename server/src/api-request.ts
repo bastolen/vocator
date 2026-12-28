@@ -4,6 +4,8 @@ import { refuse } from './api-errors.ts'
 import type { Auth } from './auth.ts'
 import type { FieldTypes } from './contact-fields.ts'
 import type { PluginWays } from './duplicates.ts'
+import type { EntryWork } from './form-entries.ts'
+import { createPluginQuestions, type PluginQuestions } from './form-questions.ts'
 import type { Mail } from './mail.ts'
 import { createPluginBlocks, type PluginBlocks } from './plugin-blocks.ts'
 import type { PluginRules } from './rule-query.ts'
@@ -68,6 +70,8 @@ export const apiTools = ({
   country = async () => undefined,
   checkFew = async () => {},
   plugins = createPluginBlocks(),
+  questions = createPluginQuestions(),
+  entries,
   activityDays = 31,
   auth,
   mail,
@@ -82,6 +86,10 @@ export const apiTools = ({
   checkFew?: () => Promise<void>
   /** What plugins add to emails. */
   plugins?: PluginBlocks
+  /** What plugins add to forms. */
+  questions?: PluginQuestions
+  /** For what people send with a form. */
+  entries?: EntryWork
   /** After how many days an entry of the activity log is not shown any more. */
   activityDays?: number
   /** For the emails to users. */
@@ -89,6 +97,7 @@ export const apiTools = ({
   mail?: Mail
 }) => ({
   ...{ fieldTypes, ways, rules, country, checkFew, activityDays, pageSize, auth, mail },
+  ...{ questions, entries },
   maker: { publicUrl, plugins },
   /** Makes an answer of rows, of which there is one more than fits when there is a next page. */
   page<Row, Item>(

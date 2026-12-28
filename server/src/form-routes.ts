@@ -321,7 +321,7 @@ const draw = async (
 /** Nothing for `null`, which browsers send when they do not want to say it. */
 const originOf = (address = '') => (URL.canParse(address) ? new URL(address).origin : undefined)
 
-async function picturesOf(db: Kysely<Database>, { blocks }: FormContent) {
+export async function picturesOf(db: Kysely<Database>, { blocks }: FormContent) {
   const ids = formLeaves(blocks).flatMap((block) =>
     block.type === 'image' && block.picture ? [block.picture] : [],
   )

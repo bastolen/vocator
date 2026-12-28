@@ -214,6 +214,14 @@ export const apiErrors = {
     ...{ status: 404, title: 'There is no such theme' },
     detail: 'No theme has this ID, or someone deleted it.',
   },
+  'no-form': {
+    ...{ status: 404, title: 'There is no such form' },
+    detail: 'No published form has this ID.',
+  },
+  'no-entry': {
+    ...{ status: 404, title: 'There is no such entry' },
+    detail: 'This form has no entry with this ID, or someone deleted it.',
+  },
   'no-import': {
     ...{ status: 404, title: 'There is no such import' },
     detail: 'No import has this ID.',

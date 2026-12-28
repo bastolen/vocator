@@ -85,6 +85,11 @@ For [contacts](export.md) and for [form entries](form-entries.md#export-entries)
 them as a file. A new role does not have it, because
 someone can take a whole file of personal details along.
 
+## Send entries through the API
+
+For form entries there is also **Send through the API**. It is for an [app](apps.md) that [sends entries](../api/forms.md), and for the
+people who may give an app that permission.
+
 ## Sensitive fields
 
 For contacts there is also **See sensitive fields**. Without it, someone does not see the values of

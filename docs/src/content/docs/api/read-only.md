@@ -2,7 +2,7 @@
 title: Read other parts
 description: Emails, patterns, themes, landing pages, imports and the activity log.
 sidebar:
-  order: 7
+  order: 9
 ---
 
 An app can read these parts, and not change them.

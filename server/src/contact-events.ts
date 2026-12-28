@@ -58,7 +58,7 @@ export interface ContactChanges {
   app?: AppName
   /** The import that it came from. */
   import?: { id: string; name: string }
-  /** The form that this person sent. The entry has the answers. */
+  /** The form that this person sent, maybe through an app. The entry has the answers. */
   form?: { id: string; name: string; entry: string }
   /** The email that Vocator sent to this person, or tried to. `sent` is the id of what they got. */
   email?: { id?: string; name: string; version?: number; sent?: string }

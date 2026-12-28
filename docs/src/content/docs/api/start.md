@@ -58,6 +58,7 @@ Next, [send your first contacts](contacts.md).
 | [Contact fields](fields.md) and their groups | Read, add, change and delete them |
 | [Segments](segments.md) | Read, add, change and delete them, and choose people |
 | [Duplicate rules](duplicate-rules.md) | Read, add, change and delete them |
+| [Forms](forms.md) and their entries | Read them, and send entries |
 | [Users](users.md) | Read, invite, change and delete them, except administrators |
 | [Emails, patterns, themes, landing pages, imports, roles and the activity log](read-only.md) | Read them |
 

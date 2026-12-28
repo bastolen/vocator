@@ -20,7 +20,7 @@ import {
   withoutEmpty,
   withoutMissing,
 } from './contacts.ts'
-import { addEvent, type ContactChanges, type Match } from './contact-events.ts'
+import { addEvent, type AppName, type ContactChanges, type Match } from './contact-events.ts'
 import { readValues, type FieldTypes } from './contact-fields.ts'
 import {
   addKeys,
@@ -59,6 +59,8 @@ export interface Tools {
   from?: { user: User; id: string; name: string }
   /** The form that someone sent. It can fill in every field, because an administrator chose those. */
   form?: { id: string; name: string; entry: string }
+  /** The app that sent the form. It has no say in what the form may fill in. */
+  through?: AppName
   /** Refuses people who are not there yet, or who are there already. */
   only?: 'add' | 'update'
   /** The ID in Vocator of who it is about. Nothing else decides then who is meant. */
@@ -189,7 +191,7 @@ export function saveContact(
 }
 
 async function save(db: Kysely<Database>, given: NewContactDetails, tools: Tools) {
-  const { ways, plugin, app, from, form, known } = tools
+  const { ways, plugin, app, from, form, through, known } = tools
   if (!known) {
     await lockDuplicates(db)
     await lockFields(db)
@@ -206,6 +208,7 @@ async function save(db: Kysely<Database>, given: NewContactDetails, tools: Tools
     ...(app && { app: { id: app.id, name: app.name } }),
     ...(from && { import: { id: from.id, name: from.name } }),
     ...(form && { form }),
+    ...(through && { app: through }),
   }
 
   if (decision.status === 'refused') {
@@ -232,7 +235,7 @@ async function save(db: Kysely<Database>, given: NewContactDetails, tools: Tools
     await addEvent(db, {
       ...{ contactId: id, kind: 'contact.added', userId: user?.id, details: { match, ...why } },
     })
-    if (form) await addEvent(db, { contactId: id, kind: 'form.sent', details: { form } })
+    if (form) await addEvent(db, { contactId: id, kind: 'form.sent', details: why })
     return finish({ ...details, id }, 'added', decision.candidates)
   }
 
@@ -240,7 +243,7 @@ async function save(db: Kysely<Database>, given: NewContactDetails, tools: Tools
   // The same details again change nothing, so nobody looks as if they were changed today.
   if ((from || app || form) && isSame) {
     if (form) {
-      await addEvent(db, { contactId: contact.id, kind: 'form.sent', details: { match, form } })
+      await addEvent(db, { contactId: contact.id, kind: 'form.sent', details: { match, ...why } })
     }
     const possibleDuplicates = known ? [] : await duplicatesOf(db, contact.id)
     return { status: 'updated' as const, id: contact.id, possibleDuplicates, isSame }
@@ -259,7 +262,7 @@ async function save(db: Kysely<Database>, given: NewContactDetails, tools: Tools
   const addedTags = await addTagsTo(db, contact.id, addTags)
   const all = { ...changed, addedTags, removedTags }
   if (form) {
-    const details = { ...all, match, form }
+    const details = { ...all, match, ...why }
     await addEvent(db, { contactId: contact.id, kind: 'form.sent', details })
   } else await addChange(db, contact.id, all, user?.id, { match, ...why })
   const after = { ...contact, ...values, fields: { ...contact.fields, ...details.fields } }
