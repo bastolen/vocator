@@ -22,9 +22,12 @@ import { guard } from './guards.ts'
 import { previewHeaders } from './headers.ts'
 import { readKnown } from './merge-sources.ts'
 import { withSources } from './old-fields.ts'
+import { newPage } from './page-content.ts'
+import { findPagePluginProblems, limitsOf } from './page-plugins.ts'
+import { makePage, renewPages } from './pages.ts'
 import { notAllowed } from './permissions.ts'
 import { findGone, keepPatternPictures, keepPictures } from './pictures.ts'
-import type { Maker } from './plugin-blocks.ts'
+import type { Maker, PluginBlocks } from './plugin-blocks.ts'
 import { listReady } from './ready-patterns.ts'
 import { startContent, themeOf, type UsedTheme } from './themes.ts'
 
@@ -77,9 +80,10 @@ interface Options {
   maker: Maker
 }
 
-/** Whoever sees an email needs what is in its synced patterns. */
+/** Whoever sees an email or a page needs what is in its synced patterns. */
 const reader = guard(({ user }) => {
-  if (!user.may('emails.view') && !user.may('patterns.view')) throw notAllowed()
+  const rights = ['emails.view', 'pages.view', 'patterns.view'] as const
+  if (!rights.some((right) => user.may(right))) throw notAllowed()
 })
 
 /** The category as another pattern has it, so "Headers" and "headers" are not two of them. */
@@ -116,14 +120,22 @@ export function patternsRouter({ db, allow, maker }: Options) {
           )`.as('types'),
       )
       .select(sql<boolean>`coalesce(${hasPattern('published')}, false)`.as('hasSynced'))
+      .select(sql<Block[] | null>`published->'blocks'`.as('blocks'))
       .where('deletedAt', 'is', null)
       .orderBy((row) => row.fn('lower', ['patterns.name']))
       .orderBy('patterns.id')
       .execute()
     const uses = await findUses(db)
-    const count = (id: string) =>
-      new Set(uses.flatMap((use) => (use.pattern === id && isEmail(use) ? [use.id] : []))).size
-    response.json(patterns.map((pattern) => ({ ...pattern, emails: count(pattern.id) })))
+    const count = (id: string, is: (use: Use) => boolean) =>
+      new Set(uses.flatMap((use) => (use.pattern === id && is(use) ? [use.id] : []))).size
+    response.json(
+      patterns.map(({ blocks, ...pattern }) => ({
+        ...pattern,
+        ...limitsOf(blocks ?? [], maker.plugins),
+        emails: count(pattern.id, isEmail),
+        pages: count(pattern.id, isPage),
+      })),
+    )
   })
 
   router.post('/', allow('patterns.edit'), async (request, response) => {
@@ -163,6 +175,7 @@ export function patternsRouter({ db, allow, maker }: Options) {
             ...blocks.map(({ type }) => type),
             ...(leavesOf(blocks).some(({ type }) => type === 'cover') ? ['cover'] : []),
           ],
+          ...limitsOf(blocks, maker.plugins),
         })),
     )
   })
@@ -189,7 +202,11 @@ export function patternsRouter({ db, allow, maker }: Options) {
   })
 
   async function sendPreview(response: Response, content: Content) {
-    const { html } = await finish(db, content, await themeOf(db, content), maker)
+    // In an email, a menu would not show.
+    const { theme, style, blocks } = content
+    const { html } = limitsOf(blocks, maker.plugins).onlyPages
+      ? await makePage(db, { ...newPage('', 'en'), theme, style, blocks }, maker.plugins)
+      : await finish(db, content, await themeOf(db, content), maker)
     response.set(previewHeaders).type('html').send(fillHtml(html, {}))
   }
 
@@ -245,6 +262,7 @@ export function patternsRouter({ db, allow, maker }: Options) {
   router.get('/:id/uses', allow('patterns.view'), async (request, response) => {
     const { id } = Id.parse(request.params)
     const uses = await findUses(db, id)
+    const pages = new Map(uses.filter(isPage).map(({ id, name }) => [id, name]))
     const only = (kind: Use['kind']) =>
       uses.flatMap((use) => (use.kind === kind ? [{ id: use.id, name: use.name }] : []))
     const emails = new Map(uses.filter(isEmail).map(({ id, name }) => [id, name]))
@@ -253,6 +271,10 @@ export function patternsRouter({ db, allow, maker }: Options) {
         ...{ id, name },
         draft: uses.some((use) => use.kind === 'draft' && use.id === id),
         version: uses.find((use) => use.kind === 'version' && use.id === id)?.number ?? null,
+      })),
+      pages: [...pages].map(([id, name]) => ({
+        ...{ id, name },
+        published: uses.some((use) => use.kind === 'live-page' && use.id === id),
       })),
       templates: only('template'),
       patterns: only('pattern'),
@@ -321,7 +343,7 @@ export function patternsRouter({ db, allow, maker }: Options) {
   router.post('/:id/publish', allow('patterns.edit'), async (request, response) => {
     const { id } = Id.parse(request.params)
     const { revision } = z.object({ revision: Revision }).parse(request.body)
-    const count = await db.transaction().execute(async (transaction) => {
+    const changed = await db.transaction().execute(async (transaction) => {
       await lockHtml(transaction, 'all')
       const pattern = await transaction
         .selectFrom('patterns')
@@ -338,7 +360,15 @@ export function patternsRouter({ db, allow, maker }: Options) {
         throw fail(409, 'Nothing changed since you published it.', 'nothing-new')
       }
       const content = pattern.draft
-      if (synced) await checkSynced(transaction, content, maker)
+      if (synced) {
+        await checkSynced(transaction, content, maker)
+        const uses = await findUses(transaction, id)
+        if (uses.some((use) => use.kind === 'live-page') && !request.user.may('pages.edit')) {
+          throw notAllowed()
+        }
+        const inEmail = uses.some((use) => isEmail(use) || use.kind === 'template')
+        if (inEmail && limitsOf(content.blocks, maker.plugins).onlyPages) throw onlyForPages()
+      }
       // Someone can fill in the rest of a normal one in each email.
       else if (!content.blocks.length) throw notFinished()
       await transaction
@@ -347,12 +377,13 @@ export function patternsRouter({ db, allow, maker }: Options) {
         .where('id', '=', id)
         .execute()
       await keepPatternPictures(transaction, id, content)
-      const count = synced ? await renew(transaction, id, maker) : 0
-      const details = count ? { emails: count } : {}
+      const emails = synced ? await renew(transaction, id, maker) : 0
+      const pages = synced ? await renewPages(transaction, id, maker.plugins) : 0
+      const details = { ...(emails && { emails }), ...(pages && { pages }) }
       await write(transaction, request, 'pattern.published', { id, name: pattern.name }, details)
-      return count
+      return { emails, pages }
     })
-    response.json({ emails: count })
+    response.json(changed)
   })
 
   /** Throws the draft away, and starts again from what emails show. */
@@ -409,6 +440,7 @@ export function patternsRouter({ db, allow, maker }: Options) {
           and not exists (select from emails where ${uses('draft')})
           and not exists (select from email_versions where ${uses('content')})
           and not exists (select from email_templates where ${uses('content')})
+          and not exists (select from pages where ${uses('draft')} or ${uses('published')})
           and not exists (
             select from patterns other where other.deleted_at is null
               and (${uses('other.draft')} or ${uses('other.published')})
@@ -420,7 +452,7 @@ export function patternsRouter({ db, allow, maker }: Options) {
 
   const problemsOf = async ({ blocks }: PatternContent) => [
     ...findBlockProblems(blocks, await readKnown(db, maker.plugins.sources)),
-    ...(await findPluginProblems({ blocks }, maker.plugins)),
+    ...(await pluginProblemsOf(blocks, maker.plugins)),
     ...(await findPatternProblems(db, { blocks }, maker)),
     ...(await findGone(db, { blocks })),
   ]
@@ -462,9 +494,12 @@ function checkLimits(content: unknown) {
   throw fail(400, 'An email with this pattern gets too long.', 'pattern-too-large')
 }
 
-/** Where a pattern is: in the draft or the newest version of an email, a template or a pattern. */
+/**
+ * Where a pattern is: in the draft or the newest version of an email, in the draft of a landing
+ * page or in what visitors get of it, in a template or in a pattern.
+ */
 interface Use {
-  kind: 'draft' | 'version' | 'template' | 'pattern'
+  kind: 'draft' | 'version' | 'template' | 'pattern' | 'page' | 'live-page'
   id: string
   name: string
   /** Of the version. */
@@ -472,6 +507,7 @@ interface Use {
   pattern: string
 }
 const isEmail = ({ kind }: Use) => kind === 'draft' || kind === 'version'
+const isPage = ({ kind }: Use) => kind === 'page' || kind === 'live-page'
 
 /** The synced patterns that something uses, or only one of them. Code does not follow a pattern. */
 async function findUses(db: Kysely<Database>, id?: string) {
@@ -486,6 +522,8 @@ async function findUses(db: Kysely<Database>, id?: string) {
       where content->'mjml' is null
       union select 'template', id, name, null, place #>> '{}'
       from email_templates, ${inside('content')} where content->'mjml' is null
+      union select 'page', id, name, null, place #>> '{}' from pages, ${inside('draft')}
+      union select 'live-page', id, name, null, place #>> '{}' from pages, ${inside('published')}
       union select 'pattern', id, name, null, place #>> '{}'
       from patterns, ${inside('draft')} where deleted_at is null
       union select 'pattern', id, name, null, place #>> '{}'
@@ -503,7 +541,7 @@ const hasPattern = (column: string) =>
   sql`${sql.raw(column)}->'blocks' @> '[{"type": "pattern"}]'::jsonb`
 
 /** What is in these synced patterns, as it was published last. */
-async function findBlocks(db: Kysely<Database>, blocks: Block[], deleted?: 'deleted') {
+export async function findBlocks(db: Kysely<Database>, blocks: Block[], deleted?: 'deleted') {
   const ids = patternsIn(blocks)
   if (!ids.length) return new Map<string, Block[]>()
   let query = db
@@ -553,6 +591,9 @@ export async function findPatternProblems(
     if (block.type !== 'pattern') continue
     const inside = patterns.get(block.pattern)
     if (!inside) problems.push({ at: block.id, problem: 'pattern' })
+    else if (limitsOf(inside, plugins).onlyPages) {
+      problems.push({ at: block.id, problem: 'only-pages' })
+    }
     else {
       const [first] = [
         ...(await findPluginProblems({ blocks: inside }, plugins, 'drawing')),
@@ -564,7 +605,7 @@ export async function findPatternProblems(
   return problems
 }
 
-const isAboutField = ({ problem }: Problem) => problem === 'tag' || problem === 'source'
+export const isAboutField = ({ problem }: Problem) => problem === 'tag' || problem === 'source'
 
 const emptyPattern = (): PatternContent => ({
   format: 3,
@@ -578,7 +619,20 @@ async function checkSynced(db: Kysely<Database>, content: PatternContent, { plug
   if (hasInside(content)) throw patternInside()
   const known = await readKnown(db, plugins.sources)
   if (findBlockProblems(content.blocks, known).length) throw notFinished()
-  if ((await findPluginProblems(content, plugins)).length) throw notFinished()
+  if ((await pluginProblemsOf(content.blocks, plugins)).length) throw notFinished()
+  const { onlyPages, onlyEmails } = limitsOf(content.blocks, plugins)
+  if (onlyPages && onlyEmails) throw nowhere()
+}
+
+/** A pattern can be for emails and for pages, so a block in it has to work where it can be. */
+async function pluginProblemsOf(blocks: Block[], plugins: PluginBlocks) {
+  const inEmails = await findPluginProblems({ blocks }, plugins)
+  const real = inEmails.filter(({ problem }) => problem !== 'only-pages')
+  const found = new Set(real.map(({ at }) => at))
+  const onPages = findPagePluginProblems(blocks, plugins).filter(
+    ({ at, problem }) => problem !== 'only-emails' && !found.has(at),
+  )
+  return [...real, ...onPages]
 }
 
 const write = (
@@ -592,6 +646,18 @@ const write = (
 export const noPattern = () => fail(404, 'This pattern does not exist.', 'no-pattern')
 const draftChanged = () => fail(409, 'Someone else changed this draft.', 'draft-changed')
 const notFinished = () => fail(400, 'This pattern is not finished.', 'pattern-not-finished')
+const nowhere = () =>
+  fail(
+    400,
+    'This pattern has something for emails and something for landing pages, so nothing can have it.',
+    'pattern-nowhere',
+  )
+const onlyForPages = () =>
+  fail(
+    409,
+    'This pattern has something that only a landing page can have, and it is in an email.',
+    'pattern-in-emails',
+  )
 const pluginGone = () =>
   fail(
     409,

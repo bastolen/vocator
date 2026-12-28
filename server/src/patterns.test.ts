@@ -293,7 +293,7 @@ test('someone inserts the live version of a normal pattern, and nothing else cha
   const designer = await vocator.logInWithRole({ 'patterns.edit': 'all' })
   await db.deleteFrom('activity').execute()
   const publishing = designer(`${address}/publish`, { json: { revision } })
-  expect(await answer(publishing)).toEqual({ emails: 0 })
+  expect(await answer(publishing)).toEqual({ emails: 0, pages: 0 })
   expect(await inserted()).toEqual(blocks)
   expect(await row()).toMatchObject({
     ...{ changed: false, hasSynced: true, types: ['text', 'pattern'] },
@@ -396,7 +396,7 @@ test('a synced pattern takes no other one, and has to be finished', async () => 
   const list = await answer(send(path))
   expect(list.find((one: { id: string }) => one.id === normal)).toMatchObject({ hasSynced: true })
   expect(await answer(send(`${path}/${id}/uses`))).toEqual({
-    ...{ emails: [], templates: [] },
+    ...{ emails: [], pages: [], templates: [] },
     patterns: [{ id: normal, name: 'Bottom' }],
   })
 })
@@ -527,7 +527,7 @@ test('publishing a synced pattern changes only the pattern in published emails',
   await save(`${path}/${id}`, { format: 3, blocks: footer('Pottery', 'https://example.com/new') })
   const list = await answer(send(path))
   expect(list.find((one: { id: string }) => one.id === id)).toMatchObject({ changed: true })
-  expect(await publishPattern(id)).toEqual({ emails: 2 })
+  expect(await publishPattern(id)).toEqual({ emails: 2, pages: 0 })
 
   const [kept, now, ...rest] = await htmlOf(version)
   expect([kept, rest]).toEqual([first, []])
@@ -644,6 +644,7 @@ test('after deleting a synced pattern, everything keeps its content as normal bl
   const normal = await make([use(id)], false, 'Bottom')
   expect(await answer(send(`${path}/${id}/uses`))).toEqual({
     emails: [{ id: email, name: 'Spring', draft: true, version: 1 }],
+    pages: [],
     templates: [{ id: template, name: 'Start' }],
     patterns: [{ id: normal, name: 'Bottom' }],
   })

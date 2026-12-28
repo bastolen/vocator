@@ -10,11 +10,12 @@ export const isPage = ({ method, headers }: Request) =>
 
 /**
  * Decides which addresses are screens. Everything under /auth needs a login, except the screens
- * above. All other addresses are for landing pages, see pages.ts, and nothing is at one without a page.
- * While there are no users everyone goes to the setup. After that, /setup is an address like any other.
+ * above. All other addresses are for landing pages, see pages.ts. Without one, `notFound` answers.
+ * The bare domain has the home page, or goes to the login when there is none. While there are no
+ * users everyone goes to the setup. After that, /setup is an address like any other.
  * `web/src/session.tsx` does the same for what changes on an open page.
  */
-export function createRedirects(auth: Auth): RequestHandler {
+export function createRedirects(auth: Auth, notFound: RequestHandler): RequestHandler {
   return async (request, response, next) => {
     if (!isPage(request)) return next()
     const path = request.path.replace(/(.)\/+$/, '$1')
@@ -24,7 +25,7 @@ export function createRedirects(auth: Auth): RequestHandler {
     if (path === '/') return redirect('/auth')
     if (loginScreens.includes(path)) return next()
     if (path !== '/auth' && !path.startsWith('/auth/')) {
-      return response.status(404).type('text').send('There is nothing at this address.')
+      return notFound(request, response, next)
     }
     if ((await auth.findUser(request, response)).user) return next()
     const to = path === '/auth' ? '' : `?to=${encodeURIComponent(request.originalUrl)}`

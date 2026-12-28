@@ -1,11 +1,17 @@
 import { api, useUser } from '@vocator/plugin-kit/screen'
 import { useLanguage } from '@vocator/ui-kit'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useInPage } from '../emails/in-page.ts'
+import { useInPage, usePageBlocks } from '../emails/in-page.ts'
 import { expand, patternsIn, type Block } from '../../../server/src/email-content.ts'
 
+/** Whether it has something that only one of them can have, such as a menu or a personal field. */
+interface Limits {
+  onlyPages: boolean
+  onlyEmails: boolean
+}
+
 /** A pattern that came with a theme or a plugin. Nobody can change it, only insert it. */
-interface ReadyRow {
+interface ReadyRow extends Limits {
   id: string
   name: string
   names?: Record<string, string>
@@ -32,7 +38,7 @@ export interface Choice {
 }
 
 /** A pattern in the list of all of them. */
-export interface PatternRow {
+export interface PatternRow extends Limits {
   id: string
   name: string
   /** Empty for one without a category. */
@@ -46,8 +52,12 @@ export interface PatternRow {
   hasSynced: boolean
   /** The blocks that someone inserts, without what is in them. Nothing before it is published. */
   types: Block['type'][] | null
-  /** How many emails have it. Nobody knows that of a normal one, because they get a copy. */
+  /**
+   * How many emails and landing pages have it. Nobody knows that of a normal one, because they get
+   * a copy.
+   */
   emails: number
+  pages: number
   changedAt: string
   /** Empty when that person is deleted. */
   changedBy: string | null
@@ -71,9 +81,11 @@ export function usePatterns(
 ) {
   const { language } = useLanguage()
   const { may } = useUser()
-  // A page cannot have patterns yet.
   const inPage = useInPage()
-  const mayView = may('patterns.view') && !inPage
+  const withPages = usePageBlocks()
+  const mayView = may('patterns.view')
+  /** Some are only for emails, and others only for landing pages. */
+  const isForHere = (one: Limits) => !(inPage ? one.onlyEmails : one.onlyPages && !withPages)
   const [list, setList] = useState<PatternRow[]>([])
   const [ready, setReady] = useState<ReadyRow[]>([])
   const [round, setRound] = useState(0)
@@ -126,10 +138,13 @@ export function usePatterns(
     /** Those with a live version, and without the synced ones where none can be. */
     list: [
       ...list.filter(
-        (one) => one.published && (inPattern !== 'synced' || (!one.synced && !one.hasSynced)),
+        (one) =>
+          one.published &&
+          isForHere(one) &&
+          (inPattern !== 'synced' || (!one.synced && !one.hasSynced)),
       ),
       ...ready
-        .filter((one) => !one.theme || one.theme === theme)
+        .filter((one) => (!one.theme || one.theme === theme) && isForHere(one))
         .map((one) => ({
           id: `ready/${one.id}`,
           name: one.names?.[language] ?? one.name,

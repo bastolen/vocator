@@ -89,6 +89,10 @@ export const networks = [
 ] as const
 /** In pixels. */
 export const socialLimits = { size: { least: 24, most: 64 }, gap: { least: 0, most: 40 } }
+/** How large a menu can be. */
+export const menuLimits = { links: 50, text: 100 }
+/** What a menu is called without a title. Many languages have this word. */
+export const standardMenu = 'Menu'
 const PluginName = z.string().regex(/^[a-z][\w-]{0,99}$/i)
 /** How long the settings of a block from a plugin can be, as JSON. */
 const mostSettings = 50_000
@@ -199,6 +203,18 @@ const simple = [
     gap: z.int().min(socialLimits.gap.least).max(socialLimits.gap.most).optional(),
     align,
     style,
+  }),
+  z.object({
+    ...{ id, type: z.literal('menu'), align, style },
+    links: z
+      .array(z.object({ text: Words(menuLimits.text), link: Words(2000) }))
+      .max(menuLimits.links),
+    /** The links are below each other. */
+    stacked: z.literal(true).optional(),
+    /** On a phone, the links are behind a button. */
+    folds: z.literal(true).optional(),
+    /** What is on that button. A screen reader calls the menu by this name. */
+    title: Words(menuLimits.text).optional(),
   }),
   z.object({
     ...{ id, type: z.literal('plugin'), align, style },
@@ -328,6 +344,10 @@ export const Content = z
     path: ['blocks'],
     message: `More than ${patternLimits.inEmail} synced patterns`,
   })
+  .refine(({ blocks }) => !hasPageBlocks(blocks), {
+    path: ['blocks'],
+    message: 'A menu can only be on a landing page',
+  })
   .refine(fewSelectors, manySelectors)
 
 /** The blocks of a pattern, normal or synced. */
@@ -421,10 +441,17 @@ export interface Problem {
     | 'picture'
     | 'gone'
     | 'pattern'
+    /** In an email: a block for landing pages, or a synced pattern with one. */
+    | 'only-pages'
+    /** On a page: a block for emails, or a synced pattern with one or with a personal field. */
+    | 'only-emails'
     | 'alt'
     | 'summary'
     | 'network'
     | 'name'
+    /** A menu without links, or with a link without a text. */
+    | 'menu'
+    | 'menu-text'
     /** The plugin is not there, something in its block is wrong, or it says so itself. */
     | 'plugin'
     | 'broken'
@@ -501,6 +528,16 @@ export const leavesOf = (blocks: Block[]): Leaf[] =>
       block.type !== 'columns' && block.type !== 'section' && block.type !== 'pattern',
   )
 
+/** Whether there is a block that only a landing page can have. No email program can fold a menu. */
+export const hasPageBlocks = (blocks: Block[]) =>
+  leavesOf(blocks).some(({ type }) => type === 'menu')
+
+/** Whether there is a personal field in the text, which only an email can fill in. */
+export const hasFields = (blocks: Block[]) =>
+  leavesOf(blocks).some((leaf) =>
+    leaf.type === 'plugin' ? fieldsInside(leaf.settings).length : textOf(leaf).some(isField),
+  )
+
 /** The ids of the synced patterns, one for every place. */
 export const patternsIn = (blocks: Block[]) =>
   blocks.flatMap((block) => (block.type === 'pattern' ? [block.pattern] : []))
@@ -569,6 +606,7 @@ export const textOf = (block: Leaf): Part[] =>
   block.type === 'line' ||
   block.type === 'spacer' ||
   block.type === 'social' ||
+  block.type === 'menu' ||
   block.type === 'plugin' ||
   block.type === 'cover' ||
   isPicture(block)
@@ -588,6 +626,7 @@ export type Quote = Extract<Leaf, { type: 'quote' }>
 export type Table = Extract<Leaf, { type: 'table' }>
 export type Details = Extract<Leaf, { type: 'details' }>
 export type Social = Extract<Leaf, { type: 'social' }>
+export type Menu = Extract<Leaf, { type: 'menu' }>
 export type Network = (typeof networks)[number]
 
 /** An item with the items below it. */
@@ -685,6 +724,14 @@ export function findBlockProblems(blocks: Block[], known?: KnownFields): Problem
         if (!leaf.links.length) problems.push({ at: leaf.id, problem: 'network' })
         if (leaf.links.some(({ name }) => !name.trim()))
           problems.push({ at: leaf.id, problem: 'name' })
+        const problem = firstWrong(leaf.links, known)
+        if (problem) problems.push({ at: `${leaf.id}-link`, problem })
+        continue
+      }
+      if (leaf.type === 'menu') {
+        if (!leaf.links.length) problems.push({ at: leaf.id, problem: 'menu' })
+        if (leaf.links.some(({ text }) => !text.trim()))
+          problems.push({ at: leaf.id, problem: 'menu-text' })
         const problem = firstWrong(leaf.links, known)
         if (problem) problems.push({ at: `${leaf.id}-link`, problem })
         continue

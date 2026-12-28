@@ -129,6 +129,11 @@ const optionsOf: Record<string, Options> = {
     typography: { font: 'menu', fontSize: 'menu', bold: 'menu', lineHeight: 'advanced', ...rare },
     spacing: { padding: 'menu' },
   },
+  menu: {
+    ...words,
+    layout: { align: 'first' },
+    typography: { ...words.typography, align: undefined },
+  },
   spacer: { color: { background: 'menu' }, border: { border: 'advanced' } },
   columns: {
     layout: { verticalAlign: 'first', gap: 'first', reverse: 'advanced' },
@@ -374,7 +379,7 @@ export function StylePanel({
       if (key === 'border') return text.cellBorder
       if (key === 'innerPadding') return text.cellPadding
     }
-    if (key === 'align' && !['button', 'line', 'image', 'video', 'social'].includes(styled.type))
+    if (key === 'align' && !['button', 'line', 'image', 'video', 'social', 'menu'].includes(styled.type))
       return text.options.align
     if (key === 'align') return text.alignSelf
     if (key === 'border' && styled.type === 'line') return text.line

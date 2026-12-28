@@ -8,6 +8,7 @@ import type {
   ContactRuleValue,
   Database,
   EmailBlock,
+  PageBlock,
   ExportFormat,
   FieldCheck,
   FormQuestion,
@@ -16,7 +17,7 @@ import type {
   MergeValues,
   SpamCheck,
 } from '@vocator/plugin-kit/server'
-import express, { type ErrorRequestHandler, type RequestHandler } from 'express'
+import express, { type ErrorRequestHandler, type RequestHandler, type Response } from 'express'
 import { sql, type Kysely } from 'kysely'
 import { record, recordPlugins } from './activity.ts'
 import { activityRouter } from './activity-routes.ts'
@@ -43,7 +44,7 @@ import { createPluginQuestions } from './form-questions.ts'
 import { formPreviewRouter, publicFormsRouter } from './form-routes.ts'
 import { createSpamChecks, createVisits } from './form-visits.ts'
 import { formsRouter } from './forms.ts'
-import { pagesRouter, publicPages } from './pages.ts'
+import { forSearchEngines, notFoundPage, pagesRouter, publicPages } from './pages.ts'
 import { createImportWork } from './import-work.ts'
 import { importsRouter, type ImportSources } from './imports.ts'
 import { mergeRouter, type Movers } from './merge-contacts.ts'
@@ -62,11 +63,12 @@ import { adminOnly, createAllow, listPermissions } from './permissions.ts'
 import { patternsRouter } from './patterns.ts'
 import { createPublicApi } from './public-api.ts'
 import { mediaRouter, picturesRouter } from './pictures.ts'
+import { pluginPath } from './page-plugins.ts'
 import { createPluginBlocks } from './plugin-blocks.ts'
 import {
   importServerPart,
   listPlugins,
-  type PluginBlockInfo,
+  type PluginEditorBlock,
   type PluginComparison,
   type PluginContactAction,
   type PluginContactEvent,
@@ -125,7 +127,7 @@ interface PluginInfo {
   description: string
   permissions: string[]
   menu: PluginMenu
-  blocks: PluginBlockInfo[]
+  blocks: PluginEditorBlock[]
   questions: PluginQuestionInfo[]
   spamChecks: PluginSpamCheck[]
   parts: PluginPart[]
@@ -311,7 +313,7 @@ export async function createApp({
   // For visitors of websites, so everyone can open what is under /e, from any address.
   const visits = createVisits(secret)
   app.use('/e', publicFormsRouter({ db, visits, questions, spamChecks, work: entries }))
-  api.use('/pages', pagesRouter({ db, allow, publicUrl }))
+  api.use('/pages', pagesRouter({ db, allow, maker }))
   api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources))
   api.use('/pictures', picturesRouter({ db, allow }))
   api.use('/themes', themesRouter({ db, allow }))
@@ -375,6 +377,7 @@ export async function createApp({
     problem = null,
     serverFile,
     screenDir,
+    pageDir,
   } of installed) {
     let error: string | null = problem
     const checks = new Map<string, FieldCheck>()
@@ -396,6 +399,7 @@ export async function createApp({
         let provider: MailProvider | undefined
         let mover: ContactsMerged | undefined
         const own = new Map<string, EmailBlock<any>>()
+        const onPages = new Map<string, PageBlock<any>>()
         const patterns = new Map<string, ReadyPattern>()
         const asked = new Map<string, FormQuestion<any>>()
         const guards = new Map<string, SpamCheck>()
@@ -506,10 +510,16 @@ export async function createApp({
             provider = added
           },
           addEmailBlock(key, block) {
-            if (!blocks.some((known) => known.key === key)) {
+            if (!blocks.some((known) => known.key === key && known.on.includes('email'))) {
               throw new Error(`"${key}" is not under "blocks" in the package.json.`)
             }
             own.set(key, block)
+          },
+          addPageBlock(key, block) {
+            if (!blocks.some((known) => known.key === key && known.on.includes('page'))) {
+              throw new Error(`"${key}" is not under "blocks" for "page" in the package.json.`)
+            }
+            onPages.set(key, block)
           },
           addFormQuestion(key, question) {
             if (!ownQuestions.some((known) => known.key === key)) {
@@ -536,7 +546,10 @@ export async function createApp({
           ({ place, key }) => place === 'dashboard.part' && !dashboardParts.has(key),
         )
         if (noPart) throw new Error(`server.ts does not add the dashboard part "${noPart.key}".`)
-        const missing = blocks.find(({ key }) => !own.has(key))
+        const missing = blocks.find(
+          ({ key, on }) =>
+            (on.includes('email') && !own.has(key)) || (on.includes('page') && !onPages.has(key)),
+        )
         if (missing) throw new Error(`server.ts does not add the block "${missing.key}".`)
         const noQuestion = ownQuestions.find(({ key }) => !asked.has(key))
         if (noQuestion) throw new Error(`server.ts does not add the question "${noQuestion.key}".`)
@@ -551,6 +564,10 @@ export async function createApp({
           throw new Error(`server.ts does not add the export format "${noWriter.title}".`)
         }
         for (const [key, block] of own) maker.plugins.add(id, key, block)
+        for (const { key, script, websites } of blocks) {
+          const block = onPages.get(key)
+          if (block) maker.plugins.addPage(key, { plugin: id, block, script, websites })
+        }
         for (const { key, base } of ownQuestions) {
           questions.add(id, key, { ...asked.get(key)!, base })
         }
@@ -595,6 +612,13 @@ export async function createApp({
     }
     const files = `/auth/plugin-files/${id}`
     if (screenDir) app.use(files, express.static(screenDir))
+    // Everyone may load these. The preview of a page is in a sandbox, so for a browser that is
+    // another website.
+    if (pageDir && !error) {
+      const open = (response: Response) =>
+        void response.set({ 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-cache' })
+      app.use(pluginPath(id), express.static(pageDir, { index: false, setHeaders: open }))
+    }
     plugins.push({
       packageName,
       version,
@@ -635,9 +659,10 @@ export async function createApp({
   )
   app.use(express.static(webDir, { index: false }))
   // The landing pages. Everyone may see them, from any IP address.
-  app.use(publicPages(db, publicUrl))
+  app.use(forSearchEngines(db, publicUrl))
+  app.use(publicPages(db, maker))
   // What is left after this is a screen, and the browser decides which one to show.
-  app.use(createRedirects(auth))
+  app.use(createRedirects(auth, notFoundPage(db, publicUrl)))
 
   app.use((request, response) => {
     if (isPage(request)) {

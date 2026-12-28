@@ -266,6 +266,7 @@ const defaults: Record<string, Style> = {
   },
   // `background` is the circle of an icon.
   social: { padding: { top: 10, end: 25, bottom: 10, start: 25 }, background: 'main' },
+  menu: { padding: { top: 10, end: 25, bottom: 10, start: 25 }, bold: true },
   ...{ section: {}, columns: {}, column: {} },
 }
 

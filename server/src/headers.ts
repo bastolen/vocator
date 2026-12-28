@@ -51,16 +51,32 @@ export const previewHeaders = {
   'Cross-Origin-Resource-Policy': 'same-origin',
 }
 
+/** What a landing page loads for the blocks of plugins that are on it. */
+export interface PageNeeds {
+  /** The addresses of the folders with their scripts. */
+  scripts: string[]
+  /** The websites that they get data from, and that they show in a frame. */
+  data: string[]
+  frames: string[]
+}
+const needs = ({ scripts, data, frames }: PageNeeds) => [
+  ...(scripts.length ? [`script-src ${scripts.join(' ')}`] : []),
+  ...(data.length ? [`connect-src ${data.join(' ')}`] : []),
+  ...(frames.length ? [`frame-src ${frames.join(' ')}`] : []),
+]
+
 /**
  * For a landing page. It has the same address as the screens of Vocator, so a script in it could do
- * everything that someone who is logged in may do. That is why it cannot have any, and only its own
- * styles work, by their hash.
+ * everything that someone who is logged in may do. That is why it only gets the scripts of plugins
+ * that are installed, for the blocks that are on it, and never one that is written in the page.
+ * Only its own styles work, by their hash.
  */
-export const pageHeaders = (styles: string) => ({
+export const pageHeaders = (styles: string, plugins: PageNeeds) => ({
   'Content-Security-Policy': [
     "default-src 'none'",
     "img-src 'self'",
     `style-src '${styles}'`,
+    ...needs(plugins),
     "base-uri 'none'",
     "form-action 'none'",
     "frame-ancestors 'none'",
@@ -88,6 +104,20 @@ export const viewHeaders = {
   'Cache-Control': 'private, no-store',
   'X-Robots-Tag': 'noindex, nofollow, noarchive',
 }
+
+/**
+ * The same as `previewHeaders`, but the scripts of plugins work. The page is in a sandbox, so they
+ * cannot get to Vocator or to the login of who looks.
+ */
+export const pagePreviewHeaders = (plugins: PageNeeds) => ({
+  ...previewHeaders,
+  'Content-Security-Policy': [
+    previewHeaders['Content-Security-Policy'],
+    ...(plugins.scripts.length ? ['allow-scripts'] : []),
+  ]
+    .join(' ')
+    .concat(needs(plugins).map((rule) => `; ${rule}`).join('')),
+})
 
 /**
  * For a picture, which everyone may load from everywhere. Someone uploaded it, so a browser that

@@ -387,6 +387,13 @@ test.each([
     { blocks: [{ ...card, permission: 'view' }] },
     'no permission "view" for the block "card"',
   ],
+  ['a block nowhere', { blocks: [{ ...card, on: ['sms'] }] }, 'has to be on "email", "page" or both'],
+  ['a script in an email', { blocks: [{ ...card, script: true }] }, 'cannot have a script'],
+  [
+    'a strange website',
+    { blocks: [{ ...card, on: ['page'], websites: { data: ["https://a.test; script-src 'self'"] } }] },
+    'is not a website for the block "card"',
+  ],
   ['a question without a title', { questions: [{ key: 'x', base: 'text' }] }, 'The question "x" has no title'],
   ['a question twice', { questions: [question, question] }, 'The question "scale" is there twice'],
   [
@@ -491,7 +498,14 @@ test('a plugin adds a block to the email editor', async () => {
   const send = await startApp()
   const [plugin] = await (await send('/auth/api/plugins')).json()
   expect(plugin.blocks).toEqual([
-    { key: 'greeting', title: 'Greeting', titles: { nl: 'Begroeting' } },
+    {
+      ...{ key: 'greeting', title: 'Greeting', titles: { nl: 'Begroeting' } },
+      ...{ on: ['email', 'page'], script: false, websites: { data: [], frames: [] } },
+    },
+    {
+      ...{ key: 'countdown', title: 'Countdown', titles: { nl: 'Aftellen' } },
+      ...{ on: ['page'], script: true, websites: { data: [], frames: [] } },
+    },
   ])
   const { id } = await (await send('/auth/api/emails', { json: { name: 'Mail' } })).json()
   const path = `/auth/api/emails/${id}`
@@ -554,6 +568,133 @@ test('a plugin adds a block to the email editor', async () => {
   expect(answer.status).toBe(200)
 })
 
+test('a plugin adds blocks to landing pages', async () => {
+  const websites = { data: ['https://api.example.com'], frames: ['https://*.example.org'] }
+  const source = makePackage(
+    'seats',
+    {
+      vocator: {
+        ...{ id: 'seats', title: 'Seats' },
+        blocks: [{ key: 'left', title: 'Seats left', on: ['page'], script: true, websites }],
+      },
+    },
+    `export default ({ addPageBlock }) =>
+      addPageBlock('left', {
+        settings: { parse: (settings) => settings },
+        draw: ({ course }, { text, link, look }) => {
+          if (course === 'broken') throw new Error('No course')
+          return '<a class="seats" title="' + text(course) + '" href="' +
+            link('https://example.com/?a=1&b=2') + '">' + look.align + '</a>'
+        },
+        css: '.seats{color:red}</style><script>',
+      })`,
+  )
+  for (const part of ['screen', 'page']) {
+    mkdirSync(join(source, 'dist', part), { recursive: true })
+    writeFileSync(join(source, 'dist', part, 'index.js'), `// ${part}`)
+  }
+  addPlugin(pluginsDir, source)
+  let isThere = true
+  const removeIt = () => {
+    if (isThere) removePlugin(pluginsDir, 'seats')
+    isThere = false
+  }
+  onTestFinished(removeIt)
+
+  const start = async () => {
+    const vocator = await startVocator({ db, pluginsDir })
+    onTestFinished(vocator.stop)
+    return { vocator, send: await vocator.logInAsAdmin() }
+  }
+  const { vocator, send } = await start()
+  const named = { json: { name: 'Seats', address: 'seats', language: 'en' } }
+  const { id } = await (await send('/auth/api/pages', named)).json()
+  const path = `/auth/api/pages/${id}`
+  let { revision, draft } = await (await send(path)).json()
+  const save = async (...blocks: object[]) => {
+    const to = crypto.randomUUID().replaceAll('-', '')
+    const json = { content: { ...draft, title: 'Seats', blocks }, from: [revision], to }
+    const saved = await (await send(path, { method: 'PUT', json })).json()
+    revision = to
+    return saved.problems
+  }
+  const block = (plugin: string, block: string, settings: object) => ({
+    ...{ id: `${plugin}-${block}`, type: 'plugin', plugin, block, settings },
+    ...{ name: 'Block', pluginName: 'Plugin' },
+  })
+  const seats = (course: string) => block('seats', 'left', { course })
+
+  // What is wrong is said at the block, and the preview goes without one that does not work.
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+  const broken = { at: 'seats-left', problem: 'broken', detail: 'No course' }
+  expect(await save(seats('broken'), block('hello', 'countdown', {}))).toEqual([
+    broken,
+    {
+      ...{ at: 'hello-countdown', problem: 'own', detail: 'choose a day.' },
+      details: { nl: 'kies een dag.' },
+    },
+  ])
+  vi.mocked(console.error).mockRestore()
+  expect((await send(`${path}/publish`, { json: { revision } })).status).toBe(400)
+
+  const day = block('hello', 'countdown', { day: '2099-05-01', label: '<b>Open' })
+  const all = [seats('"<b>'), day, { ...day, id: 'twice' }]
+  expect(await save(...all)).toEqual([])
+  expect((await send(`${path}/publish`, { json: { revision } })).status).toBe(200)
+  const visit = () => fetch(`${vocator.publicUrl}/seats`)
+  const page = await visit()
+  const html = await page.text()
+  expect(html).toContain('<div data-block="seats/left"><a class="seats" title="&#34;&#60;b&#62;"')
+  expect(html).toContain('href="https://example.com/?a=1&#38;b=2">left</a>')
+  // It works without JavaScript, and every plugin has one script, however many blocks there are.
+  expect(html).toContain('<time datetime="2099-05-01">2099-05-01</time>')
+  // What the CSS of a plugin says cannot end the styles.
+  const outside = html.replace(/<style>.*?<\/style>/s, '')
+  expect(outside.match(/<script[^>]*>/g)).toEqual([
+    '<script type="module" src="/assets/plugins/seats/index.js">',
+    '<script type="module" src="/assets/plugins/hello/index.js">',
+  ])
+  expect(html.match(/hello-days\{/g)).toHaveLength(1)
+  const policy = page.headers.get('content-security-policy')!
+  const from = `${new URL(vocator.publicUrl).origin}/assets/plugins`
+  expect(policy).toContain(`script-src ${from}/seats/ ${from}/hello/;`)
+  expect(policy).toContain('connect-src https://api.example.com;')
+  expect(policy).toContain('frame-src https://*.example.org;')
+  expect(policy).not.toMatch(/unsafe|script-src[^;]*'self'/)
+
+  const script = await fetch(`${from}/hello/index.js`)
+  expect(script.status).toBe(200)
+  expect(await script.text()).toContain('hello/countdown')
+  // Only what is for pages, and not the screens or the server.
+  for (const other of ['../screen/index.js', '..%2fscreen%2findex.js', 'server.js']) {
+    const answer = await fetch(`${from}/hello/${other}`)
+    expect(answer.headers.get('content-type')).not.toContain('javascript')
+  }
+  const preview = await send(`${path}/preview`)
+  const sandbox = preview.headers.get('content-security-policy')
+  expect(sandbox).toMatch(/sandbox allow-scripts; script-src/)
+
+  // An email says no to a block that is only for pages.
+  const { id: email } = await (await send('/auth/api/emails', { json: { name: 'M' } })).json()
+  const mail = await (await send(`/auth/api/emails/${email}`)).json()
+  const json = {
+    ...{ name: 'M', from: [mail.revision], to: 'b'.repeat(32) },
+    content: { ...greeting(), blocks: [day] },
+  }
+  const saved = await send(`/auth/api/emails/${email}`, { method: 'PUT', json })
+  expect((await saved.json()).problems).toEqual([{ at: 'hello-countdown', problem: 'only-pages' }])
+
+  // Without the plugin, the page keeps what it had, and nothing of the plugin may load any more.
+  removeIt()
+  const later = await start()
+  const after = await fetch(`${later.vocator.publicUrl}/seats`)
+  expect(await after.text()).toContain('class="seats"')
+  const now = after.headers.get('content-security-policy')!
+  expect(now).not.toContain('seats')
+  expect(now).not.toContain('example')
+  expect(now).toContain('/assets/plugins/hello/')
+})
+
 test('a plugin adds a question to forms', async () => {
   const send = await startApp()
   const [plugin] = await (await send('/auth/api/plugins')).json()
@@ -610,7 +751,7 @@ test('a plugin brings patterns, also with its own blocks', async () => {
   expect(list).toContainEqual({
     ...{ id: 'hello:welcome', name: 'Welcome', names: { nl: 'Welkom' }, category: 'Headers' },
     ...{ categories: { nl: 'Kopteksten' }, from: 'Hello', fromNames: { nl: 'Hallo' }, theme: null },
-    types: ['plugin', 'text'],
+    ...{ types: ['plugin', 'text'], onlyEmails: false, onlyPages: false },
   })
   const { blocks } = await (await send(`${ready}/hello:welcome/blocks`)).json()
   expect(blocks[0]).toMatchObject({ plugin: 'hello', pluginName: 'Hello', name: 'Greeting' })

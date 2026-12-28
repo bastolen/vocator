@@ -40,7 +40,9 @@ let stop = () => {}
 afterEach(() => stop())
 
 async function open(direction: string) {
-  vi.spyOn(window, 'fetch').mockImplementation(async () => Response.json([]))
+  vi.spyOn(window, 'fetch').mockImplementation(async (path) =>
+    Response.json(String(path).endsWith('/pages') ? { pages: [], publicUrl: '' } : []),
+  )
   document.documentElement.dir = direction
   const place = document.body.appendChild(document.createElement('div'))
   const root = createRoot(place)

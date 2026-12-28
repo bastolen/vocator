@@ -2,7 +2,7 @@ import type { Permissions } from '@vocator/plugin-kit/server'
 import { createHash } from 'node:crypto'
 import sharp from 'sharp'
 import { afterAll, beforeAll, expect, test } from 'vitest'
-import type { Block, Leaf } from './email-content.ts'
+import { Content, type Block, type Leaf } from './email-content.ts'
 import { addressFrom, addressProblem, type PageContent } from './page-content.ts'
 import { renderPage } from './page-render.ts'
 import { fillHtml } from './email-render.ts'
@@ -92,6 +92,7 @@ test('every route needs its permission', async () => {
     [`${path}/${id}`, put({ content: draft, from: [revision], to: newRevision() })],
     [`${path}/${id}/name`, put({ name: 'New' })],
     [`${path}/${id}/address`, put({ address: 'new' })],
+    [`${path}/${id}/home`, put({ isHome: true })],
     [`${path}/${id}/copy`, { json: { name: 'New' } }],
     [`${path}/${id}/publish`, { json: { revision } }],
     [`${path}/${id}/unpublish`, { json: {} }],
@@ -249,9 +250,9 @@ test('a page has to be finished before it is published', async () => {
 test('a page refuses what it cannot show yet', async () => {
   const id = await make('Refuses')
   const { revision } = await read(id)
-  const pattern: Block = { id: 'p', type: 'pattern', pattern: crypto.randomUUID() }
+  const plugin = { id: 'p', type: 'plugin', plugin: 'example', block: 'example', content: {} }
   for (const wrong of [
-    content(pattern),
+    content(plugin as unknown as Block),
     { ...content(), language: 'xx' },
     { ...content(), style: { css: '& { background: url(https://example.com/a.png) }' } },
     { ...content(), style: { width: 5000 } },
@@ -426,4 +427,212 @@ test('CSS of a theme and of a block works in a page', () => {
   expect(made).toContain('.v-email h1 { color: red !important; }')
   expect(made).toMatch(/\.v-1\S* \{ opacity: 0\.5 !important; \}/)
   expect(made).toContain('class="v-1 v-heading big ')
+})
+
+test('one page is the home page, on the bare domain', async () => {
+  const browser = { accept: 'text/html' }
+  const setHome = (id: string, isHome: boolean) => send(`${path}/${id}/home`, put({ isHome }))
+  const site = vocator.publicUrl.replace(/\/$/, '')
+  // Without one, the bare domain goes to the app.
+  expect((await visit('/', browser)).headers.get('location')).toBe('/auth')
+  const one = await live('Home one', 'home-one')
+  const two = await make('Home two', 'home-two')
+  await answer(setHome(one, true))
+  const page = await visit('/', browser)
+  expect(page.status).toBe(200)
+  const html = await page.text()
+  expect(html).toContain('Home one')
+  expect(html).toContain(`<link rel="canonical" href="${site}/">`)
+  // Its own address still works, and says that the other one is the real one.
+  const byAddress = await (await visit('/home-one')).text()
+  expect(byAddress).toContain(`<link rel="canonical" href="${site}/">`)
+
+  // Another one takes its place, and starts when it is published.
+  await answer(setHome(two, true))
+  expect([(await read(one)).isHome, (await read(two)).isHome]).toEqual([false, true])
+  expect((await visit('/', browser)).headers.get('location')).toBe('/auth')
+  await save(two, content(heading('Number two')))
+  await publish(two)
+  expect(await (await visit('/', browser)).text()).toContain('Number two')
+  await answer(setHome(two, false))
+  expect((await visit('/', browser)).headers.get('location')).toBe('/auth')
+
+  const kinds = await db
+    .selectFrom('activity')
+    .select('kind')
+    .where('kind', 'in', ['page.home', 'page.not-home'])
+    .orderBy('id')
+    .execute()
+  expect(kinds.map(({ kind }) => kind)).toEqual(['page.home', 'page.home', 'page.not-home'])
+})
+
+test('two people who choose a home page at the same time leave only one', async () => {
+  const ids = await Promise.all(['Race one', 'Race two', 'Race three'].map((name) => make(name)))
+  const all = await Promise.all(ids.map((id) => send(`${path}/${id}/home`, put({ isHome: true }))))
+  expect(all.map(({ status }) => status)).toEqual([200, 200, 200])
+  const homes = await db.selectFrom('pages').select('id').where('isHome', '=', true).execute()
+  expect(homes).toHaveLength(1)
+  await answer(send(`${path}/${homes[0]!.id}/home`, put({ isHome: false })))
+})
+
+test('a visitor hears that there is no page, in their language and without a script', async () => {
+  const page = await visit('/nothing/here<b>', { accept: 'text/html', 'accept-language': 'nl' })
+  expect(page.status).toBe(404)
+  expect(page.headers.get('content-security-policy')).toContain("default-src 'none'")
+  const html = await page.text()
+  expect(html).toContain('<h1>Pagina niet gevonden</h1>')
+  expect(html).toContain('<html lang="nl"')
+  expect(html).toContain('content="noindex"')
+  expect(html).not.toContain('here')
+  const english = await visit('/nothing', { accept: 'text/html', 'accept-language': 'de' })
+  expect(await english.text()).toContain('<h1>Page not found</h1>')
+  // The address of a draft says no more than that.
+  await make('Secret plans', 'secret-plans')
+  expect((await visit('/secret-plans', { accept: 'text/html' })).status).toBe(404)
+  // Only who asks for a page gets one.
+  const noPicture = await visit('/nothing.png', { accept: 'image/png' })
+  expect(noPicture.headers.get('content-type')).toMatch(/json/)
+})
+
+test('search engines find the published pages, and not the hidden ones', async () => {
+  const site = vocator.publicUrl.replace(/\/$/, '')
+  const shown = await live('Shown', 'site/shown')
+  const hidden = await make('Hidden', 'site/hidden')
+  await save(hidden, { ...content(heading('Hidden')), hidden: true })
+  await publish(hidden)
+  await make('Only a draft', 'site/draft')
+  const map = async () => (await visit('/sitemap.xml')).text()
+  expect(await map()).toContain(`<loc>${site}/site/shown</loc><lastmod>`)
+  expect(await map()).not.toMatch(/hidden|draft/)
+  await answer(send(`${path}/${shown}/home`, put({ isHome: true })))
+  expect(await map()).toContain(`<loc>${site}/</loc>`)
+  expect(await map()).not.toContain('site/shown')
+  await answer(send(`${path}/${shown}/unpublish`, { json: {} }))
+  expect(await map()).not.toContain(`<loc>${site}/</loc>`)
+  expect(await (await visit('/robots.txt')).text()).toContain(`Sitemap: ${site}/sitemap.xml`)
+})
+
+const menu = (more = {}): Leaf => ({
+  ...{ id: 'menu', type: 'menu' },
+  links: [
+    { text: 'Courses', link: 'https://example.com/courses' },
+    { text: 'About <us>', link: 'https://example.com/about' },
+    { text: 'Not finished', link: '' },
+  ],
+  ...more,
+})
+
+test('a menu is a list of links, which folds on a phone without a script', () => {
+  const simple = html([menu()])
+  expect(simple).toContain('<nav aria-label="Menu"><ul role="list"')
+  expect(simple).toMatch(/<a href="https:\/\/example.com\/about"[^>]*>About &#60;us&#62;<\/a>/)
+  expect(simple).not.toContain('Not finished')
+  expect(simple).not.toContain('<details')
+  const folded = html([menu({ folds: true, title: 'Meer' })])
+  expect(folded).toContain('<nav aria-label="Meer">')
+  expect(folded).toMatch(/<details[^>]*><summary[^>]*>Meer<\/summary><ul/)
+  // Only one of the two lists shows, so a screen reader does not say it twice.
+  const shown = /<ul role="list" class="(v-s\d+)"/.exec(folded)![1]
+  expect(folded).toContain(`@media (max-width:599.98px){.${shown}{display:none;}}`)
+  expect(html([menu({ links: [] })])).not.toContain('<nav')
+})
+
+test('a menu has to be finished, and no email can have one', async () => {
+  const id = await make('With a menu')
+  const problems = async (block: Leaf) => (await save(id, content(block))).problems
+  expect(await problems(menu({ links: [] }))).toEqual([{ at: 'menu', problem: 'menu' }])
+  expect(await problems(menu({ links: [{ text: ' ', link: 'https://example.com' }] }))).toEqual([
+    { at: 'menu', problem: 'menu-text' },
+  ])
+  expect(await problems(menu())).toEqual([{ at: 'menu-link', problem: 'link' }])
+  const email = { format: 3, subject: [], preview: [], blocks: [menu()] }
+  expect(Content.safeParse(email).success).toBe(false)
+  expect(Content.safeParse({ ...email, blocks: [heading('Hi')] }).success).toBe(true)
+})
+
+const patterns = '/auth/api/patterns'
+const withRights: Permissions = {
+  ...rights,
+  ...{ 'patterns.view': 'all', 'patterns.edit': 'all', 'patterns.delete': 'all' },
+  ...{ 'emails.view': 'all', 'emails.edit': 'all' },
+}
+
+test('publishing a synced pattern changes the published pages with it', async () => {
+  const both = await vocator.logInWithRole(withRights)
+  const links = [{ text: 'Home', link: 'https://example.com' }]
+  const blocks = (text: string) => ({ format: 3, blocks: [heading(text), menu({ links })] })
+  const made = both(patterns, { json: { name: 'Header', synced: true, content: blocks('Old') } })
+  const { id: pattern } = await answer(made, 201)
+  const page = await live('With a header', 'with-header', {
+    ...{ id: 'p', type: 'pattern', pattern },
+  } as Block)
+  const other = await make('Only a draft of it', 'draft-header')
+  await save(other, content({ id: 'p', type: 'pattern', pattern }))
+  const shown = async () => (await visit('/with-header')).text()
+  expect(await shown()).toContain('Old')
+  expect(await shown()).toContain('<nav')
+
+  const uses = await answer(both(`${patterns}/${pattern}/uses`))
+  const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name)
+  expect(uses.pages.toSorted(byName)).toEqual([
+    { id: other, name: 'Only a draft of it', published: false },
+    { id: page, name: 'With a header', published: true },
+  ])
+  const [row] = (await answer(both(patterns))).filter(({ id }: { id: string }) => id === pattern)
+  expect(row).toMatchObject({ emails: 0, pages: 2, onlyPages: true, onlyEmails: false })
+
+  const change = async (content: unknown) => {
+    const { revision } = await answer(both(`${patterns}/${pattern}`))
+    const to = newRevision()
+    await answer(both(`${patterns}/${pattern}`, put({ content, from: [revision], to })))
+    return to
+  }
+  let revision = await change(blocks('New'))
+  expect(await shown()).toContain('Old')
+  // Who may not change pages does not do that through a pattern either.
+  const { 'pages.edit': _, ...less } = withRights
+  const without = await vocator.logInWithRole(less)
+  const publishIt = { json: { revision } }
+  expect((await without(`${patterns}/${pattern}/publish`, publishIt)).status).toBe(403)
+  const published = await answer(both(`${patterns}/${pattern}/publish`, publishIt))
+  expect(published).toEqual({ emails: 0, pages: 1 })
+  expect(await shown()).toContain('New')
+  expect(await shown()).not.toContain('Old')
+
+  // What a page cannot have does not come on it through a pattern.
+  const field = { type: 'field', field: 'contact:first_name', fallback: '' } as const
+  revision = await change({ format: 3, blocks: [{ ...heading('Hi'), text: [field] }] })
+  const again = both(`${patterns}/${pattern}/publish`, { json: { revision } })
+  await expectRefused(again, 409, 'pattern-on-pages')
+  expect(await shown()).toContain('New')
+
+  // After it is deleted, the page keeps what it had.
+  await answer(both(`${patterns}/${pattern}`, remove))
+  expect(await shown()).toContain('New')
+  const { draft, problems } = await read(page)
+  expect(draft.blocks.map(({ type }: Block) => type)).toEqual(['heading', 'menu'])
+  expect(problems).toEqual([])
+})
+
+test('a pattern with a menu does not get in an email', async () => {
+  const both = await vocator.logInWithRole(withRights)
+  const content = { format: 3, blocks: [heading('Plain')] }
+  const { id: pattern } = await answer(
+    both(patterns, { json: { name: 'Footer', synced: true, content } }),
+    201,
+  )
+  const { id: email } = await answer(both('/auth/api/emails', { json: { name: 'Mail' } }), 201)
+  const { draft, revision } = await answer(both(`/auth/api/emails/${email}`))
+  const next = { ...draft, blocks: [{ id: 'p', type: 'pattern', pattern }] }
+  const json = { name: 'Mail', content: next, from: [revision], to: newRevision() }
+  await answer(both(`/auth/api/emails/${email}`, put(json)))
+  const { revision: from } = await answer(both(`${patterns}/${pattern}`))
+  const to = newRevision()
+  const links = [{ text: 'Home', link: 'https://example.com' }]
+  const withMenu = { format: 3, blocks: [menu({ links })] }
+  await answer(both(`${patterns}/${pattern}`, put({ content: withMenu, from: [from], to })))
+  const again = both(`${patterns}/${pattern}/publish`, { json: { revision: to } })
+  await expectRefused(again, 409, 'pattern-in-emails')
+  // The preview shows it as a page, because an email would leave it out.
+  expect(await (await both(`${patterns}/${pattern}/preview`)).text()).toContain('<nav')
 })

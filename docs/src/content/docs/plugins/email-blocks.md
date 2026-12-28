@@ -23,6 +23,8 @@ and the colors, text and space that someone can choose for a block. You make the
 With `"permission": "view"`, only people with that [permission](permissions.md) of your plugin see it in the list.
 Everyone who can edit emails can still move or delete a block that is in an email.
 
+A block is only for emails, unless you say that it can also be on [landing pages](page-blocks.md).
+
 ## In the editor
 
 ```tsx title="src/screen.tsx"

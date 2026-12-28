@@ -94,7 +94,9 @@ beforeEach(async () => {
   await page.viewport(1280, 720)
   FakeRequest.sent = []
   vi.stubGlobal('XMLHttpRequest', FakeRequest)
-  vi.spyOn(window, 'fetch').mockImplementation(async () => Response.json([]))
+  vi.spyOn(window, 'fetch').mockImplementation(async (path) =>
+    Response.json(String(path).endsWith('/pages') ? { pages: [], publicUrl: '' } : []),
+  )
 })
 afterEach(() => {
   stop()
