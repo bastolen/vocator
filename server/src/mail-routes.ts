@@ -7,9 +7,10 @@ import { z } from 'zod'
 import { record } from './activity.ts'
 import type { Auth } from './auth.ts'
 import { mayEmail } from './email-limits.ts'
+import { Pace, type openPace } from './email-pace.ts'
 import { fail } from './errors.ts'
 import { readSender, writeSender, type MailSettings } from './mail.ts'
-import { changedMeanwhile, check, inEnv, namesOf } from './settings.ts'
+import { changedMeanwhile, check, inEnv as fromEnv, namesOf } from './settings.ts'
 
 const Change = z.object({
   service: z.string(),
@@ -20,15 +21,22 @@ const Change = z.object({
   version: z.int(),
 })
 
+const ChangePace = z.object({
+  perSecond: z.string(),
+  /** Of the setting that they saw. */
+  version: z.int(),
+})
+
 interface Options {
   db: Kysely<Database>
   auth: Auth
   allow: PluginContext['allow']
   settings: MailSettings
+  pace: ReturnType<typeof openPace>
 }
 
 /** The routes for how Vocator sends email, at `/auth/api/mail`. */
-export function mailRouter({ db, auth, allow, settings }: Options) {
+export function mailRouter({ db, auth, allow, settings, pace }: Options) {
   const router = Router()
   const { sender, chosen, ways } = settings
 
@@ -61,7 +69,32 @@ export function mailRouter({ db, auth, allow, settings }: Options) {
       sender: sender.env?.from ?? values?.from,
       // Where the test email goes.
       to: request.user.email,
+      pace: {
+        perSecond: await pace.current(),
+        version: (await pace.saved()).version,
+        inEnv: Boolean(pace.env),
+      },
     })
+  })
+
+  /** How many emails go out in a second. Nothing about it can be wrong, so there is no test email. */
+  router.put('/pace', allow('mail.edit'), async (request, response) => {
+    const { perSecond, version } = ChangePace.parse(request.body)
+    if (pace.env) throw fromEnv()
+    const { data: to, error } = Pace.safeParse(perSecond)
+    if (error) throw fail(400, `The number ${error.issues[0]!.message}.`, 'bad-pace')
+    const from = await pace.current()
+    if (from !== to) {
+      await db.transaction().execute(async (transaction) => {
+        await pace.save(transaction, { perSecond: String(to) }, version)
+        const { id: userId } = request.user
+        await record(transaction, {
+          ...{ kind: 'mail.pace', userId, address: request.ip },
+          details: { from: String(from), to: String(to) },
+        })
+      })
+    }
+    response.json({})
   })
 
   /** Saves only what works: first it sends an email with exactly these settings, when they are new. */
@@ -104,7 +137,7 @@ export function mailRouter({ db, auth, allow, settings }: Options) {
 
   /** The settings of what someone typed, with the saved password when they left it empty. */
   async function readChange({ service: id, typed, sender: other }: z.output<typeof Change>) {
-    if (settings.inEnv()) throw inEnv()
+    if (settings.inEnv()) throw fromEnv()
     const way = ways.find(({ service }) => service.id === id)
     if (!way) throw fail(400, 'Vocator cannot send email in this way.', 'check-input')
     const { service, store } = way

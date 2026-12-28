@@ -95,6 +95,7 @@ import type { PluginRules } from './rule-query.ts'
 import { createVault, useNewestSecret } from './secrets.ts'
 import { securityRouter } from './security.ts'
 import { segmentsRouter } from './segments.ts'
+import { createPacer, openPace } from './email-pace.ts'
 import { createSending } from './sending.ts'
 import { openUnsubscribeLines } from './unsubscribe-line.ts'
 import { unsubscribeRouter } from './unsubscribe-page.ts'
@@ -179,6 +180,7 @@ export async function createApp({
   const mailSettings = openMailSettings(settings)
   const timeZone = openTimeZone(settings)
   const formWebsites = openFormWebsites(settings)
+  const pace = openPace(settings)
   const { groups: unsubscribeLines, lineFor } = openUnsubscribeLines(settings, country)
   const mail = createMail(mailSettings, sendMail, sender)
   const auth = createAuth({ db, publicUrl, secret, mail, cookiePrefix })
@@ -323,7 +325,8 @@ export async function createApp({
   // Plugins start later, and add their blocks then.
   const maker = { publicUrl, plugins: createPluginBlocks() }
   api.use('/emails', emailsRouter({ db, allow, maker, mail, timeZone: zone, lineFor }))
-  const sending = createSending({ db, maker, mail, timeZone: zone, lineFor })
+  const pacer = createPacer(db, pace.current)
+  const sending = createSending({ db, maker, mail, timeZone: zone, lineFor, pacer })
   api.use('/contacts', sentEmailsRouter({ db, allow, mail, sending, publicUrl }))
   api.use('/patterns', patternsRouter({ db, allow, maker }))
   const questions = createPluginQuestions()
@@ -377,7 +380,7 @@ export async function createApp({
       checkFew: checkNow,
     }),
   )
-  api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings }))
+  api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings, pace }))
   api.use(
     '/activity',
     activityRouter({ db, allow, groups, plugins: installed, days: activityDays }),

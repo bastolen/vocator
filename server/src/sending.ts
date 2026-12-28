@@ -7,6 +7,7 @@ import { isTheirAddress, readEntryValues } from './entry-values.ts'
 import type { Part, Person } from './email-content.ts'
 import { fail } from './errors.ts'
 import { fieldsIn, fill, fillHtml, fillSubject } from './email-render.ts'
+import type { Pacer } from './email-pace.ts'
 import { findNewestHtml, lockHtml } from './finished-html.ts'
 import type { Failure, Mail } from './mail.ts'
 import { linksFor, unsubscribeAddress } from './merge-sources.ts'
@@ -98,6 +99,7 @@ interface Options {
   timeZone: () => Promise<string>
   /** The line to unsubscribe, in the language of the contact. */
   lineFor: LineFor
+  pacer: Pacer
 }
 
 interface NewEmail {
@@ -122,7 +124,7 @@ export type Sending = ReturnType<typeof createSending>
  * Sends emails to contacts. Everything that sends one goes through here: people, plugins, and the
  * parts of Vocator that do it by themselves.
  */
-export function createSending({ db, maker, mail, timeZone, lineFor }: Options) {
+export function createSending({ db, maker, mail, timeZone, lineFor, pacer }: Options) {
   const checks: Check[] = []
   const listeners: Told[] = []
   const { publicUrl, plugins } = maker
@@ -149,7 +151,10 @@ export function createSending({ db, maker, mail, timeZone, lineFor }: Options) {
         .returning('id')
         .executeTakeFirst()
     })
-    if (added) await attempt(added.id)
+    if (added) {
+      await pacer.skip()
+      await attempt(added.id)
+    }
     return db
       .selectFrom('sentEmails')
       .select(['id', 'status'])
@@ -407,6 +412,8 @@ export function createSending({ db, maker, mail, timeZone, lineFor }: Options) {
           .skipLocked()
           .executeTakeFirst()
         if (!next) break
+        await pacer.turn(signal)
+        if (signal.aborted) break
         tried++
         const { went, problem } = await attempt(next.id)
         if (went) sent++

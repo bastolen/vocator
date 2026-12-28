@@ -332,6 +332,11 @@ const en = {
       label: 'Email settings changed',
       sentence: (who) => `${who} changed how Vocator sends email`,
     },
+    'mail.pace': {
+      label: 'Sending speed changed',
+      sentence: (who, _, { from, to }) =>
+        `${who} changed the most emails per second from ${from} to ${to}`,
+    },
     'pattern.made': {
       label: 'Pattern made',
       sentence: (who, what) => `${who} made the pattern ${what}`,
@@ -931,6 +936,11 @@ const nl: typeof en = {
     'mail.changed': {
       label: 'E-mailinstellingen gewijzigd',
       sentence: (who) => `${who} heeft gewijzigd hoe Vocator e-mail verstuurt`,
+    },
+    'mail.pace': {
+      label: 'Verzendsnelheid gewijzigd',
+      sentence: (who, _, { from, to }) =>
+        `${who} heeft het maximale aantal e-mails per seconde gewijzigd van ${from} naar ${to}`,
     },
     'pattern.made': {
       label: 'Patroon gemaakt',
