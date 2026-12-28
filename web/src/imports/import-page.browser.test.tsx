@@ -14,8 +14,18 @@ const about = { owners: [], tags: [], groups, fields: [], maySeeSensitive: true,
 const counts = { added: 0, updated: 0, same: 0, skipped: 0, duplicates: 0, reasons: [] }
 const ready = {
   ...{ id: 'one', name: 'students.csv', userName: 'Lotte', status: 'ready', problem: null },
-  ...{ columns: 2, settings: null, total: 3, done: 0, checked: null, result: null },
-  ...{ createdAt: '2026-12-24T12:00:00Z', finishedAt: null, daysToSee: 7, hoursToFinish: 24 },
+  ...{
+    columns: 2,
+    lines: 3,
+    startedAt: null,
+    workedMs: 0,
+    settings: null,
+    total: 3,
+    done: 0,
+    checked: null,
+    result: null,
+  },
+  ...{ createdAt: '2026-12-24T12:00:00Z', finishedAt: null, daysToSee: 90, hoursToFinish: 24 },
   mayChange: true,
   sample: [
     ['Voornaam', 'Contact address'],
@@ -181,4 +191,32 @@ test('makes a new field for a column, without a check of the file', async () => 
   await expect.element(column).toHaveTextContent('Contact address')
   await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
   expect(sent).toEqual([])
+})
+
+test('waits for the command with a large file, and gives a report', async () => {
+  const done = {
+    ...{ ...ready, status: 'done', background: true, startedAt: '2026-12-24T12:00:00Z' },
+    ...{ lines: 7200, workedMs: 3_661_000, result: { ...counts, added: 7000, skipped: 200 } },
+  }
+  const settings = {
+    ...{ titles: true, columns: ['firstName', 'email'], mode: 'both', dates: 'day', tags: [] },
+  }
+  const large = { ...ready, settings, isLarge: true }
+  const waiting = { ...large, status: 'running', waiting: true, done: 0, total: 7200 }
+  const sent = await open(large, waiting, done)
+  await page.getByRole('button', { name: 'Run in background' }).click()
+  await expect.element(page.getByText('vocator import:run')).toBeVisible()
+  // The next answer comes after something is sent.
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await expect.element(page.getByText('1 hour, 1 minute, 1 second')).toBeVisible()
+  await expect.element(page.getByText('2 rows per second')).toBeVisible()
+  expect(sent[0]).toMatchObject({
+    ...{ url: expect.stringContaining('/imports/one/check'), body: { background: true } },
+  })
+})
+
+test('says when a file did not arrive completely', async () => {
+  await open({ ...ready, status: 'uploading', source: null, sample: [] })
+  await expect.element(page.getByText('The file did not arrive completely')).toBeVisible()
+  await expect.element(page.getByRole('button', { name: 'Cancel import' })).toBeVisible()
 })

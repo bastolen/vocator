@@ -7,7 +7,7 @@ import { forgetBulkChanges } from './bulk-changes.ts'
 import { describe } from './commands.ts'
 import { config } from './config.ts'
 import { eraseOldFields } from './contact-fields.ts'
-import { forgetOldImports } from './imports.ts'
+import { forgetOldImports } from './import-work.ts'
 import { runOnce } from './run-once.ts'
 import { openDatabase } from './start.ts'
 
@@ -35,6 +35,9 @@ interface BackgroundCommand {
 const commands = {
   'bulk-change:run': {
     work: async ({ openApp, signal, log }) => (await openApp()).bulk.run(signal, log),
+  },
+  'import:run': {
+    work: async ({ openApp, signal, log }) => (await openApp()).imports.run(signal, log),
   },
   'duplicate:find': {
     async work({ openApp, signal, log }) {

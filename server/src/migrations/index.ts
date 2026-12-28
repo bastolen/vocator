@@ -27,6 +27,7 @@ import { segments } from './0027-segments.ts'
 import { searchAccents } from './0028-search-accents.ts'
 import { bulkChanges } from './0029-bulk-changes.ts'
 import { contactImports } from './0030-contact-imports.ts'
+import { importHistory } from './0031-import-history.ts'
 import { commandRuns } from './0032-command-runs.ts'
 
 /**
@@ -62,5 +63,6 @@ export const migrations: Migrations = {
   '0028-search-accents': searchAccents,
   '0029-bulk-changes': bulkChanges,
   '0030-contact-imports': contactImports,
+  '0031-import-history': importHistory,
   '0032-command-runs': commandRuns,
 }

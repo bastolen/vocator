@@ -30,6 +30,7 @@ const help = `Usage:
   vocator ip-list:disable
   vocator segment:update [name or ID]
   vocator bulk-change:run
+  vocator import:run
   vocator duplicate:find
   vocator cleanup:run
   vocator plugin:list

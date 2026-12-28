@@ -81,6 +81,30 @@ export function emails(acceptLanguage?: string | null) {
       })
     },
 
+    /** An import that went on in the background is done, or it stopped. */
+    importEnd(about: {
+      name: string
+      file: string
+      isDone: boolean
+      counts: Record<'added' | 'updated' | 'skipped' | 'duplicates', number>
+      link: string
+    }) {
+      const { name, file, isDone, counts, link } = about
+      const { done, stopped, counts: listed, duplicates, goOn, button, surprise } = text.importEnd
+      const shown = (count: number) => count.toLocaleString(language)
+      const subject = (isDone ? done : stopped)(file)
+      const what = listed(shown(counts.added), shown(counts.updated), shown(counts.skipped))
+      return make(subject, {
+        ...{ title: subject, button, surprise, preview: what, link },
+        paragraphs: [
+          text.hello(name),
+          what,
+          ...(counts.duplicates ? [duplicates(shown(counts.duplicates))] : []),
+          ...(isDone ? [] : [goOn]),
+        ],
+      })
+    },
+
     /** Something about signing in changed. `link` goes to the page where people can look at it. */
     security(about: { name: string; event: SecurityEvent; address?: string; link: string }) {
       const { name, event, address, link } = about

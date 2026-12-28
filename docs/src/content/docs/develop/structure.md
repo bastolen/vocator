@@ -45,8 +45,7 @@ sidebar:
   segment, and only runs from the command `segment:update`.
 - **Many contacts at once.** `bulk-changes.ts` works in small parts and keeps in the database how far it is. At most
   500 contacts are done right away, and the command `bulk-change:run` does more.
-- **Commands on a schedule.** The server never works in the background, except for an import that someone started.
-  Work that can take long has a command in
+- **Commands on a schedule.** The server never works in the background. Work that can take long has a command in
   `background-commands.ts`, and people choose when it runs. `runOnce` in `run-once.ts` makes sure that it runs once at a
   time. Do such work in small parts, each in its own transaction, so an interrupted command can go on.
   `commands.ts` has the name and description of every command, for `--help` and for the page in the settings.
@@ -54,6 +53,9 @@ sidebar:
   and `duplicates-routes.ts` has the routes. `merge-contacts.ts` makes one contact of two. A new table with something
   about a contact also needs a place there, or merging loses it. Details from another system come in through
   `save-contact.ts`.
+- **Import.** `imports.ts` has the routes, `import-files.ts` keeps the file in the database in pieces and reads it, and
+  `import-work.ts` checks and saves a few hundred rows at a time, each part in its own transaction. At most 500 rows are
+  done right away, and the command `import:run` does more.
 - **Pictures.** `pictures.ts` keeps them in PostgreSQL, so one copy of the database has everything. A
   file from outside always goes through `picture-file.ts` first, which makes a new picture of it.
 - **Patterns.** An email points to a synced pattern, and `withPatterns` in `patterns.ts` puts its blocks in

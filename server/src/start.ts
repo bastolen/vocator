@@ -1,9 +1,9 @@
 import type { RequestHandler } from 'express'
 import { checkActivityDays } from './activity.ts'
 import { createApp } from './app.ts'
-import { keepWorking } from './background.ts'
 import { config } from './config.ts'
 import { connect, migrate } from './database.ts'
+import { forgetReading } from './import-work.ts'
 import type { SendMail } from './mail.ts'
 import { migrations } from './migrations/index.ts'
 import type { Env } from './settings.ts'
@@ -37,19 +37,17 @@ export async function start(options: Options = {}) {
   const { activityDays } = config
   checkActivityDays(activityDays)
   const db = await openDatabase()
+  await forgetReading(db)
 
   const given = { ...config, ...(env && { env }), db, sendMail, log, webDir, cookiePrefix }
   const app = await createApp(given)
-  // Someone looks at the screen of an import, so it starts soon.
-  const importing = keepWorking(app.importContacts, 'Could not go on with an import.', 1000)
   const server = app.listen(config.port, config.host, (error) => {
     if (error) throw error
     console.log(`Vocator is running. Open ${config.publicUrl}`)
   })
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.once(signal, () => {
-      const stopped = importing.stop()
-      server.close(() => void stopped.then(() => db.destroy()))
+      server.close(() => void db.destroy())
     })
   }
 }

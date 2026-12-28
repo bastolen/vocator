@@ -14,6 +14,7 @@
     "bulk-change:run": "node --import ./server/src/development-database.ts server/src/cli.ts bulk-change:run",
     "duplicate:find": "node --import ./server/src/development-database.ts server/src/cli.ts duplicate:find",
     "cleanup:run": "node --import ./server/src/development-database.ts server/src/cli.ts cleanup:run",
+    "import:run": "node --import ./server/src/development-database.ts server/src/cli.ts import:run",
     "dev:examples": "node server/src/examples.ts",
     "dev:reset": "node server/src/reset.ts",
     "build": "pnpm --filter @vocator/web --filter @vocator/emails build",

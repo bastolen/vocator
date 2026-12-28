@@ -30,7 +30,8 @@ import { saveContact } from './save-contact.ts'
 import { emailRequestsRouter, ownEmailRequestRouter } from './email-requests.ts'
 import { emailsRouter } from './emails.ts'
 import { exportRouter, type ExportFormats } from './export-contacts.ts'
-import { importsRouter, importSome, type ImportSources } from './imports.ts'
+import { createImportWork } from './import-work.ts'
+import { importsRouter, type ImportSources } from './imports.ts'
 import { mergeRouter, type Movers } from './merge-contacts.ts'
 import { generalRouter } from './general.ts'
 import { mergeSourcesRouter } from './merge-sources.ts'
@@ -260,7 +261,8 @@ export async function createApp({
   const movers: Movers = new Map()
   api.use('/contacts', mergeRouter({ db, allow, ways, movers, rules }))
   const importSources: ImportSources = new Map()
-  api.use('/imports', importsRouter({ db, allow, sources: importSources }))
+  const imports = createImportWork(db, { fieldTypes, ways, mail, publicUrl })
+  api.use('/imports', importsRouter({ db, allow, sources: importSources, work: imports }))
   api.use('/contact-fields', contactFieldsRouter({ db, allow, fieldTypes, checkFew: checkNow }))
   api.use('/segments', segmentsRouter({ db, allow, rules, timeZone: timeZone.current }))
   // Plugins start later, and add their blocks then.
@@ -510,8 +512,8 @@ export async function createApp({
     bulk,
     /** Does a part of the search for duplicates that waits, for the command `duplicate:find`. */
     checkContacts: async () => checkSomeContacts(db, ways, await country.current()),
-    /** Does a part of an import that waits. */
-    importContacts: () => importSome(db, { fieldTypes, ways }),
+    /** The imports that wait, for the command `import:run`. */
+    imports,
   })
 }
 

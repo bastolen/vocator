@@ -22,6 +22,13 @@ export const commands = [
     },
   },
   {
+    ...{ name: 'import:run', scheduled: true },
+    description: 'Checks and imports files with more than 500 rows, and emails who started an import.',
+    descriptions: {
+      nl: 'Controleert en importeert bestanden met meer dan 500 rijen, en mailt wie een import begon.',
+    },
+  },
+  {
     ...{ name: 'duplicate:find', scheduled: true },
     description: 'Looks for possible duplicates after a duplicate rule or a plugin changed something.',
     descriptions: {

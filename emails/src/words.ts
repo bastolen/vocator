@@ -50,6 +50,15 @@ export interface Words {
     button: string
     surprise: (name: string) => string
   }
+  importEnd: {
+    done: (file: string) => string
+    stopped: (file: string) => string
+    counts: (added: string, updated: string, skipped: string) => string
+    duplicates: (count: string) => string
+    goOn: string
+    button: string
+    surprise: string
+  }
   security: {
     from: (address: string) => string
     button: string
@@ -101,6 +110,16 @@ const en: Words = {
     button: 'View the request',
     surprise: (name) =>
       `Not sure that this request is from ${name}? Ask them first, because they will sign in with the new address.`,
+  },
+  importEnd: {
+    done: (file) => `Your import of ${file} is done`,
+    stopped: (file) => `Your import of ${file} stopped`,
+    counts: (added, updated, skipped) =>
+      `New contacts: ${added}. Updated: ${updated}. Skipped rows: ${skipped}.`,
+    duplicates: (count) => `Possible duplicates: ${count}. You can merge them from the report.`,
+    goOn: 'What was imported stays. You can go on with the rest within 24 hours.',
+    button: 'See the report',
+    surprise: 'You get this email because you started this import in Vocator.',
   },
   security: {
     from: (address) => `It was done from the IP address ${address}.`,
@@ -211,6 +230,17 @@ const nl: Words = {
     button: 'Aanvraag bekijken',
     surprise: (name) =>
       `Weet je niet zeker of deze aanvraag van ${name} komt? Vraag het eerst na, want met het nieuwe adres kan iemand inloggen.`,
+  },
+  importEnd: {
+    done: (file) => `Je import van ${file} is klaar`,
+    stopped: (file) => `Je import van ${file} is gestopt`,
+    counts: (added, updated, skipped) =>
+      `Nieuwe contacten: ${added}. Bijgewerkt: ${updated}. Overgeslagen rijen: ${skipped}.`,
+    duplicates: (count) =>
+      `Mogelijk dubbele contacten: ${count}. Je kunt ze samenvoegen vanuit het rapport.`,
+    goOn: 'Wat al geïmporteerd is, blijft. Je kunt binnen 24 uur doorgaan met de rest.',
+    button: 'Rapport bekijken',
+    surprise: 'Je krijgt deze e-mail omdat je deze import in Vocator hebt gestart.',
   },
   security: {
     from: (address) => `Dit gebeurde vanaf het IP-adres ${address}.`,

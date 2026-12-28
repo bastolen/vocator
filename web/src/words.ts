@@ -122,8 +122,7 @@ const en = {
     'import-empty': 'There is nothing in this file.',
     'import-quote': 'A quote in this file never ends, so Vocator cannot read it. Save it as CSV again.',
     'import-too-large':
-      'This is too much for one import. A file can have 50 MB, 500 columns and 1,000,000 rows. Split it in parts.',
-    'import-busy': 'Wait until your other file is ready.',
+      'This is too much for one import. A file can have 10 GB and 500 columns. Split it in parts.',
     'import-same-field': 'Two columns go to the same field. Leave one out.',
     'import-columns': 'This file has other columns. Reload the page.',
     'import-field-gone': 'Someone deleted a field that a column goes to. Choose another one.',
@@ -775,8 +774,7 @@ const nl: typeof en = {
     'import-quote':
       'Een aanhalingsteken in dit bestand sluit nergens, dus Vocator kan het niet lezen. Sla het opnieuw op als CSV.',
     'import-too-large':
-      'Dit is te veel voor één import. Een bestand kan 50 MB, 500 kolommen en 1.000.000 rijen hebben. Verdeel het in delen.',
-    'import-busy': 'Wacht tot je andere bestand klaar is.',
+      'Dit is te veel voor één import. Een bestand kan 10 GB en 500 kolommen hebben. Verdeel het in delen.',
     'import-same-field': 'Twee kolommen gaan naar hetzelfde veld. Laat er een weg.',
     'import-columns': 'Dit bestand heeft andere kolommen. Laad de pagina opnieuw.',
     'import-field-gone': 'Iemand heeft een veld verwijderd waar een kolom naartoe gaat. Kies een ander veld.',

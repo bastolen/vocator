@@ -1,5 +1,14 @@
 import { api } from '@vocator/plugin-kit/screen'
-import { Button, Content, Section, Stack, Table, useLanguage, useWords } from '@vocator/ui-kit'
+import {
+  Button,
+  Content,
+  Section,
+  Stack,
+  Table,
+  TextLink,
+  useLanguage,
+  useWords,
+} from '@vocator/ui-kit'
 import type { ContactField } from '../fields/use-fields.ts'
 import { useReason, type OneImport } from './use-imports.ts'
 import { useRows } from './use-rows.ts'
@@ -12,6 +21,8 @@ interface SkippedRow {
   problem: string
   field: string | null
   value: string | null
+  /** The contact that it is about, when this person may see it. */
+  contactId: string | null
 }
 
 /** The rows that were not imported, with the reason. */
@@ -43,7 +54,17 @@ export function SkippedRows({ one, fields }: { one: OneImport; fields: ContactFi
                   ? [
                       {
                         ...{ id: 'who', title: text.person, width: '35%' },
-                        cell: ({ who }: SkippedRow) => <bdi className="wrap-anywhere">{who}</bdi>,
+                        cell: ({ who, contactId }: SkippedRow) => (
+                          <bdi className="wrap-anywhere">
+                            {contactId ? (
+                              <TextLink alone to={`/contacts/${contactId}`}>
+                                {who || text.seeContact}
+                              </TextLink>
+                            ) : (
+                              who
+                            )}
+                          </bdi>
+                        ),
                       },
                     ]
                   : []),

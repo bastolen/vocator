@@ -16,6 +16,7 @@ the examples below.
 | [`vocator ip-list:disable`](#let-every-ip-address-in) | Switches the list of IP addresses off | When nobody can open Vocator |
 | [`vocator segment:update`](#update-segments) | Finds out who is in each segment | [On a schedule](#run-commands-on-a-schedule) |
 | [`vocator bulk-change:run`](#change-many-contacts) | Changes many contacts at once | On a schedule |
+| [`vocator import:run`](#import-large-files) | Checks and imports large files | On a schedule |
 | [`vocator duplicate:find`](#find-duplicates) | Looks for possible duplicates | On a schedule |
 | [`vocator cleanup:run`](#clean-up) | Deletes what is too old | On a schedule |
 | [`vocator plugin:add`, `plugin:list` and `plugin:remove`](#plugins) | Installs, shows and removes plugins | When you want another plugin |
@@ -32,6 +33,7 @@ with cron. Run `crontab -e` on the server and add a line for each command:
 ```bash
 */15 * * * * cd /path/to/vocator && docker compose exec -T vocator vocator segment:update > /dev/null
 * * * * * cd /path/to/vocator && docker compose exec -T vocator vocator bulk-change:run > /dev/null
+* * * * * cd /path/to/vocator && docker compose exec -T vocator vocator import:run > /dev/null
 */5 * * * * cd /path/to/vocator && docker compose exec -T vocator vocator duplicate:find > /dev/null
 0 3 * * * cd /path/to/vocator && docker compose exec -T vocator vocator cleanup:run > /dev/null
 ```
@@ -63,6 +65,7 @@ general settings for this page, and nobody can start a command there.
 | --- | --- |
 | `segment:update` | The rules of a segment add and remove nobody |
 | `bulk-change:run` | A change of more than 500 contacts waits. The list of contacts says so |
+| `import:run` | A file with more than 500 rows waits. The page of the import says so |
 | `duplicate:find` | With more than 500 contacts, a new rule finds nothing in the contacts that you have |
 | `cleanup:run` | Old sign-ins, old entries of the activity log and values of deleted fields stay in the database |
 
@@ -143,6 +146,18 @@ docker compose exec vocator vocator bulk-change:run
 It does the [changes of many contacts](../use/contacts.md#change-many-contacts-at-once) that people started. Vocator
 does a change of at most 500 contacts right away, and a larger one waits for this command. All changes take turns, 500
 contacts at a time, so a small one is ready soon.
+
+## Import large files
+
+```bash
+docker compose exec vocator vocator import:run
+```
+
+It checks and [imports](../use/import.md#large-files) files with more than 500 rows, and sends an email to who started an
+import when it is done. Vocator does this right away with at most 500 rows.
+
+It saves 300 rows at a time, and all imports take turns. After an interruption, the next one goes on after the last rows
+that were saved, and never does a row twice. It ends with exit code 1 when an import stopped by itself.
 
 ## Find duplicates
 
