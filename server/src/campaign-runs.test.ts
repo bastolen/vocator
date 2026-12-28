@@ -446,6 +446,16 @@ test('an email that has to wait holds the run, and one that is refused does not'
   failure = { problem: 'recipient', forNow: false }
   await run()
   expect((await runs(id)).map(({ step }) => step)).toEqual(['wait', 'wait'])
+  // An address that does not work is about one person too, also the next time.
+  const gone = newPerson()
+  await fillIn(form, { email: gone })
+  failure = { ...failure, bounce: { reason: 'no-mailbox', permanent: true } }
+  await run()
+  failure = undefined
+  await fillIn(form, { email: gone })
+  await run()
+  expect((await runs(id)).map(({ failed }) => failed)).toEqual([false, false, false, false])
+  expect(mails).toHaveLength(1)
   // This is not about one person, so someone has to look at it.
   await fillIn(form, { email: newPerson() })
   failure = { problem: 'key', forNow: false }

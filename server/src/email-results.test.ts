@@ -170,6 +170,7 @@ test('a click counts, and marks the email as opened in the totals', async () => 
   expect(numbers).toEqual({
     ...{ sent: 1, failed: 0, single: 1, clicked: 1, followsClicks: 1, followsOpens: 1 },
     ...{ opensOfPeople: false, opened: 1, unsubscribed: 0, automatic: 0 },
+    ...{ arrived: null, bounced: 0, spam: 0 },
   })
   expect(clicked).toEqual([{ link: links[0], people: 1, clicks: 1 }])
   expect(unit).toBe('hour')

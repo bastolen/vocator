@@ -426,3 +426,29 @@ test('someone who wants no email from one of the two gets none for both', async 
     ...{ blockedAt: expect.any(String), blockedReason: 'Legal case' },
   })
 })
+
+test('an address that does not work only counts when it stays', async () => {
+  const bounced = async (email: string) => {
+    const id = await made({ email })
+    const at = new Date()
+    await db
+      .updateTable('contacts')
+      .set({ unsubscribedAt: at, unsubscribedCause: 'bounce' })
+      .set({ bouncedAt: at, bouncedAddress: email, bouncedReason: 'no-mailbox' })
+      .where('id', '=', id)
+      .execute()
+    return id
+  }
+  const works = { unsubscribedAt: null, unsubscribedCause: null, bouncedAt: null }
+  const both = async () => [await made({ email: 'works@example.com' }), await bounced('gone@example.com')] as const
+  const [one, other] = await both()
+  const id = await merged(one, other, { main: { email: one } })
+  expect(await read(id)).toMatchObject(works)
+  await admin(`${contacts}/${id}`, { method: 'DELETE' })
+  const [third, fourth] = await both()
+  expect(await read(await merged(third, fourth, { main: { email: fourth } }))).toMatchObject({
+    ...{ unsubscribedCause: 'bounce', bouncedReason: 'no-mailbox', email: 'gone@example.com' },
+  })
+  const [fifth, sixth] = [await bounced('gone5@example.com'), await made({ email: 'new5@example.com' })]
+  expect(await read(await merged(fifth, sixth, { main: { email: sixth } }))).toMatchObject(works)
+})

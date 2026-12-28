@@ -1,15 +1,18 @@
 import { randomBytes } from 'node:crypto'
+import type { MailReport } from '@vocator/plugin-kit/server'
 import { sql } from 'kysely'
+import { createBounces } from '../../bounces.ts'
 import { readPerson } from '../../merge-values.ts'
 import type { SentStatus } from '../../sending.ts'
 import { asTag, fill } from '../../email-render.ts'
 import { pick, random, since, type Tool } from '../tool.ts'
 
+const answer = { permanent: true, answer: '550 5.1.1 User unknown' }
 const problems = { failed: 'address', unclear: 'timeout' } as const
 
 export default {
   title: 'Sent emails',
-  description: 'Published emails that contacts got, with opens and clicks. It sends nothing.',
+  description: 'Published emails that contacts got, with opens, clicks and bounces. It sends nothing.',
   order: 7,
   count: 100,
   async add(db, count) {
@@ -63,6 +66,16 @@ export default {
           details: { email, ...(problem && { problem }) },
         })
         .execute()
+      if (status === 'sent' && n % 25 === 7) {
+        const serviceId = `example:${id}`
+        await db.updateTable('sentEmails').set({ serviceId }).where('id', '=', id).execute()
+        const report =
+          n % 50 === 7
+            ? { ...{ kind: 'bounced', reason: 'no-mailbox' }, ...answer }
+            : { kind: 'spam' as const }
+        await createBounces(db).save({ id, at, ...report } as MailReport, serviceId)
+        continue
+      }
       if (!went || random(2)) continue
       // Most people open an email soon, or never.
       const later = new Date(

@@ -1,4 +1,4 @@
-import type { Database } from '@vocator/plugin-kit/server'
+import type { BounceReason, Database } from '@vocator/plugin-kit/server'
 import { sql, type Kysely } from 'kysely'
 import { addEvent, type ContactChanges } from './contact-events.ts'
 
@@ -12,7 +12,11 @@ export interface Because {
   /** Since when, for someone who did it in another system. Without it, it is now. */
   since?: Date
   userId?: string
-  details?: Pick<ContactChanges, 'app' | 'plugin' | 'import' | 'form' | 'email'>
+  /** Vocator does it by itself. A choice of someone always counts for more. */
+  cause?: 'bounce' | 'spam'
+  /** Why nothing arrived. */
+  bounce?: BounceReason
+  details?: Pick<ContactChanges, 'app' | 'plugin' | 'import' | 'form' | 'email' | 'reason'>
 }
 
 type Way = 'unsubscribed' | 'subscribed' | 'blocked' | 'unblocked'
@@ -33,7 +37,7 @@ export async function setContactable(
   db: Kysely<Database>,
   contactId: string,
   way: Way,
-  { reason, since, userId, details }: Because = {},
+  { reason, since, userId, cause, bounce, details }: Because = {},
 ) {
   const { column, on } = ways[way]
   const why = reason?.trim() || null
@@ -42,27 +46,51 @@ export async function setContactable(
     .set({
       [`${column}At`]: on ? (since ?? sql`now()`) : null,
       [`${column}Reason`]: on ? why : null,
+      ...(way === 'unsubscribed' && { unsubscribedCause: cause ?? null }),
+      // Someone says that it works again, so it gets another chance.
+      ...(way === 'subscribed' && {
+        ...{ unsubscribedCause: null },
+        ...{ bouncedAddress: null, bouncedAt: null, bouncedReason: null },
+      }),
       changedAt: sql`now()`,
     })
     .where('id', '=', contactId)
-    .where(`${column}At`, on ? 'is' : 'is not', null)
+    .where((row) =>
+      row.or([
+        row(`${column}At`, on ? 'is' : 'is not', null),
+        // An address that did not work ends with a new one, but what someone wants does not.
+        ...(way === 'unsubscribed' && cause !== 'bounce'
+          ? [row('unsubscribedCause', '=', 'bounce')]
+          : []),
+      ]),
+    )
     .returning('id')
     .executeTakeFirst()
   if (!changed) return false
   await addEvent(db, {
     ...{ contactId, userId, kind: `contact.${way}` },
-    details: { ...details, ...(why && { why }) },
+    details: {
+      ...details,
+      ...(why && { why }),
+      ...(cause && { cause }),
+      ...(bounce && { bounce: { reason: bounce } }),
+    },
   })
   return true
 }
 
 /** Why this person does not get this kind of email, if so. */
 export const refusalFor = (
-  { unsubscribedAt, blockedAt }: { unsubscribedAt: Date | null; blockedAt: Date | null },
+  { unsubscribedAt, blockedAt, bouncedAt }: Record<
+    'unsubscribedAt' | 'blockedAt' | 'bouncedAt',
+    Date | null
+  >,
   kind: EmailKind,
 ) =>
   blockedAt
     ? ('blocked' as const)
-    : kind === 'marketing' && unsubscribedAt
-      ? ('unsubscribed' as const)
-      : undefined
+    : bouncedAt
+      ? ('bounced' as const)
+      : kind === 'marketing' && unsubscribedAt
+        ? ('unsubscribed' as const)
+        : undefined

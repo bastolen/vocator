@@ -92,3 +92,55 @@ test('finds an account in the United States, and only looks there for an unknown
   await expect(service.send(values, mail)).rejects.toThrow('Mailjet: 403')
   expect(refusing.got).toHaveLength(1)
 })
+
+const read = (body: unknown) =>
+  mailjet.reports!.read(values, { headers: {}, body: JSON.stringify(body) })
+
+test('reads one report, and many at once', async () => {
+  const time = 1_800_000_000
+  const at = new Date(time * 1000)
+  const event = (kind: string, more = {}) => ({ event: kind, time, CustomID: 'one', ...more })
+  expect(await read(event('sent'))).toEqual([{ id: 'one', at, kind: 'arrived' }])
+  const bounced = { hard_bounce: true, error: 'user unknown', comment: '550 nobody' }
+  const all = [
+    event('bounce', bounced),
+    event('bounce', { hard_bounce: false, error: 'quota exceeded' }),
+    event('blocked', { error: 'preblocked' }),
+    event('blocked', { error: 'sender blocked' }),
+    event('bounce', { hard_bounce: true, error: 'something new' }),
+    event('spam', { source: 'JMRPP' }),
+    // Mailjet goes on with this one, and the others are not for Vocator.
+    event('bounce', { error: 'greylisted' }),
+    event('open'),
+    { ...event('sent'), CustomID: '' },
+  ]
+  const kind = 'bounced'
+  expect(await read(all)).toEqual([
+    { id: 'one', at, kind, reason: 'no-mailbox', permanent: true, answer: '550 nobody' },
+    { id: 'one', at, kind, reason: 'full', permanent: false, answer: 'quota exceeded' },
+    { id: 'one', at, kind, reason: 'suppressed', permanent: true, answer: 'preblocked' },
+    { id: 'one', at, kind, reason: 'refused', permanent: false, answer: 'sender blocked' },
+    { id: 'one', at, kind, reason: 'unknown', permanent: false, answer: 'something new' },
+    { id: 'one', at, kind: 'spam' },
+  ])
+})
+
+test('turns on its reports, and leaves those of something else alone', async () => {
+  const address = 'https://vocator.example/webhooks/mail/mailjet/new'
+  const old = { ID: 7, EventType: 'spam', Url: 'https://vocator.example/webhooks/mail/mailjet/old' }
+  let there: object[] = [old]
+  const { got } = await startProvider(({ url }) =>
+    url.includes('?') ? { body: { Data: there } } : { status: 201 },
+  )
+  await mailjet.reports!.turnOn!(values, address)
+  const path = 'https://api.mailjet.com/v3/REST/eventcallbackurl'
+  const sent = got.slice(1).map(({ url, body }) => [url, body.EventType, body.Url])
+  expect(sent).toEqual([
+    ...['sent', 'bounce', 'blocked'].map((kind) => [path, kind, address]),
+    [`${path}/7`, 'spam', address],
+  ])
+  there = [{ ...old, Url: 'https://other.example/mailjet' }]
+  got.length = 0
+  await expect(mailjet.reports!.turnOn!(values, address)).rejects.toMatchObject({ problem: 'taken' })
+  expect(got).toHaveLength(1)
+})

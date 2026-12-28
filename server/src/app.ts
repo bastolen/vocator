@@ -38,6 +38,7 @@ import { createCampaignRuns } from './campaign-runs.ts'
 import { createCampaignSteps } from './campaign-steps.ts'
 import { createStepRuns } from './campaign-work.ts'
 import { openCountry } from './default-country.ts'
+import { createBounces } from './bounces.ts'
 import { createBroadcasts } from './broadcasts.ts'
 import { createBulkChanges, type ContactActions } from './bulk-changes.ts'
 import { checkFew, checkSomeContacts, type PluginWays, type Way } from './duplicates.ts'
@@ -67,6 +68,7 @@ import { checkAnswers, refuseOpenRoutes } from './guards.ts'
 import { securityHeaders } from './headers.ts'
 import { createMail, openMailSettings, type MailSender, type SendMail } from './mail.ts'
 import { pluginProvider } from './mail-providers.ts'
+import { mailReportsRouter, openReportAddress } from './mail-reports.ts'
 import { mailRouter } from './mail-routes.ts'
 import { connectRouter, oauthPlaces, tokenRouter } from './oauth.ts'
 import { adminOnly, createAllow, listPermissions } from './permissions.ts'
@@ -220,6 +222,16 @@ export async function createApp({
   })
   app.use('/r', emailClicks.router)
   app.use('/unsubscribe', unsubscribeRouter(db))
+  // Where mail services tell what happened to an email. The address has a secret in it.
+  const bounces = createBounces(db)
+  const reportAddress = openReportAddress(settings, publicUrl)
+  app.use(
+    '/webhooks/mail',
+    mailReportsRouter({
+      ...{ db, settings: mailSettings, address: reportAddress, bounces },
+      patience: clickPatience,
+    }),
+  )
 
   // Browsers say which site a change comes from. Refuse other sites, which could abuse a login.
   const { origin } = new URL(publicUrl)
@@ -345,7 +357,10 @@ export async function createApp({
   api.use('/emails', emailsRouter({ db, allow, maker, mail, timeZone: zone, lineFor, following: following.current }))
   api.use('/emails', emailResultsRouter({ db, allow, timeZone: zone }))
   const pacer = createPacer(db, pace.current)
-  const sending = createSending({ db, maker, mail, timeZone: zone, lineFor, pacer, following: following.current })
+  const sending = createSending({
+    ...{ db, maker, mail, timeZone: zone, lineFor, pacer, bounces },
+    following: following.current,
+  })
   const broadcasts = createBroadcasts({ db, allow, rules, mail, sending, pace: pace.current })
   api.use('/broadcasts', broadcasts.router)
   api.use('/contacts', sentEmailsRouter({ db, allow, mail, sending, publicUrl }))
@@ -403,7 +418,7 @@ export async function createApp({
       checkFew: checkNow,
     }),
   )
-  api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings, pace, following }))
+  api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings, pace, following, reportAddress }))
   api.use(
     '/activity',
     activityRouter({ db, allow, groups, plugins: installed, days: activityDays }),
@@ -460,6 +475,7 @@ export async function createApp({
     const attention: Source<AttentionRow[]>[] = []
     const holds: Parameters<typeof sending.holdBack>[0][] = []
     const tells: Parameters<typeof sending.whenSent>[0][] = []
+    const bounceTells: Parameters<typeof bounces.whenBounced>[0][] = []
     const clickTells: Parameters<typeof emailClicks.whenClicked>[0][] = []
     const fillers = new Map<string, MergeValues>()
     if (problem) console.error(`Plugin ${packageName} did not start. ${problem}`)
@@ -502,6 +518,7 @@ export async function createApp({
           },
           whenEmailSent: (tell) => void tells.push(tell),
           whenEmailClicked: (tell) => void clickTells.push(tell),
+          whenEmailBounced: (tell) => void bounceTells.push(tell),
           addMergeValues(source, read) {
             if (!mergeSources.some((known) => known.id === source)) {
               throw new Error(`"${source}" is not under "mergeSources" in the package.json.`)
@@ -685,6 +702,7 @@ export async function createApp({
       holds.forEach(sending.holdBack)
       tells.forEach(sending.whenSent)
       clickTells.forEach(emailClicks.whenClicked)
+      bounceTells.forEach(bounces.whenBounced)
       for (const rule of ownRules) {
         const subject = { ...rule, sensitive: false, plugin: { title, titles } }
         rules.set(rule.on, { subject, value: values.get(rule.on)! })

@@ -1,6 +1,8 @@
 import { createHash, createHmac } from 'node:crypto'
-import type { MailProvider } from '@vocator/plugin-kit/server'
+import type { Bounce, BounceReason, MailProvider, MailReport } from '@vocator/plugin-kit/server'
+import { z } from 'zod'
 import { ascii, post, problem } from './mail-providers.ts'
+import { readSns } from './sns.ts'
 
 /** Amazon SES, through version 2 of its API. */
 export const ses: MailProvider<'region' | 'keyId' | 'secret'> = {
@@ -71,13 +73,90 @@ export const ses: MailProvider<'region' | 'keyId' | 'secret'> = {
       headers: { 'content-type': 'application/json', host },
     })
     const { status, headers: about, answer } = await post(`https://${host}${path}`, headers, body)
-    if (status === 200) return
+    if (status === 200) return { id: String(answer.MessageId ?? '') || undefined }
     // Such as `AccessDeniedException:http://…` or `com.amazon.coral.service#AccessDeniedException`.
     const name = String(about.get('x-amzn-errortype') ?? answer.__type ?? '')
     const kind = name.match(/^(?:[\w.]+#)?(\w+)/)?.[1] ?? ''
     const message = String(answer.message ?? answer.Message ?? '')
     throw problem(reasonOf(status, kind, message, sender, to), `Amazon SES: ${status} ${kind}`)
   },
+
+  reports: {
+    steps: [
+      'In Amazon SNS, make a standard topic in the same region as above.',
+      'Add a subscription to that topic, with the protocol HTTPS and the address below. Leave “raw message delivery” off. Vocator confirms it by itself.',
+      'In Amazon SES, open the identity that you send from. Under Notifications, choose this topic for bounces, complaints and deliveries.',
+    ],
+    stepsIn: {
+      nl: [
+        'Maak in Amazon SNS een standaardtopic, in dezelfde regio als hierboven.',
+        'Voeg aan dat topic een subscription toe, met het protocol HTTPS en het adres hieronder. Laat “raw message delivery” uit. Vocator bevestigt dit zelf.',
+        'Open in Amazon SES de identity waarmee je verstuurt. Kies onder Notifications dit topic voor bounces, complaints en deliveries.',
+      ],
+    },
+    async read({ region }, { body }) {
+      const { success, data } = Report.safeParse(await readSns(body, region))
+      return success ? reportOf(data) : []
+    },
+  },
+}
+
+const Report = z.object({
+  /** It depends on the settings at Amazon which one is there. */
+  notificationType: z.string().optional(),
+  eventType: z.string().optional(),
+  mail: z.object({ messageId: z.string() }),
+  bounce: z
+    .object({
+      bounceType: z.string(),
+      bounceSubType: z.string().default(''),
+      bouncedRecipients: z.array(z.object({ diagnosticCode: z.string().optional() })).default([]),
+      timestamp: z.coerce.date().optional(),
+    })
+    .optional(),
+  complaint: z
+    .object({
+      complaintSubType: z.string().nullish(),
+      complaintFeedbackType: z.string().nullish(),
+      timestamp: z.coerce.date().optional(),
+    })
+    .optional(),
+  delivery: z.object({ timestamp: z.coerce.date().optional() }).optional(),
+})
+
+const bounceReasons: Record<string, BounceReason> = {
+  ...{ NoEmail: 'no-mailbox', MailboxFull: 'full', MessageTooLarge: 'too-large' },
+  ...{ ContentRejected: 'content', AttachmentRejected: 'content', Suppressed: 'suppressed' },
+  ...{ OnAccountSuppressionList: 'suppressed', OnTenantSuppressionList: 'suppressed' },
+  EmailValidationSuppressed: 'suppressed',
+}
+
+function reportOf(report: z.infer<typeof Report>): MailReport[] {
+  const { mail, bounce, complaint, delivery } = report
+  const { messageId: id } = mail
+  const kind = report.eventType ?? report.notificationType
+  if (kind === 'Delivery') return [{ id, kind: 'arrived', at: delivery?.timestamp }]
+  if (kind === 'Complaint' && complaint) {
+    const { complaintSubType, complaintFeedbackType, timestamp: at } = complaint
+    // Amazon did not even send it, because of an earlier report.
+    if (complaintSubType?.endsWith('SuppressionList')) {
+      return [{ id, at, kind: 'bounced', reason: 'suppressed', permanent: true }]
+    }
+    // Someone says that it is no spam, or a program found something else.
+    const isSpam = !['not-spam', 'auth-failure', 'virus'].includes(complaintFeedbackType ?? '')
+    return isSpam ? [{ id, at, kind: 'spam' }] : []
+  }
+  if (kind !== 'Bounce' || !bounce) return []
+  const { bounceType, bounceSubType, bouncedRecipients, timestamp: at } = bounce
+  // Someone is on holiday, so it did arrive.
+  if (bounceSubType === 'AutoReply') return []
+  const permanent = bounceType === 'Permanent'
+  const said: Bounce = {
+    permanent,
+    reason: bounceReasons[bounceSubType] ?? (permanent ? 'refused' : 'unknown'),
+    answer: bouncedRecipients.find(({ diagnosticCode }) => diagnosticCode)?.diagnosticCode,
+  }
+  return [{ id, at, kind: 'bounced', ...said }]
 }
 
 function reasonOf(status: number, kind: string, message: string, sender: string, to: string) {

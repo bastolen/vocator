@@ -15,7 +15,7 @@ export interface Audience {
 
 /** Why someone in the segments does not get it. The first one that fits counts. */
 export const skipReasons = [
-  ...(['without', 'hidden', 'no-address', 'blocked', 'unsubscribed', 'got'] as const),
+  ...(['without', 'hidden', 'no-address', 'blocked', 'bounced', 'unsubscribed', 'got'] as const),
 ] as const
 export type SkipReason = (typeof skipReasons)[number]
 
@@ -45,6 +45,7 @@ const reasonFor = (
     when (${user.reach('contacts.view', 'contacts.ownerId')}) is not true then 'hidden'
     when contacts.email is null then 'no-address'
     when contacts.blocked_at is not null then 'blocked'
+    when contacts.bounced_at is not null then 'bounced'
     when ${kind === 'marketing'} and contacts.unsubscribed_at is not null then 'unsubscribed'
     when ${!again} and exists (
       select from sent_emails got

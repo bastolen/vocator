@@ -1,4 +1,5 @@
 import type { ContactsMerged, Database, PluginContext } from '@vocator/plugin-kit/server'
+import { startAddress } from './bounces.ts'
 import { Router } from 'express'
 import { sql, type Kysely } from 'kysely'
 import { z } from 'zod'
@@ -70,7 +71,7 @@ export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
           .selectFrom('contacts')
           .select([...mainFields, 'id', 'ownerId', 'fields', 'activeAt'])
           .select(['createdAt', 'createdBy', 'changedAt'])
-          .select(['unsubscribedAt', 'unsubscribedReason', 'blockedAt', 'blockedReason'])
+          .select(['blockedAt', 'blockedReason', ...unsubscribed, ...bounced])
           .where('id', 'in', [seen[0].id, seen[1].id])
           .where('known', '=', true)
           // One of the two goes away for good.
@@ -182,7 +183,9 @@ export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
           transaction,
         )
         const first = newer.createdAt < older.createdAt ? newer : older
-        const { activeAt } = goes
+        const { activeAt, bouncedAddress } = goes
+        const keepsBounce =
+          bouncedAddress !== null && bouncedAddress.toLowerCase() === details.email?.toLowerCase()
         await transaction
           .updateTable('contacts')
           .set({
@@ -190,7 +193,11 @@ export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
             ...{ createdAt: first.createdAt, createdBy: first.createdBy, changedAt: sql`now()` },
             sharedExternalId: sharing.length ? details.externalId : null,
             // Someone who wants no email from one of the two gets none for both.
-            ...(!stays.unsubscribedAt && pick(goes, ['unsubscribedAt', 'unsubscribedReason'])),
+            // An address that did not work says nothing about what someone wants.
+            ...((stays.unsubscribedAt
+              ? stays.unsubscribedCause === 'bounce' && wantsNothing(goes)
+              : keepsBounce || wantsNothing(goes)) && pick(goes, unsubscribed)),
+            ...(!stays.bouncedAt && keepsBounce && pick(goes, bounced)),
             ...(!stays.blockedAt && pick(goes, ['blockedAt', 'blockedReason'])),
             // The database keeps the newest of the two.
             ...(activeAt && { activeAt }),
@@ -200,6 +207,7 @@ export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
         await addEvent(transaction, {
           ...{ contactId: stays.id, kind: 'contact.merged', userId: user.id, details: happened },
         })
+        await startAddress(transaction, stays.id)
         await findDuplicates(transaction, [stays.id], ways)
         // Without who it was, because this log stays when someone deletes the contact.
         await record(transaction, { kind: 'contact.merged', userId: user.id, address: ip })
@@ -211,6 +219,18 @@ export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
 
   return router
 }
+
+const unsubscribed: ('unsubscribedAt' | 'unsubscribedReason' | 'unsubscribedCause')[] = [
+  ...(['unsubscribedAt', 'unsubscribedReason', 'unsubscribedCause'] as const),
+]
+const bounced: ('bouncedAddress' | 'bouncedAt' | 'bouncedReason')[] = [
+  ...(['bouncedAddress', 'bouncedAt', 'bouncedReason'] as const),
+]
+
+const wantsNothing = ({ unsubscribedAt, unsubscribedCause }: {
+  unsubscribedAt: Date | null
+  unsubscribedCause: 'bounce' | 'spam' | null
+}) => unsubscribedAt && unsubscribedCause !== 'bounce'
 
 /** Gives everything that Vocator knows about the old contact to the one that stays, and tells the new tags. */
 async function moveOwn(

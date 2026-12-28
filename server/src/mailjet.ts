@@ -1,5 +1,6 @@
-import type { MailProvider } from '@vocator/plugin-kit/server'
-import { ascii, post, problem } from './mail-providers.ts'
+import type { BounceReason, MailProvider, MailReport } from '@vocator/plugin-kit/server'
+import { z } from 'zod'
+import { ascii, call, post, problem } from './mail-providers.ts'
 
 /** Accounts in the United States have their own address, and the other one does not know their key. */
 const hosts = ['api.mailjet.com', 'api.us.mailjet.com']
@@ -29,10 +30,7 @@ export const mailjet: MailProvider<'key' | 'secret'> = {
 
   async send({ key, secret }, mail) {
     const { from, to, replyTo, subject, html, text, attachments, headers: more } = mail
-    const headers = {
-      authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString('base64')}`,
-      'content-type': 'application/json',
-    }
+    const headers = headersFor(key, secret)
     const body = JSON.stringify({
       Messages: [
         {
@@ -50,6 +48,8 @@ export const mailjet: MailProvider<'key' | 'secret'> = {
             ContentID: cid,
           })),
           ...(more && { Headers: more }),
+          // It is in every report about this email.
+          ...(mail.id && { CustomID: mail.id }),
           // Otherwise links to sign in with go through a server that counts clicks.
           TrackClicks: 'disabled',
           TrackOpens: 'disabled',
@@ -60,7 +60,7 @@ export const mailjet: MailProvider<'key' | 'secret'> = {
     for (const host of hosts) {
       const { status, answer } = await post(`https://${host}/v3.1/send`, headers, body)
       const [message] = Array.isArray(answer.Messages) ? answer.Messages : []
-      if (status === 200 && message?.Status === 'success') return
+      if (status === 200 && message?.Status === 'success') return { id: mail.id }
       // What is wrong with one email is in that email, sometimes next to status 200.
       const { StatusCode, ErrorCode } = message?.Errors?.[0] ?? answer
       const code = Number(StatusCode) || status
@@ -69,6 +69,107 @@ export const mailjet: MailProvider<'key' | 'secret'> = {
     }
     throw refusal
   },
+
+  reports: {
+    async turnOn({ key, secret }, address) {
+      const headers = headersFor(key, secret)
+      const path = '/v3/REST/eventcallbackurl'
+      for (const [index, host] of hosts.entries()) {
+        const { status, answer } = await call('GET', `https://${host}${path}?Limit=100`, headers)
+        if (status === 401 && index < hosts.length - 1) continue
+        if (status !== 200) throw problem(reasonOf(status, undefined), `Mailjet: ${status}`)
+        const { Data: there } = Callbacks.parse(answer)
+        const own = there.filter(({ IsBackup }) => !IsBackup)
+        // Something else listens already, and there can be only one address for each kind.
+        const taken = own.some(
+          ({ EventType, Url }) => events.includes(EventType) && Url && !isOurs(Url, address),
+        )
+        if (taken) throw problem('taken', 'Mailjet: another address gets the reports.')
+        for (const EventType of events) {
+          const old = own.find((one) => one.EventType === EventType)
+          const wanted = { EventType, Url: address, Version: 2, Status: 'alive', IsBackup: false }
+          const { status } = await call(
+            old ? 'PUT' : 'POST',
+            `https://${host}${path}${old ? `/${old.ID}` : ''}`,
+            headers,
+            JSON.stringify(wanted),
+          )
+          // 304 says that it was like this already.
+          if (![200, 201, 304].includes(status)) {
+            throw problem(reasonOf(status, undefined), `Mailjet: ${status}`)
+          }
+        }
+        return
+      }
+    },
+
+    async read(_settings, { body }) {
+      const all: unknown = JSON.parse(body)
+      return (Array.isArray(all) ? all : [all]).flatMap((event) => {
+        const { success, data } = Event.safeParse(event)
+        return success ? reportOf(data) : []
+      })
+    },
+  },
+}
+
+const headersFor = (key: string, secret: string) => ({
+  authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString('base64')}`,
+  'content-type': 'application/json',
+})
+
+/** The kinds of reports that Vocator listens to. */
+const events = ['sent', 'bounce', 'blocked', 'spam']
+
+const Callbacks = z.object({
+  Data: z.array(
+    z.object({
+      ID: z.number(),
+      EventType: z.string(),
+      Url: z.string().default(''),
+      IsBackup: z.boolean().default(false),
+    }),
+  ),
+})
+
+/** An address of this Vocator, also when it had another secret. */
+const isOurs = (url: string, address: string) =>
+  url.slice(0, url.lastIndexOf('/')) === address.slice(0, address.lastIndexOf('/'))
+
+const Event = z.object({
+  event: z.string(),
+  time: z.number().optional(),
+  CustomID: z.string().min(1),
+  hard_bounce: z.boolean().optional(),
+  error_related_to: z.string().optional(),
+  error: z.string().optional(),
+  comment: z.string().optional(),
+})
+
+/** What Mailjet calls it, and whether the address itself is wrong. */
+const errors: Record<string, [BounceReason, isAddress?: true]> = {
+  ...{ 'user unknown': ['no-mailbox', true], 'mailbox inactive': ['no-mailbox', true] },
+  ...{ 'invalid domain': ['no-domain', true], 'no mail host': ['no-domain', true] },
+  typofix: ['no-domain', true],
+  ...{ 'quota exceeded': ['full'], preblocked: ['suppressed', true] },
+  ...{ 'spam reporter': ['suppressed', true], blacklisted: ['suppressed', true] },
+  ...{ 'content blocked': ['content'], 'policy issue': ['content'], 'sender blocked': ['refused'] },
+  ...{ 'relay/access denied': ['refused'] },
+}
+
+function reportOf(event: z.infer<typeof Event>): MailReport[] {
+  const { CustomID: id, time, error = '', comment } = event
+  const at = time ? new Date(time * 1000) : undefined
+  if (event.event === 'sent') return [{ id, at, kind: 'arrived' }]
+  if (event.event === 'spam') return [{ id, at, kind: 'spam' }]
+  if (event.event !== 'bounce' && event.event !== 'blocked') return []
+  // Mailjet tries this one again by itself.
+  if (error === 'greylisted') return []
+  const [reason, isAddress] = errors[error] ?? ['unknown' as const]
+  const answer = comment || error
+  // A permanent error can also be about what is in the email, or about the sender.
+  const permanent = Boolean(isAddress && (event.event === 'blocked' || event.hard_bounce))
+  return [{ id, at, kind: 'bounced', reason, permanent, answer }]
 }
 
 function reasonOf(status: number, code: unknown) {

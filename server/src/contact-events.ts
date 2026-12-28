@@ -1,4 +1,4 @@
-import type { Database } from '@vocator/plugin-kit/server'
+import type { BounceReason, Database } from '@vocator/plugin-kit/server'
 import { sql, type Generated, type Kysely } from 'kysely'
 
 declare module '@vocator/plugin-kit/server' {
@@ -51,7 +51,7 @@ export interface ContactChanges {
    */
   exported?: number
   /** It followed from something else: someone replaced an option of a field, or deleted the owner. */
-  reason?: 'option' | 'owner-deleted'
+  reason?: 'option' | 'owner-deleted' | 'new-address'
   /** The title of the plugin that did it. */
   plugin?: string
   /** The app that did it with the API. The name stays when someone deletes the app. */
@@ -66,6 +66,10 @@ export interface ContactChanges {
   click?: { id: string; link: string }
   /** How many clicks came from a program that checks links, and not from this person. */
   automatic?: number
+  /** Why an email did not arrive, with what the other server said. */
+  bounce?: { reason: BounceReason; permanent?: boolean; answer?: string }
+  /** Why Vocator unsubscribed this person by itself. */
+  cause?: 'bounce' | 'spam'
   /** The broadcast that it was a part of. */
   broadcast?: { id: string }
   /** The run of a campaign. What it did is read from the run itself. */
@@ -95,6 +99,7 @@ interface NewEvent {
     | 'form.sent'
     | 'campaign.started'
     | `email.${'sent' | 'waiting' | 'failed' | 'held' | 'unclear' | 'opened' | 'clicked'}`
+    | `email.${'bounced' | 'spam'}`
     | 'note'
     | `${string}:${string}`
   /** The colleague who did it. */
