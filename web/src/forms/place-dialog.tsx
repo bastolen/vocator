@@ -81,9 +81,19 @@ export function PlaceButton({ form: { published, address } }: Props) {
   )
 }
 
-/** With some room for messages. When the browser does not tell, most forms fit in this. */
-const heightOf = ({ contentDocument }: HTMLIFrameElement) =>
-  Math.ceil((contentDocument?.querySelector('main')?.scrollHeight ?? 560) / 10) * 10 + 40
+/**
+ * With some room for messages. When the browser does not tell, most forms fit in this. A form with
+ * steps is as high as its highest step, with every question that has a condition.
+ */
+function heightOf({ contentDocument }: HTMLIFrameElement) {
+  const main = contentDocument?.querySelector('main')
+  if (!main) return 600
+  for (const part of main.querySelectorAll<HTMLElement>('fieldset[hidden]')) part.hidden = false
+  const steps = [...main.querySelectorAll<HTMLElement>('.step')].map((step) => step.offsetHeight)
+  const all = steps.reduce((sum, height) => sum + height, 0)
+  const height = main.scrollHeight - all + Math.max(0, ...steps)
+  return Math.ceil(height / 10) * 10 + 40
+}
 
 const safe = (text: string) => text.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
 

@@ -2,6 +2,7 @@ import type { Database } from '@vocator/plugin-kit/server'
 import type { Insertable } from 'kysely'
 import type { FieldValue } from '../../field-types.ts'
 import { fieldsOf, type Answers } from '../../form-answers.ts'
+import { shownQuestions } from '../../form-conditions.ts'
 import { questionsIn, type Question } from '../../form-content.ts'
 import { networkOf } from '../../form-visits.ts'
 import { pick, random, since, unique, type Tool } from '../tool.ts'
@@ -71,8 +72,16 @@ export default {
       const contact = isSpam || !contacts.length ? undefined : pick(contacts)
       const [answers, labels]: [Answers, Record<string, string | string[]>] = [{}, {}]
       const consents: Database['formEntries']['consents'] = {}
-      for (const question of questionsIn(form.published!.blocks)) {
-        const value = answerTo(question, contact)
+      const { blocks } = form.published!
+      const given = new Map(
+        questionsIn(blocks).map((question) => [question.name, answerTo(question, contact)]),
+      )
+      // As the browser would send it, to know which questions this person got.
+      const sent = Object.fromEntries(
+        [...given].map(([name, value]) => [name, [value || []].flat().map(String)]),
+      )
+      for (const { block: question } of shownQuestions(blocks, sent, () => undefined)) {
+        const value = given.get(question.name)
         if (value === undefined) continue
         answers[question.name] = value
         if ('options' in question) {

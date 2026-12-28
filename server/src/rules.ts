@@ -32,6 +32,8 @@ export interface Subject {
   past?: true
   /** Everyone has it, so it is never empty. */
   always?: true
+  /** It is only compared with days that someone chose, and never with today. */
+  fixed?: true
   /** The title of the plugin that added it. */
   plugin?: { title: string; titles: Record<string, string> }
 }
@@ -108,6 +110,9 @@ const days: Operator[] = [
   ...(['today', 'last', 'next', 'longer-ago', 'on', 'before', 'after'] as const),
   'between',
 ]
+const aboutToday: Operator[] = [
+  ...(['today', 'last', 'next', 'longer-ago', 'yearly-today', 'yearly-next'] as const),
+]
 const byKind: Record<Kind, Operator[]> = {
   text: ['is', 'is-not', 'contains', 'contains-not', 'starts', 'ends', ...known],
   number: ['is', 'is-not', 'more', 'less', 'between', ...known],
@@ -122,9 +127,17 @@ const byKind: Record<Kind, Operator[]> = {
 }
 
 /** What a rule about this can say, in the order of the list. */
-export const operatorsOf = ({ kind, past, always }: Pick<Subject, 'kind' | 'past' | 'always'>) =>
+export const operatorsOf = ({
+  kind,
+  past,
+  always,
+  fixed,
+}: Pick<Subject, 'kind' | 'past' | 'always' | 'fixed'>) =>
   byKind[kind].filter(
-    (operator) => !(past && operator === 'next') && !(always && known.includes(operator)),
+    (operator) =>
+      !(past && operator === 'next') &&
+      !(always && known.includes(operator)) &&
+      !(fixed && aboutToday.includes(operator)),
   )
 
 /** What someone fills in after the operator. */

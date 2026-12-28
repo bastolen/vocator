@@ -38,8 +38,8 @@ the form.
 
 [Plugins](../plugins/form-questions.md) can add more. You cannot ask for a password.
 
-Under **Layout** you find a heading, text, an image and columns. Drag a question to the side of another one to put them
-next to each other.
+Under **Layout** you find a heading, text, an image, columns, a group and a step break. Drag a question to the side of
+another one to put them next to each other.
 
 ### Settings of a question
 
@@ -64,6 +64,43 @@ Use **Consent** when someone has to agree with something, such as receiving emai
 example to your privacy policy.
 
 **Ticked in advance** is off. In many countries, consent only counts when people tick the box themselves.
+
+## Steps
+
+A long form is easier in steps. Add a **Step break** where the next step starts. Visitors then get the buttons **Next**
+and **Back**, and see how far they are. Vocator checks a step before the next one opens, and what people filled in stays
+there when they go back. An entry is only saved when someone sends the whole form.
+
+You change the texts of the buttons and of the progress on the tab **Form**. In the progress, `{step}` and `{steps}`
+become numbers.
+
+## Conditions
+
+With a condition, a question only shows when earlier answers fit. For example, **Which clay do you use?** only shows when
+**Course** is **Ceramics**.
+
+1. Select the question, and choose **Add a condition** at the right.
+2. Choose an earlier question and what its answer has to be.
+3. Add more rules when you need them. Choose **and** or **or** between them, or make a group of rules, as in
+   [segments](segments.md).
+
+Every block can have a condition, except a hidden field. In the editor, a line above the block says when it shows.
+
+- **More questions with one condition**: put them in a **Group**, and give the group the condition. Drag a question into
+  it, or use **Move** in the toolbar when the question is next to the group. Visitors do not see the group itself.
+- **A whole step**: give the step break a condition. It is for the step that starts there. Without it, visitors go on
+  to the next one.
+
+Vocator does not save answers to questions that do not show, and does not ask for them, also when they are required. A
+hidden field in a group or a step that does not show is not saved either.
+
+A condition can only use questions that come before it. When you move or delete such a question, Vocator says so before
+you publish.
+
+### Without JavaScript
+
+The form still works for visitors without JavaScript. They see all steps below each other, with every question. Nobody
+has to answer a question with a condition then, and Vocator still only saves the answers that fit the conditions.
 
 ## Contact fields
 
@@ -91,8 +128,10 @@ In some messages, `{least}` and `{most}` become the number that you chose.
 ## Preview
 
 Open the tab **Preview** to see the form on an example of a landing page. Choose **Computer** or **Phone** for its width,
-and **Draft** or **Published** for the version. The gray page around the form is only an example, and you cannot fill in
-the form there. Visitors do not see hidden fields, so those are listed above the page.
+and **Draft** or **Published** for the version. The gray page around the form is only an example.
+
+You can fill in the form there to try the steps, the conditions and the messages. Nothing is saved, and no contact
+changes. Visitors do not see hidden fields, so those are listed above the page.
 
 ## After sending
 
@@ -107,7 +146,7 @@ For another page, the whole website goes there.
 
 The code is an `iframe`. It works on every website that accepts HTML, also when visitors have no JavaScript. When you
 publish a new version of the form, your website shows it right away. The code stays the same, but a longer form can need
-another `height`.
+another `height`. For a form with steps, the code has the height of the highest step.
 
 The form cannot know who a visitor is. It never shows what Vocator knows about someone, and never says whether an email
 address is known.

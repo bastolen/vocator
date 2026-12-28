@@ -76,9 +76,10 @@ export function Floating({
       data-surface="white"
       onToggle={toggled}
       onBlur={(event) => {
-        // Leaving with Tab closes it, so it never covers what comes next.
-        const panel = event.currentTarget
-        if (event.relatedTarget && !panel.contains(event.relatedTarget)) panel.hidePopover()
+        // Leaving with Tab closes it, so it never covers what comes next. A click on an option in a
+        // dialog gives the focus to that dialog, and that is not leaving.
+        const { currentTarget: panel, relatedTarget: next } = event
+        if (next && !panel.contains(next) && !next.contains(panel)) panel.hidePopover()
       }}
       className={cx(floating, className)}
     >

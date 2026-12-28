@@ -9,10 +9,12 @@ import {
   type FormBlock,
   type FormColumns,
   type FormLeaf,
+  type FormSection,
   type PluginQuestion,
   type Question,
   type WithOptions,
 } from '../../../server/src/form-content.ts'
+import { isGroup as isRules, type RuleGroup } from '../../../server/src/rules.ts'
 import type { FormWords } from './words.ts'
 
 /** The blocks of a form: what someone can add, and what a new one starts with. */
@@ -36,11 +38,67 @@ export const kindGroups = [
     group: 'choices',
     kinds: ['dropdown', 'radio', 'checkboxes', 'checkbox', 'consent', 'rating', 'slider'],
   },
-  { group: 'layout', kinds: ['heading', 'paragraph', 'image', 'columns'] },
+  { group: 'layout', kinds: ['heading', 'paragraph', 'image', 'columns', 'section', 'step'] },
   { group: 'other', kinds: ['hidden'] },
 ] as const satisfies { group: string; kinds: Exclude<FormKind, 'plugin'>[] }[]
 
 export const isColumns = (block: FormBlock): block is FormColumns => block.type === 'columns'
+/** A block that can have a condition. Nobody sees a hidden field, so that one is always there. */
+export type Conditional = Exclude<FormBlock, { type: 'hidden' }>
+export const isConditional = (block: FormBlock): block is Conditional => block.type !== 'hidden'
+
+/** Changes every block, from the inside to the outside. A block that stays the same is the same one. */
+const mapBlocks = (blocks: FormBlock[], change: <B extends FormBlock>(block: B) => B): FormBlock[] =>
+  blocks.map((block) => {
+    if (isColumns(block)) {
+      const columns = block.columns.map((column) => ({
+        ...{ ...column, blocks: column.blocks.map(change) },
+      }))
+      const same = columns.every(({ blocks }, index) =>
+        blocks.every((leaf, at) => leaf === block.columns[index]!.blocks[at]),
+      )
+      return change(same ? block : { ...block, columns })
+    }
+    if (block.type !== 'section') return change(block)
+    const inside = mapBlocks(block.blocks, change) as FormSection['blocks']
+    const same = inside.every((one, at) => one === block.blocks[at])
+    return change(same ? block : { ...block, blocks: inside })
+  })
+
+/** Changes the rules about one question. */
+const mapRules = (
+  { rules, ...group }: RuleGroup,
+  change: (rule: Exclude<RuleGroup['rules'][number], RuleGroup>) => typeof rule,
+): RuleGroup => ({
+  ...group,
+  rules: rules.map((item) => (isRules(item) ? mapRules(item, change) : change(item))),
+})
+
+/** Conditions follow the value of an option, so they still mean the same. */
+export function followOptions(blocks: FormBlock[], before: FormBlock, after: FormBlock) {
+  if (!hasOptions(before) || !hasOptions(after)) return blocks
+  const changed = before.options.flatMap(({ value }, index) => {
+    const next = after.options[index]?.value
+    return next === undefined || next === value ? [] : [{ value, next }]
+  })
+  const [one] = changed
+  // More than one is another order or another list, and then nothing says which one became which.
+  if (changed.length !== 1 || before.options.length !== after.options.length || !one) return blocks
+  if (before.options.filter(({ value }) => value === one.value).length > 1) return blocks
+  return mapBlocks(blocks, (block) => {
+    if (!isConditional(block) || !block.showIf) return block
+    if (!JSON.stringify(block.showIf).includes(before.id)) return block
+    const showIf = mapRules(block.showIf, (rule) =>
+      rule.on === before.id && Array.isArray(rule.value)
+        ? {
+            ...rule,
+            value: (rule.value as string[]).map((value) => (value === one.value ? one.next : value)),
+          }
+        : rule,
+    )
+    return { ...block, showIf }
+  })
+}
 
 const namesIn = (blocks: FormBlock[], without?: string) =>
   new Set(questionsIn(blocks).flatMap(({ id, name }) => (id === without ? [] : [name])))
@@ -85,6 +143,10 @@ export function newBlock(
       return { id, type }
     case 'columns':
       return { id, type, columns: [1, 1].map((width) => ({ width, blocks: [] })) }
+    case 'section':
+      return { id, type, blocks: [] }
+    case 'step':
+      return { id, type }
     case 'email':
     case 'phone':
       return { ...titled(start[type]), type, ...mapped(type, blocks) }
@@ -107,20 +169,33 @@ export function newBlock(
   }
 }
 
-/** The same again. Two questions cannot have one name or fill one contact field. */
+/**
+ * The same again. Two questions cannot have one name or fill one contact field. Inside a group, the
+ * conditions are about the new questions.
+ */
 export function duplicate(block: FormBlock, blocks: FormBlock[], newId: () => string): FormBlock {
   const taken = namesIn(blocks)
-  const copy = (leaf: FormLeaf): FormLeaf => {
-    const next = { ...structuredClone(leaf), id: newId() }
-    if (!isQuestion(next)) return next
-    delete next.field
-    if (next.name) next.name = freeName(next.name, taken)
-    taken.add(next.name)
-    return next
+  const ids = new Map<string, string>()
+  const copy = <B extends FormBlock>(old: B): B => {
+    const next: FormBlock = { ...structuredClone(old), id: newId() }
+    ids.set(old.id, next.id)
+    if (isQuestion(next)) {
+      delete next.field
+      if (next.name) next.name = freeName(next.name, taken)
+      taken.add(next.name)
+    }
+    return next as B
   }
-  if (!isColumns(block)) return copy(block)
-  const columns = block.columns.map((column) => ({ ...column, blocks: column.blocks.map(copy) }))
-  return { ...block, id: newId(), columns }
+  const [copied] = mapBlocks([block], copy)
+  const [next] = mapBlocks([copied!], (block) =>
+    isConditional(block) && block.showIf
+      ? {
+          ...block,
+          showIf: mapRules(block.showIf, (rule) => ({ ...rule, on: ids.get(rule.on) ?? rule.on })),
+        }
+      : block,
+  )
+  return next!
 }
 
 /** The default goes along when the value of an option changes or goes away. */
@@ -166,17 +241,8 @@ export const setOptions = (block: WithOptions, options: Option[]): WithOptions =
     .reduce((changed, { value }) => withDefault(changed, value), { ...block, options })
 
 /** Once the form was published, the questions in it keep their names. */
-export const keepNames = (blocks: FormBlock[], published: ReadonlyMap<string, Question>) => {
-  const keep = <B extends FormBlock>(block: B): B => {
+export const keepNames = (blocks: FormBlock[], published: ReadonlyMap<string, Question>) =>
+  mapBlocks(blocks, (block) => {
     const name = isQuestion(block) && published.get(block.id)?.name
     return name && (block as Question).name !== name ? { ...block, name } : block
-  }
-  return blocks.map((block) =>
-    isColumns(block)
-      ? {
-          ...block,
-          columns: block.columns.map((column) => ({ ...column, blocks: column.blocks.map(keep) })),
-        }
-      : keep(block),
-  )
-}
+  })

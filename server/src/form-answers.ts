@@ -1,5 +1,6 @@
 import { type FieldRules, type FieldType, type FieldValue } from './field-types.ts'
 import { readValue } from './field-values.ts'
+import { shownQuestions } from './form-conditions.ts'
 import {
   fillable,
   hasOptions,
@@ -33,6 +34,16 @@ export interface ReadAnswers {
   consents: Record<string, Consent>
   /** What visitors read about an answer that is not right, by the id of the question. */
   errors: Map<string, string>
+}
+
+export interface Reading {
+  /**
+   * Whether the script of the page was there. Without it, everyone sees the questions with a condition,
+   * so none of those is required.
+   */
+  hasScript: boolean
+  /** Only up to this step, from 0, for someone who goes on to the next one. */
+  upTo?: number
 }
 
 /** Turns the body of a request into the answers of each question. */
@@ -128,22 +139,24 @@ function readOne(block: Question, given: string[], plugins: PluginQuestions): Fi
   }
 }
 
-/** Checks everything that someone filled in, in the same way for every browser. */
+/**
+ * Checks everything that someone filled in, in the same way for every browser. An answer to a question
+ * that is not there because of its condition does not count, whatever it is.
+ */
 export function readAnswers(
   { blocks, texts }: FormContent,
   sent: Sent,
   plugins: PluginQuestions,
+  { hasScript, upTo = Infinity }: Reading,
 ): ReadAnswers {
   const read: ReadAnswers = { answers: {}, labels: {}, consents: {}, errors: new Map() }
-  for (const block of questionsIn(blocks)) {
+  for (const { block, step, isConditional } of shownQuestions(blocks, sent, plugins.baseOf)) {
+    if (step > upTo) break
     const { id, name } = block
-    // Without its plugin a question is not in the form, so nobody can answer it.
-    if (block.type === 'plugin' && !plugins.baseOf(block)) continue
+    const isRequired = block.type !== 'hidden' && block.required && (hasScript || !isConditional)
     try {
       const value = readOne(block, sent[name] ?? [], plugins)
-      if (block.type !== 'hidden' && block.required && (value === null || value === false)) {
-        throw new Wrong('required')
-      }
+      if (isRequired && (value === null || value === false)) throw new Wrong('required')
       if (value === null) continue
       read.answers[name] = value
       if (hasOptions(block)) {

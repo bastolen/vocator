@@ -1,6 +1,7 @@
 import { Field, SelectField, Stack, TextArea, useWords } from '@vocator/ui-kit'
 import {
   formTextKeys,
+  stepTextKeys,
   type FormAfter,
   type FormTexts,
 } from '../../../server/src/form-content.ts'
@@ -11,6 +12,7 @@ import { formWords } from './words.ts'
 export function FormSettings({
   texts,
   after,
+  hasSteps,
   problems,
   say,
   onChange,
@@ -18,23 +20,28 @@ export function FormSettings({
 }: {
   texts: FormTexts
   after: FormAfter
+  /** Without steps, nobody sees the texts for those. */
+  hasSteps: boolean
   problems: FormProblem[]
   say: (problem: FormProblem) => string
   onChange: (change: Partial<FormTexts>) => void
   onAfter: (change: Partial<FormAfter>) => void
 }) {
   const text = useWords(formWords)
-  const [submit, ...messages] = formTextKeys
+  const buttons = ['submit', ...(hasSteps ? stepTextKeys : [])] as const
+  const messages = formTextKeys.filter(
+    (key) => key !== 'submit' && !(stepTextKeys as readonly string[]).includes(key),
+  )
   const errorAt = (place: string) => {
     const problem = problems.find(({ at }) => at === place)
     return problem && say(problem)
   }
   const fieldOf = (key: (typeof formTextKeys)[number]) => {
-    const [place] = texts[key].match(/\{(least|most)\}/) ?? []
+    const places = texts[key].match(/\{(least|most|steps?)\}/g) ?? []
     return {
       name: `texts-${key}`,
       label: text.texts[key],
-      hint: place && text.placeOfNumber(place),
+      hint: places.length ? text.placeOfNumber(places) : undefined,
       error: errorAt(`texts-${key}`),
       maxLength: 500,
       value: texts[key],
@@ -43,7 +50,9 @@ export function FormSettings({
   }
   return (
     <Stack>
-      <Field autoComplete="off" {...fieldOf(submit)} />
+      {buttons.map((key) => (
+        <Field key={key} autoComplete="off" {...fieldOf(key)} />
+      ))}
       <SelectField
         label={text.after}
         options={(['message', 'page'] as const).map((value) => ({

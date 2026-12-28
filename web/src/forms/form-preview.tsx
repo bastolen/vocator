@@ -1,21 +1,28 @@
 import { DesktopIcon, DeviceMobileIcon } from '@phosphor-icons/react'
 import { cx, Segmented, Stack, useWords } from '@vocator/ui-kit'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { directionOf, questionsIn, type FormContent } from '../../../server/src/form-content.ts'
 import { Which, type Version } from '../editor/versions.tsx'
 import { emailWords } from '../emails/words.ts'
 import { usePhone } from '../use-phone.ts'
-import { FormLook } from './form-look.tsx'
 import { formWords } from './words.ts'
 
-/** The form on an example of a landing page, on a computer or a phone. Nobody can fill it in here. */
+/**
+ * The form on an example of a landing page, on a computer or a phone. It is the page that visitors get,
+ * so someone can try the steps and the conditions. Nothing that they fill in is saved.
+ */
 export function FormPreview({
+  id,
+  revision,
   content,
   published,
   which,
   onWhich,
   children,
 }: {
+  id: string
+  /** Another one is another form, so it loads again. */
+  revision: string
   content: FormContent
   /** Whether there is a published version to choose. */
   published: boolean
@@ -47,7 +54,7 @@ export function FormPreview({
           </div>
         }
       >
-        {children}
+        {`${children} ${text.tryIt}`}
       </Which>
       {hidden.length > 0 && (
         <p className="text-text-muted">
@@ -65,10 +72,36 @@ export function FormPreview({
           className="mx-auto overflow-hidden rounded-control"
           style={width === 'phone' ? { width: 375, maxWidth: '100%' } : { minWidth: 960 }}
         >
-          <LandingPage content={content} />
+          <LandingPage
+            content={content}
+            address={`/auth/api/forms/${id}/preview?version=${which}&revision=${revision}`}
+          />
         </div>
       </div>
     </Stack>
+  )
+}
+
+/** The form itself, always as high as it is at that moment. */
+function TryForm({ address }: { address: string }) {
+  const text = useWords(formWords)
+  const [height, setHeight] = useState(400)
+  const sizes = useRef<ResizeObserver>(undefined)
+  useEffect(() => () => sizes.current?.disconnect(), [])
+  return (
+    <iframe
+      title={text.form}
+      src={address}
+      className="w-full"
+      style={{ height }}
+      onLoad={({ currentTarget }) => {
+        const main = currentTarget.contentDocument?.querySelector('main')
+        sizes.current?.disconnect()
+        if (!main) return
+        sizes.current = new ResizeObserver(() => setHeight(Math.ceil(main.offsetHeight)))
+        sizes.current.observe(main)
+      }}
+    />
   )
 }
 
@@ -81,7 +114,7 @@ const Line = ({ className }: { className: string }) => (
  * An example in gray, so it is clear what is the form and what is the page. It looks at its own width
  * and not at that of the window, because the example of a phone is also on a computer.
  */
-function LandingPage({ content }: { content: FormContent }) {
+function LandingPage({ content, address }: { content: FormContent; address: string }) {
   const text = useWords(formWords)
   return (
     <div
@@ -118,7 +151,7 @@ function LandingPage({ content }: { content: FormContent }) {
             <Line className="w-2/3" />
           </div>
         </div>
-        <FormLook content={content} />
+        <TryForm key={address} address={address} />
       </div>
       <div
         aria-hidden

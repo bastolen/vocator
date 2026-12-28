@@ -72,9 +72,12 @@ function change<B extends Node>(
   return edit(same ? blocks : inside, spot)
 }
 
-/** A group and a synced pattern are only in the document itself, and a row is not in a column. */
+/**
+ * A group, a synced pattern and a step of a form are only in the document itself, and a row is not in
+ * a column.
+ */
 export const fits = (type: string, { row, column }: Spot) =>
-  type === 'section' || type === 'pattern'
+  ['section', 'pattern', 'step'].includes(type)
     ? row === undefined
     : type !== 'columns' || column === undefined
 

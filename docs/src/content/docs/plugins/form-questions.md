@@ -96,6 +96,10 @@ const plugin: ServerPlugin = ({ addFormQuestion }) => {
 | `sent` | What someone filled in before, when another answer was not right |
 | `text(…)` | Makes a text safe for in HTML |
 
+People can use your question in a [condition](../use/forms.md#conditions), with the rules of its `base`. The browser and
+the server both compare what the field sends, and not what `read` makes of it. So give every field the `name`, and send
+values that fit the `base`: a number such as `4`, or a date such as `2026-05-01`. For `yes-no`, send nothing when the answer is no.
+
 :::caution
 Put everything that people wrote in the HTML with `text(…)`, also the settings. Scripts, and styles and pictures from
 elsewhere, do not work in a form.
