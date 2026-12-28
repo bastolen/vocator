@@ -44,7 +44,7 @@ Whoever may edit or delete can also view.
 | **Landing pages** | See every [landing page](pages.md) | Make, change, rename, publish and unpublish pages, and change their address | Delete a page |
 | **Users** | See who can sign in, and with which role | Invite and change people, also the email address of others and their own, decide about [email change requests](users.md#email-change-requests), switch people off, and send a link for a new password | Delete anyone, except administrators |
 | **General settings** | See the [time zone](segments.md#time-zone), the [default country](duplicates.md#exact-or-fuzzy), the [websites that may show forms](forms.md#allowed-websites) and when [commands](../install/commands.md) ran | Choose the time zone, the country and the websites | |
-| **Email** | See which [service and sender](email.md) Vocator uses for email | Change them. Whoever manages that service can read the links to sign in | |
+| **Email** | See which [mail services and senders](email.md) Vocator has | Change them. Whoever manages a service can read the links to sign in | |
 | **Plugins** | See which plugins there are, and what went wrong with one | | |
 | **API** | See which [apps](apps.md) can use the API, what they may do and their requests | Make and change apps, and make new keys. An app never gets more than whoever makes it | Delete any app |
 | **Activity** | See what everyone did, and from which IP address | | |

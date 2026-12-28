@@ -30,20 +30,20 @@ interface Check {
   checkedAt: string
   parts: Part[]
   /** Only for a service that does not say it itself. */
-  dkimName: { name: string; version: number; inEnv: boolean } | null
+  dkimName: { name: string; inEnv: boolean } | null
 }
 
 const tones = { good: 'good', advice: 'good', wrong: 'bad', unknown: 'quiet' } as const
 
-/** Whether inboxes can trust emails from the domain of the sender. */
-export function DomainCheck() {
+/** Whether inboxes can trust emails from the domain of a sender. */
+export function DomainCheck({ sender }: { sender: string }) {
   const text = useWords(domainWords)
   const { date } = useLanguage()
-  const found = useApi<{ check: Check | null }>('/mail/domain')
+  const found = useApi<{ check: Check | null }>(`/mail/domain?sender=${sender}`)
   const { busy, run, problem } = useTask()
 
   async function again() {
-    if (await run(() => api('/mail/domain', { method: 'POST', json: {} }))) found.reload()
+    if (await run(() => api('/mail/domain', { method: 'POST', json: { sender } }))) found.reload()
   }
 
   return (
@@ -56,7 +56,7 @@ export function DomainCheck() {
               <ul className="flex flex-col divide-y divide-line border-y border-line">
                 {check.parts.map((part) => (
                   <li key={part.part} className="py-4">
-                    <PartOf part={part} dkimName={check.dkimName} reload={found.reload} />
+                    <PartOf {...{ sender, part }} dkimName={check.dkimName} reload={found.reload} />
                   </li>
                 ))}
               </ul>
@@ -77,10 +77,12 @@ export function DomainCheck() {
 }
 
 function PartOf({
+  sender,
   part,
   dkimName,
   reload,
 }: {
+  sender: string
   part: Part
   dkimName: Check['dkimName']
   reload: () => void
@@ -98,7 +100,7 @@ function PartOf({
       : why && (text.whyIn[id][why] ?? text.why[why])
 
   async function dismiss(dismissed: boolean) {
-    const json = { part: id, seen, dismissed }
+    const json = { sender, part: id, seen, dismissed }
     await run(() => api('/mail/domain/dismissed', { method: 'PUT', json }))
     // Also when someone else was first, to show what it is now.
     reload()
@@ -149,7 +151,7 @@ function PartOf({
               </div>
             </details>
           )}
-          {id === 'dkim' && dkimName && <DkimName saved={dkimName} reload={reload} />}
+          {id === 'dkim' && dkimName && <DkimName {...{ sender, reload }} saved={dkimName} />}
           {canDismiss && (
             <div>
               <Button
@@ -205,11 +207,19 @@ function Records({
 }
 
 /** Only a mail server knows what its DKIM record is called. */
-function DkimName({ saved, reload }: { saved: NonNullable<Check['dkimName']>; reload: () => void }) {
+function DkimName({
+  sender,
+  saved,
+  reload,
+}: {
+  sender: string
+  saved: NonNullable<Check['dkimName']>
+  reload: () => void
+}) {
   const text = useWords(domainWords)
   const general = useWords(words)
   const { may } = useUser()
-  const { name, version, inEnv } = saved
+  const { name, inEnv } = saved
   const [typed, setTyped] = useState(name)
   const { busy, run, error, problem, clear } = useTask()
   if (inEnv) return <Notice>{general.fromEnv('MAIL_DKIM_RECORD')}</Notice>
@@ -217,7 +227,7 @@ function DkimName({ saved, reload }: { saved: NonNullable<Check['dkimName']>; re
 
   async function save(event: FormEvent) {
     event.preventDefault()
-    const json = { name: typed, version }
+    const json = { sender, name: typed, was: name }
     if (await run(() => api('/mail/domain/dkim', { method: 'PUT', json }))) reload()
   }
 
