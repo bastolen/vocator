@@ -3,6 +3,7 @@ import type { Database } from '@vocator/plugin-kit/server'
 import { sql, type Kysely } from 'kysely'
 import { warnings } from './apps.ts'
 import type { Mail } from './mail.ts'
+import { findPeople } from './notice-people.ts'
 
 interface Tools {
   mail: Mail
@@ -54,15 +55,4 @@ export async function tellAboutApps(
     }
   }
   return { told, failed: signal?.aborted ? 0 : due.length - told }
-}
-
-/** Someone who is switched off cannot do anything about it, so that counts as gone. */
-async function findPeople(db: Kysely<Database>, madeBy: string | null) {
-  const users = db.selectFrom('users').select(['users.name', 'email']).where('active', '=', true)
-  const maker = madeBy && (await users.where('id', '=', madeBy).executeTakeFirst())
-  if (maker) return [maker]
-  return users
-    .innerJoin('roles', 'roles.id', 'users.roleId')
-    .where('roles.admin', '=', true)
-    .execute()
 }

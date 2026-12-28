@@ -4,6 +4,7 @@ import {
   EnvelopeSimpleIcon,
   FileCsvIcon,
   FileTextIcon,
+  FlowArrowIcon,
   ListChecksIcon,
   KeyIcon,
   PlugsIcon,
@@ -57,7 +58,7 @@ const icons: Record<AttentionIcon, Icon> = {
   ...{ command: TerminalWindowIcon, import: FileCsvIcon, file: FileTextIcon, people: UsersIcon },
   form: ListChecksIcon,
   ...{ email: EnvelopeSimpleIcon, key: KeyIcon, money: CoinsIcon, calendar: CalendarBlankIcon },
-  ...{ connection: PlugsIcon, warning: WarningIcon },
+  ...{ connection: PlugsIcon, campaign: FlowArrowIcon, warning: WarningIcon },
 }
 const tones = { bad: 'bad', warning: 'wait', info: 'quiet' } as const
 

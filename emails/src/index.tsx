@@ -138,6 +138,18 @@ export function emails(acceptLanguage?: string | null) {
       })
     },
 
+    /** A campaign paused by itself, because a step failed for many runs. */
+    campaignPaused(about: { name: string; campaign: string; failed: number; link: string }) {
+      const { name, campaign, failed, link } = about
+      const { subject, text: body, next, button, surprise } = text.campaignPaused
+      const title = subject(campaign)
+      const what = body(failed.toLocaleString(language))
+      return make(title, {
+        ...{ title, button, surprise, preview: what, link },
+        paragraphs: [text.hello(name), what, next],
+      })
+    },
+
     /** Something about signing in changed. `link` goes to the page where people can look at it. */
     security(about: { name: string; event: SecurityEvent; address?: string; link: string }) {
       const { name, event, address, link } = about

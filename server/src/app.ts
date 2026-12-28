@@ -354,7 +354,7 @@ export async function createApp({
   const spamChecks = createSpamChecks()
   // Plugins start later, and add their steps then.
   const steps = createCampaignSteps(createStepRuns({ sending, rules, timeZone: zone }))
-  const campaigns = createCampaignRuns({ db, steps, timeZone: zone })
+  const campaigns = createCampaignRuns({ db, steps, timeZone: zone, mail, publicUrl })
   const counts = createFormCounts(db, zone)
   const formActions = createFormActions({ db, mail, sending, publicUrl, rules, timeZone: zone })
   const entries = createEntryWork({

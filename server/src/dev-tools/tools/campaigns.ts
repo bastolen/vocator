@@ -16,7 +16,7 @@ const usesOf = ({ start, steps }: CampaignContent) => [
 
 export default {
   title: 'Campaigns',
-  description: 'Some are live, with people in them. Add contacts, forms and emails first.',
+  description: 'Some are live or paused, with people in them. Add contacts, forms and emails first.',
   order: 8,
   count: 9,
   async add(db, count) {
@@ -76,7 +76,8 @@ export default {
     // A few of them are live, for the first emails and forms that someone looks at.
     const people = await db.selectFrom('contacts').select('id').limit(400).execute()
     if (!forms.length || !emails.length || !people.length) return
-    for (const { id: campaignId, name, draft, revision, changedAt } of added.slice(0, 4)) {
+    for (const [n, one] of added.slice(0, 4).entries()) {
+      const { id: campaignId, name, draft, revision, changedAt } = one
       const version = await db
         .insertInto('campaignVersions')
         .values({
@@ -124,6 +125,23 @@ export default {
         const details = { campaign: { id: campaignId, name, run: run.id } }
         await addEvent(db, { contactId, kind: 'campaign.started', details, at: startedAt })
       }
+      // The second one paused by itself, at an email that does not go out.
+      const step = draft.steps[0]?.id
+      if (n !== 1 || !step) continue
+      const failed = people.slice(0, 24)
+      const failedAt = new Date(Date.now() - 20 * 60_000)
+      const values = failed.map(({ id: contactId }) => ({
+        ...{ campaignId, versionId: version.id, contactId, context: {}, once: null, step },
+        ...{ startedAt: failedAt, dueAt: failedAt, tries: 1, failingSince: failedAt },
+        ...{ failed: true, failedAt, problem: 'key' },
+      }))
+      await db.insertInto('campaignRuns').values(values).execute()
+      const pauseReason = JSON.stringify({ version: 1, step, failed: failed.length })
+      await db
+        .updateTable('campaigns')
+        .set({ pausedAt: failedAt, pauseReason })
+        .where('id', '=', campaignId)
+        .execute()
     }
   },
 } satisfies Tool

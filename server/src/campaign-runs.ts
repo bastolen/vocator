@@ -7,9 +7,12 @@ import { momentOf, nextAllowed } from './campaign-time.ts'
 import {
   changeWhatIsDue,
   endWhatIsOver,
+  pauseWhenManyFail,
+  tellAboutPauses,
 } from './campaign-pauses.ts'
 import { addEvent } from './contact-events.ts'
 import type { FieldType, FieldValue } from './field-types.ts'
+import type { Mail } from './mail.ts'
 import type { Kind } from './rules.ts'
 import { TimeZone } from './time-zone.ts'
 
@@ -121,6 +124,8 @@ interface Options {
   db: Kysely<Database>
   steps: CampaignSteps
   timeZone: () => Promise<string>
+  mail: Mail
+  publicUrl: string
 }
 
 interface Start {
@@ -138,7 +143,7 @@ type Run = Pick<
 export type CampaignRuns = ReturnType<typeof createCampaignRuns>
 
 /** Lets contacts go through campaigns that are live. */
-export function createCampaignRuns({ db, steps, timeZone }: Options) {
+export function createCampaignRuns({ db, steps, timeZone, mail, publicUrl }: Options) {
   /** The time zone of someone, or that of Vocator when it is not known. */
   async function zoneOf(fields: Record<string, unknown>, isOwn: boolean | undefined) {
     const own = isOwn && TimeZone.safeParse(fields.time_zone)
@@ -395,6 +400,7 @@ export function createCampaignRuns({ db, steps, timeZone }: Options) {
       .set({ tries, failingSince: since, problem, failed: isOver, failedAt: new Date() })
       .set(isOver ? {} : { dueAt: next })
       .execute()
+    await pauseWhenManyFail(db, run)
     return 'failed' as const
   }
 
@@ -437,10 +443,12 @@ export function createCampaignRuns({ db, steps, timeZone }: Options) {
         counts[await advance(run, version.ways, version.content)]++
       }
       const { done, failed } = counts
+      const isTold = await tellAboutPauses(db, { mail, publicUrl })
       log.log(done || failed ? `Did ${done} steps of campaigns.` : 'No step of a campaign was due.')
       if (failed) log.error(`Did not work: ${failed}. Those are tried again, or wait for someone.`)
       if (signal.aborted) log.log('Stopped. The next time goes on from here.')
-      return !failed
+      if (!isTold) log.error('Could not send an email about a campaign that paused. The next time tries again.')
+      return !failed && isTold
     },
   }
 }

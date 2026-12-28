@@ -752,6 +752,42 @@ test('who may not see contacts does not see who failed or why', async () => {
   expect((await viewer(`${path}/${id}/pause`, { json: {} })).status).toBe(403)
 })
 
+test('a campaign pauses by itself when a step fails for many', async () => {
+  const { id, form } = await start([step('email', 'email', { email: await addEmail() })])
+  for (let count = 0; count < 22; count++) await fillIn(form, { email: newPerson() })
+  failure = { problem: 'key', forNow: false }
+  await run()
+  // The last two are still waiting.
+  expect((await runs(id)).filter(({ failed }) => failed)).toHaveLength(20)
+  const { status, pause } = await stateOf(id)
+  expect({ status, pause }).toMatchObject({
+    status: 'paused',
+    pause: { by: null, reason: { version: 1, step: 'email', failed: 20 } },
+  })
+  // That email could not go out either, so the next time tries again.
+  failure = undefined
+  await run()
+  await run()
+  expect(mails).toMatchObject([{ subject: 'The campaign Brochure follow-up is paused' }])
+  expect(mails[0]!.text).toContain(`/auth/campaigns/${id}`)
+  expect(await logged(id)).toContain('campaign.paused-itself')
+  // Old failures do not pause it again.
+  await act(id, 'continue', { waitLonger: false, startKept: true })
+  failure = { problem: 'key', forNow: false }
+  await run()
+  expect(await stateOf(id)).toMatchObject({ status: 'live', counts: { failed: 22 } })
+})
+
+test('a step that works for most people does not pause the campaign', async () => {
+  const { id, form } = await start([step('email', 'email', { email: await addEmail() })])
+  for (let count = 0; count < 21; count++) await fillIn(form, { email: newPerson() })
+  await run()
+  for (let count = 0; count < 21; count++) await fillIn(form, { email: newPerson() })
+  failure = { problem: 'key', forNow: false }
+  await run()
+  expect(await stateOf(id)).toMatchObject({ status: 'live', counts: { failed: 21 } })
+})
+
 test('a version goes live at the planned time, and stops at its end', async () => {
   const wait = [step('wait', 'wait', hour)]
   const { id, form } = await start(wait)
