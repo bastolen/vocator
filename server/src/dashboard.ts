@@ -4,6 +4,7 @@ import { sql, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { fail } from './errors.ts'
 import { hasReached } from './guards.ts'
+import { forgetLayout, readLayout, saveLayout, seeLayout } from './dashboard-layout.ts'
 import { createUser, notAllowed } from './permissions.ts'
 
 declare module '@vocator/plugin-kit/server' {
@@ -36,6 +37,8 @@ export interface Source<Data = unknown> {
   dependsOn?: string[]
   /** False when nothing in the data belongs to someone, as in `allow`. */
   reach?: boolean
+  /** False for a part that people have to add themselves. */
+  isDefault?: boolean
   load(tools: LoadTools): Promise<Data>
 }
 
@@ -68,6 +71,8 @@ export const mostRows = 5
 const levels = ['bad', 'warning', 'info']
 
 const Part = z.object({ id: z.string().max(200) })
+const column = z.array(z.string().max(200)).max(100)
+const Layout = z.object({ columns: z.tuple([column, column]) })
 const Count = z.object({ force: z.boolean().default(false) })
 
 interface Options {
@@ -175,17 +180,44 @@ export function createDashboard({ db, allow, timeZone, parts, attention, ...opti
     }
   }
 
-  /** Which parts this person sees, in the order of the page. */
-  router.get('/', allow('signed-in'), ({ user }, response) => {
-    const mine = ({ permission }: Source) => !permission || user.may(permission)
-    const [bar, ...others] = parts
-    response.json({
-      bar: mine(bar!),
-      parts: [
-        ...(attention.some(mine) ? ['attention'] : []),
-        ...others.filter(mine).map(({ id }) => id),
-      ],
-    })
+  const isFor =
+    (user: User) =>
+    ({ permission }: Source) =>
+      !permission || user.may(permission)
+
+  /** The parts that this person may see, in the default order. The first source is for the bar. */
+  const availableTo = (user: User) => [
+    ...(attention.some(isFor(user)) ? [{ id: 'attention', isDefault: true }] : []),
+    ...parts
+      .slice(1)
+      .filter(isFor(user))
+      .map(({ id, isDefault = true }) => ({ id, isDefault })),
+  ]
+
+  const layoutOf = async (user: User) => ({
+    bar: isFor(user)(parts[0]!),
+    ...(await readLayout(db, user, availableTo(user))),
+  })
+
+  /** Which parts this person sees, and where. */
+  router.get('/', allow('signed-in'), async ({ user }, response) => {
+    response.json(await layoutOf(user))
+  })
+
+  router.put('/layout', allow('signed-in'), async ({ user, body }, response) => {
+    await saveLayout(db, user, availableTo(user), Layout.parse(body).columns)
+    response.json(await layoutOf(user))
+  })
+
+  /** Back to the default. */
+  router.delete('/layout', allow('signed-in'), async ({ user }, response) => {
+    await forgetLayout(db, user)
+    response.json(await layoutOf(user))
+  })
+
+  router.post('/layout/seen', allow('signed-in'), async ({ user }, response) => {
+    await seeLayout(db, user, availableTo(user))
+    response.status(204).end()
   })
 
   /** What was counted last, without waiting for anything. */

@@ -309,6 +309,11 @@ test.each([
   ['a strange part', { parts: [{ ...part, key: '../x' }] }, 'cannot be the key of a part'],
   ['a part nowhere', { parts: [{ ...part, place: 'x' }] }, 'There is no place "x"'],
   [
+    'a part of the dashboard without a description',
+    { parts: [{ ...part, place: 'dashboard.part' }] },
+    'The part "orders" has no description',
+  ],
+  [
     'a part for no permission',
     { parts: [{ ...part, permission: 'view' }] },
     'no permission "view" for the part "orders"',
@@ -1115,8 +1120,11 @@ test('a plugin adds a part to the dashboard and something that needs attention',
     const response = await send(path, { json: { force: true } })
     return { status: response.status, ...(await response.json()) }
   }
-  const { parts } = await (await admin('/auth/api/dashboard')).json()
-  expect(parts.at(-1)).toBe('hello:latest')
+  const { columns } = await (await admin('/auth/api/dashboard')).json()
+  expect(columns).toEqual([
+    ['attention', 'imports', 'hello:latest'],
+    ['segments', 'activity'],
+  ])
   expect((await count(admin, 'hello:latest')).data).toEqual([])
   const greeter = await vocator.logInWithRole({ 'hello.greet': 'all', 'hello.view': 'own' })
   const { rows } = (await count(greeter, 'attention')).data
