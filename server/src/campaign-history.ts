@@ -90,7 +90,7 @@ export async function readRuns(
 }
 
 /** With one rule that was enough, only that one. */
-function exitOf(
+export function exitOf(
   { exits }: CampaignContent,
   index: number | null,
   isClosed: (rules: RuleGroup) => boolean,
@@ -108,7 +108,7 @@ const withoutSteps = ({ id, type, name, kind, settings, paths }: CampaignStep) =
 })
 
 /** Whether who takes a path says something about a contact that this person may not know. */
-async function closedRules(db: Kysely<Database>, user: Pick<User, 'may'>, plugins: PluginRules) {
+export async function closedRules(db: Kysely<Database>, user: Pick<User, 'may'>, plugins: PluginRules) {
   if (maySeeSensitive(user)) return () => false
   const segments = await findClosed(db, user, plugins)
   const subjects = await readSubjects(db, plugins)

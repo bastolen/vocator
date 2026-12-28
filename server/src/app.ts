@@ -417,7 +417,7 @@ export async function createApp({
   api.use('/pages', pagesRouter({ db, allow, maker, timeZone: zone }))
   api.use('/campaigns', campaignsRouter({
     ...{ db, allow, steps, starts, questions, rules, timeZone: zone },
-    startByHand: campaigns.startByHand,
+    ...{ runs: campaigns, maker, mail, lineFor },
   }))
   api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources, (id) => startSources(db, questions, starts, id)))
   api.use('/pictures', picturesRouter({ db, allow }))

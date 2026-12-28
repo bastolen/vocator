@@ -191,9 +191,10 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
     step: CampaignStep,
     contactId: string,
     context: Context,
+    from = new Date(),
   ) {
     const time = timeOf(step)
-    if (!time) return new Date()
+    if (!time) return from
     const contact = await db
       .selectFrom('contacts')
       .select('fields')
@@ -204,7 +205,7 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
       ...valuesOf(context),
     }
     return momentOf(time, {
-      ...{ from: new Date(), timeZone: await zoneOf(contact.fields, time.ownZone) },
+      ...{ from, timeZone: await zoneOf(contact.fields, time.ownZone) },
       valueOf: (field) => values[field],
     })
   }
@@ -473,6 +474,8 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
     startWithForm,
     startWithPlugin,
     startByHand,
+    momentFor: dueAt,
+    findExit: exits.findExit,
 
     /** Does everything whose time has come, for the command `campaign:run`. */
     async run(signal: AbortSignal, log: Pick<Console, 'log' | 'error'>) {
@@ -551,7 +554,7 @@ const fits = ({ entry, segment, given }: Context, start: CampaignStart) =>
   (!entry || entry.form.id === formOf(start)) && (!segment || segment.id === segmentOf(start))
 
 /** What the steps can use of the start, by the names in merge tags. */
-const valuesOf = ({ entry, segment, given }: Context) => ({
+export const valuesOf = ({ entry, segment, given }: Context) => ({
   ...prefixed('start', given?.values ?? {}),
   ...prefixed('entry', entry?.answers ?? {}),
   ...(segment && { 'segment:name': segment.name, 'segment:joined': segment.joined }),

@@ -158,7 +158,7 @@ function ForContact({ email, contact, name }: { email: string; contact: string; 
 }
 
 /** An email with its subject, in a frame where nothing in it can do anything. */
-function ShownEmail({
+export function ShownEmail({
   subject,
   title,
   address,

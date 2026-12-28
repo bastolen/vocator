@@ -184,6 +184,26 @@ plugin is back, so nobody gets an email that they should not get.
 
 Choose **Check** to see what is missing, such as an email that is not published yet. Each line brings you to its step.
 
+## Test with one person
+
+Choose **Test** to go through the draft with one contact, before you put it live. On a phone, it is in the menu. You choose
+the contact and press a button for each step. You never wait: Vocator shows when the step would happen, and goes on.
+
+- **Emails** are not sent. Choose **Show the email** to see what this contact would get. With **Send the emails to me**, you
+  get them at your own address. You can send 20 tests in an hour.
+- **Split on data** takes the path that fits this contact. For **Split at random**, you choose the path.
+- **Who leaves early** counts too, with the date in the test.
+
+A campaign that starts with a form uses the last answers of this contact. Someone who never sent the form has no answers.
+When the campaign starts with a segment, the contact doesn't have to be in it.
+
+The contact doesn't change, nothing goes in the timeline, and other systems get nothing. A test isn't in the numbers of the
+campaign either. When you may not see sensitive fields, Vocator doesn't show what depends on them, and you choose the path
+yourself.
+
+To test, your role needs **Edit** for campaigns and **View** for contacts. To see the emails, it needs **View** for emails, and
+to get them at your own address, **Edit** for emails.
+
 ## Put it live
 
 Choose **Put live**. When something is missing, Vocator shows what. Otherwise the draft becomes a version with a number, and

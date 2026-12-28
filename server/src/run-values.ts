@@ -10,13 +10,23 @@ export function withRun(
   source: EmailSource,
   timeZone: () => Promise<string>,
 ): Map<string, MergeValues> {
-  if (source.type !== 'campaign') return values
+  return source.type === 'campaign'
+    ? withContext(values, (db) => contextOf(db, source.run), timeZone)
+    : values
+}
+
+/** The same for what started a run, wherever that comes from. */
+export function withContext(
+  values: Map<string, MergeValues>,
+  read: (db: Kysely<Database>) => Promise<Context | undefined>,
+  timeZone: () => Promise<string>,
+): Map<string, MergeValues> {
   return new Map([
     ...values,
     [
       'segment',
       async (db, contactId) => {
-        const segment = (await contextOf(db, source.run))?.segment
+        const segment = (await read(db))?.segment
         if (!segment) return {}
         const to = { locale: await localeFor(db, contactId), timeZone: await timeZone() }
         const joined = writeValue({ type: 'date-time', options: [] }, segment.joined, to)
@@ -26,7 +36,7 @@ export function withRun(
     [
       'start',
       async (db, contactId) => {
-        const given = (await contextOf(db, source.run))?.given
+        const given = (await read(db))?.given
         if (!given) return {}
         const to = { locale: await localeFor(db, contactId), timeZone: await timeZone() }
         return Object.fromEntries(
@@ -40,7 +50,7 @@ export function withRun(
     [
       'entry',
       async (db, contactId) => {
-        const entry = (await contextOf(db, source.run))?.entry
+        const entry = (await read(db))?.entry
         if (!entry) return {}
         const to = { locale: await localeFor(db, contactId), timeZone: await timeZone() }
         return Object.fromEntries(

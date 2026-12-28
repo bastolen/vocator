@@ -1,5 +1,7 @@
 import type {
+  CampaignRun,
   CampaignStep as StepWork,
+  CampaignStepTest,
   CampaignStepProblem,
   CampaignStepTools,
   CampaignUse,
@@ -46,6 +48,8 @@ export interface CampaignSteps {
   usesOf(steps: CampaignStep[]): CampaignUse[]
   /** Does a step for one contact. */
   run(step: CampaignStep, tools: RunTools): Promise<StepResult>
+  /** What a step of a plugin would do. Nothing when the plugin does not say that. */
+  test(step: CampaignStep, run: CampaignRun): Promise<CampaignStepTest | undefined>
 }
 
 /** `runs` is what the steps of Vocator do. */
@@ -91,6 +95,10 @@ export function createCampaignSteps(runs: Record<string, StepRun> = {}): Campaig
       const { db, key, campaign, contactId, values } = tools
       const result = await work.run?.(parsed, { db, key, campaign, contactId, values })
       return result?.path === undefined ? {} : { path: result.path }
+    },
+    async test({ type, settings }, run) {
+      const work = known.get(type)
+      return work?.test?.(work.settings.parse(settings), run)
     },
     add: (type, step) => void known.set(type, step),
     async findProblems(steps, { timeZone, ...tools }) {

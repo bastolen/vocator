@@ -83,6 +83,7 @@ const plugin: ServerPlugin = ({ addCampaignStep }) => {
 | --- | --- |
 | `settings` | Checks what is stored, such as with [Zod](https://zod.dev). It also has to accept a step that is not finished |
 | `run` | What the step does for one contact, see [For a contact](#for-a-contact) |
+| `test` | What the step would do, see [In a test](#in-a-test) |
 | `findProblems` | What someone still has to do. It gets `db` and the same `fields` as on the screen |
 | `paths` | For a step that splits, see [Paths](#paths) |
 | `uses` | The emails, forms, segments, contact fields and other campaigns that the step needs, such as `[{ type: 'email', id }]`. Vocator then warns before someone deletes one |
@@ -108,6 +109,22 @@ It gets the settings and:
 When `run` throws an error, Vocator tries again later, for a day at most. When a server stops halfway, `run` can happen
 twice for the same person. Give the `key` to another system, so that it does something only once. Without `run`, people go
 right on to the next step.
+
+## In a test
+
+Someone can [test a campaign with one person](../use/campaigns.md#test-with-one-person). Vocator then never calls `run`. Add
+`test` to say what the step would do. It gets the same as `run`, and gives a `text`, with other languages in `texts`:
+
+```ts title="src/server.ts"
+test: async ({ course }) => ({
+  text: `Signs up for ${course}`,
+  texts: { nl: `Schrijft in voor ${course}` },
+}),
+```
+
+Change nothing here, and tell other systems nothing. Everyone who works on campaigns can read the text, so leave out what is
+sensitive. A step that splits can also give the `path`. Without it, whoever tests chooses one. Without `test`, the test says
+that the plugin does nothing.
 
 ## Paths
 

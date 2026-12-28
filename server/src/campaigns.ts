@@ -22,6 +22,11 @@ import {
 import type { PauseReason } from './campaign-pauses.ts'
 import { givenSubjects, type PluginStart, type PluginStarts } from './campaign-plugin-starts.ts'
 import type { CampaignRuns } from './campaign-runs.ts'
+import { addTestRoutes } from './campaign-tests.ts'
+import { typesOf } from './form-entries.ts'
+import type { Mail } from './mail.ts'
+import type { Maker } from './plugin-blocks.ts'
+import type { LineFor } from './unsubscribe-line.ts'
 import { allSteps, shapeOf, type Shape } from './campaign-paths.ts'
 import { findBroken, usesOf, type CampaignSteps } from './campaign-steps.ts'
 import { readFields } from './contact-fields.ts'
@@ -128,7 +133,10 @@ interface Options {
   questions: PluginQuestions
   rules: PluginRules
   timeZone: () => Promise<string>
-  startByHand: CampaignRuns['startByHand']
+  runs: Pick<CampaignRuns, 'startByHand' | 'momentFor' | 'findExit'>
+  maker: Maker
+  mail: Mail
+  lineFor: LineFor
 }
 
 /** The routes of campaigns, at `/auth/api/campaigns`. */
@@ -140,7 +148,8 @@ export function campaignsRouter({
   questions,
   rules,
   timeZone,
-  startByHand,
+  runs,
+  ...tools
 }: Options) {
   const router = Router()
 
@@ -344,8 +353,13 @@ export function campaignsRouter({
   })
 
   addLiveRoutes(router, {
-    ...{ db, allow, problemsOf, write, timeZone, startByHand },
+    ...{ db, allow, problemsOf, write, timeZone, startByHand: runs.startByHand },
     usesOf: (content) => usesOf(steps, content),
+  })
+  addTestRoutes(router, {
+    ...{ db, allow, steps, rules, problemsOf, timeZone, ...tools },
+    ...{ momentFor: runs.momentFor, findExit: runs.findExit },
+    typesOf: (content) => typesOf(content, questions),
   })
 
   /** Everything that is missing, from the start to the last step. */

@@ -109,8 +109,14 @@ interface Options {
   /** For a campaign that was live. */
   state?: object
   sameAsLive?: true
+  /** What the server says about each step of a test. */
+  answers?: (body: { at?: string; path?: string }) => object
 }
 
+const found = {
+  contacts: [{ id: 'ada', firstName: 'Ada', lastName: 'Jansen', email: 'ada@example.com' }],
+  ...{ total: 1, fields: [] },
+}
 const nobody = { runs: 0, people: 0, runsNow: 0, peopleNow: 0, failed: 0 }
 const draftOnly = {
   ...{ status: 'draft', version: null, liveAt: null, stoppedAt: null, changed: true },
@@ -147,6 +153,12 @@ async function open({
   vi.spyOn(window, 'fetch').mockImplementation(async (path, request) => {
     if (String(path).endsWith('/choices')) return Response.json(choices)
     if (String(path).endsWith('/campaigns/about')) return Response.json(about)
+    if (String(path).endsWith('/contacts/search')) return Response.json(found)
+    if (String(path).endsWith('/test')) {
+      const body = JSON.parse(String(request?.body))
+      asked.push(body)
+      return Response.json(options.answers!(body))
+    }
     if (String(path).endsWith('/present')) return Response.json({ people: 3 })
     if (String(path).endsWith('/copy')) {
       copies.push(JSON.parse(String(request?.body)))
@@ -791,4 +803,79 @@ test('someone cancels a plan', async () => {
     .toHaveAttribute('href', expect.stringContaining('version=3'))
   await page.getByRole('button', { name: 'Cancel plan' }).click()
   await vi.waitFor(() => expect(asked).toEqual([{ action: 'plan' }]))
+})
+
+const random: CampaignStep = {
+  ...{ id: 'random', type: 'random' },
+  settings: { paths: [{ id: 'a', percent: 50, name: 'Short' }, { id: 'b', percent: 50, name: 'Long' }] },
+  paths: [{ id: 'a', steps: [] }, { id: 'b', steps: [] }],
+}
+async function startTest() {
+  await page.getByRole('button', { name: 'Test', exact: true }).click()
+  await page.getByLabelText('Contact').first().click()
+  await page.getByRole('option', { name: /Ada Jansen/ }).click()
+  await page.getByRole('button', { name: 'Start the test' }).click()
+}
+
+test('someone tests a campaign with one person, and presses a button instead of waiting', async () => {
+  const start = { entry: '2026-12-01T10:00:00Z' }
+  await open({
+    steps: [usual[0]!, usual[1]!, random],
+    answers({ at, path }) {
+      if (!at) return { start, next: { step: 'one', at: '2026-12-02T10:00:00Z' } }
+      if (at === 'one') {
+        const email = { subject: 'Hello Ada', hides: false }
+        const next = { step: 'two', at: '2026-12-03T10:00:00Z' }
+        return { start, done: { step: 'one', email }, next }
+      }
+      if (at === 'two') {
+        return { start, done: { step: 'two' }, next: { step: 'random', at: '2026-12-03T10:00:00Z' } }
+      }
+      if (!path) return { start, choose: { step: 'random', why: 'chance' } }
+      return { start, done: { step: 'random', path }, ended: 'end' }
+    },
+  })
+  await startTest()
+  const says = (words: RegExp) =>
+    vi.waitFor(() =>
+      expect(document.querySelector('dialog [role=status]')?.textContent).toMatch(words),
+    )
+  await says(/Next: .*Your brochure/)
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  // The keyboard stays at the button, so Enter goes on.
+  await vi.waitFor(() => expect(document.activeElement?.textContent).toMatch(/without waiting|Do this/))
+  await button('Do this step').or(button('Go on without waiting')).click()
+  await expect.element(page.getByText('The contact would get this email now.')).toBeVisible()
+  await button('Show the email').click()
+  await expect.element(page.getByText('Hello Ada')).toBeVisible()
+  expect(document.querySelector('iframe')!.src).toContain('/test/email?contact=ada')
+  await says(/Wait: 1 day.*waits here until 3 December 2026/)
+  await button('Go on without waiting').click()
+  await says(/Next: .*Split at random/)
+  await button('Do this step').click()
+  await expect.element(button('Do this step')).toBeDisabled()
+  await page.getByRole('radio', { name: /Long/ }).click()
+  await button('Do this step').click()
+  await says(/The campaign ends here for this contact/)
+  await expect.element(page.getByText(/Took the path .*Long/)).toBeVisible()
+  expect(asked.at(-1)).toMatchObject({ contact: 'ada', at: 'random', path: 'b', toMe: false })
+  await button('Done').click()
+  await expect.element(page.getByRole('dialog')).not.toBeInTheDocument()
+})
+
+test('a test does not start while something is missing, and needs the contacts', async () => {
+  await open({ problems: [{ at: 'one', problem: 'own', text: 'Choose an email.' }] })
+  await page.getByRole('button', { name: 'Test', exact: true }).click()
+  await expect.element(page.getByRole('alert').first()).toBeVisible()
+  expect(document.querySelector('dialog[open]')).toBeNull()
+  stop()
+  await open({ may: (key) => key !== 'contacts.view' })
+  expect(page.getByRole('button', { name: 'Test', exact: true }).elements()).toEqual([])
+})
+
+test('on a phone, the test is in the menu', async () => {
+  await open({ size: [390, 844], answers: () => ({ start: {}, ended: 'exit', exitHidden: true }) })
+  await page.getByRole('button', { name: 'More for Welcome' }).click()
+  await page.getByRole('menuitem', { name: 'Test with one person' }).click()
+  await expect.element(page.getByRole('button', { name: 'Start the test' })).toBeDisabled()
 })
