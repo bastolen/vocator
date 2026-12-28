@@ -23,7 +23,7 @@ import { useTask } from '../use-task.ts'
 import { useWhen } from '../when.ts'
 import { AppFields, fieldErrors, isSameDraft, misses, toDraft, toJson } from './app-form.tsx'
 import { AppRequests } from './app-requests.tsx'
-import { useDay, useSummary, type App } from './apps.ts'
+import { useDay, useSummary, type App, type AppRole } from './apps.ts'
 import { Marks } from './apps-page.tsx'
 import { DeleteAppDialog, KeyDialog, NewKeyDialog } from './key-dialogs.tsx'
 import { appWords } from './words.ts'
@@ -31,6 +31,7 @@ import { appWords } from './words.ts'
 interface Answer {
   app: App
   groups: Group[]
+  roles: AppRole[]
   today: string
 }
 
@@ -133,7 +134,7 @@ export function AppPage() {
   )
 }
 
-function Settings({ app, groups, today, reload }: Answer & { reload: () => void }) {
+function Settings({ app, groups, roles, today, reload }: Answer & { reload: () => void }) {
   const text = useWords(appWords)
   const day = useDay()
   const { admin, may } = useUser()
@@ -164,7 +165,7 @@ function Settings({ app, groups, today, reload }: Answer & { reload: () => void 
       {app.mayManage ? (
         <>
           <KeyFacts app={app} />
-          <AppFields {...{ draft, groups, today, tried, error, problem }} onChange={setDraft} />
+          <AppFields {...{ draft, groups, roles, today, tried, error, problem }} onChange={setDraft} />
           {problem && !fieldErrors.includes(error?.code ?? '') && (
             <Notice tone="bad" title={problem} />
           )}
@@ -231,7 +232,8 @@ function KeyFacts({ app }: { app: App }) {
 function Facts({ app, groups }: { app: App; groups: Group[] }) {
   const text = useWords(appWords)
   const day = useDay()
-  const { number } = useLanguage()
+  const { number, locale } = useLanguage()
+  const list = new Intl.ListFormat(locale, { type: 'unit' })
   const summary = useSummary(groups)
   return (
     <Section title={text.permissions}>
@@ -246,6 +248,9 @@ function Facts({ app, groups }: { app: App; groups: Group[] }) {
                   </span>
               )),
             },
+            ...(app.roles.length
+              ? [{ name: text.roles, value: list.format(app.roles.map(({ name }) => name)) }]
+              : []),
             { name: text.perMinute, value: number(app.perMinute) },
             ...(app.lastDay ? [{ name: text.lastDay, value: day(app.lastDay) }] : []),
           ]}

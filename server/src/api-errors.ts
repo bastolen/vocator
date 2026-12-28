@@ -190,6 +190,50 @@ export const apiErrors = {
     ...{ status: 400, title: 'This rule can only show duplicates' },
     detail: 'Two different people can look alike. Use `show`, or compare every field with `exact`.',
   },
+  'no-email': {
+    ...{ status: 404, title: 'There is no such email' },
+    detail: 'No email has this ID.',
+  },
+  'no-version': {
+    ...{ status: 404, title: 'There is no such version' },
+    detail: 'This email has no published version with this ID.',
+  },
+  'no-pattern': {
+    ...{ status: 404, title: 'There is no such pattern' },
+    detail: 'No pattern has this ID, or someone deleted it.',
+  },
+  'no-theme': {
+    ...{ status: 404, title: 'There is no such theme' },
+    detail: 'No theme has this ID, or someone deleted it.',
+  },
+  'no-import': {
+    ...{ status: 404, title: 'There is no such import' },
+    detail: 'No import has this ID.',
+  },
+  'no-user': {
+    ...{ status: 404, title: 'There is no such user' },
+    detail: 'No user has this ID.',
+  },
+  'role-not-chosen': {
+    ...{ status: 403, title: 'The app may not give or manage this role' },
+    detail: 'Someone can choose the roles in the settings of the app, except the one of administrators.',
+  },
+  'no-role': {
+    ...{ status: 404, title: 'There is no such role' },
+    detail: 'No role has this ID.',
+  },
+  'email-taken': {
+    ...{ status: 409, title: 'Another user has this email address' },
+    detail: 'Every user has an email address of their own.',
+  },
+  'still-linked': {
+    ...{ status: 409, title: 'Something still belongs to this user' },
+    detail: 'Look in Vocator at what has to go first.',
+  },
+  'cannot-email': {
+    ...{ status: 409, title: 'Vocator cannot send email' },
+    detail: 'An invitation goes by email, so someone has to fill in the email settings first.',
+  },
   'too-many-requests': {
     ...{ status: 429, title: 'Too many requests' },
     detail:

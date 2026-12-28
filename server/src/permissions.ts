@@ -404,7 +404,7 @@ export function withNeeded(permissions: Permissions, groups: PermissionGroup[]):
 /** From the least to the most. */
 const reaches: Reach[] = ['own', 'role', 'all']
 
-interface RoleRights {
+export interface RoleRights {
   id: string
   admin: boolean
   permissions: Permissions

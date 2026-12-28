@@ -8,12 +8,6 @@ sidebar:
 With the API, your webshop, bookkeeping or own script can work with Vocator. Everything that connects
 is an **app**, with its own key and its own permissions.
 
-:::note
-The API is new. An app can work with [contacts](contacts.md), [contact fields](fields.md), [segments](segments.md) and
-[duplicate rules](duplicate-rules.md) now, and plugins can add requests. The rest comes in the next versions. You can
-already give an app the permissions for it.
-:::
-
 ## 1. Make an app
 
 In Vocator, go to **Settings → API** and choose **New app**. Give it a name and only the permissions it
@@ -54,6 +48,20 @@ The answer is the app that the key belongs to, and what it may do:
 When something is not right, the answer says what. See [errors](errors.mdx).
 
 Next, [send your first contacts](contacts.md).
+
+## What an app can work with
+
+| Part | An app can |
+| --- | --- |
+| [Contacts](contacts.md), with their notes and tags | Read, send, change and delete them |
+| [Contact fields](fields.md) and their groups | Read, add, change and delete them |
+| [Segments](segments.md) | Read, add, change and delete them, and choose people |
+| [Duplicate rules](duplicate-rules.md) | Read, add, change and delete them |
+| [Users](users.md) | Read, invite, change and delete them, except administrators |
+| [Emails, patterns, themes, imports, roles and the activity log](read-only.md) | Read them |
+
+An app cannot make other apps, or change how people sign in, the roles, the IP addresses, the email settings and
+the plugins. So whoever steals a key cannot take over Vocator with it. A [plugin](../plugins/api.md) can add more requests.
 
 ## Good to know
 

@@ -606,7 +606,9 @@ export function createAuth({
       if (!Object.keys(details).length) return
       await record(transaction, { kind: 'user.changed', userId: id, details, address: request.ip })
     })
-    if (email !== oldEmail) tellAboutEmail(request, name, oldEmail, email, name)
+    if (email !== oldEmail) {
+      tellAboutEmail(request.headers['accept-language'], name, name, oldEmail, email)
+    }
     response.json({ name, email })
   }
 
@@ -615,17 +617,14 @@ export function createAuth({
    * not from which IP address, because that can be someone else's.
    */
   function tellAboutEmail(
-    request: Request,
+    language: string | undefined,
+    by: string,
     name: string,
     before: string,
     after: string,
-    by = request.user.name,
   ) {
     for (const email of [before, after]) {
-      notify(
-        { to: { name, email }, language: request.headers['accept-language'] },
-        { kind: 'emailChanged', by, before, after },
-      )
+      notify({ to: { name, email }, language }, { kind: 'emailChanged', by, before, after })
     }
   }
 

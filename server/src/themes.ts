@@ -422,4 +422,4 @@ const write = (
   details = {},
 ) => record(db, { kind, userId: request.user.id, subject, details, address: request.ip })
 
-const noTheme = () => fail(404, 'This theme does not exist.', 'no-theme')
+export const noTheme = () => fail(404, 'This theme does not exist.', 'no-theme')

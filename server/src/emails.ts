@@ -321,7 +321,7 @@ export function emailsRouter({ db, allow, maker, mail }: Options) {
   router.get('/:id/preview', allow('emails.view'), async (request, response) => {
     const { id } = Id.parse(request.params)
     const { version, person } = Preview.parse(request.query)
-    const { html } = await find(id, version)
+    const { html } = await findEmail(db, maker, id, version)
     response.set(previewHeaders).type('html').send(fillHtml(html, (await findPeople())[person]))
   })
 
@@ -329,7 +329,7 @@ export function emailsRouter({ db, allow, maker, mail }: Options) {
   router.get('/:id/html', allow('emails.view'), async (request, response) => {
     const { id } = Id.parse(request.params)
     const { version } = Which.parse(request.query)
-    const { html } = await find(id, version)
+    const { html } = await findEmail(db, maker, id, version)
     response.json({ html: fillHtml(html, {}) })
   })
 
@@ -357,7 +357,7 @@ export function emailsRouter({ db, allow, maker, mail }: Options) {
     const { to, version } = Test.parse(request.body)
     if (!(await mail.canSend()))
       throw fail(409, 'This Vocator cannot send email yet.', 'cannot-email')
-    const { name, subject, replyTo, html, plain, number } = await find(id, version)
+    const { name, subject, replyTo, html, plain, number } = await findEmail(db, maker, id, version)
     if (!(await mayEmail(db, request.user.id, 'test'))) {
       throw fail(429, 'You can send 20 tests in an hour.', 'too-many-tests')
     }
@@ -386,33 +386,6 @@ export function emailsRouter({ db, allow, maker, mail }: Options) {
     response.json({ id })
   })
 
-  /** The finished draft or version. */
-  async function find(id: string, version?: string) {
-    if (version) {
-      const found = await db
-        .selectFrom('emailVersions')
-        .innerJoin('emails', 'emails.id', 'emailId')
-        .select(['name', 'number', 'content'])
-        .where('emailVersions.id', '=', version)
-        .where('emailId', '=', id)
-        .executeTakeFirst()
-      if (!found) throw noVersion()
-      const { subject, replyTo } = found.content
-      return { ...found, subject, replyTo, ...(await findHtml(db, version)) }
-    }
-    const email = await db
-      .selectFrom('emails')
-      .select(['name', 'draft'])
-      .where('id', '=', id)
-      .executeTakeFirst()
-    if (!email) throw noEmail()
-    const { name } = email
-    const draft = await readContent(db, email.draft)
-    const { subject, replyTo } = draft
-    const { html, plain } = await finish(db, draft, await themeOf(db, draft), maker)
-    return { name, number: undefined, subject, replyTo, html, plain }
-  }
-
   /** Also the patterns and pictures that are gone. Publishing finds pictures in `keepPictures`. */
   const allProblemsOf = async (content: Content) => {
     const order = content.blocks.flatMap((block) =>
@@ -429,6 +402,38 @@ export function emailsRouter({ db, allow, maker, mail }: Options) {
   }
 
   return router
+}
+
+/** The finished draft or version. */
+export async function findEmail(
+  db: Kysely<Database>,
+  maker: Maker,
+  id: string,
+  version?: string,
+) {
+  if (version) {
+    const found = await db
+      .selectFrom('emailVersions')
+      .innerJoin('emails', 'emails.id', 'emailId')
+      .select(['name', 'number', 'content'])
+      .where('emailVersions.id', '=', version)
+      .where('emailId', '=', id)
+      .executeTakeFirst()
+    if (!found) throw noVersion()
+    const { subject, replyTo } = found.content
+    return { ...found, subject, replyTo, ...(await findHtml(db, version)) }
+  }
+  const email = await db
+    .selectFrom('emails')
+    .select(['name', 'draft'])
+    .where('id', '=', id)
+    .executeTakeFirst()
+  if (!email) throw noEmail()
+  const { name } = email
+  const draft = await readContent(db, email.draft)
+  const { subject, replyTo } = draft
+  const { html, plain } = await finish(db, draft, await themeOf(db, draft), maker)
+  return { name, number: undefined, subject, replyTo, html, plain }
 }
 
 /** Also what MJML says about code that someone wrote. */
@@ -486,6 +491,6 @@ async function newestNumber(db: Kysely<Database>, emailId: string) {
   return newest?.number ?? 0
 }
 
-const noEmail = () => fail(404, 'This email does not exist.', 'no-email')
+export const noEmail = () => fail(404, 'This email does not exist.', 'no-email')
 const noVersion = () => fail(404, 'This version does not exist.', 'no-version')
 const draftChanged = () => fail(409, 'Someone else changed this draft.', 'draft-changed')

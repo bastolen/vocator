@@ -19,6 +19,7 @@ const groups = [
   },
 ]
 const app = {
+  roles: [],
   ...{ id: 'one', name: 'Webshop', permissions: ['contacts.view'], perMinute: 6000, lastDay: null },
   ...{ expired: false, unused: false, createdAt: '2026-12-01T09:00:00Z', lastUsedAt: null },
   ...{ maker: 'Ada', makerGone: false, shortKey: 'voc_abc…wxyz', oldKeyStopsAt: null, mayManage: true },
@@ -38,7 +39,9 @@ function Address() {
 const address = page.getByLabelText('Address', { exact: true })
 
 /** Opens a page, and gives what it sent to the server. */
-async function open(path: string, { admin = true, width = 1280, ...change }: Record<string, any> = {}) {
+async function open(
+  path: string,
+  { admin = true, width = 1280, roles = [], ...change }: Record<string, any> = {}) {
   await page.viewport(width, 900)
   const sent: { path: string; method: string; body?: any }[] = []
   const shown = { ...app, ...change }
@@ -48,7 +51,7 @@ async function open(path: string, { admin = true, width = 1280, ...change }: Rec
     const { method = 'GET', body } = init ?? {}
     sent.push({ path, method, body: body ? JSON.parse(String(body)) : undefined })
     if (method !== 'GET') return Response.json({ id: 'one', key: 'voc_secret' })
-    const about = { groups, today: '2026-12-28' }
+    const about = { groups, roles, today: '2026-12-28' }
     if (path.startsWith('/apps/one/requests')) {
       return Response.json({ requests: path.includes('errors') ? [] : [request], more: false, days: 7 })
     }
@@ -106,7 +109,7 @@ test('makes an app, and shows its key once', async () => {
   await expect.element(page.getByText('voc_secret')).toBeVisible()
   expect(sent.find(({ method }) => method === 'POST')!.body).toEqual({
     ...{ name: 'Webshop', permissions: ['contacts.view'], perMinute: 6000, lastDay: null },
-    addresses: [],
+    ...{ addresses: [], roles: [] },
   })
   await page.getByRole('button', { name: 'I have copied the key' }).click()
   await expect.element(address).toHaveTextContent('/settings/api/one')
@@ -163,4 +166,38 @@ test('the requests keep their filter in the address', async () => {
   await page.getByRole('button', { name: 'Show all requests' }).click()
   await expect.element(page.getByText('GET /app')).toBeVisible()
   await expect.element(address).toHaveTextContent('/settings/api/one?tab=requests')
+})
+
+test('someone chooses which roles an app can give, once it may change users', async () => {
+  const part = {
+    ...{ id: 'users', title: 'Users', titles: {}, plugin: false },
+    permissions: [permission('users.edit', 'Edit')],
+  }
+  const role = { description: '', mayGive: true }
+  const roles = [
+    { ...role, id: 'editor', name: 'Editor' },
+    { ...role, id: 'boss', name: 'Boss', mayGive: false },
+  ]
+  groups.push(part)
+  for (const width of [1280, 390]) {
+    const sent = await open('/settings/api/one', { roles, width })
+    const users = page.getByRole('group', { name: 'Users', exact: true })
+    const choice = users.getByRole('group', { name: 'Roles the app may give' })
+    await expect.element(page.getByText('No access')).toBeVisible()
+    await expect.element(choice).not.toBeInTheDocument()
+    await page.getByText('No access').click()
+    await page.getByRole('checkbox', { name: /Edit/ }).click()
+    await expect.element(page.getByText('Without a role, the app cannot change any user.')).toBeVisible()
+    await expect.element(choice.getByRole('checkbox', { name: /Boss/ })).toBeDisabled()
+    await choice.getByRole('checkbox', { name: /Editor/ }).click()
+    await expect.element(page.getByText('Roles: Editor')).toBeVisible()
+    await page.getByRole('button', { name: 'Save changes' }).click()
+    await vi.waitFor(() =>
+      expect(sent.find(({ method }) => method === 'PUT')?.body).toMatchObject({
+        ...{ permissions: ['contacts.view', 'users.edit'], roles: ['editor'] },
+      }),
+    )
+    stop()
+  }
+  groups.pop()
 })

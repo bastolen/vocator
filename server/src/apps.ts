@@ -6,7 +6,7 @@ import { changes, record } from './activity.ts'
 import { normalRange } from './addresses.ts'
 import { giveKey } from './app-keys.ts'
 import { fail, isTaken } from './errors.ts'
-import { covers, type PermissionGroup } from './permissions.ts'
+import { covers, type PermissionGroup, type RoleRights } from './permissions.ts'
 import { requestDays, type PublicApi } from './public-api.ts'
 import { dayIn, startOfDay } from './time-zone.ts'
 
@@ -14,6 +14,8 @@ const Id = z.object({ id: z.uuid() })
 const App = z.object({
   name: z.string().trim().min(1).max(100),
   permissions: z.array(z.string().max(200)).max(1000),
+  /** The roles that it can give to users. It only sees users without them. */
+  roles: z.array(z.uuid()).max(1000).default([]),
   perMinute: z.int().min(1).max(1_000_000),
   /** The last day that it works. */
   lastDay: z.iso.date().nullable(),
@@ -80,17 +82,19 @@ export function appsRouter(options: Options) {
           .where('stopsAt', '>', new Date())
           .as('oldKeyStopsAt'),
       )
+      .select(chosenRoles)
       .$call((query) => ({
         async read(user: User, id?: string) {
           const apps = await query
             .$if(id !== undefined, (one) => one.where('apps.id', '=', id!))
             .orderBy('apps.name')
             .execute()
-          return apps.map(({ permissions, addresses, expiresAt, ...app }) => ({
+          return apps.map(({ permissions, addresses, expiresAt, roles, ...app }) => ({
             ...app,
             permissions: Object.keys(permissions),
             lastDay: lastDayOf(expiresAt, zone),
-            mayManage: user.may('apps.edit') && mayHave(user, permissions),
+            roles: roles.map(({ id, name }) => ({ id, name })),
+            mayManage: user.may('apps.edit') && mayHave(user, permissions, roles),
             ...(user.admin && { addresses }),
           }))
         },
@@ -99,6 +103,7 @@ export function appsRouter(options: Options) {
   router.get('/', allow('apps.view'), async ({ user }, response) => {
     const zone = await timeZone()
     response.json({
+      roles: await rolesFor(user),
       apps: await selectApps(zone).read(user),
       groups: groupsFor(user),
       today: dayIn(zone, new Date()),
@@ -111,16 +116,17 @@ export function appsRouter(options: Options) {
     const zone = await timeZone()
     const [app] = await selectApps(zone).read(request.user, id)
     if (!app) throw noApp()
-    response.json({ app, groups: groupsFor(request.user), today: dayIn(zone, new Date()) })
+    const roles = await rolesFor(request.user)
+    response.json({ app, roles, groups: groupsFor(request.user), today: dayIn(zone, new Date()) })
   })
 
   router.post('/', allow('apps.edit'), confirmChanges, async (request, response) => {
     const { user } = request
     const { addresses, ...sent } = App.parse(request.body)
     const zone = await timeZone()
-    const app = await readApp(sent, user, zone)
     const ranges = readAddresses(addresses, user) ?? []
     const made = await db.transaction().execute(async (transaction) => {
+      const { roles, ...app } = await readApp(transaction, sent, user, zone)
       const { id } = await transaction
         .insertInto('apps')
         .values({
@@ -131,6 +137,7 @@ export function appsRouter(options: Options) {
         .returning('id')
         .executeTakeFirstOrThrow()
         .catch(explain)
+      await giveRoles(transaction, id, roles)
       const key = await giveKey(transaction, id)
       await record(transaction, {
         ...{ kind: 'app.made', userId: user.id, address: request.ip },
@@ -138,6 +145,7 @@ export function appsRouter(options: Options) {
         details: {
           ...{ perMinute: app.perMinute, ...(sent.lastDay && { lastDay: sent.lastDay }) },
           ...app.permissions,
+          ...(roles.length && { roles: namesOf(roles) }),
         },
       })
       return { id, key }
@@ -153,7 +161,7 @@ export function appsRouter(options: Options) {
     const ranges = readAddresses(addresses, user)
     await db.transaction().execute(async (transaction) => {
       const before = await findApp(transaction, id, user)
-      const app = await readApp(sent, user, zone, before)
+      const { roles, ...app } = await readApp(transaction, sent, user, zone, before)
       const isLater = before.expiresAt?.getTime() !== app.expiresAt?.getTime()
       await transaction
         .updateTable('apps')
@@ -164,11 +172,13 @@ export function appsRouter(options: Options) {
         .where('id', '=', id)
         .execute()
         .catch(explain)
-      const flat = ({ name, perMinute, expiresAt, permissions }: typeof app) => ({
+      await giveRoles(transaction, id, roles)
+      const flat = ({ name, perMinute, expiresAt, permissions }: typeof app, given: AppRole[]) => ({
         ...{ name, perMinute, lastDay: lastDayOf(expiresAt, zone), ...permissions },
+        roles: namesOf(given),
       })
       const details = {
-        ...changes(flat(before), flat(app)),
+        ...changes(flat(before, before.roles), flat(app, roles)),
         // Only that it changed, because not everyone who reads the activity log may see addresses here.
         ...(ranges && ranges.join() !== before.addresses.join() && { addresses: ranges.length > 0 }),
       }
@@ -265,8 +275,24 @@ export function appsRouter(options: Options) {
       }))
       .filter(({ permissions }) => permissions.length)
 
+  /** The roles that an app can have, and which of them this person can give. */
+  async function rolesFor(user: User) {
+    if (!user.may('users.view')) return []
+    const roles = await db
+      .selectFrom('roles')
+      .select(['id', 'name', 'description', 'admin', 'permissions'])
+      .where('admin', '=', false)
+      .orderBy('name')
+      .execute()
+    return roles.map(({ admin, permissions, ...role }) => ({
+      ...role,
+      mayGive: covers(user, { id: role.id, admin, permissions }),
+    }))
+  }
+
   async function readApp(
-    { lastDay, permissions: keys, ...app }: Omit<z.infer<typeof App>, 'addresses'>,
+    transaction: Kysely<Database>,
+    { lastDay, permissions: keys, roles: ids, ...app }: Omit<z.infer<typeof App>, 'addresses'>,
     user: User,
     zone: string,
     before?: { permissions: Permissions; expiresAt: Date | null },
@@ -277,13 +303,16 @@ export function appsRouter(options: Options) {
     // One of a plugin that is off for now can stay.
     const isKnown = (key: string) => apiPermissions.has(key) || before?.permissions[key]
     if (!keys.every(isKnown)) throw fail(400, 'An app cannot have this permission.', 'check-input')
-    if (!mayHave(user, permissions)) throw tooHigh()
+    // Without these permissions, a role would only start to work after a later change.
+    const managesUsers = permissions['users.edit'] || permissions['users.delete']
+    const roles = managesUsers && ids.length ? await findRoles(transaction, ids) : []
+    if (!mayHave(user, permissions, roles)) throw tooHigh()
     const isSame = lastDay === lastDayOf(before?.expiresAt ?? null, zone)
     if (lastDay && !isSame && lastDay < dayIn(zone, new Date())) {
       throw fail(400, 'This day is in the past.', 'day-past')
     }
     const next = lastDay && Temporal.PlainDate.from(lastDay).add({ days: 1 }).toString()
-    return { ...app, permissions, expiresAt: next ? startOfDay(zone, next) : null }
+    return { ...app, permissions, roles, expiresAt: next ? startOfDay(zone, next) : null }
   }
 
   return router
@@ -293,19 +322,55 @@ export function appsRouter(options: Options) {
 export const appsOf = (db: Kysely<Database>, userId: string) =>
   db.selectFrom('apps').select(['id', 'name']).where('madeBy', '=', userId).orderBy('name').execute()
 
-/** Whether someone may do everything that an app with these permissions can do. */
-const mayHave = (user: User, permissions: Permissions) =>
-  covers(user, { id: '', admin: false, permissions })
+/** Whether someone may do everything that an app with these permissions and roles can do. */
+const mayHave = (user: User, permissions: Permissions, roles: RoleRights[] = []) =>
+  covers(user, { id: '', admin: false, permissions }) && roles.every((role) => covers(user, role))
+
+type AppRole = RoleRights & { name: string }
+const namesOf = (roles: AppRole[]) =>
+  roles
+    .map(({ name }) => name)
+    .toSorted()
+    .join(', ')
+
+const chosenRoles = sql<AppRole[]>`(
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id', roles.id, 'name', roles.name, 'admin', roles.admin, 'permissions', roles.permissions
+  ) order by roles.name), '[]')
+  from app_roles join roles on roles.id = role_id where app_id = apps.id)`.as('roles')
+
+/** These cannot change until the transaction is done. */
+async function findRoles(transaction: Kysely<Database>, ids: string[]): Promise<AppRole[]> {
+  const roles = await transaction
+    .selectFrom('roles')
+    .select(['id', 'name', 'admin', 'permissions'])
+    .where('id', 'in', ids)
+    .where('admin', '=', false)
+    .forShare()
+    .execute()
+  if (roles.length < new Set(ids).size) {
+    throw fail(400, 'An app cannot have this role.', 'check-input')
+  }
+  return roles
+}
+
+async function giveRoles(transaction: Kysely<Database>, appId: string, roles: AppRole[]) {
+  await transaction.deleteFrom('appRoles').where('appId', '=', appId).execute()
+  if (!roles.length) return
+  const rows = roles.map(({ id: roleId }) => ({ appId, roleId }))
+  await transaction.insertInto('appRoles').values(rows).execute()
+}
 
 async function findApp(transaction: Kysely<Database>, id: string, user: User) {
   const app = await transaction
     .selectFrom('apps')
     .select(['name', 'permissions', 'perMinute', 'addresses', 'expiresAt'])
+    .select(chosenRoles)
     .where('id', '=', id)
     .forUpdate()
     .executeTakeFirst()
   if (!app) throw noApp()
-  if (!mayHave(user, app.permissions)) throw tooHigh()
+  if (!mayHave(user, app.permissions, app.roles)) throw tooHigh()
   return app
 }
 

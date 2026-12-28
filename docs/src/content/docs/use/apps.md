@@ -22,6 +22,17 @@ Vocator asks for your password first, when you did not type it a short while ago
 Administrators can also let the key work only from some IP addresses. Then it is of no use to someone
 who found it somewhere else. Others do not see that list.
 
+## Let an app manage users
+
+An app that may edit or delete users also needs roles. Choose them in the same part, **Users**, under **Roles the app may give**. At first, none is on, and
+the app can only see users.
+
+- It can only invite, change and delete people with a role that you chose. That limits what someone can do who steals the key.
+- You can only choose roles that can do no more than you.
+- An app can never change administrators, or make someone one.
+
+[What an app can do with users](../api/users.md)
+
 ## Make a new key
 
 Did you lose the key, or did someone see it who should not? Choose **New key**. The app stays the same,
@@ -30,7 +41,7 @@ with its permissions and requests. You choose what happens with the old key:
 - **It stops right away**, for a key that someone else may have seen.
 - **It works for 24 more hours**, so the other system keeps working until you have changed it.
 
-You can only change an app, or make a new key for it, when you may do everything that the app may do. That
+You can only change an app, or make a new key for it, when you may do everything that the app and its roles may do. That
 is also so for an app that you made yourself.
 
 ## Before the last day

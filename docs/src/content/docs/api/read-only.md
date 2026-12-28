@@ -1,0 +1,35 @@
+---
+title: Read other parts
+description: Emails, patterns, themes, imports and the activity log.
+sidebar:
+  order: 7
+---
+
+An app can read these parts, and not change them.
+
+## Emails, patterns and themes
+
+`GET /emails` gives the [emails](../use/emails.md) that people made. `GET /emails/{id}/content` gives one as finished HTML and as plain text, for
+example to show it on a website or to keep it in an archive:
+
+```bash
+curl "https://vocator.example.com/api/v1/emails/0199f200-1a2b-7c3d-8e4f-5a6b7c8d9e0f/content?version=0199f201-7b1c-7d2e-9f30-1a2b3c4d5e6f" \
+  --header "Authorization: Bearer $VOCATOR_KEY"
+```
+
+`version` is the ID of a published version, which `GET /emails/{id}` gives. Without it, you get the draft as it is now. The email
+is not about one person, so in the place of a contact field is the text that people chose for when it is empty.
+
+[Patterns](../use/patterns.md) need the permission to view patterns. [Themes](../use/themes.md) go with the permission to view emails.
+
+## Imports
+
+`GET /imports` gives the [imports](../use/import.md) of contacts: whether they are done, how many contacts they added and changed,
+and why rows were skipped. What was in those rows is only in Vocator. An app that may view contacts can read this.
+
+## Activity log
+
+`GET /activity` gives what people and apps did, for example to keep it longer in another system than
+[Vocator does](../use/activity.md#how-long-entries-stay). Choose a `user`, a `kind`, or a time with `since` and `until`.
+
+The entries have IP addresses, names and email addresses. So only give this permission to an app that needs it.

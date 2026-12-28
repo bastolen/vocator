@@ -6,6 +6,8 @@ export interface App {
   id: string
   name: string
   permissions: string[]
+  /** The roles that it can give to users. */
+  roles: { id: string; name: string }[]
   perMinute: number
   /** As in `2027-01-14`. After this day it stops. */
   lastDay: string | null
@@ -25,6 +27,18 @@ export interface App {
   /** Only for administrators. Empty is any address. */
   addresses?: string[]
 }
+
+/** A role that an app can have, when this person may do everything that the role may. */
+export interface AppRole {
+  id: string
+  name: string
+  description: string
+  mayGive: boolean
+}
+
+/** Only then it matters which roles an app has. */
+export const managesUsers = (permissions: string[]) =>
+  permissions.includes('users.edit') || permissions.includes('users.delete')
 
 /** Writes a day such as `2027-01-14`, which is the same day everywhere. */
 export function useDay() {
