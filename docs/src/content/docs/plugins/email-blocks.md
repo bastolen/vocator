@@ -131,8 +131,7 @@ People find **Event title** in the list under **Event**, and the tag is `{{event
 preview and a test show for the made-up person. A key has small letters, numbers and `-`, and a name has small letters, numbers and `_`. Both
 start with a letter. You cannot use `contact`, `email` or the key of another plugin.
 
-When someone removes your plugin, emails keep the tag. Nobody can publish them until your plugin is back or the tag is
-gone.
+When someone removes your plugin, emails keep the tag, and people read the words for when it is empty.
 
 Your server says what they are for a contact:
 
