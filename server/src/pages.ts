@@ -17,6 +17,7 @@ import {
   newPage,
   PageContent,
 } from './page-content.ts'
+import { findMissingForms, formScript, formsPath } from './page-forms.ts'
 import { findPagePluginProblems, limitsOf, pluginPath } from './page-plugins.ts'
 import { renderPage, type MadePage } from './page-render.ts'
 import { findBlocks, readContent, withPatterns } from './patterns.ts'
@@ -137,10 +138,10 @@ export function pagesRouter({ db, allow, maker }: Options) {
     if (!page || (version && !page.made)) throw noPage()
     const made = version ? page.made! : await makePage(db, page.draft, plugins)
     // Without this, a link would open inside the frame.
-    const shown = fillPage(made.html, publicUrl, page).replace(
-      '<head>',
-      '<head>\n<base target="_blank">',
-    )
+    const shown = fillPage(made.html, publicUrl, page)
+      .replace('<head>', '<head>\n<base target="_blank">')
+      // Someone can try a form here, and Vocator does not save what they send.
+      .replaceAll(' data-vocator-form="', ' data-preview data-vocator-form="')
     const headers = pagePreviewHeaders(needsOf(made, maker))
     response.set(headers).type('html').send(shown)
   })
@@ -532,16 +533,27 @@ export function notFoundPage(db: Kysely<Database>, publicUrl: string): RequestHa
  * What the plugins of this page may load now. It is not stored, so a plugin that is gone gets
  * nothing any more, and its block shows what it has without a script.
  */
-function needsOf({ plugins: names = [] }: MadePage, { publicUrl, plugins }: Maker): PageNeeds {
+function needsOf(
+  { plugins: names = [], forms }: MadePage,
+  { publicUrl, plugins }: Maker,
+): PageNeeds {
   const known = names.flatMap((name) => plugins.findPage(name) ?? [])
   const all = (list: string[]) => [...new Set(list)]
   const { origin } = new URL(publicUrl)
   return {
-    scripts: all(
-      known.flatMap(({ script, plugin }) => (script ? origin + pluginPath(plugin) : [])),
-    ),
-    data: all(known.flatMap(({ websites }) => websites.data)),
-    frames: all(known.flatMap(({ websites }) => websites.frames)),
+    scripts: all([
+      ...(forms ? [origin + formScript] : []),
+      ...known.flatMap(({ script, plugin }) => (script ? origin + pluginPath(plugin) : [])),
+    ]),
+    // Only the forms, and nothing else of Vocator.
+    data: all([
+      ...(forms ? [origin + formsPath] : []),
+      ...known.flatMap(({ websites }) => websites.data),
+    ]),
+    frames: all([
+      ...(forms ? [origin + formsPath] : []),
+      ...known.flatMap(({ websites }) => websites.frames),
+    ]),
   }
 }
 
@@ -579,6 +591,7 @@ const problemsOf = async (
   ...(await findGone(db, withShared(content))),
   ...findPagePluginProblems(content.blocks, plugins),
   ...(await findPatternsNotForPages(db, content, plugins)),
+  ...(await findMissingForms(db, content.blocks)),
 ]
 
 /** The synced patterns that are gone, or that have something a page cannot have. */

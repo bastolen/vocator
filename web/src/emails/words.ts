@@ -103,6 +103,7 @@ const en = {
     preformatted: 'Preformatted',
     social: 'Social icons',
     menu: 'Menu',
+    form: 'Form',
     columns: 'Columns',
     line: 'Divider',
     spacer: 'Spacer',
@@ -192,6 +193,18 @@ const en = {
   iconSize: 'Icon size',
   iconGap: 'Space between',
   addMenuLink: 'Add a link',
+  form: 'Form',
+  formHint: 'When you publish a change of the form, this page has it right away.',
+  chooseForm: 'Choose a form',
+  formEmpty: 'There is no form here yet.',
+  formNotLive: 'not published yet',
+  formIsDraft: (name: string) => `${name} is not published yet, so visitors cannot get it.`,
+  formGone: 'This form was deleted.',
+  formHidden: 'There is a form here. You do not have permission to see forms.',
+  noForms: 'There are no forms yet.',
+  makeForm: 'Make a form',
+  openForm: 'Open the form',
+  newTab: 'opens in a new tab',
   menuEmpty: 'There are no links yet.',
   menuLink: 'Link',
   menuText: 'Text',
@@ -220,6 +233,7 @@ const en = {
     height: 'to change the height',
     network: 'to add a network',
     menu: 'to add a link',
+    form: 'to choose a form',
   },
   toToolbar: 'for the toolbar',
   pressEnter: (what: string) => `Press Enter ${what}.`,
@@ -347,6 +361,12 @@ const en = {
                                 ? `${block}: add a network, or delete the block.`
                                 : problem === 'name'
                                   ? `${block}: give every icon a name.`
+                                  : problem === 'form'
+                                  ? `${block}: choose a form, or delete the block.`
+                                  : problem === 'form-gone'
+                                  ? `${block}: this form was deleted. Choose another one.`
+                                  : problem === 'form-draft'
+                                  ? `${block}: publish the form first.`
                                   : problem === 'menu'
                                     ? `${block}: add a link, or delete the block.`
                                     : problem === 'menu-text'
@@ -524,6 +544,7 @@ const nl: typeof en = {
     preformatted: 'Voorgeformatteerd',
     social: 'Socialmedia-iconen',
     menu: 'Menu',
+    form: 'Formulier',
     columns: 'Kolommen',
     line: 'Scheidingslijn',
     spacer: 'Witruimte',
@@ -595,6 +616,18 @@ const nl: typeof en = {
   iconSize: 'Grootte van de iconen',
   iconGap: 'Ruimte ertussen',
   addMenuLink: 'Link toevoegen',
+  form: 'Formulier',
+  formHint: 'Publiceer je een wijziging van het formulier, dan staat die meteen op deze pagina.',
+  chooseForm: 'Formulier kiezen',
+  formEmpty: 'Hier staat nog geen formulier.',
+  formNotLive: 'nog niet gepubliceerd',
+  formIsDraft: (name) => `${name} is nog niet gepubliceerd, dus bezoekers krijgen het niet.`,
+  formGone: 'Dit formulier is verwijderd.',
+  formHidden: 'Hier staat een formulier. Je hebt geen recht om formulieren te bekijken.',
+  noForms: 'Er zijn nog geen formulieren.',
+  makeForm: 'Formulier maken',
+  openForm: 'Formulier openen',
+  newTab: 'opent in een nieuw tabblad',
   menuEmpty: 'Er zijn nog geen links.',
   menuLink: 'Link',
   menuText: 'Tekst',
@@ -623,6 +656,7 @@ const nl: typeof en = {
     height: 'om de hoogte te veranderen',
     network: 'om een netwerk toe te voegen',
     menu: 'om een link toe te voegen',
+    form: 'om een formulier te kiezen',
   },
   toToolbar: 'voor de werkbalk',
   pressEnter: (what) => `Druk op Enter ${what}.`,
@@ -747,6 +781,12 @@ const nl: typeof en = {
                                 ? `${block}: voeg een netwerk toe, of verwijder dit blok.`
                                 : problem === 'name'
                                   ? `${block}: geef elk icoon een naam.`
+                                  : problem === 'form'
+                                  ? `${block}: kies een formulier, of verwijder het blok.`
+                                  : problem === 'form-gone'
+                                  ? `${block}: dit formulier is verwijderd. Kies een ander.`
+                                  : problem === 'form-draft'
+                                  ? `${block}: publiceer eerst het formulier.`
                                   : problem === 'menu'
                                     ? `${block}: voeg een link toe, of verwijder dit blok.`
                                     : problem === 'menu-text'

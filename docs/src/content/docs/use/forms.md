@@ -153,6 +153,9 @@ For another page, the whole website goes there.
 
 ## Place a form on your website
 
+For a landing page that you make in Vocator, you do not need any code. Add the block [Form](pages.md#add-a-form) there.
+On any other website:
+
 1. Publish the form.
 2. Choose **Place on a website**, and then the way that fits your website.
 3. Copy the code, and paste it in the HTML of your website, where the form should be.

@@ -95,6 +95,7 @@ const en = {
   settings: 'Settings',
   preview: 'Preview',
   previewOf: (name: string) => `Preview of ${name}`,
+  tryForm: 'You can try the form. Vocator does not save what you send here.',
 
   // Settings
   title: 'Title',
@@ -206,6 +207,7 @@ const nl: typeof en = {
   settings: 'Instellingen',
   preview: 'Voorbeeld',
   previewOf: (name) => `Voorbeeld van ${name}`,
+  tryForm: 'Je kunt het formulier uitproberen. Vocator bewaart niet wat je hier verstuurt.',
 
   title: 'Titel',
   titleHint: 'Staat in het tabblad van de browser en in zoekmachines.',

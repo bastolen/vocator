@@ -12,6 +12,8 @@ async function show(script) {
   address.search = script.dataset.answers ?? ''
   const response = await fetch(address, {
     credentials: 'omit',
+    // Only in the preview of a landing page, where nothing is saved.
+    headers: 'preview' in script.dataset ? { 'Vocator-Form': 'preview' } : {},
     // The entry says which page the form was on, also when the website tells that to nobody else.
     referrerPolicy: 'no-referrer-when-downgrade',
   })

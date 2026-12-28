@@ -67,8 +67,9 @@ const needs = ({ scripts, data, frames }: PageNeeds) => [
 
 /**
  * For a landing page. It has the same address as the screens of Vocator, so a script in it could do
- * everything that someone who is logged in may do. That is why it only gets the scripts of plugins
- * that are installed, for the blocks that are on it, and never one that is written in the page.
+ * everything that someone who is logged in may do. That is why it only gets the script for the forms
+ * of Vocator and those of plugins that are installed, for the blocks that are on it, and never one
+ * that is written in the page.
  * Only its own styles work, by their hash.
  */
 export const pageHeaders = (styles: string, plugins: PageNeeds) => ({
@@ -113,7 +114,8 @@ export const pagePreviewHeaders = (plugins: PageNeeds) => ({
   ...previewHeaders,
   'Content-Security-Policy': [
     previewHeaders['Content-Security-Policy'],
-    ...(plugins.scripts.length ? ['allow-scripts'] : []),
+    // A form of Vocator is sent by its script. The page itself cannot send one, see `form-action`.
+    ...(plugins.scripts.length ? ['allow-scripts allow-forms'] : []),
   ]
     .join(' ')
     .concat(needs(plugins).map((rule) => `; ${rule}`).join('')),

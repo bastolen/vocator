@@ -56,6 +56,8 @@ export default defineConfig(({ command }) => ({
   server: {
     port: place.port,
     strictPort: true,
+    // The server decides which websites may load something, such as a form.
+    cors: false,
     proxy: {
       ...{ '/api': server, '/auth/api': server, '/auth/plugin-files': server, '/media': server },
       ...{ '/assets/plugins': server, '/robots.txt': server, '/sitemap.xml': server },

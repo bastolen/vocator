@@ -166,3 +166,18 @@ test('the address follows the name, until someone writes one', async () => {
   await vi.waitFor(() => expect(router.state.location.pathname).toBe('/pages/new'))
   expect(sent).toEqual([{ name: 'Another name', address: 'bar', language: 'en' }])
 })
+
+test('a page can have a form, and an email cannot', async () => {
+  const forms = [
+    { id: 'f1', name: 'Sign up', published: true },
+    { id: 'f2', name: 'Newsletter', published: false },
+  ]
+  await open(<Screen inPage />, (path) => (path.endsWith('/forms') ? forms : []))
+  await page.getByRole('button', { name: 'Form', exact: true }).click()
+  await page.getByRole('button', { name: 'Choose a form' }).first().click()
+  await page.getByRole('option', { name: /Newsletter.*not published yet/ }).click()
+  const chosen = () =>
+    made.mock.lastCall![0].blocks!.flatMap((block) => (block.type === 'form' ? [block.form] : []))
+  expect(chosen()).toEqual(['f2'])
+  await expect.element(page.getByText(/Newsletter.*is not published yet, so visitors/)).toBeVisible()
+})

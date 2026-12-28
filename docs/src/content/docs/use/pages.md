@@ -21,6 +21,7 @@ different:
 - **Phone.** On a phone, columns go below each other.
 - **No personal fields.** A page is the same for everyone who opens it.
 - **Menu.** A block with links to other pages. An email cannot have one.
+- **Form.** A block with one of your [forms](forms.md). An email cannot have one either.
 
 A new page starts with the default [theme](themes.md). You can choose another one in the editor, under **Page**.
 
@@ -39,6 +40,21 @@ When someone opens an address without a page, they see **Page not found**, with 
 button to the home page.
 
 Search engines find your published pages in `/sitemap.xml`. Pages with **Hide from search engines** are not in it.
+
+## Add a form
+
+1. Add the block **Form**, and choose one of your forms. Vocator says so when a form is not published yet, because
+   visitors cannot get it then.
+2. Publish the page.
+
+The page always has the published version of the form. When you publish a change of the form, visitors get it right away,
+and you do not have to publish the page again.
+
+The form keeps the look that you chose under [Look on a website](forms.md#the-look). With **Look of
+the website**, it takes the fonts and colors of your page.
+
+Each [entry](form-entries.md) shows which page it came from. Visitors without JavaScript get the form in a frame, and can send
+it too.
 
 ## Address
 
@@ -65,6 +81,7 @@ old address redirects to the new one, until another page takes it.
 ## Preview
 
 Open the tab **Preview** to see the draft as visitors would get it. Choose **Computer** or **Phone** for its width.
+You can try a form there. Vocator does not save what you send.
 
 ## Draft and publish
 

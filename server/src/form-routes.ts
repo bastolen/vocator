@@ -109,12 +109,16 @@ export function publicFormsRouter(options: Options) {
     const form = await find(request)
     response.set('Cache-Control', 'no-store')
     if (!form) return void response.status(404).json({ error: 'This form is not published.' })
-    if (!(await mayShow(request.get('Origin')))) {
+    // The preview of a landing page has no address of its own, and saves nothing.
+    const preview = request.get('Vocator-Form') === 'preview' || undefined
+    // A page of Vocator itself does not send an origin with this.
+    const from = originOf(request.get('Origin')) ?? originOf(request.get('Referer'))
+    if (!preview && !(await mayShow(from))) {
       const error = 'This website is not in the list of websites that may show forms of this Vocator.'
       return void response.status(403).json({ error })
     }
     const { published: content } = form
-    const visit = visits.open(form.id, request.get('Referer'))
+    const visit = visits.open(form.id, request.get('Referer'), preview)
     response.json({
       html: await show(form, request, visit, startWith(content, request.query)),
       css: stylesOf(content.look ?? form.look),
@@ -170,6 +174,14 @@ export function publicFormsRouter(options: Options) {
       if (upTo !== undefined) {
         const read = readAnswers(published, sent, questions, { hasScript: true, upTo })
         return read.errors.size ? wrong(read) : void response.json({ isRight: true })
+      }
+
+      if (visit.preview) {
+        const read = readAnswers(published, sent, questions, { hasScript: true })
+        if (read.errors.size) return wrong(read)
+        const { type, link } = published.after
+        const done = type === 'message' ? drawDone : drawLeaving(link)
+        return answer(200, done(published, { language: languageOf(request), look: form.look }))
       }
 
       const [trap] = sent['contact-url'] ?? []

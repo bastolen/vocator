@@ -2,6 +2,7 @@ import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
 import { Button, Content, Dialog, FormErrors, goTo, Page, Tabs, toast, useWords } from '@vocator/ui-kit'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { leavesOf } from '../../../server/src/email-content.ts'
 import { directionOf, type PageContent } from '../../../server/src/page-content.ts'
 import { Discard, type Version } from '../editor/versions.tsx'
 import {
@@ -79,6 +80,13 @@ const explain = (text: PageWords, is: { published: boolean; changed: boolean; li
         ? text.newerText
         : text.liveText
 
+/** Someone who tries a form in the preview wants to know where the answers go. */
+function useWithForm() {
+  const { tryForm } = useWords(pageWords)
+  return (text: string, blocks: PageContent['blocks']) =>
+    leavesOf(blocks).some(({ type }) => type === 'form') ? `${text} ${tryForm}` : text
+}
+
 const tabs = ['editor', 'settings', 'preview'] as const
 type Tab = (typeof tabs)[number]
 
@@ -98,6 +106,7 @@ function useView(first: Version) {
 function ReadPage({ page, reload }: Props) {
   const text = useWords(pageWords)
   const navigate = useNavigate()
+  const withForm = useWithForm()
   const { id, name, address, isHome, publicUrl, revision, publishedRevision } = page
   const published = page.published !== null
   const { which, go } = useView(published ? 'live' : 'draft')
@@ -128,7 +137,10 @@ function ReadPage({ page, reload }: Props) {
         which={isLive ? 'live' : 'draft'}
         onWhich={(version) => go('preview', version)}
       >
-        {explain(text, { published, changed, live: isLive })}
+        {withForm(
+          explain(text, { published, changed, live: isLive }),
+          (isLive ? page.published! : page.draft).blocks,
+        )}
       </PagePreview>
     </Page>
   )
@@ -137,6 +149,7 @@ function ReadPage({ page, reload }: Props) {
 function EditPage({ page, reload }: Props) {
   const text = useWords(pageWords)
   const navigate = useNavigate()
+  const withForm = useWithForm()
   const { draft, state } = useDraft(page, home)
   const { id, name, address, isHome, publicUrl, publishedRevision } = page
   const { content, problems, status } = state
@@ -283,7 +296,10 @@ function EditPage({ page, reload }: Props) {
             which={isLive ? 'live' : 'draft'}
             onWhich={(version) => show('preview', version)}
           >
-            {explain(text, { published, changed, live: isLive })}
+            {withForm(
+              explain(text, { published, changed, live: isLive }),
+              (isLive ? page.published! : content).blocks,
+            )}
           </PagePreview>
         )}
       </Tabs>

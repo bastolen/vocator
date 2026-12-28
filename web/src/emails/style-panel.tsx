@@ -134,6 +134,8 @@ const optionsOf: Record<string, Options> = {
     layout: { align: 'first' },
     typography: { ...words.typography, align: undefined },
   },
+  // The form has a theme of its own.
+  form: { color: { background: 'menu' }, spacing: { padding: 'menu' } },
   spacer: { color: { background: 'menu' }, border: { border: 'advanced' } },
   columns: {
     layout: { verticalAlign: 'first', gap: 'first', reverse: 'advanced' },

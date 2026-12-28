@@ -10,15 +10,23 @@ export default {
   count: 15,
   async add(db, count) {
     const makers = await db.selectFrom('users').select('id').where('active', '=', true).execute()
-    const make = (title: string) =>
+    /** One in three has a form, when there are any. */
+    const make = (title: string, form?: string) =>
       PageContent.parse({
         ...{ format: 1, title, description: 'An example of a landing page.', language: 'en' },
-        blocks: makeBlocks(title),
+        blocks: [...makeBlocks(title), ...(form ? [{ id: 'form', type: 'form', form }] : [])],
       })
+    const forms = await db
+      .selectFrom('forms')
+      .select('id')
+      .where('published', 'is not', null)
+      .limit(5)
+      .execute()
     const pages = await Promise.all(
       Array.from({ length: count }, async (_, n) => {
         const name = pick(subjects)
-        const live = n % 3 !== 2 ? make(name) : null
+        const form = n % 3 === 0 && forms.length ? pick(forms).id : undefined
+        const live = n % 3 !== 2 ? make(name, form) : null
         const isNewer = n % 4 === 1
         const publishedRevision = live && newRevision()
         const maker = makers.length ? pick(makers).id : null
@@ -28,7 +36,7 @@ export default {
           ...{ name, address: `${addressFrom(name)}-${unique()}` },
           ...{ published: live, publishedRevision, publishedAt },
           made: live && (await makePage(db, live)),
-          draft: live && !isNewer ? live : make(name),
+          draft: live && !isNewer ? live : make(name, form),
           revision: publishedRevision && !isNewer ? publishedRevision : newRevision(),
           ...{ createdBy: maker, changedBy: maker, createdAt },
           changedAt: since(publishedAt ?? createdAt),
