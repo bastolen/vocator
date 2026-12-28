@@ -38,7 +38,8 @@ import { usePhone } from '../use-phone.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { CampaignMenu } from './campaign-menu.tsx'
-import { CampaignContext } from './context.ts'
+import { isChosen } from './action-steps.ts'
+import { ownTools, CampaignContext } from './context.ts'
 import { CampaignEditor, type EditorHandle, type View } from './editor.tsx'
 import {
   CampaignStatus,
@@ -154,7 +155,9 @@ function OpenCampaign({
       type === 'random' ||
       (type === 'split' &&
         (settings as unknown as SplitSettings).paths.every(({ rules }) => rules.rules.length))
-    return problem === 'own' && Boolean(isEmailGone || settings?.field || isSplitWrong)
+    return problem === 'own' && Boolean(
+      isEmailGone || settings?.field || isSplitWrong || (type && isChosen({ type, settings: settings! })),
+    )
   })
 
   /** Says whether nothing is missing, and otherwise shows what. */
@@ -429,13 +432,16 @@ function OpenCampaign({
 function useOpen(id: string, { start }: CampaignContent, choices: CampaignChoices) {
   const { language, locale } = useLanguage()
   const text = useWords(campaignWords)
-  const { emails, contact, timeZone } = choices
+  const { contact, timeZone } = choices
   return useMemo(
     () => ({
       ...{ id, timeZone, answers: startSubjects(start, choices) },
-      tools: { language, locale, emails, fields: [...startFields(start, choices, text, language), ...contact] },
+      tools: {
+        ...{ language, locale, ...ownTools(choices, language) },
+        fields: [...startFields(start, choices, text, language), ...contact],
+      },
     }),
-    [id, timeZone, language, locale, emails, contact, start, choices, text],
+    [id, timeZone, language, locale, contact, start, choices, text],
   )
 }
 

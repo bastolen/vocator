@@ -390,6 +390,8 @@ export const changeContact = (
   { addTags = [], removeTags = [], fields: given = {}, ...values }: z.infer<typeof Change>,
   { user, userId, app }: By,
   { fieldTypes, ways }: Pick<Options, 'fieldTypes' | 'ways'>,
+  /** Why it changes, when nobody does it by hand. */
+  why: Pick<ContactChanges, 'campaign'> = {},
 ) =>
   explain(async () => {
     await lockDuplicates(db)
@@ -435,7 +437,7 @@ export const changeContact = (
       )
       .where('id', '=', id)
       .execute()
-    await addChange(db, id, changed, userId, { app })
+    await addChange(db, id, changed, userId, { app, ...why })
     await startAddress(db, id)
     await findDuplicates(db, [id], ways)
   })
@@ -629,7 +631,7 @@ export async function addChange(
   changed: ContactChanges,
   userId?: string,
   /** Why it changed, when nobody did it by hand. */
-  why: Pick<ContactChanges, 'match' | 'plugin' | 'import' | 'app' | 'form'> = {},
+  why: Pick<ContactChanges, 'match' | 'plugin' | 'import' | 'app' | 'form' | 'campaign'> = {},
 ) {
   if (!isChange(changed)) return
   const details = { ...changed, ...why }
@@ -723,7 +725,7 @@ export async function addTagsTo(db: Kysely<Database>, contactId: string, names: 
 }
 
 /** Colleagues who can sign in, and whose role lets them see contacts. */
-const possibleOwners = (db: Kysely<Database>) =>
+export const possibleOwners = (db: Kysely<Database>) =>
   db
     .selectFrom('users')
     .innerJoin('roles', 'roles.id', 'users.roleId')

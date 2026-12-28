@@ -170,6 +170,25 @@ export function emails(acceptLanguage?: string | null) {
       })
     },
 
+    /** A step of a campaign tells someone about a contact. Without a user, there is no link. */
+    campaignMessage(about: {
+      name?: string
+      contact: string
+      campaign: string
+      message: string
+      link?: string
+    }) {
+      const { name, contact, campaign, message, link } = about
+      const { subject, text: body, someone, button, surprise } = text.campaignMessage
+      const who = contact || someone
+      const title = subject(who, campaign)
+      const lines = message.split(/\n+/).filter((line) => line.trim())
+      return make(title, {
+        ...{ title, button, surprise, preview: lines[0] ?? body(who, campaign), link },
+        paragraphs: [...(name ? [text.hello(name)] : []), ...lines, body(who, campaign)],
+      })
+    },
+
     /** Something about signing in changed. `link` goes to the page where people can look at it. */
     security(about: { name: string; event: SecurityEvent; address?: string; link: string }) {
       const { name, event, address, link } = about

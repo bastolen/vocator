@@ -58,7 +58,7 @@ const Part = z.discriminatedUnion('type', [
 ])
 export const Parts = z.array(Part).max(500)
 /** The same without formatting and links, for where an email program shows only letters. */
-const PlainParts = z
+export const PlainParts = z
   .array(
     z.discriminatedUnion('type', [
       z.object({ type: z.literal('text'), text: Words(50_000) }),

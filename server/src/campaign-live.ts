@@ -11,6 +11,8 @@ import { countPresent, holdSegment, startPresent } from './campaign-segments.ts'
 import { momentOf } from './campaign-time.ts'
 import { noContact } from './contacts.ts'
 import { fail } from './errors.ts'
+import type { PluginRules } from './rule-query.ts'
+import { checkSteps } from './campaign-changes.ts'
 
 const Id = z.object({ id: z.uuid() })
 const OneVersion = Id.extend({ number: z.coerce.number().int().min(1) })
@@ -100,11 +102,12 @@ interface Options {
   write: WriteCampaign
   timeZone: () => Promise<string>
   startByHand: CampaignRuns['startByHand']
+  rules: PluginRules
 }
 
 /** The routes to put a campaign live and to stop it, next to those in campaigns.ts. */
 export function addLiveRoutes(router: Router, options: Options) {
-  const { db, allow, problemsOf, usesOf, write, timeZone, startByHand } = options
+  const { db, allow, rules, problemsOf, usesOf, write, timeZone, startByHand } = options
   addFailureRoutes(router, options)
 
   router.post('/:id/live', allow('campaigns.run'), async (request, response) => {
@@ -115,6 +118,13 @@ export function addLiveRoutes(router: Router, options: Options) {
     if ((await problemsOf(checked)).length) {
       throw fail(409, 'Something is still missing in this campaign.', 'campaign-problems')
     }
+    const live = await db
+      .selectFrom('campaigns')
+      .innerJoin('campaignVersions', 'campaignVersions.id', 'liveVersion')
+      .select('content')
+      .where('campaigns.id', '=', id)
+      .executeTakeFirst()
+    await checkSteps(db, user, checked.steps, live?.content.steps ?? [], rules)
     const zone = await timeZone()
     const now = new Date()
     const toDate = (moment?: z.infer<typeof Moment>) =>
@@ -458,27 +468,6 @@ export const statusOf = ({
   if (pausedAt) return 'paused'
   if (liveVersion) return 'live'
   return plannedVersion ? 'planned' : stoppedAt ? 'stopped' : 'draft'
-}
-
-/** Versions that are live or will be, or that still have contacts in them. */
-const isUsed = sql<boolean>`(
-  exists (select from campaigns where campaign_versions.id in (live_version, planned_version)) or exists (
-    select from campaign_runs where version_id = campaign_versions.id and ended_at is null
-  )
-)`
-
-/** Refuses to delete something while a campaign that runs needs it. Use it in the transaction. */
-export async function refuseWhileLive(db: Kysely<Database>, use: CampaignUse) {
-  const version = await db
-    .selectFrom('campaignVersions')
-    .select('id')
-    .where(sql<boolean>`uses @> ${JSON.stringify([use])}::jsonb`)
-    .where(isUsed)
-    // A campaign can also look at itself.
-    .$if(use.type === 'campaign', (query) => query.where('campaignId', '!=', use.id))
-    .limit(1)
-    .executeTakeFirst()
-  if (version) throw fail(409, 'A campaign that is live uses this.', 'campaign-live')
 }
 
 const noCampaign = () => fail(404, 'This campaign does not exist.', 'no-campaign')

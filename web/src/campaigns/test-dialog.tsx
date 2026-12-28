@@ -22,6 +22,7 @@ import { words } from '../words.ts'
 import { useCampaign } from './context.ts'
 import { useSayWho } from './path-fields.tsx'
 import { describe, pathTitles, useStepKinds } from './steps.tsx'
+import { actionWords } from './action-words.ts'
 import { campaignWords } from './words.ts'
 
 /** As the browser gets it. */
@@ -52,6 +53,7 @@ export function TestDialog({
   onClose: () => void
 }) {
   const text = useWords(campaignWords)
+  const { inTest } = useWords(actionWords)
   const own = useWords(words)
   const { date } = useLanguage()
   const { may, email: myAddress } = useUser()
@@ -112,7 +114,7 @@ export function TestDialog({
   const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short', timeZone })
 
   /** What happened at a step. */
-  function linesOf({ step: id, path, isSkipped }: TestDone) {
+  function linesOf({ step: id, path, isSkipped, isChange }: TestDone) {
     const step = find(id)
     const title = titlesOf(id).find(({ value }) => value === path)?.label
     const { paths } = (step?.settings ?? {}) as unknown as SplitSettings
@@ -123,6 +125,7 @@ export function TestDialog({
           ? text.tookPathWhy(`\u2068${title}\u2069`, say(rules))
           : text.tookPath(`\u2068${title}\u2069`)),
       isSkipped && text.testPlugin,
+      isChange && inTest,
     ].filter((line) => typeof line === 'string')
   }
 

@@ -4,7 +4,7 @@ import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { isInBroadcast } from './broadcasts.ts'
 import { endLeft, startJoined } from './campaign-segments.ts'
-import { refuseWhileLive } from './campaign-live.ts'
+import { refuseWhileLive } from './campaign-uses.ts'
 import { byPerson, recordBy, type By } from './by.ts'
 import { addEvent, type AppName, type ContactChanges } from './contact-events.ts'
 import { lockFields } from './contacts.ts'
@@ -419,7 +419,7 @@ export async function openByHand(db: Kysely<Database>, id: string, by: By, plugi
 
 /**
  * Adds a contact to a segment or removes them, whatever the rules say. Nothing leaves it to the rules
- * again. With `form`, it is because this person sent that form. Give it a transaction, and first look if
+ * again. With `form` or `campaign`, that is why. Give it a transaction, and first look if
  * the contact is there.
  */
 export async function chooseByHand(
@@ -427,7 +427,7 @@ export async function chooseByHand(
   segment: Awaited<ReturnType<typeof openByHand>>,
   contactId: string,
   choice: 'in' | 'out' | null,
-  { userId, app, form }: Partial<By> & { form?: ContactChanges['form'] },
+  { userId, app, form, campaign }: Partial<By> & Pick<ContactChanges, 'form' | 'campaign'>,
 ) {
   const segmentId = segment.id
   if (!choice) {
@@ -464,7 +464,7 @@ export async function chooseByHand(
   if (!moved.length) return
   await addEvent(db, {
     ...{ contactId, kind: included ? 'segment.joined' : 'segment.left', userId },
-    details: { ...movedDetails(segment, segment.sensitive, form ? 'form' : 'user'), ...(app && { app }), ...(form && { form }) },
+    details: { ...movedDetails(segment, segment.sensitive, form ? 'form' : campaign ? 'campaign' : 'user'), ...(app && { app }), ...(form && { form }), ...(campaign && { campaign }) },
   })
   await recount(db, contactId, included ? 1 : -1, segmentId)
   if (included) await startJoined(db, segmentId, { contactIds: [contactId] })

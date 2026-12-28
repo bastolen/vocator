@@ -4,12 +4,10 @@ import {
   GitBranchIcon,
   PuzzlePieceIcon,
   ShuffleIcon,
-  SignOutIcon,
 } from '@phosphor-icons/react'
 import {
   useUser,
   type CampaignStepScreen,
-  type CampaignStepScreenTools,
 } from '@vocator/plugin-kit/screen'
 import { useLanguage, useWords, type Icon } from '@vocator/ui-kit'
 import {
@@ -31,8 +29,11 @@ import {
   type WaitSettings,
 } from '../../../server/src/campaign-content.ts'
 import type { Plugin } from '../app.tsx'
+import { actionSteps, leave } from './action-steps.ts'
+import { actionWords } from './action-words.ts'
+import type { OwnTools } from './context.ts'
 import { EmailFields } from './email-fields.tsx'
-import { LeaveText, RandomFields, SplitFields } from './path-fields.tsx'
+import { RandomFields, SplitFields } from './path-fields.tsx'
 import { randomNames, splitNames } from './path-names.ts'
 import { WaitFields } from './time-fields.tsx'
 import { sayWait } from './timing.ts'
@@ -94,13 +95,6 @@ const random: CampaignStepScreen<RandomSettings> = {
     })
   },
   Settings: RandomFields,
-}
-
-const leave: CampaignStepScreen<object> = {
-  icon: SignOutIcon,
-  start: {},
-  look: 'tile',
-  Settings: LeaveText,
 }
 
 type Screens = Record<string, CampaignStepScreen<any>>
@@ -167,6 +161,9 @@ export function CampaignStepsProvider({
 
 export function useStepKinds() {
   const text = useWords(campaignWords)
+  const { kinds: titles } = useWords(actionWords)
+  const { language } = useLanguage()
+  const { may } = useUser()
   const { added, load } = useContext(StepsContext)
   useEffect(load, [load, added])
   return useMemo(() => {
@@ -176,7 +173,14 @@ export function useStepKinds() {
       { ...own, type: 'wait', title: text.wait, icon: ClockIcon, screen: wait },
       { ...own, type: 'split', title: text.split, icon: GitBranchIcon, screen: split },
       { ...own, type: 'random', title: text.random, icon: ShuffleIcon, screen: random },
-      { ...own, type: 'leave', title: text.leave, icon: SignOutIcon, screen: leave },
+      ...actionSteps(language).map(([type, screen, permission]) => ({
+        ...{ ...own, type, title: titles[type], icon: screen.icon as Icon },
+        ...{ screen: screen as CampaignStepScreen<any>, mayAdd: !permission || may(permission) },
+      })),
+      {
+        ...{ ...own, type: 'leave', title: text.leave, icon: leave.icon as Icon },
+        screen: leave as CampaignStepScreen<any>,
+      },
       ...added,
     ]
     return {
@@ -184,7 +188,7 @@ export function useStepKinds() {
       choices: kinds.filter(({ mayAdd, screen }) => mayAdd && screen),
       find: (step: CampaignStep) => kinds.find(({ type }) => type === step.type),
     }
-  }, [added, text])
+  }, [added, text, titles, language, may])
 }
 export type StepKinds = ReturnType<typeof useStepKinds>
 
@@ -192,7 +196,7 @@ export type StepKinds = ReturnType<typeof useStepKinds>
 export function describe(
   step: CampaignStep,
   { find }: StepKinds,
-  tools: CampaignStepScreenTools,
+  tools: OwnTools,
   chooseEmail: string,
 ) {
   const kind = find(step)
@@ -218,7 +222,7 @@ export function describe(
 export function pathTitles(
   { settings, paths = [], type }: CampaignStep,
   kinds: StepKinds,
-  tools: CampaignStepScreenTools,
+  tools: OwnTools,
   pathAt: (place: string) => string,
 ) {
   let known: { id: string; title: string }[] = []

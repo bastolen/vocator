@@ -48,7 +48,16 @@ export interface Context {
   /** The segment that someone joined, as it was called then, and when that was. */
   segment?: { id: string; name: string; joined: string }
   given?: Given
+  /** When campaigns started each other before this run, so that does not go on forever. */
+  chain?: string[]
 }
+
+/** How many times campaigns can start each other in a row, within a day. */
+const longestChain = 10
+const day = 24 * 60 * 60_000
+
+/** What came of the step that starts a campaign. */
+export type StartResult = HandResult | 'not-live' | 'circle'
 
 /** Why a run ended: at the end of a path, at a step, or because someone stopped it. `failed` is for one
  * that someone ended because a step did not work. */
@@ -118,6 +127,10 @@ export interface StepDetails {
   problem?: string
   /** Someone let the run go on without this step. */
   skipped?: true
+  /** What came of starting a campaign. */
+  started?: StartResult
+  /** Whether a colleague got an email. */
+  told?: 'sent' | 'no-owner'
 }
 
 /** What a step says after it was the turn of someone. */
@@ -128,16 +141,34 @@ export interface StepResult {
   /** It is not done yet, so this looks again then. */
   later?: Date
   details?: StepDetails
+  /** What it changes in Vocator, in the transaction that brings the run to its next step. */
+  change?: (
+    db: Kysely<Database>,
+    contactId: string,
+  ) => Promise<Pick<StepResult, 'leave' | 'details'> | void>
 }
 
 /** What the steps of Vocator know about a run. Those of plugins get a part of it. */
 export interface RunTools extends RunOfPlugin {
+  /** The id of the step. */
+  step: string
   run: string
   context: Context
+  /** Starts this campaign or another one. Give both of these a transaction. */
+  startNext(
+    db: Kysely<Database>,
+    contactId: string,
+    campaign: string,
+  ): Promise<Pick<StepResult, 'leave' | 'details'>>
+  /** Ends every run of this person in another campaign. */
+  leaveOther(db: Kysely<Database>, contactId: string, campaign: string): Promise<void>
 }
 
 /** It has no use to try this again before someone changes something. */
 export class CannotGoOn extends Error {}
+
+/** The run ended while its step was busy. */
+class RunGone extends Error {}
 
 /** After how many minutes it tries a step again. The last one repeats, until a day has passed. */
 const pauses = [1, 5, 15, 30, 60, 120, 240, 480]
@@ -160,6 +191,8 @@ interface Start {
   once: string
   /** Who added this person by hand. */
   userId?: string | null
+  /** The run and the campaign with the step that starts this one. */
+  from?: { run: string; id: string; name: string }
 }
 
 /**
@@ -309,7 +342,7 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
   async function startOne(
     db: Kysely<Database>,
     campaign: { id: string; name: string; versionId: string; content: CampaignContent },
-    { contactId, context, once, userId }: Start,
+    { contactId, context, once, userId, from }: Start,
   ): Promise<Exclude<HandResult, 'kept'> | undefined> {
     const { id: campaignId, name, versionId, content } = campaign
     const { once: onlyOnce, single } = content.start
@@ -323,7 +356,10 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
         .select('endedAt')
         .where('campaignId', '=', campaignId)
         .where('contactId', '=', contactId)
-        .$if(!onlyOnce, (query) => query.where('endedAt', 'is', null))
+        // A run that starts its own campaign again makes room for the new one.
+        .$if(!onlyOnce, (query) =>
+          query.where('endedAt', 'is', null).$if(!!from, (query) => query.where('id', '!=', from!.run)),
+        )
         .orderBy('endedAt', (order) => order.desc().nullsFirst())
         .limit(1)
         .executeTakeFirst()
@@ -331,6 +367,8 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
     }
     const [first] = content.steps
     if (!first) return
+    // A step can take someone out of the segment and put them back, which would also never end.
+    if (context.segment && (await startedToday(db, campaignId, contactId)) >= longestChain) return
     const run = await db
       .insertInto('campaignRuns')
       .values({
@@ -347,11 +385,57 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
       ...(context.given && {
         began: { title: context.given.title, titles: context.given.titles },
       }),
+      ...(from && { by: { id: from.id, name: from.name } }),
       ...(context.segment && { joined: { id: context.segment.id, name: context.segment.name } }),
     }
     const by = userId ?? undefined
     await addEvent(db, { contactId, kind: 'campaign.started', userId: by, details })
     return 'started'
+  }
+
+  /** For the step that starts a campaign. The rules of that campaign say whether someone may start. */
+  async function startNext(
+    db: Kysely<Database>,
+    run: Run,
+    contactId: string,
+    campaignId: string,
+  ): Promise<Pick<StepResult, 'leave' | 'details'>> {
+    const now = Date.now()
+    const { chain = [], ...own } = run.context
+    const last = [...chain, new Date(now).toISOString()].slice(-longestChain - 1)
+    if (last.length > longestChain && now - Date.parse(last[0]!) < day) {
+      return { details: { started: 'circle' } }
+    }
+    const campaign = await liveNow(db).where('campaigns.id', '=', campaignId).executeTakeFirst()
+    if (!campaign) return { details: { started: 'not-live' } }
+    const { pausedAt, ...live } = campaign
+    const { start } = live.content
+    // What came with this run also belongs to a campaign with the same start.
+    const context = { ...(fits(own, start) && own), chain: last }
+    const from = { run: run.id, id: run.campaignId, name: run.name }
+    const next = { contactId, context, once: `step:${run.id}:${run.step}` }
+    if (pausedAt) {
+      await keep(db, campaignId, next)
+      return { details: { started: 'kept' } }
+    }
+    const started = (await startOne(db, live, { ...next, from })) ?? 'before'
+    const isReplaced = started === 'started' && campaignId === run.campaignId && start.single
+    return { details: { started }, ...(isReplaced && { leave: true }) }
+  }
+
+  async function leaveOther(db: Kysely<Database>, contactId: string, campaignId: string) {
+    await db
+      .deleteFrom('campaignKeptStarts')
+      .where('campaignId', '=', campaignId)
+      .where('contactId', '=', contactId)
+      .execute()
+    await db
+      .updateTable('campaignRuns')
+      .set({ endedAt: sql`clock_timestamp()`, reason: 'leave', dueAt: null })
+      .where('campaignId', '=', campaignId)
+      .where('contactId', '=', contactId)
+      .where('endedAt', 'is', null)
+      .execute()
   }
 
   /** Does the step where someone is, and brings them to the next one. Says how it went. */
@@ -376,9 +460,11 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
         return 'later'
       }
       const result = await steps.run(step, {
-        ...{ db, run: id, contactId, context, key: `${id}:${at}` },
+        ...{ db, run: id, step: at, contactId, context, key: `${id}:${at}` },
         campaign: { id: campaignId, name },
         values: valuesOf(context),
+        startNext: (db, contactId, campaign) => startNext(db, run, contactId, campaign),
+        leaveOther,
       })
       if (result.later) {
         await stay(run, { dueAt: result.later })
@@ -391,6 +477,7 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
       await go(run, result, result.leave ? undefined : next, ways, content)
       return 'done'
     } catch (error) {
+      if (error instanceof RunGone) return 'left'
       return failed(run, error)
     }
   }
@@ -419,20 +506,34 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
 
   async function go(
     run: Run,
-    { path, leave, details = {} }: StepResult,
+    { change, ...result }: StepResult,
     next: string | undefined,
     ways: Map<string, Way>,
     content: CampaignContent,
   ) {
     await db.transaction().execute(async (transaction) => {
       const following = next === undefined ? undefined : ways.get(next)!.step
+      let changed: Pick<StepResult, 'leave' | 'details'> | void = undefined
+      if (change) {
+        const known = await transaction
+          .selectFrom('campaignRuns')
+          .select('contactId')
+          .where('id', '=', run.id)
+          .executeTakeFirst()
+        if (!known) throw new RunGone()
+        // Before the run, because whoever deletes or merges a contact also takes that one first.
+        changed = await change(transaction, known.contactId)
+      }
+      const { path, leave, details = {} } = { ...result, ...changed }
       // Two contacts can become one while the step was busy.
       const now = await transaction
         .selectFrom('campaignRuns')
-        .select('contactId')
+        .select(['contactId', 'step', 'endedAt'])
         .where('id', '=', run.id)
         .forUpdate()
         .executeTakeFirst()
+      // Someone ended it meanwhile, so what the step changed goes back too.
+      if (change && (!now || now.endedAt || now.step !== run.step)) throw new RunGone()
       if (!now) return
       const reason: EndReason | undefined = leave
         ? 'leave'
@@ -532,6 +633,17 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
 }
 
 /** The campaigns that someone can start now, each with the version that new runs get. */
+async function startedToday(db: Kysely<Database>, campaignId: string, contactId: string) {
+  const { count } = await db
+    .selectFrom('campaignRuns')
+    .select((row) => row.fn.countAll<number>().as('count'))
+    .where('campaignId', '=', campaignId)
+    .where('contactId', '=', contactId)
+    .where('startedAt', '>', new Date(Date.now() - day))
+    .executeTakeFirstOrThrow()
+  return Number(count)
+}
+
 const liveNow = (db: Kysely<Database>) =>
   db
     .selectFrom('campaigns')

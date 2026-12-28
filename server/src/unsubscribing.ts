@@ -16,7 +16,10 @@ export interface Because {
   cause?: 'bounce' | 'spam'
   /** Why nothing arrived. */
   bounce?: BounceReason
-  details?: Pick<ContactChanges, 'app' | 'plugin' | 'import' | 'form' | 'email' | 'reason'>
+  details?: Pick<
+    ContactChanges,
+    'app' | 'plugin' | 'import' | 'form' | 'email' | 'reason' | 'campaign'
+  >
 }
 
 type Way = 'unsubscribed' | 'subscribed' | 'blocked' | 'unblocked'

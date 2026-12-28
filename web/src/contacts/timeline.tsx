@@ -627,6 +627,20 @@ function useReason(fields: ContactField[]) {
         detail: stack(...more),
       }
     }
+    if (details.by) {
+      const { id, name } = details.by
+      const campaign = <bdi>{name}</bdi>
+      return {
+        icon: FlowArrowIcon,
+        title: (
+          <>
+            {text.byCampaign}{' '}
+            {id ? <TextLink to={`/campaigns/${id}`}>{campaign}</TextLink> : campaign}
+          </>
+        ),
+        detail: stack(...more),
+      }
+    }
     if (details.joined) {
       const { id, name } = details.joined
       const segment = <bdi>{name}</bdi>

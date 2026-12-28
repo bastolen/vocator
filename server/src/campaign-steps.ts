@@ -8,8 +8,19 @@ import type {
   Database,
 } from '@vocator/plugin-kit/server'
 import type { Kysely } from 'kysely'
+import { Email } from './auth.ts'
+import { findUser } from './permissions.ts'
+import { changeProblems, hasText, say, tagsIn } from './campaign-changes.ts'
 import {
+  ColleagueSettings,
+  OtherSettings,
   EmailSettings,
+  FieldsSettings,
+  NoteSettings,
+  OwnerSettings,
+  SegmentSettings,
+  SubscriptionSettings,
+  TagsSettings,
   pathsOf,
   RandomSettings,
   SplitSettings,
@@ -20,7 +31,7 @@ import {
   type CampaignStep,
   type Only,
 } from './campaign-content.ts'
-import { allSteps } from './campaign-paths.ts'
+import { allSteps, endsHere } from './campaign-paths.ts'
 import { isGoodCondition } from './form-conditions.ts'
 import type { RunTools, StepResult } from './campaign-runs.ts'
 import type { StepRun } from './campaign-work.ts'
@@ -59,7 +70,10 @@ export function createCampaignSteps(runs: Record<string, StepRun> = {}): Campaig
     ['wait', wait],
     ['split', split as StepWork<any>],
     ['random', random],
-    ['leave', leave],
+    ['leave', other],
+    ['start', other],
+    ['colleague', colleague],
+    ...Object.entries(changes),
   ])
 
   async function ownProblems(
@@ -145,8 +159,6 @@ function onlyProblem(only?: Only) {
   if (!only.days.length) return 'no-days'
   if (Boolean(only.from) !== Boolean(only.to) || (only.from && only.from >= only.to)) return 'hours'
 }
-
-const say = (text: string, nl: string): CampaignStepProblem => ({ text, texts: { nl } })
 
 /** Sends an email that is published. */
 const email: StepWork<EmailSettings> = {
@@ -274,8 +286,82 @@ const random: StepWork<RandomSettings> = {
   },
 }
 
+/** The steps that change a contact. What they do is in campaign-changes.ts. */
+const changes: Record<string, StepWork<any>> = {
+  fields: {
+    settings: FieldsSettings,
+    findProblems: changeProblems.fields,
+    uses: ({ changes }: FieldsSettings) =>
+      changes.flatMap((change) => [
+        { type: 'field' as const, id: `contact:${change.field}` },
+        ...(change.how === 'copy' ? [{ type: 'field' as const, id: change.from }] : []),
+        ...(change.how === 'text' ? tagsIn(change.text) : []).map((id) => ({
+          ...{ type: 'field' as const, id },
+        })),
+      ]),
+  },
+  tags: { settings: TagsSettings, findProblems: changeProblems.tags },
+  owner: { settings: OwnerSettings, findProblems: changeProblems.owner },
+  segment: {
+    settings: SegmentSettings,
+    findProblems: changeProblems.segment,
+    uses: ({ segment }: SegmentSettings) => (segment ? [{ type: 'segment', id: segment }] : []),
+  },
+  subscription: { settings: SubscriptionSettings, findProblems: changeProblems.subscription },
+  note: {
+    settings: NoteSettings,
+    findProblems: changeProblems.note,
+    uses: ({ text }: NoteSettings) =>
+      text.flatMap((part) => (part.type === 'field' ? [{ type: 'field', id: part.field }] : [])),
+  },
+}
+
 /** Ends the run. What comes after it on the same path, nobody gets. */
-const leave: StepWork<object> = { settings: { parse: () => ({}) } }
+const other: StepWork<OtherSettings> = {
+  settings: OtherSettings,
+  findProblems: async ({ other, campaign }, { db }) => {
+    if (!other) return []
+    if (!campaign) return [say('Choose a campaign.', 'Kies een campagne.')]
+    const found = await db
+      .selectFrom('campaigns')
+      .select('id')
+      .where('id', '=', campaign)
+      .executeTakeFirst()
+    if (found) return []
+    return [
+      say(
+        'This campaign was deleted. Choose another one.',
+        'Deze campagne is verwijderd. Kies een andere.',
+      ),
+    ]
+  },
+  uses: ({ other, campaign }) => (other && campaign ? [{ type: 'campaign', id: campaign }] : []),
+}
+
+const colleague: StepWork<ColleagueSettings> = {
+  settings: ColleagueSettings,
+  async findProblems({ to, user, address, text }, { db }) {
+    const problems = []
+    if (to === 'user') {
+      if (!user) problems.push(say('Choose a colleague.', 'Kies een collega.'))
+      else if (!(await findUser(db, user))?.may('contacts.view')) {
+        problems.push(
+          say(
+            'This colleague cannot see contacts any more. Choose someone else.',
+            'Deze collega kan geen contacten meer zien. Kies iemand anders.',
+          ),
+        )
+      }
+    }
+    if (to === 'address' && !Email.safeParse(address).success) {
+      problems.push(say('Fill in an email address.', 'Vul een e-mailadres in.'))
+    }
+    if (!hasText(text)) problems.push(say('Write the message.', 'Schrijf het bericht.'))
+    return problems
+  },
+  uses: ({ text }) =>
+    text.flatMap((part) => (part.type === 'field' ? [{ type: 'field', id: part.field }] : [])),
+}
 
 const afterLeave = (steps: CampaignStep[]): { next: string }[] => {
   const lists = [
@@ -283,7 +369,7 @@ const afterLeave = (steps: CampaignStep[]): { next: string }[] => {
     ...allSteps(steps).flatMap(({ paths = [] }) => paths.map(({ steps }) => steps)),
   ]
   return lists.flatMap((list) => {
-    const next = list[list.findIndex(({ type }) => type === 'leave') + 1]
+    const next = list[list.findIndex(endsHere) + 1]
     return next && list[0] !== next ? [{ next: next.id }] : []
   })
 }

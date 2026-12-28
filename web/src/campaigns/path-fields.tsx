@@ -285,8 +285,3 @@ export function RandomFields({
     </section>
   )
 }
-
-export function LeaveText() {
-  const text = useWords(campaignWords)
-  return <p className="text-text-muted">{text.leaveText}</p>
-}

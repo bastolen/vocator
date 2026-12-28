@@ -5,6 +5,9 @@ import type { RuleGroup } from '../../../server/src/rules.ts'
 import type { CampaignChoices } from '../../../server/src/campaigns.ts'
 import { sentWords } from '../contacts/sent-words.ts'
 import type { Run } from '../contacts/use-timeline.ts'
+import { actionWords } from './action-words.ts'
+import { isAction } from './action-steps.ts'
+import { ownTools } from './context.ts'
 import { useSayWho } from './path-fields.tsx'
 import { describe, pathTitles, useStepKinds } from './steps.tsx'
 import { useChoices } from './use-choices.ts'
@@ -62,13 +65,14 @@ const noAnswers: [] = []
 
 function Steps({ run, choices }: { run: Run; choices: CampaignChoices }) {
   const text = useWords(campaignWords)
+  const own = useWords(actionWords)
   const sent = useWords(sentWords)
   const { language, locale, date } = useLanguage()
   const kinds = useStepKinds()
   const form = choices.forms.find(({ id }) => id === run.form)
   const { say } = useSayWho(form?.subjects ?? [])
   const tools = {
-    ...{ language, locale, emails: choices.emails },
+    ...{ language, locale, ...ownTools(choices, language) },
     fields: [...(form?.fields ?? []), ...choices.contact],
   }
 
@@ -82,10 +86,14 @@ function Steps({ run, choices }: { run: Run; choices: CampaignChoices }) {
 
   return (
     <span role="list" className="flex flex-col gap-3">
-      {run.steps.map(({ at, step, path, hidden, status, problem, skipped }, index) => {
+      {run.steps.map(({ at, step, path, hidden, status, problem, skipped, started, told }, index) => {
         const shown = step && describe(step as CampaignStep, kinds, tools, text.email)
         const lines: ReactNode[] = [
+          // The name of an owner or a segment does not say what happened with it.
+          shown && isAction(step.type) && shown.kind !== shown.title && shown.kind,
           skipped && text.skippedStep,
+          started && own.started[started],
+          told && own.told[told],
           status && sent.states[status as keyof typeof sent.states],
           problem && sent.problems[problem as keyof typeof sent.problems],
           path !== undefined && step && taken(step as CampaignStep, path),

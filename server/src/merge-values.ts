@@ -82,6 +82,8 @@ export async function readPerson(
   contactId: string,
   used: string[],
   { values, timeZone, patience }: Tools,
+  /** What is about to change, by the name of the field. */
+  changed: Record<string, FieldValue | null> = {},
 ): Promise<Person> {
   const contact = await db
     .selectFrom('contacts')
@@ -95,9 +97,13 @@ export async function readPerson(
     'contact:phone': contact.phone,
     'contact:external_id': contact.externalId,
   }
-  const to = { locale: localeOf(contact.fields.language), timeZone: await timeZone() }
+  for (const name of ['first_name', 'last_name', 'phone']) {
+    if (name in changed) all[`contact:${name}`] = changed[name] as string | null
+  }
+  const fields = { ...contact.fields, ...changed }
+  const to = { locale: localeOf(fields.language), timeZone: await timeZone() }
   for (const field of await readFields(db)) {
-    const value = contact.fields[field.name] as FieldValue | undefined
+    const value = fields[field.name] as FieldValue | null | undefined
     if (value === undefined || value === null) continue
     all[`contact:${field.name}`] = writeValue(field, value, to)
     if (field.type === 'choice' || field.type === 'choices') {

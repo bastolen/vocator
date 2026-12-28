@@ -1,8 +1,19 @@
 import { randomInt } from 'node:crypto'
 import type { Database } from '@vocator/plugin-kit/server'
 import type { Kysely } from 'kysely'
-import type { EmailSettings, RandomSettings, SplitSettings } from './campaign-content.ts'
+import { emails } from '@vocator/emails'
+import { findUser } from './permissions.ts'
+import type {
+  ColleagueSettings,
+  EmailSettings,
+  OtherSettings,
+  RandomSettings,
+  SplitSettings,
+} from './campaign-content.ts'
+import { titleOf } from './contacts.ts'
+import type { Mail } from './mail.ts'
 import { elsePath } from './campaign-content.ts'
+import { createContactSteps, writeNote, type ChangeTools } from './campaign-changes.ts'
 import { kindOfGiven } from './campaign-plugin-starts.ts'
 import { CannotGoOn, type Context, type RunTools, type StepResult } from './campaign-runs.ts'
 import {
@@ -15,10 +26,10 @@ import {
 import type { RuleGroup, Subject } from './rules.ts'
 import type { Sending, SendProblem } from './sending.ts'
 
-interface Options {
+interface Options extends ChangeTools {
   sending: Sending
-  rules: PluginRules
-  timeZone: () => Promise<string>
+  mail: Mail
+  publicUrl: string
 }
 
 /** What a step does when it is the turn of someone. */
@@ -31,8 +42,16 @@ const ofPerson: SendProblem[] = ['no-address', 'recipient']
 const afterTry = 30_000
 
 /** What the steps of Vocator do. How they are made is in campaign-steps.ts. */
-export function createStepRuns({ sending, rules, timeZone }: Options): Record<string, StepRun> {
+export function createStepRuns({ sending, mail, publicUrl, ...tools }: Options): Record<string, StepRun> {
+  const { rules, timeZone } = tools
+  const changes = Object.entries(createContactSteps(tools)).map(([type, work]) => [
+    type,
+    (async (settings, run) => ({
+      change: async (db, contactId) => void (await work(settings, { ...run, db, contactId })),
+    })) satisfies StepRun,
+  ])
   return {
+    ...Object.fromEntries(changes),
     async email({ email }: EmailSettings, { db, run, key, campaign, contactId }) {
       if (!email) throw new CannotGoOn('No email was chosen.')
       const { id, status, problem } = await sending.send({
@@ -64,7 +83,42 @@ export function createStepRuns({ sending, rules, timeZone }: Options): Record<st
       return { path: paths.find(({ percent }) => (left -= percent) < 0)!.id }
     },
 
-    leave: async () => ({ leave: true }),
+    async leave({ other, campaign }: OtherSettings, run) {
+      if (!other || campaign === run.campaign.id) return { leave: true }
+      if (!campaign) throw new CannotGoOn('No campaign was chosen.')
+      return { change: async (db, contactId) => void (await run.leaveOther(db, contactId, campaign)) }
+    },
+
+    async start({ other, campaign }: OtherSettings, run) {
+      if (other && !campaign) throw new CannotGoOn('No campaign was chosen.')
+      return {
+        change: (db, contactId) =>
+          run.startNext(db, contactId, other ? campaign! : run.campaign.id),
+      }
+    },
+
+    async colleague(settings: ColleagueSettings, { db, contactId, campaign, context }) {
+      const { to, text, language } = settings
+      const contact = await db
+        .selectFrom('contacts')
+        .select(['firstName', 'lastName', 'email', 'externalId', 'ownerId'])
+        .where('id', '=', contactId)
+        .executeTakeFirstOrThrow()
+      const id = to === 'owner' ? contact.ownerId : to === 'user' ? settings.user : null
+      const user = id ? await findUser(db, id) : undefined
+      const canSee = user?.may('contacts.view')
+      if (to === 'owner' && !canSee) return { details: { told: 'no-owner' } }
+      if (to === 'user' && !canSee) throw new CannotGoOn('This colleague cannot see contacts.')
+      if (!(await mail.canSend())) throw new CannotGoOn('There is no mail server.')
+      const message = await writeNote(db, contactId, text, context, tools)
+      const email = await emails(language).campaignMessage({
+        ...{ name: user?.name, contact: titleOf(contact), campaign: campaign.name, message },
+        // Someone at another address cannot open the contact.
+        link: user && `${publicUrl}/auth/contacts/${contactId}`,
+      })
+      await mail.send({ to: user?.email ?? settings.address!, ...email })
+      return { details: { told: 'sent' } }
+    },
   }
 }
 

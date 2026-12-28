@@ -32,7 +32,7 @@ import {
   type CampaignStep,
 } from '../../../server/src/campaign-content.ts'
 import type { RuleGroup } from '../../../server/src/rules.ts'
-import { allSteps } from '../../../server/src/campaign-paths.ts'
+import { allSteps, endsHere } from '../../../server/src/campaign-paths.ts'
 import type { CampaignChoices } from '../../../server/src/campaigns.ts'
 import { stepOf, useHistory } from '../editor/history.ts'
 import { DragShown } from '../editor/parts.tsx'
@@ -352,7 +352,8 @@ export function CampaignEditor({
     const { step: id } = target.dataset
     if (!id) {
       // From the settings back to the step. A list or a calendar that is open closes first.
-      if (event.key === 'Escape' && target.closest('aside') && !target.closest('[popover]')) {
+      const isHandled = event.isDefaultPrevented() || target.closest('[popover]')
+      if (event.key === 'Escape' && target.closest('aside') && !isHandled) {
         close()
       }
       return
@@ -582,7 +583,7 @@ export function CampaignEditor({
     const last = list.at(-1)
     const line = (place: Place, before: string) => {
       const end = place.index === list.length
-      if (end && last?.type === 'leave') return null
+      if (end && last && endsHere(last)) return null
       return (
         (mayEdit || !end) && (
           <span className="group/line relative ms-7 grid h-10 w-px place-items-center">
@@ -675,7 +676,7 @@ export function CampaignEditor({
         {mayEdit && plus({ ...at, index }, before, false)}
       </span>
     )
-    const hasEnd = !last?.paths && last?.type !== 'leave'
+    const hasEnd = !last?.paths && !(last && endsHere(last))
     const joins = to && at.row && hasEnd
     return (
       <>

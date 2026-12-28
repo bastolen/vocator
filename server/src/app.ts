@@ -391,7 +391,11 @@ export async function createApp({
   const questions = createPluginQuestions()
   const spamChecks = createSpamChecks()
   // Plugins start later, and add their steps then.
-  const steps = createCampaignSteps(createStepRuns({ sending, rules, timeZone: zone }))
+  const steps = createCampaignSteps(
+    createStepRuns({
+      ...{ sending, rules, timeZone: zone, fieldTypes, ways, maker, mail, publicUrl },
+    }),
+  )
   const starts: PluginStarts = new Map()
   const campaigns = createCampaignRuns({
     ...{ db, steps, starts, rules, timeZone: zone, mail, publicUrl },
