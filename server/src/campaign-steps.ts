@@ -23,6 +23,7 @@ import {
   TagsSettings,
   pathsOf,
   RandomSettings,
+  ResponseSettings,
   SplitSettings,
   isDate,
   WaitSettings,
@@ -31,7 +32,8 @@ import {
   type CampaignStep,
   type Only,
 } from './campaign-content.ts'
-import { allSteps, endsHere } from './campaign-paths.ts'
+import { allSteps, endsHere, followers, reachable } from './campaign-paths.ts'
+import { responseProblems, type FollowedEmail } from './campaign-responses.ts'
 import { isGoodCondition } from './form-conditions.ts'
 import type { RunTools, StepResult } from './campaign-runs.ts'
 import type { StepRun } from './campaign-work.ts'
@@ -44,6 +46,10 @@ import { dayIn } from './time-zone.ts'
 interface OwnTools extends CampaignStepTools {
   /** What the rules of a split can be about. */
   subjects: Subject[]
+  /** The steps with an email that can come before this one. */
+  before: CampaignStep[]
+  /** What Vocator counts in an email that is published. */
+  followed: (email: string) => Promise<FollowedEmail | undefined>
 }
 
 /** The steps that a campaign can have. Those of Vocator are added in the same way as those of plugins. */
@@ -53,7 +59,7 @@ export interface CampaignSteps {
   /** Everything that is missing or wrong in the steps, from the first to the last. */
   findProblems(
     steps: CampaignStep[],
-    tools: OwnTools & { timeZone: string },
+    tools: Omit<OwnTools, 'before'> & { timeZone: string },
   ): Promise<CampaignProblem[]>
   /** The emails and the fields that the steps need. */
   usesOf(steps: CampaignStep[]): CampaignUse[]
@@ -70,6 +76,7 @@ export function createCampaignSteps(runs: Record<string, StepRun> = {}): Campaig
     ['wait', wait],
     ['split', split as StepWork<any>],
     ['random', random],
+    ['response', response as StepWork<any>],
     ['leave', other],
     ['start', other],
     ['colleague', colleague],
@@ -118,11 +125,14 @@ export function createCampaignSteps(runs: Record<string, StepRun> = {}): Campaig
     async findProblems(steps, { timeZone, ...tools }) {
       const today = dayIn(timeZone, new Date())
       const problems: CampaignProblem[] = []
+      const ways = followers(steps)
+      const emails = allSteps(steps).filter(({ type }) => type === 'email')
       for (const { next } of afterLeave(steps)) problems.push({ at: next, problem: 'after-leave' })
       for (const step of allSteps(steps)) {
         const time = timeProblem(step, today)
         if (time) problems.push({ at: step.id, problem: time })
-        problems.push(...(await ownProblems(step, tools)))
+        const before = emails.filter(({ id }) => reachable(id, ways).has(step.id))
+        problems.push(...(await ownProblems(step, { ...tools, before } as CampaignStepTools)))
       }
       return problems
     },
@@ -284,6 +294,14 @@ const random: StepWork<RandomSettings> = {
       ),
     ]
   },
+}
+
+/** Chooses a path by what someone did with an email of the same run. */
+const response = {
+  settings: ResponseSettings,
+  paths: pathsOf.response,
+  findProblems: ({ step, paths }: ResponseSettings, tools: OwnTools) =>
+    responseProblems({ step, wants: paths }, tools),
 }
 
 /** The steps that change a contact. What they do is in campaign-changes.ts. */

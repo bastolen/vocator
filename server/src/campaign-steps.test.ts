@@ -3,7 +3,10 @@ import { z } from 'zod'
 import type { CampaignStep } from './campaign-content.ts'
 import { createCampaignSteps } from './campaign-steps.ts'
 
-const tools = { db: undefined as never, fields: [], subjects: [], timeZone: 'Europe/Amsterdam' }
+const tools = {
+  ...{ db: undefined as never, fields: [], subjects: [], timeZone: 'Europe/Amsterdam' },
+  ...{ followed: async () => undefined },
+}
 
 test('a step of a plugin can split, with the paths that its settings say', async () => {
   const steps = createCampaignSteps()

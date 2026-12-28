@@ -64,8 +64,8 @@ const Test = About.extend({
 })
 const Shown = About.extend({ step: z.string().max(100) })
 
-/** Why someone chooses the path of a test: it is by chance, a plugin decides, or it would say too much. */
-export type ChooseWhy = 'chance' | 'plugin' | 'hidden'
+/** Why someone chooses the path of a test: it is by chance, a plugin decides, it would say too much, or it is about an email. */
+export type ChooseWhy = 'chance' | 'plugin' | 'hidden' | 'email'
 
 export interface TestDone {
   step: string
@@ -187,6 +187,7 @@ export function addTestRoutes(router: Router, options: Options) {
           return { ...done, isChange: true }
         }
         if (step.type === 'random') return chosen('chance')
+        if (step.type === 'response') return chosen('email')
         if (step.type === 'split') {
           const settings = step.settings as unknown as SplitSettings
           if (settings.paths.some((one) => isClosed(one.rules, context))) return chosen('hidden')
