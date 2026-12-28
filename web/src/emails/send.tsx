@@ -466,12 +466,13 @@ const countOrder = ['sent', 'sending', 'waiting', 'held', 'failed', 'unclear'] a
 function useCounts() {
   const text = useWords(sendWords)
   const { number } = useLanguage()
-  return ({ count, status, total }: Broadcast) => {
+  return ({ count, status, total, limited }: Broadcast) => {
     const known = countOrder.flatMap((key) =>
       count[key] ? [text.counts[key](number(count[key]))] : [],
     )
     const left = (total ?? 0) - Object.values(count).reduce((sum, count) => sum + count, 0)
     if (status === 'stopped' && left > 0) known.push(text.notReached(number(left)))
+    if (limited) known.push(text.limited(number(limited)))
     return known.join(', ') || (status === 'sent' ? text.nobody : '')
   }
 }

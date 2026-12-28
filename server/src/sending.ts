@@ -17,6 +17,7 @@ import { fail } from './errors.ts'
 import { fieldsIn, fill, fillHtml, fillSubject } from './email-render.ts'
 import { followedLink, newOpenCode, storedOpens, withPixel } from './email-clicks.ts'
 import { followingOf, type EmailFollowing } from './email-following.ts'
+import { reachedLimit, type EmailLimit } from './email-limit.ts'
 import type { Pacer } from './email-pace.ts'
 import { findNewestHtml, lockHtml } from './finished-html.ts'
 import type { Failure, Mail } from './mail.ts'
@@ -95,7 +96,8 @@ declare module '@vocator/plugin-kit/server' {
 /** Why an email did not go out. The screens have a text for each. */
 export type SendProblem =
   | Failure['problem']
-  | ('no-address' | 'no-email' | 'no-entry' | 'broken' | 'unsubscribed' | 'blocked' | 'bounced')
+  | ('no-address' | 'no-email' | 'no-entry' | 'broken' | 'unsubscribed' | 'blocked')
+  | ('bounced' | 'enough')
 
 export interface SendResult {
   id: string
@@ -138,6 +140,8 @@ interface Options {
   pacer: Pacer
   /** What counts when an email says nothing about it. */
   following: EmailFollowing['current']
+  /** After how many marketing emails a broadcast leaves someone out. */
+  limit: EmailLimit['today']
   bounces: Pick<Bounces, 'refused'>
 }
 
@@ -164,7 +168,7 @@ export type Sending = ReturnType<typeof createSending>
  * parts of Vocator that do it by themselves.
  */
 export function createSending(options: Options) {
-  const { db, maker, mail, timeZone, lineFor, pacer, following, bounces } = options
+  const { db, maker, mail, timeZone, lineFor, pacer, following, limit, bounces } = options
   const checks: Check[] = []
   const listeners: Told[] = []
   const { publicUrl, plugins } = maker
@@ -346,6 +350,19 @@ export function createSending(options: Options) {
     if (refusal) {
       await end(id, 'held', { problem: refusal }, transaction)
       return { problem: refusal }
+    }
+    // Another broadcast can have sent them something while this one waited. Two at the same moment
+    // take turns, so together they never send too many.
+    const most = broadcastId && kind === 'marketing' ? await limit() : undefined
+    if (most) {
+      const turn = `email-limit ${contactId}`
+      await sql`select pg_advisory_xact_lock(hashtextextended(${turn}, 0))`.execute(transaction)
+      const { rows } = await sql<{ reached: boolean }>`
+        select ${reachedLimit(sql`${contactId}::uuid`, most)} as reached`.execute(transaction)
+      if (rows[0]?.reached) {
+        await end(id, 'held', { problem: 'enough' }, transaction)
+        return { problem: 'enough' as const }
+      }
     }
 
     const zone = await timeZone()

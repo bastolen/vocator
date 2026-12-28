@@ -586,12 +586,14 @@ The tab **Send** of an email sends it to everyone in one or more [segments](segm
 4. Look at how many people get it, and choose **Send** or **Plan**.
 
 The numbers also say why others do not get it: they are in a segment that you leave out, have no email address,
-unsubscribed, are on do not contact, or already got this email. When counting takes longer than a second, Vocator shows
+unsubscribed, are on do not contact, already got this email, or got enough marketing emails for the
+[frequency limit](email.md#frequency-limit). When counting takes longer than a second, Vocator shows
 an estimate, such as “About 240,000 people get it”.
 
 - It goes to who is in the segments when the broadcast starts. Someone who comes in later does not get it.
 - Someone in more of the segments gets one email. Two contacts with the same address each get their own.
-- Right before each email goes out, Vocator looks again whether this person unsubscribed or is on do not contact.
+- Right before each email goes out, Vocator looks again whether this person unsubscribed, is on do not contact, or
+  reached the [frequency limit](email.md#frequency-limit) through another broadcast.
 - Everyone gets the version that is the newest when their email goes out. The timeline says which one that was.
 - To send an email again, make another broadcast. People who already got it are left out, unless you tick **Also send to
   people who already got this email**.

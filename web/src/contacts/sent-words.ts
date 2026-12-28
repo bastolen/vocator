@@ -92,6 +92,7 @@ const en = {
     unsubscribed: 'This person unsubscribed.',
     blocked: 'This person is on do not contact.',
     bounced: 'Emails do not arrive at this address.',
+    enough: 'This person already got the most marketing emails for now.',
   } satisfies Problems as Problems,
 }
 
@@ -187,6 +188,7 @@ const nl: typeof en = {
     unsubscribed: 'Deze persoon heeft zich uitgeschreven.',
     blocked: 'Deze persoon staat op niet contacteren.',
     bounced: 'E-mails komen niet aan op dit adres.',
+    enough: 'Deze persoon kreeg voorlopig al het maximale aantal marketingmails.',
   },
 }
 

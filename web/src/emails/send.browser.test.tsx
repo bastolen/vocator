@@ -21,7 +21,7 @@ const segments = [
 const base: Broadcast = {
   ...{ id: 'b1', emailId: 'e1', again: false, way: 'background', status: 'planned', problem: null },
   ...{ segments: [{ id: 'readers', name: 'Readers' }], without: [], userName: 'Robin' },
-  ...{ startAt: now, startedAt: null, endedAt: null, createdAt: now, total: null, count: {} },
+  ...{ startAt: now, startedAt: null, endedAt: null, createdAt: now, total: null, limited: 0, count: {} },
   ...{ nextTry: null, isWaiting: false, reports: null },
 }
 
@@ -208,4 +208,11 @@ test('a broadcast with many bounces only goes on after a question', async () => 
   await inDialog('Continue anyway').click()
   await vi.waitFor(() => expect(requests(sent, '/continue')).toHaveLength(1))
   await expect.element(button('Pause')).toBeVisible()
+})
+
+test('it says how many the frequency limit skipped', async () => {
+  const count = { people: 1188, skipped: { limit: 12 }, isEstimate: false }
+  open({ broadcasts: [{ status: 'sent', total: 1188, limited: 12, count: { sent: 1188 } }], count })
+  const text = /1,188 sent, 12 skipped by the frequency limit/
+  await expect.element(page.getByText(text)).toBeVisible()
 })

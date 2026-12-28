@@ -121,6 +121,8 @@ const en = {
     'plan-past': 'This moment is over. Choose another one.',
     'end-early': 'The end has to be after the start.',
     'campaign-problems': 'Something is still missing in this campaign.',
+    'bad-limit-emails': 'Fill in a whole number from 1 to 100.',
+    'bad-limit-days': 'Fill in a whole number from 1 to 365.',
     'segment-in-use': 'Another segment has a rule about this one, so you cannot delete it.',
     'segment-circle':
       'This segment is in the rules of a segment that you chose, so they would wait for each other.',
@@ -700,6 +702,13 @@ const en = {
   mailPaceText: 'For emails to contacts. All broadcasts share it.',
   perSecond: 'Most emails per second',
   perSecondHint: 'Your mail service says how many it takes. Start low when you are not sure.',
+  mailLimit: 'Frequency limit',
+  mailLimitText:
+    'So nobody gets too many marketing emails. A broadcast skips who reached the limit, and says how many. Service emails do not count.',
+  mailLimitOn: 'Limit marketing emails per person',
+  limitEmails: 'Most emails per person',
+  limitDays: 'In how many days',
+  limitDaysHint: 'Today counts as the first day.',
   following: 'Opens and clicks',
   followingText: 'What Vocator counts in emails to contacts. An email can differ from it.',
   opens: 'Opens',
@@ -906,6 +915,8 @@ const nl: typeof en = {
     'plan-past': 'Dit moment is voorbij. Kies een ander.',
     'end-early': 'Het einde moet na het begin zijn.',
     'campaign-problems': 'Er ontbreekt nog iets in deze campagne.',
+    'bad-limit-emails': 'Vul een heel getal in van 1 tot 100.',
+    'bad-limit-days': 'Vul een heel getal in van 1 tot 365.',
     'segment-in-use':
       'Een ander segment heeft een regel over dit segment, dus je kunt het niet verwijderen.',
     'segment-circle':
@@ -1493,6 +1504,13 @@ const nl: typeof en = {
   mailPaceText: 'Voor e-mails naar contacten. Alle broadcasts delen hem.',
   perSecond: 'Maximaal aantal e-mails per seconde',
   perSecondHint: 'Je maildienst geeft aan hoeveel hij er aankan. Begin laag als je het niet zeker weet.',
+  mailLimit: 'Frequentielimiet',
+  mailLimitText:
+    'Zo krijgt niemand te veel marketingmails. Een broadcast slaat over wie de limiet heeft bereikt, en zegt hoeveel dat er zijn. Servicemails tellen niet mee.',
+  mailLimitOn: 'Marketingmails per persoon beperken',
+  limitEmails: 'Maximaal aantal e-mails per persoon',
+  limitDays: 'In hoeveel dagen',
+  limitDaysHint: 'Vandaag telt als de eerste dag.',
   following: 'Openingen en klikken',
   followingText: 'Wat Vocator telt in e-mails naar contacten. Een e-mail kan ervan afwijken.',
   opens: 'Openingen',

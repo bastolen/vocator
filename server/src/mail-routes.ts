@@ -11,6 +11,7 @@ import { lastReports, remember, type ReportAddress } from './mail-reports.ts'
 import type { DomainCheck } from './domain-check.ts'
 import { mayEmail } from './email-limits.ts'
 import { Following, type EmailFollowing } from './email-following.ts'
+import { Limit, type EmailLimit } from './email-limit.ts'
 import { Pace, type openPace } from './email-pace.ts'
 import { fail } from './errors.ts'
 import {
@@ -71,6 +72,12 @@ const ChangePace = z.object({
   version: z.int(),
 })
 
+const ChangeLimit = z.object({
+  ...{ emails: z.string(), days: z.string() },
+  /** Of the setting that they saw. */
+  version: z.int(),
+})
+
 interface Options {
   db: Kysely<Database>
   auth: Auth
@@ -78,13 +85,14 @@ interface Options {
   settings: MailSettings
   pace: ReturnType<typeof openPace>
   following: EmailFollowing
+  limit: EmailLimit
   reportAddress: ReportAddress
   domains: Pick<DomainCheck, 'forget' | 'router' | 'states'>
 }
 
 /** The routes for how Vocator sends email, at `/auth/api/mail`. */
 export function mailRouter(options: Options) {
-  const { db, auth, allow, settings, pace, following, reportAddress, domains } = options
+  const { db, auth, allow, settings, pace, following, limit, reportAddress, domains } = options
   const router = Router()
   router.use('/domain', domains.router)
 
@@ -137,6 +145,11 @@ export function mailRouter(options: Options) {
         version: (await pace.saved()).version,
         inEnv: Boolean(pace.env),
       },
+      limit: {
+        ...(await limit.current()),
+        version: (await limit.saved()).version,
+        inEnv: Boolean(limit.env),
+      },
       following: await readFollowing(),
     })
   })
@@ -169,6 +182,32 @@ export function mailRouter(options: Options) {
         await record(transaction, {
           ...{ kind: 'mail.pace', userId, address: request.ip },
           details: { from: String(from), to: String(to) },
+        })
+      })
+    }
+    response.json({})
+  })
+
+  /** After how many marketing emails a broadcast leaves someone out. */
+  router.put('/limit', allow('mail.edit'), async (request, response) => {
+    const { version, ...typed } = ChangeLimit.parse(request.body)
+    if (limit.env) throw fromEnv()
+    const { data: to } = z.object(Limit).safeParse(typed)
+    if (!to) {
+      const isEmails = !Limit.emails.safeParse(typed.emails).success
+      throw isEmails
+        ? fail(400, 'The number of emails has to be from 0 to 100.', 'bad-limit-emails')
+        : fail(400, 'The number of days has to be from 1 to 365.', 'bad-limit-days')
+    }
+    const from = await limit.current()
+    if (from.emails !== to.emails || from.days !== to.days) {
+      await db.transaction().execute(async (transaction) => {
+        const texts = { emails: String(to.emails), days: String(to.days) }
+        await limit.save(transaction, texts, version)
+        const { id: userId } = request.user
+        await record(transaction, {
+          ...{ kind: 'mail.limit', userId, address: request.ip },
+          details: texts,
         })
       })
     }

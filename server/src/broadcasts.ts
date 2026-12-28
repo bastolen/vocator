@@ -15,6 +15,7 @@ import { countReports, type Bounces } from './bounces.ts'
 import { addPeople, countAudience, type Audience } from './broadcast-people.ts'
 import { noEmail } from './emails.ts'
 import { fail } from './errors.ts'
+import type { EmailLimit } from './email-limit.ts'
 import type { Mail } from './mail.ts'
 import { findUser, notAllowed } from './permissions.ts'
 import { findClosed, noSegment } from './rule-access.ts'
@@ -52,6 +53,8 @@ declare module '@vocator/plugin-kit/server' {
       endedAt: Date | null
       seenAt: Date | null
       total: number | null
+      /** How many people were left out at the start, because they got enough marketing emails. */
+      limited: Generated<number>
       userId: string | null
       userName: string
       createdAt: Generated<Date>
@@ -96,13 +99,15 @@ interface Options {
   sending: Sending
   /** How many emails go out in a second. */
   pace: () => Promise<number>
+  /** After how many marketing emails someone is left out. */
+  limit: EmailLimit['today']
   bounces: Pick<Bounces, 'whenPaused'>
   publicUrl: string
 }
 
 /** Sends an email to everyone in segments, at `/auth/api/broadcasts`. */
 export function createBroadcasts(options: Options) {
-  const { db, allow, rules, mail, sending, pace, bounces, publicUrl } = options
+  const { db, allow, rules, mail, sending, pace, limit, bounces, publicUrl } = options
   const router = Router()
 
   async function readAudience(user: User, { email: id, ...wanted }: z.output<typeof People>) {
@@ -135,7 +140,7 @@ export function createBroadcasts(options: Options) {
       name: email.name,
       segments: named(wanted.segments),
       without: named(wanted.without),
-      audience: { emailId: id, kind: email.kind, ...wanted } satisfies Audience,
+      audience: { emailId: id, kind: email.kind, ...wanted, limit: await limit() } satisfies Audience,
     }
   }
 
@@ -348,11 +353,12 @@ export function createBroadcasts(options: Options) {
         ...{ emailId: row.emailId!, kind: email.kind, again: row.again },
         segments: row.segments.map(({ id }) => id),
         without: row.without.map(({ id }) => id),
+        limit: await limit(),
       }
-      const total = await addPeople(transaction, audience, user, row)
+      const added = await addPeople(transaction, audience, user, row)
       await transaction
         .updateTable('broadcasts')
-        .set({ status: 'sending', total, startedAt: sql`now()` })
+        .set({ status: 'sending', ...added, startedAt: sql`now()` })
         .where('id', '=', id)
         .execute()
     })
@@ -477,7 +483,7 @@ async function list(
   const rows = await db
     .selectFrom('broadcasts')
     .select(['id', 'emailId', 'segments', 'without', 'again', 'way', 'status', 'problem'])
-    .select(['startAt', 'startedAt', 'endedAt', 'total', 'userName', 'createdAt'])
+    .select(['startAt', 'startedAt', 'endedAt', 'total', 'limited', 'userName', 'createdAt'])
     .$if(email !== undefined, (all) => all.where('emailId', '=', email!))
     .$if(id !== undefined, (all) => all.where('id', '=', id!))
     .orderBy('createdAt', 'desc')

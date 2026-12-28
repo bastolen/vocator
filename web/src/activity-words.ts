@@ -365,6 +365,13 @@ const en = {
       sentence: (who, _, { from, to }) =>
         `${who} changed the most emails per second from ${from} to ${to}`,
     },
+    'mail.limit': {
+      label: 'Frequency limit changed',
+      sentence: (who, _, { emails, days }) =>
+        emails === '0'
+          ? `${who} turned the frequency limit off`
+          : `${who} set the frequency limit to ${emails} marketing emails per person, days: ${days}`,
+    },
     'mail.following': {
       label: 'Opens and clicks changed',
       sentence: (who, _, { what, to }) =>
@@ -1099,6 +1106,13 @@ const nl: typeof en = {
       label: 'Verzendsnelheid gewijzigd',
       sentence: (who, _, { from, to }) =>
         `${who} heeft het maximale aantal e-mails per seconde gewijzigd van ${from} naar ${to}`,
+    },
+    'mail.limit': {
+      label: 'Frequentielimiet gewijzigd',
+      sentence: (who, _, { emails, days }) =>
+        emails === '0'
+          ? `${who} heeft de frequentielimiet uitgezet`
+          : `${who} heeft de frequentielimiet ingesteld op ${emails} marketingmails per persoon, dagen: ${days}`,
     },
     'mail.following': {
       label: 'Openingen en klikken gewijzigd',

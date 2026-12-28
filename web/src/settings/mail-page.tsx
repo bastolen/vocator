@@ -57,6 +57,7 @@ export function MailPage({ reloadSession }: { reloadSession: () => void }) {
               </>
             )}
             <Pace key={data.pace.version} pace={data.pace} reload={mail.reload} />
+            <Limit key={`limit ${data.limit.version}`} limit={data.limit} reload={mail.reload} />
             <Following
               key={Object.values(data.following.versions).join()}
               following={data.following}
@@ -327,6 +328,100 @@ function Pace({ pace, reload }: { pace: MailData['pace']; reload: () => void }) 
               }}
             />
             <Button busy={busy} disabled={typed.trim() === String(perSecond)}>
+              {text.save}
+            </Button>
+          </Form>
+        )}
+      </Section>
+    </div>
+  )
+}
+
+/** After how many marketing emails a broadcast skips someone. */
+function Limit({ limit, reload }: { limit: MailData['limit']; reload: () => void }) {
+  const text = useWords(words)
+  const { number } = useLanguage()
+  const { may } = useUser()
+  const { emails, days, version, inEnv } = limit
+  const [isOn, setIsOn] = useState(emails > 0)
+  const [most, setMost] = useState(String(emails || 2))
+  const [within, setWithin] = useState(String(days))
+  const { busy, run, error, problem, clear } = useTask()
+  const wrong = (code: string) => (error?.code === code ? problem : undefined)
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    // Without a limit, what is typed does not matter any more.
+    const json = isOn
+      ? { emails: most, days: within, version }
+      : { emails: '0', days: String(days), version }
+    if (!(await run(() => api('/mail/limit', { method: 'PUT', json })))) return
+    toast({ title: text.saved })
+    reload()
+  }
+
+  const isSame = isOn
+    ? most.trim() === String(emails) && within.trim() === String(days)
+    : emails === 0
+  const typing = { inputMode: 'numeric', autoComplete: 'off', dir: 'ltr', maxLength: 3 } as const
+  return (
+    <div className="border-t border-line pt-7">
+      <Section title={text.mailLimit} intro={text.mailLimitText}>
+        {inEnv && <Notice>{text.fromEnv('MAIL_LIMIT_EMAILS')}</Notice>}
+        {inEnv || !may('mail.edit') ? (
+          <Details
+            items={
+              emails
+                ? [
+                    { name: text.limitEmails, value: number(emails) },
+                    { name: text.limitDays, value: number(days) },
+                  ]
+                : [{ name: text.mailLimit, value: text.isOff }]
+            }
+          />
+        ) : (
+          <Form onSubmit={save}>
+            {problem && !error?.code?.startsWith('bad-limit') && (
+              <Notice tone="bad" title={problem} />
+            )}
+            <Checkbox
+              label={text.mailLimitOn}
+              checked={isOn}
+              onChange={({ target }) => {
+                clear()
+                setIsOn(target.checked)
+              }}
+            />
+            {isOn && (
+              <>
+                <Field
+                  {...typing}
+                  label={text.limitEmails}
+                  error={wrong('bad-limit-emails')}
+                  name="limit-emails"
+                  required
+                  value={most}
+                  onChange={({ target }) => {
+                    clear()
+                    setMost(target.value)
+                  }}
+                />
+                <Field
+                  {...typing}
+                  label={text.limitDays}
+                  hint={text.limitDaysHint}
+                  error={wrong('bad-limit-days')}
+                  name="limit-days"
+                  required
+                  value={within}
+                  onChange={({ target }) => {
+                    clear()
+                    setWithin(target.value)
+                  }}
+                />
+              </>
+            )}
+            <Button busy={busy} disabled={isSame}>
               {text.save}
             </Button>
           </Form>

@@ -1,5 +1,5 @@
 import { sql } from 'kysely'
-import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest'
 import { runBackground } from './background-commands.ts'
 import { estimate } from './broadcast-people.ts'
 import type { Content } from './email-content.ts'
@@ -264,6 +264,98 @@ test('someone who unsubscribes on the way does not get it', async () => {
   await run()
   expect(got).toEqual(addresses([second]))
   expect(await ask(`/${made.id}`)).toMatchObject({ status: 'sent', count: { sent: 1, held: 1 } })
+})
+
+/** At most so many marketing emails in so many days. No `emails` is no limit. */
+async function limitTo(emails: number, days = 7) {
+  const { limit } = await (await admin('/auth/api/mail')).json()
+  const json = { emails: String(emails), days: String(days), version: limit.version }
+  const answer = await admin('/auth/api/mail/limit', { method: 'PUT', json })
+  expect(answer.status).toBe(200)
+}
+
+describe('the frequency limit', () => {
+  afterEach(() => limitTo(0))
+
+  /** Lets it look as if all emails until now went out so many days ago. */
+  const daysAgo = (days: number) =>
+    sql`update sent_emails set started_at = started_at - ${days} * interval '1 day'`.execute(db)
+
+  test('skips who got enough marketing emails, and says how many', async () => {
+    const members = await persons(3)
+    const [often] = members as [string]
+    const segments = [await segment('Newsletter', members)]
+    const few = [await segment('Often', [often])]
+    const marketing = () => makeEmail({ kind: 'marketing' })
+    await limitTo(2)
+    await start(await marketing(), few)
+    // Service emails do not count.
+    await start(await makeEmail(), segments)
+    await run()
+    const second = await marketing()
+    expect(await ask('/count', { email: second, segments })).toMatchObject({ people: 3 })
+    await start(second, segments)
+    await run()
+
+    got.length = 0
+    const third = await marketing()
+    expect(await ask('/count', { email: third, segments })).toMatchObject({
+      ...{ people: 2, skipped: { limit: 1 } },
+    })
+    const { id } = await start(third, segments)
+    await run()
+    expect(got.toSorted()).toEqual(addresses(members.slice(1)))
+    expect(await ask(`/${id}`)).toMatchObject({ total: 2, limited: 1, count: { sent: 2 } })
+
+    // They still get what is no marketing.
+    const service = await makeEmail()
+    expect(await ask('/count', { email: service, segments })).toMatchObject({ people: 3 })
+  })
+
+  test('counts whole days, so a weekly newsletter always goes out', async () => {
+    const segments = [await segment('Weekly', await persons(1))]
+    await limitTo(1)
+    await start(await makeEmail({ kind: 'marketing' }), segments)
+    await run()
+    const email = await makeEmail({ kind: 'marketing' })
+    await daysAgo(6)
+    expect(await ask('/count', { email, segments })).toMatchObject({ people: 0 })
+    await daysAgo(1)
+    expect(await ask('/count', { email, segments })).toMatchObject({ people: 1 })
+  })
+
+  test('two broadcasts at the same moment never send too many together', async () => {
+    const members = await persons(4)
+    const segments = [await segment('Both', members)]
+    await limitTo(1)
+    const made = [
+      await start(await makeEmail({ kind: 'marketing' }), segments),
+      await start(await makeEmail({ kind: 'marketing' }), segments),
+    ]
+    await run()
+    expect(got.toSorted()).toEqual(addresses(members))
+    const counts = await Promise.all(made.map(({ id }) => ask(`/${id}`)))
+    const sum = (key: 'sent' | 'held') =>
+      counts.reduce((total, { count }) => total + (count[key] ?? 0), 0)
+    expect([sum('sent'), sum('held')]).toEqual([4, 4])
+    const { rows } = await sql`
+      select distinct details ->> 'problem' as problem from contact_events
+      where kind = 'email.held' and contact_id = any(${members}::uuid[])`.execute(db)
+    expect(rows).toEqual([{ problem: 'enough' }])
+  })
+
+  test('an email to one contact goes out above the limit, and counts', async () => {
+    const [contact] = (await persons(1)) as [string]
+    await limitTo(1)
+    const letter = await makeEmail({ kind: 'marketing' })
+    const send = () =>
+      admin(`/auth/api/contacts/${contact}/emails`, { json: { email: letter, once: newRevision() } })
+    expect(await (await send()).json()).toMatchObject({ status: 'sent' })
+    expect(await (await send()).json()).toMatchObject({ status: 'sent' })
+    const segments = [await segment('One', [contact])]
+    const email = await makeEmail({ kind: 'marketing' })
+    expect(await ask('/count', { email, segments })).toMatchObject({ people: 0 })
+  })
 })
 
 test('two contacts that became one on the way get one email', async () => {

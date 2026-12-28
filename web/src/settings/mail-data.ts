@@ -85,6 +85,8 @@ export interface MailData {
   /** Where the test email goes. */
   to: string
   pace: { perSecond: number; version: number; inEnv: boolean }
+  /** The most marketing emails that someone gets in a number of days. 0 emails is no limit. */
+  limit: { emails: number; days: number; version: number; inEnv: boolean }
   following: {
     opens: OpensWay
     clicks: 'on' | 'off'

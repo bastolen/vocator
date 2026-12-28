@@ -114,6 +114,20 @@ Inboxes do not know a new domain yet, and can put many emails at once from it in
 [segment](segments.md) of people who know you well, and send to more people each week. Vocator has no limit for this.
 :::
 
+## Frequency limit
+
+With **Limit marketing emails per person**, nobody gets too many. You choose the most emails, and in how many days. With 2
+emails in 7 days, a third [broadcast](emails.md#send-it-to-segments) skips someone who already got two in those days. The
+limit is off at first.
+
+- Today counts as the first day, and days start at midnight in the [time zone](segments.md#time-zone) of Vocator. So with
+  1 email in 7 days, a newsletter that goes out every Monday always goes to everyone.
+- All marketing emails count, also the ones to one contact and from plugins. [Service emails](emails.md#marketing-or-service)
+  do not count, and always go out.
+- Only broadcasts skip someone. An email that you send to one contact yourself goes out, also above the limit.
+- Before sending you see how many people reached the limit, and afterwards how many were skipped. They do not get the
+  email later.
+
 ## Opens and clicks
 
 What Vocator counts in emails to contacts. [Results](emails.md#results) says how it does that.
