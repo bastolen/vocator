@@ -20,9 +20,25 @@ different:
   place.
 - **Phone.** On a phone, columns go below each other.
 - **No personal fields.** A page is the same for everyone who opens it.
-- **No patterns yet.** You cannot use [patterns](patterns.md) on a page.
+- **Menu.** A block with links to other pages. An email cannot have one.
 
 A new page starts with the default [theme](themes.md). You can choose another one in the editor, under **Page**.
+
+## Make a website of your pages
+
+- **Link to a page.** Where you add a link, choose one of your pages under **Landing page**. The address is then filled
+  in. When you change the address of that page later, the link keeps working.
+- **Menu.** Add the block **Menu** and give every link a text. With **Fold on a phone**, the links are behind a button
+  on a small screen.
+- **Header and footer.** Put them in a synced [pattern](patterns.md), and insert that on every page. When you
+  publish a change of the pattern, all published pages with it change right away.
+- **Home page.** Choose **Use as home page** in the menu with the three dots. Visitors then get that page at your bare
+  domain, such as `example.com`. There is one home page. Without one, the bare domain goes to the sign-in page.
+
+When someone opens an address without a page, they see **Page not found**, with the colors of your default theme and a
+button to the home page.
+
+Search engines find your published pages in `/sitemap.xml`. Pages with **Hide from search engines** are not in it.
 
 ## Address
 

@@ -53,7 +53,22 @@
         "title": "Greeting",
         "titles": {
           "nl": "Begroeting"
-        }
+        },
+        "on": [
+          "email",
+          "page"
+        ]
+      },
+      {
+        "key": "countdown",
+        "title": "Countdown",
+        "titles": {
+          "nl": "Aftellen"
+        },
+        "on": [
+          "page"
+        ],
+        "script": true
       }
     ],
     "questions": [

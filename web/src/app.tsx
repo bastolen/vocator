@@ -15,7 +15,7 @@ import {
 } from '@vocator/ui-kit'
 import { useEffect, useRef } from 'react'
 import type {
-  PluginBlockInfo,
+  PluginEditorBlock,
   PluginQuestionInfo,
   PluginComparison,
   PluginContactAction,
@@ -96,7 +96,7 @@ export interface Plugin {
   description: string
   permissions: string[]
   menu: PluginMenu
-  blocks: PluginBlockInfo[]
+  blocks: PluginEditorBlock[]
   questions: PluginQuestionInfo[]
   parts: PluginPart[]
   fieldTypes: PluginFieldType[]

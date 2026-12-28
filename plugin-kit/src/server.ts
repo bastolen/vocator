@@ -234,6 +234,30 @@ export interface EmailBlock<Settings = unknown> {
   components?: unknown[]
 }
 
+/** What a block of a plugin gets to draw itself on a landing page. */
+export type PageTools = DrawTools
+
+/**
+ * What a block of a plugin does on the server for landing pages. The same block can also be for
+ * emails, with `addEmailBlock`. How it looks in the editor is in `screen.tsx`.
+ */
+export interface PageBlock<Settings = unknown> {
+  /** Checks what is stored, such as a Zod schema. It also has to take what is not finished yet. */
+  settings: { parse(value: unknown): Settings }
+  /** What someone still has to do before the page can be published. */
+  findProblems?(settings: Settings): { text: string; texts?: Record<string, string> }[]
+  /**
+   * The HTML of the block. Vocator puts it in an element with the space, the background and the
+   * text style that someone chose. Show what matters without JavaScript, and let `src/page.ts` add
+   * the rest. Browsers refuse a `<script>` and a `style` attribute in it.
+   */
+  draw(settings: Settings, tools: PageTools): string
+  /**
+   * Styles for these blocks. They are on a page once. Start the names of your classes with your id.
+   */
+  css?: string
+}
+
 /** What a question of a plugin does on the server. How it looks in the builder is in `screen.tsx`. */
 export interface FormQuestion<Settings = unknown> {
   /** Checks what is stored, such as a Zod schema. It also has to take what is not finished yet. */
@@ -690,6 +714,11 @@ export interface PluginContext {
   addMailProvider(provider: MailProvider): void
   /** Adds a block to the email editor. Its key is one under `blocks` in the package.json. */
   addEmailBlock<Settings>(key: string, block: EmailBlock<Settings>): void
+  /**
+   * Says how a block is on a landing page. Its key is one under `blocks` in the package.json, with
+   * `"page"` in its `on`.
+   */
+  addPageBlock<Settings>(key: string, block: PageBlock<Settings>): void
   /** Adds a pattern to the email editor. People insert it, and then change it as they like. */
   addEmailPattern(key: string, pattern: EmailPattern): void
   /** Says how a question for forms works, by its key under `questions` in the package.json. */

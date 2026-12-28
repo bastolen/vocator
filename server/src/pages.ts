@@ -4,9 +4,10 @@ import { sql, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { record, type Kind } from './activity.ts'
 import { Words, type Problem } from './email-content.ts'
-import { fillHtml, type Pieces } from './email-render.ts'
+import { escape, fillHtml, type Pieces } from './email-render.ts'
 import { fail, isTaken } from './errors.ts'
-import { pageHeaders, previewHeaders } from './headers.ts'
+import { lockHtml } from './finished-html.ts'
+import { pageHeaders, pagePreviewHeaders, type PageNeeds } from './headers.ts'
 import {
   addressFrom,
   addressProblem,
@@ -16,8 +17,11 @@ import {
   newPage,
   PageContent,
 } from './page-content.ts'
+import { findPagePluginProblems, limitsOf, pluginPath } from './page-plugins.ts'
 import { renderPage, type MadePage } from './page-render.ts'
+import { findBlocks, readContent, withPatterns } from './patterns.ts'
 import { findGone, keepPagePictures, picturesOf } from './pictures.ts'
+import type { Maker, PluginBlocks } from './plugin-blocks.ts'
 import { defaultTheme, themeOf } from './themes.ts'
 
 declare module '@vocator/plugin-kit/server' {
@@ -27,6 +31,8 @@ declare module '@vocator/plugin-kit/server' {
       name: string
       /** What comes behind the domain, without the first slash. */
       address: string
+      /** The page on the bare domain. There is at most one. */
+      isHome: Generated<boolean>
       draft: PageContent
       revision: string
       /** What visitors get. */
@@ -70,18 +76,20 @@ const Shown = z.object({ version: z.literal('live').optional() })
 interface Options {
   db: Kysely<Database>
   allow: PluginContext['allow']
-  publicUrl: string
+  maker: Maker
 }
 
 /** The routes to work on landing pages, at `/auth/api/pages`. */
-export function pagesRouter({ db, allow, publicUrl }: Options) {
+export function pagesRouter({ db, allow, maker }: Options) {
+  const { publicUrl, plugins } = maker
   const router = Router()
 
   router.get('/', allow('pages.view'), async (_request, response) => {
     const pages = await db
       .selectFrom('pages')
       .leftJoin('users', 'users.id', 'pages.changedBy')
-      .select(['pages.id', 'pages.name', 'address', 'changedAt', 'users.name as changedBy'])
+      .select(['pages.id', 'pages.name', 'address', 'isHome', 'changedAt'])
+      .select('users.name as changedBy')
       .select(sql<boolean>`published_revision is distinct from revision`.as('changed'))
       .select(sql<boolean>`published is not null`.as('published'))
       .orderBy((row) => row.fn('lower', ['pages.name']))
@@ -107,13 +115,14 @@ export function pagesRouter({ db, allow, publicUrl }: Options) {
     const page = await db
       .selectFrom('pages')
       .leftJoin('users', 'users.id', 'pages.changedBy')
-      .select(['pages.id', 'pages.name', 'address', 'draft', 'revision'])
+      .select(['pages.id', 'pages.name', 'address', 'isHome', 'draft', 'revision'])
       .select(['published', 'publishedRevision', 'publishedAt'])
       .select(['changedAt', 'changedBy as changedById', 'users.name as changedBy'])
       .where('pages.id', '=', id)
       .executeTakeFirst()
     if (!page) throw noPage()
-    response.json({ ...page, publicUrl, problems: await problemsOf(db, page.draft) })
+    const draft = await readContent(db, page.draft)
+    response.json({ ...page, draft, publicUrl, problems: await problemsOf(db, draft, plugins) })
   })
 
   /** The page as visitors get it, or as it will be, for in a frame. */
@@ -122,17 +131,18 @@ export function pagesRouter({ db, allow, publicUrl }: Options) {
     const { version } = Shown.parse(request.query)
     const page = await db
       .selectFrom('pages')
-      .select(['address', 'draft', 'made'])
+      .select(['address', 'isHome', 'draft', 'made'])
       .where('id', '=', id)
       .executeTakeFirst()
     if (!page || (version && !page.made)) throw noPage()
-    const { html } = version ? page.made! : await makePage(db, page.draft)
+    const made = version ? page.made! : await makePage(db, page.draft, plugins)
     // Without this, a link would open inside the frame.
-    const shown = fillPage(html, publicUrl, page.address).replace(
+    const shown = fillPage(made.html, publicUrl, page).replace(
       '<head>',
       '<head>\n<base target="_blank">',
     )
-    response.set(previewHeaders).type('html').send(shown)
+    const headers = pagePreviewHeaders(needsOf(made, maker))
+    response.set(headers).type('html').send(shown)
   })
 
   // The draft saves by itself, so this is not in the activity log.
@@ -155,7 +165,7 @@ export function pagesRouter({ db, allow, publicUrl }: Options) {
         .where('id', '=', id)
         .execute()
     })
-    response.json({ problems: await problemsOf(db, content) })
+    response.json({ problems: await problemsOf(db, content, plugins) })
   })
 
   router.put('/:id/name', allow('pages.edit'), async (request, response) => {
@@ -212,6 +222,35 @@ export function pagesRouter({ db, allow, publicUrl }: Options) {
     response.json({ id })
   })
 
+  /** Visitors get the home page on the bare domain, as soon as it is published. */
+  router.put('/:id/home', allow('pages.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { isHome } = z.object({ isHome: z.boolean() }).parse(request.body)
+    await db.transaction().execute(async (transaction) => {
+      // Two people can choose a home page at the same moment, and the last one wins.
+      await sql`select pg_advisory_xact_lock(hashtext('home page'))`.execute(transaction)
+      const page = await transaction
+        .selectFrom('pages')
+        .select(['name', 'address', 'isHome'])
+        .where('id', '=', id)
+        .executeTakeFirst()
+      if (!page) throw noPage()
+      if (page.isHome === isHome) return
+      if (isHome) {
+        await transaction
+          .updateTable('pages')
+          .set({ isHome: false })
+          .where('isHome', '=', true)
+          .execute()
+      }
+      await transaction.updateTable('pages').set({ isHome }).where('id', '=', id).execute()
+      const { name, address } = page
+      const kind = isHome ? 'page.home' : 'page.not-home'
+      await write(transaction, request, kind, { id, name }, { address })
+    })
+    response.json({ id })
+  })
+
   /** The copy starts as a draft, with what is in the draft of this one. */
   router.post('/:id/copy', allow('pages.edit'), async (request, response) => {
     const { id: from } = Id.parse(request.params)
@@ -236,6 +275,8 @@ export function pagesRouter({ db, allow, publicUrl }: Options) {
     const { id } = Id.parse(request.params)
     const { revision } = ofRevision.parse(request.body)
     await db.transaction().execute(async (transaction) => {
+      // So nobody publishes a synced pattern of this page halfway.
+      await lockHtml(transaction, 'one')
       const page = await transaction
         .selectFrom('pages')
         .select(['name', 'address', 'draft', 'revision', 'publishedRevision'])
@@ -247,15 +288,19 @@ export function pagesRouter({ db, allow, publicUrl }: Options) {
       if (page.publishedRevision === revision) {
         throw fail(409, 'Nothing changed since you published it.', 'nothing-new')
       }
-      if ((await problemsOf(transaction, page.draft)).length) {
+      if ((await problemsOf(transaction, page.draft, plugins)).length) {
         throw fail(400, 'This landing page is not finished.', 'page-not-finished')
       }
+      const full = await withPatterns(transaction, page.draft)
+      if (!PageContent.safeParse(full).success) {
+        throw fail(400, 'This landing page is too long.', 'page-too-large')
+      }
       // First, so nobody deletes a picture before the HTML is there.
-      await keepPagePictures(transaction, id, page.draft)
+      await keepPagePictures(transaction, id, full)
       await transaction
         .updateTable('pages')
         .set({ published: page.draft, publishedRevision: revision, publishedAt: new Date() })
-        .set({ made: await makePage(transaction, page.draft) })
+        .set({ made: await makePage(transaction, page.draft, plugins) })
         .where('id', '=', id)
         .execute()
       const { name, address } = page
@@ -339,24 +384,26 @@ export function pagesRouter({ db, allow, publicUrl }: Options) {
 }
 
 /** Sends the landing page at an address, to everyone. The HTML is there already. */
-export function publicPages(db: Kysely<Database>, publicUrl: string): RequestHandler {
+export function publicPages(db: Kysely<Database>, maker: Maker): RequestHandler {
+  const { publicUrl } = maker
   return async (request, response, next) => {
     if (!['GET', 'HEAD'].includes(request.method)) return next()
     const address = request.path.replace(/^\/|\/+$/g, '').toLowerCase()
-    if (addressProblem(address)) return next()
+    if (address && addressProblem(address)) return next()
     const page = await db
       .selectFrom('pages')
-      .select('made')
-      .where('address', '=', address)
+      .select(['address', 'isHome', 'made'])
+      .where((is) => (address ? is('address', '=', address) : is('isHome', '=', true)))
       .executeTakeFirst()
     if (page) {
       if (!page.made) return next()
       const { html, styles } = page.made
       return response
-        .set(pageHeaders(styles))
+        .set(pageHeaders(styles, needsOf(page.made, maker)))
         .type('html')
-        .send(fillPage(html, publicUrl, address))
+        .send(fillPage(html, publicUrl, page))
     }
+    if (!address) return next()
     const moved = await db
       .selectFrom('pageAddresses')
       .innerJoin('pages', 'pages.id', 'pageId')
@@ -371,10 +418,137 @@ export function publicPages(db: Kysely<Database>, publicUrl: string): RequestHan
   }
 }
 
+const siteOf = (publicUrl: string) => publicUrl.replace(/\/+$/, '')
+/** The home page has two addresses. Search engines hear that the bare domain is the one to show. */
+const pathOf = ({ address, isHome }: { address: string; isHome: boolean }) =>
+  isHome ? '/' : `/${address}`
+
+/** What search engines ask for: which addresses there are, and which they can skip. */
+export function forSearchEngines(db: Kysely<Database>, publicUrl: string) {
+  const router = Router()
+  const site = siteOf(publicUrl)
+
+  router.get('/robots.txt', (_request, response) => {
+    response
+      .type('text')
+      .send(`User-agent: *\nDisallow: /auth\n\nSitemap: ${site}/sitemap.xml\n`)
+  })
+
+  router.get('/sitemap.xml', async (_request, response) => {
+    const pages = await db
+      .selectFrom('pages')
+      .select(['address', 'isHome', 'publishedAt'])
+      .where('published', 'is not', null)
+      .where(sql<boolean>`published -> 'hidden' is null`)
+      .orderBy('isHome', 'desc')
+      .orderBy('address')
+      // More than this is not allowed in one sitemap.
+      .limit(50_000)
+      .execute()
+    const lines = pages.map(
+      (page) =>
+        `<url><loc>${escape(site + pathOf(page))}</loc>` +
+        `<lastmod>${page.publishedAt!.toISOString()}</lastmod></url>`,
+    )
+    response
+      .set('Cache-Control', 'no-cache')
+      .type('application/xml')
+      .send(
+        [
+          '<?xml version="1.0" encoding="UTF-8"?>',
+          '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+          ...lines,
+          '</urlset>\n',
+        ].join('\n'),
+      )
+  })
+  return router
+}
+
+const nothingHere = {
+  en: {
+    title: 'Page not found',
+    text: 'There is no page at this address. It may have moved, or the link has a mistake.',
+    home: 'Go to the home page',
+  },
+  nl: {
+    title: 'Pagina niet gevonden',
+    text: 'Er is geen pagina op dit adres. Misschien is die verhuisd, of klopt de link niet.',
+    home: 'Naar de homepage',
+  },
+}
+
+/** How long a page that was not found stays in memory. Robots ask for a lot that is not there. */
+const keepNotFound = 60_000
+
+/** Tells a visitor that nothing is at an address, in the look of the default theme. */
+export function notFoundPage(db: Kysely<Database>, publicUrl: string): RequestHandler {
+  const kept = new Map<string, { until: number; made: Promise<MadePage> }>()
+  async function make(language: keyof typeof nothingHere) {
+    const { title, text, home } = nothingHere[language]
+    const homePage = await db
+      .selectFrom('pages')
+      .select('id')
+      .where('isHome', '=', true)
+      .where('published', 'is not', null)
+      .executeTakeFirst()
+    const words = (text: string) => [{ type: 'text' as const, text }]
+    return makePage(db, {
+      ...{ format: 1, title, description: '', language, hidden: true },
+      ...(await defaultTheme(db)),
+      blocks: [
+        { id: 'title', type: 'heading', level: 1, text: words(title) },
+        { id: 'text', type: 'text', lines: [{ text: words(text) }] },
+        ...(homePage
+          ? [
+              {
+                ...{ id: 'home', type: 'button' as const, text: words(home) },
+                ...{ link: `${siteOf(publicUrl)}/`, align: 'start' as const },
+              },
+            ]
+          : []),
+      ],
+    })
+  }
+  return async (request, response) => {
+    const language = request.acceptsLanguages('en', 'nl') === 'nl' ? 'nl' : 'en'
+    let page = kept.get(language)
+    if (!page || page.until < Date.now()) {
+      page = { until: Date.now() + keepNotFound, made: make(language) }
+      kept.set(language, page)
+      page.made.catch(() => kept.delete(language))
+    }
+    const { html, styles } = await page.made
+    response
+      .status(404)
+      .set(pageHeaders(styles, { scripts: [], data: [], frames: [] }))
+      .vary('Accept-Language')
+      .type('html')
+      .send(fillPage(html, publicUrl, { address: '', isHome: true }))
+  }
+}
+
+/**
+ * What the plugins of this page may load now. It is not stored, so a plugin that is gone gets
+ * nothing any more, and its block shows what it has without a script.
+ */
+function needsOf({ plugins: names = [] }: MadePage, { publicUrl, plugins }: Maker): PageNeeds {
+  const known = names.flatMap((name) => plugins.findPage(name) ?? [])
+  const all = (list: string[]) => [...new Set(list)]
+  const { origin } = new URL(publicUrl)
+  return {
+    scripts: all(
+      known.flatMap(({ script, plugin }) => (script ? origin + pluginPath(plugin) : [])),
+    ),
+    data: all(known.flatMap(({ websites }) => websites.data)),
+    frames: all(known.flatMap(({ websites }) => websites.frames)),
+  }
+}
+
 /** Fills in what someone only knows at a visit. The address of Vocator can change. */
-function fillPage(html: Pieces, publicUrl: string, address: string) {
-  const site = publicUrl.replace(/\/+$/, '')
-  return fillHtml(html, { 'page:site': site, 'page:url': `${site}/${address}` })
+function fillPage(html: Pieces, publicUrl: string, page: { address: string; isHome: boolean }) {
+  const site = siteOf(publicUrl)
+  return fillHtml(html, { 'page:site': site, 'page:url': site + pathOf(page) })
 }
 
 /** With the picture for social media, which is not in a block. */
@@ -382,15 +556,94 @@ const withShared = ({ blocks, picture }: PageContent) => ({
   blocks: picture ? [...blocks, { id: 'picture', type: 'image' as const, picture }] : blocks,
 })
 
-export async function makePage(db: Kysely<Database>, content: PageContent) {
+export async function makePage(
+  db: Kysely<Database>,
+  draft: PageContent,
+  plugins?: PluginBlocks,
+) {
+  const content = await withPatterns(db, draft)
+  // One mistake in a block of a plugin would leave no page at all, so such a block is left out.
+  const wrong = plugins ? findPagePluginProblems(content.blocks, plugins, 'drawing') : []
+  const leftOut = new Set(wrong.map(({ at }) => at))
   const { theme, css } = await themeOf(db, content)
-  return renderPage(content, { ...theme, css }, await picturesOf(db, withShared(content)))
+  const pictures = await picturesOf(db, withShared(content))
+  return renderPage(content, { ...theme, css }, pictures, plugins && { plugins, leftOut })
 }
 
-const problemsOf = async (db: Kysely<Database>, content: PageContent): Promise<Problem[]> => [
+const problemsOf = async (
+  db: Kysely<Database>,
+  content: PageContent,
+  plugins: PluginBlocks,
+): Promise<Problem[]> => [
   ...findPageProblems(content),
   ...(await findGone(db, withShared(content))),
+  ...findPagePluginProblems(content.blocks, plugins),
+  ...(await findPatternsNotForPages(db, content, plugins)),
 ]
+
+/** The synced patterns that are gone, or that have something a page cannot have. */
+async function findPatternsNotForPages(
+  db: Kysely<Database>,
+  { blocks }: PageContent,
+  plugins: PluginBlocks,
+) {
+  const patterns = await findBlocks(db, blocks)
+  return blocks.flatMap((block): Problem[] => {
+    if (block.type !== 'pattern') return []
+    const inside = patterns.get(block.pattern)
+    if (!inside) return [{ at: block.id, problem: 'pattern' }]
+    if (limitsOf(inside, plugins).onlyEmails) return [{ at: block.id, problem: 'only-emails' }]
+    const [first] = findPagePluginProblems(inside, plugins, 'drawing')
+    return first ? [{ ...first, at: block.id }] : []
+  })
+}
+
+/**
+ * Makes the published pages with this synced pattern again, after someone published it. Gives how
+ * many there are. The draft of a page says for itself when the pattern does not fit any more.
+ */
+export async function renewPages(
+  transaction: Kysely<Database>,
+  pattern: string,
+  plugins: PluginBlocks,
+) {
+  const place = JSON.stringify([{ type: 'pattern', pattern }])
+  const pages = await transaction
+    .selectFrom('pages')
+    .select(['id', 'published'])
+    .where(sql<boolean>`published -> 'blocks' @> ${place}::jsonb`)
+    .orderBy('id')
+    .forUpdate()
+    .execute()
+  for (const { id, published } of pages) {
+    const full = await withPatterns(transaction, published!)
+    if (limitsOf(full.blocks, plugins).onlyEmails) {
+      throw fail(
+        409,
+        'This pattern has something that only an email can have, and it is on a landing page.',
+        'pattern-on-pages',
+      )
+    }
+    if (!PageContent.safeParse(full).success) {
+      throw fail(400, 'A landing page with this pattern gets too long.', 'pattern-too-large')
+    }
+    // Its live version still has the block, so the new one would lose it.
+    if (findPagePluginProblems(full.blocks, plugins, 'drawing').length) {
+      throw fail(
+        409,
+        'A landing page with this pattern has a block of a plugin that does not work now.',
+        'pattern-plugin-gone',
+      )
+    }
+    await keepPagePictures(transaction, id, full)
+    await transaction
+      .updateTable('pages')
+      .set({ made: await makePage(transaction, full, plugins) })
+      .where('id', '=', id)
+      .execute()
+  }
+  return pages.length
+}
 
 /** Checks an address that someone chose. It can have been the old one of another page. */
 async function take(db: Kysely<Database>, address: string) {

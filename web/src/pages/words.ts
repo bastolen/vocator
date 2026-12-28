@@ -40,6 +40,25 @@ const en = {
   openPage: 'Open page',
   newTab: 'opens in a new tab',
 
+  // In a link
+  pickPage: 'Landing page',
+  pickPageNone: 'Choose a landing page',
+  notLive: 'not published yet',
+
+  // The home page
+  homePage: 'Home page',
+  makeHome: 'Use as home page',
+  stopHome: 'Stop using as home page',
+  homeTitle: (name: string) => `Use ${name} as the home page?`,
+  stopHomeTitle: (name: string) => `Stop using ${name} as the home page?`,
+  stopHomeText: (site: string) =>
+    `${site} then goes to the sign-in screen. The page keeps its own address.`,
+  homeText: (site: string) => `Visitors then get this page at ${site}.`,
+  homeDraft: 'That starts when you publish the page.',
+  homeInstead: (name: string) => `It comes in the place of ${name}, which keeps its own address.`,
+  isHome: 'The home page is changed',
+  noHome: 'There is no home page any more',
+
   // The draft and what is published
   version: 'Version',
   draft: 'Draft',
@@ -135,6 +154,23 @@ const nl: typeof en = {
   moved: 'Het adres is gewijzigd',
   openPage: 'Pagina openen',
   newTab: 'opent in een nieuw tabblad',
+
+  pickPage: 'Landingspagina',
+  pickPageNone: 'Kies een landingspagina',
+  notLive: 'nog niet gepubliceerd',
+
+  homePage: 'Homepage',
+  makeHome: 'Als homepage gebruiken',
+  stopHome: 'Niet meer als homepage gebruiken',
+  homeTitle: (name) => `${name} als homepage gebruiken?`,
+  stopHomeTitle: (name) => `${name} niet meer als homepage gebruiken?`,
+  stopHomeText: (site) =>
+    `${site} gaat dan naar het inlogscherm. De pagina houdt zijn eigen adres.`,
+  homeText: (site) => `Bezoekers krijgen deze pagina dan op ${site}.`,
+  homeDraft: 'Dat begint als je de pagina publiceert.',
+  homeInstead: (name) => `Die komt in de plaats van ${name}, die zijn eigen adres houdt.`,
+  isHome: 'De homepage is gewijzigd',
+  noHome: 'Er is geen homepage meer',
 
   version: 'Versie',
   draft: 'Concept',

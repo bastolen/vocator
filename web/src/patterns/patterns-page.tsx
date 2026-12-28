@@ -43,8 +43,15 @@ export function PatternsPage() {
   )
   const lastChange = ({ changedAt, changedBy }: PatternRow) =>
     by(when.moment(changedAt, phone), `\u2068${changedBy ?? someone}\u2069`)
-  const usedIn = ({ synced, emails }: PatternRow) =>
-    synced ? text.emails(emails, number(emails)) : text.copies
+  const usedIn = ({ synced, emails, pages }: PatternRow) =>
+    !synced
+      ? text.copies
+      : [
+          (emails > 0 || !pages) && text.emails(emails, number(emails)),
+          pages > 0 && text.pages(pages, number(pages)),
+        ]
+          .filter(Boolean)
+          .join(', ')
   return (
     <Page
       title={own.patterns}

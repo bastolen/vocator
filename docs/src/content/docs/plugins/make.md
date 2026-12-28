@@ -13,6 +13,7 @@ A plugin is an npm package. Copy
 | `package.json` | `"vocator"` holds the id of the plugin, its title, its place in [the menu](#the-menu), its [permissions](permissions.md) and its [activity](activity.md) |
 | `src/server.ts` | Exports a function that adds routes to an [Express](https://expressjs.com) router, at `/auth/api/plugins/<id>` |
 | `src/screen.tsx` | Exports a React component, shown at `/auth/plugins/<id>`, and [parts and types of fields for contacts](contacts.md), and [parts of the dashboard](dashboard.md) |
+| `src/page.ts` | Makes your blocks on [landing pages](page-blocks.md#javascript) do something |
 
 Leave out the file you do not need. `vite build` turns them into the `dist` folder that Vocator loads.
 
@@ -28,6 +29,7 @@ Your function in `server.ts` gets:
 | `record(…)` | Writes down in the [activity log](activity.md) what someone did |
 | `addMailProvider({ … })` | Adds [a service to send email with](email.md) |
 | `addEmailBlock('course', { … })` | Adds [a block to the email editor](email-blocks.md) |
+| `addPageBlock('countdown', { … })` | Adds [a block to landing pages](page-blocks.md) |
 | `addEmailPattern('new-course', { … })` | Adds [a pattern to the email editor](email-blocks.md#patterns) |
 | `addFormQuestion('mood', { … })` | Adds [a question for forms](form-questions.md) |
 | `addSpamCheck('links', …)` | Adds [a check for spam](form-questions.md#look-for-spam) in what people send with a form |

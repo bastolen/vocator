@@ -27,6 +27,8 @@ interface Named {
 export interface Uses {
   /** `draft` is whether the draft has it, and `version` the number of the newest version with it. */
   emails: (Named & { draft: boolean; version: number | null })[]
+  /** `published` is whether visitors get it now. */
+  pages: (Named & { published: boolean })[]
   templates: Named[]
   patterns: Named[]
 }
@@ -160,9 +162,10 @@ function Delete({
       </Dialog>
     )
   }
-  const { emails = [], templates = [], patterns = [] } = uses.data ?? {}
+  const { emails = [], pages = [], templates = [], patterns = [] } = uses.data ?? {}
   const names = [
     ...emails.map(({ id, name }) => ({ id, name: isolate(name) })),
+    ...pages.map(({ id, name }) => ({ id, name: text.inPage(isolate(name)) })),
     ...templates.map(({ id, name }) => ({ id, name: text.inTemplate(isolate(name)) })),
     ...patterns.map(({ id, name }) => ({ id, name: text.inPattern(isolate(name)) })),
   ]
