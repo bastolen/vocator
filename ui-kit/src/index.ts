@@ -68,6 +68,7 @@ export {
 } from './components/menus.tsx'
 export {
   fieldItems,
+  MergeTag,
   MergeTextField,
   type MergeTextFieldProps,
   type TextPart,

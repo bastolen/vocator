@@ -29,6 +29,12 @@ export interface Email {
   versions: Version[]
   /** Who the preview is filled in for. */
   people: { sample: Person; nobody: Person }
+  /** Who the email comes from. `null` when this Vocator has no sender yet. */
+  sender: {
+    name: string
+    address: string
+    service: { title: string; titles?: Record<string, string> }
+  } | null
 }
 
 /** What has a draft that saves by itself: an email, a pattern or a form. */

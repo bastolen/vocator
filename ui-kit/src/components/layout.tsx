@@ -16,6 +16,8 @@ export interface PageProps {
   back?: string
   /** Before the title, such as the `Avatar` of the person that the screen is about. */
   before?: ReactNode
+  /** One small button behind the title, such as an `IconButton` to change the name. */
+  titleAction?: ReactNode
   /** Right behind the title, such as how many there are. */
   count?: ReactNode
   /** Use wine only when people are moving on this screen right now. */
@@ -32,6 +34,7 @@ export function Page({
   actions,
   back,
   before,
+  titleAction,
   count,
   surface = 'white',
   compact,
@@ -82,6 +85,7 @@ export function Page({
               </div>
               {before && explanation}
             </div>
+            {titleAction && <div className="shrink-0">{titleAction}</div>}
           </div>
           {!before && explanation}
         </div>

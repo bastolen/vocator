@@ -1,4 +1,4 @@
-import { PaperPlaneTiltIcon } from '@phosphor-icons/react'
+import { PaperPlaneTiltIcon, PencilSimpleIcon } from '@phosphor-icons/react'
 import { api, MergeFieldsContext, useApi, useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
@@ -7,6 +7,7 @@ import {
   Field,
   FormErrors,
   goTo,
+  IconButton,
   Page,
   SelectField,
   Tabs,
@@ -16,6 +17,8 @@ import {
 } from '@vocator/ui-kit'
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
+import { renameCampaign } from '../../../server/src/utm.ts'
+import { Named } from '../forms/form-menu.tsx'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { Details } from './details.tsx'
@@ -120,7 +123,9 @@ function EditEmail({ email, reload, canEmail }: Props) {
   const navigate = useNavigate()
   const { tab, which, go } = useTab('details')
   const { draft, state } = useDraft(email)
-  const [open, setOpen] = useState<'publish' | 'test'>()
+  const [open, setOpen] = useState<'publish' | 'test' | 'rename'>()
+  /** Whether someone wants a name of only spaces. */
+  const [noName, setNoName] = useState(false)
   /** What was still missing when someone wanted to publish. `round` makes the list come back. */
   const [wanted, setWanted] = useState<{ problems: Problem[]; round: number }>()
   const { id, versions } = email
@@ -163,6 +168,16 @@ function EditEmail({ email, reload, canEmail }: Props) {
     if (aim && goTo(aim)) setAim(undefined)
   }, [aim, tab])
 
+  /** Saves by itself, like everything else in the draft. */
+  function rename(typed: string) {
+    const name = typed.trim()
+    setNoName(!name)
+    if (!name) return
+    const { name: old, content } = draft.get()
+    if (name !== old) draft.change({ name, content: renameCampaign(content, old, name) })
+    setOpen(undefined)
+  }
+
   async function putBack(version: Version) {
     if (!(await draft.flush())) return
     const json = { revision: draft.get().revision, version: version.id }
@@ -177,6 +192,13 @@ function EditEmail({ email, reload, canEmail }: Props) {
     <Page
       compact
       title={state.name.trim() || email.name}
+      titleAction={
+        <IconButton
+          icon={PencilSimpleIcon}
+          label={text.rename}
+          onClick={() => setOpen('rename')}
+        />
+      }
       back="/emails"
       intro={
         <span className="flex flex-wrap items-center gap-x-4 text-small">
@@ -231,7 +253,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
         ]}
       >
         {tab === 'details' && (
-          <Details draft={draft} name={state.name} content={content} errorOf={errorOf} />
+          <Details {...{ email, draft, content, errorOf }} {...state} />
         )}
         {tab === 'editor' && (
           <Write draft={draft} content={content} problems={problems} open={shown} say={say} />
@@ -253,6 +275,20 @@ function EditEmail({ email, reload, canEmail }: Props) {
           />
         )}
       </Tabs>
+      {open === 'rename' && (
+        <Named
+          title={text.rename}
+          name={state.name}
+          hint={text.nameHint}
+          busy={false}
+          problem={noName ? text.nameEmpty : undefined}
+          onClose={() => {
+            setNoName(false)
+            setOpen(undefined)
+          }}
+          onSave={rename}
+        />
+      )}
       {open === 'publish' && (
         <Publish
           number={number((newest ?? 0) + 1)}

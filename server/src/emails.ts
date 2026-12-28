@@ -179,6 +179,7 @@ export function emailsRouter({ db, allow, maker, mail, timeZone }: Options) {
         ...withSources({ subject, preview }),
       })),
       people: await findPeople(),
+      sender: (await mail.sender()) ?? null,
     })
   })
 

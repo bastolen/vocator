@@ -1,5 +1,5 @@
-import { PlusIcon } from '@phosphor-icons/react'
-import { Avatar, Button, Page } from '@vocator/ui-kit'
+import { PencilSimpleIcon, PlusIcon } from '@phosphor-icons/react'
+import { Avatar, Button, IconButton, Page } from '@vocator/ui-kit'
 import preview from '../.storybook/preview.tsx'
 
 /**
@@ -9,6 +9,7 @@ import preview from '../.storybook/preview.tsx'
  * - `actions` holds at most one `main` button, last in the row.
  * - `back` is for a screen inside another one.
  * - `before` is the picture of the person that the screen is about, and `count` is how many there are.
+ * - `titleAction` is one small button for the title itself, such as to change the name.
  * - Use `surface="wine"` only when people are moving on this screen right now, as in a live campaign. Everything else is white.
  * - A plugin's screen is one `Page`. Vocator puts its menu around it.
  *
@@ -46,6 +47,16 @@ export const Examples = meta.story(function Example() {
       <p>What is on the screen goes here.</p>
     </Page>
   )
+})
+
+export const ChangeTheName = meta.story({
+  args: {
+    title: 'Spring programme',
+    intro: 'The draft is saved',
+    back: '/',
+    titleAction: <IconButton icon={PencilSimpleIcon} label="Rename" />,
+    children: 'What is on the screen goes here.',
+  },
 })
 
 export const OnePerson = meta.story({

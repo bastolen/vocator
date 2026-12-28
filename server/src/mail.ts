@@ -19,6 +19,8 @@ export type SendMail = (mail: Email & { to: string; replyTo?: string }) => Promi
 export interface Mail {
   /** Whether there is something to send with. Screens then offer it. */
   canSend(): Promise<boolean>
+  /** Who the emails come from, and the service that sends them. */
+  sender(): Promise<MailSender | undefined>
   send: SendMail
   /** Sends an email that can be tried again. Gives what went wrong, or nothing. */
   attempt(mail: Parameters<SendMail>[0]): Promise<Failure | undefined>
@@ -36,6 +38,11 @@ export interface Failure {
 export interface Sender {
   name: string
   address: string
+}
+
+/** A sender, and the service that its emails go through. */
+export interface MailSender extends Sender {
+  service: { title: string; titles?: Record<string, string> }
 }
 
 /** What was wrong when an email could not be sent. The screens have a text for each. */
@@ -170,9 +177,20 @@ export function openMailSettings(open: Settings) {
  * Looks at the settings for every email, so a change counts at once. `otherwise` sends them when
  * nothing is set.
  */
-export function createMail(settings: MailSettings, otherwise?: SendMail): Mail {
+export function createMail(
+  settings: MailSettings,
+  otherwise?: SendMail,
+  /** Who the emails of `otherwise` come from. */
+  otherSender?: MailSender,
+): Mail {
   return {
     canSend: async () => Boolean(otherwise ?? (await settings.find())),
+    async sender() {
+      const found = await settings.find()
+      if (!found) return otherSender
+      const { title, titles } = found.service
+      return { ...found.from, service: { title, titles } }
+    },
     async send(mail) {
       const found = await settings.find()
       if (found) return found.service.send(found.values, { from: found.from, ...mail })

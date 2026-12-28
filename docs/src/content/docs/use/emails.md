@@ -11,10 +11,11 @@ HTML and use it somewhere else.
 
 ## Write an email
 
-1. Choose **New email** and give it a name. Only people who work in your Vocator see the name. When there
-   are [templates](#templates), choose what to start with.
+1. Choose **New email** and give it a name. Only people who work in your Vocator see the name. When you have
+   [themes](themes.md), choose one. It starts with the theme for new emails. When there are
+   [templates](#templates), choose what to start with.
 2. Under **Details**, write the subject and the preview text. The inbox shows the preview text after the
-   subject.
+   subject. **In the inbox** shows how that looks on a computer and on a phone, while you write.
 3. Under **Editor**, add blocks: a heading, a text, a list, a quote, a button, a table, details,
    preformatted text, social icons, columns, a group, a divider, a spacer, or one of the
    [blocks with pictures](#pictures). Or insert a [pattern](patterns.md) that you made before. Choose one at the side, or drag it to its place. **Search** finds blocks and patterns by their name.
@@ -35,9 +36,8 @@ number (`tel:`).
 ## Templates
 
 A template is an email that others can start from, with the blocks, pictures and text already in place.
-**New email** shows them with a small preview: first the ones that people saved, then those of each
-[theme](themes.md). Choose **Empty** to start with nothing. Without any template, Vocator only asks for a
-name.
+**New email** shows them with a small preview: the ones of the [theme](themes.md) that you chose, and the ones that
+people saved from an email with that theme. Choose **Empty** to start with nothing.
 
 The new email gets everything that is in the template, also its theme. After that, the two have nothing to
 do with each other: a change to one never reaches the other.
@@ -53,7 +53,7 @@ manage themes. A template of a theme goes away with that theme.
 
 If someone deleted a picture or the theme of a template, the new email still opens. The block says that its
 picture was deleted, and the settings of the email say it about the theme. The email keeps the look of a
-deleted theme until you choose another one.
+deleted theme until you choose another one. Its templates are in the list of every theme.
 
 ## Format text
 
@@ -200,26 +200,36 @@ Vocator tells you when something is wrong or does not work in an email. Until yo
 the CSS that worked. Many mail programs leave out a part of the CSS, so send yourself a test. The editor does not
 show rules of a theme for all elements of one kind, such as `h1 { }`. The preview does.
 
-## Reply-to address
+## Details of an email
 
-When someone answers the email, the answer goes to the address of the sender. For another address, write
-it under **Details**.
+**Details** has everything about an email that is not in the email itself.
+
+- **Name:** choose the pencil next to the title to change it.
+- **In the inbox:** shows the sender, the subject and the preview text. With **Shown with** you see the merge tags,
+  the details of a contact, those of a made-up person, or what someone gets of whom you know nothing.
+- **Sender:** who the email comes from, and the mail service that sends it. An administrator sets it under
+  [Email](email.md).
+- **Reply-to address:** when someone answers the email, the answer goes to the address of the sender. For another
+  address, write it here.
 
 ## UTM tags
 
-UTM tags are words behind a link, so the statistics of a website show where a visitor came from. Write
-them once under **Details**, and Vocator puts them behind every web link in the email:
+UTM tags are words behind a link, so the statistics of a website show where a visitor came from. They are under
+**Details**, and Vocator puts them behind every web link in the email. A new email has the first three already:
 
-| Field    | Tag            | For example   |
-| -------- | -------------- | ------------- |
-| Source   | `utm_source`   | `newsletter`  |
-| Medium   | `utm_medium`   | `email`       |
-| Campaign | `utm_campaign` | `spring-sale` |
-| Term     | `utm_term`     |               |
-| Content  | `utm_content`  |               |
+| Field    | Tag            | In a new email                                                    |
+| -------- | -------------- | ----------------------------------------------------------------- |
+| Source   | `utm_source`   | `newsletter`                                                      |
+| Medium   | `utm_medium`   | `email`                                                           |
+| Campaign | `utm_campaign` | The name of the email, so `spring-sale` for an email “Spring sale” |
+| Term     | `utm_term`     | Nothing. Choose **Add term or content** to use it                 |
+| Content  | `utm_content`  | Nothing. Choose **Add term or content** to use it                 |
 
-An empty field adds nothing. A link that already has a tag keeps its own. Your website needs its own
-program for statistics to read them.
+The campaign changes with the name of the email, until you write your own. **Follow the name** goes back. A template keeps
+its own source and medium, and a copy keeps all tags, with a campaign for its new name.
+
+Below the fields you see what a link of the email becomes. An empty field adds nothing. A link that already has a tag
+keeps its own. Your website needs its own program for statistics to read them.
 
 ## Columns
 

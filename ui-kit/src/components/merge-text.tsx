@@ -1,5 +1,5 @@
 import { PlusIcon } from '@phosphor-icons/react'
-import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type ClipboardEvent, type FormEvent, type ReactNode } from 'react'
 import { Button, IconButton } from './actions.tsx'
 import { cx } from './base.tsx'
 import { box, edge, FieldFrame, type FieldProps } from './fields.tsx'
@@ -30,6 +30,15 @@ export interface MergeTextFieldProps extends Omit<FieldProps, 'height' | 'invali
   onEnter?: () => void
   /** So `FormErrors` can go to it. */
   name?: string
+}
+
+/** A merge tag in a text that nobody can change, with the colors of `MergeTextField`. */
+export function MergeTag({ children }: { children: ReactNode }) {
+  return (
+    <span className="rounded-tag bg-[#fae1ea] box-decoration-clone px-0.5 text-[#7a1f45]">
+      <bdi>{children}</bdi>
+    </span>
+  )
 }
 
 /** Text with merge tags in it, written as {{contact:first_name|there}}. */

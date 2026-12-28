@@ -42,8 +42,8 @@ export function useVersions({ versions }: Email) {
 const addressOf = (id: string, page: string, which: string, more: Record<string, string> = {}) =>
   `/emails/${id}/${page}?${new URLSearchParams({ ...(!isDraft(which) && { version: which }), ...more })}`
 
-type Width = 'computer' | 'phone'
-type Shown = 'tags' | 'contact' | 'sample' | 'nobody'
+export type Width = 'computer' | 'phone'
+export type Shown = 'tags' | 'contact' | 'sample' | 'nobody'
 
 /**
  * The email in a frame, as the server makes it. It has its own address and headers. Nothing in it
@@ -116,6 +116,10 @@ export function Inbox({
   )
 }
 
+/** Where the server says what the inbox of a contact shows. */
+export const inboxAddress = (id: string, which: string, revision: string, contact: string) =>
+  addressOf(id, 'inbox', which, { contact, ...(isDraft(which) && { revision }) })
+
 /** The same for a contact. Only the server knows the details, and which ones to hide. */
 function InboxOf({
   id,
@@ -128,9 +132,8 @@ function InboxOf({
   revision: string
   contact: string
 }) {
-  const more = { contact, ...(isDraft(which) && { revision }) }
   const answer = useApi<{ subject: string; preview: string; hides: boolean }>(
-    addressOf(id, 'inbox', which, more),
+    inboxAddress(id, which, revision, contact),
   )
   const sent = useWords(sentWords)
   const words = (text: string) => [{ type: 'text' as const, text }]
