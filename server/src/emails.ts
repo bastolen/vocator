@@ -204,6 +204,7 @@ export function emailsRouter(options: Options) {
       .execute()
     const draft = await readContent(db, email.draft)
     const problems = await allProblemsOf(draft)
+    const senders = await mail.senders()
     response.json({
       ...{ ...email, draft, problems },
       versions: versions.map(({ subject, preview, ...version }) => ({
@@ -211,7 +212,9 @@ export function emailsRouter(options: Options) {
         ...withSources({ subject, preview }),
       })),
       people: await findPeople(),
-      sender: (await mail.sender()) ?? null,
+      senders: senders.all,
+      /** Who it comes from when it does not choose a sender itself. */
+      usualSender: senders[email.kind] ?? null,
       /** How opens count when the email itself says nothing about it. */
       usualOpens: (await following()).opens,
     })
@@ -448,7 +451,7 @@ export function emailsRouter(options: Options) {
     if (entry && !request.user.may('entries.view')) throw notAllowed()
     if (!(await mail.canSend()))
       throw fail(409, 'This Vocator cannot send email yet.', 'cannot-email')
-    const { name, subject, replyTo, html, plain, number } = await withLineIfNeeded(
+    const { name, kind, sender, subject, replyTo, html, plain, number } = await withLineIfNeeded(
       await findEmail(db, maker, id, version),
       lineFor,
     )
@@ -466,6 +469,7 @@ export function emailsRouter(options: Options) {
     try {
       await mail.send({
         to,
+        ...{ sender, kind },
         subject: `[Test] ${fillSubject(subject, person)}`.trim(),
         html: fillHtml(html, person),
         text: fill(plain, person),
@@ -542,8 +546,8 @@ export async function findEmail(
       .where('emailId', '=', id)
       .executeTakeFirst()
     if (!found) throw noVersion()
-    const { subject, preview, replyTo } = withSources(found.content)
-    return { ...found, subject, preview, replyTo, ...(await findHtml(db, version)) }
+    const { subject, preview, replyTo, sender } = withSources(found.content)
+    return { ...found, subject, preview, replyTo, sender, ...(await findHtml(db, version)) }
   }
   const email = await db
     .selectFrom('emails')
@@ -553,9 +557,9 @@ export async function findEmail(
   if (!email) throw noEmail()
   const { name, kind } = email
   const draft = await readContent(db, email.draft)
-  const { subject, preview, replyTo } = draft
+  const { subject, preview, replyTo, sender } = draft
   const { html, plain } = await finish(db, draft, await themeOf(db, draft), maker)
-  return { name, kind, number: undefined, subject, preview, replyTo, html, plain }
+  return { name, kind, number: undefined, subject, preview, replyTo, sender, html, plain }
 }
 
 /** Also what MJML says about code that someone wrote. */

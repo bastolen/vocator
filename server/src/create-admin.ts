@@ -63,7 +63,7 @@ export async function createAdmin(args: string[]) {
     const password = values.link ? undefined : await askPassword()
 
     const settings = createSettings(db, createVault(config.secret), config.env)
-    const mail = createMail(openMailSettings(settings))
+    const mail = createMail(openMailSettings(settings, db))
     const auth = createAuth({ ...config, db, mail })
     const id = await makeAdmin(db, email, name)
     if (password) {

@@ -24,8 +24,8 @@ docker compose up --detach
 | `SMTP_URL` | The mail server. Needs `MAIL_FROM` too | The one in **Settings**, **Email** |
 | `SES_REGION`, `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY` | [Amazon SES](#amazon-ses), in the place of a mail server. Needs `MAIL_FROM` too | The one in **Settings**, **Email** |
 | `MAILJET_API_KEY` and `MAILJET_SECRET_KEY` | [Mailjet](#mailjet), in the place of a mail server. Needs `MAIL_FROM` too | The one in **Settings**, **Email** |
-| `MAIL_FROM` | The sender of the emails | The one in **Settings**, **Email** |
-| `MAIL_DKIM_RECORD` | With SMTP, the [name of the DKIM record](../use/email.md#with-smtp), such as `mail._domainkey.example.com` | The one in **Settings**, **Email** |
+| `MAIL_FROM` | The first [sender](../use/email.md#senders) of the emails | The one in **Settings**, **Email** |
+| `MAIL_DKIM_RECORD` | With SMTP, the [name of the DKIM record](../use/email.md#with-smtp) for the sender in `MAIL_FROM`, such as `mail._domainkey.example.com` | The one in **Settings**, **Email** |
 | `MAIL_PER_SECOND` | The [most emails per second](../use/email.md#sending-speed) to contacts, from 1 to 1000 | The one in **Settings**, **Email**, or 10 |
 | `MAIL_OPENS` | How [opens](../use/email.md#opens-and-clicks) of emails to contacts count: `person`, `totals` or `off` | The one in **Settings**, **Email**, or `totals` |
 | `MAIL_CLICKS` | Whether new emails follow [clicks](../use/email.md#opens-and-clicks): `on` or `off` | The one in **Settings**, **Email**, or `on` |
@@ -84,7 +84,10 @@ Nothing may come after the server and port, because settings there can switch of
 a `?`, `#` or `/` in the password as `%3F`, `%23` or `%2F`. If `SMTP_URL` or `MAIL_FROM` is not right,
 Vocator does not start, and its log says why.
 
-With only `MAIL_FROM`, Vocator uses that sender with the service from **Settings**.
+With only `MAIL_FROM`, you choose the mail service of that sender in **Settings**.
+
+What is in `.env` becomes the first mail service and sender, and the default until you choose another one. There can be one
+of each. You add [others](../use/email.md#senders) in Vocator.
 
 ### Amazon SES
 

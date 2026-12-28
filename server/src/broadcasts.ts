@@ -417,22 +417,24 @@ export function createBroadcasts(options: Options) {
       const problems = new Map<SendProblem, number>()
       let tried = 0
       let sent = 0
-      let isServiceBusy = false
+      const busy = new Set<string>()
       while (!signal.aborted) {
         await pauseClosed(db)
         await beginAll()
         const results = await sending.sendSome(
-          // When the service takes nothing, the rest of a broadcast stays for the next minute.
-          isServiceBusy ? sql<SqlBool>`broadcast_id is null` : isForCommand,
+          // When its service takes nothing, the rest of a broadcast stays for the next minute. Another
+          // one can have another service.
+          sql<SqlBool>`${isForCommand}
+            and (broadcast_id is null or broadcast_id <> all(${[...busy]}::uuid[]))`,
           { signal },
         )
         await finish()
         if (!results) break
-        for (const { went, problem, isServiceBusy: isBusy } of results) {
+        for (const { went, problem, isServiceBusy, broadcastId } of results) {
           tried++
           if (went) sent++
           if (problem) problems.set(problem, (problems.get(problem) ?? 0) + 1)
-          if (isBusy) isServiceBusy = true
+          if (isServiceBusy && broadcastId) busy.add(broadcastId)
         }
       }
       if (stuck) log.log(`Not clear whether they were sent: ${stuck}.`)

@@ -344,6 +344,8 @@ export const Content = z
     subject: PlainParts,
     /** What the inbox shows after the subject. */
     preview: PlainParts,
+    /** The id of who it comes from. Without it, that is the default for its kind. */
+    sender: z.union([z.uuid().toLowerCase(), z.literal('env')]).optional(),
     /** Where answers go. Without it, that is the sender. */
     replyTo: Words(254).optional(),
     utm: Utm.optional(),

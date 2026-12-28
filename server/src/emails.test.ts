@@ -136,10 +136,10 @@ test('every route needs its permission', async () => {
 
 test('a new email has UTM tags, and its campaign follows the name', async () => {
   const id = await make('Spring & summer')
-  const { draft, sender } = await read(id)
+  const { draft, senders, usualSender } = await read(id)
   const utm = { source: 'newsletter', medium: 'email', campaign: 'spring-summer' }
   expect(draft.utm).toEqual(utm)
-  expect(sender).toBe(null)
+  expect({ senders, usualSender }).toEqual({ senders: [], usualSender: null })
   const copy = async (name: string) => {
     const response = await send(`${path}/${id}/copy`, { json: { name } })
     return (await read((await response.json()).id)).draft.utm

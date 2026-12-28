@@ -8,8 +8,8 @@ import { record } from './activity.ts'
 import type { FindTxt } from './dns.ts'
 import { checkDkim, checkDmarc, checkSpf } from './domain-records.ts'
 import { fail } from './errors.ts'
-import type { MailSettings } from './mail.ts'
-import { inEnv as fromEnv, type Settings } from './settings.ts'
+import type { Account, MailSettings, SavedSender } from './mail.ts'
+import { changedMeanwhile, inEnv as fromEnv, type Settings } from './settings.ts'
 
 export const domainParts = ['spf', 'dkim', 'dmarc'] as const
 export type DomainPartName = (typeof domainParts)[number]
@@ -24,6 +24,7 @@ declare module '@vocator/plugin-kit/server' {
       result: ColumnType<Result, string, string>
       checkedAt: Generated<Date>
       dismissed: ColumnType<Dismissed, string | undefined, string>
+      dkimName: Generated<string>
     }
   }
 }
@@ -45,17 +46,19 @@ const DkimName = z
     'has to be the name of a DNS record, such as mail._domainkey.example.com',
   )
 
-/** Only the mail server knows this name. Other services tell it themselves. */
+/** For the sender in .env. The others have it with the last result. */
 const openDkimName = (settings: Settings) =>
   settings({ name: 'mail.dkim', settings: { name: { env: 'MAIL_DKIM_RECORD', rule: DkimName } } })
 
-const ChangeDkim = z.object({
+const OfSender = z.object({ sender: z.string() })
+
+const ChangeDkim = OfSender.extend({
   name: z.string(),
-  /** Of the setting that they saw. */
-  version: z.int(),
+  /** What they saw. */
+  was: z.string(),
 })
 
-const Dismiss = z.object({
+const Dismiss = OfSender.extend({
   part: z.enum(domainParts),
   /** What they saw, so nobody dismisses a warning that is new. */
   seen: z.string(),
@@ -72,32 +75,56 @@ interface Options {
 
 /** Looks whether inboxes can trust emails from the domain of the sender. It never stops an email. */
 export function createDomainCheck({ db, allow, settings, mail, findTxt }: Options) {
-  const dkimName = openDkimName(settings)
+  const dkimInEnv = openDkimName(settings).env?.name
 
-  /** The domain that Vocator sends from. There is none for a server on the own network. */
-  async function current() {
-    const found = await mail.find()
-    if (!found) return
-    const { address } = found.from
+  /**
+   * The domain and the mail service of a sender, which two senders can share. There is none for a
+   * server on the own network.
+   */
+  function targetOf(sender: SavedSender, accounts: Account[]) {
+    const account = accounts.find(({ id }) => id === sender.service)
+    if (!account?.service || !account.values) return
+    const { address, inEnv } = sender
     const domain = domainToASCII(address.slice(address.lastIndexOf('@') + 1)).toLowerCase()
     if (!domain.includes('.') || /^[\d.]+$/.test(domain)) return
-    return { ...found, address, domain }
+    const { id: accountId, service, values } = account
+    return { accountId, service, values, address, domain, inEnv }
   }
-  type Current = NonNullable<Awaited<ReturnType<typeof current>>>
+  type Target = NonNullable<ReturnType<typeof targetOf>>
 
-  const saved = ({ domain, service }: Current) =>
+  async function findTarget(id: string) {
+    const sender = (await mail.senders()).find((sender) => sender.id === id)
+    return sender && targetOf(sender, await mail.accounts())
+  }
+
+  /** Every domain once for each mail service, with the senders that it is for. */
+  async function allTargets() {
+    const accounts = await mail.accounts()
+    const all = new Map<string, Target & { senders: string[] }>()
+    for (const sender of await mail.senders()) {
+      const target = targetOf(sender, accounts)
+      if (!target) continue
+      const key = `${target.domain} ${target.accountId}`
+      const known = all.get(key)
+      if (known) known.senders.push(sender.id)
+      else all.set(key, { ...target, senders: [sender.id] })
+    }
+    return [...all.values()]
+  }
+
+  const saved = ({ domain, accountId }: Target) =>
     db
       .selectFrom('domainChecks')
       .selectAll()
       .where('domain', '=', domain)
-      .where('service', '=', service.id)
+      .where('service', '=', accountId)
       .executeTakeFirst()
 
   /** Without an answer of the DNS, that part is unknown. */
   const look = (part: Promise<DomainPart>) =>
     part.catch((): DomainPart => ({ state: 'unknown', why: 'dns' }))
 
-  async function checkSender({ service, values, address, domain }: Current) {
+  async function checkSender({ service, values, address, domain }: Target, name?: string) {
     if (service.checkDomain) {
       return service.checkDomain(values as Record<string, string>, { address, domain }, { findTxt })
         .catch((error) => {
@@ -108,7 +135,6 @@ export function createDomainCheck({ db, allow, settings, mail, findTxt }: Option
           return { spf: part, dkim: part }
         })
     }
-    const name = (await dkimName.read())?.name
     const record = name?.includes('.') ? name : `${name}._domainkey.${domain}`
     const [spf, dkim] = await Promise.all([
       look(checkSpf(domain, findTxt)),
@@ -117,16 +143,16 @@ export function createDomainCheck({ db, allow, settings, mail, findTxt }: Option
     return { spf, dkim }
   }
 
-  async function check(now: Current) {
+  async function check(now: Target, name?: string) {
     const [sender, dmarc] = await Promise.all([
-      checkSender(now),
+      checkSender(now, name),
       look(checkDmarc(now.domain, findTxt)),
     ])
     const { spf, dkim } = sender
     const result = JSON.stringify({ spf, dkim, dmarc } satisfies Result)
     return db
       .insertInto('domainChecks')
-      .values({ domain: now.domain, service: now.service.id, result })
+      .values({ domain: now.domain, service: now.accountId, result })
       .onConflict((conflict) =>
         conflict.columns(['domain', 'service']).doUpdateSet({ result, checkedAt: sql`now()` }),
       )
@@ -134,20 +160,21 @@ export function createDomainCheck({ db, allow, settings, mail, findTxt }: Option
       .executeTakeFirstOrThrow()
   }
 
+  const dkimNameOf = ({ inEnv }: Target, row?: { dkimName: string }) =>
+    (inEnv && dkimInEnv) || row?.dkimName || ''
+
   /** What is known, or a new look when that is too old. */
-  async function read(age: number) {
-    const now = await current()
-    if (!now) return
-    const old = await saved(now)
+  async function read(target: Target, age: number) {
+    const old = await saved(target)
     const isFresh = old && Date.now() - old.checkedAt.getTime() < age
-    return { ...now, row: isFresh ? old : await check(now) }
+    return isFresh ? old : check(target, dkimNameOf(target, old))
   }
 
-  async function show(age: number) {
-    const found = await read(age)
-    if (!found) return null
-    const { domain, service, row } = found
-    const { version, values } = await dkimName.saved()
+  async function show(sender: string, age: number) {
+    const target = await findTarget(sender)
+    if (!target) return null
+    const { domain, service, inEnv } = target
+    const row = await read(target, age)
     const parts = domainParts.map((name) => {
       const part = row.result[name]
       const seen = markOf(part)
@@ -158,27 +185,26 @@ export function createDomainCheck({ db, allow, settings, mail, findTxt }: Option
       // The other services say it themselves.
       dkimName: service.checkDomain
         ? null
-        : {
-            name: dkimName.env?.name ?? values?.name ?? '',
-            ...{ version, inEnv: Boolean(dkimName.env) },
-          },
+        : { name: dkimNameOf(target, row), inEnv: Boolean(inEnv && dkimInEnv) },
     }
   }
 
   const router = Router()
-  router.get('/', allow('mail.view'), async (_request, response) => {
-    response.json({ check: await show(freshFor) })
+  router.get('/', allow('mail.view'), async (request, response) => {
+    const { sender } = OfSender.parse(request.query)
+    response.json({ check: await show(sender, freshFor) })
   })
 
-  router.post('/', allow('mail.view'), async (_request, response) => {
-    response.json({ check: await show(leastTime) })
+  router.post('/', allow('mail.view'), async (request, response) => {
+    const { sender } = OfSender.parse(request.body)
+    response.json({ check: await show(sender, leastTime) })
   })
 
   /** A warning stays away for everyone, until the result is another one. */
   router.put('/dismissed', allow('mail.edit'), async (request, response) => {
-    const { part, seen, dismissed } = Dismiss.parse(request.body)
-    const now = await current()
-    const row = now && (await saved(now))
+    const { sender, part, seen, dismissed } = Dismiss.parse(request.body)
+    const target = await findTarget(sender)
+    const row = target && (await saved(target))
     if (!row || markOf(row.result[part]) !== seen) {
       throw fail(409, 'The result is another one now.', 'changed-meanwhile')
     }
@@ -201,41 +227,71 @@ export function createDomainCheck({ db, allow, settings, mail, findTxt }: Option
   })
 
   router.put('/dkim', allow('mail.edit'), async (request, response) => {
-    const { name: typed, version } = ChangeDkim.parse(request.body)
-    if (dkimName.env) throw fromEnv()
+    const { sender, name: typed, was } = ChangeDkim.parse(request.body)
+    const target = await findTarget(sender)
+    if (!target) throw fail(409, 'This sender has no domain to check.', 'changed-meanwhile')
+    if (target.inEnv && dkimInEnv) throw fromEnv()
     const { data: name, error } = DkimName.safeParse(typed)
     if (error) throw fail(400, `The name ${error.issues[0]!.message}.`, 'bad-dkim-name')
     await db.transaction().execute(async (transaction) => {
-      await dkimName.save(transaction, { name }, version)
+      const changed = await transaction
+        .updateTable('domainChecks')
+        // Makes the next one look again. What someone dismissed stays.
+        .set({ dkimName: name, checkedAt: new Date(0) })
+        .where('domain', '=', target.domain)
+        .where('service', '=', target.accountId)
+        .where('dkimName', '=', was)
+        .returning('domain')
+        .executeTakeFirst()
+      if (!changed) throw changedMeanwhile()
       await record(transaction, {
         ...{ kind: 'mail.dkim', userId: request.user.id, address: request.ip },
-        details: { to: name },
+        details: { to: name, domain: target.domain },
       })
     })
-    await forget()
     response.json({})
   })
 
-  /** Makes the next one look again. What someone dismissed stays. */
-  const forget = () =>
+  /** Makes the next one look again, after a change of a mail service. */
+  const forget = (service: string) =>
     db
       .updateTable('domainChecks')
       .set({ checkedAt: new Date(0) })
+      .where('service', '=', service)
       .execute()
 
   return {
     router,
     forget,
-    /** For the command. Gives the parts that need attention, or nothing without a domain. */
+    /** For the command. Gives the parts of each domain that need attention. */
     async run() {
-      const found = await read(0)
-      return found && { domain: found.domain, wrong: wrongIn(found.row) }
+      const found: { domain: string; wrong: DomainPartName[] }[] = []
+      // One by one, because a mail service does not like many questions at once.
+      for (const target of await allTargets()) {
+        found.push({ domain: target.domain, wrong: wrongIn(await read(target, 0)) })
+      }
+      return found
     },
-    /** What the last check found, without a new look. */
+    /** What the last check found for each sender, without a new look. */
+    async states() {
+      const states = new Map<string, 'good' | 'wrong'>()
+      for (const target of await allTargets()) {
+        const row = await saved(target)
+        const state = row && (wrongIn(row).length ? 'wrong' : 'good')
+        if (state) for (const sender of target.senders) states.set(sender, state)
+      }
+      return states
+    },
+    /** The same for the dashboard, with only what is wrong. */
     async wrong() {
-      const now = await current()
-      const row = now && (await saved(now))
-      return row && { domain: row.domain, wrong: wrongIn(row) }
+      const found: { domain: string; sender: string; wrong: DomainPartName[] }[] = []
+      for (const target of await allTargets()) {
+        const row = await saved(target)
+        const wrong = row ? wrongIn(row) : []
+        const { domain, senders } = target
+        if (wrong.length) found.push({ domain, sender: senders[0]!, wrong })
+      }
+      return found
     },
   }
 }

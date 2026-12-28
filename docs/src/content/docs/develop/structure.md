@@ -29,6 +29,9 @@ sidebar:
   rule for both. See `smtp.ts` for an example. A new name also goes in `compose.yaml`.
 - **Email.** `mail.ts` has the interface for a way to send, and `smtp.ts` is one with its own form. One with only
   a few fields, such as `ses.ts`, looks just like [that of a plugin](../plugins/email.md).
+  Those are the kinds. What someone set up is in `mail_services`, with its settings in `settings` as `mail.<id>`, and who
+  emails come from is in `mail_senders`. What is in `.env` has the id `env` and is in neither. An email that says no
+  `sender` gets the default for its `kind`, and `find` in `mail.ts` decides that.
 - **Addresses.** Everything for users is under `/auth`, with its data under `/auth/api`. `/api/v1` is
   the [API](../api/start.md) for other systems. `redirects.ts` decides what a visitor sees first.
 - **Sending.** Every email to a contact goes through `send` in `sending.ts`, also those of plugins. It keeps each one
@@ -42,7 +45,7 @@ sidebar:
   counts everything for the screens.
 - **Bounces.** `mail-reports.ts` takes the reports of mail services under `/webhooks/mail`, and `bounces.ts` decides what
   they change. The mail provider reads them, such as `ses.ts` with `sns.ts` for the signature of Amazon. Everything finds
-  its email with `service_id`, which is the name of the service and the id that it gave.
+  its email with `service_id`, which is the id in `mail_services` and the id that the service gave.
 - **Domain check.** `domain-records.ts` judges the records in the DNS, and `domain-check.ts` keeps the last result for each
   domain and mail service, with the warnings that someone dismissed. A mail provider with `checkDomain` answers for SPF
   and DKIM itself.

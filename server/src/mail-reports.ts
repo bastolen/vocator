@@ -70,12 +70,12 @@ export function mailReportsRouter({
     express.text({ type: () => true, limit: '5mb' }),
     async ({ params, headers, body }, response) => {
       const service = String(params.service)
-      const way = settings.ways.find((way) => way.service.id === service)
-      const reports = way?.service.reports
-      const values = reports && (await way.store.read())
-      if (!reports || !values || !(await address.isRight(String(params.key)))) {
+      // First the secret, so nobody else can make Vocator read settings.
+      const account = (await address.isRight(String(params.key))) && (await settings.account(service))
+      if (!account || !account.values || !account.service?.reports) {
         return void response.status(404).end()
       }
+      const { values, service: { reports } } = account
       let found: MailReport[]
       try {
         found = await reports.read(values as Record<string, string>, {

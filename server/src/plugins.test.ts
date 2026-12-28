@@ -993,17 +993,19 @@ test('a plugin adds a service to send email with, which Vocator keeps like its o
   onTestFinished(vocator.stop)
   const send = await vocator.logInAsAdmin()
   const read = async (one = send) => (await one('/auth/api/mail')).json()
-  const ids = (await read()).services.map(({ id }: { id: string }) => id)
+  const ids = (await read()).kinds.map(({ id }: { id: string }) => id)
   expect(ids).toEqual(['smtp', 'ses', 'mailjet', 'plugin.pigeon'])
 
   const save = async (typed: object) => {
     const sender = { name: '', address: 'vocator@example.com' }
-    const json = { service: 'plugin.pigeon', typed, sender, version: (await read()).version }
-    return (await send('/auth/api/mail', { method: 'PUT', json })).json()
+    const [now] = (await read()).services
+    const json = { kind: 'plugin.pigeon', name: '', typed, sender, version: now?.version }
+    const path = `/auth/api/mail/services${now ? `/${now.id}` : ''}`
+    return (await send(path, { method: now ? 'PUT' : 'POST', json })).json()
   }
   expect(await save({ loft: 'roof', key: 'wrong' })).toMatchObject({ code: 'mail-key' })
   expect(await save({ loft: 'Roof 1', key: 'coo' })).toMatchObject({ code: 'check-setting:loft' })
-  expect(await save({ loft: 'roof', key: 'coo coo' })).toEqual({ to: 'admin@example.com' })
+  expect(await save({ loft: 'roof', key: 'coo coo' })).toMatchObject({ to: 'admin@example.com' })
   // Without a change it sends nothing. A second email would come behind the first in this file.
   expect(await save({ loft: 'roof', key: '' })).toEqual({})
   expect(await save({ loft: 'roof', key: 'coo coo' })).toEqual({})
@@ -1017,8 +1019,10 @@ test('a plugin adds a service to send email with, which Vocator keeps like its o
   expect(mail.attachments).toMatchObject([{ contentType: 'image/png', cid: 'header' }])
   expect(mail.attachments[0].base64.length).toBeGreaterThan(100)
   const now = await read()
-  expect(now).toMatchObject({ service: 'plugin.pigeon', gone: false })
-  expect(now.services[3]).toMatchObject({ titles: { nl: 'Duif' }, saved: { loft: 'roof' } })
+  expect(now.kinds[3]).toMatchObject({ titles: { nl: 'Duif' } })
+  expect(now.services).toMatchObject([
+    { kind: 'plugin.pigeon', gone: false, saved: { loft: 'roof' } },
+  ])
   const rows = await db.selectFrom('settings').selectAll().execute()
   expect(JSON.stringify([now, rows, warn.mock.calls])).not.toContain('coo coo')
 
@@ -1026,8 +1030,12 @@ test('a plugin adds a service to send email with, which Vocator keeps like its o
   removePlugin(pluginsDir, 'pigeon')
   const next = await startVocator({ db, pluginsDir })
   onTestFinished(next.stop)
-  expect(await read(await next.logInAsAdmin())).toMatchObject({ gone: true })
+  expect(await read(await next.logInAsAdmin())).toMatchObject({
+    services: [{ kind: 'plugin.pigeon', gone: true }],
+  })
   expect((await (await next.visitor('/auth/api/session')).json()).canEmail).toBe(false)
+  await db.deleteFrom('mailSenders').execute()
+  await db.deleteFrom('mailServices').execute()
   await db.deleteFrom('settings').where('name', 'like', 'mail.%').execute()
 })
 
@@ -1046,8 +1054,8 @@ test.each([
   expect(plugins).toContainEqual(
     expect.objectContaining({ id, error: expect.stringContaining(message) }),
   )
-  const { services } = await (await get('/auth/api/mail')).json()
-  expect(services.map(({ id }: { id: string }) => id)).toEqual(['smtp', 'ses', 'mailjet'])
+  const { kinds } = await (await get('/auth/api/mail')).json()
+  expect(kinds.map(({ id }: { id: string }) => id)).toEqual(['smtp', 'ses', 'mailjet'])
 })
 
 test('a plugin adds a card and a column to contacts', async () => {
@@ -1574,7 +1582,7 @@ test('a mail service of a plugin tells what came back, and another plugin hears 
     return response.json()
   }
   const { services } = await read('/mail')
-  const { reports } = services.find(({ title }: { title: string }) => title === 'Stork')
+  const { reports } = services.find(({ inEnv }: { inEnv: boolean }) => inEnv)
   expect(reports).toMatchObject({ steps: ['Feed it'], canTurnOn: false })
 
   const { id: emailId } = await read('/emails', { name: 'Coo', kind: 'service' })

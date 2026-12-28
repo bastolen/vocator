@@ -196,7 +196,7 @@ export async function createApp({
   const vault = createVault(secret)
   const settings = createSettings(db, vault, env)
   const country = openCountry(settings)
-  const mailSettings = openMailSettings(settings)
+  const mailSettings = openMailSettings(settings, db)
   const timeZone = openTimeZone(settings)
   const formWebsites = openFormWebsites(settings)
   const pace = openPace(settings)

@@ -68,7 +68,7 @@ test('each permission opens its own part and nothing else', async () => {
   }
   for (const permission of Object.keys(allowed)) {
     const someone = await vocator.logInWithRole({ [permission]: 'all' })
-    await expectRefused(someone('/auth/api/mail', put({})))
+    await expectRefused(someone('/auth/api/mail/defaults', put({})))
     for (const [key, ask] of Object.entries(allowed)) {
       if (key !== permission) await expectRefused(ask(someone))
     }

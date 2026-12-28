@@ -237,8 +237,8 @@ const consequences: Partial<Record<CommandName, { text: string; nl: string }>> =
     nl: 'Oude inzendingen en vermoedelijke spam van formulieren worden niet verwijderd.',
   },
   'domain:check': {
-    text: 'Nobody hears when something changes in the domain of the sender.',
-    nl: 'Niemand hoort het als er iets verandert in het domein van de afzender.',
+    text: 'Nobody hears when something changes in the domain of a sender.',
+    nl: 'Niemand hoort het als er iets verandert in het domein van een afzender.',
   },
   'cleanup:run': {
     text: 'Old data stays longer than it should.',
@@ -516,23 +516,22 @@ export const coreParts = (activityDays: number, plugins: Plugin[]): Source[] => 
   { id: 'activity', version: '1', permission: 'activity.view', load: activity(activityDays, plugins) },
 ]
 
-/** The domain of the sender, as the last check found it. */
+/** The domains of the senders, as the last check found them. */
 async function wrongDomain(domains: Pick<DomainCheck, 'wrong'>): Promise<AttentionRow[]> {
   const found = await domains.wrong()
-  if (!found?.wrong.length) return []
-  const list = (language: string) =>
-    new Intl.ListFormat(language).format(found.wrong.map((part) => part.toUpperCase()))
-  return [
-    {
-      ...{ level: 'warning', icon: 'email', to: '/settings/email' },
+  return found.map(({ domain, sender, wrong }): AttentionRow => {
+    const list = (language: string) =>
+      new Intl.ListFormat(language).format(wrong.map((part) => part.toUpperCase()))
+    return {
+      ...{ level: 'warning', icon: 'email', to: `/settings/email/senders/${sender}` },
       text: 'Emails from {domain} can end up in spam',
       texts: { nl: 'E-mails van {domain} kunnen in de spam komen' },
-      values: { domain: found.domain },
+      values: { domain },
       detail: `Not right yet: ${list('en-GB')}.`,
       details: { nl: `Nog niet goed: ${list('nl')}.` },
-      ...{ action: 'Open email settings', actions: { nl: 'E-mailinstellingen openen' } },
-    },
-  ]
+      ...{ action: 'Open sender', actions: { nl: 'Afzender openen' } },
+    }
+  })
 }
 
 /** What is under "Needs attention". */
