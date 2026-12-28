@@ -39,6 +39,16 @@ declare module '@vocator/plugin-kit/server' {
       liveByName: string | null
       liveAt: Generated<Date>
       gone: Generated<number>
+      endsAt: Date | null
+      language: string | null
+    }
+    campaignKeptStarts: {
+      id: Generated<string>
+      campaignId: string
+      contactId: string
+      context: Context
+      once: string
+      at: Generated<Date>
     }
     campaignRuns: {
       id: Generated<string>
@@ -54,6 +64,8 @@ declare module '@vocator/plugin-kit/server' {
       failingSince: Date | null
       problem: string | null
       failed: Generated<boolean>
+      failedAt: Date | null
+      skip: Generated<boolean>
       endedAt: Date | null
       reason: EndReason | null
     }
