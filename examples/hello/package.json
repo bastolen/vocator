@@ -188,6 +188,10 @@
         "titles": {
           "nl": "Laatste groeten"
         },
+        "description": "Who was greeted last.",
+        "descriptions": {
+          "nl": "Wie het laatst begroet is."
+        },
         "permission": "view"
       }
     ]

@@ -33,7 +33,7 @@ contacts sees only those in the graph, and no imports.
 | **Recent activity** | The last entries of the [activity log](activity.md), without IP addresses | People who may see the activity log |
 
 Each part shows at most five rows. The link under it opens the page with everything. A [plugin](../plugins/dashboard.md)
-can add its own parts.
+can add its own parts. You can [arrange](#arrange-your-dashboard) them.
 
 Under **Needs attention** are:
 
@@ -42,6 +42,26 @@ Under **Needs attention** are:
 - [possible duplicates](duplicates.md) that wait for someone to compare them
 
 It says so when nothing needs your attention.
+
+## Arrange your dashboard
+
+Choose **Arrange** to change which parts you see and where. Only you see these changes. The graph with new contacts
+always stays at the top.
+
+- **Move a part** by dragging the six dots before its title, also to the other column. With the keyboard, press
+  <kbd>Enter</kbd> on the six dots, move the part with the arrow keys and press <kbd>Enter</kbd> again.
+  <kbd>Escape</kbd> puts it back. The menu with the three dots has **Move up**, **Move down** and **Move to the other
+  column**.
+- **Remove** takes a part off your dashboard. You can add it again later.
+- **Add a part** shows what you can add, with a line about each part.
+- **Back to default** undoes everything you arranged.
+
+Vocator saves each change right away. **Done** goes back to the usual dashboard. On a phone the parts are under each
+other: first those of the left column, and then those of the right column.
+
+When you never arranged anything, a new part of Vocator or of a plugin shows up by itself. After that, you find it under
+**Add a part** with the label **New**. A part that you may not see any more, or of a plugin that is off, comes back in
+the same place when that changes.
 
 ## How new the numbers are
 

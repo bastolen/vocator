@@ -1,4 +1,4 @@
-import { UploadSimpleIcon, UserPlusIcon } from '@phosphor-icons/react'
+import { SquaresFourIcon, UploadSimpleIcon, UserPlusIcon } from '@phosphor-icons/react'
 import { useApi, useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
@@ -11,35 +11,54 @@ import {
   useLanguage,
   useWords,
 } from '@vocator/ui-kit'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import type { DashboardLayout } from '../../../server/src/dashboard-layout.ts'
 import type { NewContacts } from '../../../server/src/dashboard-parts.ts'
 import { contactWords } from '../contacts/words.ts'
 import { Mark } from '../mark.tsx'
 import { useOpenOver } from '../over.ts'
 import { PartFrame, usePluginParts, type AddedPart } from '../plugin-parts.tsx'
-import { useWide } from '../use-phone.ts'
 import { words } from '../words.ts'
+import { Arrangement, type PartInfo } from './arrange.tsx'
 import { coreParts } from './core-parts.tsx'
 import { NotUpdated, Part, Updated } from './part.tsx'
-import { usePart } from './use-part.ts'
+import { AnswersContext, usePart } from './use-part.ts'
 import { dashboardWords } from './words.ts'
 
 /** The first page after signing in. The server says which parts this person sees. */
 export function DashboardPage({ account }: { account: ReactNode }) {
   const own = useWords(words)
   const text = useWords(dashboardWords)
-  const shown = useApi<{ bar: boolean; parts: string[] }>('/dashboard')
-  const wide = useWide()
+  const answer = useApi<DashboardLayout & { bar: boolean }>('/dashboard')
+  /** Newer than the answer, after someone arranged something. */
+  const [saved, setSaved] = useState<DashboardLayout>()
+  const [arranging, setArranging] = useState(false)
+  const [answers] = useState(() => new Map())
   const added = usePluginParts('dashboard.part')
-  const partOf = (id: string) => {
+  const { data } = answer
+  const layout = saved ?? data
+  const infos: PartInfo[] = [
+    ...Object.keys(coreParts).map((id) => ({
+      ...{ id, description: text.about[id] },
+      title: text[id as 'attention' | 'segments' | 'imports' | 'form-entries' | 'activity'],
+    })),
+    ...added.map(({ id, title, description }) => ({ id, title, description })),
+  ]
+  const show = (id: string) => {
     const Core = coreParts[id]
     if (Core) return <Core key={id} />
     const part = added.find((part) => part.id === id)
     return part && <PluginPart key={id} part={part} />
   }
+  const canArrange = Boolean(layout && (layout.columns.flat().length || layout.others.length))
+  const arrange = canArrange && !arranging && (
+    <Button kind="second" icon={SquaresFourIcon} onClick={() => setArranging(true)}>
+      {text.arrange}
+    </Button>
+  )
   return (
-    <>
+    <AnswersContext value={answers}>
       <div data-surface="wine">
         {/* On a phone, the menu at the bottom has no room for these. */}
         <div className="flex items-center justify-between px-4 pt-4 sm:hidden">
@@ -48,30 +67,49 @@ export function DashboardPage({ account }: { account: ReactNode }) {
           </Link>
           {account}
         </div>
-        {shown.data?.bar ? <Bar /> : <Page title={useToday()} surface="wine" />}
+        {data?.bar ? (
+          <Bar arrange={arrange} arranging={arranging} />
+        ) : (
+          <Page
+            title={useToday()}
+            surface="wine"
+            actions={arrange && <span data-arrange className="max-sm:hidden">
+                  {arrange}
+                </span>}
+          />
+        )}
       </div>
       <Surface className="px-14 py-9 max-lg:px-8 max-sm:px-4 max-sm:py-6">
-        <Content {...shown}>
-          {({ parts }) => {
-            const found = parts.map(partOf).filter(Boolean)
-            if (!found.length) return <p className="text-text-muted">{text.noParts}</p>
-            // One after the other in the code too, so the keyboard goes the way that people read.
-            const columns = wide
-              ? [0, 1].map((side) => found.filter((_, index) => index % 2 === side))
-              : [found]
-            return (
-              <div className="grid gap-x-18 lg:grid-cols-2">
-                {columns.map((parts, index) => (
-                  <div key={index} className="flex min-w-0 flex-col gap-10">
-                    {parts}
-                  </div>
-                ))}
-              </div>
-            )
-          }}
+        <Content {...answer}>
+          {() => (
+            <>
+              <Arrangement
+                {...{ infos, arranging, show }}
+                layout={layout!}
+                onLayout={setSaved}
+                onDone={() => {
+                  setArranging(false)
+                  // Back to where someone started.
+                  requestAnimationFrame(() => {
+                    const all = document.querySelectorAll<HTMLElement>('[data-arrange] button')
+                    ;[...all].find((one) => one.offsetParent)?.focus()
+                  })
+                }}
+              >
+                <p className="text-text-muted">
+                  {canArrange ? text.emptyDashboard : text.noParts}
+                </p>
+              </Arrangement>
+              {arrange && (
+                <div data-arrange className="mt-8 sm:hidden">
+                  {arrange}
+                </div>
+              )}
+            </>
+          )}
         </Content>
       </Surface>
-    </>
+    </AnswersContext>
   )
 }
 
@@ -94,7 +132,7 @@ function useToday() {
 }
 
 /** The day, and who is new. It is the same for everyone who may see all contacts. */
-function Bar() {
+function Bar({ arrange, arranging }: { arrange: ReactNode; arranging: boolean }) {
   const text = useWords(dashboardWords)
   const own = useWords(contactWords)
   const { number, date } = useLanguage()
@@ -123,9 +161,19 @@ function Bar() {
           : `${text.newContacts(total, number(total))} ${text.perDot(perDot, number(perDot))}`)
       }
       actions={
-        !isNew && (
+        isNew ? (
+          <span data-arrange className="max-sm:hidden">
+            {arrange}
+          </span>
+        ) : (
           <div className="flex flex-col items-end gap-1.5 max-sm:w-full max-sm:items-stretch max-sm:[&>div]:justify-between">
-            {may('contacts.edit') && <span className="max-sm:hidden">{add}</span>}
+            {/* While someone arranges, the buttons for that are the ones to use. */}
+            {!arranging && (
+              <span data-arrange className="flex gap-2 max-sm:hidden">
+                {arrange}
+                {may('contacts.edit') && add}
+              </span>
+            )}
             <Updated part={part} title={text.graphTitle} />
           </div>
         )

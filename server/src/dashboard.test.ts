@@ -3,6 +3,7 @@ import express from 'express'
 import { sql } from 'kysely'
 import { afterAll, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import { createDashboard, forgetResults, type LoadTools, type Source } from './dashboard.ts'
+import { readLayout, saveLayout, seeLayout } from './dashboard-layout.ts'
 import type { DashboardEntry, DashboardSegment, NewContacts } from './dashboard-parts.ts'
 import { formAfter, formTexts } from './form-content.ts'
 import { createAllow, createUser } from './permissions.ts'
@@ -12,7 +13,7 @@ const { db, drop } = await createTestDatabase()
 afterAll(drop)
 beforeEach(async () => {
   await sql`
-    truncate dashboard_results, contacts, contact_imports, segments, activity, command_runs, forms cascade`.execute(db)
+    truncate dashboard_layouts, dashboard_results, contacts, contact_imports, segments, activity, command_runs, forms cascade`.execute(db)
 })
 
 const vocator = await startVocator({ db })
@@ -27,6 +28,10 @@ async function count(send: Send, part: string, force = false) {
 }
 const look = async (send: Send, part: string) =>
   (await send(`/auth/api/dashboard/parts/${part}`)).json()
+
+const layoutOf = async (send: Send) => (await send('/auth/api/dashboard')).json()
+const arrange = (send: Send, columns: unknown) =>
+  send('/auth/api/dashboard/layout', { method: 'PUT', json: { columns } })
 
 const idOf = async (send: Send) => (await (await send('/auth/api/session')).json()).user.id as string
 const day = 86_400_000
@@ -108,15 +113,17 @@ test('a limited role only gets numbers of its own contacts', async () => {
 })
 
 test('everyone only sees the parts of pages that they may open', async () => {
-  const partsOf = async (send: Send) => (await send('/auth/api/dashboard')).json()
-  expect(await partsOf(admin)).toEqual({
-    bar: true,
-    parts: ['attention', 'segments', 'imports', 'form-entries', 'activity'],
+  expect(await layoutOf(admin)).toEqual({
+    ...{ bar: true, arranged: false, others: [] },
+    columns: [
+      ['attention', 'imports', 'activity'],
+      ['segments', 'form-entries'],
+    ],
   })
   const nobody = await vocator.logInWithRole({})
-  expect(await partsOf(nobody)).toEqual({ bar: false, parts: [] })
+  expect(await layoutOf(nobody)).toMatchObject({ bar: false, columns: [[], []], others: [] })
   const reader = await vocator.logInWithRole({ 'segments.view': 'all' })
-  expect(await partsOf(reader)).toEqual({ bar: false, parts: ['segments'] })
+  expect(await layoutOf(reader)).toMatchObject({ bar: false, columns: [['segments'], []] })
 
   for (const part of ['new-contacts', 'attention', 'imports', 'form-entries', 'activity']) {
     expect((await reader(`/auth/api/dashboard/parts/${part}`)).status).toBe(403)
@@ -127,6 +134,76 @@ test('everyone only sees the parts of pages that they may open', async () => {
   // One source of a part is not a part.
   expect((await admin('/auth/api/dashboard/parts/attention%2Fcommands')).status).toBe(404)
   expect((await vocator.visitor('/auth/api/dashboard')).status).toBe(401)
+})
+
+test('everyone arranges their own dashboard', async () => {
+  const one = await vocator.logInWithRole({ 'segments.view': 'all', 'contacts.edit': 'all' })
+  const other = await vocator.logInWithRole({ 'segments.view': 'all', 'contacts.edit': 'all' })
+  const before = await layoutOf(other)
+  const response = await arrange(one, [[], ['segments', 'attention']])
+  expect(await response.json()).toEqual({
+    ...{ bar: false, arranged: true, columns: [[], ['segments', 'attention']] },
+    others: [{ id: 'imports', isNew: false }],
+  })
+  expect((await layoutOf(one)).columns).toEqual([[], ['segments', 'attention']])
+  expect(await layoutOf(other)).toEqual(before)
+
+  await one('/auth/api/dashboard/layout', { method: 'DELETE' })
+  expect(await layoutOf(one)).toEqual(before)
+  expect((await vocator.visitor('/auth/api/dashboard/layout', { method: 'DELETE' })).status).toBe(401)
+})
+
+test('a dashboard only has parts that exist, that someone may see, and once', async () => {
+  const reader = await vocator.logInWithRole({ 'segments.view': 'all' })
+  for (const columns of [
+    [['segments'], ['segments']],
+    [['activity'], []],
+    [['other'], []],
+    [['segments']],
+  ]) {
+    expect((await arrange(reader, columns)).status).toBe(400)
+  }
+  expect((await layoutOf(reader)).arranged).toBe(false)
+})
+
+test('a part that someone may not see for a while comes back in its place', async () => {
+  const send = await vocator.logInWithRole({ 'segments.view': 'all', 'contacts.edit': 'all' })
+  await arrange(send, [['imports', 'segments', 'attention'], []])
+  const { roleId } = await db
+    .selectFrom('users')
+    .select('roleId')
+    .where('id', '=', await idOf(send))
+    .executeTakeFirstOrThrow()
+  const give = (permissions: object) =>
+    db
+      .updateTable('roles')
+      .set({ permissions: JSON.stringify(permissions) } as never)
+      .where('id', '=', roleId)
+      .execute()
+  await give({ 'contacts.edit': 'all', 'contacts.view': 'all' })
+  expect(await layoutOf(send)).toMatchObject({ columns: [['imports', 'attention'], []], others: [] })
+  await arrange(send, [['attention'], ['imports']])
+  await give({ 'segments.view': 'all', 'contacts.edit': 'all', 'contacts.view': 'all' })
+  expect((await layoutOf(send)).columns).toEqual([['segments', 'attention'], ['imports']])
+})
+
+test('a new part is only new for who arranged the dashboard, until they saw it', async () => {
+  const user = { id: await idOf(admin) }
+  const all = (...ids: string[]) => ids.map((id) => ({ id, isDefault: id !== 'extra' }))
+  // Without an arrangement, a new part is there by itself. One that is not in the default has to be added.
+  expect(await readLayout(db, user, all('a', 'b', 'c', 'extra'))).toEqual({
+    ...{ columns: [['a', 'c'], ['b']], arranged: false },
+    others: [{ id: 'extra', isNew: false }],
+  })
+  await saveLayout(db, user, all('a', 'b'), [['b'], []])
+  const isNew = async () => (await readLayout(db, user, all('a', 'b', 'c'))).others
+  const old = { id: 'a', isNew: false }
+  expect(await isNew()).toEqual([old, { id: 'c', isNew: true }])
+  // Another change does not mean that they saw it.
+  await saveLayout(db, user, all('a', 'b', 'c'), [[], ['b']])
+  expect(await isNew()).toEqual([old, { id: 'c', isNew: true }])
+  await seeLayout(db, user, all('a', 'b', 'c'))
+  expect(await isNew()).toEqual([old, { id: 'c', isNew: false }])
 })
 
 test('segments show the largest ones, and how many people they had each day', async () => {

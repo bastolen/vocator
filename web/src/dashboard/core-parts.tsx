@@ -237,7 +237,7 @@ function EntriesPart() {
   return (
     <Part<DashboardEntry[]>
       id="form-entries"
-      title={text.entries}
+      title={text['form-entries']}
       link={{ to: '/forms', title: text.allForms }}
     >
       {(entries) =>

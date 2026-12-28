@@ -10,6 +10,7 @@ export interface AddedPart<Place extends keyof PartPlaces> {
   /** Such as `hello:greetings`, so it is never the same as one of Vocator or of another plugin. */
   id: string
   title: string
+  description?: string
   /** The title of the plugin. */
   pluginName: string
   /** What the plugin exports for it. Empty while its code loads, and when that failed. */
@@ -83,11 +84,12 @@ export function usePluginParts<Place extends keyof PartPlaces>(place: Place): Ad
   useEffect(() => here.forEach(({ plugin }) => load(plugin)), [ids])
 
   return here.flatMap(({ plugin, parts }) =>
-    parts.map(({ key, title, titles }) => {
+    parts.map(({ key, title, titles, description, descriptions }) => {
       const all = loaded[plugin.id]
       const code = all === 'failed' ? undefined : (all?.parts[key] as PartPlaces[Place] | undefined)
       return {
         ...{ id: `${plugin.id}:${key}`, title: titles[language] ?? title },
+        description: descriptions?.[language] ?? description,
         ...{ pluginName: plugin.title, code, failed: Boolean(all) && !code },
       }
     }),
