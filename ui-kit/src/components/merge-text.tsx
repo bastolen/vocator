@@ -233,20 +233,35 @@ export function MergeTextField({
   )
 }
 
-/** The fields for in a menu. With more than one source, each has its own heading. */
+/**
+ * The fields for in a menu. With more than one source, each has its own heading. A source with places is
+ * one item, with the places behind it and then their fields: first a form, and then its questions.
+ */
 export function fieldItems(
   fields: MergeFieldName[],
   onSelect: (field: string) => void,
 ): (MenuItem | MenuGroup)[] {
   const groups = new Map<string, MenuItem[]>()
-  for (const { id, label, group = '' } of fields) {
-    const items = groups.get(group) ?? []
-    groups.set(group, [...items, { label, onSelect: () => onSelect(id) }])
+  /** By the name of the source. */
+  const parts = new Map<string, Map<string, MenuItem[]>>()
+  for (const { id, label, group = '', place } of fields) {
+    const item = { label, onSelect: () => onSelect(id) }
+    if (place) {
+      const places = parts.get(group) ?? new Map<string, MenuItem[]>()
+      parts.set(group, places.set(place, [...(places.get(place) ?? []), item]))
+    } else groups.set(group, [...(groups.get(group) ?? []), item])
   }
-  if (groups.size < 2) return [...groups.values()].flat()
-  return [...groups].flatMap(([group, items]): (MenuItem | MenuGroup)[] =>
-    group ? [{ group, items }] : items,
-  )
+  // First, because nobody would find them below a long list.
+  const first = [...parts].map(([label, places]) => ({
+    ...{ label, items: [...places].map(([label, items]) => ({ label, items })) },
+  }))
+  const rest =
+    groups.size + parts.size < 2
+      ? [...groups.values()].flat()
+      : [...groups].flatMap(([group, items]): (MenuItem | MenuGroup)[] =>
+          group ? [{ group, items }] : items,
+        )
+  return first.length && rest.length ? [...first, 'divider', ...rest] : [...first, ...rest]
 }
 
 const select = (range: Range) => {

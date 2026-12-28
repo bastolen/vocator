@@ -1,5 +1,7 @@
 import {
   ArrowElbowDownLeftIcon,
+  CaretLeftIcon,
+  CaretRightIcon,
   CaretDownIcon,
   CaretUpDownIcon,
   CheckIcon,
@@ -16,6 +18,7 @@ import {
   type ReactNode,
   type ToggleEvent,
 } from 'react'
+import { flushSync } from 'react-dom'
 import { cx, Glyph, IconTile, type Icon } from './base.tsx'
 import { Avatar, Key } from './labels.tsx'
 import { readsRightToLeft, useText } from './language.tsx'
@@ -135,7 +138,15 @@ export type MenuItem =
       danger?: boolean
       disabled?: boolean
     }
+  | MenuPart
   | 'divider'
+
+/** Items behind an item, for when there are many. They take the place of the others in the menu. */
+export interface MenuPart {
+  label: string
+  icon?: Icon
+  items: MenuItem[]
+}
 
 /** One out of a few as a row of icons, with its label above them. The menu stays open, so you see what it does. */
 export interface MenuRow<T extends string = string> {
@@ -161,8 +172,58 @@ export interface MenuProps {
   trigger: (open: TriggerProps) => ReactNode
 }
 
-export function Menu({ items, align, header, trigger }: MenuProps) {
+export function Menu({ items: all, align, header, trigger }: MenuProps) {
   const id = useId()
+  const text = useText()
+  /** The parts that are open, each by its place among the parts of the one before it. */
+  const [path, setPath] = useState<number[]>([])
+  const opened: MenuPart[] = []
+  for (const place of path) {
+    const next = partsOf(opened.at(-1)?.items ?? all)[place]
+    if (next) opened.push(next)
+  }
+  const part = opened.at(-1)
+  const items = part?.items ?? all
+  const panel = useRef<HTMLElement>(null)
+
+  /** Opens a part, or goes back to the item that opened it. */
+  function show(next: number[]) {
+    const element = panel.current!
+    const isBack = next.length < path.length
+    // So the menu does not jump away from the pointer.
+    element.style.minWidth = `${element.offsetWidth}px`
+    flushSync(() => setPath(next))
+    element.style.maxHeight = `${innerHeight - 16}px`
+    element.style.overflowY = 'auto'
+    element.scrollTop = 0
+    keepInView(element)
+    const goal = isBack
+      ? element.querySelectorAll<HTMLElement>('[data-part]')[path.at(-1)!]
+      : menuItems(element)[1]
+    goal?.focus()
+  }
+  const back = () => show(path.slice(0, -1))
+  function press(event: KeyboardEvent<HTMLElement>) {
+    const { activeElement: at } = document
+    const [into, out] = readsRightToLeft(event.currentTarget)
+      ? ['ArrowLeft', 'ArrowRight']
+      : ['ArrowRight', 'ArrowLeft']
+    if (event.key === into && at instanceof HTMLElement && at.dataset.part !== undefined) {
+      event.preventDefault()
+      return at.click()
+    }
+    if (event.key === out && part) {
+      event.preventDefault()
+      return back()
+    }
+    moveWithArrows(event)
+  }
+  const draw = (item: MenuItem, key: number) =>
+    isPart(item) ? (
+      <Part key={key} part={item} onOpen={() => show([...path, partsOf(items).indexOf(item)])} />
+    ) : (
+      <Item key={key} item={item} />
+    )
   return (
     <>
       {trigger({ popoverTarget: id, 'aria-haspopup': 'menu' })}
@@ -170,21 +231,42 @@ export function Menu({ items, align, header, trigger }: MenuProps) {
         id={id}
         role="menu"
         align={align}
+        aria-label={part?.label}
+        onClose={() => setPath([])}
         // A menu with only a row is as narrow as its icons.
         className={cx(
           'p-1.5',
           items.some((item) => item !== 'divider' && !('options' in item)) && 'min-w-52',
         )}
-        onOpen={(panel) =>
-          (
-            panel.querySelector<HTMLElement>(
+        onOpen={(element) => {
+          panel.current = element
+          ;(
+            element.querySelector<HTMLElement>(
               '[role=menuitemradio][aria-checked=true]:not([data-row] *)',
-            ) ?? stops(panel)[0]
+            ) ?? stops(element)[0]
           )?.focus()
-        }
-        onKeyDown={moveWithArrows}
+        }}
+        onKeyDown={press}
       >
-        {header && <div className="mb-1.5 border-b border-line px-3 pt-2.5 pb-3">{header}</div>}
+        {header && !part && (
+          <div className="mb-1.5 border-b border-line px-3 pt-2.5 pb-3">{header}</div>
+        )}
+        {part && (
+          <>
+            <button
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              aria-label={text.backFrom(part.label)}
+              onClick={back}
+              className={cx(itemLook, 'text-text-muted')}
+            >
+              <Glyph icon={CaretLeftIcon} size={15} mirror />
+              <bdi>{part.label}</bdi>
+            </button>
+            <Item item="divider" />
+          </>
+        )}
         {items.map((item, index) =>
           item !== 'divider' && 'options' in item ? (
             <Row key={index} {...item} />
@@ -193,12 +275,10 @@ export function Menu({ items, align, header, trigger }: MenuProps) {
               <p aria-hidden className="px-3 pt-2 pb-1 text-small text-text-muted">
                 {item.group}
               </p>
-              {item.items.map((inside, place) => (
-                <Item key={place} item={inside} />
-              ))}
+              {item.items.map(draw)}
             </div>
           ) : (
-            <Item key={index} item={item} />
+            draw(item, index)
           ),
         )}
       </Floating>
@@ -206,7 +286,39 @@ export function Menu({ items, align, header, trigger }: MenuProps) {
   )
 }
 
-function Item({ item }: { item: MenuItem }) {
+/** In the order in which they show, also those in a group. */
+const partsOf = (items: MenuProps['items']): MenuPart[] =>
+  items.flatMap((item) =>
+    item === 'divider' ? [] : 'group' in item ? partsOf(item.items) : isPart(item) ? item : [],
+  )
+
+const isPart = (item: MenuItem | MenuRow): item is MenuPart =>
+  item !== 'divider' && 'items' in item
+
+const itemLook =
+  'flex h-[38px] w-full items-center gap-[11px] rounded-control px-3 text-start font-medium -outline-offset-2 hover:bg-surface-strong focus:bg-surface-strong max-sm:h-11'
+
+function Part({ part: { label, icon }, onOpen }: { part: MenuPart; onOpen: () => void }) {
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      aria-haspopup="menu"
+      data-part
+      tabIndex={-1}
+      onClick={onOpen}
+      className={itemLook}
+    >
+      {icon && <Glyph icon={icon} size={17} className="text-text-muted" />}
+      <span className="grow">
+        <bdi>{label}</bdi>
+      </span>
+      <Glyph icon={CaretRightIcon} size={13} mirror className="text-text-muted" />
+    </button>
+  )
+}
+
+function Item({ item }: { item: Exclude<MenuItem, MenuPart> }) {
   if (item === 'divider') return <div role="separator" className="my-1.5 h-px bg-line" />
   return (
     <button
@@ -227,7 +339,7 @@ function Item({ item }: { item: MenuItem }) {
         item.onSelect()
       }}
       className={cx(
-        'flex h-[38px] w-full items-center gap-[11px] rounded-control px-3 text-start font-medium -outline-offset-2 hover:bg-surface-strong focus:bg-surface-strong max-sm:h-11',
+        itemLook,
         item.disabled ? 'text-disabled-text' : item.danger && 'text-danger',
       )}
     >

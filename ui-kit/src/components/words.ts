@@ -68,6 +68,8 @@ const en = {
   almostDone: 'Almost done',
   pickColour: (label: string) => `${label}, pick a colour`,
   addMergeField: 'Add a merge tag',
+  /** Goes back to the whole menu, from the part with this name. */
+  backFrom: (part: string) => `Back from ${part}`,
   mergeFields: 'Merge tags',
   typeBar: 'Choose one, and then type what to use when it is empty.',
   unknownTag: (tag: string) =>
@@ -210,6 +212,7 @@ const nl: Words = {
   almostDone: 'Bijna klaar',
   pickColour: (label) => `${label}, kies een kleur`,
   addMergeField: 'Merge tag toevoegen',
+  backFrom: (part) => `Terug uit ${part}`,
   mergeFields: 'Merge tags',
   typeBar: 'Kies er een, en typ dan wat er komt als het leeg is.',
   unknownTag: (tag) =>

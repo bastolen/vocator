@@ -1,5 +1,5 @@
 import { CopyIcon, DotsThreeIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react'
-import { IconButton, Menu } from '@vocator/ui-kit'
+import { Button, IconButton, Menu } from '@vocator/ui-kit'
 import { expect, screen, waitFor } from 'storybook/test'
 import preview from '../.storybook/preview.tsx'
 
@@ -10,11 +10,13 @@ import preview from '../.storybook/preview.tsx'
  * - Put deleting last, after a `'divider'`, with `danger`.
  * - With one or two actions, show them as buttons.
  * - `header` says whose menu it is. `checked` marks one out of a few, but a `QuickChoice` does that for you.
+ * - Put many items that belong together behind one, with `items`. They take the place of the others.
  * - Spread `open` on the button, so the browser knows what it opens.
  *
  * **With the keyboard and a screen reader**
  *
  * - Enter or Space opens it on the first action. The arrow keys, Home and End move through it.
+ * - The right arrow key opens a part, and the left one goes back. From right to left, they are the other way around.
  * - Escape closes it and goes back to the button. Tab closes it and goes on.
  */
 const meta = preview.meta({
@@ -53,5 +55,49 @@ export const WithTheKeyboard = Examples.extend({
     await expect(screen.getByRole('menuitem', { name: 'Make a copy' })).toHaveFocus()
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(button).toHaveFocus())
+  },
+})
+
+export const WithParts = meta.story({
+  render: function Example() {
+    return (
+      <Menu
+        trigger={(open) => <Button {...open}>Add a field</Button>}
+        items={[
+          {
+            label: 'Answers of a form',
+            items: [
+              {
+                label: 'Brochure',
+                items: [
+                  { label: 'Which course?', onSelect() {} },
+                  { label: 'How many people?', onSelect() {} },
+                ],
+              },
+              { label: 'Open day', items: [{ label: 'Which day?', onSelect() {} }] },
+            ],
+          },
+          'divider',
+          { label: 'First name', onSelect() {} },
+        ]}
+      />
+    )
+  },
+  play: async ({ canvas, userEvent }) => {
+    const button = canvas.getByRole('button', { name: 'Add a field' })
+    button.focus()
+    await userEvent.keyboard('{Enter}')
+    const item = (name: string) => screen.getByRole('menuitem', { name })
+    await waitFor(() => expect(item('Answers of a form')).toHaveFocus())
+    const isRtl = getComputedStyle(button).direction === 'rtl'
+    const [into, back] = isRtl ? ['{ArrowLeft}', '{ArrowRight}'] : ['{ArrowRight}', '{ArrowLeft}']
+    await userEvent.keyboard(into!)
+    await expect(item('Brochure')).toHaveFocus()
+    await userEvent.keyboard('{ArrowDown}{Enter}')
+    await expect(item('Which day?')).toHaveFocus()
+    await userEvent.keyboard(back!)
+    await expect(item('Open day')).toHaveFocus()
+    await userEvent.click(item('Back from Answers of a form'))
+    await expect(item('Answers of a form')).toHaveFocus()
   },
 })
