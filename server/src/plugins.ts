@@ -256,7 +256,8 @@ export interface ActivityKind {
  *
  *   "exportFormats": [{ "key": "json", "title": "JSON", "extension": "json" }]
  *
- * It can add a source of merge tags, for what emails can fill in. This one is `{{event:title}}`:
+ * It can add a source of merge tags, for what emails can fill in. This one is `{{event:title}}`. With
+ * `"pages": true`, landing pages can use it too:
  *
  *   "mergeSources": [{
  *     "key": "event", "title": "Event", "titles": { "nl": "Evenement" },
@@ -475,8 +476,8 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
       }),
     ),
     mergeSources: (problem ? [] : ((vocator as Manifest).mergeSources ?? [])).map(
-      ({ key, title, titles = {}, fields }) => ({
-        ...{ id: key, title, titles },
+      ({ key, title, titles = {}, pages, fields }) => ({
+        ...{ id: key, title, titles, ...(pages && { pages }) },
         fields: fields.map(({ name, title, titles = {}, sample = title }) => ({
           ...{ id: `${key}:${name}`, title, titles, sample },
         })),
@@ -589,6 +590,8 @@ interface Manifest {
     key: string
     title: string
     titles?: Record<string, string>
+    /** Whether landing pages can use it too. */
+    pages?: true
     fields: { name: string; title: string; titles?: Record<string, string>; sample?: string }[]
   }[]
   rules?: {
@@ -877,12 +880,15 @@ function findExportFormatMistake({ exportFormats = [], permissions = [] }: Manif
 
 function findSourceMistake({ mergeSources = [] }: Manifest) {
   const keys = new Set(['contact', 'email', 'entry'])
-  for (const { key, title, fields } of mergeSources) {
+  for (const { key, title, pages, fields } of mergeSources) {
     if (typeof key !== 'string' || !/^[a-z][a-z0-9-]{0,59}$/.test(key)) {
       return `"${key}" cannot be the key of a source of merge tags.`
     }
     if (keys.has(key)) return `There is already a source of merge tags "${key}".`
     if (!title) return `The source of merge tags "${key}" has no title.`
+    if (pages !== undefined && typeof pages !== 'boolean') {
+      return `"pages" of the source "${key}" has to be true or false.`
+    }
     if (!Array.isArray(fields) || !fields.length) return `The source "${key}" has no fields.`
     const names = new Set<string>()
     for (const { name, title } of fields) {

@@ -3,11 +3,12 @@ import { Router, type Request, type RequestHandler } from 'express'
 import { sql, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { record, type Kind } from './activity.ts'
-import { Words, type Problem } from './email-content.ts'
+import { Words, type KnownFields, type Problem } from './email-content.ts'
 import { escape, fillHtml, type Pieces } from './email-render.ts'
 import { fail, isTaken } from './errors.ts'
 import { lockHtml } from './finished-html.ts'
 import { pageHeaders, pagePreviewHeaders, type PageNeeds } from './headers.ts'
+import { readPageKnown } from './merge-sources.ts'
 import {
   addressFrom,
   addressProblem,
@@ -18,7 +19,7 @@ import {
   PageContent,
 } from './page-content.ts'
 import { findMissingForms, formScript, formsPath } from './page-forms.ts'
-import { findPagePluginProblems, limitsOf, pluginPath } from './page-plugins.ts'
+import { findPagePluginProblems, isOnlyForEmails, pluginPath } from './page-plugins.ts'
 import { renderPage, type MadePage } from './page-render.ts'
 import { countView, isPerson, readViews, recentViews } from './page-views.ts'
 import { findBlocks, readContent, withPatterns } from './patterns.ts'
@@ -613,26 +614,30 @@ const problemsOf = async (
   db: Kysely<Database>,
   content: PageContent,
   plugins: PluginBlocks,
-): Promise<Problem[]> => [
-  ...findPageProblems(content),
-  ...(await findGone(db, withShared(content))),
-  ...findPagePluginProblems(content.blocks, plugins),
-  ...(await findPatternsNotForPages(db, content, plugins)),
-  ...(await findMissingForms(db, content.blocks)),
-]
+): Promise<Problem[]> => {
+  const known = await readPageKnown(db, plugins.sources)
+  return [
+    ...findPageProblems(content, known),
+    ...(await findGone(db, withShared(content))),
+    ...findPagePluginProblems(content.blocks, plugins),
+    ...(await findPatternsNotForPages(db, content, plugins, known)),
+    ...(await findMissingForms(db, content.blocks)),
+  ]
+}
 
 /** The synced patterns that are gone, or that have something a page cannot have. */
 async function findPatternsNotForPages(
   db: Kysely<Database>,
   { blocks }: PageContent,
   plugins: PluginBlocks,
+  known: KnownFields,
 ) {
   const patterns = await findBlocks(db, blocks)
   return blocks.flatMap((block): Problem[] => {
     if (block.type !== 'pattern') return []
     const inside = patterns.get(block.pattern)
     if (!inside) return [{ at: block.id, problem: 'pattern' }]
-    if (limitsOf(inside, plugins).onlyEmails) return [{ at: block.id, problem: 'only-emails' }]
+    if (isOnlyForEmails(inside, plugins, known)) return [{ at: block.id, problem: 'only-emails' }]
     const [first] = findPagePluginProblems(inside, plugins, 'drawing')
     return first ? [{ ...first, at: block.id }] : []
   })
@@ -655,9 +660,10 @@ export async function renewPages(
     .orderBy('id')
     .forUpdate()
     .execute()
+  const known = await readPageKnown(transaction, plugins.sources)
   for (const { id, published } of pages) {
     const full = await withPatterns(transaction, published!)
-    if (limitsOf(full.blocks, plugins).onlyEmails) {
+    if (isOnlyForEmails(full.blocks, plugins, known)) {
       throw fail(
         409,
         'This pattern has something that only an email can have, and it is on a landing page.',

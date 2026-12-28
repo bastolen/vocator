@@ -53,7 +53,7 @@ export function EmailPage({ canEmail }: { canEmail: boolean }) {
   const answer = useApi<Email>(`/emails/${id}`)
   const campaign = useCampaign()
   const back = useBack()
-  const { isLoading, fields } = useMergeSources(campaign)
+  const { isLoading, fields } = useMergeSources({ campaign })
   if (!answer.data || isLoading) {
     return (
       <Page title={own.emails} back={back}>

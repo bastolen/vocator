@@ -1,8 +1,9 @@
 import type { PageBlock, PageTools } from '@vocator/plugin-kit/server'
 import {
-  hasFields,
+  hasOtherFields,
   hasPageBlocks,
   type Block,
+  type KnownFields,
   type PluginBlock,
   type Problem,
 } from './email-content.ts'
@@ -73,17 +74,22 @@ const trying: PageTools = {
   },
 }
 
-/**
- * Whether only an email or only a landing page can have these blocks. Of a plugin that is gone,
- * nobody knows it.
- */
-export function limitsOf(blocks: Block[], plugins: PluginBlocks) {
-  const own = pluginBlocksIn(blocks).map((block) => ({
+const placesOf = (blocks: Block[], plugins: PluginBlocks) =>
+  pluginBlocksIn(blocks).map((block) => ({
     email: Boolean(plugins.find(block)),
     page: Boolean(plugins.findPage(block)),
   }))
-  return {
-    onlyPages: hasPageBlocks(blocks) || own.some(({ email, page }) => page && !email),
-    onlyEmails: hasFields(blocks) || own.some(({ email, page }) => email && !page),
-  }
-}
+
+/** Whether only a landing page can have these blocks. Of a plugin that is gone, nobody knows it. */
+export const isOnlyForPages = (blocks: Block[], plugins: PluginBlocks) =>
+  hasPageBlocks(blocks) || placesOf(blocks, plugins).some(({ email, page }) => page && !email)
+
+/** The same for only an email. A page can have some merge tags, see `readPageKnown`. */
+export const isOnlyForEmails = (blocks: Block[], plugins: PluginBlocks, onPages: KnownFields) =>
+  hasOtherFields(blocks, onPages) ||
+  placesOf(blocks, plugins).some(({ email, page }) => email && !page)
+
+export const limitsOf = (blocks: Block[], plugins: PluginBlocks, onPages: KnownFields) => ({
+  onlyPages: isOnlyForPages(blocks, plugins),
+  onlyEmails: isOnlyForEmails(blocks, plugins, onPages),
+})

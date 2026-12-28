@@ -26,6 +26,8 @@ export interface MergeSource {
   title: string
   titles: Record<string, string>
   fields: MergeField[]
+  /** Whether a landing page can use it too. Whoever gets the link of someone else sees the values. */
+  pages?: true
 }
 
 const standard: [name: string, title: string, dutch: string, sample: string][] = [
@@ -99,18 +101,24 @@ export const linksFor = (publicUrl: string, code: string) => ({
 /** For previews and tests, which nobody can open online. */
 export const exampleCode = 'example'
 
+const ofContacts = (fields: MergeField[]): MergeSource => ({
+  ...{ id: 'contact', title: 'Contact', titles: { nl: 'Contact' } },
+  fields: [
+    ...standard.map(([name, title, nl, sample]) => ({
+      ...{ id: `contact:${name}`, title, titles: { nl }, sample },
+    })),
+    ...fields,
+  ],
+})
+
 /** All sources: contacts, the email itself, those of plugins that run now, and the answers of forms. */
 export async function readSources(
   db: Kysely<Database>,
   ofPlugins: MergeSource[],
   publicUrl = '',
 ): Promise<MergeSource[]> {
-  const own = standard.map(([name, title, nl, sample]) => ({
-    ...{ id: `contact:${name}`, title, titles: { nl }, sample },
-  }))
-  const fields = [...own, ...(await readFields(db)).flatMap(fromField)]
   return [
-    { id: 'contact', title: 'Contact', titles: { nl: 'Contact' }, fields },
+    ofContacts((await readFields(db)).flatMap(fromField)),
     email(publicUrl),
     ...ofPlugins,
     // Last, because there can be many forms.
@@ -123,9 +131,30 @@ export async function readKnown(
   db: Kysely<Database>,
   ofPlugins: MergeSource[],
 ): Promise<KnownFields> {
-  const sources = await readSources(db, ofPlugins)
-  return { ids: new Set(sources.flatMap(({ fields }) => fields.map(({ id }) => id))) }
+  return knownIn(await readSources(db, ofPlugins))
 }
+
+const knownIn = (sources: MergeSource[]) => ({
+  ids: new Set(sources.flatMap(({ fields }) => fields.map(({ id }) => id))),
+})
+
+/**
+ * What a landing page can fill in for who opens it from an email. Someone can pass that link on, so
+ * nothing sensitive is in it, and a plugin has to say that its source may be.
+ */
+export async function readPageSources(
+  db: Kysely<Database>,
+  ofPlugins: MergeSource[],
+): Promise<MergeSource[]> {
+  const fields = (await readFields(db)).filter(({ sensitive }) => !sensitive).flatMap(fromField)
+  return [ofContacts(fields), ...ofPlugins.filter(({ pages }) => pages)]
+}
+
+/** The same as `readKnown`, for a landing page. */
+export const readPageKnown = async (
+  db: Kysely<Database>,
+  ofPlugins: MergeSource[],
+): Promise<KnownFields> => ({ ...knownIn(await readPageSources(db, ofPlugins)), complete: true })
 
 /** The made-up person of previews and tests. */
 export async function readSample(
@@ -141,14 +170,15 @@ export async function readSample(
 
 /** Whoever makes emails can use every field, also a sensitive one. They never see a value here. */
 const reader = guard(({ user }) => {
-  if (!user.may('emails.view') && !user.may('patterns.view')) throw notAllowed()
+  const makers = ['emails.view', 'patterns.view', 'pages.view'] as const
+  if (!makers.some((permission) => user.may(permission))) throw notAllowed()
 })
 
-const For = z.object({ campaign: z.uuid().optional() })
+const For = z.object({ campaign: z.uuid().optional(), for: z.literal('page').optional() })
 
 /**
  * What the editor offers, at `/auth/api/merge-sources`. For an email in a campaign, that is also what
- * comes with the start of it.
+ * comes with the start of it. With `for=page`, it is what a landing page can fill in.
  */
 export function mergeSourcesRouter(
   db: Kysely<Database>,
@@ -157,8 +187,8 @@ export function mergeSourcesRouter(
 ) {
   const router = Router()
   router.get('/', reader, async ({ user, query }, response) => {
-    const { campaign } = For.parse(query)
-    const sources = [
+    const { campaign, for: place } = For.parse(query)
+    const sources = place ? await readPageSources(db, ofPlugins) : [
       ...(campaign && user.may('campaigns.view') ? await ofCampaign(campaign) : []),
       ...(await readSources(db, ofPlugins)),
     ]

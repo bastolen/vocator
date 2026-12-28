@@ -7,11 +7,18 @@ import { emailWords } from './words.ts'
 
 /**
  * Everything that an email can fill in, for `MergeFieldsContext`. Someone who comes from a campaign
- * also gets what comes with the start of it.
+ * also gets what comes with the start of it. A landing page can use fewer.
  */
-export function useMergeSources(campaign?: string | null) {
+export function useMergeSources({
+  campaign,
+  inPage,
+}: { campaign?: string | null; inPage?: boolean } = {}) {
   const { state, data } = useApi<MergeSource[]>(
-    campaign ? `/merge-sources?campaign=${encodeURIComponent(campaign)}` : '/merge-sources',
+    inPage
+      ? '/merge-sources?for=page'
+      : campaign
+        ? `/merge-sources?campaign=${encodeURIComponent(campaign)}`
+        : '/merge-sources',
   )
   const { valueOf } = useWords(emailWords)
   const { language } = useLanguage()

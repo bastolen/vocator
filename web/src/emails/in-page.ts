@@ -5,8 +5,8 @@ import { resolveEmail, resolvePage } from '../../../server/src/email-style.ts'
 import type { Look } from './look.ts'
 
 /**
- * Whether the editor shows a landing page. It has the same blocks as an email, but no personal
- * fields, and a few options and words of its own.
+ * Whether the editor shows a landing page. It has the same blocks as an email, with a few
+ * options and words of its own.
  */
 export const InPageContext = createContext(false)
 export const useInPage = () => useContext(InPageContext)

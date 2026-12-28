@@ -386,7 +386,7 @@ const en = {
                       : problem === 'only-pages'
                         ? `${block}: only a landing page can have this. Delete the block.`
                         : problem === 'only-emails'
-                          ? `${block}: only an email can have this, or a merge tag in it. Delete the block.`
+                          ? `${block}: only an email can have this, or one of its merge tags. Delete the block.`
                           : problem === 'picture'
                         ? `${block}: choose a picture, or delete it.`
                         : problem === 'gone'
@@ -477,7 +477,7 @@ const en = {
     emailSettings: 'Page style',
     blocksEmpty: 'There is nothing on this page yet.',
     detailsLimit: '',
-    unknownTag: (tag: string) => `A page cannot have merge tags. Delete ${tag}.`,
+    unknownTag: (tag: string) => `${tag} does not work on a page. Choose another merge tag, or delete it.`,
     widthHint: 'How wide the content gets at most. On a phone it is as wide as the screen.',
     badWidth: 'Choose a width from 320 to 1600 px.',
   },
@@ -844,7 +844,7 @@ const nl: typeof en = {
                       : problem === 'only-pages'
                         ? `${block}: dit kan alleen op een landingspagina. Verwijder het blok.`
                         : problem === 'only-emails'
-                          ? `${block}: dit kan alleen in een e-mail, of er zit een merge tag in. Verwijder het blok.`
+                          ? `${block}: dit kan alleen in een e-mail, of dat geldt voor een merge tag erin. Verwijder het blok.`
                           : problem === 'picture'
                         ? `${block}: kies een afbeelding, of verwijder dit blok.`
                         : problem === 'gone'
@@ -931,7 +931,7 @@ const nl: typeof en = {
     emailSettings: 'Stijl van de pagina',
     blocksEmpty: 'Er staat nog niets op deze pagina.',
     detailsLimit: '',
-    unknownTag: (tag) => `Een pagina kan geen merge tags hebben. Verwijder ${tag}.`,
+    unknownTag: (tag) => `${tag} werkt niet op een pagina. Kies een andere merge tag, of verwijder deze.`,
     widthHint: 'Hoe breed de inhoud hoogstens wordt. Op een telefoon is die zo breed als het scherm.',
     badWidth: 'Kies een breedte van 320 tot 1600 px.',
   },

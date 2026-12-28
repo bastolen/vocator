@@ -7,6 +7,7 @@ import {
   patternLimits,
   patternsIn,
   Words,
+  type KnownFields,
   type Problem,
 } from './email-content.ts'
 import { EmailStyle, pageWidth } from './email-style.ts'
@@ -93,11 +94,14 @@ export function addressFrom(name: string) {
   return addressProblem(address) ? `page-${address}` : address
 }
 
-/** Nothing about a contact can be on a page yet, so every merge tag is a mistake. */
-export const noFields = { ids: new Set<string>() }
-
-/** What has to change before this can be published. A draft may be unfinished. */
-export const findPageProblems = ({ title, blocks }: PageContent): Problem[] => [
+/**
+ * What has to change before this can be published. A draft may be unfinished. `known` are the merge
+ * tags that a page can fill in.
+ */
+export const findPageProblems = (
+  { title, blocks }: PageContent,
+  known: KnownFields,
+): Problem[] => [
   ...(title.trim() ? [] : [{ at: 'title', problem: 'empty' as const }]),
-  ...findBlockProblems(blocks, noFields),
+  ...findBlockProblems(blocks, known),
 ]

@@ -1,4 +1,4 @@
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+import { api, MergeFieldsContext, useApi, useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
   Content,
@@ -24,6 +24,7 @@ import {
 } from '../emails/draft.ts'
 import { Editor } from '../emails/editor.tsx'
 import { InPageContext } from '../emails/in-page.ts'
+import { useMergeSources } from '../emails/merge-fields.ts'
 import { NotSaved, useLeave, useSay } from '../emails/not-saved.tsx'
 import { lastAddress } from '../list-address.ts'
 import { useTask } from '../use-task.ts'
@@ -60,10 +61,11 @@ export function PagePage() {
   const { may } = useUser()
   const { id } = useParams()
   const page = useApi<LandingPage>(`/pages/${id}`)
-  if (!page.data) {
+  const { isLoading, fields } = useMergeSources({ inPage: true })
+  if (!page.data || isLoading) {
     return (
       <Page title={own.pages} back={lastAddress('/pages')}>
-        <Content {...page} kind="form">
+        <Content {...page} {...(page.data && { state: 'loading' })} kind="form">
           {() => null}
         </Content>
       </Page>
@@ -72,7 +74,9 @@ export function PagePage() {
   const Shown = may('pages.edit') ? EditPage : ReadPage
   return (
     <InPageContext value={true}>
-      <Shown key={id} page={page.data} reload={page.reload} />
+      <MergeFieldsContext value={fields}>
+        <Shown key={id} page={page.data} reload={page.reload} />
+      </MergeFieldsContext>
     </InPageContext>
   )
 }
