@@ -8,6 +8,7 @@ import {
 import {
   changeOption,
   duplicate,
+  followOptions,
   keepNames,
   kindGroups,
   newBlock,
@@ -92,4 +93,27 @@ test('a published question keeps its name, also in columns', () => {
   const [first, second] = keepNames([other, row], published)
   expect(first).toMatchObject({ name: 'email' })
   expect(second).toMatchObject({ columns: [{ blocks: [{ name: 'email' }] }] })
+})
+
+const isClay = { match: 'all' as const, rules: [{ on: 'c', is: 'any' as const, value: ['Clay'] }] }
+
+test('a condition follows the value of an option, and not another order of the options', () => {
+  const blocks: FormBlock[] = [course, { ...email, showIf: isClay }]
+  const wood = changeOption(course, 0, { value: 'Wood' }, never)
+  expect(followOptions(blocks, course, wood)[1]).toMatchObject({
+    showIf: { rules: [{ on: 'c', value: ['Wood'] }] },
+  })
+  const turned = setOptions(course, course.options.toReversed())
+  expect(followOptions(blocks, course, turned)).toBe(blocks)
+})
+
+test('in a copy of a group, a condition is about the question in that copy', () => {
+  const group: FormBlock = {
+    ...{ id: 'g', type: 'section' },
+    blocks: [course as never, { ...email, showIf: isClay }],
+  }
+  const copy = duplicate(group, [group], newId) as Extract<FormBlock, { type: 'section' }>
+  const [first, second] = copy.blocks
+  expect(second).toMatchObject({ name: 'email_2', showIf: { rules: [{ on: first!.id }] } })
+  expect(first!.id).not.toBe('c')
 })

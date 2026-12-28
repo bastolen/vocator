@@ -19,6 +19,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from
 import { flushSync } from 'react-dom'
 import {
   directionOf,
+  hasSteps,
   type FormBlock,
   type FormContent,
   type Question,
@@ -48,7 +49,7 @@ import { useDrag, type Dragged, type Target } from '../emails/use-drag.ts'
 import { emailWords } from '../emails/words.ts'
 import { useRoom } from '../use-room.ts'
 import { words } from '../words.ts'
-import { duplicate, isColumns, newBlock, type FormAdded } from './blocks.ts'
+import { duplicate, followOptions, isColumns, newBlock, type FormAdded } from './blocks.ts'
 import { AnyBlock, formIcons, type FormTools } from './form-block.tsx'
 import { deskColor, FormPaper } from './form-look.tsx'
 import { FormSettings } from './form-settings.tsx'
@@ -167,9 +168,9 @@ export function FormEditor({
     const { place, block, count } = found
     const where = frame.movedTo(nameOfKind(block), number(place.index + 1), number(count))
     setNews(
-      place.column === undefined
+      place.row === undefined
         ? where
-        : `${where}, ${frame.inColumn(number(place.column + 1))}`,
+        : `${where}, ${place.column === undefined ? frame.inGroup : frame.inColumn(number(place.column + 1))}`,
     )
   }
 
@@ -237,7 +238,11 @@ export function FormEditor({
     select,
     focus: () => focus(selected?.id, selected?.column),
     errorOf: (id) => problems.filter(({ at }) => at === id).map(say),
-    change: (block, what = block.id) => history.set(replace(now.current, block), what),
+    change(block, what = block.id) {
+      const before = find(now.current, block.id)?.block
+      const next = replace(now.current, block)
+      history.set(before ? followOptions(next, before, block) : next, what)
+    },
     move(id, way) {
       const to = step(now.current, id, way)
       // The menu gives the focus back to its button first.
@@ -277,7 +282,7 @@ export function FormEditor({
     adder: (row, column) => (
       <Adder
         place="inside"
-        isInside
+        spot={{ row, column }}
         onAdd={(type) => add(type, { row, column, index: 0 })}
       />
     ),
@@ -368,6 +373,7 @@ export function FormEditor({
   const settings = (
     <FormSettings
       {...{ texts, after, problems, say }}
+      hasSteps={hasSteps(blocks)}
       onAfter={(change) =>
         history.save(
           { after: { ...history.all.current.after, ...change } },
@@ -562,19 +568,20 @@ export function FormEditor({
 function Adder({
   onAdd,
   place,
-  isInside,
+  spot,
 }: {
   onAdd: (type: FormAdded) => void
-  /** Where the question comes: at the end of the form, or in an empty column. */
+  /** Where the question comes: at the end of the form, or in an empty column or group. */
   place?: 'end' | 'inside'
-  isInside?: boolean
+  /** That column or group, where not everything fits. */
+  spot?: Omit<Place, 'index'>
 }) {
   const text = useWords(formWords)
   const frame = useWords(emailWords)
   const choices = useKindGroups().flatMap(({ kinds }) =>
     kinds
       .filter(
-        ({ type }) => !isInside || typeof type !== 'string' || fits(type, { row: '', column: 0 }),
+        ({ type }) => !spot || typeof type !== 'string' || fits(type, spot),
       )
       .map(({ type, name, icon }) => ({
         ...{ key: typeof type === 'string' ? type : `${type.plugin}/${type.question}` },

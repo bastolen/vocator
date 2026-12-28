@@ -251,29 +251,3 @@ export const headingLook = 'font-display font-semibold wrap-anywhere'
 export const textLook = 'flex flex-col gap-3 text-[16px] leading-[25px] wrap-anywhere'
 export const submitLook =
   'min-h-12 rounded-[8px] bg-[#b3310f] px-5 py-3 text-center text-[16px] font-semibold text-white'
-
-/** A text of the form, for who only reads it. */
-export const LinesLook = ({ lines }: { lines: FormLine[] }) => (
-  <div className={textLook}>
-    {lines.map(({ text }, index) => (
-      <p key={index}>
-        {text.map(({ text, bold, italic, underline, strike, link }, part) => (
-          <span
-            key={part}
-            className={cx(
-              'whitespace-pre-wrap',
-              bold && 'font-bold',
-              italic && 'italic',
-              (underline || link !== undefined) && 'underline',
-              strike && 'line-through',
-              link !== undefined && 'text-[#7a1f45]',
-            )}
-          >
-            {text}
-          </span>
-        ))}
-      </p>
-    ))}
-  </div>
-)
-

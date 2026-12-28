@@ -1,11 +1,19 @@
-import type { Database } from '@vocator/plugin-kit/server'
+import type { Database, PluginContext } from '@vocator/plugin-kit/server'
 import express, { Router, type Request, type Response } from 'express'
 import type { Kysely } from 'kysely'
 import { z } from 'zod'
-import { fieldsOf, readAnswers, readSent, type Sent } from './form-answers.ts'
+import { fieldsOf, readAnswers, readSent, type ReadAnswers, type Sent } from './form-answers.ts'
 import { formLeaves, questionsIn, type FormContent } from './form-content.ts'
 import { openFields, type EntryWork } from './form-entries.ts'
-import { drawDone, drawForm, drawGone, formHeaders, type Picture } from './form-page.ts'
+import {
+  drawDone,
+  drawForm,
+  drawGone,
+  drawLeaving,
+  formHeaders,
+  type Drawing,
+  type Picture,
+} from './form-page.ts'
 import type { PluginQuestions } from './form-questions.ts'
 import { findSpam, secondsSince, type SpamChecks, type Visits } from './form-visits.ts'
 import { mediaPath } from './pictures.ts'
@@ -37,24 +45,6 @@ export function publicFormsRouter({ db, visits, questions, spamChecks, work }: O
   }
   type Form = NonNullable<Awaited<ReturnType<typeof find>>>
 
-  async function picturesOf({ blocks }: FormContent) {
-    const ids = formLeaves(blocks).flatMap((block) =>
-      block.type === 'image' && block.picture ? [block.picture] : [],
-    )
-    if (!ids.length) return new Map<string, Picture>()
-    const pictures = await db
-      .selectFrom('pictures')
-      .select(['id', 'type', 'width', 'height'])
-      .where('id', 'in', ids)
-      .execute()
-    return new Map(
-      pictures.map(({ width, height, ...picture }) => [
-        picture.id,
-        { path: mediaPath(picture), width, height },
-      ]),
-    )
-  }
-
   /** `more` is what someone sent. Without it, they get an empty form. */
   async function show(
     form: Form,
@@ -64,11 +54,9 @@ export function publicFormsRouter({ db, visits, questions, spamChecks, work }: O
     more?: { errors?: Map<string, string>; failed?: boolean },
   ) {
     const { id, published: content } = form
-    return drawForm({
+    return draw(db, {
       ...{ content, action: `/e/forms/${id}`, ...visit, plugins: questions, sent },
-      ...{ pictures: await picturesOf(content), isSent: more !== undefined },
-      ...{ errors: more?.errors ?? new Map(), failed: more?.failed },
-      language: languageOf(request),
+      ...{ isSent: more !== undefined, language: languageOf(request), ...more },
     })
   }
 
@@ -82,7 +70,7 @@ export function publicFormsRouter({ db, visits, questions, spamChecks, work }: O
 
   router.post(
     '/forms/:id',
-    express.urlencoded({ extended: false, limit: '1mb', parameterLimit: 2000 }),
+    readBody,
     async (request, response) => {
       const form = await find(request)
       response.set(formHeaders(form?.published.after))
@@ -99,18 +87,21 @@ export function publicFormsRouter({ db, visits, questions, spamChecks, work }: O
           await show(form, request, visits.open(form.id), sent, { failed: true }),
         )
       if (!visit) return again(400)
+      const wrong = async ({ errors }: ReadAnswers) =>
+        answer(422, await show(form, request, { token, puzzle: visit.id }, sent, { errors }))
+      const upTo = stepOf(request, sent)
+      if (upTo !== undefined) {
+        const read = readAnswers(published, sent, questions, { hasScript: true, upTo })
+        return read.errors.size ? wrong(read) : void response.json({ isRight: true })
+      }
 
       const { ip: address } = request
       const [trap] = sent['contact-url'] ?? []
       const [proof] = sent._proof ?? []
       const { reasons, refuse } = await findSpam(db, { visit, trap, proof, address })
       if (refuse) return again(429)
-      const read = readAnswers(published, sent, questions)
-      if (read.errors.size) {
-        const { errors } = read
-        const page = await show(form, request, { token, puzzle: visit.id }, sent, { errors })
-        return answer(422, page)
-      }
+      const read = readAnswers(published, sent, questions, { hasScript: Boolean(proof) })
+      if (read.errors.size) return wrong(read)
       const spam: string[] = reasons
       if (!spam.length) {
         // Sensitive fields are never for plugins, and a deleted one can have been sensitive.
@@ -138,6 +129,100 @@ export function publicFormsRouter({ db, visits, questions, spamChecks, work }: O
   )
 
   return router
+}
+
+/**
+ * The form as visitors get it, to try before it is published, at `/auth/api/forms/:id/preview`. It
+ * checks the answers in the same way, and keeps nothing.
+ */
+export function formPreviewRouter({ db, allow, questions }: Tryout) {
+  const router = Router()
+
+  async function find(request: Request) {
+    const id = z.uuid().parse(request.params.id)
+    const version = request.query.version === 'live' ? 'published' : 'draft'
+    const form = await db
+      .selectFrom('forms')
+      .select(`${version} as content`)
+      .where('id', '=', id)
+      .executeTakeFirst()
+    return form?.content && { content: form.content, action: `?version=${request.query.version}` }
+  }
+  const show = (
+    { content, action }: Pick<Drawing, 'content' | 'action'>,
+    request: Request,
+    more: Partial<Drawing> = {},
+  ) =>
+    draw(db, {
+      ...{ content, action, plugins: questions, language: languageOf(request) },
+      ...{ token: '', puzzle: '', sent: {}, isSent: false, ...more },
+    })
+
+  router.get('/:id/preview', allow('forms.view'), async (request, response) => {
+    const form = await find(request)
+    response.set(previewHeaders)
+    if (!form) return void response.status(404).send(drawGone(languageOf(request)))
+    response.send(await show(form, request))
+  })
+
+  router.post('/:id/preview', allow('forms.view'), readBody, async (request, response) => {
+    const form = await find(request)
+    response.set(previewHeaders)
+    const answer = answerFor(request, response)
+    if (!form) return answer(404, drawGone(languageOf(request)))
+    const { content } = form
+    const sent = readSent(request.body)
+    const upTo = stepOf(request, sent)
+    const { errors } = readAnswers(content, sent, questions, { hasScript: true, upTo })
+    if (errors.size) return answer(422, await show(form, request, { sent, isSent: true, errors }))
+    if (upTo !== undefined) return void response.json({ isRight: true })
+    const { type, link } = content.after
+    const done = type === 'message' ? drawDone : drawLeaving(link)
+    answer(200, done(content, languageOf(request)))
+  })
+
+  return router
+}
+
+interface Tryout {
+  db: Kysely<Database>
+  allow: PluginContext['allow']
+  questions: PluginQuestions
+}
+
+const readBody = express.urlencoded({ extended: false, limit: '1mb', parameterLimit: 2000 })
+
+/** Only Vocator itself can put the preview in a frame. */
+const previewHeaders = formHeaders(undefined, "'self'")
+
+/** The step that someone wants to leave, when the script only asks whether it is right. */
+function stepOf(request: Request, sent: Sent) {
+  if (request.get('Vocator-Form') !== 'step') return
+  const { data } = z.coerce.number().int().min(0).safeParse(sent._step?.[0])
+  return data ?? 0
+}
+
+const draw = async (
+  db: Kysely<Database>,
+  form: Omit<Drawing, 'pictures' | 'errors'> & Partial<Drawing>,
+) => drawForm({ errors: new Map(), pictures: await picturesOf(db, form.content), ...form })
+
+async function picturesOf(db: Kysely<Database>, { blocks }: FormContent) {
+  const ids = formLeaves(blocks).flatMap((block) =>
+    block.type === 'image' && block.picture ? [block.picture] : [],
+  )
+  if (!ids.length) return new Map<string, Picture>()
+  const pictures = await db
+    .selectFrom('pictures')
+    .select(['id', 'type', 'width', 'height'])
+    .where('id', 'in', ids)
+    .execute()
+  return new Map(
+    pictures.map(({ width, height, ...picture }) => [
+      picture.id,
+      { path: mediaPath(picture), width, height },
+    ]),
+  )
 }
 
 /** The script puts the new page in the place of the old one. Without it, the browser shows it. */

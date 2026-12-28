@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { createChecks, isMatch, shownQuestions, type Checks } from './form-conditions.ts'
 import {
   directionOf,
+  hasSteps,
   headingOf,
-  isQuestion,
   languageOf,
+  questionsIn,
   type FormBlock,
   type FormContent,
   type FormLeaf,
@@ -23,10 +25,14 @@ import { countries } from './fuzzy.ts'
 
 const read = (name: string) => readFileSync(join(import.meta.dirname, name), 'utf8')
 const style = read('form-page.css')
-const script = read('form-page.js')
+// The browser decides in the same way as the server what is there.
+const script = `${isMatch}\n${read('form-page.js')}`
 
-/** What this page may do: load pictures of Vocator, run its own script, and send the form back. */
-export function formHeaders(after?: FormContent['after']) {
+/**
+ * What this page may do: load pictures of Vocator, run its own script, and send the form back.
+ * `websites` says which ones can put it in a frame.
+ */
+export function formHeaders(after?: FormContent['after'], websites = '*') {
   const page = after?.type === 'page' && URL.canParse(after.link) ? new URL(after.link).origin : ''
   return {
     'Content-Security-Policy': [
@@ -38,7 +44,7 @@ export function formHeaders(after?: FormContent['after']) {
       "base-uri 'none'",
       // Some browsers also look at where the answer to the form sends them.
       `form-action 'self' ${page}`.trim(),
-      'frame-ancestors *',
+      `frame-ancestors ${websites}`,
     ].join('; '),
     // Someone who goes back gets a new form, and not one that was sent already.
     'Cache-Control': 'no-store',
@@ -51,6 +57,9 @@ const safe = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39
 /** Makes a text safe for in HTML, also in an attribute with quotes. */
 export const escape = (text: string | number) =>
   String(text).replace(/[&<>"']/g, (sign) => safe[sign as keyof typeof safe])
+
+/** The code of a text, for in an attribute that the script reads. */
+const data = (name: string, value: unknown) => ` data-${name}="${escape(JSON.stringify(value))}"`
 
 /** An attribute with its value, or nothing when there is none. */
 const attribute = (name: string, value?: string | number) =>
@@ -83,10 +92,22 @@ export interface Drawing {
   language: string
 }
 
-export function drawForm(form: Drawing) {
-  const { content, action, token, puzzle, errors, failed } = form
+/** What drawing a block needs to know of the whole form. */
+interface Page extends Drawing {
+  checksOf: ReturnType<typeof createChecks>
+  /** The questions that were there for who sent it. The others start as they do in a new form. */
+  seen: Set<string>
+}
+
+export function drawForm(drawing: Drawing) {
+  const { content, action, token, puzzle, errors, failed, plugins, sent } = drawing
   const { blocks, texts, after } = content
-  const titles = new Map(allQuestions(blocks).map((block) => [block.id, block]))
+  const form: Page = {
+    ...{ ...drawing, checksOf: createChecks(blocks, plugins.baseOf) },
+    seen: new Set(shownQuestions(blocks, sent, plugins.baseOf).map(({ block }) => block.id)),
+  }
+  const titles = new Map(questionsIn(blocks).map((block) => [block.id, block]))
+  const isLong = hasSteps(blocks)
   const wrong =
     errors.size > 0 &&
     `<div class="wrong" role="alert" tabindex="-1" autofocus><strong>${escape(texts.wrong)}</strong><ul>${[
@@ -108,8 +129,14 @@ export function drawForm(form: Drawing) {
 <div class="more" aria-hidden="true"><label>URL <input name="contact-url" tabindex="-1" autocomplete="off"></label></div>
 <div class="wrong" role="alert" tabindex="-1" data-failed${failed ? ' autofocus' : ' hidden'}>${failed ? escape(texts.failed) : ''}</div>
 ${wrong || ''}
-${drawBlocks(blocks, form)}
-<div class="block"><button class="send">${escape(texts.submit)}</button></div>
+${
+  // Without the script, all steps are below each other.
+  isLong ? `<div class="progress" tabindex="-1" data-text="${escape(texts.step)}" hidden><p></p><progress aria-hidden="true"></progress></div>` : ''
+}
+${drawSteps(blocks, form)}
+<div class="block buttons">${
+      isLong ? `<button type="button" class="back" hidden>${escape(texts.back)}</button>` : ''
+    }<button class="send"${isLong ? ` data-next="${escape(texts.next)}"` : ''}>${escape(texts.submit)}</button></div>
 </form>`,
     form.language,
   )
@@ -123,9 +150,21 @@ export const drawDone = (content: FormContent, language: string) =>
     language,
   )
 
+/** In the preview, in the place of going to another page. */
+export const drawLeaving = (link: string) => (content: FormContent, language: string) => {
+  const text = words[language === 'nl' ? 'nl' : 'en'].leaving(link.trim())
+  return drawDone({ ...content, after: { ...content.after, text } }, language)
+}
+
 const words = {
-  en: { title: 'This form is not available', text: 'It is not published, or it was deleted.' },
-  nl: { title: 'Dit formulier is er niet', text: 'Het is niet gepubliceerd, of het is verwijderd.' },
+  en: {
+    ...{ title: 'This form is not available', text: 'It is not published, or it was deleted.' },
+    leaving: (link: string) => `Visitors now go to ${link || 'another page'}`,
+  },
+  nl: {
+    ...{ title: 'Dit formulier is er niet', text: 'Het is niet gepubliceerd, of het is verwijderd.' },
+    leaving: (link: string) => `Bezoekers gaan nu naar ${link || 'een andere pagina'}`,
+  },
 }
 
 /** For an address without a form that visitors can get. */
@@ -165,29 +204,52 @@ const page = (
 </html>
 `
 
-const allQuestions = (blocks: FormBlock[]): Question[] =>
-  blocks.flatMap((block) =>
-    block.type === 'columns'
-      ? block.columns.flatMap(({ blocks }) => blocks.filter(isQuestion))
-      : isQuestion(block)
-        ? [block]
-        : [],
-  )
+/** Everything up to a step break is one step. The condition of the break is for the step after it. */
+function drawSteps(blocks: FormBlock[], form: Page) {
+  const steps: { checks?: Checks; blocks: FormBlock[] }[] = [{ blocks: [] }]
+  for (const block of blocks) {
+    if (block.type === 'step') steps.push({ checks: form.checksOf(block), blocks: [] })
+    else steps.at(-1)!.blocks.push(block)
+  }
+  return steps
+    .map(({ checks, blocks }) =>
+      drawWhen(checks, 'step', drawBlocks(blocks, { ...form, isConditional: Boolean(checks) })),
+    )
+    .join('\n')
+}
 
-const drawBlocks = (blocks: FormBlock[], form: Drawing): string =>
+/**
+ * Something that is only there with certain answers. A fieldset can turn off every field in it at once,
+ * so the browser does not send those. For a screen reader it is nothing, because it has no title.
+ */
+const drawWhen = (checks: Checks | undefined, name: string, html: string) =>
+  `<fieldset role="none" class="${name}"${checks ? data('if', checks) : ''}>${html}</fieldset>`
+
+/** `isConditional` is whether something around these blocks has a condition. */
+type Around = Page & { isConditional: boolean }
+
+const drawBlocks = (blocks: FormBlock[], form: Around): string =>
   blocks
     .map((block) => {
-      if (block.type !== 'columns') return drawLeaf(block, form)
-      const parts = block.columns.map(
-        ({ width, blocks }) => `<div style="--share:${width}">${drawBlocks(blocks, form)}</div>`,
-      )
-      return `<div class="columns">${parts.join('')}</div>`
+      const checks = form.checksOf(block)
+      const html = drawBlock(block, { ...form, isConditional: form.isConditional || Boolean(checks) })
+      return checks ? drawWhen(checks, 'when', html) : html
     })
     .join('\n')
 
-function drawLeaf(block: FormLeaf, form: Drawing) {
+function drawBlock(block: FormBlock, form: Around): string {
+  if (block.type === 'step') return ''
+  if (block.type === 'section') return drawBlocks(block.blocks, form)
+  if (block.type !== 'columns') return drawLeaf(block, form)
+  const parts = block.columns.map(
+    ({ width, blocks }) => `<div style="--share:${width}">${drawBlocks(blocks, form)}</div>`,
+  )
+  return `<div class="columns">${parts.join('')}</div>`
+}
+
+function drawLeaf(block: FormLeaf, form: Around) {
   if (block.type === 'hidden') {
-    const value = form.isSent
+    const value = isAnswered(block, form)
       ? form.sent[block.name]?.[0]
       : (form.sent[block.name]?.[0] ?? block.default)
     return `<input type="hidden" name="${escape(block.name)}" value="${escape(value ?? '')}" autocomplete="off">`
@@ -197,7 +259,10 @@ function drawLeaf(block: FormLeaf, form: Drawing) {
   return `<div class="block">${drawInside(block, form)}</div>`
 }
 
-function drawInside(block: Exclude<FormLeaf, { type: 'hidden' }>, form: Drawing) {
+/** Whether someone sent an answer to it, which can be empty. Then its default does not count. */
+const isAnswered = ({ id }: Question, { isSent, seen }: Page) => isSent && seen.has(id)
+
+function drawInside(block: Exclude<FormLeaf, { type: 'hidden' }>, form: Around) {
   if (block.type === 'heading') return `<h${block.level}>${escape(block.text)}</h${block.level}>`
   if (block.type === 'paragraph') return drawLines(block.lines)
   if (block.type === 'image') {
@@ -246,26 +311,28 @@ const firstField = (block: Question) =>
 
 type Shown = Exclude<Question, { type: 'hidden' }>
 
-function drawQuestion(block: Shown, form: Drawing) {
+function drawQuestion(block: Shown, form: Around) {
   const id = idOf(block)
   const error = form.errors.get(block.id)
   const isConsent = block.type === 'checkbox' || block.type === 'consent'
+  // With a condition, it is only required when the script can hide it. The script says so then.
+  const required = form.isConditional ? ' data-required' : ' required'
   const about = [block.help?.trim() && `${id}-help`, error && `${id}-error`].filter(Boolean).join(' ')
   const shared =
     attribute('aria-describedby', about) +
     (error ? ' aria-invalid="true"' : '') +
     // There is no such attribute for several boxes together.
-    (block.required && block.type !== 'checkboxes' ? ' required' : '')
+    (block.required && block.type !== 'checkboxes' ? required : '')
   // Fields with `required` say so themselves.
   const star = block.required
-    ? ` <span class="star"${block.type === 'checkboxes' ? '' : ' aria-hidden="true"'}>*</span>`
+    ? ` <span class="star"${block.type === 'checkboxes' ? '' : ' aria-hidden="true"'}${form.isConditional ? ' hidden' : ''}>*</span>`
     : ''
   const title = `${escape(block.title)}${star}`
   const end =
     (block.help?.trim() ? `<p class="help" id="${id}-help">${escape(block.help)}</p>` : '') +
     (error ? `<p class="error" id="${id}-error">${escape(error)}</p>` : '')
   if (isConsent) {
-    const isOn = form.isSent
+    const isOn = isAnswered(block, form)
       ? Boolean(form.sent[block.name]?.[0])
       : Boolean(block.checked)
     const link =
@@ -281,14 +348,14 @@ function drawQuestion(block: Shown, form: Drawing) {
 }
 
 /** What is in the field at the start. */
-function startOf(block: Shown, { sent, isSent }: Drawing): string[] {
-  const given = sent[block.name]
-  if (isSent || given?.length) return given ?? []
+function startOf(block: Shown, form: Page): string[] {
+  const given = form.sent[block.name]
+  if (isAnswered(block, form) || given?.length) return given ?? []
   if (!('default' in block) || block.default === undefined) return []
   return [block.default].flat().map(String)
 }
 
-function drawField(block: Shown, form: Drawing, shared: string): string {
+function drawField(block: Shown, form: Page, shared: string): string {
   const id = idOf(block)
   const start = startOf(block, form)
   const value = start[0] ?? ''

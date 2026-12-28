@@ -26,7 +26,10 @@ function open(content: FormContent) {
   const root = createRoot(place)
   root.render(
     <LanguageProvider>
-      <FormPreview {...{ content, published: true, which: 'draft', onWhich: () => {} }}>
+      <FormPreview
+        {...{ id: 'one', revision: 'abc', content }}
+        {...{ published: true, which: 'draft', onWhich: () => {} }}
+      >
         Only a draft
       </FormPreview>
     </LanguageProvider>,
@@ -36,29 +39,30 @@ function open(content: FormContent) {
     place.remove()
   }
 }
-const topOf = (title: string) =>
-  page.getByText(title, { exact: true }).element().getBoundingClientRect().top
+const frame = () => page.getByTitle('Form', { exact: true }).element() as HTMLIFrameElement
 
-test('columns are next to each other on a computer and below each other on a phone', async () => {
+test('the form is the page that visitors get, of this version, and smaller on a phone', async () => {
   await page.viewport(1512, 900)
   open(content)
-  await expect.element(page.getByText('First', { exact: true })).toBeVisible()
-  expect(topOf('Last')).toBe(topOf('First'))
+  await expect.element(page.getByTitle('Form', { exact: true })).toBeVisible()
+  expect(frame().getAttribute('src')).toBe(
+    '/auth/api/forms/one/preview?version=draft&revision=abc',
+  )
+  const width = frame().offsetWidth
+  expect(width).toBeGreaterThan(400)
   await page.getByText('Phone', { exact: true }).click()
-  await expect.poll(() => topOf('Last') - topOf('First')).toBeGreaterThan(40)
+  await expect.poll(() => frame().offsetWidth).toBeLessThan(360)
 })
 
 test('a hidden field is not in the form, and the preview says so', async () => {
   await page.viewport(1512, 900)
   open(content)
   await expect.element(page.getByText(/hidden fields: .Source/)).toBeVisible()
-  expect(page.getByText('Source', { exact: true }).elements()).toHaveLength(0)
 })
 
 test('the page reads from right to left when the form does', async () => {
   await page.viewport(1512, 900)
   open({ ...content, blocks: [{ id: 'a', type: 'text', title: 'الاسم', name: 'a' }] })
-  await expect.element(page.getByText('الاسم')).toBeVisible()
-  const form = page.getByRole('region', { name: 'Form', exact: true }).element()
-  expect(form.getBoundingClientRect().right).toBeLessThan(innerWidth / 2)
+  await expect.element(page.getByTitle('Form', { exact: true })).toBeVisible()
+  expect(frame().getBoundingClientRect().right).toBeLessThan(innerWidth / 2)
 })

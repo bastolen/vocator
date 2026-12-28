@@ -167,3 +167,44 @@ test('the texts of the form change next to it, and in a dialog on a phone', asyn
   await expect.element(page.getByRole('dialog', { name: 'Form settings' })).toBeVisible()
   await vi.waitFor(() => expect(document.activeElement).toBe(find('dialog [name="texts-submit"]')))
 })
+
+test('a group only shows for one answer, also when that option gets another value', async () => {
+  await open()
+  await page.getByRole('button', { name: 'Group', exact: true }).click()
+  await vi.waitFor(() => expect(now.blocks.at(-1)).toMatchObject({ type: 'section', blocks: [] }))
+  const group = () => now.blocks.at(-1)!
+  find(`[data-block="${group().id}"]`).focus()
+  await page.getByRole('button', { name: 'Add a condition' }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'Condition' })
+  await dialog.getByRole('button', { name: /^What the rule is about/ }).click()
+  await page.getByRole('option', { name: 'Course' }).click()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  // Not finished, so the form is still the same.
+  await expect.element(dialog.getByRole('alert')).toBeVisible()
+  expect(group()).not.toHaveProperty('showIf')
+
+  await dialog.getByRole('button', { name: /^Value/ }).click()
+  await page.getByText('Wood', { exact: true }).last().click()
+  await userEvent.keyboard('{Escape}')
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  const showIf = (value: string) => ({
+    showIf: { match: 'all', rules: [{ on: 'course', is: 'any', value: [value] }] },
+  })
+  await vi.waitFor(() => expect(group()).toMatchObject(showIf('Wood')))
+  expect(find(`[data-block="${group().id}"]`).textContent).toContain('Shows when')
+
+  find('[data-block="course"]').focus()
+  await page.getByRole('textbox', { name: /^Value/ }).last().fill('oak')
+  await vi.waitFor(() => expect(group()).toMatchObject(showIf('oak')))
+})
+
+test('a first question has no condition, and a step says its place', async () => {
+  await open()
+  find('[data-block="name"]').focus()
+  await expect.element(page.getByText(/there is none yet/)).toBeVisible()
+  await page.getByRole('button', { name: 'Step break' }).click()
+  await vi.waitFor(() => expect(now.blocks[1]).toMatchObject({ type: 'step' }))
+  await expect.element(page.getByText('Step 2 of 2')).toBeVisible()
+  await expect.element(page.getByText('Everyone gets this step.')).toBeVisible()
+})

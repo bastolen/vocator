@@ -78,7 +78,7 @@ export function look(
       ;({ over, target } = overIn(list))
     }
   }
-  const isBox = target && (isGroup(target) || target.type === 'pattern')
+  const isBox = target && !isColumns(target) && !fits(target.type, { row: '', column: 0 })
   if (over && target && !isBox && target !== own?.block && isLeaf && wide) {
     const box = over.getBoundingClientRect()
     const inside = y > box.top + box.height * 0.15 && y < box.bottom - box.height * 0.15

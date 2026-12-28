@@ -81,6 +81,8 @@ interface Shared {
   tried: boolean
   /** Whether someone can only look. */
   disabled?: boolean
+  /** For rules that are not about contacts: what to do with one about something that is gone. */
+  goneText?: string
 }
 
 /** Every rule of a segment, with the buttons to add more. */
@@ -216,6 +218,7 @@ function OneRule({
   about,
   segmentId,
   tried,
+  goneText,
   onChange,
   onRemove,
 }: Shared & { rule: Rule; onChange: (rule: Rule) => void; onRemove: () => void }) {
@@ -229,7 +232,7 @@ function OneRule({
       <RuleLine icon={QuestionIcon} label={text.ruleAbout(rule.on)} onRemove={onRemove}>
         <span className={isWrong ? 'text-danger' : undefined}>
           <span className="font-semibold">{text.unknownRule}</span>
-          <span className="block text-small text-text-muted">{text.unknownRuleText}</span>
+          <span className="block text-small text-text-muted">{goneText ?? text.unknownRuleText}</span>
         </span>
       </RuleLine>
     )
@@ -267,7 +270,8 @@ function OneRule({
         error={tried && !subject ? text.notFinished : undefined}
         value={rule.on}
         options={about.subjects.map((subject) => ({
-          ...{ value: subject.on, label: titleOf(subject), group: groupOf(subject) },
+          ...{ value: subject.on, label: titleOf(subject) },
+          group: goneText ? undefined : groupOf(subject),
         }))}
         onChange={choose}
       />

@@ -1,18 +1,22 @@
 import { linkProblem } from './email-content.ts'
 import { FieldName, type FieldRules, type FieldType } from './field-types.ts'
 import { readValue } from './field-values.ts'
+import { isGoodCondition, subjectsBefore, type BaseOf } from './form-conditions.ts'
 import {
   allBlocks,
+  blocksInside,
   fillable,
   formTextKeys,
+  hasSteps,
+  isQuestion,
   questionsIn,
+  stepTextKeys,
   type FormContent,
   type FormField,
-  type PluginQuestion,
   type Question,
   type WithOptions,
 } from './form-content.ts'
-import { isCountry } from './fuzzy.ts'
+import { countries, isCountry } from './fuzzy.ts'
 
 export interface FormProblem {
   /** `blocks`, `texts-submit` with the key of a text, `after-text`, `after-link`, or the id of a block. */
@@ -34,6 +38,10 @@ export interface FormProblem {
     | 'field-twice'
     | 'words'
     | 'columns'
+    /** There is nothing before or after a step break. */
+    | 'step-empty'
+    /** It uses a question that is not before it, or an option that is gone. */
+    | 'condition'
     | 'link'
     | 'picture'
     | 'gone'
@@ -119,8 +127,7 @@ function ownProblems(block: Question): Kind[] {
   }
 }
 
-/** What a question of a plugin is based on, or nothing when the plugin is not there. */
-export type BaseOf = (block: PluginQuestion) => FieldType | undefined
+const everyCountry = countries.map((value) => ({ value, label: value }))
 
 /**
  * What has to change before a form can be published. A draft may be unfinished. What plugins say about
@@ -138,10 +145,18 @@ export function findFormProblems(
   const filled = new Set<string>()
   // One of only hidden questions has nothing to fill in.
   if (questionsIn(blocks).every(({ type }) => type === 'hidden')) add('blocks', 'empty')
+  for (const [index, { id, type }] of blocks.entries()) {
+    const [before, after] = [blocks[index - 1], blocks[index + 1]]
+    if (type === 'step' && (!before || !after || after.type === 'step')) add(id, 'step-empty')
+  }
   for (const block of allBlocks(blocks)) {
     const { id } = block
-    if (block.type === 'columns') {
-      if (block.columns.every(({ blocks }) => !blocks.length)) add(id, 'columns')
+    if ('showIf' in block && block.showIf) {
+      const subjects = subjectsBefore(blocks, id, baseOf, everyCountry)
+      if (!isGoodCondition(block.showIf, subjects)) add(id, 'condition')
+    }
+    if (block.type === 'columns' || block.type === 'section') {
+      if (!blocksInside(block).length) add(id, 'columns')
       continue
     }
     if (block.type === 'heading') {
@@ -161,6 +176,7 @@ export function findFormProblems(
       else if (block.alt === undefined) add(id, 'alt')
       continue
     }
+    if (!isQuestion(block)) continue
     if (isEmpty(block.title)) add(id, 'title')
     if (!FieldName.safeParse(block.name).success) add(id, 'name')
     else if (names.has(block.name)) add(id, 'name-taken')
@@ -176,7 +192,10 @@ export function findFormProblems(
     else if (filled.has(field.name)) add(id, 'field-twice')
     filled.add(block.field)
   }
-  for (const key of formTextKeys) if (isEmpty(texts[key])) add(`texts-${key}`, 'text')
+  const unused: readonly string[] = hasSteps(blocks) ? [] : stepTextKeys
+  for (const key of formTextKeys) {
+    if (isEmpty(texts[key]) && !unused.includes(key)) add(`texts-${key}`, 'text')
+  }
   if (after.type === 'message' && isEmpty(after.text)) add('after-text', 'text')
   if (after.type === 'page' && !isWebAddress(after.link)) add('after-link', 'link')
   return problems

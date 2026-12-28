@@ -5,6 +5,7 @@
   /** Not there in a frame that may not keep anything. Then the browser has to send the form itself. */
   const canFetch = self.origin !== 'null'
   let proof
+  let busy = false
 
   const constants = []
   const start = []
@@ -65,6 +66,68 @@
     return proof
   }
 
+  /** Which step someone is at. The steps that are not there because of a condition count too. */
+  let at = 0
+  const stepsIn = (form) => [...form.querySelectorAll('.step')]
+  /** A step that is there, with something in it to see. */
+  const isThere = (step) =>
+    [...step.querySelectorAll('.block')].some((block) => !block.closest(':disabled'))
+
+  /** Shows what fits the answers, and only the step where someone is. */
+  function update() {
+    const form = main.querySelector('form')
+    if (!form) return
+    // From top to bottom, because an answer that is not there does not count for what comes after it.
+    for (const part of form.querySelectorAll('[data-if]')) {
+      const sent = Object.create(null)
+      for (const [name, value] of new FormData(form)) (sent[name] ??= []).push(value)
+      part.disabled = part.hidden = !isMatch(JSON.parse(part.dataset.if), sent)
+    }
+    const progress = form.querySelector('.progress')
+    // Without fetch, nobody can check one step. Then all of them are below each other.
+    if (!progress || !canFetch) return
+    const all = stepsIn(form)
+    const there = all.filter(isThere)
+    if (!there.includes(all[at])) at = Math.max(0, all.indexOf(there.findLast((step) => all.indexOf(step) < at) ?? there[0]))
+    const place = there.indexOf(all[at]) + 1
+    all.forEach((step, index) => (step.hidden = index !== at))
+    progress.hidden = there.length < 2
+    const numbers = { step: place, steps: there.length }
+    progress.querySelector('p').textContent = progress.dataset.text.replace(
+      /\{(steps?)\}/g,
+      (_, word) => numbers[word],
+    )
+    Object.assign(progress.querySelector('progress'), { max: there.length, value: place })
+    form.querySelector('.back').hidden = place < 2
+    const button = form.querySelector('.send')
+    button.dataset.send ??= button.textContent
+    button.textContent = place < there.length ? button.dataset.next : button.dataset.send
+  }
+
+  /** The step after or before this one that is there. */
+  function beside(form, by) {
+    const all = stepsIn(form)
+    for (let index = at + by; all[index]; index += by) if (isThere(all[index])) return index
+  }
+
+  function go(form, to) {
+    at = to
+    update()
+    form.querySelector('.progress').focus()
+    scrollTo({ top: 0 })
+  }
+
+  /** For a new form, or one that came back with what is not right. */
+  function begin() {
+    const form = main.querySelector('form')
+    if (!form) return
+    for (const field of form.querySelectorAll('[data-required]')) field.required = true
+    for (const star of form.querySelectorAll('.star')) star.hidden = false
+    const wrong = stepsIn(form).findIndex((step) => step.querySelector('.error'))
+    if (wrong >= 0) at = wrong
+    update()
+  }
+
   function showValue({ target }) {
     const output = target.type === 'range' && document.getElementById(`${target.id}-value`)
     if (output) output.textContent = target.value
@@ -75,11 +138,23 @@
     for (const output of main.querySelectorAll('output')) output.hidden = false
   }
   showNumbers()
+  begin()
+
+  main.addEventListener('input', update)
+  main.addEventListener('click', ({ target }) => {
+    const form = target.closest('form')
+    if (target.closest('.back') && !busy) return go(form, beside(form, -1) ?? 0)
+    // From the list with what is not right, to a question that can be in another step.
+    const field = target.closest('.wrong a')?.hash.slice(1)
+    const step = field && document.getElementById(field)?.closest('.step')
+    if (!step) return
+    at = stepsIn(form).indexOf(step)
+    update()
+  })
 
   for (const kind of ['focusin', 'pointerdown', 'input']) main.addEventListener(kind, prove)
   main.addEventListener('input', showValue)
 
-  let busy = false
   main.addEventListener('submit', async (event) => {
     event.preventDefault()
     if (busy) return
@@ -87,15 +162,28 @@
     const form = event.target
     const button = form.querySelector('.send')
     button.setAttribute('aria-disabled', 'true')
-    form.elements._proof.value = await prove()
+    // Someone can still change an answer while it is on its way, so this is what they see now.
+    const next = canFetch && form.querySelector('.progress') ? beside(form, 1) : undefined
+    if (next === undefined) form.elements._proof.value = await prove()
     if (!canFetch) return form.submit()
     try {
+      const body = new URLSearchParams(new FormData(form))
+      if (next !== undefined) body.set('_step', at)
       const response = await fetch(form.action, {
-        method: 'POST',
-        body: new URLSearchParams(new FormData(form)),
-        headers: { 'Vocator-Form': 'script' },
+        ...{ method: 'POST', body },
+        headers: { 'Vocator-Form': next === undefined ? 'script' : 'step' },
       })
-      const { html, page } = await response.json()
+      const { html, page, isRight } = await response.json()
+      if (isRight) {
+        for (const old of form.querySelectorAll('.error, .wrong:not([data-failed])')) old.remove()
+        for (const field of form.querySelectorAll('[aria-invalid]')) {
+          field.removeAttribute('aria-invalid')
+        }
+        form.querySelector('[data-failed]').hidden = true
+        button.removeAttribute('aria-disabled')
+        busy = false
+        return go(form, next)
+      }
       if (page) {
         // The website itself goes there, and not only the frame with the form.
         try {
@@ -105,10 +193,11 @@
         }
         return
       }
-      const next = new DOMParser().parseFromString(html, 'text/html').querySelector('main')
-      main.replaceChildren(...next.childNodes)
+      const other = new DOMParser().parseFromString(html, 'text/html').querySelector('main')
+      main.replaceChildren(...other.childNodes)
       proof = undefined
       showNumbers()
+      begin()
       main.querySelector('[autofocus]')?.focus()
       scrollTo({ top: 0 })
     } catch {

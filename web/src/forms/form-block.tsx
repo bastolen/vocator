@@ -2,9 +2,11 @@ import {
   ArrowDownIcon,
   ArrowLeftIcon,
   ArrowLineDownIcon,
+  ArrowLineRightIcon,
   ArrowRightIcon,
   ArrowUpIcon,
   AtIcon,
+  BoundingBoxIcon,
   CalendarBlankIcon,
   CaretCircleDownIcon,
   CheckSquareIcon,
@@ -21,6 +23,7 @@ import {
   PuzzlePieceIcon,
   RadioButtonIcon,
   SlidersHorizontalIcon,
+  SplitVerticalIcon,
   StarIcon,
   TextAaIcon,
   TextAlignLeftIcon,
@@ -35,16 +38,19 @@ import {
   type FormColumns,
   type FormLeaf,
   type FormLine,
+  type FormSection,
+  type FormStep,
   type Question,
 } from '../../../server/src/form-content.ts'
 import { BlockFrame, type FrameTools, type Way } from '../editor/block-frame.tsx'
-import { closest, inOrder, setWidths, step, widthsOf } from '../editor/tree.ts'
+import { closest, find, inOrder, setWidths, step, widthsOf } from '../editor/tree.ts'
 import { Edge, FormatButtons } from '../emails/block.tsx'
 import { EmailPicture, enter, NoPicture } from '../emails/media.tsx'
 import { EditText, useTextEditor } from '../emails/rich-text.tsx'
 import { emailWords } from '../emails/words.ts'
 import { PictureField } from '../pictures/picture-field.tsx'
-import { isColumns, withTitle } from './blocks.ts'
+import { isColumns, isConditional, withTitle } from './blocks.ts'
+import { ConditionLine, ConditionSettings } from './conditions.tsx'
 import { useNameOfKind } from './plugin-questions.tsx'
 import { headingLook, headingSizes, QuestionLook, textLook } from './question-look.tsx'
 import { QuestionSettings } from './question-settings.tsx'
@@ -72,6 +78,8 @@ export const formIcons = {
   paragraph: ParagraphIcon,
   image: ImageIcon,
   columns: ColumnsIcon,
+  section: BoundingBoxIcon,
+  step: SplitVerticalIcon,
 }
 
 /** What every block can do, from the builder around it. */
@@ -84,8 +92,8 @@ export interface FormTools extends FrameTools {
    * step of its own.
    */
   change: (block: FormBlock, what?: string) => void
-  /** The button that adds a question to an empty column. */
-  adder: (row: string, column: number) => ReactNode
+  /** The button that adds a question to an empty column or group. */
+  adder: (row: string, column?: number) => ReactNode
 }
 
 interface Props<B extends FormBlock> {
@@ -94,11 +102,14 @@ interface Props<B extends FormBlock> {
   tools: FormTools
 }
 
+/** Around every block. A block that not everyone gets says so, and has the condition with its settings. */
 function Frame({
-  block: { id },
+  block,
   label,
   tools,
   enterTo = 'type',
+  settings,
+  children,
   ...frame
 }: Props<FormBlock> & {
   extra?: ReactNode
@@ -108,18 +119,40 @@ function Frame({
   children: ReactNode
 }) {
   const text = useWords(emailWords)
+  const { id } = block
+  const place = find(tools.blocks, id)?.place
+  const isInGroup = place?.row !== undefined && place.column === undefined
   const ways: [Way, string, typeof ArrowUpIcon][] = [
     ['up', text.up, ArrowUpIcon],
     ['down', text.down, ArrowDownIcon],
     ['before', text.columnBefore, ArrowLeftIcon],
     ['after', text.columnAfter, ArrowRightIcon],
-    ['out', text.outOfColumns, ArrowLineDownIcon],
+    ['out', isInGroup ? text.outOfGroup : text.outOfColumns, ArrowLineDownIcon],
   ]
+  // Only where there is a group next to it.
+  if (step(tools.blocks, id, 'in')) ways.push(['in', text.intoGroup, ArrowLineRightIcon])
   const moves = ways.map(([way, label, icon]) => ({
     ...{ label, icon, disabled: !step(tools.blocks, id, way) },
     onSelect: () => tools.move(id, way),
   }))
-  return <BlockFrame {...{ id, label, tools, moves, ...frame }} enterTo={text.enterTo[enterTo]} />
+  const all = isConditional(block) ? (
+    <Stack>
+      {settings}
+      <ConditionSettings block={block} tools={tools} />
+    </Stack>
+  ) : (
+    settings
+  )
+  return (
+    <BlockFrame
+      {...{ id, label, tools, moves, ...frame }}
+      settings={all}
+      enterTo={text.enterTo[enterTo]}
+    >
+      {isConditional(block) && <ConditionLine block={block} tools={tools} />}
+      {children}
+    </BlockFrame>
+  )
 }
 
 /** Goes from the block to the text in it. */
@@ -300,10 +333,10 @@ function ImageBlock({ block, label, tools }: Props<Extract<FormLeaf, { type: 'im
   )
 }
 
-export const columnGap = 12
+const columnGap = 12
 
 /** Next to each other from a certain width, and under each other on a phone. */
-export const columnStyle = ({ columns }: FormColumns, index: number) => {
+const columnStyle = ({ columns }: FormColumns, index: number) => {
   const all = columns.reduce((sum, { width }) => sum + width, 0)
   const gaps = columnGap * (columns.length - 1)
   return {
@@ -405,6 +438,57 @@ function ColumnsBlock({ block, label, tools }: Props<FormColumns>) {
   )
 }
 
+/** Blocks that belong together. Visitors do not see the group itself. */
+function GroupBlock({ block, label, tools }: Props<FormSection>) {
+  const text = useWords(formWords)
+  const list = useRef<HTMLOListElement>(null)
+  const { blocks } = block
+  return (
+    <Frame
+      {...{ block, label, tools }}
+      enterTo="inside"
+      onEnter={() => list.current?.querySelector<HTMLElement>('[data-block], button')?.focus()}
+    >
+      <div className="py-2">
+        <ol
+          ref={list}
+          data-row={block.id}
+          aria-label={text.kinds.section}
+          className="min-h-14 rounded-[4px] shadow-[inset_0_0_0_1px_#e6dade]"
+        >
+          {blocks.map((inside) => (
+            <li key={inside.id}>
+              <AnyBlock block={inside} tools={tools} />
+            </li>
+          ))}
+          {!blocks.length && <li className="v-tools px-1.5 py-3">{tools.adder(block.id)}</li>}
+        </ol>
+      </div>
+    </Frame>
+  )
+}
+
+/** Where the next step starts. */
+function StepBlock({ block, label, tools }: Props<FormStep>) {
+  const text = useWords(formWords)
+  const { number } = useLanguage()
+  const steps = tools.blocks.filter(({ type }) => type === 'step')
+  const place = steps.findIndex(({ id }) => id === block.id) + 2
+  const line = <span aria-hidden className="grow border-t-[1.5px] border-dashed border-[#957886]" />
+  return (
+    <Frame {...{ block, label, tools }}>
+      <div
+        dir={document.documentElement.dir}
+        className="v-tools flex items-center gap-3 px-2.5 py-4 text-small font-semibold text-[#6b4a58]"
+      >
+        {line}
+        {text.stepAt(number(place), number(steps.length + 1))}
+        {line}
+      </div>
+    </Frame>
+  )
+}
+
 export function AnyBlock({ block, tools }: { block: FormBlock; tools: FormTools }) {
   const text = useWords(emailWords)
   const { number } = useLanguage()
@@ -415,6 +499,8 @@ export function AnyBlock({ block, tools }: { block: FormBlock; tools: FormTools 
   if (isColumns(block)) return <ColumnsBlock {...{ block, label, tools }} />
   if (isQuestion(block)) return <QuestionBlock {...{ block, label, tools }} />
   if (block.type === 'heading') return <HeadingBlock {...{ block, label, tools }} />
+  if (block.type === 'section') return <GroupBlock {...{ block, label, tools }} />
+  if (block.type === 'step') return <StepBlock {...{ block, label, tools }} />
   if (block.type === 'paragraph') return <ParagraphBlock {...{ block, label, tools }} />
   return <ImageBlock {...{ block, label, tools }} />
 }

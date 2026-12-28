@@ -7,6 +7,7 @@ import {
   type FieldType,
   type Option,
 } from './field-types.ts'
+import { allRules, mostRules, Rules } from './rules.ts'
 
 /**
  * What a form is made of: a list of blocks, and the texts that people get to see around them. A block
@@ -42,9 +43,15 @@ const Line = z.object({
 const Options = z.array(z.object({ label: Words(200), value: Words(200) })).max(formLimits.options)
 const length = z.int().min(1).max(formLimits.length).optional()
 
+/**
+ * When a block is there, as rules about the answers to earlier questions. A rule has the id of the
+ * question in `on`. Without it, the block is always there. See form-conditions.ts.
+ */
+const showIf = Rules.refine((rules) => allRules(rules).length <= mostRules).optional()
+
 /** What every question has. A draft may be unfinished, so a title or a name can still be wrong. */
 const question = {
-  id,
+  ...{ id, showIf },
   title: Words(500),
   /** What emails and other systems call the answer. It is fixed once the form was published. */
   name: Words(60),
@@ -116,12 +123,12 @@ const leaves = [
       .transform((settings) => storable(settings) as typeof settings),
   }),
   z.object({
-    ...{ id, type: z.literal('heading'), text: Words(1000) },
+    ...{ id, showIf, type: z.literal('heading'), text: Words(1000) },
     level: z.literal([1, 2, 3, 4, 5, 6]),
   }),
-  z.object({ id, type: z.literal('paragraph'), lines: z.array(Line).max(500) }),
+  z.object({ id, showIf, type: z.literal('paragraph'), lines: z.array(Line).max(500) }),
   z.object({
-    ...{ id, type: z.literal('image'), picture: z.uuid().toLowerCase().optional() },
+    ...{ id, showIf, type: z.literal('image'), picture: z.uuid().toLowerCase().optional() },
     /** Without it, nobody said yet what is in the picture. Empty when it is only decoration. */
     alt: Words(500).optional(),
   }),
@@ -129,7 +136,7 @@ const leaves = [
 const Leaf = z.discriminatedUnion('type', leaves)
 
 const Columns = z.object({
-  id,
+  ...{ id, showIf },
   type: z.literal('columns'),
   columns: z
     .array(z.object({ width: z.number(), blocks: z.array(Leaf).max(formLimits.blocks) }))
@@ -139,7 +146,14 @@ const Columns = z.object({
       ),
     ),
 })
-const Block = z.discriminatedUnion('type', [...leaves, Columns])
+/** Blocks that belong together, so one condition can show all of them. */
+const Section = z.object({
+  ...{ id, showIf, type: z.literal('section') },
+  blocks: z.array(z.discriminatedUnion('type', [...leaves, Columns])).max(formLimits.blocks),
+})
+/** What comes after it is another step, up to the next one. Its condition is for that whole step. */
+const StepBreak = z.object({ id, showIf, type: z.literal('step') })
+const Block = z.discriminatedUnion('type', [...leaves, Columns, Section, StepBreak])
 
 /** What happens after sending. The other one stays too, for who changes their mind. */
 const After = z.object({
@@ -150,9 +164,12 @@ const After = z.object({
 })
 export type FormAfter = z.infer<typeof After>
 
-/** The texts of the button and of the messages. `{least}` and `{most}` are places for a number. */
+/** The texts that only a form with steps shows. */
+export const stepTextKeys = ['next', 'back', 'step'] as const
+/** The texts of the buttons and of the messages. A word such as `{most}` is a place for a number. */
 export const formTextKeys = [
-  ...(['submit', 'required', 'email', 'phone', 'number', 'url', 'date'] as const),
+  ...(['submit', ...stepTextKeys] as const),
+  ...(['required', 'email', 'phone', 'number', 'url', 'date'] as const),
   ...(['tooLong', 'tooLow', 'tooHigh', 'wrong', 'failed', 'choose'] as const),
 ] as const
 export type FormTextKey = (typeof formTextKeys)[number]
@@ -177,7 +194,9 @@ export const FormContent = z
 export type FormContent = z.infer<typeof FormContent>
 export type FormLeaf = z.infer<typeof Leaf>
 export type FormColumns = z.infer<typeof Columns>
-export type FormBlock = FormLeaf | FormColumns
+export type FormSection = z.infer<typeof Section>
+export type FormStep = z.infer<typeof StepBreak>
+export type FormBlock = FormLeaf | FormColumns | FormSection | FormStep
 export type FormLine = z.infer<typeof Line>
 export type LayoutType = 'heading' | 'paragraph' | 'image'
 export type Question = Exclude<FormLeaf, { type: LayoutType }>
@@ -188,7 +207,7 @@ export type WithOptions = Extract<FormLeaf, { options: Option[] }>
 /** What a new form starts with, for the language of the person who makes it. */
 export const formTexts: Record<'en' | 'nl', FormTexts> = {
   en: {
-    submit: 'Send',
+    ...{ submit: 'Send', next: 'Next', back: 'Back', step: 'Step {step} of {steps}' },
     required: 'Fill in this question.',
     email: 'Fill in an email address, such as name@example.com.',
     phone: 'Fill in a phone number.',
@@ -203,7 +222,7 @@ export const formTexts: Record<'en' | 'nl', FormTexts> = {
     choose: 'Choose',
   },
   nl: {
-    submit: 'Versturen',
+    ...{ submit: 'Versturen', next: 'Volgende', back: 'Vorige', step: 'Stap {step} van {steps}' },
     required: 'Vul deze vraag in.',
     email: 'Vul een e-mailadres in, zoals naam@voorbeeld.nl.',
     phone: 'Vul een telefoonnummer in.',
@@ -236,19 +255,27 @@ export function languageOf({ texts }: Pick<FormContent, 'texts'>) {
   return en === nl ? undefined : nl > en ? 'nl' : 'en'
 }
 
-/** Every block, also those in columns. */
+/** What is directly in a group or in columns. */
+export const blocksInside = (block: FormBlock): FormBlock[] =>
+  block.type === 'columns'
+    ? block.columns.flatMap(({ blocks }) => blocks)
+    : block.type === 'section'
+      ? block.blocks
+      : []
+
+/** Every block from top to bottom, also those in columns and groups. */
 export const allBlocks = (blocks: FormBlock[]): FormBlock[] =>
-  blocks.flatMap((block) =>
-    block.type === 'columns'
-      ? [block, ...block.columns.flatMap(({ blocks }): FormBlock[] => blocks)]
-      : [block],
-  )
+  blocks.flatMap((block) => [block, ...allBlocks(blocksInside(block))])
 
 export const formLeaves = (blocks: FormBlock[]): FormLeaf[] =>
-  allBlocks(blocks).filter((block): block is FormLeaf => block.type !== 'columns')
+  allBlocks(blocks).filter(
+    (block): block is FormLeaf => !['columns', 'section', 'step'].includes(block.type),
+  )
 
 export const isQuestion = (block: FormBlock): block is Question =>
-  !['heading', 'paragraph', 'image', 'columns'].includes(block.type)
+  !['heading', 'paragraph', 'image', 'columns', 'section', 'step'].includes(block.type)
+
+export const hasSteps = (blocks: FormBlock[]) => blocks.some(({ type }) => type === 'step')
 
 export const questionsIn = (blocks: FormBlock[]) => formLeaves(blocks).filter(isQuestion)
 

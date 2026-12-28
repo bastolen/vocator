@@ -61,6 +61,7 @@ const en = {
   preview: 'Preview',
   exampleTitle: 'An example of your page',
   exampleText: 'This page is only here to show the form in its place. You put the form on your own website.',
+  tryIt: 'You can fill in the form here to try it. Nothing is saved.',
   previewHidden: (titles: string) => `Visitors do not see the hidden fields: ${titles}.`,
   form: 'Form',
   formSettings: 'Form settings',
@@ -95,6 +96,8 @@ const en = {
     paragraph: 'Text',
     image: 'Image',
     columns: 'Columns',
+    section: 'Group',
+    step: 'Step break',
   },
   start: {
     email: 'Email address',
@@ -169,6 +172,22 @@ const en = {
   level: 'Heading level',
   headingAt: (level: number) => `Heading ${level}`,
 
+  // Conditions and steps
+  stepAt: (place: string, count: string) => `Step ${place} of ${count}`,
+  condition: 'Condition',
+  conditionText: 'It only shows when the answers to earlier questions fit these rules.',
+  always: 'Everyone gets this.',
+  stepAlways: 'Everyone gets this step.',
+  noQuestionBefore: 'A condition uses the answer to an earlier question, and there is none yet.',
+  addCondition: 'Add a condition',
+  changeCondition: 'Edit the condition',
+  removeCondition: 'Remove the condition',
+  shownIf: (rules: string) => `Shows when ${rules}`,
+  or: 'or',
+  badCondition: 'It uses a question that does not come before this, or an option that is gone.',
+  goneQuestion: 'a question that is gone',
+  goneQuestionText: 'The question was deleted, or it now comes later in the form. Remove the rule.',
+
   // Contact fields
   field: 'Contact field',
   fieldHint: 'Where the answer goes. The entry always keeps it too.',
@@ -192,6 +211,9 @@ const en = {
   afterLinkHint: 'The whole website goes there, and not only the form.',
   texts: {
     submit: 'Text of the button',
+    next: 'Button to the next step',
+    back: 'Button to the step before',
+    step: 'Progress above the steps',
     required: 'A required question is empty',
     email: 'Wrong email address',
     phone: 'Wrong phone number',
@@ -207,7 +229,8 @@ const en = {
   },
   messages: 'Messages',
   messagesHint: 'What visitors read while they fill in the form.',
-  placeOfNumber: (name: string) => `${name} becomes the number.`,
+  placeOfNumber: (names: string[]) =>
+    names.length > 1 ? `${names.join(' and ')} become numbers.` : `${names[0]} becomes the number.`,
 
   // What has to change before publishing
   problem: ({ at, problem, detail }: FormProblem, block?: string): string => {
@@ -229,6 +252,9 @@ const en = {
       'field-twice': 'another question already fills this contact field.',
       words: 'write something, or delete it.',
       columns: 'add something to it, or delete it.',
+      'step-empty': 'add something before and after it, or delete it.',
+      condition:
+        'its condition uses a question that does not come before it, or an option that is gone. Edit the condition.',
       link: 'give every link a text and a full URL, such as https://example.com',
       picture: 'choose a picture, or delete it.',
       gone: 'the picture was deleted. Choose another one.',
@@ -314,6 +340,7 @@ const nl: typeof en = {
   exampleTitle: 'Een voorbeeld van je pagina',
   exampleText:
     'Deze pagina laat alleen zien hoe het formulier op zijn plek staat. Je zet het formulier op je eigen website.',
+  tryIt: 'Je kunt het formulier hier invullen om het te proberen. Er wordt niets opgeslagen.',
   previewHidden: (titles) => `Bezoekers zien de verborgen velden niet: ${titles}.`,
   form: 'Formulier',
   formSettings: 'Instellingen van het formulier',
@@ -348,6 +375,8 @@ const nl: typeof en = {
     paragraph: 'Tekst',
     image: 'Afbeelding',
     columns: 'Kolommen',
+    section: 'Groep',
+    step: 'Nieuwe stap',
   },
   start: {
     email: 'E-mailadres',
@@ -422,6 +451,23 @@ const nl: typeof en = {
   level: 'Kopniveau',
   headingAt: (level) => `Kop ${level}`,
 
+  stepAt: (place, count) => `Stap ${place} van ${count}`,
+  condition: 'Voorwaarde',
+  conditionText: 'Dit is er alleen als de antwoorden op eerdere vragen bij deze regels passen.',
+  always: 'Iedereen krijgt dit.',
+  stepAlways: 'Iedereen krijgt deze stap.',
+  noQuestionBefore:
+    'Een voorwaarde gebruikt het antwoord op een eerdere vraag, en die is er nog niet.',
+  addCondition: 'Voorwaarde toevoegen',
+  changeCondition: 'Voorwaarde wijzigen',
+  removeCondition: 'Voorwaarde verwijderen',
+  shownIf: (rules) => `Zichtbaar als ${rules}`,
+  or: 'of',
+  badCondition: 'Die gebruikt een vraag die hier niet voor staat, of een optie die weg is.',
+  goneQuestion: 'een vraag die weg is',
+  goneQuestionText:
+    'De vraag is verwijderd, of staat nu later in het formulier. Verwijder de regel.',
+
   field: 'Contactveld',
   fieldHint: 'Waar het antwoord naartoe gaat. De inzending bewaart het ook altijd.',
   noField: 'Geen, alleen in de inzending',
@@ -443,6 +489,9 @@ const nl: typeof en = {
   afterLinkHint: 'De hele website gaat daarheen, en niet alleen het formulier.',
   texts: {
     submit: 'Tekst van de knop',
+    next: 'Knop naar de volgende stap',
+    back: 'Knop naar de vorige stap',
+    step: 'Voortgang boven de stappen',
     required: 'Een verplichte vraag is leeg',
     email: 'Verkeerd e-mailadres',
     phone: 'Verkeerd telefoonnummer',
@@ -458,7 +507,8 @@ const nl: typeof en = {
   },
   messages: 'Meldingen',
   messagesHint: 'Wat bezoekers lezen terwijl ze het formulier invullen.',
-  placeOfNumber: (name) => `${name} wordt het getal.`,
+  placeOfNumber: (names) =>
+    names.length > 1 ? `${names.join(' en ')} worden getallen.` : `${names[0]} wordt het getal.`,
 
   problem: ({ at, problem, detail }, block) => {
     if (at === 'blocks') return 'Voeg minstens één vraag toe die bezoekers kunnen invullen.'
@@ -479,6 +529,9 @@ const nl: typeof en = {
       'field-twice': 'een andere vraag vult dit contactveld al.',
       words: 'schrijf iets, of verwijder dit.',
       columns: 'voeg er iets aan toe, of verwijder dit.',
+      'step-empty': 'voeg er iets voor en na toe, of verwijder dit.',
+      condition:
+        'de voorwaarde gebruikt een vraag die er niet voor staat, of een optie die weg is. Wijzig de voorwaarde.',
       link: 'geef elke link een tekst en een volledige URL, zoals https://voorbeeld.nl',
       picture: 'kies een afbeelding, of verwijder dit.',
       gone: 'de afbeelding is verwijderd. Kies een andere.',
