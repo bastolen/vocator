@@ -642,12 +642,12 @@ const isUnfinished = (one: Pick<SavedImport, 'status' | 'total' | 'workedAt'>) =
   (one.total > fewRows || Date.now() - one.workedAt.getTime() > 10_000)
 
 /** How many rows a file has, without the one with the titles. */
-const linesOf = ({ lines }: { lines: number }, settings: ImportSettings | null) =>
+export const linesOf = ({ lines }: { lines: number }, settings: ImportSettings | null) =>
   lines - (settings?.titles ? 1 : 0)
 
 function nameOf(given: string) {
   return given.replaceAll('\0', '').trim().slice(0, 200).toWellFormed() || 'import.csv'
 }
 
-const noImport = () => fail(404, 'This import does not exist.', 'no-import')
+export const noImport = () => fail(404, 'This import does not exist.', 'no-import')
 const notNow = () => fail(409, 'This import is not at that step any more.', 'import-changed')

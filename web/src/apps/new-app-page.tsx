@@ -6,6 +6,7 @@ import { useKeepTyped } from '../form-screen.tsx'
 import type { Group } from '../settings/roles-page.tsx'
 import { useTask } from '../use-task.ts'
 import { AppFields, emptyDraft, fieldErrors, isSameDraft, misses, toJson } from './app-form.tsx'
+import type { AppRole } from './apps.ts'
 import { KeyDialog } from './key-dialogs.tsx'
 import { appWords } from './words.ts'
 
@@ -14,7 +15,7 @@ export function NewAppPage() {
   const text = useWords(appWords)
   const navigate = useNavigate()
   const { admin } = useUser()
-  const about = useApi<{ groups: Group[]; today: string }>('/apps')
+  const about = useApi<{ groups: Group[]; roles: AppRole[]; today: string }>('/apps')
   const [draft, setDraft] = useState(emptyDraft)
   const [tried, setTried] = useState(false)
   const [made, setMade] = useState<{ id: string; key: string }>()
@@ -35,7 +36,7 @@ export function NewAppPage() {
   return (
     <Page title={text.newApp} back="/settings/api">
       <Content {...about}>
-        {({ groups, today }) => (
+        {({ groups, roles, today }) => (
           <form
             className="flex flex-col gap-8"
             onSubmit={(event) => {
@@ -45,7 +46,7 @@ export function NewAppPage() {
           >
             <AppFields
               isNew
-              {...{ draft, groups, today, tried, error, problem }}
+              {...{ draft, groups, roles, today, tried, error, problem }}
               onChange={setDraft}
             />
             {problem && !fieldErrors.includes(error?.code ?? '') && (

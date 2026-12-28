@@ -1,8 +1,11 @@
 import type { ApiRequest } from '@vocator/plugin-kit/server'
 import { z } from 'zod'
 import { refuse } from './api-errors.ts'
+import type { Auth } from './auth.ts'
 import type { FieldTypes } from './contact-fields.ts'
 import type { PluginWays } from './duplicates.ts'
+import type { Mail } from './mail.ts'
+import { createPluginBlocks, type PluginBlocks } from './plugin-blocks.ts'
 import type { PluginRules } from './rule-query.ts'
 
 /** Only to let TypeScript find the types of a request in its schemas. */
@@ -64,6 +67,10 @@ export const apiTools = ({
   rules = new Map(),
   country = async () => undefined,
   checkFew = async () => {},
+  plugins = createPluginBlocks(),
+  activityDays = 31,
+  auth,
+  mail,
 }: {
   publicUrl?: string
   fieldTypes?: FieldTypes
@@ -73,8 +80,16 @@ export const apiTools = ({
   country?: () => Promise<string | undefined>
   /** Looks for duplicates right away, when that is little work. */
   checkFew?: () => Promise<void>
+  /** What plugins add to emails. */
+  plugins?: PluginBlocks
+  /** After how many days an entry of the activity log is not shown any more. */
+  activityDays?: number
+  /** For the emails to users. */
+  auth?: Auth
+  mail?: Mail
 }) => ({
-  ...{ fieldTypes, ways, rules, country, checkFew, pageSize },
+  ...{ fieldTypes, ways, rules, country, checkFew, activityDays, pageSize, auth, mail },
+  maker: { publicUrl, plugins },
   /** Makes an answer of rows, of which there is one more than fits when there is a next page. */
   page<Row, Item>(
     rows: Row[],

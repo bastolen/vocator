@@ -187,7 +187,8 @@ export function emailRequestsRouter({ db, auth, allow }: Omit<Options, 'mail' | 
         })
       // Links that went to the earlier address.
       await auth.deleteLinks(userId)
-      auth.tellAboutEmail(request, name, before, after)
+      const { headers, user } = request
+      auth.tellAboutEmail(headers['accept-language'], user.name, name, before, after)
       response.json({ id })
     },
   )
@@ -242,6 +243,6 @@ async function findRequest(transaction: Kysely<Database>, id: string, me: User) 
   if (first) await lockUser(transaction, first.userId)
   const found = first && (await find())
   if (!found) throw fail(404, 'This request is not open any more.', 'no-request')
-  await findRole(transaction, found.roleId, me)
+  await findRole(transaction, found.roleId, (role) => covers(me, role))
   return found
 }

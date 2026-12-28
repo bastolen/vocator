@@ -2,7 +2,7 @@
 title: Limits and trying again
 description: How much an app can ask, and how to send a change again without doing it twice.
 sidebar:
-  order: 7
+  order: 9
 ---
 
 ## Requests per minute

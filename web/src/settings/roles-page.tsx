@@ -26,7 +26,7 @@ import {
   useLanguage,
   useWords,
 } from '@vocator/ui-kit'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { usePhone } from '../use-phone.ts'
 import { useRoleName } from '../use-role-name.ts'
@@ -351,10 +351,18 @@ interface PermissionsProps {
   onChange: (key: string, reach: Reach | undefined) => void
   /** Says why someone cannot give a permission, when there are some like that. */
   lockedText?: string
+  /** What else to choose below the permissions of a category, by its ID. */
+  more?: Record<string, { summary: string; content: ReactNode } | undefined>
 }
 
 /** A part of the screen for each category, with a choice for each permission. */
-export function PermissionParts({ groups, permissions, onChange, lockedText }: PermissionsProps) {
+export function PermissionParts({
+  groups,
+  permissions,
+  onChange,
+  lockedText,
+  more = {},
+}: PermissionsProps) {
   const text = useWords(words)
   const { language, locale } = useLanguage()
 
@@ -378,6 +386,7 @@ export function PermissionParts({ groups, permissions, onChange, lockedText }: P
     <Accordion
       items={groups.map((group) => {
         const title = group.titles[language] ?? group.title
+        const extra = more[group.id]
         return {
           id: group.id,
           title: (
@@ -385,7 +394,17 @@ export function PermissionParts({ groups, permissions, onChange, lockedText }: P
               <bdi>{title}</bdi> {group.plugin && <PluginMark />}
             </>
           ),
-          summary: <bdi>{summary(group.permissions)}</bdi>,
+          summary: (
+            <>
+              <bdi>{summary(group.permissions)}</bdi>
+              {extra && (
+                <>
+                  {' · '}
+                  <bdi>{extra.summary}</bdi>
+                </>
+              )}
+            </>
+          ),
           children: (
             <div role="group" aria-label={title} className="flex flex-col gap-1">
               {group.permissions.map((permission) => {
@@ -419,6 +438,7 @@ export function PermissionParts({ groups, permissions, onChange, lockedText }: P
                   </div>
                 )
               })}
+              {extra?.content}
             </div>
           ),
         }
