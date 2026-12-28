@@ -8,6 +8,7 @@ import {
   useWords,
 } from '@vocator/ui-kit'
 import { useId, useMemo, useState, type PointerEvent } from 'react'
+import { isPageKind } from '../../../server/src/email-content.ts'
 import { findPatterns, PatternCards, PatternList } from '../patterns/choose-pattern.tsx'
 import type { Choice } from '../patterns/use-patterns.ts'
 import { patternWords } from '../patterns/words.ts'
@@ -28,16 +29,19 @@ export const kindGroups = [
     kinds: ['heading', 'text', 'list', 'quote', 'pullQuote', 'table', 'details', 'preformatted'],
   },
   { group: 'media', kinds: ['image', 'gallery', 'cover', 'video'] },
-  { group: 'design', kinds: ['button', 'columns', 'section', 'line', 'spacer', 'social', 'menu'] },
+  {
+    group: 'design',
+    kinds: ['button', 'columns', 'section', 'line', 'spacer', 'social', 'menu', 'form'],
+  },
 ] as const satisfies { group: string; kinds: NewKind[] }[]
 
-/** The groups with only what fits here: an email cannot have a menu. */
+/** The groups with only what fits here: an email cannot have a menu or a form. */
 export function useKinds() {
   const isPage = usePageBlocks()
   return useMemo(() => {
     const groups = kindGroups.map(({ group, kinds }) => ({
       group,
-      kinds: (kinds as readonly NewKind[]).filter((kind) => isPage || kind !== 'menu'),
+      kinds: (kinds as readonly NewKind[]).filter((kind) => isPage || !isPageKind(kind)),
     }))
     return { groups, kinds: groups.flatMap(({ kinds }) => kinds) }
   }, [isPage])

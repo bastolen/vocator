@@ -92,9 +92,26 @@ const en = {
   // The parts of the screen
   parts: 'Parts of the landing page',
   editor: 'Editor',
+  details: 'Details',
   settings: 'Settings',
   preview: 'Preview',
   previewOf: (name: string) => `Preview of ${name}`,
+  tryForm: 'You can try the form. Vocator does not save what you send here.',
+
+  // How often visitors got it
+  views: 'Views',
+  views30: 'Views in 30 days',
+  viewsText:
+    'How often someone opened the page. One person can count more than once, because Vocator does not keep who it was.',
+  period: 'Period',
+  lastDays: (days: string) => `${days} days`,
+  viewsToday: 'Today',
+  viewsIn: (days: string) => `Last ${days} days`,
+  viewsEver: 'Since the start',
+  viewsChart: (views: string, days: string) => `Views per day: ${views} in the last ${days} days`,
+  noViewsYet: 'There is something to see here after you publish the page.',
+  viewsOf: (count: number, shown: string) =>
+    count === 1 ? '1 view in 30 days' : `${shown} views in 30 days`,
 
   // Settings
   title: 'Title',
@@ -203,9 +220,25 @@ const nl: typeof en = {
 
   parts: 'Onderdelen van de landingspagina',
   editor: 'Editor',
+  details: 'Gegevens',
   settings: 'Instellingen',
   preview: 'Voorbeeld',
   previewOf: (name) => `Voorbeeld van ${name}`,
+  tryForm: 'Je kunt het formulier uitproberen. Vocator bewaart niet wat je hier verstuurt.',
+
+  views: 'Weergaven',
+  views30: 'Weergaven in 30 dagen',
+  viewsText:
+    'Hoe vaak iemand de pagina opende. Eén persoon kan vaker meetellen, want Vocator bewaart niet wie het was.',
+  period: 'Periode',
+  lastDays: (days) => `${days} dagen`,
+  viewsToday: 'Vandaag',
+  viewsIn: (days) => `Laatste ${days} dagen`,
+  viewsEver: 'Sinds het begin',
+  viewsChart: (views, days) => `Weergaven per dag: ${views} in de laatste ${days} dagen`,
+  noViewsYet: 'Hier komt iets te staan als je de pagina hebt gepubliceerd.',
+  viewsOf: (count, shown) =>
+    count === 1 ? '1 weergave in 30 dagen' : `${shown} weergaven in 30 dagen`,
 
   title: 'Titel',
   titleHint: 'Staat in het tabblad van de browser en in zoekmachines.',

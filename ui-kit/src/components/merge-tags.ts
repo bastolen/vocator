@@ -1,4 +1,4 @@
-/** Personal fields as people see and write them: {{contact:first_name|there}}. */
+/** Merge tags as people see and write them: {{contact:first_name|there}}. */
 
 export interface MergeFieldName {
   /** Where the data comes from and the field, such as `contact:first_name`. */

@@ -11,10 +11,11 @@ HTML and use it somewhere else.
 
 ## Write an email
 
-1. Choose **New email** and give it a name. Only people who work in your Vocator see the name. When there
-   are [templates](#templates), choose what to start with.
+1. Choose **New email** and give it a name. Only people who work in your Vocator see the name. When you have
+   [themes](themes.md), choose one. It starts with the theme for new emails. When there are
+   [templates](#templates), choose what to start with.
 2. Under **Details**, write the subject and the preview text. The inbox shows the preview text after the
-   subject.
+   subject. **In the inbox** shows how that looks on a computer and on a phone, while you write.
 3. Under **Editor**, add blocks: a heading, a text, a list, a quote, a button, a table, details,
    preformatted text, social icons, columns, a group, a divider, a spacer, or one of the
    [blocks with pictures](#pictures). Or insert a [pattern](patterns.md) that you made before. Choose one at the side, or drag it to its place. **Search** finds blocks and patterns by their name.
@@ -35,9 +36,8 @@ number (`tel:`).
 ## Templates
 
 A template is an email that others can start from, with the blocks, pictures and text already in place.
-**New email** shows them with a small preview: first the ones that people saved, then those of each
-[theme](themes.md). Choose **Empty** to start with nothing. Without any template, Vocator only asks for a
-name.
+**New email** shows them with a small preview: the ones of the [theme](themes.md) that you chose, and the ones that
+people saved from an email with that theme. Choose **Empty** to start with nothing.
 
 The new email gets everything that is in the template, also its theme. After that, the two have nothing to
 do with each other: a change to one never reaches the other.
@@ -53,7 +53,7 @@ manage themes. A template of a theme goes away with that theme.
 
 If someone deleted a picture or the theme of a template, the new email still opens. The block says that its
 picture was deleted, and the settings of the email say it about the theme. The email keeps the look of a
-deleted theme until you choose another one.
+deleted theme until you choose another one. Its templates are in the list of every theme.
 
 ## Format text
 
@@ -200,26 +200,36 @@ Vocator tells you when something is wrong or does not work in an email. Until yo
 the CSS that worked. Many mail programs leave out a part of the CSS, so send yourself a test. The editor does not
 show rules of a theme for all elements of one kind, such as `h1 { }`. The preview does.
 
-## Reply-to address
+## Details of an email
 
-When someone answers the email, the answer goes to the address of the sender. For another address, write
-it under **Details**.
+**Details** has everything about an email that is not in the email itself.
+
+- **Name:** choose the pencil next to the title to change it.
+- **In the inbox:** shows the sender, the subject and the preview text. With **Shown with** you see the merge tags,
+  the details of a contact, those of a made-up person, or what someone gets of whom you know nothing.
+- **Sender:** who the email comes from, and the mail service that sends it. An administrator sets it under
+  [Email](email.md).
+- **Reply-to address:** when someone answers the email, the answer goes to the address of the sender. For another
+  address, write it here.
 
 ## UTM tags
 
-UTM tags are words behind a link, so the statistics of a website show where a visitor came from. Write
-them once under **Details**, and Vocator puts them behind every web link in the email:
+UTM tags are words behind a link, so the statistics of a website show where a visitor came from. They are under
+**Details**, and Vocator puts them behind every web link in the email. A new email has the first three already:
 
-| Field    | Tag            | For example   |
-| -------- | -------------- | ------------- |
-| Source   | `utm_source`   | `newsletter`  |
-| Medium   | `utm_medium`   | `email`       |
-| Campaign | `utm_campaign` | `spring-sale` |
-| Term     | `utm_term`     |               |
-| Content  | `utm_content`  |               |
+| Field    | Tag            | In a new email                                                    |
+| -------- | -------------- | ----------------------------------------------------------------- |
+| Source   | `utm_source`   | `newsletter`                                                      |
+| Medium   | `utm_medium`   | `email`                                                           |
+| Campaign | `utm_campaign` | The name of the email, so `spring-sale` for an email “Spring sale” |
+| Term     | `utm_term`     | Nothing. Choose **Add term or content** to use it                 |
+| Content  | `utm_content`  | Nothing. Choose **Add term or content** to use it                 |
 
-An empty field adds nothing. A link that already has a tag keeps its own. Your website needs its own
-program for statistics to read them.
+The campaign changes with the name of the email, until you write your own. **Follow the name** goes back. A template keeps
+its own source and medium, and a copy keeps all tags, with a campaign for its new name.
+
+Below the fields you see what a link of the email becomes. An empty field adds nothing. A link that already has a tag
+keeps its own. Your website needs its own program for statistics to read them.
 
 ## Columns
 
@@ -393,11 +403,11 @@ In a list and a table, Tab does something else while you write. Press Escape fir
 
 **Move** in the toolbar also moves a block into the group or the cover above or below it, and out of a group, a cover or columns.
 
-## Personal fields
+## Merge tags
 
 Type `{{` in a text, the subject or the preview text to put something about the person there, such as a first name or a
 [contact field](contact-fields.md) that you made. The list gets shorter as you type, **Enter** takes the one that is marked, and **Escape** closes the list. The button
-**Add a personal field** does the same. Each person gets their own.
+**Add a merge tag** does the same. Each person gets their own.
 
 The part before the `:` is where it comes from. `contact` is for everything about a contact, and a
 [plugin](../plugins/email-blocks.md#merge-tags) can add more, such as an event. With more than one, the list has a
@@ -421,12 +431,12 @@ You do not always know someone's name. After the `|` you write what to use then:
 name then reads “Hi there”. When you choose a field, the cursor is already at that place. Type the words, or leave it
 empty, and press **Enter**, **Tab** or `}}` to go on after it. If the text has the same field already, its words are filled in.
 
-A personal field is normal text, so you can change it at any time: click in it and type. When it is not a personal field
+A merge tag is normal text, so you can change it at any time: click in it and type. When it is not a merge tag
 any more, such as `{{contact:frist_name}}`, it gets a wavy line, and you have to correct it before you can publish.
 
 ### In a link
 
-A personal field also works in the address of a link, a button, a picture or an icon, such as
+A merge tag also works in the address of a link, a button, a picture or an icon, such as
 `https://example.com/?name={{contact:first_name|friend}}`. It can only come after the domain, so nobody ends up on another
 website, and it does not work in `mailto:` and `tel:`. Vocator encodes what it fills in, so a space or `&` in a name does not break the address. UTM
 tags come after it as usual. In the **Preview** you see the address filled in.
@@ -435,7 +445,7 @@ tags come after it as usual. In the **Preview** you see the address filled in.
 
 **Edit code** turns the email into [MJML](https://documentation.mjml.io), a language for emails that
 work in every inbox. You then write the code yourself, and Vocator says on which line something is
-wrong. A personal field is `{{contact:first_name|there}}`, with the word for when it is empty. In code you always
+wrong. A merge tag is `{{contact:first_name|there}}`, with the word for when it is empty. In code you always
 write the part before the `:` too. Vocator does not read other files, so `mj-include` does nothing.
 
 A cover becomes `<mj-cover>`, which is not in MJML itself. It goes in an `<mj-column>` and has one or more
@@ -475,12 +485,12 @@ Under **Versions** you can:
 themselves. Under **Filled in for** you choose who to fill in: a contact that you search for, a made-up person, or
 someone you know nothing about. Links do not open in the preview.
 
-**Copy the HTML** copies the whole email. Each personal field then has the words for when it is empty.
+**Copy the HTML** copies the whole email. Each merge tag then has the words for when it is empty.
 
 ## Send yourself a test
 
 Choose **Send a test**. Your own address is already there, and you can type another. The subject starts
-with “[Test]”, and the personal fields are filled in for the made-up person.
+with “[Test]”, and the merge tags are filled in for the made-up person.
 
 You can send 20 tests in an hour. It only works when Vocator has a
 [mail server](../install/settings.md).

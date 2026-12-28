@@ -39,6 +39,7 @@ import { findPatternProblems, readContent, withPatterns } from './patterns.ts'
 import { findGone, keepPictures, picturesOf } from './pictures.ts'
 import type { Maker } from './plugin-blocks.ts'
 import { startContent, themeOf, type UsedTheme } from './themes.ts'
+import { renameCampaign, startUtm } from './utm.ts'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -71,7 +72,11 @@ declare module '@vocator/plugin-kit/server' {
 
 const Id = z.object({ id: z.uuid() })
 const Named = z.object({ name: Words(200).pipe(z.string().trim().min(1)) })
-const NewEmail = Named.extend({ template: z.uuid().optional() })
+const NewEmail = Named.extend({
+  template: z.uuid().optional(),
+  /** Only without a template, which has its own. With `null`, it is the look of Vocator itself. */
+  theme: z.uuid().nullable().optional(),
+})
 const Revision = z.string().regex(/^[0-9a-f]{32}$/)
 const Draft = Named.extend({
   content: Content,
@@ -130,10 +135,11 @@ export function emailsRouter({ db, allow, maker, mail, timeZone }: Options) {
   })
 
   router.post('/', allow('emails.edit'), async (request, response) => {
-    const { name, template } = NewEmail.parse(request.body)
+    const { name, template, theme } = NewEmail.parse(request.body)
     const id = await db.transaction().execute(async (transaction) => {
-      const start = await startContent(transaction, template)
-      const id = await insert(transaction, name, start.content, request.user)
+      const start = await startContent(transaction, template, theme)
+      const content = { ...start.content, utm: startUtm(name, start.content.utm) }
+      const id = await insert(transaction, name, content, request.user)
       await record(transaction, {
         kind: 'email.made',
         userId: request.user.id,
@@ -173,6 +179,7 @@ export function emailsRouter({ db, allow, maker, mail, timeZone }: Options) {
         ...withSources({ subject, preview }),
       })),
       people: await findPeople(),
+      sender: (await mail.sender()) ?? null,
     })
   })
 
@@ -211,7 +218,8 @@ export function emailsRouter({ db, allow, maker, mail, timeZone }: Options) {
         .where('id', '=', from)
         .executeTakeFirst()
       if (!email) throw noEmail()
-      const id = await insert(transaction, name, email.draft, request.user)
+      const draft = renameCampaign(email.draft, email.name, name)
+      const id = await insert(transaction, name, draft, request.user)
       await record(transaction, {
         kind: 'email.copied',
         userId: request.user.id,

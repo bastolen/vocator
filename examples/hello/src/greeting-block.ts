@@ -6,7 +6,7 @@ import { z } from 'zod'
  * writes.
  */
 const Settings = z.object({
-  /** Text with personal fields, as `MergeTextField` of the UI kit gives it. */
+  /** Text with merge tags, as `MergeTextField` of the UI kit gives it. */
   text: z.array(z.looseObject({ type: z.string() })).default([]),
   emoji: z.boolean().default(true),
 })
@@ -18,7 +18,7 @@ export const greetingBlock: EmailBlock<z.infer<typeof Settings>> = {
   findProblems: ({ text }) =>
     text.length ? [] : [{ text: 'write the greeting.', texts: { nl: 'schrijf de begroeting.' } }],
 
-  // The email itself. `text` makes what someone wrote safe, and fills in the personal fields.
+  // The email itself. `text` makes what someone wrote safe, and fills in the merge tags.
   draw: ({ text, emoji }, tools) => ({
     tagName: 'mj-text',
     content: `${emoji ? '👋 ' : ''}<strong>${tools.text(text)}</strong>`,

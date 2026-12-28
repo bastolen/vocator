@@ -17,8 +17,10 @@ import {
   newPage,
   PageContent,
 } from './page-content.ts'
+import { findMissingForms, formScript, formsPath } from './page-forms.ts'
 import { findPagePluginProblems, limitsOf, pluginPath } from './page-plugins.ts'
 import { renderPage, type MadePage } from './page-render.ts'
+import { countView, isPerson, readViews, recentViews } from './page-views.ts'
 import { findBlocks, readContent, withPatterns } from './patterns.ts'
 import { findGone, keepPagePictures, picturesOf } from './pictures.ts'
 import type { Maker, PluginBlocks } from './plugin-blocks.ts'
@@ -71,16 +73,19 @@ const Draft = z.object({
   from: z.array(Revision).min(1).max(100),
   to: Revision,
 })
+const Period = z.object({ days: z.coerce.number().int().min(1).max(366).default(30) })
 const Shown = z.object({ version: z.literal('live').optional() })
 
 interface Options {
   db: Kysely<Database>
   allow: PluginContext['allow']
   maker: Maker
+  /** For which day a view counts. */
+  timeZone: () => Promise<string>
 }
 
 /** The routes to work on landing pages, at `/auth/api/pages`. */
-export function pagesRouter({ db, allow, maker }: Options) {
+export function pagesRouter({ db, allow, maker, timeZone }: Options) {
   const { publicUrl, plugins } = maker
   const router = Router()
 
@@ -90,6 +95,7 @@ export function pagesRouter({ db, allow, maker }: Options) {
       .leftJoin('users', 'users.id', 'pages.changedBy')
       .select(['pages.id', 'pages.name', 'address', 'isHome', 'changedAt'])
       .select('users.name as changedBy')
+      .select(recentViews(30, await timeZone()).as('views'))
       .select(sql<boolean>`published_revision is distinct from revision`.as('changed'))
       .select(sql<boolean>`published is not null`.as('published'))
       .orderBy((row) => row.fn('lower', ['pages.name']))
@@ -137,12 +143,21 @@ export function pagesRouter({ db, allow, maker }: Options) {
     if (!page || (version && !page.made)) throw noPage()
     const made = version ? page.made! : await makePage(db, page.draft, plugins)
     // Without this, a link would open inside the frame.
-    const shown = fillPage(made.html, publicUrl, page).replace(
-      '<head>',
-      '<head>\n<base target="_blank">',
-    )
+    const shown = fillPage(made.html, publicUrl, page)
+      .replace('<head>', '<head>\n<base target="_blank">')
+      // Someone can try a form here, and Vocator does not save what they send.
+      .replaceAll(' data-vocator-form="', ' data-preview data-vocator-form="')
     const headers = pagePreviewHeaders(needsOf(made, maker))
     response.set(headers).type('html').send(shown)
+  })
+
+  /** How often visitors got the page on each of the last days. */
+  router.get('/:id/views', allow('pages.view'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { days } = Period.parse(request.query)
+    const page = await db.selectFrom('pages').select('id').where('id', '=', id).executeTakeFirst()
+    if (!page) throw noPage()
+    response.json(await readViews(db, id, { days, timeZone: await timeZone() }))
   })
 
   // The draft saves by itself, so this is not in the activity log.
@@ -384,7 +399,11 @@ export function pagesRouter({ db, allow, maker }: Options) {
 }
 
 /** Sends the landing page at an address, to everyone. The HTML is there already. */
-export function publicPages(db: Kysely<Database>, maker: Maker): RequestHandler {
+export function publicPages(
+  db: Kysely<Database>,
+  maker: Maker,
+  timeZone: () => Promise<string>,
+): RequestHandler {
   const { publicUrl } = maker
   return async (request, response, next) => {
     if (!['GET', 'HEAD'].includes(request.method)) return next()
@@ -392,16 +411,25 @@ export function publicPages(db: Kysely<Database>, maker: Maker): RequestHandler 
     if (address && addressProblem(address)) return next()
     const page = await db
       .selectFrom('pages')
-      .select(['address', 'isHome', 'made'])
+      .select(['id', 'address', 'isHome', 'made'])
       .where((is) => (address ? is('address', '=', address) : is('isHome', '=', true)))
       .executeTakeFirst()
     if (page) {
       if (!page.made) return next()
       const { html, styles } = page.made
-      return response
+      response
         .set(pageHeaders(styles, needsOf(page.made, maker)))
         .type('html')
         .send(fillPage(html, publicUrl, page))
+      // After the answer, so nobody waits for it and a mistake does not take the page away.
+      if (isPerson(request)) {
+        try {
+          await countView(db, page.id, await timeZone())
+        } catch (error) {
+          console.error('Vocator could not count a view.', error)
+        }
+      }
+      return
     }
     if (!address) return next()
     const moved = await db
@@ -532,16 +560,27 @@ export function notFoundPage(db: Kysely<Database>, publicUrl: string): RequestHa
  * What the plugins of this page may load now. It is not stored, so a plugin that is gone gets
  * nothing any more, and its block shows what it has without a script.
  */
-function needsOf({ plugins: names = [] }: MadePage, { publicUrl, plugins }: Maker): PageNeeds {
+function needsOf(
+  { plugins: names = [], forms }: MadePage,
+  { publicUrl, plugins }: Maker,
+): PageNeeds {
   const known = names.flatMap((name) => plugins.findPage(name) ?? [])
   const all = (list: string[]) => [...new Set(list)]
   const { origin } = new URL(publicUrl)
   return {
-    scripts: all(
-      known.flatMap(({ script, plugin }) => (script ? origin + pluginPath(plugin) : [])),
-    ),
-    data: all(known.flatMap(({ websites }) => websites.data)),
-    frames: all(known.flatMap(({ websites }) => websites.frames)),
+    scripts: all([
+      ...(forms ? [origin + formScript] : []),
+      ...known.flatMap(({ script, plugin }) => (script ? origin + pluginPath(plugin) : [])),
+    ]),
+    // Only the forms, and nothing else of Vocator.
+    data: all([
+      ...(forms ? [origin + formsPath] : []),
+      ...known.flatMap(({ websites }) => websites.data),
+    ]),
+    frames: all([
+      ...(forms ? [origin + formsPath] : []),
+      ...known.flatMap(({ websites }) => websites.frames),
+    ]),
   }
 }
 
@@ -579,6 +618,7 @@ const problemsOf = async (
   ...(await findGone(db, withShared(content))),
   ...findPagePluginProblems(content.blocks, plugins),
   ...(await findPatternsNotForPages(db, content, plugins)),
+  ...(await findMissingForms(db, content.blocks)),
 ]
 
 /** The synced patterns that are gone, or that have something a page cannot have. */

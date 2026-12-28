@@ -106,7 +106,8 @@ export function themesRouter({ db, allow }: Options) {
       )
       .leftJoin('users', 'users.id', 'emailTemplates.createdBy')
       .select(['emailTemplates.id', 'emailTemplates.name', 'themeId', 'createdBy'])
-      .select(['themes.name as theme', 'users.name as maker'])
+      .select(['themes.name as theme', 'themes.id as usedId', 'users.name as maker'])
+      .select(sql<boolean>`themes.deleted_at is not null`.as('isDeleted'))
       .orderBy((row) => row.fn('lower', ['emailTemplates.name']))
       .execute()
     const own = {
@@ -125,8 +126,11 @@ export function themesRouter({ db, allow }: Options) {
       })),
       saved: templates
         .filter(({ themeId }) => !themeId)
-        .map(({ id, name, theme, maker, createdBy }) => ({
+        .map(({ id, name, theme, usedId, isDeleted, maker, createdBy }) => ({
           ...{ id, name, theme, maker },
+          /** The theme that it uses, or `null` for the look of Vocator itself. */
+          usedTheme: usedId,
+          themeIsDeleted: isDeleted,
           mayDelete:
             user.may('themes.manage') || (user.may('emails.edit') && createdBy === user.id),
         })),
@@ -358,8 +362,15 @@ export function templatesRouter({ db, allow, maker }: Options & { maker: Maker }
   return router
 }
 
-/** What a new email starts with: a template, or empty with the theme for new emails. */
-export async function startContent(db: Kysely<Database>, templateId?: string) {
+/**
+ * What a new email starts with: a template, or empty with this theme. Without a choice, that is the
+ * theme for new emails.
+ */
+export async function startContent(
+  db: Kysely<Database>,
+  templateId?: string,
+  themeId?: string | null,
+) {
   if (templateId) {
     const template = await db
       .selectFrom('emailTemplates')
@@ -374,7 +385,17 @@ export async function startContent(db: Kysely<Database>, templateId?: string) {
     ) as Content
     return { name: template.name, content }
   }
-  return { name: undefined, content: { ...newContent(), ...(await defaultTheme(db)) } }
+  if (themeId) {
+    const theme = await db
+      .selectFrom('themes')
+      .select('id')
+      .where('id', '=', themeId)
+      .where('deletedAt', 'is', null)
+      .executeTakeFirst()
+    if (!theme) throw noTheme()
+  }
+  const theme = themeId === undefined ? await defaultTheme(db) : themeId ? { theme: themeId } : {}
+  return { name: undefined, content: { ...newContent(), ...theme } }
 }
 
 /** The theme that something new starts with. Without one, it has the look of Vocator itself. */

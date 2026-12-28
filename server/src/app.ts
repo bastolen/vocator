@@ -56,7 +56,7 @@ import { migrate } from './database.ts'
 import { fail } from './errors.ts'
 import { checkAnswers, refuseOpenRoutes } from './guards.ts'
 import { securityHeaders } from './headers.ts'
-import { createMail, openMailSettings, type SendMail } from './mail.ts'
+import { createMail, openMailSettings, type MailSender, type SendMail } from './mail.ts'
 import { pluginProvider } from './mail-providers.ts'
 import { mailRouter } from './mail-routes.ts'
 import { connectRouter, oauthPlaces, tokenRouter } from './oauth.ts'
@@ -108,6 +108,8 @@ interface Options {
   env?: Env
   /** For when no mail server is set, in .env or in Vocator. */
   sendMail?: SendMail
+  /** Who the emails of `sendMail` come from. */
+  sender?: MailSender
   /** Sees every request first. */
   log?: RequestHandler
   pluginsDir: string
@@ -151,6 +153,7 @@ export async function createApp({
   cookiePrefix,
   env = {},
   sendMail,
+  sender,
   log,
   pluginsDir,
   webDir,
@@ -163,7 +166,7 @@ export async function createApp({
   const mailSettings = openMailSettings(settings)
   const timeZone = openTimeZone(settings)
   const formWebsites = openFormWebsites(settings)
-  const mail = createMail(mailSettings, sendMail)
+  const mail = createMail(mailSettings, sendMail, sender)
   const auth = createAuth({ db, publicUrl, secret, mail, cookiePrefix })
   await useNewestSecret(db, vault)
   const app = express()
@@ -318,7 +321,7 @@ export async function createApp({
       ...{ db, visits, questions, spamChecks, websites: formWebsites.current, publicUrl },
       work: entries,
     }))
-  api.use('/pages', pagesRouter({ db, allow, maker }))
+  api.use('/pages', pagesRouter({ db, allow, maker, timeZone: zone }))
   api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources))
   api.use('/pictures', picturesRouter({ db, allow }))
   api.use('/themes', themesRouter({ db, allow }))
@@ -668,7 +671,7 @@ export async function createApp({
   app.use(express.static(webDir, { index: false }))
   // The landing pages. Everyone may see them, from any IP address.
   app.use(forSearchEngines(db, publicUrl))
-  app.use(publicPages(db, maker))
+  app.use(publicPages(db, maker, zone))
   // What is left after this is a screen, and the browser decides which one to show.
   app.use(createRedirects(auth, notFoundPage(db, publicUrl)))
 

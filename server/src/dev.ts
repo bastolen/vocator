@@ -37,8 +37,9 @@ const log: RequestHandler = (request, response, next) => {
 // Not as a setting from .env, so the page about email can be tried too.
 const { SMTP_URL, MAIL_FROM, ...env } = config.env
 const mailpit = check(smtp.settings, { url: SMTP_URL! })
+const sender = { name: 'Vocator', address: 'vocator@localhost', service: { title: 'Mailpit' } }
 const sendMail: SendMail = async (mail) => {
-  await smtp.send(mailpit, { ...mail, from: { name: 'Vocator', address: 'vocator@localhost' } })
+  await smtp.send(mailpit, { ...mail, from: sender })
   console.log(`${time()} Email to ${mail.to}: "${mail.subject}". Read it at ${inbox}`)
 }
 
@@ -50,4 +51,4 @@ first.use(log, await createDevTools({ ...config, db, cookiePrefix, database, inb
 
 // The page as it is before a build, because Vite makes the real one.
 const webDir = join(import.meta.dirname, '../../web')
-await start({ log: first, env, sendMail, webDir, cookiePrefix })
+await start({ log: first, env, sendMail, sender, webDir, cookiePrefix })

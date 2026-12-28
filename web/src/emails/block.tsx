@@ -28,6 +28,7 @@ import {
   SquaresFourIcon,
   SwapIcon,
   TableIcon,
+  TextboxIcon,
   TextAaIcon,
   TextBIcon,
   TextHFiveIcon,
@@ -138,6 +139,7 @@ import { VideoBlock } from './video.tsx'
 import { DetailsBlock } from './details-block.tsx'
 import { PluginBlock } from './plugin-block.tsx'
 import { useNameOfKind } from './plugin-blocks.tsx'
+import { FormPlaceBlock } from './form.tsx'
 import { MenuBlock } from './menu.tsx'
 import { PreformattedBlock } from './preformatted.tsx'
 import { SocialBlock } from './social.tsx'
@@ -156,6 +158,7 @@ export const blockIcons = {
   preformatted: CodeSimpleIcon,
   social: ShareNetworkIcon,
   menu: ListIcon,
+  form: TextboxIcon,
   columns: ColumnsIcon,
   line: MinusIcon,
   spacer: ArrowsVerticalIcon,
@@ -433,7 +436,7 @@ export function FormatButtons({ editor, children }: { editor: Editor; children?:
   )
 }
 
-/** Formatting, links, personal fields and the levels of a list. */
+/** Formatting, links, merge tags and the levels of a list. */
 export function TextButtons({
   editor,
   block,
@@ -561,7 +564,7 @@ function TextColor({
   )
 }
 
-/** What an address is called in the text: without the start, and without its personal fields. */
+/** What an address is called in the text: without the start, and without its merge tags. */
 const shortLink = (href: string) => {
   const [start] = href.split('{{', 1)
   return start === href ? href.replace(/^(mailto|tel):/, '') : start!.replace(/[?#&][^?#&]*$/, '')
@@ -1246,6 +1249,7 @@ export function AnyBlock({ block, tools }: { block: Block; tools: Tools }) {
   if (block.type === 'details') return <DetailsBlock block={block} label={label} tools={tools} />
   if (block.type === 'social') return <SocialBlock block={block} label={label} tools={tools} />
   if (block.type === 'menu') return <MenuBlock block={block} label={label} tools={tools} />
+  if (block.type === 'form') return <FormPlaceBlock block={block} label={label} tools={tools} />
   if (block.type === 'preformatted') {
     return <PreformattedBlock block={block} label={label} tools={tools} />
   }

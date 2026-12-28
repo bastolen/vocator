@@ -4,7 +4,7 @@ import { createApp } from './app.ts'
 import { config } from './config.ts'
 import { connect, migrate } from './database.ts'
 import { forgetReading } from './import-work.ts'
-import type { SendMail } from './mail.ts'
+import type { MailSender, SendMail } from './mail.ts'
 import { migrations } from './migrations/index.ts'
 import type { Env } from './settings.ts'
 
@@ -24,6 +24,8 @@ interface Options {
   env?: Env
   /** For when no mail server is set. */
   sendMail?: SendMail
+  /** Who the emails of `sendMail` come from. */
+  sender?: MailSender
   /** Sees every request first. */
   log?: RequestHandler
   /** The folder with the screens. */
@@ -33,13 +35,13 @@ interface Options {
 }
 
 export async function start(options: Options = {}) {
-  const { env, sendMail, log, webDir = config.webDir, cookiePrefix } = options
+  const { env, sendMail, sender, log, webDir = config.webDir, cookiePrefix } = options
   const { activityDays } = config
   checkActivityDays(activityDays)
   const db = await openDatabase()
   await forgetReading(db)
 
-  const given = { ...config, ...(env && { env }), db, sendMail, log, webDir, cookiePrefix }
+  const given = { ...config, ...(env && { env }), db, sendMail, sender, log, webDir, cookiePrefix }
   const app = await createApp(given)
   const server = app.listen(config.port, config.host, (error) => {
     if (error) throw error

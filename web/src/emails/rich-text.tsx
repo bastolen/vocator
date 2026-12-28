@@ -435,7 +435,7 @@ export function useTextEditor({
 }
 
 /**
- * Adds a personal field, and goes to its text for when it is empty. Without `given`, that is the text
+ * Adds a merge tag, and goes to its text for when it is empty. Without `given`, that is the text
  * of the same field before it.
  */
 export function insertField(

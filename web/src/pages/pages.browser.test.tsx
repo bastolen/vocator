@@ -110,8 +110,8 @@ test('a page has a menu, with links to other pages', async () => {
   await page.getByRole('button', { name: 'Menu', exact: true }).click()
   await page.getByRole('button', { name: 'Add a link' }).first().click()
   await page.getByRole('textbox', { name: 'Text', exact: true }).fill('Courses')
-  // Nobody can fill in a personal field on a page, so there is no button for it.
-  expect(page.getByRole('button', { name: /personal field/ }).elements()).toHaveLength(0)
+  // Nobody can fill in a merge tag on a page, so there is no button for it.
+  expect(page.getByRole('button', { name: /merge tag/ }).elements()).toHaveLength(0)
   const choice = page.getByLabelText('Landing page', { exact: true }).first()
   await choice.click()
   await page.getByRole('option', { name: /Pottery.*not published yet/ }).click()
@@ -165,4 +165,19 @@ test('the address follows the name, until someone writes one', async () => {
   await page.getByRole('button', { name: 'Make landing page' }).click()
   await vi.waitFor(() => expect(router.state.location.pathname).toBe('/pages/new'))
   expect(sent).toEqual([{ name: 'Another name', address: 'bar', language: 'en' }])
+})
+
+test('a page can have a form, and an email cannot', async () => {
+  const forms = [
+    { id: 'f1', name: 'Sign up', published: true },
+    { id: 'f2', name: 'Newsletter', published: false },
+  ]
+  await open(<Screen inPage />, (path) => (path.endsWith('/forms') ? forms : []))
+  await page.getByRole('button', { name: 'Form', exact: true }).click()
+  await page.getByRole('button', { name: 'Choose a form' }).first().click()
+  await page.getByRole('option', { name: /Newsletter.*not published yet/ }).click()
+  const chosen = () =>
+    made.mock.lastCall![0].blocks!.flatMap((block) => (block.type === 'form' ? [block.form] : []))
+  expect(chosen()).toEqual(['f2'])
+  await expect.element(page.getByText(/Newsletter.*is not published yet, so visitors/)).toBeVisible()
 })

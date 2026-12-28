@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useInPage, usePageBlocks } from '../emails/in-page.ts'
 import { expand, patternsIn, type Block } from '../../../server/src/email-content.ts'
 
-/** Whether it has something that only one of them can have, such as a menu or a personal field. */
+/** Whether it has something that only one of them can have, such as a menu or a merge tag. */
 interface Limits {
   onlyPages: boolean
   onlyEmails: boolean

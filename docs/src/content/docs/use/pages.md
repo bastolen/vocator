@@ -19,8 +19,9 @@ different:
 - **Background across the screen.** Select a group and switch on **Full-width background**. What is in the group stays in
   place.
 - **Phone.** On a phone, columns go below each other.
-- **No personal fields.** A page is the same for everyone who opens it.
+- **No merge tags.** A page is the same for everyone who opens it.
 - **Menu.** A block with links to other pages. An email cannot have one.
+- **Form.** A block with one of your [forms](forms.md). An email cannot have one either.
 
 A new page starts with the default [theme](themes.md). You can choose another one in the editor, under **Page**.
 
@@ -40,6 +41,21 @@ button to the home page.
 
 Search engines find your published pages in `/sitemap.xml`. Pages with **Hide from search engines** are not in it.
 
+## Add a form
+
+1. Add the block **Form**, and choose one of your forms. Vocator says so when a form is not published yet, because
+   visitors cannot get it then.
+2. Publish the page.
+
+The page always has the published version of the form. When you publish a change of the form, visitors get it right away,
+and you do not have to publish the page again.
+
+The form keeps the look that you chose under [Look on a website](forms.md#the-look). With **Look of
+the website**, it takes the fonts and colors of your page.
+
+Each [entry](form-entries.md) shows which page it came from. Visitors without JavaScript get the form in a frame, and can send
+it too. When you delete a form, Vocator shows the pages that have it.
+
 ## Address
 
 The address comes right after your domain, such as `example.com/pottery`. It can have small letters, numbers and
@@ -51,7 +67,9 @@ you choose one of those.
 You can change the address later with **Change address**. That happens right away, also when the page is published. The
 old address redirects to the new one, until another page takes it.
 
-## Settings
+## Details
+
+The tab **Details** comes first. At the top it shows the [views](#views) of the page. Below them are the settings:
 
 | Setting | What it does |
 | --- | --- |
@@ -65,6 +83,7 @@ old address redirects to the new one, until another page takes it.
 ## Preview
 
 Open the tab **Preview** to see the draft as visitors would get it. Choose **Computer** or **Phone** for its width.
+You can try a form there. Vocator does not save what you send.
 
 ## Draft and publish
 
@@ -81,6 +100,20 @@ version, and no older ones.
 Everyone on the internet can open a published page, also when you limit Vocator to certain
 [IP addresses](../install/ip-addresses.md). That limit is only for the people who work in Vocator.
 :::
+
+## Views
+
+The tab **Details** shows how often someone opened the page on each day, for the last 7, 30 or 90 days. The list of landing
+pages shows the views of the last 30 days, and you can sort by them.
+
+Vocator only keeps a number for every day. It does not use cookies, and does not keep who opened the page. So these are
+views, and not people:
+
+- Someone who opens the page three times counts three times. You and your colleagues count too.
+- Search engines and other programs that say what they are do not count. The preview does not count either.
+- A day starts at midnight in the [time zone](segments.md#time-zone) of Vocator.
+
+A copy of a page starts at zero. When you delete a page, its views go away too.
 
 ## Duplicate, rename or delete a page
 

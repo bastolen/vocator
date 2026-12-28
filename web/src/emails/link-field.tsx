@@ -4,7 +4,7 @@ import { useRef } from 'react'
 import { PageChoice } from '../pages/page-choice.tsx'
 import { complete, linkOf, partsOfLink } from './link-parts.ts'
 
-/** The address of a link, which can have personal fields after the domain. */
+/** The address of a link, which can have merge tags after the domain. */
 export function LinkField({
   value = '',
   onChange,

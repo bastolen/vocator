@@ -38,7 +38,7 @@ export function NewPage({ asPage }: { asPage?: boolean }) {
       const { id } = await api<{ id: string }>('/pages', { json })
       typed.saved()
       toast({ title: text.made(`\u2068${name.trim()}\u2069`) })
-      navigate(`/pages/${id}`, { replace: true })
+      navigate(`/pages/${id}?tab=editor`, { replace: true })
     })
   return (
     <FormScreen

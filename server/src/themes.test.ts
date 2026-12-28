@@ -302,7 +302,10 @@ test('save an own email as a template, start from it and delete it', async () =>
   const { draft } = await read(email)
   const { id } = await answer(send(templates, { json: { email, name: ' Monthly ' } }), 201)
   expect((await list()).saved).toEqual([
-    { id, name: 'Monthly', theme: 'Meadow', maker: 'Someone', mayDelete: true },
+    {
+      ...{ id, name: 'Monthly', theme: 'Meadow', maker: 'Someone', mayDelete: true },
+      ...{ usedTheme: theme, themeIsDeleted: false },
+    },
   ])
   // A later change of the email does not reach the template.
   await save(email, { ...draft, subject: [{ type: 'text', text: 'Changed' }] })
@@ -314,6 +317,7 @@ test('save an own email as a template, start from it and delete it', async () =>
   await db.deleteFrom('emails').execute()
   await answer(send(`${themes}/${theme}`, remove))
   expect(await exists(theme)).toBe(true)
+  expect((await list()).saved[0].themeIsDeleted).toBe(true)
 
   const other = await vocator.logInWithRole({ 'emails.view': 'all', 'emails.edit': 'all' })
   expect((await answer(other(themes))).saved[0].mayDelete).toBe(false)
@@ -330,6 +334,21 @@ test('save an own email as a template, start from it and delete it', async () =>
     ['theme.deleted', 'Meadow', {}],
     ['template.deleted', 'Monthly', {}],
   ])
+})
+
+test('a new email gets the theme that someone chose', async () => {
+  const [meadow, sea] = [await upload('Meadow'), await upload('Sea')]
+  await answer(choose(meadow))
+  const themeIn = async (json: object) => (await read(await makeEmail(json))).draft.theme
+  expect(await themeIn({})).toBe(meadow)
+  expect(await themeIn({ theme: sea })).toBe(sea)
+  expect(await themeIn({ theme: null })).toBe(undefined)
+  // A template has its own theme.
+  const [{ id: template }] = (await list()).themes[1].templates
+  expect(await themeIn({ template, theme: sea })).toBe(meadow)
+  await answer(send(`${themes}/${sea}`, remove))
+  const gone = await answer(send(emails, { json: { name: 'x', theme: sea } }), 404)
+  expect(gone.code).toBe('no-theme')
 })
 
 test('two saved templates cannot have the same name', async () => {

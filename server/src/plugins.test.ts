@@ -672,7 +672,7 @@ test('a plugin adds blocks to landing pages', async () => {
   }
   const preview = await send(`${path}/preview`)
   const sandbox = preview.headers.get('content-security-policy')
-  expect(sandbox).toMatch(/sandbox allow-scripts; script-src/)
+  expect(sandbox).toMatch(/sandbox allow-scripts allow-forms; script-src/)
 
   // An email says no to a block that is only for pages.
   const { id: email } = await (await send('/auth/api/emails', { json: { name: 'M' } })).json()

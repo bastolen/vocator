@@ -64,9 +64,9 @@ export function PagePreview({
           key={address}
           title={text.previewOf(name)}
           src={address}
-          // Only for the plugins of blocks. The server says which scripts, and the page cannot get
-          // to Vocator.
-          sandbox="allow-scripts"
+          // Only for forms and the plugins of blocks. The server says which scripts, and the page
+          // cannot get to Vocator.
+          sandbox="allow-scripts allow-forms"
           className="mx-auto block h-[720px] rounded-control bg-white"
           style={
             width === 'phone' ? { width: 375, maxWidth: '100%' } : { width: '100%', minWidth: 960 }

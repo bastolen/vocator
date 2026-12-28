@@ -217,6 +217,11 @@ const simple = [
     title: Words(menuLimits.text).optional(),
   }),
   z.object({
+    ...{ id, type: z.literal('form'), align, style },
+    /** The id of the form. Visitors get what is published of it at that moment. */
+    form: z.uuid().optional(),
+  }),
+  z.object({
     ...{ id, type: z.literal('plugin'), align, style },
     /** Which block of which plugin. */
     ...{ plugin: PluginName, block: PluginName },
@@ -346,7 +351,7 @@ export const Content = z
   })
   .refine(({ blocks }) => !hasPageBlocks(blocks), {
     path: ['blocks'],
-    message: 'A menu can only be on a landing page',
+    message: 'A menu or a form can only be on a landing page',
   })
   .refine(fewSelectors, manySelectors)
 
@@ -386,7 +391,7 @@ export const newContent = (): Content => ({
 })
 
 /**
- * A personal field in code and in the address of a link: `{{contact:first_name|there}}`, with the id
+ * A merge tag in code and in the address of a link: `{{contact:first_name|there}}`, with the id
  * of the field, and after the | what comes there when it is empty.
  */
 export const fieldInText = new RegExp(
@@ -402,7 +407,7 @@ export const withoutFields = (link: string) => link.replace(fieldInText, 'x')
 
 /**
  * What is wrong with an address. Only those that are safe to open from an email are good, so never
- * `javascript:`. A personal field cannot change to which website a link goes.
+ * `javascript:`. A merge tag cannot change to which website a link goes.
  */
 export function linkProblem(
   link: string,
@@ -430,9 +435,9 @@ export interface Problem {
   problem:
     | 'empty'
     | 'link'
-    /** A personal field in the wrong place of an address. */
+    /** A merge tag in the wrong place of an address. */
     | 'link-field'
-    /** Something such as {{nobody}}, which is not a personal field. It is in `detail`. */
+    /** Something such as {{nobody}}, which is not a merge tag. It is in `detail`. */
     | 'tag'
     /** A field of a source that is not there, such as one of a plugin. It is in `detail`. */
     | 'source'
@@ -443,7 +448,7 @@ export interface Problem {
     | 'pattern'
     /** In an email: a block for landing pages, or a synced pattern with one. */
     | 'only-pages'
-    /** On a page: a block for emails, or a synced pattern with one or with a personal field. */
+    /** On a page: a block for emails, or a synced pattern with one or with a merge tag. */
     | 'only-emails'
     | 'alt'
     | 'summary'
@@ -452,6 +457,10 @@ export interface Problem {
     /** A menu without links, or with a link without a text. */
     | 'menu'
     | 'menu-text'
+    /** No form is chosen, it was deleted, or nobody published it. */
+    | 'form'
+    | 'form-gone'
+    | 'form-draft'
     /** The plugin is not there, something in its block is wrong, or it says so itself. */
     | 'plugin'
     | 'broken'
@@ -479,7 +488,7 @@ function wrongField(id: string, known?: KnownFields): WrongTag | undefined {
   return { problem: hasSource ? 'tag' : 'source', detail: `{{${id}}}` }
 }
 
-/** The first tag in a text that is not a personal field. The editor makes fields of the others. */
+/** The first tag in a text that is not a merge tag. The editor makes fields of the others. */
 const wrongTag = (parts: Part[], known?: KnownFields): WrongTag | undefined =>
   parts
     .map((part): WrongTag | undefined => {
@@ -497,7 +506,7 @@ const wrongTagInCode = (code: string, known?: KnownFields): WrongTag | undefined
     )
     .find(Boolean)
 
-/** The personal fields in the settings of a block of a plugin, wherever they are. */
+/** The merge tags in the settings of a block of a plugin, wherever they are. */
 function fieldsInside(value: unknown): string[] {
   if (typeof value !== 'object' || value === null) return []
   const { type, field } = value as Record<string, unknown>
@@ -528,11 +537,13 @@ export const leavesOf = (blocks: Block[]): Leaf[] =>
       block.type !== 'columns' && block.type !== 'section' && block.type !== 'pattern',
   )
 
-/** Whether there is a block that only a landing page can have. No email program can fold a menu. */
+/** The blocks that only a landing page can have. No email program can fold a menu or send a form. */
+export const pageKinds = ['menu', 'form'] as const
+export const isPageKind = (kind: string) => (pageKinds as readonly string[]).includes(kind)
 export const hasPageBlocks = (blocks: Block[]) =>
-  leavesOf(blocks).some(({ type }) => type === 'menu')
+  leavesOf(blocks).some(({ type }) => isPageKind(type))
 
-/** Whether there is a personal field in the text, which only an email can fill in. */
+/** Whether there is a merge tag in the text, which only an email can fill in. */
 export const hasFields = (blocks: Block[]) =>
   leavesOf(blocks).some((leaf) =>
     leaf.type === 'plugin' ? fieldsInside(leaf.settings).length : textOf(leaf).some(isField),
@@ -607,6 +618,7 @@ export const textOf = (block: Leaf): Part[] =>
   block.type === 'spacer' ||
   block.type === 'social' ||
   block.type === 'menu' ||
+  block.type === 'form' ||
   block.type === 'plugin' ||
   block.type === 'cover' ||
   isPicture(block)
@@ -627,6 +639,7 @@ export type Table = Extract<Leaf, { type: 'table' }>
 export type Details = Extract<Leaf, { type: 'details' }>
 export type Social = Extract<Leaf, { type: 'social' }>
 export type Menu = Extract<Leaf, { type: 'menu' }>
+export type FormPlace = Extract<Leaf, { type: 'form' }>
 export type Network = (typeof networks)[number]
 
 /** An item with the items below it. */
@@ -726,6 +739,11 @@ export function findBlockProblems(blocks: Block[], known?: KnownFields): Problem
           problems.push({ at: leaf.id, problem: 'name' })
         const problem = firstWrong(leaf.links, known)
         if (problem) problems.push({ at: `${leaf.id}-link`, problem })
+        continue
+      }
+      if (leaf.type === 'form') {
+        // Whether visitors can get the form is in page-forms.ts.
+        if (!leaf.form) problems.push({ at: leaf.id, problem: 'form' })
         continue
       }
       if (leaf.type === 'menu') {
