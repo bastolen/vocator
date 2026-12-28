@@ -59,7 +59,7 @@ Next, [send your first contacts](contacts.md).
 | [Segments](segments.md) | Read, add, change and delete them, and choose people |
 | [Duplicate rules](duplicate-rules.md) | Read, add, change and delete them |
 | [Users](users.md) | Read, invite, change and delete them, except administrators |
-| [Emails, patterns, themes, imports, roles and the activity log](read-only.md) | Read them |
+| [Emails, patterns, themes, landing pages, imports, roles and the activity log](read-only.md) | Read them |
 
 An app cannot make other apps, or change how people sign in, the roles, the IP addresses, the email settings and
 the plugins. So whoever steals a key cannot take over Vocator with it. A [plugin](../plugins/api.md) can add more requests.

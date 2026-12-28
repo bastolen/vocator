@@ -19,7 +19,9 @@ beforeAll(async () => {
   vocator = await startVocator({ db })
   admin = await vocator.logInAsAdmin()
   const at = { db, publicUrl: vocator.publicUrl }
-  const all = ['emails', 'patterns', 'contacts', 'users', 'activity'].map((part) => `${part}.view`)
+  const all = ['emails', 'patterns', 'pages', 'contacts', 'users', 'activity'].map(
+    (part) => `${part}.view`,
+  )
   app = await makeTestApp(at, 'Report', all)
   nobody = await makeTestApp(at, 'Nothing', ['fields.view'])
 })
@@ -42,11 +44,13 @@ const made = async (path: string, json: object) =>
   (await (await admin(`/auth/api/${path}`, { json })).json()).id as string
 
 test('every one of these needs its own permission, and can only be read', async () => {
-  for (const path of ['emails', 'patterns', 'themes', 'imports', 'users', 'roles', 'activity']) {
+  for (const path of [
+    ...['emails', 'patterns', 'themes', 'pages', 'imports', 'users', 'roles', 'activity'],
+  ]) {
     expect(await refusal(nobody('GET', `/${path}`)), path).toEqual([403, 'not-allowed'])
     expect((await app('GET', `/${path}`)).status, path).toBe(200)
   }
-  for (const path of ['emails', 'patterns', 'themes', 'imports', 'roles', 'activity']) {
+  for (const path of ['emails', 'patterns', 'themes', 'pages', 'imports', 'roles', 'activity']) {
     expect((await app('POST', `/${path}`, {})).status, path).toBeGreaterThanOrEqual(404)
   }
 })
@@ -108,6 +112,37 @@ test('gives patterns and themes, and not the deleted ones', async () => {
   expect((await ok(app('GET', `/themes/${theme}`))).colors[0]).toEqual({
     ...{ key: 'main', name: 'Main color', value: '#1f1f1f' },
   })
+})
+
+test('gives landing pages with their address and status', async () => {
+  const id = await made('pages', { name: 'Open day', address: 'courses/open-day' })
+  const draft = await made('pages', { name: 'Later', address: 'later' })
+  const { revision } = await (await admin(`/auth/api/pages/${id}`)).json()
+  const content = {
+    ...{ format: 1, title: 'Come by', description: '', language: 'nl' },
+    blocks: [{ id: 'a', type: 'text', lines: [{ text: [{ type: 'text', text: 'Hello' }] }] }],
+  }
+  const to = '1'.repeat(32)
+  const json = { content, from: [revision], to }
+  expect((await admin(`/auth/api/pages/${id}`, { method: 'PUT', json })).status).toBe(200)
+  const published = await admin(`/auth/api/pages/${id}/publish`, { json: { revision: to } })
+  expect(published.status).toBe(200)
+
+  const { data } = await ok(app('GET', '/pages'))
+  expect(data).toMatchObject([
+    {
+      ...{ id, name: 'Open day', title: 'Come by', address: 'courses/open-day', language: 'nl' },
+      ...{ status: 'published', changed: false, isHome: false },
+      ...{ url: `${vocator.publicUrl}/courses/open-day`, publishedAt: expect.any(String) },
+    },
+    { id: draft, status: 'draft', url: null, publishedAt: null },
+  ])
+  expect(await ok(app('GET', `/pages/${id}`))).toEqual(data[0])
+  const only = async (status: string) =>
+    (await ok(app('GET', `/pages?status=${status}`))).data.map(({ id }: Json) => id)
+  expect([await only('published'), await only('draft')]).toEqual([[id], [draft]])
+  expect((await app('GET', '/pages?status=hidden')).status).toBe(422)
+  expect(await refusal(app('GET', `/pages/${crypto.randomUUID()}`))).toEqual([404, 'no-page'])
 })
 
 test('says how an import went, without what was in it', async () => {

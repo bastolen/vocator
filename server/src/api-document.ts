@@ -132,6 +132,7 @@ const titles: Record<string, string> = {
   ...{ segments: 'Segments', 'segment-subjects': 'Segments' },
   'duplicate-rules': 'Duplicate rules',
   ...{ emails: 'Emails', patterns: 'Emails', themes: 'Emails', imports: 'Imports' },
+  pages: 'Landing pages',
   ...{ users: 'Users', roles: 'Users', activity: 'Activity' },
 }
 
