@@ -1,0 +1,77 @@
+import type { ApiRequest } from '@vocator/plugin-kit/server'
+import { z } from 'zod'
+import { refuse } from './api-errors.ts'
+import type { FieldTypes } from './contact-fields.ts'
+import type { PluginWays } from './duplicates.ts'
+import type { PluginRules } from './rule-query.ts'
+
+/** Only to let TypeScript find the types of a request in its schemas. */
+export const apiRequest = <Params, Query, Body, Answer>(
+  request: ApiRequest<Params, Query, Body, Answer>,
+): ApiRequest => request
+
+/** How many items are in one page of a list. */
+const pageSize = 100
+
+/** What every list can have in its address. */
+export const Page = z.object({
+  after: z
+    .string()
+    .max(1000)
+    .optional()
+    .describe('Where the page starts. Use the address in `next` instead of making one up.'),
+})
+
+export const pageOf = <Item extends z.ZodType>(item: Item) =>
+  z.object({
+    data: z.array(item).describe(`At most ${pageSize}.`),
+    next: z.url().nullable().describe('The address of the next page, or `null` on the last one.'),
+  })
+
+/** Where the last page stopped. It never has personal data in it, because it is in an address. */
+export function readCursor<Place>(after: string | undefined, schema: z.ZodType<Place>) {
+  if (after === undefined) return undefined
+  try {
+    return schema.parse(JSON.parse(Buffer.from(after, 'base64url').toString()))
+  } catch {
+    throw refuse('check-input', {
+      errors: [{ field: 'after', message: 'This is not from an address in "next".' }],
+    })
+  }
+}
+
+export type ApiTools = ReturnType<typeof apiTools>
+
+/** What the requests of Vocator itself need. The documentation makes these without a database. */
+export const apiTools = ({
+  publicUrl = '',
+  fieldTypes = new Map(),
+  ways = new Map(),
+  rules = new Map(),
+}: {
+  publicUrl?: string
+  fieldTypes?: FieldTypes
+  ways?: PluginWays
+  rules?: PluginRules
+}) => ({
+  ...{ fieldTypes, ways, rules, pageSize },
+  /** Makes an answer of rows, of which there is one more than fits when there is a next page. */
+  page<Row, Item>(
+    rows: Row[],
+    path: string,
+    query: Record<string, string | undefined>,
+    placeOf: (row: Row) => unknown[],
+    toItem: (row: Row) => Item,
+  ) {
+    const shown = rows.slice(0, pageSize)
+    const values = new URLSearchParams()
+    for (const [name, value] of Object.entries(query)) if (value) values.set(name, value)
+    if (rows.length > pageSize) {
+      values.set('after', Buffer.from(JSON.stringify(placeOf(shown.at(-1)!))).toString('base64url'))
+    }
+    return {
+      data: shown.map(toItem),
+      next: rows.length > pageSize ? `${publicUrl}/api/v1${path}?${values}` : null,
+    }
+  },
+})

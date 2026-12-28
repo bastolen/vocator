@@ -342,7 +342,7 @@ interface SavedFields {
 export function hiddenReasons(
   custom: Awaited<ReturnType<typeof readFields>>,
   rules: SavedFields[],
-  user: User,
+  user: Pick<User, 'may'>,
 ) {
   if (maySeeSensitive(user)) return []
   const secret = comparableFields(custom)

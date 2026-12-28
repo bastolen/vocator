@@ -143,6 +143,7 @@ The page of a contact has a timeline, with the newest first. It shows:
 - who added the contact
 - who changed it and when, with what it was and what it became
 - which [import](import.md) added or changed the contact
+- which [app](apps.md) did, when another system uses the API
 - why details from another system changed this contact, such as the
   [duplicate rule](duplicates.md) that matched
 - which contact was merged into this one, by whom, and what changed or did not stay
@@ -153,7 +154,7 @@ The page of a contact has a timeline, with the newest first. It shows:
 - what [plugins](../plugins/contacts.md#add-to-the-timeline) add
 
 Each item says what happened, who did it or what caused it, and when. A person has a round picture with their
-letters. An import, a segment rule or a plugin has an icon. An old item can say **Not recorded** when Vocator did
+letters. An import, an app, a segment rule or a plugin has an icon. An old item can say **Not recorded** when Vocator did
 not keep who did it.
 
 When details change, you see which ones. Choose **Show changes** to see what they became and what they were. A long note
@@ -177,7 +178,7 @@ Choose **Write a note**. Everyone who can see the contact can read it, so do not
 a sensitive field.
 
 You can write a note when your [role](roles.md) lets you edit the contact. Only you can edit your notes. You and
-administrators can delete them, and then they are gone for good.
+administrators can delete them, and then they are gone for good. An app can only change and delete its own notes.
 
 ## Delete a contact
 

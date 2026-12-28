@@ -59,6 +59,46 @@ export const apiErrors = {
     ...{ status: 422, title: 'This Idempotency-Key was for another request' },
     detail: 'Use a new one for each change, and the same one only to send that change again.',
   },
+  'no-contact': {
+    ...{ status: 404, title: 'There is no such contact' },
+    detail: 'No contact has this ID. Someone can have deleted the contact.',
+  },
+  'no-note': {
+    ...{ status: 404, title: 'There is no such note' },
+    detail: 'This contact has no note with this ID, or the app did not write it.',
+  },
+  'contact-not-known': {
+    ...{ status: 400, title: 'An email address or external ID is missing' },
+    detail: 'A contact needs an email address or an external ID.',
+  },
+  'contact-email-taken': {
+    ...{ status: 409, title: 'Another contact has this email address' },
+    detail: 'Contacts can only share an email address when each has an external ID.',
+  },
+  'external-id-taken': {
+    ...{ status: 409, title: 'Another contact has this external ID' },
+    detail: 'Another contact has this external ID, or had it before they were merged.',
+  },
+  'external-id-shared': {
+    ...{ status: 409, title: 'Several contacts have this external ID' },
+    detail: 'It is not clear who is meant until someone merges them in Vocator. Or send the ID in Vocator.',
+  },
+  'no-field': {
+    ...{ status: 400, title: 'There is no such contact field' },
+    detail: 'Use the name of a contact field, as it is in the settings of Vocator.',
+  },
+  'field-value': {
+    ...{ status: 400, title: 'The value does not fit the contact field' },
+    detail: 'Look at the type of the field, its limits and its options in the settings of Vocator.',
+  },
+  'field-required': {
+    ...{ status: 400, title: 'A contact field has to be filled in' },
+    detail: 'This field cannot be empty for a new contact, and you cannot clear it.',
+  },
+  'no-owner': {
+    ...{ status: 400, title: 'This user cannot be an owner' },
+    detail: 'An owner is a user who can sign in and may see contacts.',
+  },
   'too-many-requests': {
     ...{ status: 429, title: 'Too many requests' },
     detail: 'The app is over its limit for this minute. The header "Retry-After" says how long to wait.',
@@ -108,6 +148,7 @@ export function sendProblem(response: Response, error: any): { status: number; c
     : refuse('server-error')
   if (!isRefusal) console.error(error)
   const shownCode: string = code ?? 'refused'
+  const known = Object.hasOwn(apiErrors, shownCode) ? apiErrors[shownCode as ApiErrorCode] : undefined
   if (wait) response.set('Retry-After', String(wait))
   if (allow) response.set('Allow', allow)
   if (status === 401) response.set('WWW-Authenticate', 'Bearer realm="Vocator"')
@@ -116,8 +157,8 @@ export function sendProblem(response: Response, error: any): { status: number; c
     .type('application/problem+json')
     .send(
       JSON.stringify({
-        type: Object.hasOwn(apiErrors, shownCode) ? `${errorPage}#${shownCode}` : 'about:blank',
-        ...{ title: title ?? 'The request is refused', status, code: shownCode, detail: message },
+        type: known ? `${errorPage}#${shownCode}` : 'about:blank',
+        ...{ title: title ?? known?.title ?? 'The request is refused', status, code: shownCode, detail: message },
         ...(errors && { errors }),
       }),
     )

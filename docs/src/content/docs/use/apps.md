@@ -52,6 +52,7 @@ The list of apps says so when nobody used one for 90 days. Delete the ones you d
 
 ## Delete an app
 
-Its key stops working right away, and its list of requests goes away. What it changed in Vocator stays.
+Its key stops working right away, and its list of requests goes away. What it changed in Vocator stays, and the
+timelines of contacts still have its name.
 
 When you delete a user, the apps that they made keep working, and Vocator says which ones these are.

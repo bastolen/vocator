@@ -14,7 +14,7 @@ import {
   withoutEmpty,
   withoutMissing,
 } from './contacts.ts'
-import { addEvent, type ContactChanges, type Match } from './contact-events.ts'
+import { addEvent, type AppName, type ContactChanges, type Match } from './contact-events.ts'
 import { readValues, type FieldTypes } from './contact-fields.ts'
 import {
   addKeys,
@@ -38,7 +38,7 @@ import type { FieldValue } from './field-types.ts'
 
 const Details = Change.omit({ ownerId: true })
 
-/** Software has no role, and sensitive fields are closed to it. */
+/** A plugin has no role, and sensitive fields are closed to it. */
 const software = { may: () => false } satisfies Pick<User, 'may'>
 
 export interface Tools {
@@ -46,6 +46,8 @@ export interface Tools {
   ways: PluginWays
   /** The title of the plugin that has the details, for the timeline. */
   plugin?: string
+  /** The app of the API that sent them, and what it may do. */
+  app?: AppName & Pick<User, 'may'>
   /** The import that has them, and the colleague who started it. */
   from?: { user: User; id: string; name: string }
   /** Refuses people who are not there yet, or who are there already. */
@@ -178,7 +180,7 @@ export function saveContact(
 }
 
 async function save(db: Kysely<Database>, given: NewContactDetails, tools: Tools) {
-  const { ways, plugin, from, known } = tools
+  const { ways, plugin, app, from, known } = tools
   if (!known) {
     await lockDuplicates(db)
     await lockFields(db)
@@ -190,7 +192,11 @@ async function save(db: Kysely<Database>, given: NewContactDetails, tools: Tools
   const decision = await decide(finder, readDetails(given, tools, rules), tools, rules)
   const { addTags = [], removeTags = [] } = given
   const user = from?.user
-  const why = { plugin, ...(from && { import: { id: from.id, name: from.name } }) }
+  const why = {
+    plugin,
+    ...(app && { app: { id: app.id, name: app.name } }),
+    ...(from && { import: { id: from.id, name: from.name } }),
+  }
 
   if (decision.status === 'refused') {
     const { problem, field, id, candidates = [], others } = decision
@@ -220,8 +226,8 @@ async function save(db: Kysely<Database>, given: NewContactDetails, tools: Tools
   }
 
   const { contact, emptied, changed, isSame, candidates } = decision
-  // The same file again changes nothing, so nobody looks as if they were changed today.
-  if (from && isSame) {
+  // The same details again change nothing, so nobody looks as if they were changed today.
+  if ((from || app) && isSame) {
     const possibleDuplicates = known ? [] : await duplicatesOf(db, contact.id)
     return { status: 'updated' as const, id: contact.id, possibleDuplicates, isSame }
   }
@@ -271,7 +277,7 @@ export interface Ready {
 
 export function readDetails(
   given: NewContactDetails,
-  { fieldTypes, from }: Pick<Tools, 'fieldTypes' | 'from'>,
+  { fieldTypes, from, app }: Pick<Tools, 'fieldTypes' | 'from' | 'app'>,
   { fields }: Rules,
 ): Ready | Refused {
   const parsed = Details.safeParse(given)
@@ -281,7 +287,7 @@ export function readDetails(
   }
   const { addTags = [], removeTags = [], fields: custom = {}, ...rest } = parsed.data
   const values = withoutMissing(rest)
-  const user = from?.user ?? software
+  const user = from?.user ?? app ?? software
   const read = (isNew: boolean) => readValues(fields, custom, user, isNew, fieldTypes)
   try {
     const filled = read(false)

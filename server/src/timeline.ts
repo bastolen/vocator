@@ -14,7 +14,7 @@ import { runsOf } from './timeline-runs.ts'
 /** How long a note can be. The screen has the same number. */
 const mostText = 10_000
 
-const Note = z.object({ text: Words(mostText).pipe(z.string().trim().min(1)) })
+export const Note = z.object({ text: Words(mostText).pipe(z.string().trim().min(1)) })
 const Filter = z.object({
   only: z.enum(['people', 'notes', 'changes', 'segments', 'plugins']).optional(),
   /** A longer list is always the whole list, so nothing is in it twice after a change. */
@@ -200,7 +200,7 @@ async function namesOf(db: Kysely<Database>, user: User, ids: string[]) {
 }
 
 /** Nobody sees the values of a field that is sensitive or deleted, only that it changed. */
-function withoutHidden({ fields = {}, notKept, ...changes }: ContactChanges, known: ContactField[]) {
+export function withoutHidden({ fields = {}, notKept, ...changes }: ContactChanges, known: ContactField[]) {
   const shown = new Set(known.filter(({ sensitive }) => !sensitive).map(({ name }) => name))
   const hide = (fields: Record<string, unknown> = {}) =>
     Object.fromEntries(
@@ -216,7 +216,11 @@ const noNote = () =>
   fail(404, 'This note does not exist, or someone else wrote it.', 'no-note')
 
 /** Leaves out the segments that someone may not see, as on the page of a contact. */
-async function visibleKinds(db: Kysely<Database>, user: User, rules: PluginRules) {
+export async function visibleKinds(
+  db: Kysely<Database>,
+  user: Pick<User, 'may'>,
+  rules: PluginRules,
+) {
   if (!user.may('segments.view')) return sql<SqlBool>`kind not like 'segment.%'`
   if (maySeeSensitive(user)) return sql<SqlBool>`true`
   const closed = [...(await findClosed(db, user, rules))]

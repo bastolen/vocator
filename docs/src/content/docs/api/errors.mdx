@@ -2,7 +2,7 @@
 title: Errors
 description: What the API answers when something is not right.
 sidebar:
-  order: 2
+  order: 3
 ---
 
 import ApiErrors from '../../../components/ApiErrors.astro'
@@ -22,12 +22,15 @@ An error has a status of 400 or higher, and always looks the same, as in
 ```
 
 Let your code look at `code`, because it never changes. The other texts are for people, in English, and
-can become clearer later. Only `check-input` has the list `errors`.
+can become clearer later. The list `errors` is only there when it is
+about a field.
 
 With status 429 or 500 you can send the same request again. With 429, first wait as many seconds as the
 header `Retry-After` says. For any other error, change something first.
 
 ## All codes
+
+When you [send contacts](contacts.md#send-contacts), these are also in `problem` for one that is refused.
 
 A request can have codes of its own too, also one of a plugin.
 

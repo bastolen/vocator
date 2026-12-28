@@ -186,6 +186,7 @@ export function usersRouter({ db, auth, allow, mail }: Options) {
         select id, 'contact.changed', ${request.user.id}, ${request.user.name},
           ${JSON.stringify({ owner: [user.name, null], reason: 'owner-deleted' })}::jsonb
         from contacts where owner_id = ${id}`.execute(transaction)
+      await sql`update contacts set changed_at = now() where owner_id = ${id}`.execute(transaction)
       await transaction.deleteFrom('users').where('id', '=', id).execute().catch(explain)
       await record(transaction, {
         kind: 'user.deleted',

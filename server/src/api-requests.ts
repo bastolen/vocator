@@ -1,10 +1,7 @@
 import type { ApiRequest } from '@vocator/plugin-kit/server'
 import { z } from 'zod'
-
-/** Only to let TypeScript find the types of a request in its schemas. */
-export const apiRequest = <Params, Query, Body, Answer>(
-  request: ApiRequest<Params, Query, Body, Answer>,
-): ApiRequest => request
+import { contactRequests } from './api-contacts.ts'
+import { apiRequest, type ApiTools } from './api-request.ts'
 
 const App = z.object({
   id: z.uuid(),
@@ -15,7 +12,10 @@ const App = z.object({
 })
 
 /** The requests of Vocator itself. Plugins add theirs with `addApiRequest`, in the same way. */
-export const coreRequests = (describe: () => object): Record<string, ApiRequest> => ({
+export const coreRequests = (
+  tools: ApiTools,
+  describe: () => Promise<object>,
+): Record<string, ApiRequest> => ({
   'app.read': apiRequest({
     ...{ method: 'GET', path: '/app', permission: null },
     title: 'Get the app',
@@ -47,6 +47,7 @@ export const coreRequests = (describe: () => object): Record<string, ApiRequest>
     description:
       'Gives every request of this Vocator as OpenAPI 3.1, also the ones of its plugins. Tools can make code or documentation from it.',
     answer: z.looseObject({}).describe('An OpenAPI 3.1 document.'),
-    run: async () => describe() as Record<string, unknown>,
+    run: async () => (await describe()) as Record<string, unknown>,
   }),
+  ...contactRequests(tools),
 })

@@ -30,6 +30,7 @@ import { contactImports } from './0030-contact-imports.ts'
 import { importHistory } from './0031-import-history.ts'
 import { commandRuns } from './0032-command-runs.ts'
 import { apps } from './0033-apps.ts'
+import { contactChanges } from './0034-contact-changes.ts'
 
 /**
  * Every change to the database tables, in order. Vocator runs the new ones when it starts, so
@@ -67,4 +68,5 @@ export const migrations: Migrations = {
   '0031-import-history': importHistory,
   '0032-command-runs': commandRuns,
   '0033-apps': apps,
+  '0034-contact-changes': contactChanges,
 }

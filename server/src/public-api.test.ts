@@ -5,7 +5,7 @@ import express from 'express'
 import { sql } from 'kysely'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import { z } from 'zod'
-import { apiRequest } from './api-requests.ts'
+import { apiRequest } from './api-request.ts'
 import { giveKey } from './app-keys.ts'
 import { fail } from './errors.ts'
 import { listPermissions } from './permissions.ts'
@@ -228,10 +228,10 @@ test('a request that is not right is refused when Vocator starts', () => {
   expect(api.requests.some(({ plugin }) => plugin)).toBe(false)
 })
 
-test('the description comes from the same schemas', () => {
+test('the description comes from the same schemas', async () => {
   const api = createPublicApi({ db, groups, publicUrl: 'https://vocator.example.com' })
   for (const [name, request] of Object.entries(requests)) api.add(name, request, plugin)
-  const { paths, servers } = api.document()
+  const { paths, servers } = await api.document()
   expect(servers).toEqual([{ url: 'https://vocator.example.com/api/v1' }])
   const { get, post } = paths['/plugins/shop/tags']!
   expect(get.parameters).toEqual([
