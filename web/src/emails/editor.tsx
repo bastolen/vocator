@@ -1,10 +1,8 @@
 import {
   ArrowClockwiseIcon,
   ArrowCounterClockwiseIcon,
-  CaretRightIcon,
   CodeIcon,
   EnvelopeSimpleIcon,
-  PlusIcon,
   SlidersHorizontalIcon,
 } from '@phosphor-icons/react'
 import { useUser } from '@vocator/plugin-kit/screen'
@@ -14,7 +12,6 @@ import {
   Dialog,
   Glyph,
   IconButton,
-  Menu,
   SidePanel,
   toast,
   useLanguage,
@@ -30,14 +27,13 @@ import {
   type MouseEvent,
   type PointerEvent,
 } from 'react'
-import { createPortal, flushSync } from 'react-dom'
+import { flushSync } from 'react-dom'
 import {
   duplicate,
   leavesOf,
   textOf,
   type Block,
   type Content,
-  type EmailStyle,
 } from '../../../server/src/email-content.ts'
 import { CreatePattern } from '../patterns/create-pattern.tsx'
 import { ChoosePattern } from '../patterns/choose-pattern.tsx'
@@ -45,10 +41,12 @@ import { usePatterns, type Choice } from '../patterns/use-patterns.ts'
 import { patternWords } from '../patterns/words.ts'
 import { words } from '../words.ts'
 import { useExplain, useQuickTask } from '../use-task.ts'
+import type { Way } from '../editor/block-frame.tsx'
+import { stepOf, useHistory } from '../editor/history.ts'
+import { AddMenu, DragShown, filled, Path, sticky, stickyAdder } from '../editor/parts.tsx'
 import { problemOf } from '../pictures/use-upload.ts'
-import { usePhone } from '../use-phone.ts'
 import { useRoom } from '../use-room.ts'
-import { AnyBlock, blockIcons, type Tools, type Way } from './block.tsx'
+import { AnyBlock, blockIcons, type Tools } from './block.tsx'
 import {
   aroundLine,
   beside,
@@ -97,71 +95,6 @@ import { emailWords } from './words.ts'
 
 /** What Undo can change. */
 type Made = Pick<Content, 'blocks' | 'style' | 'theme'>
-
-/** The steps that Undo goes back. Typing in one block is one step, until someone waits a moment. */
-function useHistory({ blocks, style, theme }: Made, onChange: (made: Made) => void) {
-  const steps = useRef({ past: [] as Made[], future: [] as Made[], typing: '', at: 0 })
-  const now = useRef(blocks)
-  now.current = blocks
-  const look = useRef({ style, theme })
-  look.current = { style, theme }
-  const made = (): Made => ({ blocks: now.current, ...look.current })
-  function put(next: Made) {
-    now.current = next.blocks
-    look.current = { style: next.style, theme: next.theme }
-    onChange(next)
-  }
-  function save(change: Partial<Made>, typing: string) {
-    const { current } = steps
-    if (!typing || typing !== current.typing || Date.now() - current.at > 1000) {
-      current.past = [...current.past, made()].slice(-100)
-    }
-    Object.assign(current, { future: [], typing, at: Date.now() })
-    put({ ...made(), ...change })
-  }
-  function go(from: 'past' | 'future', to: 'past' | 'future') {
-    const { current } = steps
-    const next = current[from].pop()
-    if (!next) return false
-    current[to].push(made())
-    current.typing = ''
-    put(next)
-    return true
-  }
-  return {
-    /** The newest blocks, also between two draws. */
-    now,
-    set(next: Block[], typing = '') {
-      if (next !== now.current) save({ blocks: next }, typing)
-    },
-    setStyle(change: EmailStyle) {
-      save({ style: mergeStyle(look.current.style, change) }, `style ${Object.keys(change)}`)
-    },
-    /** Another theme, and the colours that someone replaced because of it, in one step. */
-    setAll: (next: Made) => save(next, ''),
-    /** For what belongs to an earlier step, such as a picture that is there now. No step itself. */
-    amend(change: (blocks: Block[]) => Block[]) {
-      const { current } = steps
-      const inAll = (all: Made[]) => all.map((one) => ({ ...one, blocks: change(one.blocks) }))
-      put({ ...made(), blocks: change(now.current) })
-      Object.assign(current, { past: inAll(current.past), future: inAll(current.future) })
-      // Without what it was about, the last step can be nothing.
-      const last = current.past.at(-1)
-      if (last && JSON.stringify(last) === JSON.stringify(made())) current.past.pop()
-    },
-    undo: () => go('past', 'future'),
-    redo: () => go('future', 'past'),
-    canUndo: steps.current.past.length > 0,
-    canRedo: steps.current.future.length > 0,
-  }
-}
-
-/** Whether someone presses the keys of Undo or Redo. */
-function stepOf(event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'shiftKey'>) {
-  const key = event.key.toLowerCase()
-  if (!(event.metaKey || event.ctrlKey) || (key !== 'z' && key !== 'y')) return
-  return key === 'y' || event.shiftKey ? 'redo' : 'undo'
-}
 
 /** Keeps a name from mixing up the direction of the sentence around it, as `<bdi>` does. */
 const isolate = (name: string) => `\u2068${name}\u2069`
@@ -238,7 +171,10 @@ export function Editor({
   const free = useRef<HTMLSpanElement>(null)
   // The space below it is that of `Page`.
   const { element: desk, room } = useRoom({ least: 200 })
-  const history = useHistory(content, onChange)
+  const history = useHistory<Block, Made>(
+    { blocks, style, theme: content.theme },
+    onChange,
+  )
   const rootName = inPattern ? ofPattern.pattern : text.email
   const rootIcon = inPattern ? blockIcons.pattern : EnvelopeSimpleIcon
   const { now } = history
@@ -839,8 +775,14 @@ export function Editor({
   ) : (
     <EmailSettings
       {...{ content, look, deleted, direction }}
-      onChange={history.setStyle}
-      onTheme={history.setAll}
+      onChange={(change) =>
+        history.save(
+          { style: mergeStyle(history.all.current.style, change) },
+          `style ${Object.keys(change)}`,
+        )
+      }
+      // Another theme, and the colours that someone replaced because of it, in one step.
+      onTheme={({ blocks, style, theme }) => history.save({ blocks, style, theme }, '')}
     />
   )
 
@@ -964,9 +906,16 @@ export function Editor({
             </div>
           </div>
           <Path
-            root={rootName}
-            path={path}
-            blocks={blocks}
+            steps={[
+              { name: rootName },
+              ...path.map((step) => ({
+                step,
+                name:
+                  step.column === undefined
+                    ? nameOfKind(find(blocks, step.id)!.block)
+                    : text.columnAt(number(step.column + 1)),
+              })),
+            ]}
             onSelect={(step) => focus(step?.id, step?.column)}
           />
         </div>
@@ -1070,77 +1019,10 @@ export function Editor({
           />
         </div>
       )}
-      {shown && (
-        <div aria-hidden className="pointer-events-none fixed inset-0 z-50 cursor-grabbing">
-          {shown.drop && (
-            <span className="absolute rounded-full bg-[#7a1f45]" style={shown.drop.line} />
-          )}
-          <span
-            className="absolute rounded-control bg-toast px-2.5 py-1.5 text-small font-medium text-white"
-            style={{ left: shown.x + 14, top: shown.y + 10 }}
-          >
-            {shown.drag.label}
-            {shown.drop && 'beside' in shown.drop.to && `: ${text.newColumn}`}
-          </span>
-        </div>
-      )}
+      <DragShown shown={shown} newColumn={text.newColumn} />
     </section>
   )
 }
-
-/** Shows where someone is in the email. Every step selects what is around it. */
-function Path({
-  root,
-  path,
-  blocks,
-  onSelect,
-}: {
-  /** What everything is in: the email or a pattern. */
-  root: string
-  path: Step[]
-  blocks: Block[]
-  onSelect: (step?: Step) => void
-}) {
-  const text = useWords(emailWords)
-  const { number } = useLanguage()
-  const nameOfKind = useNameOfKind()
-  const steps = [undefined, ...path]
-  const nameOf = (step?: Step) => {
-    if (!step) return root
-    if (step.column !== undefined) return text.columnAt(number(step.column + 1))
-    return nameOfKind(find(blocks, step.id)!.block)
-  }
-  return (
-    <nav aria-label={text.path} className="shrink-0 pt-2 sm:low:pt-1">
-      <ol className="flex flex-wrap items-center text-small">
-        {steps.map((step, index) => (
-          <li key={index} className="flex items-center">
-            {index > 0 && (
-              <Glyph icon={CaretRightIcon} size={12} mirror className="text-text-muted" />
-            )}
-            <button
-              type="button"
-              aria-current={index === steps.length - 1 || undefined}
-              onClick={() => onSelect(step)}
-              className="h-7 rounded-tag px-2 text-text-muted hover:bg-quiet-hover hover:text-text aria-current:font-semibold aria-current:text-text max-sm:h-11"
-            >
-              {nameOf(step)}
-            </button>
-          </li>
-        ))}
-      </ol>
-    </nav>
-  )
-}
-
-/**
- * A panel is as high as the editor. When the whole page scrolls, it stays in view. Without `relative`,
- * the hidden texts for screen readers in it do not scroll along, and make the page longer.
- */
-const filled = 'relative shrink-0 overflow-y-auto'
-/** This one scrolls inside. */
-const stickyAdder = 'sticky top-20 h-[calc(100dvh-6rem)] shrink-0'
-const sticky = 'sticky top-20 max-h-[calc(100dvh-6rem)] shrink-0 overflow-y-auto'
 
 function Adder({
   onAdd,
@@ -1155,8 +1037,6 @@ function Adder({
   choices?: readonly NewKind[]
 }) {
   const text = useWords(emailWords)
-  const phone = usePhone()
-  const [open, setOpen] = useState(false)
   const { insert } = useWords(patternWords)
   const pluginBlocks = usePluginBlocks()
   const choices = [
@@ -1175,57 +1055,5 @@ function Adder({
     const onSelect = () => requestAnimationFrame(onPattern)
     choices.unshift({ key: 'pattern', label: insert, icon: blockIcons.pattern, onSelect })
   }
-  const line = <span aria-hidden className="grow border-t-[1.5px] border-dashed border-rose/50" />
-  const button = (props: object) =>
-    place ? (
-      <div dir={document.documentElement.dir} className="flex items-center gap-2">
-        {line}
-        <button
-          {...props}
-          type="button"
-          // The list of what is missing goes here.
-          data-name={place === 'end' ? 'blocks' : undefined}
-          className="flex h-8 items-center gap-1.5 rounded-control border border-rose/50 bg-[#fae1ea] px-2.5 font-sans text-small font-semibold text-mulberry outline-mulberry hover:bg-[#f5cddb] focus-visible:shadow-[0_0_0_5px_#fff] max-sm:h-11"
-        >
-          <Glyph icon={PlusIcon} size={14} />
-          {place === 'end' ? text.addBlock : text.addHere}
-        </button>
-        {line}
-      </div>
-    ) : (
-      <Button {...props} type="button" kind="second" icon={PlusIcon}>
-        {text.addBlock}
-      </Button>
-    )
-  if (!phone) return <Menu items={choices} trigger={button} />
-  return (
-    <>
-      {button({ onClick: () => setOpen(true), 'aria-haspopup': 'dialog' })}
-      {/* Outside the email, which can have another direction. */}
-      {createPortal(
-        <Dialog open={open} onClose={() => setOpen(false)} title={text.addBlock}>
-          {open && (
-            <ul className="divide-y divide-line">
-              {choices.map(({ key, label, icon, onSelect }) => (
-                <li key={key}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setOpen(false)
-                      onSelect()
-                    }}
-                    className="flex min-h-[50px] w-full items-center gap-3 rounded-control text-start text-base font-semibold"
-                  >
-                    <Glyph icon={icon} size={20} className="text-link" />
-                    {label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Dialog>,
-        document.body,
-      )}
-    </>
-  )
+  return <AddMenu label={text.addBlock} short={text.addHere} place={place} choices={choices} />
 }

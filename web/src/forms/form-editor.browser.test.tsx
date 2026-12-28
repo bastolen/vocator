@@ -1,0 +1,168 @@
+import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen'
+import { LanguageProvider, Page } from '@vocator/ui-kit'
+import { StrictMode, useRef, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
+import {
+  formTexts,
+  questionsIn,
+  standardFields,
+  type FormBlock,
+  type FormContent,
+  type FormField,
+  type Question,
+} from '../../../server/src/form-content.ts'
+import '../style.css'
+import { FormEditor } from './form-editor.tsx'
+import { FormFieldsContext } from './use-form-fields.ts'
+
+const course: FormField = {
+  ...{ name: 'course', title: 'Course', type: 'choice', sensitive: false },
+  options: [{ label: 'Clay', value: 'clay' }],
+}
+const fields = { fields: [...standardFields, course], countries: ['NL', 'BE'] }
+const first: FormBlock[] = [
+  { id: 'name', type: 'text', title: 'Name', name: 'name' },
+  { id: 'email', type: 'email', title: 'Email', name: 'email', field: 'email' },
+  {
+    ...{ id: 'course', type: 'dropdown', title: 'Course', name: 'course', field: 'course' },
+    options: [
+      { label: 'Clay', value: 'clay' },
+      { label: 'Wood', value: 'Wood' },
+    ],
+  },
+]
+let now: FormContent
+const user = { may: () => true } as unknown as CurrentUser
+
+function Screen({ published }: { published: ReadonlyMap<string, Question> }) {
+  const [content, setContent] = useState<FormContent>({
+    ...{ format: 1, blocks: first, texts: formTexts.en },
+  })
+  now = content
+  return (
+    <div data-app className="flex min-h-screen flex-col">
+      <Page compact title="A form">
+        <FormEditor
+          content={content}
+          published={published}
+          onChange={(made) => setContent({ ...content, ...made })}
+          problems={[]}
+          say={() => ''}
+          go={useRef(() => {})}
+        />
+      </Page>
+    </div>
+  )
+}
+
+let stop = () => {}
+beforeEach(() => page.viewport(1512, 900))
+afterEach(() => stop())
+
+async function open(published: ReadonlyMap<string, Question> = new Map()) {
+  vi.spyOn(window, 'fetch').mockImplementation(async () => Response.json([]))
+  const place = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(place)
+  root.render(
+    <StrictMode>
+      <LanguageProvider>
+        <MemoryRouter>
+          <UserContext value={user}>
+            <FormFieldsContext value={fields}>
+              <Screen published={published} />
+            </FormFieldsContext>
+          </UserContext>
+        </MemoryRouter>
+      </LanguageProvider>
+    </StrictMode>,
+  )
+  stop = () => {
+    root.unmount()
+    place.remove()
+    vi.restoreAllMocks()
+  }
+  await vi.waitFor(() => expect(document.querySelectorAll('[data-block]')).toHaveLength(3))
+}
+
+const find = (selector: string) => document.querySelector<HTMLElement>(selector)!
+const ids = () => now.blocks.map(({ id }) => id)
+const nameOf = (id: string) => questionsIn(now.blocks).find((block) => block.id === id)?.name
+
+test('someone adds a question and types its title, and Undo takes it away', async () => {
+  await open()
+  await page.getByRole('button', { name: 'Long text' }).click()
+  await vi.waitFor(() => expect(document.activeElement?.matches('.tiptap')).toBe(true))
+  await userEvent.keyboard('Your message')
+  await vi.waitFor(() =>
+    expect(now.blocks.at(-1)).toMatchObject({
+      ...{ type: 'long-text', title: 'Your message', name: 'your_message' },
+    }),
+  )
+  await page.getByRole('button', { name: 'Undo' }).click()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  expect(ids()).toEqual(['name', 'email', 'course'])
+})
+
+test('the keyboard moves, copies, deletes and brings back a question', async () => {
+  await open()
+  find('[data-block="email"]').focus()
+  await userEvent.keyboard('{Alt>}{ArrowUp}{/Alt}')
+  await vi.waitFor(() => expect(ids()).toEqual(['email', 'name', 'course']))
+  expect(document.activeElement).toBe(find('[data-block="email"]'))
+  await userEvent.keyboard('{Delete}')
+  await vi.waitFor(() => expect(ids()).toEqual(['name', 'course']))
+  await userEvent.keyboard('{Control>}z{/Control}')
+  await vi.waitFor(() => expect(ids()).toEqual(['email', 'name', 'course']))
+  find('[data-block="email"]').focus()
+  await page.getByRole('button', { name: 'Duplicate' }).click()
+  await vi.waitFor(() => expect(now.blocks).toHaveLength(4))
+  expect(now.blocks[1]).toMatchObject({ type: 'email', name: 'email_2' })
+  expect(now.blocks[1]).not.toHaveProperty('field')
+})
+
+test('the name follows the title until the form is published', async () => {
+  await open(new Map([['name', first[0] as Question]]))
+  for (const id of ['name', 'email']) {
+    find(`[data-block="${id}"]`).focus()
+    await userEvent.keyboard('{Enter}Your ')
+  }
+  await vi.waitFor(() => expect(nameOf('email')).toBe('your_email'))
+  expect(nameOf('name')).toBe('name')
+  find('[data-block="name"]').focus()
+  const name = page.getByRole('textbox', { name: 'Name', exact: true })
+  await expect.element(name).toHaveAttribute('readonly')
+})
+
+test('it says which options the contact field has', async () => {
+  await open()
+  find('[data-block="course"]').focus()
+  await expect.element(page.getByText('The contact field has this option')).toBeVisible()
+  await expect.element(page.getByText('Not in the contact field')).toBeVisible()
+  await page.getByRole('button', { name: 'Use the options of the contact field' }).click()
+  await vi.waitFor(() => expect(now.blocks[2]).toMatchObject({ options: course.options }))
+  expect(page.getByText('Not in the contact field').elements()).toHaveLength(0)
+})
+
+test('it warns when visitors fill in the external ID', async () => {
+  await open()
+  find('[data-block="name"]').focus()
+  await page.getByRole('button', { name: /^Contact field/ }).click()
+  await page.getByRole('option', { name: 'External ID' }).click()
+  await vi.waitFor(() => expect(now.blocks[0]).toMatchObject({ field: 'external_id' }))
+  await expect.element(page.getByText('Visitors can fill in the ID of someone else.')).toBeVisible()
+})
+
+test('the texts of the form change next to it, and in a dialog on a phone', async () => {
+  await open()
+  await page.getByRole('button', { name: 'Submit button: Send' }).click()
+  await vi.waitFor(() => expect(document.activeElement).toBe(find('[name="texts-submit"]')))
+  await userEvent.fill(find('[name="texts-submit"]'), 'Sign up')
+  expect(now.texts.submit).toBe('Sign up')
+  await page.viewport(390, 844)
+  await page.getByRole('button', { name: 'Submit button: Sign up' }).click()
+  await expect.element(page.getByRole('dialog', { name: 'Form settings' })).toBeVisible()
+  await vi.waitFor(() => expect(document.activeElement).toBe(find('dialog [name="texts-submit"]')))
+})

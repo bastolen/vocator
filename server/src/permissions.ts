@@ -206,6 +206,28 @@ export const corePermissions: PermissionGroup[] = [
     ],
   },
   {
+    ...{ id: 'forms', title: 'Forms', titles: { nl: 'Formulieren' }, plugin: false },
+    permissions: [
+      {
+        ...{ key: 'forms.view', ...usualTitles.view!, owned: false },
+        description: 'See every form, the names of contact fields and every picture.',
+        descriptions: { nl: 'Alle formulieren, de namen van contactvelden en alle afbeeldingen zien.' },
+      },
+      {
+        ...{ key: 'forms.edit', ...usualTitles.edit!, owned: false, needs: 'forms.view' },
+        description: 'Make, change, copy and publish forms, and add pictures.',
+        descriptions: {
+          nl: 'Formulieren maken, wijzigen, kopiëren en publiceren, en afbeeldingen toevoegen.',
+        },
+      },
+      {
+        ...{ key: 'forms.delete', ...usualTitles.delete!, owned: false, needs: 'forms.view' },
+        description: 'Delete forms for good.',
+        descriptions: { nl: 'Formulieren definitief verwijderen.' },
+      },
+    ],
+  },
+  {
     ...{ id: 'themes', title: 'Themes', titles: { nl: 'Thema’s' }, plugin: false },
     permissions: [
       {

@@ -2,18 +2,17 @@ import { useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
   cx,
-  Glyph,
   SearchField,
   SidePanel,
   useLanguage,
   useWords,
-  type Icon,
 } from '@vocator/ui-kit'
-import { useId, useState, type PointerEvent, type ReactNode } from 'react'
+import { useId, useState, type PointerEvent } from 'react'
 import { findPatterns, PatternCards, PatternList } from '../patterns/choose-pattern.tsx'
 import type { Choice } from '../patterns/use-patterns.ts'
 import { patternWords } from '../patterns/words.ts'
 import { isMac } from '../device.ts'
+import { Tiles, type TileGroup } from '../editor/tiles.tsx'
 import { blockIcons } from './block.tsx'
 import type { Added, NewKind, PluginKind } from './blocks.ts'
 import { matches } from './find.ts'
@@ -32,12 +31,6 @@ export const kindGroups = [
 ] as const satisfies { group: string; kinds: NewKind[] }[]
 
 export const kinds: NewKind[] = kindGroups.flatMap(({ kinds }) => [...kinds])
-
-interface Tile {
-  type: Added
-  name: string
-  icon: Icon
-}
 
 /** Everything someone can add to an email, next to it. */
 export function AddPanel({
@@ -72,7 +65,7 @@ export function AddPanel({
   const { iconOf } = usePluginBlocks()
   const searchId = useId()
 
-  const groups: { id: string; title: string; kinds: Tile[] }[] = [
+  const groups: TileGroup<Added>[] = [
     ...kindGroups.map(({ group, kinds }) => ({
       ...{ id: group, title: text.kindGroups[group] },
       kinds: kinds.map((type) => ({ type, name: text.kinds[type], icon: blockIcons[type] })),
@@ -98,26 +91,7 @@ export function AddPanel({
   const count = counts[open]
   const nothing = open === 'blocks' ? text.noBlockFound : ofPattern.notFound
 
-  const tiles = groups.map(({ id, title, kinds }) => (
-    <Group key={id} title={title}>
-      <div className="grid grid-cols-2 gap-2">
-        {kinds.map(({ type, name, icon }) => (
-          <button
-            key={typeof type === 'string' ? type : type.block}
-            type="button"
-            onClick={() => onAdd(type)}
-            onPointerDown={(event) =>
-              event.pointerType === 'mouse' && onGrab(event, { type }, name)
-            }
-            className="flex min-h-[74px] min-w-0 cursor-grab flex-col items-center justify-center gap-2 rounded-control px-1 py-2 text-center text-small font-medium shadow-[0_0_0_1px_var(--color-line)] select-none hover:bg-quiet-hover active:bg-quiet-pressed"
-          >
-            <Glyph icon={icon} size={22} className="text-link" />
-            <span className="max-w-full wrap-anywhere">{name}</span>
-          </button>
-        ))}
-      </div>
-    </Group>
-  ))
+  const tiles = <Tiles groups={groups} onAdd={onAdd} onGrab={onGrab} />
   const ofPatterns = {
     onChoose: onPattern,
     onGrab: (event: PointerEvent, { id, name, synced, types }: Choice) =>
@@ -220,17 +194,5 @@ export function AddPanel({
         )}
       </div>
     </SidePanel>
-  )
-}
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  const id = useId()
-  return (
-    <section aria-labelledby={id} className="flex flex-col gap-2.5">
-      <h3 id={id} className="text-small font-semibold text-text-muted">
-        {title}
-      </h3>
-      {children}
-    </section>
   )
 }

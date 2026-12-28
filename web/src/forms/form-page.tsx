@@ -1,0 +1,279 @@
+import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+import {
+  Button,
+  Content,
+  Dialog,
+  FormErrors,
+  Page,
+  toast,
+  useWords,
+} from '@vocator/ui-kit'
+import { useMemo, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router'
+import { questionsIn, type FormContent } from '../../../server/src/form-content.ts'
+import type { FormProblem } from '../../../server/src/form-problems.ts'
+import { Discard, Which, type Version } from '../editor/versions.tsx'
+import { useDraft, type Home } from '../emails/draft.ts'
+import { NotSaved, useLeave } from '../emails/not-saved.tsx'
+import { lastAddress } from '../list-address.ts'
+import { useTask } from '../use-task.ts'
+import { words } from '../words.ts'
+import { keepNames } from './blocks.ts'
+import { FormEditor } from './form-editor.tsx'
+import { FormLook } from './form-look.tsx'
+import { FormMenu } from './form-menu.tsx'
+import { FormStatus } from './forms-page.tsx'
+import { FormFieldsContext, useLoadFields } from './use-form-fields.ts'
+import { useSayForm } from './use-say-form.ts'
+import { formWords, type FormWords } from './words.ts'
+
+interface Form {
+  id: string
+  name: string
+  draft: FormContent
+  revision: string
+  published: FormContent | null
+  publishedRevision: string | null
+  problems: FormProblem[]
+}
+
+const home: Home<FormContent, FormProblem> = {
+  path: '/forms',
+  load: (id) => api<Form>(`/forms/${id}`),
+  toSave: (_name, content) => ({ content }),
+}
+
+export function FormPage() {
+  const own = useWords(words)
+  const { may } = useUser()
+  const { id } = useParams()
+  const form = useApi<Form>(`/forms/${id}`)
+  const fields = useLoadFields()
+  const missing = form.data ? fields : form
+  if (!form.data || !fields.data) {
+    return (
+      <Page title={own.forms} back={lastAddress('/forms')}>
+        <Content {...(missing as typeof form)} kind="form">
+          {() => null}
+        </Content>
+      </Page>
+    )
+  }
+  const Form = may('forms.edit') ? EditForm : ReadForm
+  return (
+    <FormFieldsContext value={fields.data}>
+      <Form key={id} form={form.data} reload={form.reload} />
+    </FormFieldsContext>
+  )
+}
+
+interface Props {
+  form: Form
+  reload: () => void
+}
+
+/** Says what this version means for visitors. */
+const explain = (text: FormWords, is: { published: boolean; changed: boolean; live: boolean }) =>
+  !is.published
+    ? text.draftText
+    : is.live
+      ? text.liveOnly
+      : is.changed
+        ? text.newerText
+        : text.liveText
+
+/** For someone who may only look. */
+function ReadForm({ form, reload }: Props) {
+  const text = useWords(formWords)
+  const navigate = useNavigate()
+  const { name, revision, published: live, publishedRevision } = form
+  const [which, setWhich] = useState<Version>(live ? 'live' : 'draft')
+  const published = live !== null
+  const changed = revision !== publishedRevision
+  return (
+    <Page
+      title={name}
+      back={lastAddress('/forms')}
+      intro={<FormStatus published={published} changed={changed} />}
+      actions={
+        <FormMenu
+          form={form}
+          onRenamed={reload}
+          onDeleted={() => navigate(lastAddress('/forms'))}
+        />
+      }
+    >
+      <Which text={text} published={published && changed} which={which} onWhich={setWhich}>
+        {explain(text, { published, changed, live: which === 'live' })}
+      </Which>
+      <FormLook content={which === 'live' && live ? live : form.draft} />
+    </Page>
+  )
+}
+
+function EditForm({ form, reload }: Props) {
+  const text = useWords(formWords)
+  const navigate = useNavigate()
+  const { draft, state } = useDraft(form, home)
+  const { name, published: live, publishedRevision } = form
+  const { content, problems, status } = state
+  const [asking, setAsking] = useState<'publish' | 'discard'>()
+  const [which, setWhich] = useState<Version>('draft')
+  /** What was still missing when someone wanted to publish. `round` makes the list come back. */
+  const [wanted, setWanted] = useState<{ problems: FormProblem[]; round: number }>()
+  const say = useSayForm(content.blocks)
+  const go = useRef<(at: string) => void>(() => {})
+  const known = useMemo(
+    () => new Map(questionsIn(live?.blocks ?? []).map((question) => [question.id, question])),
+    [live],
+  )
+  useLeave(draft)
+
+  const published = live !== null
+  // While something is not saved, the revision is still the one before it.
+  const changed = state.revision !== publishedRevision || !draft.isSaved()
+
+  // Nobody expects that something was deleted, so that is there right away.
+  const shown = problems.filter(
+    ({ at, problem }) =>
+      ['gone', 'field-gone', 'plugin'].includes(problem) ||
+      wanted?.problems.some((other) => other.at === at),
+  )
+
+  async function publish() {
+    if (!(await draft.flush())) return
+    const { problems, revision } = draft.get()
+    if (problems.length) {
+      setWhich('draft')
+      return setWanted((before) => ({ problems, round: (before?.round ?? 0) + 1 }))
+    }
+    if (revision === publishedRevision) {
+      return void toast({ kind: 'info', title: text.nothingNew })
+    }
+    setAsking('publish')
+  }
+
+  const done = () => {
+    setAsking(undefined)
+    setWanted(undefined)
+    setWhich('draft')
+    reload()
+  }
+
+  return (
+    <Page
+      compact
+      title={name}
+      back={lastAddress('/forms')}
+      intro={
+        <span className="flex flex-wrap items-center gap-x-4 text-small">
+          <FormStatus published={published} changed={changed} />
+          {status === 'saved' && (changed ? text.draftSaved : text.saved)}
+          {status === 'saving' && text.saving}
+        </span>
+      }
+      actions={
+        <>
+          <FormMenu
+            form={form}
+            beforeCopy={() => draft.flush()}
+            onRenamed={reload}
+            onDeleted={() => {
+              draft.forget()
+              navigate(lastAddress('/forms'))
+            }}
+          />
+          {published && changed && (
+            <Button kind="second" onClick={() => setAsking('discard')}>
+              {text.discard}
+            </Button>
+          )}
+          <Button onClick={publish}>{text.publish}</Button>
+        </>
+      }
+    >
+      <NotSaved draft={draft} reload={reload} own={text} />
+      <Which text={text} published={published} which={which} onWhich={setWhich}>
+        {explain(text, { published, changed, live: which === 'live' })}
+      </Which>
+      {wanted && problems.length > 0 && (
+        <FormErrors
+          compact
+          key={wanted.round}
+          errors={wanted.problems.map((problem) => ({ field: problem.at, text: say(problem) }))}
+          onGo={(at) => go.current(at)}
+        />
+      )}
+      {which === 'live' && live ? (
+        <FormLook content={live} />
+      ) : (
+        <FormEditor
+          content={content}
+          published={known}
+          // An Undo can go back to before it was published, when a name could still change.
+          onChange={({ blocks, texts }) =>
+            draft.change({
+              content: { ...draft.get().content, texts, blocks: keepNames(blocks, known) },
+            })
+          }
+          problems={shown}
+          say={say}
+          go={go}
+        />
+      )}
+      {asking === 'discard' && (
+        <Discard text={text} draft={draft} onClose={() => setAsking(undefined)} onDone={done} />
+      )}
+      {asking === 'publish' && (
+        <Publish
+          form={form}
+          revision={state.revision}
+          onClose={() => setAsking(undefined)}
+          onDone={done}
+        />
+      )}
+    </Page>
+  )
+}
+
+function Publish({
+  form: { id, name, published },
+  revision,
+  onClose,
+  onDone,
+}: {
+  form: Form
+  revision: string
+  onClose: () => void
+  onDone: () => void
+}) {
+  const text = useWords(formWords)
+  const own = useWords(words)
+  const { busy, run, problem } = useTask()
+  const publish = () =>
+    run(async () => {
+      await api(`/forms/${id}/publish`, { json: { revision } })
+      toast({ title: text.published })
+      onDone()
+    })
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      onSubmit={publish}
+      title={text.publishTitle(`\u2068${name}\u2069`)}
+      actions={
+        <>
+          <Button type="button" kind="second" onClick={onClose}>
+            {own.cancel}
+          </Button>
+          <Button busy={busy}>{text.publish}</Button>
+        </>
+      }
+    >
+      <p>{text.publishText}</p>
+      {!published && <p>{text.publishNames}</p>}
+      {problem && <p className="text-danger">{problem}</p>}
+    </Dialog>
+  )
+}

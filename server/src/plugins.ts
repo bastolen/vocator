@@ -32,6 +32,12 @@ export interface PluginBlockInfo {
   permission?: string
 }
 
+/** A question for forms. What it does is in the code of the plugin. */
+export interface PluginQuestionInfo extends PluginBlockInfo {
+  /** What holds the answer, so also which contact fields it can fill. */
+  base: FieldType
+}
+
 /** Where a plugin can add a part, on a page that Vocator already has. */
 export const partPlaces = [
   'contact.card',
@@ -166,6 +172,11 @@ export interface ActivityKind {
  *
  *   "blocks": [{ "key": "course", "title": "Course", "titles": { "nl": "Cursus" } }]
  *
+ * It can add questions to forms, in the same way. `base` is the type of contact field that can hold
+ * the answer:
+ *
+ *   "questions": [{ "key": "mood", "title": "Mood", "base": "text" }]
+ *
  * It can also add parts to pages of Vocator. `partPlaces` has the places:
  *
  *   "parts": [{ "place": "contact.card", "key": "orders", "title": "Orders", "permission": "view" }]
@@ -220,6 +231,7 @@ export interface Plugin extends PluginPermissions {
   activity: ActivityKind[]
   menu: PluginMenu
   blocks: PluginBlockInfo[]
+  questions: PluginQuestionInfo[]
   parts: PluginPart[]
   fieldTypes: PluginFieldType[]
   contactEvents: PluginContactEvent[]
@@ -308,6 +320,8 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
     findMistake(vocator) ??
     (vocator.blocks?.length && !hasBoth
       ? 'A plugin with blocks needs both server.ts and screen.tsx.'
+      : vocator.questions?.length && !hasBoth
+      ? 'A plugin with questions needs both server.ts and screen.tsx.'
       : vocator.parts?.length && !existsSync(join(screenDir, 'index.js'))
         ? 'A plugin with parts needs screen.tsx.'
         : vocator.fieldTypes?.length && !existsSync(join(screenDir, 'index.js'))
@@ -344,6 +358,12 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
     blocks: (problem ? [] : ((vocator as Manifest).blocks ?? [])).map(
       ({ key, title, titles = {}, permission }) => ({
         ...{ key, title, titles },
+        ...(permission && { permission: `${vocator.id}.${permission}` }),
+      }),
+    ),
+    questions: (problem ? [] : ((vocator as Manifest).questions ?? [])).map(
+      ({ key, title, titles = {}, permission, base }) => ({
+        ...{ key, title, titles, base: base as FieldType },
         ...(permission && { permission: `${vocator.id}.${permission}` }),
       }),
     ),
@@ -407,6 +427,13 @@ interface Manifest {
     items?: { path?: string; title: string; titles?: Record<string, string>; permission?: string }[]
   }
   blocks?: { key: string; title: string; titles?: Record<string, string>; permission?: string }[]
+  questions?: {
+    key: string
+    title: string
+    titles?: Record<string, string>
+    permission?: string
+    base: string
+  }[]
   parts?: {
     place: string
     key: string
@@ -528,6 +555,24 @@ function findBlockMistake({ blocks = [], permissions = [] }: Manifest) {
     if (!title) return `The block "${key}" has no title.`
     if (permission && !permissions.some((known) => known.key === permission)) {
       return `There is no permission "${permission}" for the block "${key}".`
+    }
+    keys.add(key)
+  }
+}
+
+function findQuestionMistake({ questions = [], permissions = [] }: Manifest) {
+  const keys = new Set<string>()
+  for (const { key, title, permission, base } of questions) {
+    if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
+      return `"${key}" cannot be the key of a question.`
+    }
+    if (keys.has(key)) return `The question "${key}" is there twice.`
+    if (!title) return `The question "${key}" has no title.`
+    if (!FieldType.safeParse(base).success) {
+      return `There is no type "${base}" for the question "${key}".`
+    }
+    if (permission && !permissions.some((known) => known.key === permission)) {
+      return `There is no permission "${permission}" for the question "${key}".`
     }
     keys.add(key)
   }
@@ -711,6 +756,7 @@ function findMistake(manifest: Manifest) {
   return (
     findMenuMistake(manifest) ??
     findBlockMistake(manifest) ??
+    findQuestionMistake(manifest) ??
     findPartMistake(manifest) ??
     findFieldTypeMistake(manifest) ??
     findContactEventMistake(manifest) ??

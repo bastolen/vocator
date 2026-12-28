@@ -271,6 +271,7 @@ test('a plugin adds permissions in its own categories and in those of Vocator', 
 })
 
 const card = { key: 'card', title: 'Card' }
+const question = { key: 'scale', title: 'Scale', base: 'number' }
 const greet = { key: 'greet', title: 'Greet', description: 'Greet someone.' }
 test.each([
   ['a key twice', { permissions: [greet, greet] }, '"greet" is there twice'],
@@ -295,6 +296,13 @@ test.each([
     'a block for no permission',
     { blocks: [{ ...card, permission: 'view' }] },
     'no permission "view" for the block "card"',
+  ],
+  ['a question without a title', { questions: [{ key: 'x', base: 'text' }] }, 'The question "x" has no title'],
+  ['a question twice', { questions: [question, question] }, 'The question "scale" is there twice'],
+  [
+    'a question with a strange answer',
+    { questions: [{ ...question, base: 'stars' }] },
+    'There is no type "stars" for the question "scale"',
   ],
   ['a part without a title', { parts: [{ ...part, title: '' }] }, 'The part "orders" has no title'],
   ['a part twice', { parts: [part, part] }, 'The part "orders" is there twice'],
@@ -449,6 +457,55 @@ test('a plugin adds a block to the email editor', async () => {
   await after(at, { method: 'PUT', json })
   const answer = await after(`${at}/publish`, { json: { revision: 'a'.repeat(32) } })
   expect(answer.status).toBe(200)
+})
+
+test('a plugin adds a question to forms', async () => {
+  const send = await startApp()
+  const [plugin] = await (await send('/auth/api/plugins')).json()
+  expect(plugin.questions).toEqual([
+    { key: 'scale', title: 'Scale', titles: { nl: 'Schaal' }, base: 'number' },
+  ])
+  const { id } = await (await send('/auth/api/forms', { json: { name: 'Form' } })).json()
+  const path = `/auth/api/forms/${id}`
+  const { draft, revision } = await (await send(path)).json()
+  const from = [revision]
+  const save = async (change: object, send: Awaited<ReturnType<typeof startApp>>) => {
+    const scale = {
+      ...{ id: 'scale', type: 'plugin', plugin: 'hello', question: 'scale' },
+      ...{ title: 'How was it?', name: 'scale', kind: 'Scale', pluginName: 'Hello' },
+      ...{ settings: { low: 'Bad', high: 'Good' }, ...change },
+    }
+    const to = crypto.randomUUID().replaceAll('-', '')
+    const json = { content: { ...draft, blocks: [scale] }, from, to }
+    const { problems } = await (await send(path, { method: 'PUT', json })).json()
+    from.push(to)
+    return problems
+  }
+  const publish = (send: Awaited<ReturnType<typeof startApp>>) =>
+    send(`${path}/publish`, { json: { revision: from.at(-1) } })
+
+  expect(await save({ settings: { low: 'Bad' } }, send)).toEqual([
+    {
+      ...{ at: 'scale', problem: 'own', detail: 'say what 1 and 5 mean.' },
+      details: { nl: 'schrijf wat 1 en 5 betekenen.' },
+    },
+  ])
+  expect((await publish(send)).status).toBe(400)
+  // The answer is a number, so it does not fit in a field for an email address.
+  expect(await save({ field: 'email' }, send)).toEqual([{ at: 'scale', problem: 'field-type' }])
+  expect(await save({}, send)).toEqual([])
+  expect((await publish(send)).status).toBe(200)
+
+  // Without the plugin the question stays, and what is published too.
+  removePlugin(pluginsDir, 'vocator-plugin-hello')
+  onTestFinished(() => addPlugin(pluginsDir, `./${relative('.', helloDir)}`))
+  const after = await startApp()
+  expect(await save({ help: 'New' }, after)).toEqual([
+    { at: 'scale', problem: 'plugin', detail: 'Hello' },
+  ])
+  const form = await (await after(path)).json()
+  expect(form.published.blocks[0].settings).toEqual({ low: 'Bad', high: 'Good' })
+  expect((await publish(after)).status).toBe(400)
 })
 
 test('a plugin brings patterns, also with its own blocks', async () => {

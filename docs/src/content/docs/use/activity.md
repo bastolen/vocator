@@ -27,6 +27,7 @@ The newest entries are at the top, and you can filter on a person, a kind of ent
 - Segments that were made, changed, copied or deleted, but not who was added or removed by hand
 - Emails that were made, copied, published, put back, tested or deleted, but not every change to a draft
 - Patterns that were made, renamed, published or deleted
+- Forms that were made, copied, renamed, published or deleted, and drafts that someone discarded
 - Themes that were added, replaced, deleted or chosen for new emails, and templates that were made or deleted
 - Pictures that were added or deleted, or got another name or alt text
 - Changes to the [time zone](segments.md#time-zone) and the [default country](duplicates.md#exact-or-fuzzy)

@@ -19,7 +19,7 @@ const en = {
   pictures: 'Pictures',
   none: 'No pictures yet',
   noneText: 'Upload the first one above.',
-  noneMayNot: 'Someone who may edit emails can add them.',
+  noneMayNot: 'Someone who may edit emails or forms can add them.',
   notFound: 'Nothing found',
   notFoundText: 'Try another name.',
   use: 'Use picture',
@@ -39,11 +39,13 @@ const en = {
   inTemplates: (names: string) =>
     `An email that starts from one of these templates then needs another picture: ${names}.`,
   inPatterns: (names: string) => `These patterns then need another picture: ${names}.`,
+  inForms: (names: string) => `These forms then need another picture: ${names}.`,
   syncedPattern: (name: string) => `the synced pattern ${name}`,
+  form: (name: string) => `the form ${name}`,
   noUndo: 'This cannot be undone.',
   cannotDelete: (name: string) => `${name} cannot be deleted`,
   inVersions:
-    'What is published keeps its pictures. You can delete this one after deleting these emails, and after publishing these patterns without it:',
+    'What is published keeps its pictures. You can delete this one after deleting these emails, and after publishing these patterns and forms without it:',
   versions: (numbers: string, count: number) =>
     count === 1 ? `version ${numbers}` : `versions ${numbers}`,
 }
@@ -69,7 +71,7 @@ const nl: typeof en = {
   pictures: 'Afbeeldingen',
   none: 'Nog geen afbeeldingen',
   noneText: 'Upload hierboven de eerste.',
-  noneMayNot: 'Iemand die e-mails mag bewerken kan ze toevoegen.',
+  noneMayNot: 'Iemand die e-mails of formulieren mag bewerken kan ze toevoegen.',
   notFound: 'Niets gevonden',
   notFoundText: 'Probeer een andere naam.',
   use: 'Afbeelding gebruiken',
@@ -89,11 +91,13 @@ const nl: typeof en = {
   inTemplates: (names) =>
     `Een e-mail die met een van deze templates begint, heeft dan een andere afbeelding nodig: ${names}.`,
   inPatterns: (names) => `Deze patronen hebben dan een andere afbeelding nodig: ${names}.`,
+  inForms: (names) => `Deze formulieren hebben dan een andere afbeelding nodig: ${names}.`,
   syncedPattern: (name) => `het gesynchroniseerde patroon ${name}`,
+  form: (name) => `het formulier ${name}`,
   noUndo: 'Je kunt dit niet ongedaan maken.',
   cannotDelete: (name) => `${name} kan niet worden verwijderd`,
   inVersions:
-    'Wat gepubliceerd is, houdt zijn afbeeldingen. Je kunt deze pas verwijderen als deze e-mails verwijderd zijn, en deze patronen zonder de afbeelding zijn gepubliceerd:',
+    'Wat gepubliceerd is, houdt zijn afbeeldingen. Je kunt deze pas verwijderen als deze e-mails verwijderd zijn, en deze patronen en formulieren zonder de afbeelding zijn gepubliceerd:',
   versions: (numbers, count) => (count === 1 ? `versie ${numbers}` : `versies ${numbers}`),
 }
 

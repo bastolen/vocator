@@ -28,6 +28,25 @@ export interface EmailBlockScreen<Settings = unknown> {
   Settings?: ComponentType<{ settings: Settings; onChange(change: Partial<Settings>): void }>
 }
 
+/**
+ * How a question for forms looks and what its settings are. Export yours from `screen.tsx` as
+ * `formQuestions`, with the keys under `questions` in the package.json:
+ *
+ *   export const formQuestions = { mood: { icon, start, Show, Settings } }
+ *
+ * Vocator itself takes care of the title, the help text and the contact field of every question.
+ */
+export interface FormQuestionScreen<Settings = unknown> {
+  /** An icon of Phosphor, for the list of questions. */
+  icon: ComponentType<any>
+  /** The settings of a new question. */
+  start: Settings
+  /** The part below the title, as people see it in the builder. Nobody can fill it in there. */
+  Show: ComponentType<{ settings: Settings }>
+  /** The fields next to the form. `onChange` takes only what is different. */
+  Settings?: ComponentType<{ settings: Settings; onChange(change: Partial<Settings>): void }>
+}
+
 /** One person, as the parts of a plugin get them. What is not known is empty. */
 export interface Contact {
   id: string

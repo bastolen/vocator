@@ -93,6 +93,7 @@ const en = {
     mail: 'Email',
     general: 'General settings',
     pattern: 'Patterns',
+    form: 'Forms',
     contact: 'Contacts',
     duplicates: 'Duplicate rules',
     field: 'Contact fields',
@@ -330,6 +331,30 @@ const en = {
       label: 'Pattern deleted',
       sentence: (who, what) => `${who} deleted the pattern ${what}`,
     },
+    'form.made': {
+      label: 'Form made',
+      sentence: (who, what) => `${who} made the form ${what}`,
+    },
+    'form.copied': {
+      label: 'Form copied',
+      sentence: (who, what) => `${who} made the form ${what} as a copy`,
+    },
+    'form.renamed': {
+      label: 'Form renamed',
+      sentence: (who, what) => `${who} renamed the form ${what}`,
+    },
+    'form.published': {
+      label: 'Form published',
+      sentence: (who, what) => `${who} published the form ${what}`,
+    },
+    'form.discarded': {
+      label: 'Changes to a form discarded',
+      sentence: (who, what) => `${who} discarded the draft of the form ${what}`,
+    },
+    'form.deleted': {
+      label: 'Form deleted',
+      sentence: (who, what) => `${who} deleted the form ${what}`,
+    },
     'contact.deleted': {
       label: 'Contacts deleted',
       sentence: (who, _what, { contacts }) =>
@@ -521,6 +546,7 @@ const nl: typeof en = {
     mail: 'E-mail',
     general: 'Algemene instellingen',
     pattern: 'Patronen',
+    form: 'Formulieren',
     contact: 'Contacten',
     duplicates: 'Dubbele contacten',
     field: 'Contactvelden',
@@ -779,6 +805,30 @@ const nl: typeof en = {
     'pattern.deleted': {
       label: 'Patroon verwijderd',
       sentence: (who, what) => `${who} heeft het patroon ${what} verwijderd`,
+    },
+    'form.made': {
+      label: 'Formulier gemaakt',
+      sentence: (who, what) => `${who} heeft het formulier ${what} gemaakt`,
+    },
+    'form.copied': {
+      label: 'Formulier gekopieerd',
+      sentence: (who, what) => `${who} heeft het formulier ${what} gemaakt als kopie`,
+    },
+    'form.renamed': {
+      label: 'Formulier hernoemd',
+      sentence: (who, what) => `${who} heeft het formulier ${what} hernoemd`,
+    },
+    'form.published': {
+      label: 'Formulier gepubliceerd',
+      sentence: (who, what) => `${who} heeft het formulier ${what} gepubliceerd`,
+    },
+    'form.discarded': {
+      label: 'Wijzigingen in een formulier weggegooid',
+      sentence: (who, what) => `${who} heeft het concept van het formulier ${what} weggegooid`,
+    },
+    'form.deleted': {
+      label: 'Formulier verwijderd',
+      sentence: (who, what) => `${who} heeft het formulier ${what} verwijderd`,
     },
     'contact.deleted': {
       label: 'Contacten verwijderd',

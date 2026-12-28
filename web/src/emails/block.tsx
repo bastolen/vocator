@@ -11,9 +11,7 @@ import {
   ChatTextIcon,
   CodeSimpleIcon,
   ColumnsIcon,
-  CopyIcon,
   CursorClickIcon,
-  DotsSixVerticalIcon,
   ImageIcon,
   ImagesIcon,
   LinkIcon,
@@ -26,7 +24,6 @@ import {
   QuotesIcon,
   SelectionSlashIcon,
   ShareNetworkIcon,
-  SlidersHorizontalIcon,
   SquaresFourIcon,
   SwapIcon,
   TableIcon,
@@ -45,7 +42,6 @@ import {
   PaletteIcon,
   TextOutdentIcon,
   TextTIcon,
-  TrashIcon,
   UserIcon,
 } from '@phosphor-icons/react'
 import type { Editor } from '@tiptap/core'
@@ -55,10 +51,8 @@ import {
   Button,
   ColorChoices,
   cx,
-  Dialog,
   Field,
   IconButton,
-  Key,
   fieldItems,
   Menu,
   NumberField,
@@ -74,12 +68,10 @@ import {
 import {
   Fragment,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
   type KeyboardEvent,
-  type PointerEvent,
   type ReactNode,
 } from 'react'
 import {
@@ -103,13 +95,12 @@ import {
   type Style,
   type Styled,
 } from '../../../server/src/email-style.ts'
-import { createPortal } from 'react-dom'
 import { PatternBlock } from '../patterns/pattern-block.tsx'
 import type { Inside } from '../patterns/use-patterns.ts'
 import { patternWords } from '../patterns/words.ts'
 import { words } from '../words.ts'
 import { altKey, isMac, withMod } from '../device.ts'
-import { placeBar, type Around } from './bar-place.ts'
+import { BlockFrame, keepFocus, type FrameTools, type Way } from '../editor/block-frame.tsx'
 import {
   closest,
   find,
@@ -127,7 +118,6 @@ import {
   turnInto,
   widthsOf,
   written,
-  type Step,
 } from './blocks.ts'
 import { CoverBlock } from './cover.tsx'
 import { newId } from './draft.ts'
@@ -175,18 +165,9 @@ export const blockIcons = {
   plugin: PuzzlePieceIcon,
 }
 
-export type Way = Parameters<typeof step>[2]
-
 /** What every block can do, from the editor around it. */
-export interface Tools {
+export interface Tools extends FrameTools {
   blocks: Block[]
-  selected?: Step
-  /** The block that someone drags now. */
-  dragged?: string
-  errorOf: (id: string) => string[]
-  select: (step: Step) => void
-  /** Puts the keyboard at what is selected. */
-  focus: () => void
   /**
    * `what` is what changed. The same again within a moment is one step for Undo. Empty makes it a
    * step of its own.
@@ -197,7 +178,6 @@ export interface Tools {
   email?: EmailStyle
   /** Puts other blocks in the place of one, and goes on writing in the block with the id `at`. */
   swap: (id: string, next: Leaf[], at: string, caret?: 'end') => void
-  move: (id: string, way: Way) => void
   /** Puts a block in a new group. */
   group: (id: string) => void
   ungroup: (id: string) => void
@@ -209,19 +189,12 @@ export interface Tools {
   several: ReadonlySet<string>
   /** Makes a pattern of what is selected, for whoever may do that. */
   createPattern?: () => void
-  copy: (id: string) => void
-  remove: (id: string) => void
   /** Takes away a block without text, and goes on typing in the text before or after it. */
   removeEmpty: (id: string, go: 'before' | 'after') => void
   /** What can come in the place of a paragraph. */
   choices: (id: string) => Choice[]
   /** Puts one of those in the place of the paragraph at `index`. */
   putAt: (id: string, index: number, value: string) => void
-  grab: (event: PointerEvent, id: string) => void
-  /** The side of the editor that shows the settings of the selected block. */
-  side: HTMLElement | null
-  /** What the bar of a block has to stay in. */
-  around: () => Around
   /** How the email reads. */
   direction: 'ltr' | 'rtl'
   /** How far the pictures are that someone pasted or dropped, by the id of their block. */
@@ -268,9 +241,6 @@ function LookSettings({ block, tools }: { block: Block; tools: Tools }) {
   )
 }
 
-/** Keeps the selection in the text while someone presses a button. */
-const keepFocus = (event: { preventDefault: () => void }) => event.preventDefault()
-
 /** Everything around a block: its frame, its toolbar and the keys. */
 export function Frame({
   block,
@@ -295,18 +265,11 @@ export function Frame({
   enterTo?: keyof (typeof emailWords)['en']['enterTo']
 }) {
   const text = useWords(emailWords)
-  const bar = useRef<HTMLDivElement>(null)
   const inside = tools.selected?.id === block.id
-  const selected = inside && tools.selected?.column === undefined
   const together = tools.several.has(block.id)
   const { number } = useLanguage()
   const ofPattern = useWords(patternWords)
-  const errors = tools.errorOf(block.id)
   const { id } = block
-  const errorId = `${id}-error`
-  const hintId = `${id}-hint`
-  /** Where someone was before the toolbar. */
-  const before = useRef<HTMLElement>(null)
   const inColumn = block.type === 'columns' && inside && tools.selected?.column !== undefined
   const all = (settings || hasStyle(block)) && (
     <Stack>
@@ -314,13 +277,6 @@ export function Frame({
       {block.type !== 'pattern' && <LookSettings block={block} tools={tools} />}
     </Stack>
   )
-  const own = useWords(words)
-  /** Where there is no room for a side, the settings are in a dialog. */
-  const [sheet, setSheet] = useState(false)
-  function openSettings() {
-    if (!tools.side?.checkVisibility()) return setSheet(true)
-    tools.side.querySelector<HTMLElement>('input, button')?.focus()
-  }
 
   const place = find(tools.blocks, id)?.place
   const ways: [Way, string, typeof ArrowUpIcon][] = [
@@ -354,303 +310,114 @@ export function Frame({
     moves.push({ label: ofPattern.create, icon: SquaresFourIcon, onSelect: tools.createPattern })
   }
 
-  function keys(event: KeyboardEvent<HTMLElement>) {
-    if (event.key === 'F10' && event.altKey && bar.current) {
-      event.preventDefault()
-      event.stopPropagation()
-      const { activeElement } = document
-      if (bar.current.contains(activeElement)) return
-      before.current = activeElement as HTMLElement
-      // It hides where there is no room, and then nothing in it can have the focus.
-      bar.current.style.visibility = ''
-      return bar.current.querySelector<HTMLElement>(':scope > button')?.focus()
-    }
-    const here = event.target === event.currentTarget
-    // Not in the address of a link, which has its own keys.
-    const inText = (event.target as HTMLElement).matches('.tiptap')
-    if (!here && !inText) return
-    if (event.altKey && !event.metaKey && !event.ctrlKey) {
-      const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
-      const way = {
-        ArrowUp: 'up',
-        ArrowDown: 'down',
-        // In text these go to another word.
-        ...(here && { ArrowLeft: rtl ? 'after' : 'before', ArrowRight: rtl ? 'before' : 'after' }),
-      }[event.key] as Way | undefined
-      if (way) {
-        event.preventDefault()
-        event.stopPropagation()
-        // Several blocks stay where they are.
-        return together ? undefined : tools.move(id, way)
-      }
-    }
-    if (inText && event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      return event.currentTarget.focus()
-    }
-    if (!here) return
-    if (event.key === 'Enter' && onEnter) {
-      event.preventDefault()
-      event.stopPropagation()
-      onEnter()
-    }
-    if (event.key === 'Delete' || event.key === 'Backspace') {
-      event.preventDefault()
-      event.stopPropagation()
-      // Not for someone who still holds the key from the text that was here.
-      if (!event.repeat) tools.remove(id)
-    }
-  }
-
   return (
-    <div
-      role="group"
-      tabIndex={0}
-      aria-label={together ? ofPattern.isSelected(label) : label}
-      aria-describedby={cx(errors.length > 0 && errorId, hintId)}
-      data-block={id}
-      data-name={id}
-      onFocus={(event) => {
-        event.stopPropagation()
-        if (!selected) tools.select({ id })
-        const inside = event.target !== event.currentTarget
-        letTab(event.currentTarget, inside && !bar.current?.contains(event.target))
-      }}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) letTab(event.currentTarget, false)
-      }}
-      onKeyDown={keys}
-      onPointerDown={(event) => {
-        // With a mouse, anywhere that is not text. A finger scrolls the page there.
-        const inside = (event.target as HTMLElement).closest(
-          '[contenteditable], button, input, [popover], [data-edge]',
-        )
-        if (event.pointerType === 'mouse' && !inside) tools.grab(event, id)
-      }}
-      className={cx(
-        'group/block scroll-my-2 rounded-[4px] outline-offset-0 hover:shadow-[0_0_0_1px_#b9a3ad]',
-        // The white is for an email with a dark background.
-        (selected || together) && 'shadow-[0_0_0_2px_#7a1f45,0_0_0_4px_#ffffff]!',
-        errors.length > 0 && 'shadow-[0_0_0_2px_#b3310f,0_0_0_4px_#ffffff]',
-        tools.dragged === id && 'opacity-40',
-      )}
-    >
-      {selected && (
-        <Toolbar
-          bar={bar}
-          label={text.toolsOf(label)}
-          around={tools.around}
-          hidden={tools.dragged === id}
-          onLeave={() => (before.current?.isConnected ? before.current : tools).focus()}
-        >
-          {together ? (
-            <>
-              <span className="self-center px-2 text-small font-semibold">
-                {ofPattern.several(number(tools.several.size))}
-              </span>
-              {tools.createPattern && (
-                <IconButton
-                  icon={SquaresFourIcon}
-                  label={ofPattern.create}
-                  onClick={tools.createPattern}
-                />
-              )}
-            </>
-          ) : (
-            <>
-              <Menu
-                items={moves}
-                trigger={(open) => (
-                  <IconButton
-                    {...open}
-                    icon={DotsSixVerticalIcon}
-                    label={text.move}
-                    className="cursor-grab touch-none"
-                    onPointerDown={(event) => tools.grab(event, id)}
-                  />
-                )}
-              />
-              {extra}
-              {all && (
-                <IconButton
-                  icon={SlidersHorizontalIcon}
-                  label={text.settings}
-                  onClick={openSettings}
-                  // Next to the settings themselves, this is only a shortcut for the keyboard.
-                  className="@4xl/desk:not-focus:sr-only"
-                />
-              )}
-              <IconButton icon={CopyIcon} label={text.copyBlock} onClick={() => tools.copy(id)} />
-            </>
-          )}
-          <IconButton icon={TrashIcon} label={text.remove} onClick={() => tools.remove(id)} />
-          {/* Only for someone with the keyboard at the block itself. */}
-          <span
-            aria-hidden
-            className="hidden items-center gap-3 px-2 py-1 text-small text-text-muted group-focus-visible/block:flex pointer-coarse:hidden!"
-          >
-            {onEnter && !together && (
-              <span>
-                <Key>Enter</Key> {text.enterTo[enterTo]}
-              </span>
-            )}
-            {/* Without room, only a screen reader still says it. */}
-            <span className="@max-lg/email:hidden">
-              <bdi dir="ltr">
-                <Key>{altKey}+F10</Key>
-              </bdi>{' '}
-              {text.toToolbar}
-            </span>
-          </span>
-        </Toolbar>
-      )}
-      {inside &&
-        tools.side &&
-        createPortal(
-          <div
-            onPointerDown={(event) => event.stopPropagation()}
-            onKeyDown={(event) => {
-              // The first Escape closes a list that is open.
-              if (event.key !== 'Escape' || tools.side?.querySelector(':popover-open')) return
-              tools.focus()
-            }}
-          >
-            {together ? (
-              <p className="text-text-muted">{ofPattern.severalText}</p>
-            ) : (
-              all || <p className="text-text-muted">{text.noSettings}</p>
-            )}
-          </div>,
-          tools.side,
-        )}
-      {sheet &&
-        createPortal(
-          <Dialog
-            open
-            onClose={() => setSheet(false)}
-            title={label}
-            actions={
-              <Button type="button" onClick={() => setSheet(false)}>
-                {own.done}
-              </Button>
+    <BlockFrame
+      {...{ id, label, tools, moves, extra, onEnter }}
+      settings={all || undefined}
+      enterTo={text.enterTo[enterTo]}
+      together={
+        together
+          ? {
+              label: ofPattern.isSelected(label),
+              bar: (
+                <>
+                  <span className="self-center px-2 text-small font-semibold">
+                    {ofPattern.several(number(tools.several.size))}
+                  </span>
+                  {tools.createPattern && (
+                    <IconButton
+                      icon={SquaresFourIcon}
+                      label={ofPattern.create}
+                      onClick={tools.createPattern}
+                    />
+                  )}
+                </>
+              ),
+              side: <p className="text-text-muted">{ofPattern.severalText}</p>,
             }
-          >
-            {all}
-          </Dialog>,
-          document.body,
-        )}
+          : undefined
+      }
+    >
       {children}
-      <span id={hintId} hidden>
-        {onEnter && !together && `${text.pressEnter(text.enterTo[enterTo])} `}
-        {text.pressForToolbar}
-      </span>
-      {errors.length > 0 && (
-        <p
-          id={errorId}
-          dir={document.documentElement.dir}
-          className="v-tools px-6 pb-2 text-[13.5px] font-medium text-[#b3310f]"
-        >
-          {errors.join(' ')}
-        </p>
-      )}
-    </div>
+    </BlockFrame>
   )
 }
 
-/** Tab goes from block to block, and only stops in the block where someone is working. */
-function letTab(block: HTMLElement, inside: boolean) {
-  for (const element of block.querySelectorAll<HTMLElement>('.tiptap, [data-choose]')) {
-    if (element.closest('[data-block]') === block) element.tabIndex = inside ? 0 : -1
-  }
-}
-
-/** Alt+F10 goes here, and the arrow keys go through the buttons. */
-function Toolbar({
-  bar,
-  label,
-  around,
-  hidden,
-  onLeave,
-  children,
-}: {
-  bar: { current: HTMLDivElement | null }
-  label: string
-  around: () => Around
-  hidden: boolean
-  onLeave: () => void
-  children: ReactNode
-}) {
-  const buttons = () => [...bar.current!.querySelectorAll<HTMLElement>(':scope > button')]
-  useLayoutEffect(() => {
-    for (const button of buttons()) button.tabIndex = -1
+/** Bold, italic and so on, and a link. What only some texts have comes between them. */
+export function FormatButtons({ editor, children }: { editor: Editor; children?: ReactNode }) {
+  const text = useWords(emailWords)
+  const on = useEditorState({
+    editor,
+    selector: ({ editor }) => ({
+      bold: editor.isActive('bold'),
+      italic: editor.isActive('italic'),
+      underline: editor.isActive('underline'),
+      strike: editor.isActive('strike'),
+      link: editor.getAttributes('link').href as string | undefined,
+      empty: editor.state.selection.empty,
+    }),
   })
-
-  const place = useRef(() => {})
-  place.current = () => {
-    const { current: element } = bar
-    const block = element?.closest('[data-block]')
-    if (!element || !block) return
-    const room = around()
-    const { offsetWidth: width, offsetHeight: height, style } = element
-    const to = placeBar(block.getBoundingClientRect(), { width, height }, room)
-    // Someone with the keyboard in the bar keeps it.
-    style.visibility = to || element.contains(document.activeElement) ? '' : 'hidden'
-    style.left = `${to ? to.left - room.middle.left : 0}px`
-    style.top = `${to ? to.top - room.middle.top : 0}px`
-  }
-  // Every change of the email draws this again.
-  useLayoutEffect(() => place.current())
+  const chain = () => editor.chain().focus()
+  const linkButton = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    const again = () => place.current()
-    const sizes = new ResizeObserver(again)
-    for (const element of [bar.current!, bar.current!.closest('[data-canvas]')!]) {
-      sizes.observe(element)
+    const { dom } = editor.view
+    const press = (event: globalThis.KeyboardEvent) => {
+      const mod = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey
+      if (!mod || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return
+      event.preventDefault()
+      linkButton.current?.click()
     }
-    addEventListener('scroll', again, { capture: true, passive: true })
-    addEventListener('resize', again)
-    return () => {
-      sizes.disconnect()
-      removeEventListener('scroll', again, { capture: true })
-      removeEventListener('resize', again)
-    }
-  }, [bar])
-
+    dom.addEventListener('keydown', press)
+    return () => dom.removeEventListener('keydown', press)
+  }, [editor])
+  const button = (
+    label: string,
+    icon: typeof TextBIcon,
+    keys: ReturnType<typeof withMod>,
+    active: boolean,
+    press: () => void,
+  ) => (
+    <IconButton
+      {...keys}
+      icon={icon}
+      label={label}
+      aria-pressed={active}
+      onMouseDown={keepFocus}
+      onClick={press}
+      className={active ? 'bg-surface-strong text-link' : undefined}
+    />
+  )
   return (
-    <div
-      ref={bar}
-      role="toolbar"
-      aria-label={label}
-      dir={document.documentElement.dir}
-      data-surface="white"
-      onKeyDown={(event) => {
-        const all = buttons()
-        const index = all.indexOf(event.target as HTMLElement)
-        if (index < 0) return
-        const forward = getComputedStyle(bar.current!).direction === 'rtl' ? -1 : 1
-        const next = {
-          ArrowRight: index + forward,
-          ArrowLeft: index - forward,
-          Home: 0,
-          End: all.length - 1,
-        }[event.key]
-        if (event.key === 'Escape') {
-          event.stopPropagation()
-          return onLeave()
-        }
-        if (next === undefined) return
-        event.preventDefault()
-        event.stopPropagation()
-        all.at(next % all.length)?.focus()
-      }}
-      // A finger that holds the button to move with needs the bar to stay.
-      className={cx(
-        'v-tools absolute z-4 flex w-max max-w-full flex-wrap rounded-control border border-control-border bg-float p-0.5 text-start font-sans text-body text-text shadow-panel',
-        hidden && 'opacity-0',
+    <>
+      {button(text.bold, TextBIcon, withMod('B'), on.bold, () => chain().toggleBold().run())}
+      {button(text.italic, TextItalicIcon, withMod('I'), on.italic, () =>
+        chain().toggleItalic().run(),
       )}
-    >
+      {button(text.underline, TextUnderlineIcon, withMod('U'), on.underline, () =>
+        chain().toggleUnderline().run(),
+      )}
+      {button(text.strike, TextStrikethroughIcon, withMod('S', true), on.strike, () =>
+        chain().toggleStrike().run(),
+      )}
       {children}
-    </div>
+      <Popover
+        label={text.linkInText}
+        toField
+        trigger={(open) => (
+          <IconButton
+            {...open}
+            {...withMod('K')}
+            ref={linkButton}
+            icon={LinkIcon}
+            label={text.linkInText}
+            aria-pressed={on.link !== undefined}
+            className={on.link !== undefined ? 'bg-surface-strong text-link' : undefined}
+          />
+        )}
+      >
+        <LinkForm key={`${on.link}`} editor={editor} link={on.link} empty={on.empty} />
+      </Popover>
+    </>
   )
 }
 
@@ -673,48 +440,11 @@ export function TextButtons({
   const on = useEditorState({
     editor,
     selector: ({ editor }) => ({
-      bold: rich && editor.isActive('bold'),
-      italic: rich && editor.isActive('italic'),
-      underline: rich && editor.isActive('underline'),
-      strike: rich && editor.isActive('strike'),
       color: rich ? (editor.getAttributes('color').color as string | undefined) : undefined,
       in: list && canMove(editor, 'in'),
       out: list && canMove(editor, 'out'),
-      link: rich ? (editor.getAttributes('link').href as string | undefined) : undefined,
-      empty: editor.state.selection.empty,
     }),
   })
-  const chain = () => editor.chain().focus()
-  const linkButton = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    if (!rich) return
-    const { dom } = editor.view
-    const press = (event: globalThis.KeyboardEvent) => {
-      const mod = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey
-      if (!mod || event.altKey || event.shiftKey || event.key.toLowerCase() !== 'k') return
-      event.preventDefault()
-      linkButton.current?.click()
-    }
-    dom.addEventListener('keydown', press)
-    return () => dom.removeEventListener('keydown', press)
-  }, [editor, rich])
-  const button = (
-    label: string,
-    icon: typeof TextBIcon,
-    keys: ReturnType<typeof withMod>,
-    active: boolean,
-    press: () => void,
-  ) => (
-    <IconButton
-      {...keys}
-      icon={icon}
-      label={label}
-      aria-pressed={active}
-      onMouseDown={keepFocus}
-      onClick={press}
-      className={active ? 'bg-surface-strong text-link' : undefined}
-    />
-  )
   const fields = useMergeFields()
   function add(field: string) {
     // The menu gives the focus back to its button first.
@@ -723,17 +453,7 @@ export function TextButtons({
   return (
     <>
       {rich && (
-        <>
-          {button(text.bold, TextBIcon, withMod('B'), on.bold, () => chain().toggleBold().run())}
-          {button(text.italic, TextItalicIcon, withMod('I'), on.italic, () =>
-            chain().toggleItalic().run(),
-          )}
-          {button(text.underline, TextUnderlineIcon, withMod('U'), on.underline, () =>
-            chain().toggleUnderline().run(),
-          )}
-          {button(text.strike, TextStrikethroughIcon, withMod('S', true), on.strike, () =>
-            chain().toggleStrike().run(),
-          )}
+        <FormatButtons editor={editor}>
           <TextColor {...{ editor, block, tools }} color={on.color} />
           {list &&
             (['out', 'in'] as const).map((way) => (
@@ -747,24 +467,7 @@ export function TextButtons({
                 onClick={() => moveItem(editor, way)}
               />
             ))}
-          <Popover
-            label={text.linkInText}
-            toField
-            trigger={(open) => (
-              <IconButton
-                {...open}
-                {...withMod('K')}
-                ref={linkButton}
-                icon={LinkIcon}
-                label={text.linkInText}
-                aria-pressed={on.link !== undefined}
-                className={on.link !== undefined ? 'bg-surface-strong text-link' : undefined}
-              />
-            )}
-          >
-            <LinkForm key={`${on.link}`} editor={editor} link={on.link} empty={on.empty} />
-          </Popover>
-        </>
+        </FormatButtons>
       )}
       <Menu
         items={fieldItems(fields, add)}
@@ -1478,7 +1181,7 @@ function ColumnLook({
 }
 
 /** The edge between two columns. The list of widths does the same for the keyboard. */
-function Edge({
+export function Edge({
   row,
   gap,
   onMove,

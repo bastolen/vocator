@@ -31,21 +31,21 @@ export interface Email {
   people: { sample: Person; nobody: Person }
 }
 
-/** What has a draft that saves by itself: an email or a pattern. */
-export interface Doc {
+/** What has a draft that saves by itself: an email, a pattern or a form. */
+export interface Doc<C = Content, P = Problem> {
   id: string
   name: string
-  draft: Content
+  draft: C
   revision: string
-  problems: Problem[]
+  problems: P[]
 }
 
 /** Where a kind of draft is on the server. */
-export interface Home {
+export interface Home<C = Content, P = Problem> {
   path: string
-  load: (id: string) => Promise<Doc>
+  load: (id: string) => Promise<Doc<C, P>>
   /** What a save sends, next to the revisions. */
-  toSave: (name: string, content: Content) => object
+  toSave: (name: string, content: C) => object
 }
 
 const emails: Home = {
@@ -54,13 +54,13 @@ const emails: Home = {
   toSave: (name, content) => ({ name, content }),
 }
 
-interface State {
+interface State<C, P> {
   name: string
-  content: Content
+  content: C
   /** Changes with every save. */
   revision: string
   /** What has to change before publishing, as of the last save. */
-  problems: Problem[]
+  problems: P[]
   status:
     | 'saved'
     | 'saving'
@@ -73,10 +73,10 @@ interface State {
   error?: unknown
 }
 
-export type Draft = ReturnType<typeof createDraft>
+export type Draft<C = Content, P = Problem> = ReturnType<typeof createDraft<C, P>>
 
 /** Drafts that are open, or that still have something to save after someone left the page. */
-const drafts = new Map<string, Draft>()
+const drafts = new Map<string, Draft<any, any>>()
 
 // Not `crypto.randomUUID`, because that only works on https.
 export const newId = () =>
@@ -85,7 +85,7 @@ export const newId = () =>
     .join('')
 
 /** Keeps a draft and saves it by itself. It lives outside React, so leaving a page loses nothing. */
-function createDraft(email: Doc, home: Home) {
+function createDraft<C, P>(email: Doc<C, P>, home: Home<C, P>) {
   const { id } = email
   const path = `${home.path}/${id}`
   const listeners = new Set<() => void>()
@@ -100,7 +100,7 @@ function createDraft(email: Doc, home: Home) {
   let running: Promise<void> | undefined
 
   const isSaved = () => changes === savedChanges
-  function set(change: Partial<State>) {
+  function set(change: Partial<State<C, P>>) {
     state = { ...state, ...change }
     listeners.forEach((listener) => listener())
   }
@@ -116,7 +116,7 @@ function createDraft(email: Doc, home: Home) {
     const name = state.name.trim() || goodName
     const json = { ...home.toSave(name, state.content), from: known, to }
     try {
-      const { problems } = await api<{ problems: Problem[] }>(path, {
+      const { problems } = await api<{ problems: P[] }>(path, {
         method: 'PUT',
         json,
         // So the browser finishes it when the page closes. It only does that for small ones.
@@ -153,7 +153,7 @@ function createDraft(email: Doc, home: Home) {
   }
 
   /** Starts again from what the server has. */
-  function reset(email: Doc) {
+  function reset(email: Doc<C, P>) {
     clearTimeout(timer)
     known = [email.revision]
     goodName = email.name
@@ -169,7 +169,7 @@ function createDraft(email: Doc, home: Home) {
     isSaved,
     flush,
     reset,
-    change(change: Partial<Pick<State, 'name' | 'content'>>) {
+    change(change: Partial<Pick<State<C, P>, 'name' | 'content'>>) {
       changes++
       const stuck = state.status === 'conflict'
       set({ ...change, ...(!stuck && { status: 'saving' }) })
@@ -199,15 +199,21 @@ function createDraft(email: Doc, home: Home) {
   return draft
 }
 
-const stateOf = ({ name, draft, revision, problems }: Doc): State => ({
+const stateOf = <C, P>({ name, draft, revision, problems }: Doc<C, P>): State<C, P> => ({
   ...{ name, content: draft, revision, problems },
   status: 'saved',
   error: undefined,
 })
 
-/** The draft of this email or pattern. It goes on with what is not saved yet from an earlier visit. */
-export function useDraft(email: Doc, home = emails) {
-  const [draft] = useState(() => drafts.get(email.id) ?? createDraft(email, home))
+/** The draft of this one. It goes on with what is not saved yet from an earlier visit. */
+export function useDraft<C = Content, P = Problem>(
+  email: Doc<C, P>,
+  // Without one, it is an email.
+  home = emails as unknown as Home<C, P>,
+) {
+  const [draft] = useState<Draft<C, P>>(
+    () => drafts.get(email.id) ?? createDraft(email, home),
+  )
   return { draft, state: useSyncExternalStore(draft.subscribe, draft.get) }
 }
 

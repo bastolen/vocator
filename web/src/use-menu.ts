@@ -2,6 +2,7 @@ import {
   CopyIcon,
   EnvelopeSimpleIcon,
   FunnelSimpleIcon,
+  ListChecksIcon,
   PuzzlePieceIcon,
   SquaresFourIcon,
   UsersIcon,
@@ -88,6 +89,7 @@ export function useMenu(plugins: Plugin[]): MenuCategory[] {
         ...(may('patterns.view')
           ? [{ to: '/patterns', title: text.patterns, icon: SquaresFourIcon }]
           : []),
+        ...(may('forms.view') ? [{ to: '/forms', title: text.forms, icon: ListChecksIcon }] : []),
         ...addedTo('content'),
       ],
     },

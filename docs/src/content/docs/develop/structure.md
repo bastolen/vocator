@@ -67,6 +67,10 @@ sidebar:
 - **Patterns.** An email points to a synced pattern, and `withPatterns` in `patterns.ts` puts its blocks in
   that place just before the HTML is made. A deleted pattern stays in the database until nothing points to
   it, so `readContent` can still give its blocks.
+- **Forms.** `form-content.ts` says what a form is made of, and `form-problems.ts` what still has to be done before
+  someone can publish it. The contact fields that a question can fill are there too, in `fillable`. The builder is in
+  `web/src/forms`. It shares the blocks, columns, dragging, undo and toolbar with the editor for emails: those are in
+  `web/src/editor`, and know nothing about emails or forms.
 - **Finished HTML.** `finished-html.ts` keeps the HTML of published versions, each only once. A version can
   have several over time, and the newest is what people get. HTML never changes. Start with `lockHtml` in
   every transaction that adds or deletes some, so publishing an email and a pattern at the same time works.

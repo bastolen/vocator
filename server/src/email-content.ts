@@ -93,7 +93,7 @@ const PluginName = z.string().regex(/^[a-z][\w-]{0,99}$/i)
 const mostSettings = 50_000
 
 /** The same as `Words`, for everything in a value. */
-const storable = (value: unknown): unknown => {
+export const storable = (value: unknown): unknown => {
   if (typeof value === 'string') return value.toWellFormed().replaceAll('\0', '')
   if (Array.isArray(value)) return value.map(storable)
   if (typeof value !== 'object' || value === null) return value

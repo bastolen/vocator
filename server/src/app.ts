@@ -9,6 +9,7 @@ import type {
   EmailBlock,
   ExportFormat,
   FieldCheck,
+  FormQuestion,
   ImportSource,
   MailProvider,
 } from '@vocator/plugin-kit/server'
@@ -32,6 +33,8 @@ import { saveContact } from './save-contact.ts'
 import { emailRequestsRouter, ownEmailRequestRouter } from './email-requests.ts'
 import { emailsRouter } from './emails.ts'
 import { exportRouter, type ExportFormats } from './export-contacts.ts'
+import { createPluginQuestions } from './form-questions.ts'
+import { formsRouter } from './forms.ts'
 import { createImportWork } from './import-work.ts'
 import { importsRouter, type ImportSources } from './imports.ts'
 import { mergeRouter, type Movers } from './merge-contacts.ts'
@@ -62,6 +65,7 @@ import {
   type PluginImportSource,
   type PluginMenu,
   type PluginPart,
+  type PluginQuestionInfo,
 } from './plugins.ts'
 import { readPluginPattern, type ReadyPattern } from './ready-patterns.ts'
 import { rolesRouter } from './roles.ts'
@@ -109,6 +113,7 @@ interface PluginInfo {
   permissions: string[]
   menu: PluginMenu
   blocks: PluginBlockInfo[]
+  questions: PluginQuestionInfo[]
   parts: PluginPart[]
   fieldTypes: PluginFieldType[]
   comparisons: PluginComparison[]
@@ -185,8 +190,8 @@ export async function createApp({
   )
   app.get('/auth/api/auth/passkey/generate-authenticate-options', auth.handler)
   app.post('/auth/api/auth/change-password', auth.requireLogin, auth.changePassword)
-  // An email or a pattern can be long. This comes first, because the other one refuses it.
-  app.use(['/auth/api/emails', '/auth/api/patterns'], express.json({ limit: '2mb' }))
+  // An email, a pattern or a form can be long. This comes first, because the other one refuses it.
+  app.use(['/auth/api/emails', '/auth/api/patterns', '/auth/api/forms'], express.json({ limit: '2mb' }))
   app.use('/auth/api', express.json())
 
   app.get('/api/health', async (_request, response) => {
@@ -272,6 +277,8 @@ export async function createApp({
   const maker = { publicUrl, plugins: createPluginBlocks() }
   api.use('/emails', emailsRouter({ db, allow, maker, mail }))
   api.use('/patterns', patternsRouter({ db, allow, maker }))
+  const questions = createPluginQuestions()
+  api.use('/forms', formsRouter({ db, allow, questions }))
   api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources))
   api.use('/pictures', picturesRouter({ db, allow }))
   api.use('/themes', themesRouter({ db, allow }))
@@ -310,6 +317,7 @@ export async function createApp({
     activity,
     menu,
     blocks,
+    questions: ownQuestions,
     parts,
     fieldTypes: ownTypes,
     contactEvents,
@@ -339,6 +347,7 @@ export async function createApp({
         let mover: ContactsMerged | undefined
         const own = new Map<string, EmailBlock<any>>()
         const patterns = new Map<string, ReadyPattern>()
+        const asked = new Map<string, FormQuestion<any>>()
         await start({
           router,
           db,
@@ -415,6 +424,12 @@ export async function createApp({
             }
             own.set(key, block)
           },
+          addFormQuestion(key, question) {
+            if (!ownQuestions.some((known) => known.key === key)) {
+              throw new Error(`"${key}" is not under "questions" in the package.json.`)
+            }
+            asked.set(key, question)
+          },
           addEmailPattern(key, pattern) {
             patterns.set(key, readPluginPattern(key, pattern, { id, title, titles, blocks }))
           },
@@ -426,6 +441,8 @@ export async function createApp({
         if (noReader) throw new Error(`server.ts does not add the import source "${noReader.key}".`)
         const missing = blocks.find(({ key }) => !own.has(key))
         if (missing) throw new Error(`server.ts does not add the block "${missing.key}".`)
+        const noQuestion = ownQuestions.find(({ key }) => !asked.has(key))
+        if (noQuestion) throw new Error(`server.ts does not add the question "${noQuestion.key}".`)
         const noRule = ownRules.find(({ on }) => !values.has(on))
         if (noRule) throw new Error(`server.ts does not add the rule "${noRule.title}".`)
         const noAction = contactActions.find(({ key }) => !runs.has(key))
@@ -435,6 +452,9 @@ export async function createApp({
           throw new Error(`server.ts does not add the export format "${noWriter.title}".`)
         }
         for (const [key, block] of own) maker.plugins.add(id, key, block)
+        for (const { key, base } of ownQuestions) {
+          questions.add(id, key, { ...asked.get(key)!, base })
+        }
         maker.plugins.patterns.push(...patterns.values())
         if (mover) movers.set(id, mover)
         if (provider) mailSettings.add(pluginProvider(id, provider))
@@ -480,6 +500,7 @@ export async function createApp({
       permissions: permissions.map(({ key }) => key),
       menu,
       blocks,
+      questions: ownQuestions,
       parts,
       fieldTypes: ownTypes,
       comparisons,
