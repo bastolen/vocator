@@ -27,6 +27,8 @@ The link works once, for 48 hours. You can make a new one in the menu behind the
 | Stop them from signing in, and keep the account | **Switch off** |
 | Remove the account for good | **Delete** |
 
+An [app](apps.md#let-an-app-manage-users) can also invite, change and delete people, but never administrators.
+
 When someone made [apps for the API](apps.md), those keep working after **Switch off** and **Delete**.
 Vocator says which ones these are before you delete someone.
 

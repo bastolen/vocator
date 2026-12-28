@@ -3,6 +3,10 @@ import { z } from 'zod'
 import { contactRequests } from './api-contacts.ts'
 import { duplicateRuleRequests } from './api-duplicate-rules.ts'
 import { fieldRequests } from './api-fields.ts'
+import { emailRequests } from './api-emails.ts'
+import { importRequests } from './api-imports.ts'
+import { activityRequests } from './api-activity.ts'
+import { userRequests } from './api-users.ts'
 import { apiRequest, type ApiTools } from './api-request.ts'
 import { segmentRequests } from './api-segments.ts'
 
@@ -56,4 +60,8 @@ export const coreRequests = (
   ...fieldRequests(tools),
   ...segmentRequests(tools),
   ...duplicateRuleRequests(tools),
+  ...emailRequests(tools),
+  ...importRequests(tools),
+  ...userRequests(tools),
+  ...activityRequests(tools),
 })

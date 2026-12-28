@@ -1,0 +1,13 @@
+diff --git a/dist/_node-chunks/chunk-GNIPDRV4.js b/dist/_node-chunks/chunk-GNIPDRV4.js
+index 1c3fa420bebeaf7a72b343316803484a2a1ed824..9233260a096647081b8d3f8eb27228b667571145 100644
+--- a/dist/_node-chunks/chunk-GNIPDRV4.js
++++ b/dist/_node-chunks/chunk-GNIPDRV4.js
+@@ -37,7 +37,7 @@ var EstreeParseError = class extends SyntaxError {
+ }, langFor = (fileName) => {
+   let path = fileName.replace(/[?#].*$/, "");
+   return /\.[cm]?tsx?$/.test(path) ? path.endsWith("x") ? "tsx" : "ts" : /\.[cm]?jsx?$/.test(path) ? "tsx" : void 0;
+-}, labelStart = (diagnostic) => diagnostic.labels?.[0]?.start, rawTransferAvailable = process.platform !== "win32" && rawTransferSupported(), rawTransferEnabled = rawTransferAvailable;
++}, labelStart = (diagnostic) => diagnostic.labels?.[0]?.start, rawTransferAvailable = process.platform !== "win32" && rawTransferSupported(), rawTransferEnabled = false;
+ var parseWith = (code, fileName, lang) => {
+   let rawTransfer = rawTransferEnabled, name = fileName ?? `file.${lang}`, options = {
+     lang,

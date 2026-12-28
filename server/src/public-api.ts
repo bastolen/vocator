@@ -35,6 +35,8 @@ declare module '@vocator/plugin-kit/server' {
       createdAt: Generated<Date>
       stopsAt: Date | null
     }
+    /** The roles that an app can give to users. */
+    appRoles: { appId: string; roleId: string }
     appCounts: { appId: string; minute: Date; requests: number }
     wrongKeys: { address: string; since: Date; tries: number; blockedUntil: Date | null }
     appRequests: {

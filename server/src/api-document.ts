@@ -131,6 +131,8 @@ const titles: Record<string, string> = {
   ...{ 'contact-fields': 'Contact fields', 'contact-field-groups': 'Contact fields' },
   ...{ segments: 'Segments', 'segment-subjects': 'Segments' },
   'duplicate-rules': 'Duplicate rules',
+  ...{ emails: 'Emails', patterns: 'Emails', themes: 'Emails', imports: 'Imports' },
+  ...{ users: 'Users', roles: 'Users', activity: 'Activity' },
 }
 
 function describeRequest(request: KnownRequest, groups: PermissionGroup[]) {

@@ -298,7 +298,8 @@ export async function createApp({
   // Plugins start later, and add their requests then.
   const publicApi = createPublicApi({
     ...{ db, groups, publicUrl, fieldTypes, ways, rules },
-    ...{ country: country.current, checkFew: checkNow },
+    ...{ country: country.current, checkFew: checkNow, plugins: maker.plugins, activityDays },
+    ...{ auth, mail },
   })
   api.use('/apps', appsRouter({ db, allow, confirmChanges, groups, publicApi, publicUrl, timeZone: zone }))
   api.use('/general', generalRouter({ db, allow, timeZone, country, checkFew: checkNow }))

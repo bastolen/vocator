@@ -6,16 +6,17 @@ import { z } from 'zod'
 import { changes, record } from './activity.ts'
 import { appsOf } from './apps.ts'
 import { Email, hasNoPassword, Name, type Auth } from './auth.ts'
+import { byPerson, recordBy, type By } from './by.ts'
 import { emailTaken, fail, isLinked, isTaken } from './errors.ts'
 import type { Mail } from './mail.ts'
-import { adminOnly, covers } from './permissions.ts'
+import { adminOnly, covers, type RoleRights } from './permissions.ts'
 import { resetSteps } from './second-step.ts'
 
 const Id = z.object({ id: z.uuid() })
 // Without `send`, the link is only for the administrator to pass on.
 const NewLink = z.object({ send: z.boolean().default(true) })
 const NewUser = NewLink.extend({ email: Email, roleId: z.uuid() })
-const ChangedUser = z.object({ name: Name, email: Email, roleId: z.uuid(), active: z.boolean() })
+export const ChangedUser = z.object({ name: Name, email: Email, roleId: z.uuid(), active: z.boolean() })
 
 interface Options {
   db: Kysely<Database>
@@ -78,31 +79,13 @@ export function usersRouter({ db, auth, allow, mail }: Options) {
   })
 
   router.post('/', allow('users.edit'), auth.confirmChanges, async (request, response) => {
-    const { email, roleId, send } = NewUser.parse(request.body)
+    const { send, ...sent } = NewUser.parse(request.body)
     const byEmail = send && (await mail.canSend())
-    const user = await db.transaction().execute(async (transaction) => {
-      const role = await findRole(transaction, roleId, request.user)
-      const user = await transaction
-        .insertInto('users')
-        .values({
-          email,
-          roleId,
-          name: nameFrom(email),
-          invitedBy: request.user.id,
-          invitedAt: new Date(),
-        })
-        .returning(['id', 'name', 'email'])
-        .executeTakeFirstOrThrow()
-        .catch(explain)
-      await record(transaction, {
-        kind: 'user.invited',
-        userId: request.user.id,
-        subject: user,
-        details: { email, role, byEmail },
-        address: request.ip,
-      })
-      return user
-    })
+    const user = await db
+      .transaction()
+      .execute((transaction) =>
+        inviteUser(transaction, sent, byPerson(request), coveredBy(request.user), byEmail),
+      )
     response.status(201).json(await createLink(user, request, byEmail))
   })
 
@@ -113,52 +96,15 @@ export function usersRouter({ db, auth, allow, mail }: Options) {
     if (id === request.user.id && (user.roleId !== request.user.roleId || !user.active)) {
       throw fail(400, 'You cannot change your own role or switch yourself off.', 'own-account')
     }
-    const before = await db.transaction().execute(async (transaction) => {
-      const before = await transaction
-        .selectFrom('users')
-        .select(['name', 'email', 'roleId', 'active'])
-        .where('id', '=', id)
-        .forUpdate()
-        .executeTakeFirst()
-      if (!before) throw noUser()
-      const oldRole = await findRole(transaction, before.roleId, request.user)
-      const role =
-        user.roleId === before.roleId
-          ? oldRole
-          : await findRole(transaction, user.roleId, request.user)
-      await transaction.updateTable('users').set(user).where('id', '=', id).execute().catch(explain)
-
-      const about = {
-        userId: request.user.id,
-        subject: id === request.user.id ? undefined : { id, name: before.name },
-        address: request.ip,
-      }
-      const details = changes(
-        { name: before.name, email: before.email },
-        { name: user.name, email: user.email },
+    const before = await db
+      .transaction()
+      .execute((transaction) =>
+        changeUser(transaction, id, user, byPerson(request), coveredBy(request.user)),
       )
-      if (Object.keys(details).length) {
-        await record(transaction, { kind: 'user.changed', ...about, details })
-      }
-      if (user.roleId !== before.roleId) {
-        // Administrators need a better second step, and an old session could be someone else's.
-        if (role.admin) await signOut(transaction, id)
-        await record(transaction, {
-          kind: 'user.role',
-          ...about,
-          details: { role: [oldRole, role] },
-        })
-      }
-      if (user.active !== before.active) {
-        await record(transaction, { kind: user.active ? 'user.on' : 'user.off', ...about })
-      }
-      return before
-    })
-    // Links that went to an earlier address, or to someone who may no longer come in.
-    if (!user.active || user.email !== before.email) await auth.deleteLinks(id)
-    if (!user.active) await signOut(db, id)
-    if (user.email !== before.email)
-      auth.tellAboutEmail(request, user.name, before.email, user.email)
+    if (user.email !== before.email) {
+      const language = request.headers['accept-language']
+      auth.tellAboutEmail(language, request.user.name, user.name, before.email, user.email)
+    }
     response.json({ id })
   })
 
@@ -170,32 +116,11 @@ export function usersRouter({ db, auth, allow, mail }: Options) {
   router.delete('/:id', allow('users.delete'), auth.confirmChanges, async (request, response) => {
     const { id } = Id.parse(request.params)
     if (id === request.user.id) throw fail(400, 'You cannot delete yourself.', 'own-account')
-    await db.transaction().execute(async (transaction) => {
-      const user = await transaction
-        .selectFrom('users')
-        .innerJoin('roles', 'roles.id', 'users.roleId')
-        .select(['users.name', 'users.email', 'roles.admin'])
-        .where('users.id', '=', id)
-        .forUpdate('users')
-        .executeTakeFirst()
-      if (!user) return
-      // Unlike a change, this also goes for someone who may do more: nobody gets their rights by it.
-      if (user.admin && !request.user.admin) throw roleTooHigh()
-      await sql`
-        insert into contact_events (contact_id, kind, user_id, user_name, details)
-        select id, 'contact.changed', ${request.user.id}, ${request.user.name},
-          ${JSON.stringify({ owner: [user.name, null], reason: 'owner-deleted' })}::jsonb
-        from contacts where owner_id = ${id}`.execute(transaction)
-      await sql`update contacts set changed_at = now() where owner_id = ${id}`.execute(transaction)
-      await transaction.deleteFrom('users').where('id', '=', id).execute().catch(explain)
-      await record(transaction, {
-        kind: 'user.deleted',
-        userId: request.user.id,
-        subject: { id, name: user.name },
-        details: { email: user.email },
-        address: request.ip,
-      })
-    })
+    // Unlike a change, this also goes for someone who may do more: nobody gets their rights by it.
+    const mayDelete: MayManage = ({ admin }) => request.user.admin || !admin
+    await db
+      .transaction()
+      .execute((transaction) => deleteUser(transaction, id, byPerson(request), mayDelete))
     response.json({ id })
   })
 
@@ -229,7 +154,7 @@ export function usersRouter({ db, auth, allow, mail }: Options) {
         .forUpdate()
         .executeTakeFirst()
       if (!user) throw noUser()
-      await findRole(transaction, user.roleId, request.user)
+      await findRole(transaction, user.roleId, coveredBy(request.user))
       if (user.invited && send) {
         await transaction
           .updateTable('users')
@@ -292,13 +217,21 @@ const signOut = (db: Kysely<Database>, userId: string) =>
   db.deleteFrom('userSessions').where('userId', '=', userId).execute()
 
 const roleTooHigh = () => fail(403, 'This role can do more than yours.', 'role-too-high')
-const noUser = () => fail(404, 'This user does not exist.', 'no-user')
+export const noUser = () => fail(404, 'This user does not exist.', 'no-user')
+
+/** Whether someone, or an app, may give this role and change the people who have it. */
+export type MayManage = (role: RoleRights) => boolean
+
+const coveredBy =
+  (user: User): MayManage =>
+  (role) =>
+    covers(user, role)
 
 /**
  * A role as the activity log keeps it. The name of the administrator role is translated. Refuses a
- * role that can do more than `user` can. It cannot change until the transaction is done.
+ * role that `may` says no to. It cannot change until the transaction is done.
  */
-export async function findRole(transaction: Kysely<Database>, id: string, user: User) {
+export async function findRole(transaction: Kysely<Database>, id: string, may: MayManage) {
   const role = await transaction
     .selectFrom('roles')
     .select(['id', 'name', 'admin', 'permissions'])
@@ -306,10 +239,103 @@ export async function findRole(transaction: Kysely<Database>, id: string, user: 
     .forShare()
     .executeTakeFirst()
   if (!role) throw stillLinked()
-  if (!covers(user, role)) {
+  if (!may(role)) throw roleTooHigh()
+  return { name: role.name, admin: role.admin }
+}
+
+/** Adds someone who still has to choose a password. The link for that is not made here. */
+export async function inviteUser(
+  transaction: Kysely<Database>,
+  { email, roleId, name = nameFrom(email) }: { email: string; roleId: string; name?: string },
+  by: By,
+  may: MayManage,
+  byEmail: boolean,
+) {
+  const role = await findRole(transaction, roleId, may)
+  const user = await transaction
+    .insertInto('users')
+    .values({ email, roleId, name, invitedBy: by.userId, invitedAt: new Date() })
+    .returning(['id', 'name', 'email'])
+    .executeTakeFirstOrThrow()
+    .catch(explain)
+  await recordBy(transaction, by, 'user.invited', user, { email, role, byEmail })
+  return user
+}
+
+/** Changes what is given. Gives how the user was, for the email about another address. */
+export async function changeUser(
+  transaction: Kysely<Database>,
+  id: string,
+  change: Partial<z.infer<typeof ChangedUser>>,
+  by: By,
+  may: MayManage,
+) {
+  const before = await transaction
+    .selectFrom('users')
+    .select(['name', 'email', 'roleId', 'active'])
+    .where('id', '=', id)
+    .forUpdate()
+    .executeTakeFirst()
+  if (!before) throw noUser()
+  const { name, email, roleId, active } = { ...before, ...change }
+  const oldRole = await findRole(transaction, before.roleId, may)
+  const role = roleId === before.roleId ? oldRole : await findRole(transaction, roleId, may)
+  await transaction
+    .updateTable('users')
+    .set({ name, email, roleId, active })
+    .where('id', '=', id)
+    .execute()
+    .catch(explain)
+
+  const subject = id === by.userId ? undefined : { id, name: before.name }
+  const details = changes({ name: before.name, email: before.email }, { name, email })
+  if (Object.keys(details).length) {
+    await recordBy(transaction, by, 'user.changed', subject, details)
+  }
+  if (roleId !== before.roleId) {
+    // Administrators need a better second step, and an old session could be someone else's.
+    if (role.admin) await signOut(transaction, id)
+    await recordBy(transaction, by, 'user.role', subject, { role: [oldRole, role] })
+  }
+  if (active !== before.active) {
+    await recordBy(transaction, by, active ? 'user.on' : 'user.off', subject)
+  }
+  // Links that went to an earlier address, or to someone who may no longer come in.
+  if (!active || email !== before.email) {
+    await transaction.deleteFrom('userLinks').where('value', '=', id).execute()
+  }
+  if (!active) await signOut(transaction, id)
+  return before
+}
+
+/** Deletes a user. Their contacts stay, without an owner. Gives whether there was one. */
+export async function deleteUser(
+  transaction: Kysely<Database>,
+  id: string,
+  by: By,
+  may: MayManage,
+) {
+  const user = await transaction
+    .selectFrom('users')
+    .innerJoin('roles', 'roles.id', 'users.roleId')
+    .select(['users.name', 'users.email', 'roles.id as roleId', 'roles.admin', 'roles.permissions'])
+    .where('users.id', '=', id)
+    .forUpdate('users')
+    .executeTakeFirst()
+  if (!user) return false
+  if (!may({ id: user.roleId, admin: user.admin, permissions: user.permissions })) {
     throw roleTooHigh()
   }
-  return { name: role.name, admin: role.admin }
+  const details = { owner: [user.name, null], reason: 'owner-deleted', app: by.app }
+  await sql`
+    insert into contact_events (contact_id, kind, user_id, user_name, details)
+    select id, 'contact.changed', ${by.userId ?? null}::uuid,
+      (select name from users where id = ${by.userId ?? null}::uuid), ${JSON.stringify(details)}::jsonb
+    from contacts where owner_id = ${id}`.execute(transaction)
+  await sql`update contacts set changed_at = now() where owner_id = ${id}`.execute(transaction)
+  await transaction.deleteFrom('users').where('id', '=', id).execute().catch(explain)
+  await recordBy(transaction, by, 'user.deleted', { id, name: user.name }, { email: user.email })
+  return true
 }
 
 const stillLinked = () =>

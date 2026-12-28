@@ -126,11 +126,24 @@ contacts.push(
 )
 
 /** Apps for the API. Their keys are nowhere, so make a new one to use an app. */
-const apps = [
+const apps: {
+  name: string
+  may: string[]
+  /** The roles that it can give to users. */
+  roles?: string[]
+  by: number
+  usedHoursAgo: number
+  endsInDays?: number
+  requests?: number
+}[] = [
   { name: 'Webshop', may: ['contacts.view', 'contacts.edit'], by: 0, usedHoursAgo: 0.05, requests: 120 },
   { name: 'Course planning', may: ['contacts.view', 'segments.view'], by: 2, usedHoursAgo: 5, endsInDays: 9 },
   { name: 'Year report', may: ['contacts.view', 'emails.view'], by: 0, endsInDays: -3, usedHoursAgo: 100 },
   { name: 'Old website', may: ['contacts.edit'], by: 1, usedHoursAgo: 24 * 120 },
+  {
+    ...{ name: 'Staff list', may: ['users.view', 'users.edit'], roles: ['Editor', 'Reader'] },
+    ...{ by: 0, usedHoursAgo: 11 },
+  },
 ]
 
 const db = await openDatabase()
@@ -206,7 +219,7 @@ if (await db.selectFrom('users').select('id').limit(1).executeTakeFirst()) {
       await addEvent(db, { ...event, kind: 'note', at: ago(daysAgo * 0.3), note })
     }
   }
-  for (const { name, may, by, usedHoursAgo, endsInDays, requests = 0 } of apps) {
+  for (const { name, may, roles = [], by, usedHoursAgo, endsInDays, requests = 0 } of apps) {
     const maker = owners[by]!
     const { id: appId } = await db
       .insertInto('apps')
@@ -219,6 +232,18 @@ if (await db.selectFrom('users').select('id').limit(1).executeTakeFirst()) {
       .returning('id')
       .executeTakeFirstOrThrow()
     await giveKey(db, appId)
+    if (roles.length) {
+      await db
+        .insertInto('appRoles')
+        .columns(['appId', 'roleId'])
+        .expression((from) =>
+          from
+            .selectFrom('roles')
+            .select((row) => [row.val(appId).as('appId'), 'id as roleId'])
+            .where('name', 'in', roles),
+        )
+        .execute()
+    }
     for (let n = requests; n > 0; n--) {
       const [request, status, code] =
         n % 17 === 5

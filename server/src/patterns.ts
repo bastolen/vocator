@@ -581,7 +581,7 @@ const write = (
   details = {},
 ) => record(db, { kind, userId: request.user.id, subject, details, address: request.ip })
 
-const noPattern = () => fail(404, 'This pattern does not exist.', 'no-pattern')
+export const noPattern = () => fail(404, 'This pattern does not exist.', 'no-pattern')
 const draftChanged = () => fail(409, 'Someone else changed this draft.', 'draft-changed')
 const notFinished = () => fail(400, 'This pattern is not finished.', 'pattern-not-finished')
 const pluginGone = () =>
