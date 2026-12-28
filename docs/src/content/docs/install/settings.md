@@ -37,6 +37,7 @@ docker compose up --detach
 | `DEFAULT_COUNTRY` | The country of phone numbers without a country code, such as `NL`, for [duplicate rules](../use/duplicates.md#exact-or-fuzzy) | The one in **Settings**, **General** |
 | `TIME_ZONE` | The [time zone](../use/segments.md#time-zone), such as `Europe/Amsterdam` | The one in **Settings**, **General** |
 | `FORM_WEBSITES` | The [websites that may show your forms](../use/forms.md#allowed-websites), with a comma between them | The ones in **Settings**, **General** |
+| `ALLOWED_HOSTS` | The only [hosts that campaigns and plugins may send data to](../use/campaigns.md#allowed-hosts), such as `shop.example.com, *.example.org, 10.0.0.0/24` | The ones in **Settings**, **General**. Until then, there are none |
 | `UNSUBSCRIBE_LINE_EN` and `UNSUBSCRIBE_LINE_NL` | The [line to unsubscribe](../use/emails.md#the-link-to-unsubscribe) in English and Dutch, with the words of the link between `[` and `]` | The ones in **Settings**, **General** |
 
 Put single quotes around a value with a `$`, a `#` or a space in it.
@@ -62,7 +63,7 @@ one.
 | | After a new secret |
 | --- | --- |
 | Passwords, passkeys and links in emails | Keep working |
-| Authenticator apps, backup codes and the saved password or key for email | Keep working, if the old secret was still there at the first start |
+| Authenticator apps, backup codes, the saved password or key for email, and the secret values in campaigns | Keep working, if the old secret was still there at the first start |
 | Everyone who is signed in | Signs in again |
 
 Without the old secret, authenticator apps and backup codes stop working, and an administrator fills in

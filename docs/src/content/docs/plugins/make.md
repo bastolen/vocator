@@ -36,6 +36,7 @@ Your function in `server.ts` gets:
 | `addFormAction('card', …)` | Adds [something that happens after someone sent a form](form-actions.md) |
 | `addCampaignStep('call', { … })` | Adds [a step for campaigns](campaign-steps.md) |
 | `startCampaigns(db, 'ordered', { … })` | [Starts campaigns](campaign-starts.md) for a contact |
+| `callSystem({ address, … })` | [Sends a request to another system](campaign-steps.md#send-something-to-another-system), only at a host that is allowed |
 | `addSpamCheck('links', …)` | Adds [a check for spam](form-questions.md#look-for-spam) in what people send with a form |
 | `addContactField({ … })` | Adds [a field to contacts](contacts.md#add-a-field) |
 | `addContactEvent(db, { … })` | Adds something to [the timeline of a contact](contacts.md#add-to-the-timeline) |

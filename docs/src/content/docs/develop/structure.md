@@ -135,6 +135,9 @@ sidebar:
   and does what is planned, and `campaign-failures.ts` is for steps that do not work.
   What another system sends with a start is in `campaign-events.ts`, which also learns the names and types for the editor.
   `campaign-control.ts` has what both a colleague and an app can do with a campaign.
+  **Tell a system** is in `campaign-system.ts`. Its secret headers are in a table of their own, in `campaign-secrets.ts`, and the
+  campaign only has their ids. Every request to an address that someone filled in goes through `outgoing.ts`, which only
+  goes to the allowed hosts. Never use `fetch` for that.
   `campaign-results.ts` counts what came of a version from the runs and their steps, so there are no counters to keep up to
   date. A step of a plugin gets the same numbers as one of Vocator.
   A run on the route for suspected spam has an entry and no contact, so it goes away with the entry. `campaign-spam.ts` checks
