@@ -206,6 +206,17 @@ test('a form starts the campaign, and the command does the steps', async () => {
   expect(mails).toHaveLength(1)
 })
 
+test('does every step at once, also when the clock of the database is behind', async () => {
+  const email = await addEmail()
+  const { id, form } = await start([
+    ...[step('one', 'email', { email }), step('two', 'email', { email })],
+  ])
+  await fillIn(form, { email: newPerson() })
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 5000 })
+  await run().finally(() => vi.useRealTimers())
+  expect(await did(id)).toEqual(['one', 'two'])
+})
+
 test('five entries are five runs, unless the campaign says otherwise', async () => {
   const form = await addForm()
   const steps = [step('wait', 'wait', hour)]

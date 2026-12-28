@@ -478,7 +478,9 @@ export function createCampaignRuns({ db, steps, starts, timeZone, mail, publicUr
           .innerJoin('campaigns', 'campaigns.id', 'campaignId')
           .select(['campaignRuns.id', 'campaignId', 'versionId', 'contactId', 'context', 'name'])
           .select(['step', 'tries', 'failingSince', 'skip'])
-          .where('dueAt', '<=', sql<Date>`clock_timestamp()`)
+          // The server and the database can have a slightly different clock. A next step that is due right
+          // away has the time of the server, and would otherwise wait for the next command.
+          .where('dueAt', '<=', sql<Date>`greatest(clock_timestamp(), ${new Date()}::timestamptz)`)
           .where('endedAt', 'is', null)
           .where('failed', '=', false)
           .where('pausedAt', 'is', null)
