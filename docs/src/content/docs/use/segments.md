@@ -32,6 +32,7 @@ A rule has three parts: what it is about, what it says, and a value. For example
 - Tags and the owner
 - When someone was added, and their last activity
 - Whether someone [unsubscribed](contacts.md#unsubscribed) or is on do not contact, and the reason
+- Whether Vocator [unsubscribed](contacts.md#addresses-that-do-not-work) them by itself, and why
 - Other segments
 - What a [plugin](../plugins/contacts.md#add-a-rule-for-segments) adds
 

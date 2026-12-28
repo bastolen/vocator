@@ -9,6 +9,28 @@ import type { OneContact } from './use-contacts.ts'
 
 export type Way = 'unsubscribed' | 'subscribed' | 'blocked' | 'unblocked'
 
+/** At the top of the page, when Vocator stopped the emails to this person by itself. */
+export function StoppedNotice({ contact }: { contact: OneContact }) {
+  const text = useWords(contactableWords)
+  const { date } = useLanguage()
+  const { unsubscribedAt, unsubscribedCause, unsubscribedWith, bouncedAt, bouncedReason } = contact
+  const at = bouncedAt ?? unsubscribedAt
+  if (!at || (!bouncedAt && unsubscribedCause !== 'spam')) return null
+  const day = date(at, { dateStyle: 'long' })
+  return (
+    <Notice
+      tone="bad"
+      title={`${bouncedAt ? text.stopped[bouncedReason ?? 'unknown'] : text.stoppedBySpam}.`}
+    >
+      {unsubscribedCause && unsubscribedWith
+        ? text.sinceWith(day, `\u2068${unsubscribedWith}\u2069`)
+        : text.since(day)}
+      {'. '}
+      {bouncedAt ? text.stoppedText : text.stoppedBySpamText}
+    </Notice>
+  )
+}
+
 /** Which emails this person gets, and the buttons to change that. */
 export function Contactable({ contact, name, reload }: {
   contact: OneContact
@@ -18,7 +40,10 @@ export function Contactable({ contact, name, reload }: {
   const text = useWords(contactableWords)
   const { date } = useLanguage()
   const [way, setWay] = useState<Way>()
-  const { unsubscribedAt, unsubscribedReason, unsubscribedWith, blockedAt, blockedReason } = contact
+  const { unsubscribedAt, unsubscribedWith, blockedAt, blockedReason, bouncedAt } = contact
+  const unsubscribedReason =
+    contact.unsubscribedReason ??
+    (contact.unsubscribedCause && text.causes[contact.unsubscribedCause])
   const day = (at: string) => date(at, { dateStyle: 'long' })
   const ways: Way[] = blockedAt
     ? ['unblocked']
@@ -36,7 +61,9 @@ export function Contactable({ contact, name, reload }: {
       {unsubscribedAt && (
         <Said
           title={text.unsubscribed}
-          detail={blockedAt ? undefined : text.unsubscribedText}
+          detail={
+            blockedAt ? undefined : bouncedAt ? text.bouncedText : text.unsubscribedText
+          }
           since={
             unsubscribedWith
               ? text.sinceWith(day(unsubscribedAt), `\u2068${unsubscribedWith}\u2069`)

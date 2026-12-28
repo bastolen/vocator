@@ -40,6 +40,9 @@ sidebar:
 - **Opens and clicks.** `email-clicks.ts` has the links under `/r` and decides whether a person clicked. With only
   totals, the code for the open is in `email_open_codes`, with no way back to who got the email. `email-results.ts`
   counts everything for the screens.
+- **Bounces.** `mail-reports.ts` takes the reports of mail services under `/webhooks/mail`, and `bounces.ts` decides what
+  they change. The mail provider reads them, such as `ses.ts` with `sns.ts` for the signature of Amazon. Everything finds
+  its email with `service_id`, which is the name of the service and the id that it gave.
 - **Unsubscribing.** `setContactable` in `unsubscribing.ts` is the only way to change who gets emails, so the timeline
   always says why. `unsubscribe-page.ts` is the page for people, and `unsubscribe-line.ts` adds the line to an email.
 - **Contacts.** `contacts.ts` has the routes, and the rules for a shared email address are in the database

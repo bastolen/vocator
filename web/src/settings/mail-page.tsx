@@ -2,6 +2,7 @@ import { api, ApiError, useApi, useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
   Checkbox,
+  Code as CodeBlock,
   Content,
   Details,
   Field,
@@ -53,6 +54,16 @@ interface Service {
   saved?: Record<string, string> | Server
   /** What it is called in .env. */
   env: string[]
+  /** How it tells later what happened to an email, when it can. */
+  reports?: {
+    steps?: string[]
+    stepsIn?: Record<string, string[]>
+    canTurnOn: boolean
+    /** Only for who may change these settings. */
+    address: string | null
+    turnedOnAt: string | null
+    heardAt: string | null
+  }
 }
 
 type Titles = Record<string, string>
@@ -110,6 +121,7 @@ export function MailPage({ reloadSession }: { reloadSession: () => void }) {
             ) : (
               <Overview data={data} />
             )}
+            <Reports data={data} reload={mail.reload} />
             <Pace key={data.pace.version} pace={data.pace} reload={mail.reload} />
             <Following
               key={Object.values(data.following.versions).join()}
@@ -152,6 +164,77 @@ function State({ data }: { data: MailSettings }) {
     <Notice tone="wait" title={text.noMail}>
       {text.noMailText}
     </Notice>
+  )
+}
+
+/** How Vocator hears which emails came back. */
+function Reports({ data, reload }: { data: MailSettings; reload: () => void }) {
+  const text = useWords(words)
+  const { date, language } = useLanguage()
+  const { busy, run, problem } = useTask()
+  const service = findService(data, data.service)
+  if (!service?.saved || data.broken || data.gone) return null
+  const { reports } = service
+  const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short' })
+  const address = reports?.address
+  const steps = reports?.stepsIn?.[language] ?? reports?.steps
+
+  async function turnOn() {
+    if (!(await run(() => api('/mail/reports', { method: 'POST', json: {} })))) return
+    toast({ title: text.reportsDone })
+    reload()
+  }
+
+  return (
+    <div className="border-t border-line pt-7">
+      <Section title={text.reports} intro={reports ? text.reportsText : text.reportsNone}>
+        {reports && (
+          <p>
+            {reports.heardAt
+              ? text.reportsHeard(moment(reports.heardAt))
+              : reports.turnedOnAt
+                ? text.reportsOn(moment(reports.turnedOnAt))
+                : text.reportsNothing}
+          </p>
+        )}
+        {address &&
+          (address.startsWith('https:') ? (
+            <>
+              {problem && <Notice tone="bad" title={problem} />}
+              {reports.canTurnOn ? (
+                <div>
+                  <Button
+                    kind={reports.turnedOnAt ? 'second' : undefined}
+                    busy={busy}
+                    onClick={() => void turnOn()}
+                  >
+                    {reports.turnedOnAt ? text.reportsTurnOnAgain : text.reportsTurnOn}
+                  </Button>
+                  <p className="mt-2 text-small text-text-muted">{text.reportsTurnOnText}</p>
+                </div>
+              ) : (
+                <div>
+                  {steps && (
+                    <>
+                      <p>{text.reportsSteps}</p>
+                      <ol className="my-3 flex list-decimal flex-col gap-2 ps-5">
+                        {steps.map((step) => (
+                          <li key={step}>{step}</li>
+                        ))}
+                      </ol>
+                    </>
+                  )}
+                  <p className="mb-2 font-semibold">{text.reportsAddress}</p>
+                  <CodeBlock>{address}</CodeBlock>
+                  <p className="mt-2 text-small text-text-muted">{text.reportsSecret}</p>
+                </div>
+              )}
+            </>
+          ) : (
+            <Notice tone="wait">{text.reportsNeedHttps}</Notice>
+          ))}
+      </Section>
+    </div>
   )
 }
 

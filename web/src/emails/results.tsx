@@ -33,10 +33,10 @@ import type { Broadcast } from './use-broadcasts.ts'
 
 const periods = ['7', '30', 'all'] as const
 type Days = (typeof periods)[number]
-type Only = '' | 'opened' | 'clicked' | 'unsubscribed' | 'failed'
+type Only = '' | 'opened' | 'clicked' | 'unsubscribed' | 'bounced' | 'spam' | 'failed'
 type Person = Omit<EmailPerson, 'at' | `${string}At`> &
   Record<'at', string> &
-  Record<'openedAt' | 'clickedAt' | 'unsubscribedAt', string | null>
+  Record<'openedAt' | 'clickedAt' | 'unsubscribedAt' | 'bouncedAt' | 'spamAt', string | null>
 
 const pageSize = 25
 
@@ -239,7 +239,10 @@ function Others({ numbers, brief }: { numbers: EmailNumbers; brief?: boolean }) 
   const text = useWords(resultWords)
   const { number } = useLanguage()
   const small = [
+    ...(numbers.arrived === null ? [] : [{ title: text.arrived, count: numbers.arrived }]),
     { title: text.unsubscribed, count: numbers.unsubscribed },
+    ...(numbers.bounced || !brief ? [{ title: text.bounced, count: numbers.bounced }] : []),
+    ...(numbers.spam || !brief ? [{ title: text.spam, count: numbers.spam }] : []),
     ...(numbers.failed || !brief ? [{ title: text.notSent, count: numbers.failed }] : []),
     ...(numbers.automatic && !brief
       ? [{ title: text.automatic, count: numbers.automatic, hint: text.automaticHint }]
@@ -350,16 +353,19 @@ function People({ email, numbers }: { email: Email; numbers: EmailNumbers }) {
   const columns: Column<Person>[] = [
     {
       ...{ id: 'contact', title: text.contact, width: '34%' },
-      cell: ({ contactId, contact, problem }) => (
+      cell: ({ contactId, contact, problem, bounceReason, spamAt }) => (
         <>
           <TextLink alone to={`/contacts/${contactId}`}>
             <bdi>{contact}</bdi>
           </TextLink>
-          {problem && (
+          {(problem || bounceReason) && (
             <span className="block text-small text-text-muted">
-              {sent.problems[problem as keyof typeof sent.problems]}
+              {bounceReason
+                ? `${text.bounced}: ${sent.bounceReasons[bounceReason]}`
+                : sent.problems[problem as keyof typeof sent.problems]}
             </span>
           )}
+          {spamAt && <span className="block text-small text-text-muted">{text.spam}</span>}
         </>
       ),
     },
@@ -376,6 +382,8 @@ function People({ email, numbers }: { email: Email; numbers: EmailNumbers }) {
     ...(numbers.opensOfPeople ? [['opened', text.opened] as [Only, string]] : []),
     ['clicked', text.clicked],
     ['unsubscribed', text.unsubscribed],
+    ['bounced', text.bounced],
+    ['spam', text.spam],
     ['failed', text.notSent],
   ]
   return (

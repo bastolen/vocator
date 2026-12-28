@@ -1,3 +1,4 @@
+import type { BounceReason } from '@vocator/plugin-kit/server'
 import { plural } from '@vocator/ui-kit'
 import type { SendProblem, SentStatus } from '../../../server/src/sending.ts'
 
@@ -51,6 +52,20 @@ const en = {
     held: 'Held back',
     unclear: 'Not clear whether it is sent',
   } as Record<'sent' | 'failed' | 'held' | 'unclear', string>,
+  bounced: (email: string) => `Email ${email} did not arrive`,
+  spam: (email: string) => `Marked email ${email} as spam`,
+  bounceReasons: {
+    'no-mailbox': 'This address does not exist.',
+    'no-domain': 'Nothing after the @ of this address takes email.',
+    full: 'The mailbox is full.',
+    suppressed: 'The mail service does not send to this address any more.',
+    content: 'The inbox did not want this email.',
+    'too-large': 'The email is too large for this inbox.',
+    refused: 'The inbox refused it.',
+    unknown: 'The mail service gave no reason that Vocator knows.',
+  } satisfies BounceReasons as BounceReasons,
+  showAnswer: 'Show the answer',
+  hideAnswer: 'Hide the answer',
   triesAgain: 'Vocator tries again.',
   notAgain: 'Vocator does not send it again by itself, so nobody gets it twice.',
   view: 'View email',
@@ -76,11 +91,13 @@ const en = {
     broken: 'Vocator could not make the email. The log on the server says more.',
     unsubscribed: 'This person unsubscribed.',
     blocked: 'This person is on do not contact.',
+    bounced: 'Emails do not arrive at this address.',
   } satisfies Problems as Problems,
 }
 
 type Results = Record<SentStatus, (name: string) => string>
 type Events = Record<Exclude<SentStatus, 'sending'>, (email: string) => string>
+type BounceReasons = Record<BounceReason, string>
 type Problems = Record<SendProblem, string>
 
 const nl: typeof en = {
@@ -130,6 +147,20 @@ const nl: typeof en = {
     held: 'Tegengehouden',
     unclear: 'Niet duidelijk of die is verstuurd',
   },
+  bounced: (email) => `E-mail ${email} is niet aangekomen`,
+  spam: (email) => `E-mail ${email} als spam gemarkeerd`,
+  bounceReasons: {
+    'no-mailbox': 'Dit adres bestaat niet.',
+    'no-domain': 'Wat na de @ van dit adres staat, ontvangt geen e-mail.',
+    full: 'De mailbox is vol.',
+    suppressed: 'De maildienst verstuurt niet meer naar dit adres.',
+    content: 'De inbox wilde deze e-mail niet.',
+    'too-large': 'De e-mail is te groot voor deze inbox.',
+    refused: 'De inbox weigerde hem.',
+    unknown: 'De maildienst gaf geen reden die Vocator kent.',
+  },
+  showAnswer: 'Antwoord tonen',
+  hideAnswer: 'Antwoord verbergen',
   triesAgain: 'Vocator probeert het opnieuw.',
   notAgain: 'Vocator verstuurt hem niet vanzelf opnieuw, zodat niemand hem twee keer krijgt.',
   view: 'E-mail bekijken',
@@ -155,6 +186,7 @@ const nl: typeof en = {
     broken: 'Vocator kon de e-mail niet maken. Het logboek op de server zegt meer.',
     unsubscribed: 'Deze persoon heeft zich uitgeschreven.',
     blocked: 'Deze persoon staat op niet contacteren.',
+    bounced: 'E-mails komen niet aan op dit adres.',
   },
 }
 

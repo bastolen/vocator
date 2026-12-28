@@ -48,8 +48,9 @@ The reason is in the timeline, with the name of your plugin. Vocator does not se
 ten seconds, the email waits and Vocator tries again, so nothing goes out that you wanted to stop.
 
 Vocator itself already stops marketing emails to people who
-[unsubscribed](../use/emails.md#marketing-or-service), and every email to people on do not contact. The `kind` of the
-email is `marketing` or `service`.
+[unsubscribed](../use/emails.md#marketing-or-service), and every email to people on do not contact or with an
+[address that does not work](../use/contacts.md#addresses-that-do-not-work). The `kind` of the email is `marketing` or
+`service`.
 
 ## Unsubscribe someone
 
@@ -81,6 +82,15 @@ whenEmailClicked(async ({ contactId, emailId, link, at }) => { … })
 It runs about ten seconds after a person clicked a link, when it is clear that it was not a program that
 [checks links](../use/emails.md#clicks). `link` still has the merge tags in it, so it is the same for everyone. When
 Vocator stops in those ten seconds, it does not run for that click.
+
+## Do something after a bounce
+
+```ts title="src/server.ts"
+whenEmailBounced(async ({ contactId, emailId, bounce }) => { … })
+```
+
+It runs after an email did not arrive, or after someone marked it as spam. `bounce` is then empty. Otherwise it has a
+`reason`, whether it is `permanent`, and the `answer` of the other server.
 
 ## Add a service
 
@@ -136,6 +146,49 @@ but did not answer, add `maybeSent: true` to the error too. Vocator then never s
 These emails have links to sign in with. Turn off the tracking of clicks, only send over `https://`,
 and never put an email or a key in a log.
 :::
+
+### Tell what came back
+
+When your service can tell later what happened to an email, add `reports`. Vocator then makes an address for it, and does
+the rest: it [stops sending](../use/contacts.md#addresses-that-do-not-work) to addresses that do not work, and
+pauses broadcasts.
+
+```ts title="src/server.ts"
+addMailProvider({
+  // …
+  async send({ key }, mail) {
+    // …
+    return { id: answer.messageId }
+  },
+  reports: {
+    steps: ['Open Webhooks at Example Mail and add the address below.'],
+    async read({ key }, { headers, body }) {
+      if (!isSigned(headers, body, key)) throw new Error('The signature is not right')
+      return JSON.parse(body).map((event) => ({
+        id: event.messageId,
+        kind: 'bounced',
+        reason: 'no-mailbox',
+        permanent: true,
+        answer: event.text,
+      }))
+    },
+  },
+})
+```
+
+| Part | What it is for |
+| --- | --- |
+| `id` | What `send` gives back. Every report has the same one. `mail.id` is the one of Vocator, if your service takes it |
+| `steps` | What someone has to do at the service. Vocator shows the address below it |
+| `turnOn` | Tells the service the address by itself. People then get a button in place of the steps |
+| `read` | Turns what came in into reports. Everyone can send something, so check it, and throw an error when it is not right |
+| `kind` | `arrived`, `bounced` or `spam` |
+| `reason` | Why it bounced: `no-mailbox`, `no-domain`, `full`, `suppressed`, `content`, `too-large`, `refused` or `unknown` |
+| `permanent` | Whether nothing will ever arrive there. Vocator then stops sending to the address at once |
+| `answer` | The words of the other server, for the timeline |
+
+The same report may come in more than once. When `send` already hears that the address is wrong, add `bounce` to the
+error, with the same `reason`, `permanent` and `answer`.
 
 - A plugin adds one service. It cannot replace or change one of Vocator.
 - An administrator still has to choose it, so nothing changes when they add your plugin.

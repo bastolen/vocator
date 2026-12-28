@@ -26,6 +26,7 @@ import {
   TrashIcon,
   UserCircleIcon,
   UserPlusIcon,
+  WarningIcon,
   WebhooksLogoIcon,
 } from '@phosphor-icons/react'
 import { useUser } from '@vocator/plugin-kit/screen'
@@ -381,6 +382,25 @@ function useItem(
         ),
       }
     }
+    if (kind === 'email.bounced' || kind === 'email.spam') {
+      const { email, bounce } = details
+      const name = isolate(email?.name ?? '')
+      if (kind === 'email.spam') return { title: sent.spam(name), icon: WarningIcon }
+      return {
+        ...{ title: sent.bounced(name), icon: WarningIcon },
+        detail: bounce && sent.bounceReasons[bounce.reason],
+        ...(bounce?.answer && {
+          fold: {
+            ...{ show: sent.showAnswer, hide: sent.hideAnswer },
+            content: (
+              <bdi dir="ltr" className="wrap-anywhere">
+                {bounce.answer}
+              </bdi>
+            ),
+          },
+        }),
+      }
+    }
     if (kind.startsWith('email.')) {
       const status = kind.slice('email.'.length) as keyof typeof sent.events
       const { email, problem, held } = details
@@ -544,6 +564,7 @@ function useItem(
 /** Who did it, or what caused it when nobody did. An old event may not know. */
 function useReason(fields: ContactField[]) {
   const text = useWords(timelineWords)
+  const sent = useWords(sentWords)
   const own = useWords(words)
   const contact = useWords(contactWords)
   const { locale, number } = useLanguage()
@@ -564,7 +585,7 @@ function useReason(fields: ContactField[]) {
   }
 
   return ({ kind, userName, details }: ContactEvent): TimelineReason => {
-    const { broadcast, bulk, reason, match, cause, why } = details
+    const { broadcast, bulk, reason, match, cause, why, bounce } = details
     const isPlugin = kind.includes(':')
     const plugin =
       details.plugin ?? (isPlugin ? plugins.find(({ id }) => id === kind)?.pluginName : undefined)
@@ -573,6 +594,8 @@ function useReason(fields: ContactField[]) {
     const more = [
       why && <bdi>{why}</bdi>,
       cause === 'merge' && text.byMerging,
+      cause === 'spam' && text.asSpam,
+      cause === 'bounce' && (bounce ? sent.bounceReasons[bounce.reason] : text.noArrival),
       bulk && text.bulk(number(bulk)),
       broadcast && text.broadcast(names.format(broadcast.segments.map(isolate))),
       reason && text.reasons[reason],
@@ -617,13 +640,19 @@ function useReason(fields: ContactField[]) {
         detail: stack(itsApp, ...more),
       }
     }
-    if (kind === 'email.opened' || kind === 'email.clicked') {
+    if (kind === 'email.bounced') {
+      return { icon: EnvelopeSimpleIcon, title: text.byService, detail: stack(...more) }
+    }
+    if (['email.opened', 'email.clicked', 'email.spam'].includes(kind)) {
       return details.automatic
         ? { icon: RobotIcon, title: text.byProgram, detail: stack(...more) }
         : { icon: UserCircleIcon, title: text.byThemselves, detail: stack(...more) }
     }
     if (details.email && kind.startsWith('contact.')) {
-      const title = text.withEmail(isolate(details.email.name))
+      const name = isolate(details.email.name)
+      // They did not use a link in it when Vocator did this by itself.
+      const isByVocator = cause === 'bounce' || cause === 'spam'
+      const title = isByVocator ? text.becauseOfEmail(name) : text.withEmail(name)
       return { icon: EnvelopeSimpleIcon, title, detail: stack(...more) }
     }
     if (userName) return { person: userName, detail: stack(itsApp, itsPlugin, ...more) }
