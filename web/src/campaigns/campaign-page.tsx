@@ -3,6 +3,7 @@ import {
   ArrowCounterClockwiseIcon,
   FlowArrowIcon,
   ListIcon,
+  MagnifyingGlassIcon,
   PauseIcon,
   PlayIcon,
   RocketLaunchIcon,
@@ -22,7 +23,7 @@ import {
   useLanguage,
   useWords,
 } from '@vocator/ui-kit'
-import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import {
   stepsOf,
@@ -53,6 +54,16 @@ import {
   type State,
 } from './live.tsx'
 import { FailedRuns } from './failed-runs.tsx'
+import {
+  FindPerson,
+  LeftDialog,
+  PeopleDialog,
+  PeriodChoice,
+  StepResults,
+  usePeriod,
+  useResults,
+} from './results.tsx'
+import { resultWords } from './results-words.ts'
 import { CampaignNotices, ContinueCampaign } from './pauses.tsx'
 import { startFields, startSubjects } from './start-choice.tsx'
 import { describe, useStepKinds } from './steps.tsx'
@@ -109,6 +120,7 @@ function OpenCampaign({
   reload: () => void
 }) {
   const text = useWords(campaignWords)
+  const resultText = useWords(resultWords)
   const { number, date } = useLanguage()
   const { may } = useUser()
   const mayEdit = may('campaigns.edit')
@@ -129,7 +141,9 @@ function OpenCampaign({
   /** The version that someone looks at. Without it, it is the draft. */
   const version = Number(wantedVersion) || undefined
   const counted = versions.data?.find(({ number }) => number === version)
-  const [asked, setAsked] = useState<'live' | 'stop' | 'versions' | 'continue' | 'failed' | 'test'>()
+  const [asked, setAsked] = useState<
+    'live' | 'stop' | 'versions' | 'continue' | 'failed' | 'test' | 'find'
+  >()
   const pausing = useTask()
   const wantedView = search.get('view')
   // On a phone there is little room for a canvas, so it starts with the list.
@@ -303,6 +317,11 @@ function OpenCampaign({
                   {text.testShort}
                 </Button>
               )}
+              {version && may('contacts.view') && (
+                <Button kind="second" icon={MagnifyingGlassIcon} onClick={() => setAsked('find')}>
+                  {resultText.find}
+                </Button>
+              )}
               {!version && (
                 <Button
                   kind="second"
@@ -345,15 +364,13 @@ function OpenCampaign({
           />
           {pausing.problem && <Notice tone="bad">{pausing.problem}</Notice>}
           {version ? (
-            <VersionView key={version} {...{ id, version, view, choices }}>
-              {counted && !counted.plannedFor && (
-                <LiveNumbers
-                  counts={counted}
-                  // Otherwise the notice above has this button.
-                  onFailed={live.pause?.reason ? undefined : () => setAsked('failed')}
-                />
-              )}
-            </VersionView>
+            <VersionView
+              key={version}
+              {...{ id, version, view, choices }}
+              isPlanned={Boolean(counted?.plannedFor)}
+              // Otherwise the notice above has this button.
+              onFailed={live.pause?.reason ? undefined : () => setAsked('failed')}
+            />
           ) : (
             <>
               <NotSaved draft={draft} reload={reload} own={text} />
@@ -417,6 +434,7 @@ function OpenCampaign({
           }}
         />
       )}
+      {asked === 'find' && <FindPerson id={id} onClose={() => setAsked(undefined)} />}
       {asked === 'versions' && (
         <VersionsDialog
           {...{ id, isPaused: live.status === 'paused' }}
@@ -425,6 +443,15 @@ function OpenCampaign({
             setAsked(undefined)
             look({ version: String(number) })
           }}
+          onPeople={
+            may('contacts.view')
+              ? ({ number }, now) => {
+                  setAsked(undefined)
+                  // The list counts everyone, so the period does too.
+                  look({ version: String(number), days: 'all', people: now ? 'now' : 'all' })
+                }
+              : undefined
+          }
         />
       )}
     </CampaignContext>
@@ -448,14 +475,18 @@ function useOpen(id: string, { start, steps }: CampaignContent, choices: Campaig
   )
 }
 
-/** A version as it was put live. Nobody can change it any more. */
-function VersionView(props: {
+interface Old {
   id: string
   version: number
   view: View
   choices: CampaignChoices
-  children: ReactNode
-}) {
+  /** Nobody is in it yet. */
+  isPlanned: boolean
+  onFailed?: () => void
+}
+
+/** A version as it was put live. Nobody can change it any more. */
+function VersionView(props: Old) {
   const answer = useApi<{ content: CampaignContent }>(
     `/campaigns/${props.id}/versions/${props.version}`,
   )
@@ -468,24 +499,75 @@ function VersionView(props: {
 
 function OldSteps({
   id,
+  version,
   content,
   view,
   choices,
-  children,
-}: Omit<Parameters<typeof VersionView>[0], 'version'> & { content: CampaignContent }) {
+  isPlanned,
+  onFailed,
+}: Old & { content: CampaignContent }) {
+  const text = useWords(resultWords)
+  const { may } = useUser()
   const open = useOpen(id, content, choices)
   const editor = useRef<EditorHandle>(null)
+  const { days } = usePeriod()
+  const { data } = useResults(id, version, days)
+  const results = isPlanned ? undefined : data
+  const [isLeft, setLeft] = useState(false)
+  // In the address, because the list of versions leads here.
+  const [search, setSearch] = useSearchParams()
+  const people = search.get('people')
+  const setPeople = (people?: string) =>
+    setSearch(
+      (now) => {
+        const { people: _before, ...rest } = Object.fromEntries(now)
+        return { ...rest, ...(people && { people }) }
+      },
+      { replace: true },
+    )
+  const steps = stepsOf(content)
+  const failed = Object.values(results?.steps ?? {}).reduce((sum, { failed }) => sum + failed, 0)
   return (
     <CampaignContext value={open}>
       <CampaignEditor
-        {...{ content, view, choices }}
+        {...{ content, view, choices, results }}
         mayEdit={false}
         problems={[]}
         handle={editor}
         onSteps={() => {}}
         onChange={() => {}}
-        foot={children}
+        about={(step) => results && <StepResults {...{ id, version, step, results }} />}
+        foot={
+          results && (
+            <div className="pointer-events-auto flex flex-col gap-4">
+              <PeriodChoice />
+              <LiveNumbers
+                counts={{ ...results, runsNow: results.runsNow + results.spamNow, failed }}
+                onFailed={onFailed}
+              >
+                {may('contacts.view') && results.runs > 0 && (
+                  <Button size="small" kind="second" onClick={() => setPeople('all')}>
+                    {text.people}
+                  </Button>
+                )}
+                {results.runs > 0 && (
+                  <Button size="small" kind="second" onClick={() => setLeft(true)}>
+                    {text.left}
+                  </Button>
+                )}
+              </LiveNumbers>
+            </div>
+          )
+        }
       />
+      {people && may('contacts.view') && (
+        <PeopleDialog
+          {...{ id, version, steps }}
+          now={people === 'now'}
+          onClose={() => setPeople()}
+        />
+      )}
+      {isLeft && results && <LeftDialog {...{ results, steps }} onClose={() => setLeft(false)} />}
     </CampaignContext>
   )
 }

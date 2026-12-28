@@ -243,11 +243,14 @@ export function StepPanel({
   problems,
   mayEdit,
   before,
+  about,
   ...panel
 }: Common & {
   step: CampaignStep
   /** The steps with an email that can come before it. */
   before: CampaignStep[]
+  /** What came of it, above the settings. */
+  about?: ReactNode
   title: string
   /** What the step is called without a name of its own. */
   usual: string
@@ -308,6 +311,7 @@ export function StepPanel({
       }
     >
       <Problems problems={problems} />
+      {about}
       <Fields mayEdit={mayEdit}>
         <Field
           label={text.stepName}

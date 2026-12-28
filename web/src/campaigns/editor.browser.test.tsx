@@ -163,6 +163,39 @@ const failedSteps = [
   },
 ]
 
+/** What was asked about the results. */
+const looked: string[] = []
+const results = {
+  ...{ runs: 1200, people: 1100, runsNow: 40, spam: 0, spamNow: 0, atEnd: 0 },
+  steps: {
+    one: { done: 1200, waiting: 0, failed: 0, paths: {} },
+    two: { done: 1160, waiting: 40, failed: 0, paths: {} },
+  },
+  emails: {
+    one: {
+      ...{ sent: 1190, notSent: 10, followsClicks: 1190, followsOpens: 1000 },
+      ...{ clicked: 300, opened: 580, unsubscribed: 4 },
+    },
+  },
+  left: [{ reason: 'end', step: 'two', runs: 1160 }],
+}
+const waits = {
+  ...{ run: 'run-1', contact: { id: 'ada', name: 'Ada Jansen' }, entry: null, version: 2 },
+  ...{ startedAt: '2026-12-03T10:00:00Z', endedAt: null, reason: null, step: 'two' },
+  ...{ since: '2026-12-03T10:01:00Z', dueAt: '2099-12-05T10:00:00Z', failed: false },
+}
+const ways = {
+  ...{ id: 'run-1', campaign: 'c', version: 2, startedAt: '2026-12-03T10:00:00Z' },
+  ...{ endedAt: null, reason: null, failed: false, isAtEnd: false, step: 'two' },
+  dueAt: '2099-12-05T10:00:00Z',
+  steps: [
+    {
+      ...{ at: '2026-12-03T10:00:00Z', status: 'sent' },
+      step: { id: 'one', type: 'email', name: 'The brochure', settings: {} },
+    },
+  ],
+}
+
 async function open({
   start = { type: 'form', form: 'brochure' },
   steps = usual, may = () => true, search = '', ...options }: Options = {}) {
@@ -197,6 +230,15 @@ async function open({
       return Response.json({ version: 3, runs: 2 })
     }
     if (String(path).endsWith('/versions')) return Response.json(options.state ? versions : [])
+    if (String(path).includes('/results?')) {
+      looked.push(String(path))
+      return Response.json(options.state ? results : { ...results, runs: 0, people: 0 })
+    }
+    if (String(path).includes('/people/ada')) return Response.json([ways])
+    if (String(path).includes('/people?')) {
+      looked.push(String(path))
+      return Response.json({ people: [waits], more: false })
+    }
     if (String(path).includes('/versions/')) {
       return Response.json({ content: { ...draft, steps: usual.slice(0, 2) } })
     }
@@ -641,7 +683,9 @@ test('the versions say who put them live, and open on the canvas', async () => {
   const router = await open({ state: isLive })
   await page.getByRole('button', { name: 'More for Welcome' }).click()
   await page.getByRole('menuitem', { name: 'Versions' }).click()
-  await expect.element(page.getByText('1,200 runs by 1,100 people, 40 in progress')).toBeVisible()
+  await expect
+    .element(page.getByRole('button', { name: '1,200 runs by 1,100 people' }))
+    .toBeVisible()
   await page.getByRole('button', { name: 'Open Version 1' }).click()
   expect(router.state.location.search).toContain('version=1')
   await expect
@@ -1145,4 +1189,38 @@ test('someone chooses what to wait for, and what has to be the same', async () =
       ...{ for: 'plugin', start: 'shop:ordered', pluginName: 'Shop', ...limit },
     }),
   )
+})
+
+test('a live campaign shows what came of each step, and who is there', async () => {
+  looked.length = 0
+  await open({ state: isLive })
+  await expect.element(page.getByText('58% opened')).toBeVisible()
+  await expect.element(page.getByText('40 waiting')).toBeVisible()
+  await at('two').click()
+  await expect.element(page.getByRole('link', { name: 'Ada Jansen' })).toBeVisible()
+  expect(looked.at(-1)).toContain('step=two')
+  await page.getByRole('button', { name: '7 days' }).click()
+  await vi.waitFor(() =>
+    expect(looked.some((path) => path.includes('/results?version=2&days=7'))).toBe(true),
+  )
+})
+
+test('someone finds a person and who left', async () => {
+  await open({ state: isLive })
+  await page.getByRole('button', { name: 'Who left, and where' }).click()
+  await expect.element(page.getByText('Went through the whole campaign')).toBeVisible()
+  await page.getByRole('dialog').getByRole('button', { name: 'Close' }).last().click()
+  await page.getByRole('button', { name: 'Find a person' }).click()
+  await page.getByRole('dialog').getByLabelText('Contact').first().click()
+  await page.getByRole('option', { name: /Ada/ }).click()
+  await expect.element(page.getByText('The brochure')).toBeVisible()
+})
+
+test('without the permission for contacts, there are numbers and no names', async () => {
+  await open({ state: isLive, may: (permission) => permission !== 'contacts.view' })
+  await expect.element(page.getByText('58% opened')).toBeVisible()
+  await at('two').click()
+  expect(page.getByRole('button', { name: 'People' }).query()).toBeNull()
+  expect(page.getByRole('button', { name: 'Find a person' }).query()).toBeNull()
+  expect(page.getByRole('link', { name: 'Ada Jansen' }).query()).toBeNull()
 })

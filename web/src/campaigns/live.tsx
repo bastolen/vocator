@@ -16,7 +16,7 @@ import {
   useLanguage,
   useWords,
 } from '@vocator/ui-kit'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import type { CampaignStart } from '../../../server/src/campaign-content.ts'
 import type { CampaignState, RunCounts, VersionRow } from '../../../server/src/campaign-live.ts'
 import { useTask } from '../use-task.ts'
@@ -268,11 +268,14 @@ export function VersionsDialog({
   id,
   isPaused,
   onOpen,
+  onPeople,
   onClose,
 }: {
   id: string
   isPaused: boolean
   onOpen: (version: Version) => void
+  /** Shows who they are, or only who is in it now. */
+  onPeople?: (version: Version, now: boolean) => void
   onClose: () => void
 }) {
   const text = useWords(campaignWords)
@@ -309,7 +312,23 @@ export function VersionsDialog({
                   detail={
                     <>
                       {!plannedFor && (
-                        <span className="block text-body text-text">{say(version)}</span>
+                        <span className="flex flex-wrap gap-x-4 text-body text-text">
+                          {say(version).map((said, index) =>
+                            onPeople &&
+                            (index ? version.runsNow > version.spamNow : version.runs > 0) ? (
+                              <button
+                                key={said}
+                                type="button"
+                                className="text-link underline underline-offset-3"
+                                onClick={() => onPeople(version, index > 0)}
+                              >
+                                {said}
+                              </button>
+                            ) : (
+                              <span key={said}>{said}</span>
+                            ),
+                          )}
+                        </span>
                       )}
                       {plannedFor
                         ? text.plannedBy(date(plannedFor, planned), who)
@@ -341,15 +360,22 @@ export function VersionsDialog({
 function useSayCounts() {
   const text = useWords(campaignWords)
   const { number } = useLanguage()
-  return ({ runs, people, runsNow, spamNow }: RunCounts) =>
-    text.counts(
-      [text.runs(runs, number(runs)), text.byPeople(people, number(people))].join(' '),
-      text.inProgress(number(runsNow - spamNow)),
-    )
+  return ({ runs, people, runsNow, spamNow }: RunCounts) => [
+    [text.runs(runs, number(runs)), text.byPeople(people, number(people))].join(' '),
+    text.inProgress(number(runsNow - spamNow)),
+  ]
 }
 
 /** Below the canvas of a version: how many are in it. */
-export function LiveNumbers({ counts, onFailed }: { counts: RunCounts; onFailed?: () => void }) {
+export function LiveNumbers({
+  counts,
+  onFailed,
+  children,
+}: {
+  counts: Omit<RunCounts, 'peopleNow'>
+  onFailed?: () => void
+  children?: ReactNode
+}) {
   const text = useWords(campaignWords)
   const { number } = useLanguage()
   const { runs, people, runsNow, failed, spam, spamNow } = counts
@@ -374,6 +400,7 @@ export function LiveNumbers({ counts, onFailed }: { counts: RunCounts; onFailed?
           {text.seeFailed}
         </Button>
       )}
+      {children}
     </div>
   )
 }

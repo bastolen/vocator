@@ -85,6 +85,24 @@ export function StepCard({
   )
 }
 
+const mostDots = 21
+
+/** One dot for each person, or for a few of them when there are many. */
+function Dots({ count }: { count: number }) {
+  const shown = count > mostDots ? Math.ceil(count / Math.ceil(count / mostDots)) : count
+  if (!shown) return null
+  return (
+    <span aria-hidden className="flex w-[66px] flex-wrap gap-[3px]">
+      {Array.from({ length: shown }, (_, index) => (
+        <span
+          key={index}
+          className="size-[6.5px] rounded-full bg-[light-dark(#8e1b4f,#f7cfc6)] in-data-[surface=wine]:bg-[#f7cfc6] forced-colors:bg-[CanvasText]"
+        />
+      ))}
+    </span>
+  )
+}
+
 /** A campaign step that waits or splits. Smaller, because nothing is sent. */
 export function StepTile({
   icon,
@@ -105,7 +123,7 @@ export function StepTile({
   const text = useText()
   const { number } = useLanguage()
   return (
-    <span className="inline-flex flex-col items-center gap-2">
+    <span className="relative inline-flex">
       <button
         type="button"
         aria-pressed={selected}
@@ -125,8 +143,12 @@ export function StepTile({
         <When>{when}</When>
         <Problem>{problem}</Problem>
       </button>
+      {/* Below it, so the line to the step stays in the middle. */}
       {waiting !== undefined && (
-        <span className="text-small font-semibold">{text.waiting(number(waiting))}</span>
+        <span className="absolute start-1/2 top-full flex w-max -translate-x-1/2 flex-col items-center gap-1.5 pt-2 text-small font-semibold rtl:translate-x-1/2">
+          <Dots count={waiting} />
+          {text.waiting(number(waiting))}
+        </span>
       )}
     </span>
   )
