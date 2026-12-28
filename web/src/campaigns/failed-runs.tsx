@@ -56,7 +56,8 @@ export function FailedRuns({
   const { number, date } = useLanguage()
   const { tools } = useCampaign()
   const kinds = useStepKinds()
-  const mayRun = useUser().may('campaigns.run')
+  const { may } = useUser()
+  const mayRun = may('campaigns.run')
   const failed = useApi<Failed[]>(`/campaigns/${id}/failed`)
   const { busy, run, problem } = useTask()
   /** What someone wants to end. That cannot be undone, so it asks first. */
@@ -172,7 +173,7 @@ export function FailedRuns({
                     )}
                   </div>
                   <List>
-                    {people.map(({ run, contact, problem, failedAt }) => (
+                    {people.map(({ run, contact, entry, problem, failedAt }) => (
                       <ListItem
                         key={run}
                         title={
@@ -180,6 +181,14 @@ export function FailedRuns({
                             <TextLink to={`/contacts/${contact.id}`}>
                               <bdi>{contact.name}</bdi>
                             </TextLink>
+                          ) : entry ? (
+                            may('entries.view') ? (
+                              <TextLink to={`/forms/${entry.form}/entries/${entry.id}`}>
+                                {text.spamEntry}
+                              </TextLink>
+                            ) : (
+                              text.spamEntry
+                            )
                           ) : (
                             text.hiddenPerson
                           )
@@ -196,7 +205,7 @@ export function FailedRuns({
                                 <IconButton
                                   {...open}
                                   icon={DotsThreeIcon}
-                                  label={own.moreFor(contact?.name ?? text.hiddenPerson)}
+                                  label={own.moreFor(contact?.name ?? (entry ? text.spamEntry : text.hiddenPerson))}
                                 />
                               )}
                             />

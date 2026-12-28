@@ -3,6 +3,7 @@ import {
   campaignLimits,
   CampaignStepSchema,
   deepest,
+  worksForSpam,
   type CampaignPath,
   type CampaignStep,
 } from '../../../server/src/campaign-content.ts'
@@ -15,6 +16,49 @@ import {
 } from '../../../server/src/campaign-paths.ts'
 import type { Place } from '../editor/tree.ts'
 import type { StepKind } from './steps.tsx'
+
+export const startId = 'start'
+
+/**
+ * The steps as the canvas has them. With a route for suspected spam, the start is a step too, with the
+ * normal route and that of spam as its paths. So everything that works on a path also works there.
+ */
+type Routes = { steps: CampaignStep[]; spam?: CampaignStep[] }
+
+/** The same steps give the same tree, so someone can see whether anything changed. */
+const trees = new WeakMap<CampaignStep[], { spam: CampaignStep[]; tree: CampaignStep[] }>()
+
+export function treeOf({ steps, spam }: Routes): CampaignStep[] {
+  if (!spam) return steps
+  const known = trees.get(steps)
+  if (known?.spam === spam) return known.tree
+  const paths = [
+    { id: 'normal', steps },
+    { id: 'spam', steps: spam },
+  ]
+  const tree = [{ id: startId, type: startId, settings: {}, paths }]
+  trees.set(steps, { spam, tree })
+  return tree
+}
+
+export const hasRoutes = (tree: CampaignStep[]) => tree[0]?.id === startId
+
+export function routesOf(tree: CampaignStep[]): Routes {
+  if (!hasRoutes(tree)) return { steps: tree }
+  const [normal, spam] = tree[0]!.paths!
+  const routes = { steps: normal!.steps, spam: spam!.steps }
+  if (!normal!.to && !spam!.to) trees.set(routes.steps, { spam: routes.spam, tree })
+  return routes
+}
+
+/** Every step that someone made, so without the start. */
+export const stepsIn = (tree: CampaignStep[]) => allSteps(tree).filter(({ id }) => id !== startId)
+
+/** Whether this place is on the route of suspected spam. */
+export function isForSpam(tree: CampaignStep[], { row, column }: Omit<Place, 'index'>) {
+  if (row === startId) return column === 1
+  return allSteps(routesOf(tree).spam ?? []).some(({ id }) => id === row)
+}
 
 /**
  * Everything that changes the order of steps. It knows nothing of the screen. A place without a `row`
@@ -35,7 +79,7 @@ export function newStep(
   }
 }
 
-export const isFull = (steps: CampaignStep[]) => allSteps(steps).length >= campaignLimits.steps
+export const isFull = (steps: CampaignStep[]) => stepsIn(steps).length >= campaignLimits.steps
 
 /** The steps in the same list as this place. */
 export function listAt(steps: CampaignStep[], { row, column = 0 }: Omit<Place, 'index'>) {
@@ -98,8 +142,15 @@ function mend(steps: CampaignStep[], before: CampaignStep[]) {
   })
 }
 
-export const fits = (steps: CampaignStep[]) =>
-  allSteps(steps).length <= campaignLimits.steps && depthOf(steps) <= deepest && fitTogether(steps)
+export function fits(tree: CampaignStep[]) {
+  const { steps, spam = [] } = routesOf(tree)
+  return (
+    stepsIn(tree).length <= campaignLimits.steps &&
+    // The routes never come together, because suspected spam has no contact.
+    [steps, spam].every((route) => depthOf(route) <= deepest && fitTogether(route)) &&
+    allSteps(spam).every(worksForSpam)
+  )
+}
 
 /**
  * Nothing comes after a split in the same list. So what was there goes to its first path without
@@ -170,7 +221,8 @@ export function placeBeside(steps: CampaignStep[], id: string, by: 1 | -1): Plac
   const list = listAt(steps, at)!
   if (by < 0) {
     if (index > 0) return { ...at, index: index - 1 }
-    if (row === undefined) return
+    // Nothing comes before the start.
+    if (row === undefined || (row === startId && !column)) return
     return column ? endOf(steps, { row, column: column - 1 }) : placeOf(steps, row)
   }
   const next = list[index + 1]
@@ -193,13 +245,16 @@ export function placeAcross(steps: CampaignStep[], id: string, by: 1 | -1): Plac
 
 /** The steps where a path can go on: those that do not lead back to it. */
 export function targetsOf(steps: CampaignStep[], { row, column }: Omit<Place, 'index'>) {
+  if (row === startId) return []
+  const { steps: normal, spam = [] } = routesOf(steps)
+  const route = allSteps(isForSpam(steps, { row, column }) ? spam : normal)
   const list = listAt(steps, { row, column })!
   const end = list.at(-1)?.id ?? row!
   const ways = followers(steps)
   // Where it goes now does not count, so someone can choose that again.
   const own = allSteps(steps).find(({ id }) => id === row)?.paths?.[column!]?.to
   const free = own ? followers(join(steps, { row, column })) : ways
-  return allSteps(steps).filter(
+  return route.filter(
     ({ id }) => id !== end && !reachable(id, free).has(end) && !list.some((one) => one.id === id),
   )
 }

@@ -120,6 +120,7 @@ let round = 0
 interface Options {
   start?: CampaignStart
   steps?: CampaignStep[]
+  spam?: CampaignStep[]
   may?: (key: string) => boolean
   search?: string
   direction?: 'rtl'
@@ -136,13 +137,13 @@ const found = {
   contacts: [{ id: 'ada', firstName: 'Ada', lastName: 'Jansen', email: 'ada@example.com' }],
   ...{ total: 1, fields: [] },
 }
-const nobody = { runs: 0, people: 0, runsNow: 0, peopleNow: 0, failed: 0 }
+const nobody = { runs: 0, people: 0, runsNow: 0, peopleNow: 0, failed: 0, spam: 0, spamNow: 0 }
 const draftOnly = {
   ...{ status: 'draft', version: null, liveAt: null, stoppedAt: null, changed: true },
   ...{ next: 1, plan: null, endsAt: null, pause: null },
   counts: nobody,
 }
-const counts = { runs: 1200, people: 1100, runsNow: 40, peopleNow: 39, failed: 0 }
+const counts = { runs: 1200, people: 1100, runsNow: 40, peopleNow: 39, failed: 0, spam: 0, spamNow: 0 }
 const isLive = { ...draftOnly, status: 'live', version: 2, next: 3, counts }
 const versions = [
   { number: 2, liveAt: '2026-12-03T10:00:00Z', liveBy: 'Noor', isLive: true, ...counts },
@@ -168,7 +169,7 @@ async function open({
   await page.viewport(...(options.size ?? [1512, 900]))
   // A draft lives on after the page, so every test has a campaign of its own.
   const id = `campaign-${round++}`
-  const draft = { format: 1, start, steps }
+  const draft = { format: 1, start, steps, ...(options.spam && { spam: options.spam }) }
   vi.spyOn(window, 'fetch').mockImplementation(async (path, request) => {
     if (String(path).endsWith('/choices')) return Response.json(choices)
     if (String(path).endsWith('/contact-fields')) return Response.json(contactFields)
@@ -992,4 +993,75 @@ test('the cursor stays where someone types a note', async () => {
   await vi.waitFor(() =>
     expect(saved?.steps[0]!.settings).toEqual({ text: [{ type: 'text', text: 'Hello there' }] }),
   )
+})
+
+const spam: CampaignStep[] = [
+  { id: 'later', type: 'wait', settings: day },
+  { id: 'tell', type: 'colleague', settings: { to: 'user', user: 'bo', text: [], language: 'en' } },
+]
+
+test('someone turns the route for suspected spam on, and off again', async () => {
+  await open()
+  at('start').click()
+  await page.getByText('Advanced', { exact: true }).click()
+  await page.getByRole('switch', { name: 'Route for suspected spam' }).click()
+  await expect.element(page.getByRole('listitem', { name: 'Suspected spam' })).toBeVisible()
+  expect(order()).toEqual(['one', 'two', 'three'])
+  await vi.waitFor(() => expect(saved).toMatchObject({ steps: usual, spam: [] }))
+  await page.getByRole('switch', { name: 'Route for suspected spam' }).click()
+  await vi.waitFor(() => expect(saved).not.toHaveProperty('spam'))
+  expect(saved!.steps).toEqual(usual)
+})
+
+test('steps on the route go away with it, until someone undoes that', async () => {
+  await open({ spam })
+  at('start').click()
+  await page.getByRole('switch', { name: 'Route for suspected spam' }).click()
+  expect(order()).toEqual(['one', 'two', 'three'])
+  await page.getByRole('button', { name: 'Undo' }).last().click()
+  expect(order()).toEqual(['one', 'two', 'three', 'later', 'tell'])
+})
+
+test('the route only takes steps that work without a contact', async () => {
+  await open({ spam })
+  await page.getByRole('button', { name: /Add a step on the path .*Suspected spam/ }).click()
+  const names = [...document.querySelectorAll(':popover-open [role=menuitem]')].map((one) => one.textContent)
+  expect(names).toEqual(['Wait', 'Split on data', 'Tell a colleague'])
+  await userEvent.keyboard('{Escape}')
+  // An email cannot go there, not with the keyboard either.
+  at('one').focus()
+  await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}')
+  expect(order()).toEqual(['one', 'two', 'three', 'later', 'tell'])
+  await expect.element(page.getByText(/Suspected spam has no contact/)).toBeVisible()
+  // A wait can.
+  at('two').focus()
+  await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}')
+  expect(order()).toEqual(['one', 'three', 'later', 'two', 'tell'])
+})
+
+test('the keyboard goes from one route to the other, and nothing comes before the start', async () => {
+  await open({ spam })
+  at('one').focus()
+  await userEvent.keyboard('{Alt>}{ArrowLeft}{/Alt}')
+  expect(order()[0]).toBe('one')
+  await userEvent.keyboard('{ArrowLeft}')
+  expect(focused()).toBe('start')
+  await userEvent.keyboard('{End}')
+  expect(focused()).toBe('tell')
+  await userEvent.keyboard('{ArrowUp}')
+  expect(['one', 'two', 'three']).toContain(focused())
+})
+
+test('a message about suspected spam cannot go to an owner', async () => {
+  await open({ spam })
+  at('tell').click()
+  await page.getByRole('combobox', { name: 'Who gets the email' }).click()
+  const options = [...document.querySelectorAll(':popover-open [role=option]')]
+  expect(options.map(({ textContent }) => textContent)).toEqual(['A colleague', 'Another address'])
+})
+
+test('in the list, both routes are there too', async () => {
+  await open({ spam, size: [390, 844] })
+  await expect.element(page.getByRole('listitem', { name: 'Suspected spam' })).toBeVisible()
+  expect(order()).toEqual(['one', 'two', 'three', 'later', 'tell'])
 })

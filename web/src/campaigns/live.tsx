@@ -341,10 +341,10 @@ export function VersionsDialog({
 function useSayCounts() {
   const text = useWords(campaignWords)
   const { number } = useLanguage()
-  return ({ runs, people, runsNow }: RunCounts) =>
+  return ({ runs, people, runsNow, spamNow }: RunCounts) =>
     text.counts(
       [text.runs(runs, number(runs)), text.byPeople(people, number(people))].join(' '),
-      text.inProgress(number(runsNow)),
+      text.inProgress(number(runsNow - spamNow)),
     )
 }
 
@@ -352,10 +352,11 @@ function useSayCounts() {
 export function LiveNumbers({ counts, onFailed }: { counts: RunCounts; onFailed?: () => void }) {
   const text = useWords(campaignWords)
   const { number } = useLanguage()
-  const { runs, people, runsNow, failed } = counts
+  const { runs, people, runsNow, failed, spam, spamNow } = counts
   const items = [
     { count: runs, said: text.runsBy(runs, text.byPeople(people, number(people))) },
-    { count: runsNow, said: text.now },
+    { count: runsNow - spamNow, said: text.now },
+    ...(spam ? [{ count: spam, said: text.spamRuns }] : []),
     ...(failed ? [{ count: failed, said: text.failedNow(failed) }] : []),
   ]
   return (

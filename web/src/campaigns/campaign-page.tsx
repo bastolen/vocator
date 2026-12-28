@@ -24,12 +24,12 @@ import {
 } from '@vocator/ui-kit'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import type {
-  CampaignContent,
-  CampaignProblem,
-  SplitSettings,
+import {
+  stepsOf,
+  type CampaignContent,
+  type CampaignProblem,
+  type SplitSettings,
 } from '../../../server/src/campaign-content.ts'
-import { allSteps } from '../../../server/src/campaign-paths.ts'
 import type { CampaignChoices } from '../../../server/src/campaigns.ts'
 import { useDraft, type Doc, type Home } from '../emails/draft.ts'
 import { NotSaved, useLeave } from '../emails/not-saved.tsx'
@@ -148,7 +148,7 @@ function OpenCampaign({
   const shown = problems.filter(({ at, problem }) => {
     if (wanted?.problems.some((other) => other.at === at)) return true
     if (['form-gone', 'plugin', 'broken', 'after-leave'].includes(problem)) return true
-    const { type, settings } = allSteps(content.steps).find((step) => step.id === at) ?? {}
+    const { type, settings } = stepsOf(content).find((step) => step.id === at) ?? {}
     const isEmailGone = settings?.email && !emails.some(({ id }) => id === settings.email)
     // Everything was chosen, so something in it is gone or does not add up.
     const isSplitWrong =
@@ -193,9 +193,10 @@ function OpenCampaign({
       loadAgain()
     })
   function sayAt(problem: CampaignProblem) {
-    const all = allSteps(content.steps)
+    const all = stepsOf(content)
     const place = all.findIndex((step) => step.id === problem.at)
     const step = all[place]
+    if (problem.at === 'spam') return text.atSpam(say(problem))
     if (!step) return problem.at === 'start' ? text.atStart(say(problem)) : say(problem)
     const { title } = describe(step, kinds, open.tools, text.email)
     return text.atStep(number(place + 1), `\u2068${title}\u2069`, say(problem))
