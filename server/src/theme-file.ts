@@ -218,6 +218,7 @@ function checkTheme(json: unknown, problems: ThemeProblem[]) {
       problems.push({ problem: 'needs-color', file, at: ['colors'], value })
   }
   checkValues(theme.style, file, ['style'], theme, problems)
+  checkValues(theme.forms, file, ['forms'], theme, problems)
   return theme
 }
 
@@ -337,6 +338,7 @@ function findExtra(raw: unknown, known: unknown, file: string, at: Path, problem
 
 const colorKeys = [
   ...['color', 'linkColor', 'background', 'contentBackground', 'containerBackground'],
+  'borderColor',
 ]
 
 /** Looks for names that the theme does not have, and for links that are not safe. */

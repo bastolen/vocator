@@ -79,6 +79,11 @@ sidebar:
   `form-conditions.ts` decides which questions someone gets. The browser runs the same function as the server.
   `form-entries.ts` saves the entry first, and gives it to a contact in a second transaction. A mistake there never
   loses the entry.
+- **Forms on a website.** `form-run.js` makes a form work in a browser. The page of the form has it, and so does
+  `/e/form.js`, which `form-embed.js` turns into the script for websites. With a theme, that script puts the form in a
+  shadow root, where the styles of the website cannot come. `form-layout.css` says where everything is, `form-theme.css`
+  how it looks, and `form-style.ts` makes the values for it from a theme. `form-place.ts` decides which websites may show
+  forms, and `form-websites.ts` is the setting for that. Everyone can ask for a form, so nothing about a contact may ever be in the answer.
 - **Landing pages.** `page-content.ts` says what a page is made of, with the blocks of an email, and which addresses are
   free. A new address of Vocator itself, directly behind the domain, also has to be refused there. `page-render.ts` makes
   the HTML without MJML, and `pages.ts` has the routes and serves the pages. Publishing stores the HTML, so a visit only

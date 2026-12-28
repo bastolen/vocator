@@ -15,18 +15,51 @@ import {
   type Question,
 } from './form-content.ts'
 import type { Sent } from './form-answers.ts'
+import { cssOf, vocatorLook, type FormLook } from './form-style.ts'
 import type { PluginQuestions } from './form-questions.ts'
 import { countries } from './fuzzy.ts'
 
 /**
  * The page with a form, for visitors. It is plain HTML that works without JavaScript, because many
- * websites do not allow scripts. How it looks is the same as in `web/src/forms/question-look.tsx`.
+ * websites do not allow scripts. Its look comes from
+ * `form-style.ts`, as in the builder.
  */
 
 const read = (name: string) => readFileSync(join(import.meta.dirname, name), 'utf8')
-const style = read('form-page.css')
+const layout = read('form-layout.css')
+const themed = read('form-theme.css')
 // The browser decides in the same way as the server what is there.
-const script = `${isMatch}\n${read('form-page.js')}`
+const shared = `${isMatch}\n${read('form-run.js')}`
+const script = `'use strict'
+${shared}
+runForm(document.querySelector('main'), {
+  canFetch: self.origin !== 'null',
+  read: (html) => new DOMParser().parseFromString(html, 'text/html').querySelector('main'),
+  // The website itself goes there, and not only the frame with the form.
+  leave(page) {
+    try {
+      top.location.href = page
+    } catch {
+      location.href = page
+    }
+  },
+  goUp: () => scrollTo({ top: 0 }),
+})
+`
+/** What a website loads. Everything is inside a function, so the website cannot have the same names. */
+export const embedScript = `;(() => {
+'use strict'
+${shared}
+${read('form-embed.js')}
+})()
+`
+
+/** All styles of a form. With the look of a website, Vocator only says where everything is. */
+export const stylesOf = (look: FormLook | 'website') =>
+  look === 'website' ? layout : `${layout}${themed}${cssOf(look)}`
+
+/** Around a form that has no look of its own, for on a page of Vocator. */
+const plain = '.vocator-form{padding:10px;font:16px/1.5 system-ui,sans-serif;color:#1f1f1f}'
 
 /**
  * What this page may do: load pictures of Vocator, run its own script, and send the form back.
@@ -90,6 +123,8 @@ export interface Drawing {
   failed?: boolean
   /** The language of the browser, for when the form has none. */
   language: string
+  /** `website` has no look of its own. Only the preview shows that, because a frame has the theme. */
+  look: FormLook | 'website'
 }
 
 /** What drawing a block needs to know of the whole form. */
@@ -110,7 +145,7 @@ export function drawForm(drawing: Drawing) {
   const isLong = hasSteps(blocks)
   const wrong =
     errors.size > 0 &&
-    `<div class="wrong" role="alert" tabindex="-1" autofocus><strong>${escape(texts.wrong)}</strong><ul>${[
+    `<div class="vf-wrong" role="alert" tabindex="-1" autofocus><strong>${escape(texts.wrong)}</strong><ul>${[
       ...errors,
     ]
       .map(([id, error]) => {
@@ -126,68 +161,82 @@ export function drawForm(drawing: Drawing) {
     }>
 <input type="hidden" name="_token" value="${escape(token)}" autocomplete="off">
 <input type="hidden" name="_proof" autocomplete="off">
-<div class="more" aria-hidden="true"><label>URL <input name="contact-url" tabindex="-1" autocomplete="off"></label></div>
-<div class="wrong" role="alert" tabindex="-1" data-failed${failed ? ' autofocus' : ' hidden'}>${failed ? escape(texts.failed) : ''}</div>
+<div class="vf-more" aria-hidden="true"><label>URL <input name="contact-url" tabindex="-1" autocomplete="off"></label></div>
+<div class="vf-wrong" role="alert" tabindex="-1" data-failed${failed ? ' autofocus' : ' hidden'}>${failed ? escape(texts.failed) : ''}</div>
 ${wrong || ''}
 ${
   // Without the script, all steps are below each other.
-  isLong ? `<div class="progress" tabindex="-1" data-text="${escape(texts.step)}" hidden><p></p><progress aria-hidden="true"></progress></div>` : ''
+  isLong ? `<div class="vf-progress" tabindex="-1" data-text="${escape(texts.step)}" hidden><p></p><progress aria-hidden="true"></progress></div>` : ''
 }
 ${drawSteps(blocks, form)}
-<div class="block buttons">${
-      isLong ? `<button type="button" class="back" hidden>${escape(texts.back)}</button>` : ''
-    }<button class="send"${isLong ? ` data-next="${escape(texts.next)}"` : ''}>${escape(texts.submit)}</button></div>
+<div class="vf-block vf-buttons">${
+      isLong ? `<button type="button" class="vf-back" hidden>${escape(texts.back)}</button>` : ''
+    }<button class="vf-send"${isLong ? ` data-next="${escape(texts.next)}"` : ''}>${escape(texts.submit)}</button></div>
 </form>`,
-    form.language,
+    form,
   )
 }
 
+/** What is around the questions. */
+type Frame = Pick<Drawing, 'language' | 'look'>
+
 /** What someone reads after sending. */
-export const drawDone = (content: FormContent, language: string) =>
+export const drawDone = (content: FormContent, shown: Frame) =>
   drawPage(
     content,
-    `<div class="done" role="status" tabindex="-1" autofocus><p>${escape(content.after.text.trim())}</p></div>`,
-    language,
+    `<div class="vf-done" role="status" tabindex="-1" autofocus><p>${escape(content.after.text.trim())}</p></div>`,
+    shown,
   )
 
 /** In the preview, in the place of going to another page. */
-export const drawLeaving = (link: string) => (content: FormContent, language: string) => {
-  const text = words[language === 'nl' ? 'nl' : 'en'].leaving(link.trim())
-  return drawDone({ ...content, after: { ...content.after, text } }, language)
+export const drawLeaving = (link: string) => (content: FormContent, shown: Frame) => {
+  const text = words[shown.language === 'nl' ? 'nl' : 'en'].leaving(link.trim())
+  return drawDone({ ...content, after: { ...content.after, text } }, shown)
 }
 
 const words = {
   en: {
     ...{ title: 'This form is not available', text: 'It is not published, or it was deleted.' },
+    refused: 'This website may not use the form',
+    refusedText: 'Whoever made the form chose which websites can use it, and this one is not there.',
     leaving: (link: string) => `Visitors now go to ${link || 'another page'}`,
   },
   nl: {
     ...{ title: 'Dit formulier is er niet', text: 'Het is niet gepubliceerd, of het is verwijderd.' },
+    refused: 'Deze website mag het formulier niet gebruiken',
+    refusedText: 'De maker van het formulier koos welke websites het kunnen gebruiken, en deze staat er niet bij.',
     leaving: (link: string) => `Bezoekers gaan nu naar ${link || 'een andere pagina'}`,
   },
 }
 
 /** For an address without a form that visitors can get. */
-export function drawGone(language: string) {
-  const { title, text } = words[language === 'nl' ? 'nl' : 'en']
+export function drawGone(language: string, isRefused = false) {
+  const own = words[language === 'nl' ? 'nl' : 'en']
+  const [title, text] = isRefused ? [own.refused, own.refusedText] : [own.title, own.text]
   return page(
-    { language: language === 'nl' ? 'nl' : 'en', direction: 'ltr', title },
-    `<div class="done"><h1>${title}</h1><p>${text}</p></div>`,
+    { language: language === 'nl' ? 'nl' : 'en', direction: 'ltr', title, look: vocatorLook },
+    `<div class="vf-done"><h1>${title}</h1><p>${text}</p></div>`,
   )
 }
 
-const drawPage = (content: FormContent, body: string, language: string) =>
+const drawPage = (content: FormContent, body: string, { language, look }: Frame) =>
   page(
     {
       language: languageOf(content) ?? language,
       direction: directionOf(content.blocks),
       title: headingOf(content),
+      look,
     },
     body,
   )
 
 const page = (
-  { language, direction, title }: { language: string; direction: string; title: string },
+  { language, direction, title, look }: {
+    language: string
+    direction: string
+    title: string
+    look: FormLook | 'website'
+  },
   body: string,
 ) => `<!doctype html>
 <html lang="${escape(language)}" dir="${direction}">
@@ -195,10 +244,10 @@ const page = (
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escape(title)}</title>
-<style>${style}</style>
+<style>${stylesOf(look)}${look === 'website' ? plain : ''}body{margin:0}</style>
 </head>
-<body>
-<main>${body}</main>
+<body class="vocator-room">
+<main class="vocator-form">${body}</main>
 <script>${script}</script>
 </body>
 </html>
@@ -213,7 +262,7 @@ function drawSteps(blocks: FormBlock[], form: Page) {
   }
   return steps
     .map(({ checks, blocks }) =>
-      drawWhen(checks, 'step', drawBlocks(blocks, { ...form, isConditional: Boolean(checks) })),
+      drawWhen(checks, 'vf-step', drawBlocks(blocks, { ...form, isConditional: Boolean(checks) })),
     )
     .join('\n')
 }
@@ -233,7 +282,7 @@ const drawBlocks = (blocks: FormBlock[], form: Around): string =>
     .map((block) => {
       const checks = form.checksOf(block)
       const html = drawBlock(block, { ...form, isConditional: form.isConditional || Boolean(checks) })
-      return checks ? drawWhen(checks, 'when', html) : html
+      return checks ? drawWhen(checks, 'vf-when', html) : html
     })
     .join('\n')
 
@@ -242,9 +291,9 @@ function drawBlock(block: FormBlock, form: Around): string {
   if (block.type === 'section') return drawBlocks(block.blocks, form)
   if (block.type !== 'columns') return drawLeaf(block, form)
   const parts = block.columns.map(
-    ({ width, blocks }) => `<div style="--share:${width}">${drawBlocks(blocks, form)}</div>`,
+    ({ width, blocks }) => `<div data-share="${width}" style="--share:${width}">${drawBlocks(blocks, form)}</div>`,
   )
-  return `<div class="columns">${parts.join('')}</div>`
+  return `<div class="vf-columns">${parts.join('')}</div>`
 }
 
 function drawLeaf(block: FormLeaf, form: Around) {
@@ -256,7 +305,7 @@ function drawLeaf(block: FormLeaf, form: Around) {
   }
   // Without its plugin, nobody can answer it.
   if (block.type === 'plugin' && !form.plugins.baseOf(block)) return ''
-  return `<div class="block">${drawInside(block, form)}</div>`
+  return `<div class="vf-block">${drawInside(block, form)}</div>`
 }
 
 /** Whether someone sent an answer to it, which can be empty. Then its default does not count. */
@@ -325,12 +374,12 @@ function drawQuestion(block: Shown, form: Around) {
     (block.required && block.type !== 'checkboxes' ? required : '')
   // Fields with `required` say so themselves.
   const star = block.required
-    ? ` <span class="star"${block.type === 'checkboxes' ? '' : ' aria-hidden="true"'}${form.isConditional ? ' hidden' : ''}>*</span>`
+    ? ` <span class="vf-star"${block.type === 'checkboxes' ? '' : ' aria-hidden="true"'}${form.isConditional ? ' hidden' : ''}>*</span>`
     : ''
   const title = `${escape(block.title)}${star}`
   const end =
-    (block.help?.trim() ? `<p class="help" id="${id}-help">${escape(block.help)}</p>` : '') +
-    (error ? `<p class="error" id="${id}-error">${escape(error)}</p>` : '')
+    (block.help?.trim() ? `<p class="vf-help" id="${id}-help">${escape(block.help)}</p>` : '') +
+    (error ? `<p class="vf-error" id="${id}-error">${escape(error)}</p>` : '')
   if (isConsent) {
     const isOn = isAnswered(block, form)
       ? Boolean(form.sent[block.name]?.[0])
@@ -339,12 +388,12 @@ function drawQuestion(block: Shown, form: Around) {
       block.type === 'consent' && block.linkText?.trim() && block.link
         ? ` ${drawLink(block.link, escape(block.linkText))}`
         : ''
-    return `<div class="tick"><input type="checkbox" id="${id}" name="${escape(block.name)}" value="yes"${isOn ? ' checked' : ''}${shared}><div><label for="${id}">${title}</label>${link}${end}</div></div>`
+    return `<div class="vf-tick"><input type="checkbox" id="${id}" name="${escape(block.name)}" value="yes"${isOn ? ' checked' : ''}${shared}><div><label for="${id}">${title}</label>${link}${end}</div></div>`
   }
   const field = drawField(block, form, shared)
   return isGroup(block)
-    ? `<fieldset${attribute('aria-describedby', about)}><legend class="title">${title}</legend>${field}</fieldset>${end}`
-    : `<label class="title" for="${id}">${title}</label>${field}${end}`
+    ? `<fieldset${attribute('aria-describedby', about)}><legend class="vf-title">${title}</legend>${field}</fieldset>${end}`
+    : `<label class="vf-title" for="${id}">${title}</label>${field}${end}`
 }
 
 /** What is in the field at the start. */
@@ -362,12 +411,12 @@ function drawField(block: Shown, form: Page, shared: string): string {
   const { texts } = form.content
   const own = `id="${id}" name="${escape(block.name)}"`
   const input = (type: string, more = '') =>
-    `<input class="field" type="${type}" ${own}${attribute('value', value)}${attribute(
+    `<input class="vf-field" type="${type}" ${own}${attribute('value', value)}${attribute(
       'autocomplete',
       known[block.field ?? ''] ?? knownByType[block.type],
     )}${'placeholder' in block ? attribute('placeholder', block.placeholder) : ''}${more}${shared}>`
   const options = (list: { label: string; value: string }[], empty: string) =>
-    `<select class="field" ${own}${attribute('autocomplete', knownByType[block.type])}${shared}><option value="">${escape(empty)}</option>${list
+    `<select class="vf-field" ${own}${attribute('autocomplete', knownByType[block.type])}${shared}><option value="">${escape(empty)}</option>${list
       .map(
         (option) =>
           `<option value="${escape(option.value)}"${option.value === value ? ' selected' : ''}>${escape(option.label)}</option>`,
@@ -378,7 +427,7 @@ function drawField(block: Shown, form: Page, shared: string): string {
       return input('text')
     case 'long-text':
       // The first new line in a textarea does not count, so this one is extra.
-      return `<textarea class="field" ${own} rows="4"${attribute('placeholder', block.placeholder)}${shared}>\n${escape(value)}</textarea>`
+      return `<textarea class="vf-field" ${own} rows="4"${attribute('placeholder', block.placeholder)}${shared}>\n${escape(value)}</textarea>`
     case 'email':
       return input('email', ' dir="ltr"')
     case 'phone':
@@ -401,22 +450,22 @@ function drawField(block: Shown, form: Page, shared: string): string {
     case 'radio':
     case 'checkboxes': {
       const type = block.type === 'radio' ? 'radio' : 'checkbox'
-      return `<div class="options">${block.options
+      return `<div class="vf-options">${block.options
         .map(
           (option, index) =>
-            `<label class="option"><input type="${type}" id="${id}-${index}" name="${escape(block.name)}" value="${escape(option.value)}"${start.includes(option.value) ? ' checked' : ''}${shared}><span>${escape(option.label)}</span></label>`,
+            `<label class="vf-option"><input type="${type}" id="${id}-${index}" name="${escape(block.name)}" value="${escape(option.value)}"${start.includes(option.value) ? ' checked' : ''}${shared}><span>${escape(option.label)}</span></label>`,
         )
         .join('')}</div>`
     }
     case 'rating':
-      return `<div class="stars">${Array.from({ length: block.most }, (_, index) => {
+      return `<div class="vf-stars">${Array.from({ length: block.most }, (_, index) => {
         const stars = index + 1
-        return `<label><input type="radio" id="${id}-${index}" name="${escape(block.name)}" value="${stars}"${value === String(stars) ? ' checked' : ''}${shared}><span class="hidden">${stars} / ${block.most}</span>${star}</label>`
+        return `<label><input type="radio" id="${id}-${index}" name="${escape(block.name)}" value="${stars}"${value === String(stars) ? ' checked' : ''}${shared}><span class="vf-hidden">${stars} / ${block.most}</span>${star}</label>`
       }).join('')}</div>`
     case 'slider': {
       const { least, most, step } = block
       const at = value || String(least)
-      return `<output id="${id}-value" for="${id}" hidden>${escape(at)}</output><div class="slider"><span aria-hidden="true">${least}</span><input type="range" ${own} min="${least}" max="${most}" step="${step}" value="${escape(at)}"${shared}><span aria-hidden="true">${most}</span></div>`
+      return `<output id="${id}-value" for="${id}" hidden>${escape(at)}</output><div class="vf-slider"><span aria-hidden="true">${least}</span><input type="range" ${own} min="${least}" max="${most}" step="${step}" value="${escape(at)}"${shared}><span aria-hidden="true">${most}</span></div>`
     }
     case 'plugin':
       try {

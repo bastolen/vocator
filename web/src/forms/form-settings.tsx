@@ -1,4 +1,5 @@
-import { Field, SelectField, Stack, TextArea, useWords } from '@vocator/ui-kit'
+import { useApi } from '@vocator/plugin-kit/screen'
+import { Field, SelectField, Stack, TextArea, useLanguage, useWords } from '@vocator/ui-kit'
 import {
   formTextKeys,
   stepTextKeys,
@@ -6,9 +7,60 @@ import {
   type FormTexts,
 } from '../../../server/src/form-content.ts'
 import type { FormProblem } from '../../../server/src/form-problems.ts'
+import type { Theme } from '../../../server/src/email-style.ts'
+import { styleWords } from '../emails/style-words.ts'
 import { formWords } from './words.ts'
 
-/** The text of the button, what happens after sending, and what visitors read in between. */
+interface Look {
+  theme?: string
+  look?: 'website'
+}
+
+/** How the form looks on a website. */
+function LookChoice({
+  theme,
+  look,
+  themeName,
+  isThemeDeleted,
+  onLook,
+}: Look & { themeName: string; isThemeDeleted: boolean; onLook: (change: Look) => void }) {
+  const text = useWords(formWords)
+  const own = useWords(styleWords)
+  const { language } = useLanguage()
+  const { data } = useApi<{ themes: { id: string | null; theme: Theme }[] }>('/themes')
+  const themes = (data?.themes ?? []).map(({ id, theme }) => ({
+    value: id ?? '',
+    label: id ? (theme.names?.[language] ?? theme.name) : own.noTheme,
+  }))
+  const isKnown = themes.some(({ value }) => value === (theme ?? ''))
+  return (
+    <>
+      <SelectField
+        label={text.look}
+        hint={look ? text.lookHint : undefined}
+        options={(['theme', 'website'] as const).map((value) => ({
+          value,
+          label: text.looks[value],
+        }))}
+        value={look ?? 'theme'}
+        onChange={(value) => onLook({ look: value === 'website' ? value : undefined })}
+      />
+      {/* Without other themes there is nothing to choose. */}
+      {(themes.length > 1 || theme) && (
+        <SelectField
+          label={own.theme}
+          hint={isThemeDeleted ? text.themeDeleted : undefined}
+          options={themes}
+          value={isKnown ? (theme ?? '') : undefined}
+          placeholder={themeName}
+          onChange={(id) => onLook({ theme: id || undefined })}
+        />
+      )}
+    </>
+  )
+}
+
+/** The look, the text of the button, what happens after sending, and what visitors read in between. */
 export function FormSettings({
   texts,
   after,
@@ -17,6 +69,7 @@ export function FormSettings({
   say,
   onChange,
   onAfter,
+  ...look
 }: {
   texts: FormTexts
   after: FormAfter
@@ -26,7 +79,7 @@ export function FormSettings({
   say: (problem: FormProblem) => string
   onChange: (change: Partial<FormTexts>) => void
   onAfter: (change: Partial<FormAfter>) => void
-}) {
+} & Parameters<typeof LookChoice>[0]) {
   const text = useWords(formWords)
   const buttons = ['submit', ...(hasSteps ? stepTextKeys : [])] as const
   const messages = formTextKeys.filter(
@@ -50,6 +103,7 @@ export function FormSettings({
   }
   return (
     <Stack>
+      <LookChoice {...look} />
       {buttons.map((key) => (
         <Field key={key} autoComplete="off" {...fieldOf(key)} />
       ))}

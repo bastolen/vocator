@@ -1,0 +1,50 @@
+import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen'
+import { LanguageProvider } from '@vocator/ui-kit'
+import { createRoot } from 'react-dom/client'
+import { MemoryRouter } from 'react-router'
+import { expect, onTestFinished, test, vi } from 'vitest'
+import { page, userEvent } from 'vitest/browser'
+import { GeneralPage } from './general-page.tsx'
+
+test('chooses the websites that may show forms', async () => {
+  await page.viewport(1200, 1000)
+  const sent = vi.fn<(body: unknown) => void>()
+  vi.spyOn(window, 'fetch').mockImplementation(async (_url, init) => {
+    if (init?.method === 'PUT') sent(JSON.parse(String(init.body)))
+    const setting = { version: 0, inEnv: false }
+    return Response.json({
+      timeZone: { ...setting, value: 'UTC' },
+      country: { ...setting, value: '' },
+      formWebsites: { ...setting, value: 'example.com,school.test' },
+      countries: ['NL'],
+    })
+  })
+  const element = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(element)
+  onTestFinished(() => {
+    root.unmount()
+    element.remove()
+    vi.restoreAllMocks()
+  })
+  root.render(
+    <LanguageProvider>
+      <UserContext value={{ id: 'u', may: () => true } as unknown as CurrentUser}>
+        <MemoryRouter>
+          <GeneralPage />
+        </MemoryRouter>
+      </UserContext>
+    </LanguageProvider>,
+  )
+  const websites = page.getByLabelText('Websites that may show forms')
+  await expect.element(websites).toHaveValue('example.com\nschool.test')
+  await userEvent.fill(websites, 'example.com\nnot a website')
+  await userEvent.click(page.getByRole('button', { name: 'Save' }))
+  await expect.element(page.getByText('This is not a website: not a website')).toBeVisible()
+  expect(sent).not.toHaveBeenCalled()
+
+  await userEvent.fill(websites, 'example.com')
+  await userEvent.click(page.getByRole('button', { name: 'Save' }))
+  await vi.waitFor(() =>
+    expect(sent).toHaveBeenCalledWith({ formWebsites: { value: 'example.com', version: 0 } }),
+  )
+})

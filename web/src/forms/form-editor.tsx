@@ -51,7 +51,7 @@ import { useRoom } from '../use-room.ts'
 import { words } from '../words.ts'
 import { duplicate, followOptions, isColumns, newBlock, type FormAdded } from './blocks.ts'
 import { AnyBlock, formIcons, type FormTools } from './form-block.tsx'
-import { deskColor, FormPaper } from './form-look.tsx'
+import { deskColor, FormPaper, useFormLook } from './form-look.tsx'
 import { FormSettings } from './form-settings.tsx'
 import { useNameOfKind, usePluginQuestions } from './plugin-questions.tsx'
 import { submitLook } from './question-look.tsx'
@@ -59,14 +59,14 @@ import { QuestionPanel, useKindGroups } from './question-panel.tsx'
 import { formWords } from './words.ts'
 
 /** What Undo can change. */
-type Made = Pick<FormContent, 'blocks' | 'texts' | 'after'>
+type Made = Pick<FormContent, 'blocks' | 'texts' | 'after' | 'theme' | 'look'>
 
 /**
  * The form itself, where someone writes, adds and moves questions. It works as the editor for emails,
  * and shares its parts with it.
  */
 export function FormEditor({
-  content: { blocks, texts, after },
+  content: { blocks, texts, after, theme, look },
   published,
   onChange,
   problems,
@@ -104,8 +104,9 @@ export function FormEditor({
   const adder = useRef<HTMLDivElement>(null)
   // The space below it is that of `Page`.
   const { element: desk, room } = useRoom({ least: 200 })
-  const history = useHistory<FormBlock, Made>({ blocks, texts, after }, onChange)
+  const history = useHistory<FormBlock, Made>({ blocks, texts, after, theme, look }, onChange)
   const { now } = history
+  const shownLook = useFormLook({ theme, look })
   const nameOfKind = useNameOfKind()
   const { iconOf } = usePluginQuestions()
   const path = pathTo(blocks, selected)
@@ -372,7 +373,10 @@ export function FormEditor({
 
   const settings = (
     <FormSettings
-      {...{ texts, after, problems, say }}
+      {...{ texts, after, theme, look, problems, say }}
+      themeName={shownLook.name}
+      isThemeDeleted={shownLook.deleted}
+      onLook={(change) => history.save(change, '')}
       hasSteps={hasSteps(blocks)}
       onAfter={(change) =>
         history.save(
@@ -455,6 +459,7 @@ export function FormEditor({
           >
             <FormPaper
               ref={paper}
+              style={shownLook.style}
               data-canvas
               role="group"
               tabIndex={0}
@@ -470,7 +475,7 @@ export function FormEditor({
                 ))}
               </ol>
               {!blocks.length && (
-                <p className="v-tools p-6 text-center text-[#6b6b6b]">{text.empty}</p>
+                <p className="v-tools p-6 text-center text-(--vf-muted)">{text.empty}</p>
               )}
               <div className="p-2.5">
                 <button

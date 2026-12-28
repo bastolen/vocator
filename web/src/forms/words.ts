@@ -290,11 +290,39 @@ const en = {
 
   // On a website
   place: 'Place on a website',
-  placeText: 'Copy this code, and paste it in your website where the form should be.',
   placeCode: 'Copy code',
   placeDone: 'Done',
+  placeWays: 'Ways to place the form',
+  script: 'Script',
+  scriptText:
+    'For most websites. Copy this code, and paste it where the form should be. The form always has the right height, and visitors get a new version right away.',
+  iframe: 'Iframe',
+  iframeText:
+    'For websites that do not allow scripts. Copy this code, and paste it where the form should be.',
+  iframeTheme: 'An iframe always has the theme, and not the look of the website.',
   placeHeight:
     'The height is right for the form as it is now. You can change the number in the code yourself.',
+  ownHtml: 'Own HTML',
+  ownHtmlText:
+    'For developers who write the form themselves. Start with this example. When you change the form in Vocator, change your HTML too.',
+  ownHtmlOn: 'Accept entries from own HTML',
+  ownHtmlHint:
+    'Vocator then cannot see how fast someone was, or ask the browser for a proof. So more spam can come through.',
+  ownHtmlNotes: {
+    condition: 'Some questions only count with certain answers. Vocator skips the others.',
+    country: 'A code of two letters, such as NL',
+    plugin: 'This question is from a plugin, and can need another field',
+    trap: 'Only spammers fill this in, so keep it empty and out of sight',
+  },
+  everyWebsite: 'Every website may show your forms.',
+  onlyWebsites: (names: string) => `Only these websites may show your forms: ${names}.`,
+  changeWebsites: 'Change this in the settings',
+  look: 'Look on a website',
+  looks: { theme: 'Vocator theme', website: 'Look of the website' },
+  lookHint: 'Only works with the script. An iframe always has the theme.',
+  lookPreview:
+    'The form takes over the fonts and colors of the website, so there it looks different from here.',
+  themeDeleted: 'This theme is deleted. The form keeps it until you choose another one.',
   placeFirst: 'Publish the form first. Then you can place it on a website.',
 }
 
@@ -584,11 +612,39 @@ const nl: typeof en = {
   afterMissing: 'Na het versturen: geef een volledige URL, zoals https://voorbeeld.nl',
 
   place: 'Op een website plaatsen',
-  placeText: 'Kopieer deze code, en plak die in je website op de plek van het formulier.',
   placeCode: 'Code kopiëren',
   placeDone: 'Klaar',
+  placeWays: 'Manieren om het formulier te plaatsen',
+  script: 'Script',
+  scriptText:
+    'Voor de meeste websites. Kopieer deze code, en plak die op de plek van het formulier. Het formulier heeft altijd de juiste hoogte, en bezoekers krijgen een nieuwe versie meteen.',
+  iframe: 'Iframe',
+  iframeText:
+    'Voor websites die geen scripts toestaan. Kopieer deze code, en plak die op de plek van het formulier.',
+  iframeTheme: 'Een iframe heeft altijd het thema, en niet de stijl van de website.',
   placeHeight:
     'De hoogte past bij het formulier zoals het nu is. Je kunt het getal in de code zelf wijzigen.',
+  ownHtml: 'Eigen HTML',
+  ownHtmlText:
+    'Voor ontwikkelaars die het formulier zelf schrijven. Begin met dit voorbeeld. Wijzig je het formulier in Vocator, wijzig dan ook je HTML.',
+  ownHtmlOn: 'Inzendingen uit eigen HTML accepteren',
+  ownHtmlHint:
+    'Vocator kan dan niet zien hoe snel iemand was, en de browser niet om een bewijs vragen. Er kan dus meer spam doorkomen.',
+  ownHtmlNotes: {
+    condition: 'Sommige vragen tellen alleen bij bepaalde antwoorden. Vocator slaat de andere over.',
+    country: 'Een code van twee letters, zoals NL',
+    plugin: 'Deze vraag is van een plugin, en heeft misschien een ander veld nodig',
+    trap: 'Alleen spammers vullen dit in, dus houd het leeg en uit het zicht',
+  },
+  everyWebsite: 'Elke website mag je formulieren tonen.',
+  onlyWebsites: (names) => `Alleen deze websites mogen je formulieren tonen: ${names}.`,
+  changeWebsites: 'Wijzig dit in de instellingen',
+  look: 'Stijl op een website',
+  looks: { theme: 'Thema van Vocator', website: 'Stijl van de website' },
+  lookHint: 'Werkt alleen met het script. Een iframe heeft altijd het thema.',
+  lookPreview:
+    'Het formulier neemt de lettertypen en kleuren van de website over, dus daar ziet het er anders uit dan hier.',
+  themeDeleted: 'Dit thema is verwijderd. Het formulier houdt het tot je een ander kiest.',
   placeFirst: 'Publiceer het formulier eerst. Daarna kun je het op een website plaatsen.',
 }
 

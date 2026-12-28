@@ -40,6 +40,10 @@ interface Form {
   problems: FormProblem[]
   /** Where visitors get it. */
   address: string
+  /** What a website loads to show it. */
+  script: string
+  websites: string[]
+  ownHtml: boolean
 }
 
 const home: Home<FormContent, FormProblem> = {
@@ -120,7 +124,7 @@ function ReadForm({ form, reload }: Props) {
             onDeleted={() => navigate(lastAddress('/forms'))}
           />
           <EntriesLink id={form.id} />
-          <PlaceButton form={form} />
+          <PlaceButton form={form} reload={reload} />
         </>
       }
     >
@@ -211,7 +215,7 @@ function EditForm({ form, reload }: Props) {
             }}
           />
           <EntriesLink id={form.id} />
-          <PlaceButton form={form} />
+          <PlaceButton form={form} reload={reload} />
           {published && changed && (
             <Button kind="second" onClick={() => setAsking('discard')}>
               {text.discard}
@@ -247,9 +251,9 @@ function EditForm({ form, reload }: Props) {
             content={content}
             published={known}
             // An Undo can go back to before it was published, when a name could still change.
-            onChange={({ blocks, texts, after }) =>
+            onChange={({ blocks, ...more }) =>
               draft.change({
-                content: { ...draft.get().content, texts, after, blocks: keepNames(blocks, known) },
+                content: { ...draft.get().content, ...more, blocks: keepNames(blocks, known) },
               })
             }
             problems={shown}

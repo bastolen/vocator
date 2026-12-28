@@ -293,7 +293,7 @@ function ParagraphBlock({ block, label, tools }: Props<Extract<FormLeaf, { type:
         emptyClassName="p-2.5"
         className={cx(
           textLook,
-          'p-2.5 [&_a]:text-[#7a1f45] [&_a]:underline [&_p+p]:mt-3',
+          'p-2.5 [&_a]:text-(--vf-link) [&_a]:underline [&_p+p]:mt-3',
         )}
       />
     </Frame>
@@ -415,8 +415,8 @@ function ColumnsBlock({ block, label, tools }: Props<FormColumns>) {
                 className={cx(
                   'min-h-14 scroll-my-2 rounded-[4px] outline-offset-0',
                   chosen === index
-                    ? 'shadow-[inset_0_0_0_2px_#7a1f45,inset_0_0_0_3px_#ffffff]'
-                    : 'shadow-[inset_0_0_0_1px_#e6dade]',
+                    ? 'shadow-[inset_0_0_0_2px_var(--vf-accent),inset_0_0_0_3px_var(--vf-paper)]'
+                    : 'shadow-[inset_0_0_0_1px_var(--vf-track)]',
                 )}
               >
                 {blocks.map((leaf) => (
@@ -465,7 +465,7 @@ function GroupBlock({ block, label, tools }: Props<FormSection>) {
           ref={list}
           data-row={block.id}
           aria-label={text.kinds.section}
-          className="min-h-14 rounded-[4px] shadow-[inset_0_0_0_1px_#e6dade]"
+          className="min-h-14 rounded-[4px] shadow-[inset_0_0_0_1px_var(--vf-track)]"
         >
           {blocks.map((inside) => (
             <li key={inside.id}>
@@ -485,12 +485,12 @@ function StepBlock({ block, label, tools }: Props<FormStep>) {
   const { number } = useLanguage()
   const steps = tools.blocks.filter(({ type }) => type === 'step')
   const place = steps.findIndex(({ id }) => id === block.id) + 2
-  const line = <span aria-hidden className="grow border-t-[1.5px] border-dashed border-[#957886]" />
+  const line = <span aria-hidden className="grow border-t-[1.5px] border-dashed border-(--vf-field-line)" />
   return (
     <Frame {...{ block, label, tools }}>
       <div
         dir={document.documentElement.dir}
-        className="v-tools flex items-center gap-3 px-2.5 py-4 text-small font-semibold text-[#6b4a58]"
+        className="v-tools flex items-center gap-3 px-2.5 py-4 text-small font-semibold text-(--vf-muted)"
       >
         {line}
         {text.stepAt(number(place), number(steps.length + 1))}

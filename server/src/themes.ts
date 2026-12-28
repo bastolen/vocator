@@ -8,6 +8,7 @@ import { fillHtml, render } from './email-render.ts'
 import { fail, isTaken } from './errors.ts'
 import { guard } from './guards.ts'
 import { ownLook, type Theme } from './email-style.ts'
+import { lookOf, vocatorLook } from './form-style.ts'
 import { previewHeaders } from './headers.ts'
 import { readContent, withPatterns } from './patterns.ts'
 import { notAllowed } from './permissions.ts'
@@ -61,9 +62,9 @@ interface Options {
   allow: PluginContext['allow']
 }
 
-/** Whoever works with emails or landing pages needs the themes too. */
+/** Whoever works with emails, landing pages or forms needs the themes too. */
 const reader = guard(({ user }) => {
-  const needed = ['emails.view', 'pages.view', 'themes.manage']
+  const needed = ['emails.view', 'pages.view', 'forms.view', 'themes.manage']
   if (!needed.some(user.may)) throw notAllowed()
 })
 
@@ -90,6 +91,11 @@ export function themesRouter({ db, allow }: Options) {
           'pages',
         ),
       )
+      .select(
+        sql<number>`(select count(*)::int from forms where draft->>'theme' = themes.id::text)`.as(
+          'forms',
+        ),
+      )
       .where('deletedAt', 'is', null)
       .orderBy((row) => row.fn('lower', ['themes.name']))
       .execute()
@@ -108,6 +114,7 @@ export function themesRouter({ db, allow }: Options) {
       isDefault: !themes.some(({ isDefault }) => isDefault),
       emails: await countPlain('emails'),
       pages: await countPlain('pages'),
+      forms: await countPlain('forms'),
     }
     response.json({
       themes: [own, ...themes].map((theme) => ({
@@ -126,7 +133,7 @@ export function themesRouter({ db, allow }: Options) {
     })
   })
 
-  async function countPlain(kind: 'emails' | 'pages') {
+  async function countPlain(kind: 'emails' | 'pages' | 'forms') {
     const { count } = await db
       .selectFrom(kind)
       .select(sql<number>`count(*)::int`.as('count'))
@@ -265,6 +272,8 @@ export function themesRouter({ db, allow }: Options) {
           and not exists (select from email_templates where content->>'theme' = themes.id::text)
           and not exists (select from pages
             where themes.id::text in (draft->>'theme', published->>'theme'))
+          and not exists (select from forms
+            where themes.id::text in (draft->>'theme', published->>'theme'))
       `.execute(transaction)
       await write(transaction, request, 'theme.deleted', { id, name: theme.name })
     })
@@ -388,6 +397,10 @@ export async function themeOf(
     (await db.selectFrom('themes').select(['theme', 'css']).where('id', '=', id).executeTakeFirst())
   return found || { theme: ownLook, css: '' }
 }
+
+/** The look that a form gets from its theme. Without one, that is the look of Vocator itself. */
+export const formLookOf = async (db: Kysely<Database>, { theme }: { theme?: string }) =>
+  theme ? lookOf((await themeOf(db, { theme })).theme) : vocatorLook
 
 async function readFile({ body }: Request) {
   if (!Buffer.isBuffer(body)) throw fail(400, 'Send a zip file.', 'check-input')

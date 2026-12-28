@@ -1,0 +1,200 @@
+/* Where everything in a form is. Every form has this, also one with the look of a website. */
+.vocator-form,
+.vocator-form * {
+  box-sizing: border-box;
+}
+.vocator-form {
+  overflow-wrap: anywhere;
+  accent-color: currentcolor;
+}
+.vocator-form fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.vocator-form legend {
+  padding: 0;
+}
+.vocator-form [hidden] {
+  display: none !important;
+}
+.vocator-form p {
+  white-space: pre-wrap;
+}
+.vocator-form img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+.vocator-form .vf-block {
+  padding: 10px 0;
+}
+/* A website has its own space around these, on top of that of the block. */
+.vocator-form .vf-block > :first-child {
+  margin-top: 0;
+}
+.vocator-form .vf-block > :last-child {
+  margin-bottom: 0;
+}
+.vocator-form .vf-progress {
+  margin: 10px 0 6px;
+  font-weight: 600;
+}
+.vocator-form .vf-progress p {
+  margin: 0;
+}
+.vocator-form .vf-progress progress {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.vocator-form .vf-buttons {
+  display: flex;
+  gap: 12px;
+}
+.vocator-form .vf-send {
+  flex: 1;
+}
+.vocator-form .vf-send,
+.vocator-form .vf-back {
+  min-height: 44px;
+}
+.vocator-form .vf-send[aria-disabled='true'] {
+  opacity: 0.7;
+  cursor: progress;
+}
+.vocator-form .vf-title {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.vocator-form .vf-help,
+.vocator-form .vf-error {
+  margin: 6px 0 0;
+}
+.vocator-form .vf-error {
+  font-weight: 600;
+}
+.vocator-form .vf-field {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+}
+.vocator-form textarea.vf-field {
+  min-height: 96px;
+  resize: vertical;
+}
+.vocator-form .vf-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+  gap: 8px;
+}
+.vocator-form .vf-option {
+  display: flex;
+  gap: 8px;
+  min-height: 24px;
+  cursor: pointer;
+}
+.vocator-form .vf-tick {
+  display: flex;
+  gap: 10px;
+}
+.vocator-form .vf-option input,
+.vocator-form .vf-tick input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+}
+.vocator-form .vf-stars {
+  display: flex;
+  flex-wrap: wrap;
+}
+.vocator-form .vf-stars label {
+  position: relative;
+  padding: 6px 3px;
+  cursor: pointer;
+}
+.vocator-form .vf-stars input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.vocator-form .vf-stars svg {
+  display: block;
+  width: 32px;
+  height: 32px;
+  fill: currentcolor;
+  stroke: currentcolor;
+  stroke-width: 12;
+  stroke-linejoin: round;
+}
+/* The stars after the one that was chosen. */
+.vocator-form .vf-stars:not(:has(:checked)) svg,
+.vocator-form .vf-stars label:has(:checked) ~ label svg {
+  fill: none;
+}
+.vocator-form .vf-stars label:has(:focus-visible) {
+  outline: 3px solid currentcolor;
+}
+.vocator-form .vf-slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.vocator-form .vf-slider input {
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  margin: 0;
+}
+.vocator-form output {
+  display: block;
+  font-weight: 600;
+}
+.vocator-form .vf-wrong {
+  margin: 10px 0;
+  padding: 12px 16px;
+  border: 2px solid currentcolor;
+}
+.vocator-form .vf-wrong ul {
+  margin: 6px 0 0;
+  padding-inline-start: 20px;
+}
+.vocator-form .vf-done {
+  padding: 24px 0;
+}
+/* Only a program fills this in. */
+.vocator-form .vf-more {
+  position: absolute;
+  inset-inline-start: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.vocator-form .vf-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@container vocator-form (min-width: 520px) {
+  .vocator-form .vf-columns {
+    display: flex;
+    gap: 12px;
+  }
+  .vocator-form .vf-columns > div {
+    flex: var(--share, 1) 1 0;
+    min-width: 0;
+  }
+}
+/* The form looks at the room that it has, and not at the size of the screen. */
+.vocator-room {
+  container: vocator-form / inline-size;
+}

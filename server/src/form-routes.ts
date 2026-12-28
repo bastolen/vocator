@@ -3,34 +3,51 @@ import express, { Router, type Request, type Response } from 'express'
 import type { Kysely } from 'kysely'
 import { z } from 'zod'
 import { fieldsOf, readAnswers, readSent, type ReadAnswers, type Sent } from './form-answers.ts'
-import { formLeaves, questionsIn, type FormContent } from './form-content.ts'
+import {
+  directionOf,
+  formLeaves,
+  languageOf as languageOfForm,
+  questionsIn,
+  type FormContent,
+} from './form-content.ts'
 import { openFields, type EntryWork } from './form-entries.ts'
 import {
   drawDone,
   drawForm,
   drawGone,
   drawLeaving,
+  embedScript,
   formHeaders,
+  stylesOf,
   type Drawing,
   type Picture,
 } from './form-page.ts'
+import { frameAncestors, isAllowed } from './form-place.ts'
 import type { PluginQuestions } from './form-questions.ts'
+import { vocatorLook } from './form-style.ts'
 import { findSpam, secondsSince, type SpamChecks, type Visits } from './form-visits.ts'
 import { mediaPath } from './pictures.ts'
+import { formLookOf } from './themes.ts'
 
 interface Options {
   db: Kysely<Database>
   visits: Visits
   questions: PluginQuestions
+  /** Which ones may show the forms. Without any, that is every website. */
+  websites: () => Promise<string[]>
   spamChecks: SpamChecks
   work: EntryWork
+  /** Vocator itself may always show a form. */
+  publicUrl: string
 }
 
 /**
- * Forms for visitors, at `/e/forms`. Websites show them in a frame. Everyone can open them, without a
+ * Forms for visitors, at `/e/forms`. Websites show them in a frame,
+ * with a script, or with HTML of their own. Everyone can open them, without a
  * cookie, so they never show anything that Vocator knows about someone.
  */
-export function publicFormsRouter({ db, visits, questions, spamChecks, work }: Options) {
+export function publicFormsRouter(options: Options) {
+  const { db, visits, questions, spamChecks, websites, work, publicUrl } = options
   const router = Router()
 
   async function find(request: Request<{ id: string }>) {
@@ -38,10 +55,12 @@ export function publicFormsRouter({ db, visits, questions, spamChecks, work }: O
     if (!id) return
     const form = await db
       .selectFrom('forms')
-      .select(['id', 'name', 'published'])
+      .select(['id', 'name', 'published', 'publishedLook', 'ownHtml'])
       .where('id', '=', id)
       .executeTakeFirst()
-    return form?.published ? { ...form, published: form.published } : undefined
+    if (!form?.published) return
+    const { published, publishedLook, ...more } = form
+    return { ...more, published, look: publishedLook ?? vocatorLook }
   }
   type Form = NonNullable<Awaited<ReturnType<typeof find>>>
 
@@ -53,16 +72,61 @@ export function publicFormsRouter({ db, visits, questions, spamChecks, work }: O
     sent: Sent,
     more?: { errors?: Map<string, string>; failed?: boolean },
   ) {
-    const { id, published: content } = form
+    const { id, published: content, look } = form
     return draw(db, {
-      ...{ content, action: `/e/forms/${id}`, ...visit, plugins: questions, sent },
+      ...{ content, look, action: `/e/forms/${id}`, ...visit, plugins: questions, sent },
       ...{ isSent: more !== undefined, language: languageOf(request), ...more },
     })
   }
 
+  const mayShow = async (origin?: string) =>
+    origin === new URL(publicUrl).origin || isAllowed(await websites(), origin)
+
+  /** What websites load. It is the same for all forms, and knows which one from the website. */
+  router.get('/form.js', (_request, response) => {
+    response.set({
+      'Cache-Control': 'public, max-age=300',
+      'Cross-Origin-Resource-Policy': 'cross-origin',
+    })
+    response.type('js').send(embedScript)
+  })
+
+  // Any website may ask. Whether it gets the form is up to the list in the settings, and there is never
+  // something about a person in the answer.
+  router.use('/forms/:id', (request, response, next) => {
+    response.set('Access-Control-Allow-Origin', '*')
+    if (request.method !== 'OPTIONS') return next()
+    response.set({
+      'Access-Control-Allow-Methods': 'GET, POST',
+      'Access-Control-Allow-Headers': 'Vocator-Form',
+      'Access-Control-Max-Age': '7200',
+    })
+    response.status(204).end()
+  })
+
+  /** The form for the script. Mistakes are for whoever makes the website, so they are in English. */
+  router.get('/forms/:id/script', async (request, response) => {
+    const form = await find(request)
+    response.set('Cache-Control', 'no-store')
+    if (!form) return void response.status(404).json({ error: 'This form is not published.' })
+    if (!(await mayShow(request.get('Origin')))) {
+      const error = 'This website is not in the list of websites that may show forms of this Vocator.'
+      return void response.status(403).json({ error })
+    }
+    const { published: content } = form
+    const visit = visits.open(form.id, request.get('Referer'))
+    response.json({
+      html: await show(form, request, visit, startWith(content, request.query)),
+      css: stylesOf(content.look ?? form.look),
+      look: content.look ?? 'theme',
+      language: languageOfForm(content) ?? languageOf(request),
+      direction: directionOf(content.blocks),
+    })
+  })
+
   router.get('/forms/:id', async (request, response) => {
     const form = await find(request)
-    response.set(formHeaders(form?.published.after))
+    response.set(formHeaders(form?.published.after, frameAncestors(await websites())))
     if (!form) return void response.status(404).send(drawGone(languageOf(request)))
     const visit = visits.open(form.id, request.get('Referer'))
     response.send(await show(form, request, visit, startWith(form.published, request.query)))
@@ -73,13 +137,22 @@ export function publicFormsRouter({ db, visits, questions, spamChecks, work }: O
     readBody,
     async (request, response) => {
       const form = await find(request)
-      response.set(formHeaders(form?.published.after))
+      response.set(formHeaders(form?.published.after, frameAncestors(await websites())))
       const answer = answerFor(request, response)
       if (!form) return answer(404, drawGone(languageOf(request)))
       const { published } = form
       const sent = readSent(request.body)
-      const [token = ''] = sent._token ?? []
-      const visit = visits.read(form.id, token)
+      const { ip: address } = request
+      // Every form that Vocator makes has a token. Without one, someone wrote the HTML.
+      const isOwnHtml = form.ownHtml && !sent._token
+      const referer = request.get('Referer')
+      const from = originOf(request.get('Origin')) ?? originOf(referer)
+      if (isOwnHtml && !(await mayShow(from))) {
+        return answer(403, drawGone(languageOf(request), true))
+      }
+      const visit = isOwnHtml
+        ? visits.ofOwnHtml(form.id, sent, { address, referer })
+        : visits.read(form.id, sent._token?.[0])
       /** Someone who waited too long gets a new start, with everything that they filled in. */
       const again = async (status: number) =>
         answer(
@@ -87,15 +160,18 @@ export function publicFormsRouter({ db, visits, questions, spamChecks, work }: O
           await show(form, request, visits.open(form.id), sent, { failed: true }),
         )
       if (!visit) return again(400)
-      const wrong = async ({ errors }: ReadAnswers) =>
-        answer(422, await show(form, request, { token, puzzle: visit.id }, sent, { errors }))
+      // Whoever comes from another HTML goes on with the form of Vocator, which can show the errors.
+      const wrong = async ({ errors }: ReadAnswers) => {
+        const same = { token: sent._token?.[0] ?? '', puzzle: visit.id }
+        const now = isOwnHtml ? visits.open(form.id, referer) : same
+        return answer(422, await show(form, request, now, sent, { errors }))
+      }
       const upTo = stepOf(request, sent)
       if (upTo !== undefined) {
         const read = readAnswers(published, sent, questions, { hasScript: true, upTo })
         return read.errors.size ? wrong(read) : void response.json({ isRight: true })
       }
 
-      const { ip: address } = request
       const [trap] = sent['contact-url'] ?? []
       const [proof] = sent._proof ?? []
       const { reasons, refuse } = await findSpam(db, { visit, trap, proof, address })
@@ -121,7 +197,9 @@ export function publicFormsRouter({ db, visits, questions, spamChecks, work }: O
       if (!(await work.save(form, visit, read, { address, spam }))) return again(409)
       // Suspected spam gets the same answer, so nobody can find out what the checks look at.
       const { after } = published
-      if (after.type === 'message') return answer(200, drawDone(published, languageOf(request)))
+      if (after.type === 'message') {
+        return answer(200, drawDone(published, { language: languageOf(request), look: form.look }))
+      }
       const page = after.link.trim()
       if (request.get('Vocator-Form')) return void response.json({ page })
       response.redirect(303, page)
@@ -143,18 +221,22 @@ export function formPreviewRouter({ db, allow, questions }: Tryout) {
     const version = request.query.version === 'live' ? 'published' : 'draft'
     const form = await db
       .selectFrom('forms')
-      .select(`${version} as content`)
+      .select([`${version} as content`, 'publishedLook'])
       .where('id', '=', id)
       .executeTakeFirst()
-    return form?.content && { content: form.content, action: `?version=${request.query.version}` }
+    if (!form?.content) return
+    const { content, publishedLook } = form
+    const look = version === 'draft' ? await formLookOf(db, content) : (publishedLook ?? vocatorLook)
+    // Vocator does not know the website, so the form is as plain as it can be there.
+    return { content, look: content.look ?? look, action: `?version=${request.query.version}` }
   }
   const show = (
-    { content, action }: Pick<Drawing, 'content' | 'action'>,
+    form: Pick<Drawing, 'content' | 'action' | 'look'>,
     request: Request,
     more: Partial<Drawing> = {},
   ) =>
     draw(db, {
-      ...{ content, action, plugins: questions, language: languageOf(request) },
+      ...{ ...form, plugins: questions, language: languageOf(request) },
       ...{ token: '', puzzle: '', sent: {}, isSent: false, ...more },
     })
 
@@ -178,7 +260,7 @@ export function formPreviewRouter({ db, allow, questions }: Tryout) {
     if (upTo !== undefined) return void response.json({ isRight: true })
     const { type, link } = content.after
     const done = type === 'message' ? drawDone : drawLeaving(link)
-    answer(200, done(content, languageOf(request)))
+    answer(200, done(content, { language: languageOf(request), look: form.look }))
   })
 
   return router
@@ -206,6 +288,9 @@ const draw = async (
   db: Kysely<Database>,
   form: Omit<Drawing, 'pictures' | 'errors'> & Partial<Drawing>,
 ) => drawForm({ errors: new Map(), pictures: await picturesOf(db, form.content), ...form })
+
+/** Nothing for `null`, which browsers send when they do not want to say it. */
+const originOf = (address = '') => (URL.canParse(address) ? new URL(address).origin : undefined)
 
 async function picturesOf(db: Kysely<Database>, { blocks }: FormContent) {
   const ids = formLeaves(blocks).flatMap((block) =>

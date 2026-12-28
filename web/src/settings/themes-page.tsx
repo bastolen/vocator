@@ -51,6 +51,7 @@ interface Row {
   /** How many drafts have it. */
   emails: number
   pages: number
+  forms: number
   templates: { id: string; name: string }[]
 }
 
@@ -129,7 +130,7 @@ function ThemeCard({
   const when = useWhen()
   const nameOf = useNameOf()
   const quickly = useQuickTask()
-  const { id, theme, isDefault, changedAt, changedBy, emails, pages, templates } = row
+  const { id, theme, isDefault, changedAt, changedBy, emails, pages, forms, templates } = row
   const name = nameOf(theme)
 
   const choose = () =>
@@ -179,6 +180,7 @@ function ThemeCard({
           <span className="text-small text-text-muted">
             {text.emails(emails, number(emails))}
             {pages > 0 && `, ${text.pages(pages, number(pages))}`}
+            {forms > 0 && `, ${text.forms(forms, number(forms))}`}
           </span>
         </div>
         <Colors theme={theme} />
@@ -400,7 +402,7 @@ function Problems({ problems }: { problems: ThemeProblem[] }) {
 }
 
 function DeleteTheme({
-  row: { id, theme, emails, pages, isDefault },
+  row: { id, theme, emails, pages, forms, isDefault },
   onClose,
   onDone,
 }: {
@@ -431,8 +433,9 @@ function DeleteTheme({
         [
           emails
             ? text.deleteUsed(emails, number(emails))
-            : !pages && text.deleteUnused,
+            : !pages && !forms && text.deleteUnused,
           pages > 0 && text.deleteUsedPages(pages, number(pages)),
+          forms > 0 && text.deleteUsedForms(forms, number(forms)),
           text.deleteText,
           isDefault && text.deleteDefault,
           text.deleteLast,

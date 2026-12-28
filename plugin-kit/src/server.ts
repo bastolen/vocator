@@ -274,8 +274,8 @@ export interface FormVisit {
   address?: string
   /** The page with the form, when the browser says so. */
   page?: string
-  /** How long someone took to fill it in. */
-  seconds: number
+  /** How long someone took to fill it in. Nobody knows that of a form in HTML that someone wrote. */
+  seconds?: number
 }
 
 /**

@@ -41,6 +41,7 @@ import { createEntryWork, entriesRouter } from './form-entries.ts'
 import { createPluginQuestions } from './form-questions.ts'
 import { formPreviewRouter, publicFormsRouter } from './form-routes.ts'
 import { createSpamChecks, createVisits } from './form-visits.ts'
+import { openFormWebsites } from './form-websites.ts'
 import { formsRouter } from './forms.ts'
 import { pagesRouter, publicPages } from './pages.ts'
 import { createImportWork } from './import-work.ts'
@@ -156,6 +157,7 @@ export async function createApp({
   const country = openCountry(settings)
   const mailSettings = openMailSettings(settings)
   const timeZone = openTimeZone(settings)
+  const formWebsites = openFormWebsites(settings)
   const mail = createMail(mailSettings, sendMail)
   const auth = createAuth({ db, publicUrl, secret, mail, cookiePrefix })
   await useNewestSecret(db, vault)
@@ -298,12 +300,15 @@ export async function createApp({
   const questions = createPluginQuestions()
   const spamChecks = createSpamChecks()
   const entries = createEntryWork({ db, fieldTypes, ways, questions, checkFew: checkNow })
-  api.use('/forms', formsRouter({ db, allow, questions, publicUrl }))
+  api.use('/forms', formsRouter({ db, allow, questions, websites: formWebsites.current, publicUrl }))
   api.use('/forms', formPreviewRouter({ db, allow, questions }))
   api.use('/forms', entriesRouter({ db, allow, work: entries, timeZone: zone }))
   // For visitors of websites, so everyone can open what is under /e, from any address.
   const visits = createVisits(secret)
-  app.use('/e', publicFormsRouter({ db, visits, questions, spamChecks, work: entries }))
+  app.use('/e', publicFormsRouter({
+      ...{ db, visits, questions, spamChecks, websites: formWebsites.current, publicUrl },
+      work: entries,
+    }))
   api.use('/pages', pagesRouter({ db, allow, publicUrl }))
   api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources))
   api.use('/pictures', picturesRouter({ db, allow }))
@@ -326,7 +331,10 @@ export async function createApp({
   })
   api.use('/connect', connectRouter({ db, auth, allow, groups, publicUrl }))
   api.use('/apps', appsRouter({ db, allow, confirmChanges, groups, publicApi, publicUrl, timeZone: zone }))
-  api.use('/general', generalRouter({ db, allow, timeZone, country, checkFew: checkNow }))
+  api.use(
+    '/general',
+    generalRouter({ db, allow, timeZone, country, formWebsites, checkFew: checkNow }),
+  )
   api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings }))
   api.use(
     '/activity',

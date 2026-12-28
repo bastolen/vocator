@@ -1,6 +1,6 @@
 ---
-title: Questions and spam checks for forms
-description: Add your own kind of question to forms, or your own check for spam.
+title: Questions, spam checks and ways to place forms
+description: Add your own kind of question to forms, your own check for spam, or another way to place a form.
 sidebar:
   order: 7
 ---
@@ -55,7 +55,7 @@ export const formQuestions = { level }
 | --- | --- |
 | `icon` | An icon from [Phosphor](https://phosphoricons.com), for the list |
 | `start` | The settings of a new question. They can be anything that fits in JSON, up to 50,000 characters |
-| `Show` | The part below the title. Nobody can fill it in here, so leave out buttons and fields. A form is always light |
+| `Show` | The part below the title. Nobody can fill it in here, so leave out buttons and fields. The colors are those of the theme, such as `var(--vf-accent)` |
 | `Settings` | The fields next to the form. Leave it out when there is nothing to choose |
 
 ## On the server
@@ -134,8 +134,39 @@ const plugin: ServerPlugin = ({ addSpamCheck }) => {
 ```
 
 Give `true` for spam. The entry then waits on the tab **Spam** with the title of your check. You get the `form`, the
-`answers` by the name of the question, the IP `address`, the `page` and how many `seconds` someone took. Answers for
+`answers` by the name of the question, the IP `address`, the `page` and how many `seconds` someone took, when Vocator knows that. Answers for
 sensitive contact fields are not in it.
 
 Vocator only asks you when its own checks found nothing. It waits at most five seconds. When your check fails or takes
 longer, the entry is not spam.
+
+## A way to place a form
+
+A plugin can add a tab under **Place on a website**, such as one with a code for your own kind of website. It comes after
+the ways of Vocator, and only for a form that is published.
+
+```json title="package.json"
+"vocator": {
+  "parts": [
+    { "place": "form.place", "key": "shop", "title": "Web shop", "titles": { "nl": "Webwinkel" } }
+  ]
+}
+```
+
+```tsx title="src/screen.tsx"
+import type { Parts } from '@vocator/plugin-kit/screen'
+import { Code } from '@vocator/ui-kit'
+
+export const parts: Parts = {
+  shop: { Part: ({ form }) => <Code>{`[vocator form="${form.id}"]`}</Code> },
+}
+```
+
+`form` has the `id`, the `name`, the `address` of the page with only the form, and the address of the `script`.
+
+## The styles of a form
+
+A theme gives a form its colors as CSS variables, so what `draw` makes can use them too: `--vf-text`, `--vf-muted`,
+`--vf-accent`, `--vf-error`, `--vf-field-paper`, `--vf-field-line` and `--vf-field-corner`. Give a field the class
+`vf-field` to make it look like the others. A form with the look of a website does not have the variables, so give each a
+second choice: `var(--vf-accent, currentcolor)`.

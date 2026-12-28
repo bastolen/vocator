@@ -110,7 +110,7 @@ export function ConditionLine({ block: { id, showIf }, tools }: Props) {
   return (
     <p
       dir={document.documentElement.dir}
-      className="v-tools flex items-start gap-1.5 px-2.5 pt-2 text-small text-[#6b4a58]"
+      className="v-tools flex items-start gap-1.5 px-2.5 pt-2 text-small text-(--vf-muted)"
     >
       <Glyph icon={GitBranchIcon} size={14} className="mt-[3px] shrink-0" />
       <span className="line-clamp-2 min-w-0 wrap-anywhere">{text.shownIf(say(showIf))}</span>

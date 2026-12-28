@@ -141,6 +141,8 @@ In some messages, `{least}` and `{most}` become the number that you chose.
 Open the tab **Preview** to see the form on an example of a landing page. Choose **Computer** or **Phone** for its width,
 and **Draft** or **Published** for the version. The gray page around the form is only an example.
 
+With the look of the website, the preview is plain, because Vocator does not know that website.
+
 You can fill in the form there to try the steps, the conditions and the messages. Nothing is saved, and no contact
 changes. Visitors do not see hidden fields, so those are listed above the page.
 
@@ -152,21 +154,68 @@ For another page, the whole website goes there.
 ## Place a form on your website
 
 1. Publish the form.
-2. Choose **Place on a website**, and copy the code.
-3. Paste it in the HTML of your website, where the form should be.
+2. Choose **Place on a website**, and then the way that fits your website.
+3. Copy the code, and paste it in the HTML of your website, where the form should be.
 
-The code is an `iframe`. It works on every website that accepts HTML, also when visitors have no JavaScript. When you
-publish a new version of the form, your website shows it right away. The code stays the same, but a longer form can need
-another `height`. For a form with steps, the code has the height of the highest step.
+| Way | When | Good to know |
+| --- | --- | --- |
+| **Script** | Most websites | Always has the right height, and can have the look of the website |
+| **Iframe** | Websites that do not allow scripts | Also works for visitors without JavaScript. Always has the theme |
+| **Own HTML** | Developers who write the form themselves | Change it yourself when the form changes |
+
+With the script and the iframe, visitors get a new version as soon as you publish it. The code stays the same, but a
+longer form in an iframe can need another `height`. For a form with steps, the code has the height of the highest step.
+
+[Plugins](../plugins/form-questions.md#a-way-to-place-a-form) can add other ways.
 
 The form cannot know who a visitor is. It never shows what Vocator knows about someone, and never says whether an email
 address is known.
 
+### The look
+
+Select the form itself, and choose the **Look on a website**:
+
+- **Vocator theme**: the form looks the same on every website, whatever styles that has. Choose which
+  [theme](themes.md) under **Theme**.
+- **Look of the website**: the form takes over its fonts and colors, and Vocator only decides where everything is. This
+  works with the script. An iframe cannot take over anything, so it keeps the theme.
+
+The look belongs to the draft, so visitors see it after you publish.
+
+With the look of the website, a developer can change everything with CSS. The form is in `.vocator-form`, and its
+classes start with `vf-`, such as `.vf-title`, `.vf-field`, `.vf-error` and `.vf-send`.
+
+### Allowed websites
+
+Without a list, every website can show your forms. To stop others from copying them to theirs, fill in **Websites that
+may show forms** under **Settings**, then **General**, one on each line. `example.com` also allows `www.example.com` and
+`shop.example.com`. The list is for all forms, and works right away, without publishing. It can also be in
+[`.env`](../install/settings.md), as `FORM_WEBSITES`.
+
+This keeps your forms off other websites. It does not stop someone who really wants to send you something with a program of
+their own.
+
+### Own HTML
+
+Turn on **Accept entries from own HTML**, and start with the example that you get. The `name` of a field is the name of
+the question. Vocator checks every answer in the same way. When something is not right, visitors go on with the form in
+Vocator, with their answers in it. Afterwards they get the message there, or the page that you chose.
+
+Vocator cannot see how fast someone filled in your HTML, so more [spam](form-entries.md#spam) can come through. Keep the
+field `contact-url` in it: people do not see it, and many spammers fill it in.
+
+### A website with a Content Security Policy
+
+A website can have a list of what it may load. Add the address of your Vocator to `script-src`, `connect-src` and
+`img-src` for the script, to `frame-src` for the iframe, and to `form-action` for your own HTML.
+
 ### Fill in answers yourself
 
-Your website can fill in answers, with the names of the questions in the address of the `iframe`:
+Your website can fill in answers, with the names of the questions. For the script, put them in `data-answers`. For the
+iframe, put them in the address:
 
 ```html
+<script src="https://vocator.example.com/e/form.js" data-vocator-form="…" data-answers="course=pottery&campaign=spring" async></script>
 <iframe src="https://vocator.example.com/e/forms/…?course=pottery&campaign=spring"></iframe>
 ```
 
