@@ -70,8 +70,9 @@ last name and birthdate. They are fuzzy, and both only show a possible duplicate
 5. Look under **With the contacts you have now** at how many contacts match, with some examples.
 6. Choose **Add rule**.
 
-Vocator then compares the contacts that you have already. With many contacts this takes a while, and the rule says
-**Checking contacts** until it is done.
+Vocator then compares the contacts that you have already. With more than 500 contacts, the command
+[`duplicate:find`](../install/commands.md#find-duplicates) on the server does that. The rule says **Waiting** until the
+command runs, and then **Checking contacts** until it is done.
 
 Change the order in the menu with the three dots.
 

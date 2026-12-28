@@ -18,10 +18,12 @@ interface Options {
   allow: PluginContext['allow']
   timeZone: ReturnType<typeof openTimeZone>
   country: ReturnType<typeof openCountry>
+  /** Looks for duplicates right away, when that is little work. */
+  checkFew: () => Promise<void>
 }
 
 /** The routes for the general settings, at `/auth/api/general`. */
-export function generalRouter({ db, allow, timeZone, country }: Options) {
+export function generalRouter({ db, allow, timeZone, country, checkFew }: Options) {
   const router = Router()
 
   /** One of them can be in .env, and the other one not. */
@@ -54,6 +56,7 @@ export function generalRouter({ db, allow, timeZone, country }: Options) {
         await write('general.country', before.land, land.value)
       }
     })
+    if (land) await checkFew()
     response.json({})
   })
 

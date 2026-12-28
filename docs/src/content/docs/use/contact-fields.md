@@ -81,7 +81,8 @@ which ones, with a link to each. The draft and the newest version of an email bo
 versions do not count.
 
 You first see how many contacts have the field filled in. After you delete it, nobody sees it any more. For 30 days
-you can **Restore** it with all its values, under **Deleted fields**. After that, Vocator erases the values. With
+you can **Restore** it with all its values, under **Deleted fields**. After that, the command
+[`cleanup:run`](../install/commands.md#clean-up) on the server erases the values. With
 **Erase now** that happens at once, and you cannot undo it.
 
 Until the values are erased, you cannot use the name for another field.

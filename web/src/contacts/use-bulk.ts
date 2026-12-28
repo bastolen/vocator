@@ -16,6 +16,8 @@ export interface BulkChange {
   done: number
   changed: number
   ended: boolean
+  /** The command that does it on the server does not run now. */
+  waiting: boolean
   problem: 'stopped' | 'failed' | null
 }
 

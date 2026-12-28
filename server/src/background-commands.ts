@@ -1,0 +1,129 @@
+import { parseArgs } from 'node:util'
+import type { Database } from '@vocator/plugin-kit/server'
+import type { Kysely } from 'kysely'
+import { checkActivityDays, forgetActivity } from './activity.ts'
+import { createApp } from './app.ts'
+import { forgetBulkChanges } from './bulk-changes.ts'
+import { describe } from './commands.ts'
+import { config } from './config.ts'
+import { eraseOldFields } from './contact-fields.ts'
+import { forgetOldImports } from './imports.ts'
+import { runOnce } from './run-once.ts'
+import { openDatabase } from './start.ts'
+
+type Log = Pick<Console, 'log' | 'error'>
+type App = Awaited<ReturnType<typeof createApp>>
+
+interface Tools {
+  db: Kysely<Database>
+  /** Starts the plugins, because a part of the work can be theirs. */
+  openApp: () => Promise<App>
+  /** Someone wants to stop. What is left waits for the next time. */
+  signal: AbortSignal
+  log: Log
+  activityDays: number
+}
+
+interface BackgroundCommand {
+  /** What else `--help` says about it. */
+  more?: string
+  /** Gives whether everything went well. */
+  work: (tools: Tools) => Promise<boolean>
+}
+
+/** Work that Vocator never starts by itself. Each has a lock, so it can run as often as someone likes. */
+const commands = {
+  'bulk-change:run': {
+    work: async ({ openApp, signal, log }) => (await openApp()).bulk.run(signal, log),
+  },
+  'duplicate:find': {
+    async work({ openApp, signal, log }) {
+      const { checkContacts } = await openApp()
+      let some = false
+      while (!signal.aborted && (await checkContacts())) {
+        some = true
+        await pause()
+      }
+      if (signal.aborted) log.log('Stopped. The next time goes on from here.')
+      else log.log(some ? 'All contacts are compared.' : 'There was nothing to compare.')
+      return true
+    },
+  },
+  'cleanup:run': {
+    more: `These are sign-ins that ended, entries of the activity log that are too old, the values of contact
+fields that were deleted 30 days ago, changes of many contacts that ended a day ago, and the rows of
+old imports.`,
+    async work({ db, signal, log, activityDays }) {
+      checkActivityDays(activityDays)
+      const steps = {
+        'sign-ins that ended': () =>
+          db.deleteFrom('userSessions').where('expiresAt', '<', new Date()).execute(),
+        'old entries of the activity log': () => forgetActivity(db, activityDays),
+        'values of deleted contact fields': () => eraseOldFields(db),
+        'old changes of many contacts': () => forgetBulkChanges(db),
+        'rows of old imports': () => forgetOldImports(db),
+      }
+      let good = true
+      for (const [what, step] of Object.entries(steps)) {
+        if (signal.aborted) break
+        try {
+          await step()
+          log.log(`Done: ${what}`)
+        } catch (error) {
+          // One problem does not keep the rest.
+          good = false
+          log.error(`Could not delete the ${what}.`, error)
+        }
+      }
+      return good
+    },
+  },
+} satisfies Record<string, BackgroundCommand>
+
+export type BackgroundName = keyof typeof commands
+
+export const isBackground = (name = ''): name is BackgroundName => Object.hasOwn(commands, name)
+
+/** Between two parts, others can change a contact. */
+const pause = () => new Promise((resolve) => setTimeout(resolve, 10))
+
+/** Runs a command, or says that it is busy already. Gives whether everything went well. */
+export async function runBackground(
+  name: BackgroundName,
+  { log = console, ...tools }: Omit<Tools, 'log'> & { log?: Log },
+) {
+  const good = await runOnce(tools.db, name, () => commands[name].work({ ...tools, log }))
+  if (good !== 'busy') return good
+  log.log(`${name} is busy already, so this one stops.`)
+  return true
+}
+
+/** What the commands in the terminal do. */
+export async function backgroundCommand(name: BackgroundName, args: string[]) {
+  const { values } = parseArgs({ args, options: { help: { type: 'boolean', short: 'h' } } })
+  if (values.help) {
+    const { more }: BackgroundCommand = commands[name]
+    console.log(`${[describe(name), more].filter(Boolean).join('\n')}
+
+Vocator never does this by itself, so run it as often as you like, for example with a cron job.
+
+Usage:
+  ${name}
+
+Options:
+  -h, --help  Show this text
+
+When it is busy already, a second one stops right away. After an interruption, the next one goes on
+where it was.`)
+    return true
+  }
+  const stop = new AbortController()
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) process.once(signal, () => stop.abort())
+  const db = await openDatabase()
+  const good = await runBackground(name, {
+    ...{ db, signal: stop.signal, activityDays: config.activityDays },
+    openApp: () => createApp({ ...config, db }),
+  })
+  await db.destroy()
+  return good
+}

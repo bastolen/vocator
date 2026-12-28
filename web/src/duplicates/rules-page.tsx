@@ -18,6 +18,7 @@ import {
   List,
   ListItem,
   Menu,
+  Notice,
   Page,
   Stack,
   toast,
@@ -27,6 +28,7 @@ import {
 import { useEffect, useState } from 'react'
 import { fieldWords } from '../fields/words.ts'
 import { useQuickTask, useTask } from '../use-task.ts'
+import { WaitsFor } from '../waits-for.tsx'
 import { words } from '../words.ts'
 import { RuleForm } from './rule-form.tsx'
 import { useComparable, useRules, type DuplicateRule } from './use-duplicates.ts'
@@ -79,9 +81,14 @@ export function DuplicateRulesPage() {
   return (
     <Page title={text.title} intro={text.intro} actions={rules.length > 0 && add}>
       <Content {...answer}>
-        {({ rules }) =>
+        {({ rules, checking }) =>
           rules.length ? (
             <Stack>
+              {isBusy && !checking && (
+                <Notice>
+                  <WaitsFor command="duplicate:find" />
+                </Notice>
+              )}
               <p className="text-text-muted">{text.order}</p>
               <List>
                 {rules.map((rule, index) => (
@@ -89,6 +96,7 @@ export function DuplicateRulesPage() {
                     key={rule.id}
                     rule={rule}
                     name={nameOf(rule)}
+                    isChecking={checking}
                     isFirst={!index}
                     isLast={index === rules.length - 1}
                     onMove={(step) => void move(rule, step)}
@@ -125,6 +133,7 @@ export function DuplicateRulesPage() {
 function RuleLine({
   rule,
   name,
+  isChecking,
   isFirst,
   isLast,
   onMove,
@@ -132,6 +141,8 @@ function RuleLine({
 }: {
   rule: DuplicateRule
   name: string
+  /** Whether the command runs that compares the contacts with it. */
+  isChecking: boolean
   isFirst: boolean
   isLast: boolean
   onMove: (step: -1 | 1) => void
@@ -172,15 +183,15 @@ function RuleLine({
         <>
           {isFuzzy ? text.fuzzy : text.exact} ·{' '}
           {rule.action === 'update' ? text.updates : text.shows}
-          {!rule.works && <span className="block">{text.waitingText}</span>}
+          {!rule.works && <span className="block">{text.brokenText}</span>}
         </>
       }
       after={
         <span className="flex items-center gap-2">
           {!rule.works ? (
-            <Label>{text.waiting}</Label>
+            <Label>{text.broken}</Label>
           ) : (
-            !rule.checked && <Label>{text.checking}</Label>
+            !rule.checked && <Label>{isChecking ? text.checking : own.waiting}</Label>
           )}
           {items.length > 0 && (
             <Menu

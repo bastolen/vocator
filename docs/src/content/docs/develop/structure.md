@@ -43,8 +43,13 @@ sidebar:
 - **Filters and segments.** Both use the same rules. `rules.ts` has their shape and is also for the screens, and
   `rule-query.ts` makes a query of them. `segments.ts` has the routes. `segment-updates.ts` finds out who is in a
   segment, and only runs from the command `segment:update`.
-- **Many contacts at once.** `bulk-changes.ts` works in small parts in the background and keeps in the database how
-  far it is, so it goes on after a restart.
+- **Many contacts at once.** `bulk-changes.ts` works in small parts and keeps in the database how far it is. At most
+  500 contacts are done right away, and the command `bulk-change:run` does more.
+- **Commands on a schedule.** The server never works in the background, except for an import that someone started.
+  Work that can take long has a command in
+  `background-commands.ts`, and people choose when it runs. `runOnce` in `run-once.ts` makes sure that it runs once at a
+  time. Do such work in small parts, each in its own transaction, so an interrupted command can go on.
+  `commands.ts` has the name and description of every command, for `--help` and for the page in the settings.
 - **Duplicates.** `duplicates.ts` compares contacts, with `fuzzy.ts` for what does not matter, such as accents,
   and `duplicates-routes.ts` has the routes. `merge-contacts.ts` makes one contact of two. A new table with something
   about a contact also needs a place there, or merging loses it. Details from another system come in through

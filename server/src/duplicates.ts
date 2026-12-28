@@ -472,6 +472,26 @@ export async function duplicatesOf(db: Kysely<Database>, id: string, all = false
 
 const changedAtOnce = 200
 const scannedAtOnce = 500
+/** With no more contacts than this, nobody has to wait for the command `duplicate:find`. */
+const few = 500
+
+/** Looks at everything that waits when that is little. Otherwise the command `duplicate:find` does it. */
+export async function checkFew(db: Kysely<Database>, ways: PluginWays, country?: string) {
+  const { rows } = await sql<{ contacts: number; changed: number }>`
+    select (select count(*) from (select from contacts where known limit ${few + 1}) one)::int as contacts,
+      (select count(*) from (select from contacts_to_check limit ${few + 1}) one)::int as changed`.execute(db)
+  const { contacts, changed } = rows[0]!
+  if (contacts <= few) {
+    while (await checkSomeContacts(db, ways, country));
+  } else if (changed <= few) {
+    const check = () =>
+      db.transaction().execute(async (transaction) => {
+        await lockDuplicates(transaction)
+        return checkChanged(transaction, ways)
+      })
+    while (await check());
+  }
+}
 
 /**
  * Does a part of the work that waits: contacts that changed, and otherwise a rule that still has to go

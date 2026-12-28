@@ -133,9 +133,7 @@ test('all fields of a rule have to be the same, and empty fields only when someo
   const fourth = await made({ email: 'd@example.com', firstName: 'Ada' })
   const fifth = await made({ email: 'e@example.com', firstName: 'Ada' })
   const id = await rule(exact('first_name', 'birthdate'))
-  // The rule is newer than the contacts, so they are compared in the background.
-  expect(await pairsOf()).toEqual([])
-  await checkAll()
+  // The rule is newer than the contacts. There are only a few, so they are compared right away.
   expect(await pairsOf()).toEqual([pair(ada!, second!, 'rule')])
   expect(third).toBeTruthy()
 

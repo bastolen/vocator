@@ -1,0 +1,76 @@
+interface Command {
+  name: string
+  /** Whether people put it on a schedule, and do not only run it by hand. */
+  scheduled: boolean
+  /** What it does, for `--help` and for the page with commands in the settings. */
+  description: string
+  descriptions: Record<string, string>
+}
+
+/** Every command except `start`, because that is Vocator itself. */
+export const commands = [
+  {
+    ...{ name: 'segment:update', scheduled: true },
+    description: 'Fills the segments: it finds out who fits the rules now, and who does not any more.',
+    descriptions: { nl: 'Vult de segmenten: zoekt uit wie nu aan de regels voldoet, en wie niet meer.' },
+  },
+  {
+    ...{ name: 'bulk-change:run', scheduled: true },
+    description: 'Does the changes of more than 500 contacts at once that people started in Vocator.',
+    descriptions: {
+      nl: 'Doet de wijzigingen van meer dan 500 contacten tegelijk die mensen in Vocator zijn begonnen.',
+    },
+  },
+  {
+    ...{ name: 'duplicate:find', scheduled: true },
+    description: 'Looks for possible duplicates after a duplicate rule or a plugin changed something.',
+    descriptions: {
+      nl: 'Zoekt mogelijke dubbele contacten nadat een regel of een plugin iets heeft veranderd.',
+    },
+  },
+  {
+    ...{ name: 'cleanup:run', scheduled: true },
+    description: 'Deletes what Vocator does not keep, such as old sign-ins and old activity.',
+    descriptions: { nl: 'Verwijdert wat Vocator niet bewaart, zoals oude aanmeldingen en oude activiteit.' },
+  },
+  {
+    ...{ name: 'admin:create', scheduled: false },
+    description: 'Makes someone an administrator, who can do everything in Vocator.',
+    descriptions: { nl: 'Maakt iemand beheerder, die alles kan in Vocator.' },
+  },
+  {
+    ...{ name: 'user:two-step:reset', scheduled: false },
+    description: 'Takes away the second step of someone who lost their phone, passkeys and backup codes.',
+    descriptions: {
+      nl: 'Haalt de tweede stap weg van iemand die telefoon, passkeys en back-upcodes kwijt is.',
+    },
+  },
+  {
+    ...{ name: 'ip-list:disable', scheduled: false },
+    description: 'Lets every IP address open Vocator again, for when nobody on the list can get in.',
+    descriptions: { nl: 'Laat elk IP-adres Vocator weer openen, voor als niemand op de lijst erin kan.' },
+  },
+  {
+    ...{ name: 'plugin:list', scheduled: false },
+    description: 'Shows the plugins that are installed.',
+    descriptions: { nl: 'Toont de plugins die geïnstalleerd zijn.' },
+  },
+  {
+    ...{ name: 'plugin:add', scheduled: false },
+    description: 'Installs a plugin. Restart Vocator after it.',
+    descriptions: { nl: 'Installeert een plugin. Herstart Vocator daarna.' },
+  },
+  {
+    ...{ name: 'plugin:remove', scheduled: false },
+    description: 'Removes a plugin. Restart Vocator after it.',
+    descriptions: { nl: 'Verwijdert een plugin. Herstart Vocator daarna.' },
+  },
+] as const satisfies Command[]
+
+export type CommandName = (typeof commands)[number]['name']
+
+export const isCommand = (name = ''): name is CommandName =>
+  commands.some((command) => command.name === name)
+
+export const describe = (name: CommandName) =>
+  commands.find((command) => command.name === name)!.description

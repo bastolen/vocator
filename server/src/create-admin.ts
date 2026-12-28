@@ -5,6 +5,7 @@ import { emails } from '@vocator/emails'
 import type { z } from 'zod'
 import { record } from './activity.ts'
 import { createAuth, Email, Name, Password } from './auth.ts'
+import { describe } from './commands.ts'
 import { config } from './config.ts'
 import { createMail, openMailSettings, type Mail } from './mail.ts'
 import { createVault } from './secrets.ts'
@@ -12,7 +13,7 @@ import { createSettings } from './settings.ts'
 import { openDatabase } from './start.ts'
 import { makeAdmin } from './users.ts'
 
-const help = `Makes someone an administrator, who can do everything in Vocator.
+const help = `${describe('admin:create')}
 It asks for everything that you do not give as an option.
 
 Options:

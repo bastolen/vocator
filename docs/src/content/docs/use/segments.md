@@ -66,7 +66,7 @@ docker compose exec vocator vocator segment:update
 
 Until it runs, the rules of a new segment add nobody. The page shows when the segment was last updated, and says so
 when the rules changed after that. [Commands](../install/commands.md#update-segments) explains how to run it by
-itself, for example every hour.
+itself, for example every 15 minutes.
 
 ### How many people
 

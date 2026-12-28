@@ -139,6 +139,19 @@ test('shows how far a large change is, and stops it', async () => {
   await expect.element(progress).not.toBeInTheDocument()
 })
 
+test('a change that waits says which command does it', async () => {
+  await open({ answer: { ...change, done: 0, changed: 0, ended: false, waiting: true } })
+  await box(/Anna/).click()
+  await button('Tags').click()
+  await userEvent.keyboard('New{Enter}')
+  await button('Change 1 contact').click()
+  await expect.element(page.getByText('Waiting', { exact: true })).toBeVisible()
+  await expect.element(page.getByText('vocator bulk-change:run')).toBeVisible()
+  // Nothing moves yet.
+  await expect.element(page.getByRole('progressbar')).not.toBeInTheDocument()
+  await expect.element(button('Stop: Changing 120 contacts')).toBeVisible()
+})
+
 test('there is nothing to tick for someone who may only look', async () => {
   await open({ may: ['contacts.view'] })
   await expect.element(box(/Anna/)).not.toBeInTheDocument()

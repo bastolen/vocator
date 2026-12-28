@@ -30,6 +30,7 @@ administrator. After that, the setup is closed.
 
 ## What is next
 
+- [Put the commands on a schedule](commands.md#run-commands-on-a-schedule) that you need, and always `cleanup:run`.
 - [Open it to other people](domain.md), with your own domain and https.
 - [Set up email](settings.md#email), so Vocator can send invitations.
 - [Invite people](../use/users.md).

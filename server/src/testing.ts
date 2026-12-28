@@ -128,6 +128,7 @@ export async function startVocator({
   }
 
   return {
+    app,
     publicUrl,
     browser,
     visitor: browser(),

@@ -8,6 +8,7 @@ import { checkOwner, isOneOf, Matching, matching, noContact, TagNames } from './
 import { fail } from './errors.ts'
 import { createUser, notAllowed } from './permissions.ts'
 import type { PluginRules } from './rule-query.ts'
+import { isRunning } from './run-once.ts'
 import { recountGone } from './segment-uses.ts'
 
 declare module '@vocator/plugin-kit/server' {
@@ -53,10 +54,11 @@ const Delete = z.object({
 })
 const Id = z.object({ id: z.uuid() })
 
-/** How many contacts go in one transaction, so others never wait long for one of them. */
+/**
+ * How many contacts go in one transaction, so others never wait long for one of them. A change of no more
+ * than this happens right away. A larger one waits for the command `bulk-change:run`.
+ */
 const batch = 500
-/** A small change is ready within this time, so nobody sees it going on. */
-const patience = 1500
 
 interface Options {
   db: Kysely<Database>
@@ -65,6 +67,8 @@ interface Options {
   rules: PluginRules
   timeZone: () => Promise<string>
   actions: ContactActions
+  /** Looks for duplicates right away, when that is little work. */
+  checkFew: () => Promise<void>
 }
 
 const permissionFor = (kind: (typeof kinds)[number]) =>
@@ -95,29 +99,17 @@ export async function chosen(
 
 /** Changes many contacts at once, at `/auth/api/contacts/bulk`. */
 export function createBulkChanges(options: Options) {
-  const { db, allow, confirmChanges, actions } = options
+  const { db, allow, confirmChanges, actions, checkFew } = options
   const router = Router()
-  const working = new Map<string, Promise<void>>()
-  let stopped = false
-
-  /** Goes on with a change until it is ready. Another Vocator on the same database takes turns. */
-  function work(id: string) {
-    const known = working.get(id)
-    if (known) return known
-    const running = (async () => {
-      while (!stopped && (await nextBatch(db, id, actions))) {
-        // Between two parts, others can change a contact.
-        await new Promise((resolve) => setTimeout(resolve, 10))
-      }
-    })()
-      .catch(async (error) => {
-        console.error('A change of many contacts stopped.', error)
-        await db.transaction().execute((transaction) => end(transaction, id, 'failed'))
-      })
-      .catch((error) => console.error('Could not stop a change of many contacts.', error))
-      .finally(() => working.delete(id))
-    working.set(id, running)
-    return running
+  /** Does the next part. Gives whether there is more to do. */
+  async function work(id: string) {
+    try {
+      return await nextBatch(db, id, actions)
+    } catch (error) {
+      console.error('A change of many contacts stopped.', error)
+      await db.transaction().execute((transaction) => end(transaction, id, 'failed'))
+      return false
+    }
   }
 
   async function start(
@@ -128,7 +120,7 @@ export function createBulkChanges(options: Options) {
   ) {
     const permission = permissionFor(change.kind)
     const query = await chosen(db, user, target, permission, options)
-    const id = await db.transaction().execute(async (transaction) => {
+    const { id, total } = await db.transaction().execute(async (transaction) => {
       const { id } = await transaction
         .insertInto('bulkChanges')
         .values({ userId: user.id, change: JSON.stringify(change) as never, address })
@@ -148,11 +140,12 @@ export function createBulkChanges(options: Options) {
         .set({ total: Number(total) })
         .where('id', '=', id)
         .execute()
-      return id
+      return { id, total }
     })
-    let timer: NodeJS.Timeout
-    const enough = new Promise<void>((resolve) => (timer = setTimeout(resolve, patience)))
-    await Promise.race([work(id), enough]).finally(() => clearTimeout(timer))
+    if (total <= batch) {
+      while (await work(id));
+      await checkFew()
+    }
     return statusOf(db, user.id, id)
   }
 
@@ -223,20 +216,36 @@ export function createBulkChanges(options: Options) {
 
   return {
     router,
-    /** Goes on with what was not ready when Vocator stopped. */
-    async resume() {
-      const left = await db
-        .selectFrom('bulkChanges')
-        .select('id')
-        .where('endedAt', 'is', null)
-        .orderBy('id')
-        .execute()
-      for (const { id } of left) void work(id)
-    },
-    /** Waits until the contacts of now are saved. The rest comes after the next start. */
-    async stop() {
-      stopped = true
-      await Promise.all(working.values())
+    /** The command `bulk-change:run`. All changes take turns, so a small one never waits for a large one. */
+    async run(signal: AbortSignal, log: Pick<Console, 'log' | 'error'>) {
+      let good = true
+      let some = false
+      while (!signal.aborted) {
+        const open = await db
+          .selectFrom('bulkChanges')
+          .select('id')
+          .where('endedAt', 'is', null)
+          .orderBy('id')
+          .execute()
+        if (!open.length) break
+        some = true
+        for (const { id } of open) {
+          if (signal.aborted) break
+          if (await work(id)) continue
+          const { total, changed, problem } = await db
+            .selectFrom('bulkChanges')
+            .select(['total', 'changed', 'problem'])
+            .where('id', '=', id)
+            .executeTakeFirstOrThrow()
+          if (problem === 'failed') good = false
+          log.log(`${changed} of ${total} contacts changed${problem ? `, and then it ${problem}` : ''}`)
+        }
+        // Between two parts, others can change a contact.
+        await new Promise((resolve) => setTimeout(resolve, 10))
+      }
+      if (signal.aborted) log.log('Stopped. The next time goes on from here.')
+      else if (!some) log.log('There was nothing to change.')
+      return good
     },
   }
 }
@@ -265,7 +274,10 @@ async function statusOf(db: Kysely<Database>, userId: string, id: string) {
   if (!status) throw fail(404, 'This change does not exist.', 'no-bulk-change')
   const { change, endedAt, left, ...rest } = status
   const { kind } = change
-  return { ...rest, kind, done: rest.total - Number(left), ended: endedAt !== null }
+  const ended = endedAt !== null
+  // A small change is busy right away.
+  const waiting = !ended && rest.total > batch && !(await isRunning(db, 'bulk-change:run'))
+  return { ...rest, kind, done: rest.total - Number(left), ended, waiting }
 }
 
 /** Ends a change, and writes down how many contacts were deleted. */

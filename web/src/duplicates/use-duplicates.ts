@@ -19,11 +19,14 @@ export interface DuplicateRule {
 }
 
 export function useRules() {
-  const { data, ...answer } = useApi<{ rules: DuplicateRule[]; fields: ContactField[] }>(
-    '/duplicates/rules',
-  )
+  const { data, ...answer } = useApi<{
+    rules: DuplicateRule[]
+    fields: ContactField[]
+    /** Whether the command that compares the contacts runs now. */
+    checking: boolean
+  }>('/duplicates/rules')
   const fields = useTranslated(data?.fields)
-  return { ...answer, data: data && { rules: data.rules, fields: fields! } }
+  return { ...answer, data: data && { ...data, fields: fields! } }
 }
 
 /** A field that a rule can compare. */

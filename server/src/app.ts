@@ -20,10 +20,11 @@ import { addressesRouter, createAddresses } from './addresses.ts'
 import { createAuth } from './auth.ts'
 import { addPluginField, contactFieldsRouter, type FieldTypes } from './contact-fields.ts'
 import { addEvent } from './contact-events.ts'
+import { commandsRouter } from './commands-routes.ts'
 import { contactsRouter, contactWasActive, currentId } from './contacts.ts'
 import { openCountry } from './default-country.ts'
 import { createBulkChanges, type ContactActions } from './bulk-changes.ts'
-import { checkSomeContacts, type PluginWays, type Way } from './duplicates.ts'
+import { checkFew, checkSomeContacts, type PluginWays, type Way } from './duplicates.ts'
 import { duplicatesRouter } from './duplicates-routes.ts'
 import { saveContact } from './save-contact.ts'
 import { emailRequestsRouter, ownEmailRequestRouter } from './email-requests.ts'
@@ -239,7 +240,14 @@ export async function createApp({
   const zone = timeZone.current
   const actions: ContactActions = new Map()
   const { confirmChanges } = auth
-  const bulk = createBulkChanges({ db, allow, confirmChanges, rules, timeZone: zone, actions })
+  /** The change itself is saved by then, so a mistake here only means that `duplicate:find` does it. */
+  const checkNow = async () =>
+    checkFew(db, ways, await country.current()).catch((error) =>
+      console.error('Could not look for duplicate contacts.', error),
+    )
+  const bulk = createBulkChanges({
+    ...{ db, allow, confirmChanges, rules, timeZone: zone, actions, checkFew: checkNow },
+  })
   api.use('/contacts/bulk', bulk.router)
   const formats: ExportFormats = new Map()
   api.use(
@@ -247,13 +255,13 @@ export async function createApp({
     exportRouter({ db, allow, confirmChanges, rules, timeZone: zone, formats }),
   )
   api.use('/contacts', contactsRouter({ db, allow, fieldTypes, ways, rules, timeZone: zone }))
-  api.use('/duplicates', duplicatesRouter({ db, allow, ways, country: country.current }))
+  api.use('/duplicates', duplicatesRouter({ db, allow, ways, country: country.current, checkFew: checkNow }))
   api.use('/contacts', timelineRouter({ db, allow, rules }))
   const movers: Movers = new Map()
   api.use('/contacts', mergeRouter({ db, allow, ways, movers, rules }))
   const importSources: ImportSources = new Map()
   api.use('/imports', importsRouter({ db, allow, sources: importSources }))
-  api.use('/contact-fields', contactFieldsRouter({ db, allow, fieldTypes }))
+  api.use('/contact-fields', contactFieldsRouter({ db, allow, fieldTypes, checkFew: checkNow }))
   api.use('/segments', segmentsRouter({ db, allow, rules, timeZone: timeZone.current }))
   // Plugins start later, and add their blocks then.
   const maker = { publicUrl, plugins: createPluginBlocks() }
@@ -265,7 +273,8 @@ export async function createApp({
   api.use('/templates', templatesRouter({ db, allow, maker }))
   api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups))
   api.use('/addresses', adminOnly, auth.confirmChanges, addressesRouter(db, addresses))
-  api.use('/general', generalRouter({ db, allow, timeZone, country }))
+  api.use('/commands', commandsRouter(db, allow))
+  api.use('/general', generalRouter({ db, allow, timeZone, country, checkFew: checkNow }))
   api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings }))
   api.use(
     '/activity',
@@ -497,9 +506,9 @@ export async function createApp({
   app.use(handleError)
 
   return Object.assign(app, {
-    /** Changes of many contacts, which go on in the background. */
+    /** Changes of many contacts, for the command `bulk-change:run`. */
     bulk,
-    /** Does a part of the search for duplicates that waits, see `keepWorking`. */
+    /** Does a part of the search for duplicates that waits, for the command `duplicate:find`. */
     checkContacts: async () => checkSomeContacts(db, ways, await country.current()),
     /** Does a part of an import that waits. */
     importContacts: () => importSome(db, { fieldTypes, ways }),
