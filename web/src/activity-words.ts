@@ -356,6 +356,14 @@ const en = {
       label: 'Form deleted',
       sentence: (who, what) => `${who} deleted the form ${what}`,
     },
+    'entry.not-spam': {
+      label: 'Entry is not spam',
+      sentence: (who, what) => `${who} said that an entry of the form ${what} is not spam`,
+    },
+    'entry.deleted': {
+      label: 'Entry deleted',
+      sentence: (who, what) => `${who} deleted an entry of the form ${what}`,
+    },
     'contact.deleted': {
       label: 'Contacts deleted',
       sentence: (who, _what, { contacts }) =>
@@ -831,6 +839,15 @@ const nl: typeof en = {
     'form.deleted': {
       label: 'Formulier verwijderd',
       sentence: (who, what) => `${who} heeft het formulier ${what} verwijderd`,
+    },
+    'entry.not-spam': {
+      label: 'Inzending is geen spam',
+      sentence: (who, what) =>
+        `${who} heeft aangegeven dat een inzending van het formulier ${what} geen spam is`,
+    },
+    'entry.deleted': {
+      label: 'Inzending verwijderd',
+      sentence: (who, what) => `${who} heeft een inzending van het formulier ${what} verwijderd`,
     },
     'contact.deleted': {
       label: 'Contacten verwijderd',

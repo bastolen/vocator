@@ -23,8 +23,9 @@ import { words } from '../words.ts'
 import { keepNames } from './blocks.ts'
 import { FormEditor } from './form-editor.tsx'
 import { FormMenu } from './form-menu.tsx'
-import { FormPreview } from './form-preview.tsx'
 import { FormStatus } from './forms-page.tsx'
+import { FormPreview } from './form-preview.tsx'
+import { EntriesLink, PlaceButton } from './place-dialog.tsx'
 import { FormFieldsContext, useLoadFields } from './use-form-fields.ts'
 import { useSayForm } from './use-say-form.ts'
 import { formWords, type FormWords } from './words.ts'
@@ -37,6 +38,8 @@ interface Form {
   published: FormContent | null
   publishedRevision: string | null
   problems: FormProblem[]
+  /** Where visitors get it. */
+  address: string
 }
 
 const home: Home<FormContent, FormProblem> = {
@@ -110,11 +113,15 @@ function ReadForm({ form, reload }: Props) {
       back={lastAddress('/forms')}
       intro={<FormStatus published={published} changed={changed} />}
       actions={
-        <FormMenu
-          form={form}
-          onRenamed={reload}
-          onDeleted={() => navigate(lastAddress('/forms'))}
-        />
+        <>
+          <FormMenu
+            form={form}
+            onRenamed={reload}
+            onDeleted={() => navigate(lastAddress('/forms'))}
+          />
+          <EntriesLink id={form.id} />
+          <PlaceButton form={form} />
+        </>
       }
     >
       <FormPreview
@@ -201,6 +208,8 @@ function EditForm({ form, reload }: Props) {
               navigate(lastAddress('/forms'))
             }}
           />
+          <EntriesLink id={form.id} />
+          <PlaceButton form={form} />
           {published && changed && (
             <Button kind="second" onClick={() => setAsking('discard')}>
               {text.discard}
@@ -236,9 +245,9 @@ function EditForm({ form, reload }: Props) {
             content={content}
             published={known}
             // An Undo can go back to before it was published, when a name could still change.
-            onChange={({ blocks, texts }) =>
+            onChange={({ blocks, texts, after }) =>
               draft.change({
-                content: { ...draft.get().content, texts, blocks: keepNames(blocks, known) },
+                content: { ...draft.get().content, texts, after, blocks: keepNames(blocks, known) },
               })
             }
             problems={shown}

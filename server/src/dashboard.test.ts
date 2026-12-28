@@ -3,7 +3,8 @@ import express from 'express'
 import { sql } from 'kysely'
 import { afterAll, beforeEach, expect, onTestFinished, test, vi } from 'vitest'
 import { createDashboard, forgetResults, type LoadTools, type Source } from './dashboard.ts'
-import type { DashboardSegment, NewContacts } from './dashboard-parts.ts'
+import type { DashboardEntry, DashboardSegment, NewContacts } from './dashboard-parts.ts'
+import { formAfter, formTexts } from './form-content.ts'
 import { createAllow, createUser } from './permissions.ts'
 import { createTestDatabase, startVocator, type Send } from './testing.ts'
 
@@ -11,7 +12,7 @@ const { db, drop } = await createTestDatabase()
 afterAll(drop)
 beforeEach(async () => {
   await sql`
-    truncate dashboard_results, contacts, contact_imports, segments, activity, command_runs cascade`.execute(db)
+    truncate dashboard_results, contacts, contact_imports, segments, activity, command_runs, forms cascade`.execute(db)
 })
 
 const vocator = await startVocator({ db })
@@ -110,14 +111,14 @@ test('everyone only sees the parts of pages that they may open', async () => {
   const partsOf = async (send: Send) => (await send('/auth/api/dashboard')).json()
   expect(await partsOf(admin)).toEqual({
     bar: true,
-    parts: ['attention', 'segments', 'imports', 'activity'],
+    parts: ['attention', 'segments', 'imports', 'form-entries', 'activity'],
   })
   const nobody = await vocator.logInWithRole({})
   expect(await partsOf(nobody)).toEqual({ bar: false, parts: [] })
   const reader = await vocator.logInWithRole({ 'segments.view': 'all' })
   expect(await partsOf(reader)).toEqual({ bar: false, parts: ['segments'] })
 
-  for (const part of ['new-contacts', 'attention', 'imports', 'activity']) {
+  for (const part of ['new-contacts', 'attention', 'imports', 'form-entries', 'activity']) {
     expect((await reader(`/auth/api/dashboard/parts/${part}`)).status).toBe(403)
     const counted = await reader(`/auth/api/dashboard/parts/${part}/count`, { json: {} })
     expect(counted.status).toBe(403)
@@ -321,4 +322,44 @@ test('numbers of another version do not show, and old ones go away', async () =>
   await makeOlder(61)
   await forgetResults(db)
   expect(await db.selectFrom('dashboardResults').selectAll().execute()).toHaveLength(0)
+})
+
+test('form entries show the newest ones, and a contact only to who may see it', async () => {
+  const content = { format: 1, blocks: [], texts: formTexts.en, after: formAfter.en } as const
+  const { id: formId } = await db
+    .insertInto('forms')
+    .values({
+      ...{ name: 'Open day', draft: content, published: content, revision: 'a' },
+      ...{ publishedRevision: 'a', publishedAt: new Date(), createdBy: null, changedBy: null },
+    } as never)
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  const limited = { 'forms.view': 'all', 'entries.view': 'all', 'contacts.view': 'own' } as const
+  const owner = await vocator.logInWithRole(limited)
+  const { 'contacts.view': _contacts, ...onlyEntries } = limited
+  const reader = await vocator.logInWithRole(onlyEntries)
+  const mine = await addContact({ firstName: 'Ada', ownerId: await idOf(owner) })
+  const other = await addContact({ firstName: 'Bob' })
+  const add = (days: number, contactId: string | null, spam: string[] | null = null) =>
+    db
+      .insertInto('formEntries')
+      .values({
+        ...{ formId, contactId, spam, createdAt: ago(days), visit: crypto.randomUUID() },
+        answers: { secret: 'wheelchair' },
+      } as never)
+      .execute()
+  await add(0, null, ['trap'])
+  await add(1, mine.id)
+  await add(2, other.id)
+  await add(3, null)
+  for (const days of [6, 5, 4]) await add(days, null)
+
+  const namesFor = async (send: Send) =>
+    (await count(send, 'form-entries')).data.map(({ contact }: DashboardEntry) => contact)
+  expect(await namesFor(admin)).toEqual(['Ada', 'Bob', null, null, null])
+  expect(await namesFor(owner)).toEqual(['Ada', null, null, null, null])
+  expect(await namesFor(reader)).toEqual([null, null, null, null, null])
+  const { data } = await count(admin, 'form-entries')
+  expect(data[0]).toMatchObject({ form: { id: formId, name: 'Open day' } })
+  expect(JSON.stringify(data)).not.toContain('wheelchair')
 })

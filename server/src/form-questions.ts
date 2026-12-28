@@ -1,5 +1,6 @@
-import type { FormQuestion } from '@vocator/plugin-kit/server'
-import type { FieldType } from './field-types.ts'
+import type { FormQuestion, FormTools } from '@vocator/plugin-kit/server'
+import type { FieldType, FieldValue } from './field-types.ts'
+import { readValue } from './field-values.ts'
 import { formLeaves, type FormBlock, type PluginQuestion } from './form-content.ts'
 import type { FormProblem } from './form-problems.ts'
 import { reasonOf } from './plugin-blocks.ts'
@@ -14,6 +15,10 @@ export interface PluginQuestions {
   /** What holds the answer, or nothing when the plugin is not there. */
   baseOf(block: PluginQuestion): FieldType | undefined
   findProblems(blocks: FormBlock[]): FormProblem[]
+  /** The question for visitors. Throws when the plugin makes a mistake. */
+  draw(block: PluginQuestion, tools: FormTools): string
+  /** The answer in what someone sent. Throws when it is not right. */
+  read(block: PluginQuestion, sent: string[]): FieldValue | null
 }
 
 export function createPluginQuestions(): PluginQuestions {
@@ -34,6 +39,19 @@ export function createPluginQuestions(): PluginQuestions {
     }
   }
   return {
+    draw(block, tools) {
+      const question = find(block)!
+      return question.draw(question.settings.parse(block.settings), tools)
+    },
+    read(block, sent) {
+      const { base: type, settings, read } = find(block)!
+      const given = read ? read(sent, settings.parse(block.settings)) : (sent[0] ?? null)
+      // The options are up to the plugin, so any text is one.
+      if (type !== 'choice' && type !== 'choices') return readValue({ type }, given)
+      const values = [given ?? []].flat().map(String).filter(Boolean)
+      if (type === 'choice') return readValue({ type: 'text' }, values[0] ?? null)
+      return values.length ? values.slice(0, 500) : null
+    },
     add: (plugin, key, question) => void known.set(`${plugin}/${key}`, question),
     baseOf: (block) => find(block)?.base,
     findProblems: (blocks) =>

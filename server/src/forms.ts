@@ -54,19 +54,29 @@ interface Options {
   db: Kysely<Database>
   allow: PluginContext['allow']
   questions: PluginQuestions
+  publicUrl: string
 }
 
 /** The routes of forms, at `/auth/api/forms`. */
-export function formsRouter({ db, allow, questions }: Options) {
+export function formsRouter({ db, allow, questions, publicUrl }: Options) {
   const router = Router()
 
-  router.get('/', allow('forms.view'), async (_request, response) => {
+  router.get('/', allow('forms.view'), async ({ user }, response) => {
     const forms = await db
       .selectFrom('forms')
       .leftJoin('users', 'users.id', 'forms.changedBy')
       .select(['forms.id', 'forms.name', 'changedAt', 'publishedAt', 'users.name as changedBy'])
       .select(sql<boolean>`published_revision is distinct from revision`.as('changed'))
       .select(sql<boolean>`published is not null`.as('published'))
+      .$if(user.may('entries.view'), (query) =>
+        query.select(({ selectFrom }) =>
+          selectFrom('formEntries')
+            .select(sql<number>`count(*)::int`.as('count'))
+            .whereRef('formId', '=', 'forms.id')
+            .where('spam', 'is', null)
+            .as('entries'),
+        ),
+      )
       .orderBy((row) => row.fn('lower', ['forms.name']))
       .orderBy('forms.id')
       .execute()
@@ -100,7 +110,11 @@ export function formsRouter({ db, allow, questions }: Options) {
       .where('forms.id', '=', id)
       .executeTakeFirst()
     if (!form) throw noForm()
-    response.json({ ...form, problems: await problemsOf(db, form.draft) })
+    response.json({
+      ...{ ...form, problems: await problemsOf(db, form.draft) },
+      /** Where visitors get it. */
+      address: `${publicUrl}/e/forms/${id}`,
+    })
   })
 
   // The draft saves by itself, so this is not in the activity log.
@@ -229,6 +243,17 @@ export function formsRouter({ db, allow, questions }: Options) {
   router.delete('/:id', allow('forms.delete'), async (request, response) => {
     const { id } = Id.parse(request.params)
     await db.transaction().execute(async (transaction) => {
+      // Nobody can send it any more from here on.
+      await transaction.selectFrom('forms').select('id').where('id', '=', id).forUpdate().execute()
+      const entry = await transaction
+        .selectFrom('formEntries')
+        .select('id')
+        .where('formId', '=', id)
+        .executeTakeFirst()
+      if (entry && !request.user.may('entries.delete')) {
+        const text = 'This form has entries, and you may not delete those.'
+        throw fail(403, text, 'form-has-entries')
+      }
       const form = await transaction
         .deleteFrom('forms')
         .where('id', '=', id)

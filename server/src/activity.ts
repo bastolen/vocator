@@ -89,6 +89,8 @@ export const kinds = [
   'form.published',
   'form.discarded',
   'form.deleted',
+  'entry.not-spam',
+  'entry.deleted',
   'contact.deleted',
   'contact.merged',
   'contact.imported',

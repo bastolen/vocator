@@ -40,6 +40,7 @@ const Details = Change.omit({ ownerId: true })
 
 /** A plugin has no role, and sensitive fields are closed to it. */
 const software = { may: () => false } satisfies Pick<User, 'may'>
+const everything = { may: () => true } satisfies Pick<User, 'may'>
 
 export interface Tools {
   fieldTypes: FieldTypes
@@ -50,6 +51,8 @@ export interface Tools {
   app?: AppName & Pick<User, 'may'>
   /** The import that has them, and the colleague who started it. */
   from?: { user: User; id: string; name: string }
+  /** The form that someone sent. It can fill in every field, because an administrator chose those. */
+  form?: { id: string; name: string; entry: string }
   /** Refuses people who are not there yet, or who are there already. */
   only?: 'add' | 'update'
   /** The ID in Vocator of who it is about. Nothing else decides then who is meant. */
@@ -180,7 +183,7 @@ export function saveContact(
 }
 
 async function save(db: Kysely<Database>, given: NewContactDetails, tools: Tools) {
-  const { ways, plugin, app, from, known } = tools
+  const { ways, plugin, app, from, form, known } = tools
   if (!known) {
     await lockDuplicates(db)
     await lockFields(db)
@@ -196,6 +199,7 @@ async function save(db: Kysely<Database>, given: NewContactDetails, tools: Tools
     plugin,
     ...(app && { app: { id: app.id, name: app.name } }),
     ...(from && { import: { id: from.id, name: from.name } }),
+    ...(form && { form }),
   }
 
   if (decision.status === 'refused') {
@@ -222,12 +226,16 @@ async function save(db: Kysely<Database>, given: NewContactDetails, tools: Tools
     await addEvent(db, {
       ...{ contactId: id, kind: 'contact.added', userId: user?.id, details: { match, ...why } },
     })
+    if (form) await addEvent(db, { contactId: id, kind: 'form.sent', details: { form } })
     return finish({ ...details, id }, 'added', decision.candidates)
   }
 
   const { contact, emptied, changed, isSame, candidates } = decision
   // The same details again change nothing, so nobody looks as if they were changed today.
-  if ((from || app) && isSame) {
+  if ((from || app || form) && isSame) {
+    if (form) {
+      await addEvent(db, { contactId: contact.id, kind: 'form.sent', details: { match, form } })
+    }
     const possibleDuplicates = known ? [] : await duplicatesOf(db, contact.id)
     return { status: 'updated' as const, id: contact.id, possibleDuplicates, isSame }
   }
@@ -244,7 +252,10 @@ async function save(db: Kysely<Database>, given: NewContactDetails, tools: Tools
   const removedTags = await removeTagsFrom(db, contact.id, removeTags)
   const addedTags = await addTagsTo(db, contact.id, addTags)
   const all = { ...changed, addedTags, removedTags }
-  await addChange(db, contact.id, all, user?.id, { match, ...why })
+  if (form) {
+    const details = { ...all, match, form }
+    await addEvent(db, { contactId: contact.id, kind: 'form.sent', details })
+  } else await addChange(db, contact.id, all, user?.id, { match, ...why })
   const after = { ...contact, ...values, fields: { ...contact.fields, ...details.fields } }
   for (const name of emptied) delete after.fields[name]
   return finish(after, 'updated', candidates)
@@ -277,7 +288,7 @@ export interface Ready {
 
 export function readDetails(
   given: NewContactDetails,
-  { fieldTypes, from, app }: Pick<Tools, 'fieldTypes' | 'from' | 'app'>,
+  { fieldTypes, from, app, form }: Pick<Tools, 'fieldTypes' | 'from' | 'app' | 'form'>,
   { fields }: Rules,
 ): Ready | Refused {
   const parsed = Details.safeParse(given)
@@ -287,12 +298,16 @@ export function readDetails(
   }
   const { addTags = [], removeTags = [], fields: custom = {}, ...rest } = parsed.data
   const values = withoutMissing(rest)
-  const user = from?.user ?? app ?? software
+  const user = from?.user ?? app ?? (form ? everything : software)
   const read = (isNew: boolean) => readValues(fields, custom, user, isNew, fieldTypes)
   try {
     const filled = read(false)
     const details: Comparable = { ...nobody, ...values, fields: withoutEmpty(filled) }
-    return { ...{ details, values, addTags, removeTags, filled }, checkNew: () => read(true) }
+    return {
+      ...{ details, values, addTags, removeTags, filled },
+      // A visitor cannot know what else colleagues want to have, so a form always adds someone.
+      checkNew: () => (form ? undefined : read(true)),
+    }
   } catch (error) {
     return refusalOf(error)
   }

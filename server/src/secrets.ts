@@ -1,3 +1,4 @@
+import { createHmac, timingSafeEqual } from 'node:crypto'
 import type { Database } from '@vocator/plugin-kit/server'
 import { parseEnvelope, symmetricDecrypt, symmetricEncrypt } from 'better-auth/crypto'
 import type { Kysely } from 'kysely'
@@ -38,6 +39,33 @@ export function createVault(secret: string) {
     encrypt: (data: string) => symmetricEncrypt({ key, data }),
     decrypt: (data: string) => symmetricDecrypt({ key, data }),
     hasNewestSecret: (data: string) => parseEnvelope(data)?.version === newest,
+  }
+}
+
+/**
+ * Signs what a browser keeps for a while, so nobody can change it. It is not secret. `purpose` makes sure
+ * that something signed for one thing does not count for another.
+ */
+export function createSigner(secret: string, purpose: string) {
+  const keys = readSecrets(secret).map(({ value }) =>
+    createHmac('sha256', value).update(`vocator ${purpose}`).digest(),
+  )
+  const sign = (key: Buffer, text: string) => createHmac('sha256', key).update(text).digest()
+  return {
+    sign(value: unknown) {
+      const text = Buffer.from(JSON.stringify(value)).toString('base64url')
+      return `${text}.${sign(keys[0]!, text).toString('base64url')}`
+    },
+    /** What was signed, also with an older secret, or nothing when it is not right. */
+    read(signed: string): unknown {
+      const [text = '', signature = ''] = signed.split('.')
+      const given = Buffer.from(signature, 'base64url')
+      const isRight = keys.some((key) => {
+        const right = sign(key, text)
+        return right.length === given.length && timingSafeEqual(right, given)
+      })
+      return isRight ? JSON.parse(Buffer.from(text, 'base64url').toString()) : undefined
+    },
   }
 }
 

@@ -38,7 +38,8 @@ Whoever may edit or delete can also view.
 | **Segments** | See the rules of [segments](segments.md) and how many people are in them. To see who, someone also needs **View** for contacts | Make, change and copy segments, and add or remove people by hand | Delete a segment |
 | **Emails** | See every email with its versions, copy the HTML, and see every picture | Make, change, copy and publish emails, send tests, and add pictures | Delete an email with all its versions, and pictures |
 | **Patterns** | See every pattern and where it is used, and insert them in emails | Make, change and rename patterns. To make or publish a synced one, someone also needs **Edit** for emails | Delete a pattern |
-| **Forms** | See every form | Make, change, rename and publish forms | Delete a form |
+| **Forms** | See every form | Make, change, rename and publish forms | Delete a form. When it has entries, someone also needs **Delete** for form entries |
+| **Form entries** | See [what people sent](form-entries.md), with their IP address | Say that an entry is not spam. It can then add or change any contact | Delete an entry |
 | **Users** | See who can sign in, and with which role | Invite and change people, also the email address of others and their own, decide about [email change requests](users.md#email-change-requests), switch people off, and send a link for a new password | Delete anyone, except administrators |
 | **General settings** | See the [time zone](segments.md#time-zone), the [default country](duplicates.md#exact-or-fuzzy) and when [commands](../install/commands.md) ran | Choose the time zone and the country | |
 | **Email** | See which [service and sender](email.md) Vocator uses for email | Change them. Whoever manages that service can read the links to sign in | |

@@ -1,6 +1,7 @@
 import { api } from '@vocator/plugin-kit/screen'
 import { useCallback, useEffect, useState } from 'react'
 import type { ContactChanges } from '../../../server/src/contact-events.ts'
+import type { ShownAnswer } from '../../../server/src/form-entries.ts'
 import type { SegmentMove } from '../../../server/src/segment-uses.ts'
 
 /** Something that happened with a contact. */
@@ -13,13 +14,17 @@ export interface ContactEvent {
   userName: string | null
   /** The name of another contact that it is about, when this person may see it. */
   other?: string | null
-  details: Omit<ContactChanges, 'import'> & Partial<SegmentMove> & {
+  /** What someone filled in, when this person may see entries. */
+  answers?: ShownAnswer[]
+  details: Omit<ContactChanges, 'import' | 'form'> & Partial<SegmentMove> & {
     what?: string
     detail?: string
     /** What caused it, in the words of a plugin. */
     why?: string
     /** With the ID when this person can open it. */
     import?: { id?: string; name: string }
+    /** With the IDs when this person can open the entry. */
+    form?: { id?: string; name: string; entry?: string }
   }
   note: string | null
   changedAt: string | null
@@ -27,7 +32,7 @@ export interface ContactEvent {
   mayDelete: boolean
 }
 
-export type Only = '' | 'people' | 'notes' | 'changes' | 'segments' | 'plugins'
+export type Only = '' | 'people' | 'notes' | 'changes' | 'segments' | 'forms' | 'plugins'
 
 interface Answer {
   events: ContactEvent[]

@@ -10,6 +10,7 @@ const en = {
     notes: 'Notes',
     changes: 'Changes',
     segments: 'Segments',
+    forms: 'Forms',
     plugins: 'From plugins',
   },
   nothing: 'Nothing here yet.',
@@ -23,6 +24,10 @@ const en = {
   allFolded: 'Everything is closed',
   showChanges: 'Show changes',
   hideChanges: 'Hide changes',
+  showAnswers: 'Show answers',
+  hideAnswers: 'Hide answers',
+  /** Above what changed, under the answers. */
+  inContact: 'Changed in this contact',
 
   // What happened. Who did it, or what caused it, has a place of its own.
   added: 'Added to contacts',
@@ -46,6 +51,8 @@ const en = {
       other: `Exported in a file with ${shown} contacts`,
     }),
   anotherContact: 'another contact',
+  /** With the name of the form. */
+  sent: (form: string) => `Sent the form ${form}`,
   /** What the merged contact had, and what did not stay. */
   notKept: 'Did not stay',
 
@@ -57,6 +64,9 @@ const en = {
   /** With the name of the file. */
   byImport: 'Import ',
   /** Another system, which used the API. */
+  byForm: 'Form',
+  /** The link to what someone sent. */
+  entry: 'Form entry',
   byApp: (app: string) => `App ${app}`,
   byPlugin: (plugin: string) => `Plugin ${plugin}`,
   unknown: 'Not recorded',
@@ -112,6 +122,7 @@ const nl: typeof en = {
     notes: 'Notities',
     changes: 'Wijzigingen',
     segments: 'Segmenten',
+    forms: 'Formulieren',
     plugins: 'Van plugins',
   },
   nothing: 'Hier staat nog niets.',
@@ -125,6 +136,9 @@ const nl: typeof en = {
   allFolded: 'Alles is gesloten',
   showChanges: 'Wijzigingen tonen',
   hideChanges: 'Wijzigingen verbergen',
+  showAnswers: 'Antwoorden tonen',
+  hideAnswers: 'Antwoorden verbergen',
+  inContact: 'Gewijzigd in dit contact',
 
   added: 'Toegevoegd aan contacten',
   changed: 'Gegevens gewijzigd',
@@ -147,6 +161,7 @@ const nl: typeof en = {
       other: `Geëxporteerd in een bestand met ${shown} contacten`,
     }),
   anotherContact: 'een ander contact',
+  sent: (form) => `Verstuurde het formulier ${form}`,
   notKept: 'Niet gebleven',
 
   fitsRules: 'Past bij de regels',
@@ -154,6 +169,8 @@ const nl: typeof en = {
   byHand: 'Met de hand',
   byMerging: 'Door contacten samen te voegen',
   byImport: 'Import ',
+  byForm: 'Formulier',
+  entry: 'Inzending',
   byApp: (app) => `App ${app}`,
   byPlugin: (plugin) => `Plugin ${plugin}`,
   unknown: 'Niet vastgelegd',

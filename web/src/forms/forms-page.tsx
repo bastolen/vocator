@@ -23,6 +23,7 @@ import { usePhone } from '../use-phone.ts'
 import { useWhen } from '../when.ts'
 import { words } from '../words.ts'
 import { FormMenu } from './form-menu.tsx'
+import { entryWords } from './entry-words.ts'
 import { formWords } from './words.ts'
 
 export interface FormRow {
@@ -33,6 +34,8 @@ export interface FormRow {
   changed: boolean
   changedAt: string
   changedBy: string | null
+  /** How many people sent it, without suspected spam. Only for who may see entries. */
+  entries?: number
 }
 
 const statuses = ['draft', 'published', 'changed'] as const
@@ -59,7 +62,9 @@ export function FormsPage() {
   const phone = usePhone()
   const when = useWhen()
   const openOver = useOpenOver()
-  const mayEdit = useUser().may('forms.edit')
+  const { may } = useUser()
+  const mayEdit = may('forms.edit')
+  const entry = useWords(entryWords)
   const forms = useApi<FormRow[]>('/forms')
   const { values, words: wanted, typed, type, change } = useListAddress()
   const status = statuses.find((status) => status === values.get('status'))
@@ -164,7 +169,7 @@ export function FormsPage() {
                   }}
                   columns={[
                     {
-                      ...{ id: 'name', title: text.name, width: '41%', sortable: true },
+                      ...{ id: 'name', title: text.name, width: may('entries.view') ? '32%' : '41%', sortable: true },
                       cell: ({ id, name }) => (
                         <TextLink alone to={`/forms/${id}`} className="text-[15px] text-text">
                           <bdi>{name}</bdi>
@@ -175,8 +180,24 @@ export function FormsPage() {
                       ...{ id: 'status', title: text.status, width: '24%' },
                       cell: (form) => <FormStatus {...form} />,
                     },
+                    ...(may('entries.view')
+                      ? [
+                          {
+                            ...{ id: 'entries', title: entry.entries, width: '13%' },
+                            cell: ({ id, name, entries = 0 }: FormRow) => (
+                              <TextLink
+                                alone
+                                to={`/forms/${id}/entries`}
+                                aria-label={entry.entriesOf(`\u2068${name}\u2069`, number(entries))}
+                              >
+                                {number(entries)}
+                              </TextLink>
+                            ),
+                          },
+                        ]
+                      : []),
                     {
-                      ...{ id: 'changed', title: text.lastChanged, width: '28%', sortable: true },
+                      ...{ id: 'changed', title: text.lastChanged, width: may('entries.view') ? '24%' : '28%', sortable: true },
                       cell: (form) => (
                         <span className="text-text-muted">{lastChange(form)}</span>
                       ),

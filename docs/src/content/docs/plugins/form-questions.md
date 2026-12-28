@@ -1,6 +1,6 @@
 ---
-title: Questions for forms
-description: Add your own kind of question to forms.
+title: Questions and spam checks for forms
+description: Add your own kind of question to forms, or your own check for spam.
 sidebar:
   order: 7
 ---
@@ -9,10 +9,6 @@ A plugin can add questions to the [form builder](../use/forms.md). They are in t
 under the title of your plugin. Vocator does the title, the help text, required, the contact field, the dragging, the
 keyboard and undo. You make the part below the title, in three places.
 [examples/hello](https://github.com/bastolen/vocator/tree/main/examples/hello) has a question that you can copy.
-
-:::note
-Visitors cannot fill in forms yet. What a plugin does with their answer comes together with that.
-:::
 
 ## The name
 
@@ -70,6 +66,15 @@ const plugin: ServerPlugin = ({ addFormQuestion }) => {
     settings: z.object({ highest: z.string() }),
     findProblems: ({ highest }) =>
       highest ? [] : [{ text: 'say what 5 means.', texts: { nl: 'schrijf wat 5 betekent.' } }],
+    draw: ({ highest }, { name, id, attributes, sent, text }) =>
+      `<input type="number" min="1" max="5" id="${id}" name="${name}" value="${text(sent[0] ?? '')}" ${attributes}>
+       <small>5: ${text(highest)}</small>`,
+    read: ([sent = '']) => {
+      if (!sent) return null
+      const level = Number(sent)
+      if (![1, 2, 3, 4, 5].includes(level)) throw new Error('Choose 1 to 5.')
+      return level
+    },
   })
 }
 ```
@@ -78,6 +83,23 @@ const plugin: ServerPlugin = ({ addFormQuestion }) => {
 | --- | --- |
 | `settings` | Checks what is stored, such as with [Zod](https://zod.dev). It also has to accept a question that is not finished |
 | `findProblems` | What someone still has to do. Until then, nobody can publish the form |
+| `draw` | The part below the title for visitors, as HTML |
+| `read` | Makes the answer of what the browser sent, or `null` when it is empty. Throw an error when it is not right. Without it, Vocator reads the first value by the `base` |
+
+`draw` gets:
+
+| Part | What it is for |
+| --- | --- |
+| `name` | The `name` of every field |
+| `id` | The `id` of the field, or the start of it when there are more. The title points to it |
+| `attributes` | Put these on every field. They say that it is required, and connect the help text and the error |
+| `sent` | What someone filled in before, when another answer was not right |
+| `text(…)` | Makes a text safe for in HTML |
+
+:::caution
+Put everything that people wrote in the HTML with `text(…)`, also the settings. Scripts, and styles and pictures from
+elsewhere, do not work in a form.
+:::
 
 :::caution
 When you change the settings in a new version of your plugin, keep accepting the old ones. They are in forms that people
@@ -86,3 +108,30 @@ made before.
 
 Without your plugin, the question stays in its place with the name of the plugin. People can move or delete it, and they
 have to delete it before they publish.
+
+## Look for spam
+
+A plugin can also look at each [entry](../use/form-entries.md#spam) before it goes to a contact.
+
+```json title="package.json"
+"vocator": {
+  "spamChecks": [
+    { "key": "links", "title": "Many links", "titles": { "nl": "Veel links" } }
+  ]
+}
+```
+
+```ts title="src/server.ts"
+const plugin: ServerPlugin = ({ addSpamCheck }) => {
+  addSpamCheck('links', ({ answers }) =>
+    Object.values(answers).some((answer) => String(answer).split('https://').length > 3),
+  )
+}
+```
+
+Give `true` for spam. The entry then waits on the tab **Spam** with the title of your check. You get the `form`, the
+`answers` by the name of the question, the IP `address`, the `page` and how many `seconds` someone took. Answers for
+sensitive contact fields are not in it.
+
+Vocator only asks you when its own checks found nothing. It waits at most five seconds. When your check fails or takes
+longer, the entry is not spam.

@@ -76,6 +76,14 @@ export interface PluginComparison {
   types: FieldType[]
 }
 
+/** Something that looks for spam in forms. What it does is in the code of the plugin. */
+export interface PluginSpamCheck {
+  key: string
+  /** Why an entry is spam, such as "Known by Filter". */
+  title: string
+  titles: Record<string, string>
+}
+
 /** Where people can import contacts from, next to a file. What it does is in the code of the plugin. */
 export interface PluginImportSource {
   key: string
@@ -178,6 +186,10 @@ export interface ActivityKind {
  *
  *   "questions": [{ "key": "mood", "title": "Mood", "base": "text" }]
  *
+ * It can look for spam in the entries of forms. The title says why something is spam:
+ *
+ *   "spamChecks": [{ "key": "words", "title": "Words of spammers" }]
+ *
  * It can also add parts to pages of Vocator. `partPlaces` has the places:
  *
  *   "parts": [{ "place": "contact.card", "key": "orders", "title": "Orders", "permission": "view" }]
@@ -233,6 +245,7 @@ export interface Plugin extends PluginPermissions {
   menu: PluginMenu
   blocks: PluginBlockInfo[]
   questions: PluginQuestionInfo[]
+  spamChecks: PluginSpamCheck[]
   parts: PluginPart[]
   fieldTypes: PluginFieldType[]
   contactEvents: PluginContactEvent[]
@@ -334,6 +347,8 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
           ? 'A plugin with types of fields needs screen.tsx.'
           : vocator.comparisons?.length && !existsSync(serverFile)
             ? 'A plugin with comparisons needs server.ts.'
+            : vocator.spamChecks?.length && !existsSync(serverFile)
+            ? 'A plugin with spam checks needs server.ts.'
             : vocator.rules?.length && !existsSync(serverFile)
               ? 'A plugin with rules needs server.ts.'
               : vocator.contactActions?.length && !existsSync(serverFile)
@@ -405,6 +420,9 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
         })),
       }),
     ),
+    spamChecks: (problem ? [] : ((vocator as Manifest).spamChecks ?? [])).map(
+      ({ key, title, titles = {} }) => ({ key, title, titles }),
+    ),
     comparisons: (problem ? [] : ((vocator as Manifest).comparisons ?? [])).map(
       ({ key, title, titles = {}, types }) => ({ key, title, titles, types: types as FieldType[] }),
     ),
@@ -448,6 +466,7 @@ interface Manifest {
     permission?: string
   }[]
   fieldTypes?: { key: string; title: string; titles?: Record<string, string>; base: string }[]
+  spamChecks?: { key: string; title: string; titles?: Record<string, string> }[]
   comparisons?: { key: string; title: string; titles?: Record<string, string>; types: string[] }[]
   importSources?: {
     key: string
@@ -580,6 +599,18 @@ function findQuestionMistake({ questions = [], permissions = [] }: Manifest) {
     if (permission && !permissions.some((known) => known.key === permission)) {
       return `There is no permission "${permission}" for the question "${key}".`
     }
+    keys.add(key)
+  }
+}
+
+function findSpamCheckMistake({ spamChecks = [] }: Manifest) {
+  const keys = new Set<string>()
+  for (const { key, title } of spamChecks) {
+    if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
+      return `"${key}" cannot be the key of a spam check.`
+    }
+    if (keys.has(key)) return `The spam check "${key}" is there twice.`
+    if (!title) return `The spam check "${key}" has no title.`
     keys.add(key)
   }
 }
@@ -763,6 +794,7 @@ function findMistake(manifest: Manifest) {
     findMenuMistake(manifest) ??
     findBlockMistake(manifest) ??
     findQuestionMistake(manifest) ??
+    findSpamCheckMistake(manifest) ??
     findPartMistake(manifest) ??
     findFieldTypeMistake(manifest) ??
     findContactEventMistake(manifest) ??

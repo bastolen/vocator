@@ -8,16 +8,12 @@ sidebar:
 You make a form with the same kind of editor as an [email](emails.md): questions at the left, the form in the middle, and
 settings at the right. What you can do with forms depends on your [role](roles.md).
 
-:::note
-You can make and publish forms now. Visitors cannot fill them in yet: putting a form on your website comes in a later
-version.
-:::
-
 ## Create a form
 
 1. In the menu under **Content**, choose **Forms** and then **New form**.
 2. Give it a name. Only people who work in your Vocator see it.
 3. Add questions, and choose **Publish** when the form is ready.
+4. Choose **Place on a website** and copy the code. See [Place a form](#place-a-form-on-your-website).
 
 A new form starts with a question for the first name and one for the email address. The list of forms has a search and a
 filter for the status. They are in the address of the page, so you can share or bookmark what you see.
@@ -87,7 +83,7 @@ You cannot delete a contact field while a form uses it.
 
 ## Texts of the form
 
-Select the form itself, or choose the tab **Form**, to change the text of the button and the error messages. A new form
+Select the form itself, or choose the tab **Form**, to change the text of the button and the messages. A new form
 starts with texts in your own language. A form has no language setting, so make a form for each language.
 
 In some messages, `{least}` and `{most}` become the number that you chose.
@@ -97,6 +93,39 @@ In some messages, `{least}` and `{most}` become the number that you chose.
 Open the tab **Preview** to see the form on an example of a landing page. Choose **Computer** or **Phone** for its width,
 and **Draft** or **Published** for the version. The gray page around the form is only an example, and you cannot fill in
 the form there. Visitors do not see hidden fields, so those are listed above the page.
+
+## After sending
+
+On the tab **Form** you choose what visitors get **After sending**: a message in the place of the form, or another page.
+For another page, the whole website goes there.
+
+## Place a form on your website
+
+1. Publish the form.
+2. Choose **Place on a website**, and copy the code.
+3. Paste it in the HTML of your website, where the form should be.
+
+The code is an `iframe`. It works on every website that accepts HTML, also when visitors have no JavaScript. When you
+publish a new version of the form, your website shows it right away. The code stays the same, but a longer form can need
+another `height`.
+
+The form cannot know who a visitor is. It never shows what Vocator knows about someone, and never says whether an email
+address is known.
+
+### Fill in answers yourself
+
+Your website can fill in answers, with the names of the questions in the address of the `iframe`:
+
+```html
+<iframe src="https://vocator.example.com/e/forms/…?course=pottery&campaign=spring"></iframe>
+```
+
+This also works for a hidden field. It does not work for a single checkbox or consent, because visitors have to tick
+those themselves. Someone can change an address, so do not trust a hidden field for something important.
+
+## What happens with the answers
+
+Every time someone sends the form, that is an [entry](form-entries.md). Vocator then looks for the contact.
 
 ## Draft and publish
 
@@ -123,4 +152,4 @@ Vocator keeps the draft and the published version, and no older ones.
 ## Duplicate, rename or delete a form
 
 Open the menu with the three dots. A copy starts as a draft, with everything that is in the draft of the form. When you
-delete a form, you cannot undo that.
+delete a form, all its [entries](form-entries.md) go too, and you cannot undo that. The contacts stay.

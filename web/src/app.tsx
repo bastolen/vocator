@@ -21,6 +21,7 @@ import type {
   PluginContactAction,
   PluginExportFormat,
   PluginContactEvent,
+  PluginSpamCheck,
   PluginFieldType,
   PluginImportSource,
   PluginMenu,
@@ -32,6 +33,8 @@ import { AppsPage } from './apps/apps-page.tsx'
 import { NewAppPage } from './apps/new-app-page.tsx'
 import { ConfirmPassword } from './confirm-password.tsx'
 import { ContactPage } from './contacts/contact-page.tsx'
+import { EntriesPage } from './forms/entries-page.tsx'
+import { EntryPage } from './forms/entry-page.tsx'
 import { ContactsPage } from './contacts/contacts-page.tsx'
 import { NewContact } from './contacts/new-contact.tsx'
 import { DashboardPage } from './dashboard/dashboard-page.tsx'
@@ -96,6 +99,7 @@ export interface Plugin {
   comparisons: PluginComparison[]
   importSources: PluginImportSource[]
   contactEvents: PluginContactEvent[]
+  spamChecks: PluginSpamCheck[]
   contactActions: PluginContactAction[]
   exportFormats: PluginExportFormat[]
   error: string | null
@@ -229,6 +233,12 @@ function Workspace({
                           <Route path="/forms" element={<FormsPage />} />
                           <Route path="/forms/new" element={<NewForm asPage />} />
                           <Route path="/forms/:id" element={<FormPage />} />
+                          {user.may('entries.view') && (
+                            <>
+                              <Route path="/forms/:id/entries" element={<EntriesPage />} />
+                              <Route path="/forms/:id/entries/:entry" element={<EntryPage />} />
+                            </>
+                          )}
                         </>
                       )}
                       {user.may('patterns.view') && (

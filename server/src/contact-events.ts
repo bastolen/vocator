@@ -55,6 +55,8 @@ export interface ContactChanges {
   app?: AppName
   /** The import that it came from. */
   import?: { id: string; name: string }
+  /** The form that this person sent. The entry has the answers. */
+  form?: { id: string; name: string; entry: string }
   /** Who was merged into this contact. */
   merged?: string
   /** What that contact had, and what did not stay. */
@@ -70,6 +72,7 @@ interface NewEvent {
   kind:
     | `contact.${'added' | 'changed' | 'merged' | 'different' | 'exported'}`
     | `segment.${'joined' | 'left'}`
+    | 'form.sent'
     | 'note'
     | `${string}:${string}`
   /** The colleague who did it. */

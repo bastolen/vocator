@@ -7,6 +7,7 @@ import { maySeeSensitive, readFields, type ContactField } from './contact-fields
 import { currentId, mayDo, noContact, titleOf } from './contacts.ts'
 import { Words } from './email-content.ts'
 import { fail } from './errors.ts'
+import { openFields, showAnswers, type ShownAnswer } from './form-entries.ts'
 import { findClosed } from './rule-access.ts'
 import type { PluginRules } from './rule-query.ts'
 import { runsOf } from './timeline-runs.ts'
@@ -16,7 +17,7 @@ const mostText = 10_000
 
 export const Note = z.object({ text: Words(mostText).pipe(z.string().trim().min(1)) })
 const Filter = z.object({
-  only: z.enum(['people', 'notes', 'changes', 'segments', 'plugins']).optional(),
+  only: z.enum(['people', 'notes', 'changes', 'segments', 'forms', 'plugins']).optional(),
   /** A longer list is always the whole list, so nothing is in it twice after a change. */
   limit: z.coerce.number().int().min(1).max(10_000).default(25),
 })
@@ -29,6 +30,7 @@ const choices = {
   notes: sql<SqlBool>`kind = 'note'`,
   changes: sql<SqlBool>`kind like 'contact.%'`,
   segments: sql<SqlBool>`kind like 'segment.%'`,
+  forms: sql<SqlBool>`kind = 'form.sent'`,
   plugins: sql<SqlBool>`kind like '%:%'`,
 }
 
@@ -81,15 +83,22 @@ export function timelineRouter({ db, allow, rules }: Options) {
       user,
       rows.flatMap(({ details }) => (details as ContactChanges).import?.id ?? []),
     )
+    const entries = await entriesToOpen(
+      db,
+      user,
+      rows.flatMap(({ details }) => (details as ContactChanges).form?.entry ?? []),
+    )
     const events = rows.map(({ details, userId, userName, ...event }) => ({
       ...event,
       // It was the import that did it. Who started that is on its own page.
       userName: (details as ContactChanges).import ? null : userName,
-      details: event.kind.startsWith('contact.')
-        ? withImport(withoutHidden(details, fields), imports)
+      details: event.kind.startsWith('contact.') || event.kind === 'form.sent'
+        ? withForm(withImport(withoutHidden(details, fields), imports), entries)
         : event.kind === 'segment.joined'
           ? withImport(details, imports)
           : details,
+      /** What someone filled in, for who may see entries. */
+      answers: event.kind === 'form.sent' ? entries.get((details as ContactChanges).form!.entry) : undefined,
       /** The name of the other contact, for who may see it. */
       other: others.get((details as ContactChanges).otherId ?? '') ?? null,
       mayEdit: event.kind === 'note' && contact.mayEdit && userId === user.id,
@@ -182,10 +191,35 @@ async function importsToOpen(db: Kysely<Database>, user: User, ids: string[]) {
   return new Set(imports.map(({ id }) => id))
 }
 
+/** What a reason can point to. */
+interface Links {
+  import?: { id?: string; name: string }
+  form?: { id?: string; name: string; entry?: string }
+}
+
 /** Leaves out the ID of an import that this person cannot open. */
-const withImport = (details: Pick<ContactChanges, 'import'>, open: Set<string>) =>
-  details.import && !open.has(details.import.id)
+const withImport = (details: Links, open: Set<string>) =>
+  details.import?.id && !open.has(details.import.id)
     ? { ...details, import: { name: details.import.name } }
+    : details
+
+/** The answers of the entries that are still there, for who may see those. */
+async function entriesToOpen(db: Kysely<Database>, user: User, ids: string[]) {
+  if (!ids.length || !user.may('entries.view')) return new Map<string, ShownAnswer[]>()
+  const entries = await db
+    .selectFrom('formEntries')
+    .innerJoin('forms', 'forms.id', 'formId')
+    .select(['formEntries.id', 'answers', 'labels', 'consents', 'fields', 'notKept', 'published'])
+    .where('formEntries.id', 'in', ids)
+    .execute()
+  const open = await openFields(db, user)
+  return new Map(entries.map((entry) => [entry.id, showAnswers(entry, open)]))
+}
+
+/** Leaves out the IDs of a form and an entry that this person cannot open. */
+const withForm = (details: Links, open: Map<string, unknown>) =>
+  details.form?.entry && !open.has(details.form.entry)
+    ? { ...details, form: { name: details.form.name } }
     : details
 
 async function namesOf(db: Kysely<Database>, user: User, ids: string[]) {

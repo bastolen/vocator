@@ -141,10 +141,19 @@ const Columns = z.object({
 })
 const Block = z.discriminatedUnion('type', [...leaves, Columns])
 
+/** What happens after sending. The other one stays too, for who changes their mind. */
+const After = z.object({
+  type: z.enum(['message', 'page']),
+  text: Words(2000),
+  /** The address of the page. */
+  link: Words(2000),
+})
+export type FormAfter = z.infer<typeof After>
+
 /** The texts of the button and of the messages. `{least}` and `{most}` are places for a number. */
 export const formTextKeys = [
   ...(['submit', 'required', 'email', 'phone', 'number', 'url', 'date'] as const),
-  ...(['tooLong', 'tooLow', 'tooHigh'] as const),
+  ...(['tooLong', 'tooLow', 'tooHigh', 'wrong', 'failed', 'choose'] as const),
 ] as const
 export type FormTextKey = (typeof formTextKeys)[number]
 export type FormTexts = Record<FormTextKey, string>
@@ -154,6 +163,7 @@ export const FormContent = z
     format: z.literal(1),
     blocks: z.array(Block),
     texts: z.record(z.enum(formTextKeys), Words(500)),
+    after: After,
   })
   .refine(({ blocks }) => allBlocks(blocks).length <= formLimits.blocks, {
     path: ['blocks'],
@@ -188,6 +198,9 @@ export const formTexts: Record<'en' | 'nl', FormTexts> = {
     tooLong: 'Use at most {most} characters.',
     tooLow: 'Fill in {least} or more.',
     tooHigh: 'Fill in {most} or less.',
+    wrong: 'Some answers are not right yet:',
+    failed: 'Sending did not work. Your answers are still here. Try again.',
+    choose: 'Choose',
   },
   nl: {
     submit: 'Versturen',
@@ -200,7 +213,27 @@ export const formTexts: Record<'en' | 'nl', FormTexts> = {
     tooLong: 'Gebruik maximaal {most} tekens.',
     tooLow: 'Vul {least} of meer in.',
     tooHigh: 'Vul {most} of minder in.',
+    wrong: 'Sommige antwoorden kloppen nog niet:',
+    failed: 'Versturen is niet gelukt. Je antwoorden staan er nog. Probeer het opnieuw.',
+    choose: 'Kies',
   },
+}
+
+/** What visitors read after sending a new form. */
+export const formAfter: Record<'en' | 'nl', FormAfter> = {
+  en: { type: 'message', text: 'Thank you. We received your answers.', link: '' },
+  nl: { type: 'message', text: 'Bedankt. We hebben je antwoorden ontvangen.', link: '' },
+}
+
+/**
+ * The language that most texts still have, because a form has no setting for it. Nothing when someone
+ * wrote all of them again.
+ */
+export function languageOf({ texts }: Pick<FormContent, 'texts'>) {
+  const same = (language: 'en' | 'nl') =>
+    formTextKeys.filter((key) => texts[key] === formTexts[language][key]).length
+  const [en, nl] = [same('en'), same('nl')]
+  return en === nl ? undefined : nl > en ? 'nl' : 'en'
 }
 
 /** Every block, also those in columns. */
@@ -218,6 +251,31 @@ export const isQuestion = (block: FormBlock): block is Question =>
   !['heading', 'paragraph', 'image', 'columns'].includes(block.type)
 
 export const questionsIn = (blocks: FormBlock[]) => formLeaves(blocks).filter(isQuestion)
+
+/** The words of someone in a form, to find out in which direction it reads. */
+const wordsIn = (blocks: FormBlock[]) =>
+  formLeaves(blocks)
+    .flatMap((block) => {
+      if (block.type === 'heading') return [block.text]
+      if (block.type === 'paragraph') {
+        return block.lines.flatMap(({ text }) => text.map(({ text }) => text))
+      }
+      if (block.type === 'image') return []
+      return [block.title, ...(hasOptions(block) ? block.options.map(({ label }) => label) : [])]
+    })
+    .join('')
+
+const rightToLeft = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}]/u
+
+/** A form reads in the direction of the first letter in it, whatever the language of Vocator is. */
+export const directionOf = (blocks: FormBlock[]) =>
+  rightToLeft.test(wordsIn(blocks).match(/\p{L}/u)?.[0] ?? '') ? 'rtl' : 'ltr'
+
+/** What visitors know the form as. Its name is only for the people who work with it. */
+export function headingOf({ blocks, texts }: Pick<FormContent, 'blocks' | 'texts'>) {
+  const heading = formLeaves(blocks).find((block) => block.type === 'heading')
+  return heading?.text.trim() || texts.submit
+}
 
 export const hasOptions = (block: FormBlock): block is WithOptions => 'options' in block
 
@@ -257,6 +315,10 @@ const answers: Record<Exclude<QuestionType, 'plugin'>, FieldType> = {
   ...{ checkboxes: 'choices', checkbox: 'yes-no', consent: 'yes-no', rating: 'number' },
   ...{ slider: 'number', hidden: 'text' },
 }
+
+/** What the answer of a question is. Of a question of a plugin, only the plugin knows. */
+export const answerType = (block: Question): FieldType | undefined =>
+  block.type === 'plugin' ? undefined : answers[block.type]
 
 const texts: FieldType[] = ['text', 'long-text']
 /** The types of contact fields that can hold each type of answer. */
@@ -307,5 +369,6 @@ export function newForm(language: 'en' | 'nl'): FormContent {
       },
     ],
     texts: { ...formTexts[language] },
+    after: { ...formAfter[language] },
   }
 }

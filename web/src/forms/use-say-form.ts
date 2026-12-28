@@ -15,6 +15,8 @@ export function useSayForm(blocks: FormBlock[]) {
   return (problem: FormProblem) => {
     const key = problem.at.replace(/^texts-/, '')
     if (key !== problem.at) return text.textMissing(text.texts[key as keyof typeof text.texts])
+    if (problem.at === 'after-text') return text.textMissing(text.afterText)
+    if (problem.at === 'after-link') return text.afterMissing
     const all = inOrder(blocks)
     const index = all.findIndex(({ id }) => problem.at === id)
     const block = all[index]

@@ -222,8 +222,33 @@ export const corePermissions: PermissionGroup[] = [
       },
       {
         ...{ key: 'forms.delete', ...usualTitles.delete!, owned: false, needs: 'forms.view' },
-        description: 'Delete forms for good.',
-        descriptions: { nl: 'Formulieren definitief verwijderen.' },
+        description: 'Delete forms for good. One with entries also needs Delete for entries.',
+        descriptions: {
+          nl: 'Formulieren definitief verwijderen. Voor een met inzendingen is ook Verwijderen voor inzendingen nodig.',
+        },
+      },
+    ],
+  },
+  {
+    ...{ id: 'entries', title: 'Form entries', titles: { nl: 'Inzendingen' }, plugin: false },
+    permissions: [
+      {
+        ...{ key: 'entries.view', ...usualTitles.view!, owned: false, needs: 'forms.view' },
+        description: 'See what people filled in, with their IP address.',
+        descriptions: { nl: 'Zien wat mensen hebben ingevuld, met hun IP-adres.' },
+      },
+      {
+        ...{ key: 'entries.edit', ...usualTitles.edit!, owned: false, needs: 'entries.view' },
+        description:
+          'Say that an entry is not spam. It can then add or change a contact, also one of someone else.',
+        descriptions: {
+          nl: 'Aangeven dat een inzending geen spam is. Die kan dan een contact toevoegen of wijzigen, ook dat van iemand anders.',
+        },
+      },
+      {
+        ...{ key: 'entries.delete', ...usualTitles.delete!, owned: false, needs: 'entries.view' },
+        description: 'Delete entries for good. The contacts stay.',
+        descriptions: { nl: 'Inzendingen definitief verwijderen. De contacten blijven.' },
       },
     ],
   },
