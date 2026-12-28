@@ -57,8 +57,9 @@ export function Page({
       )}
     >
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 max-sm:gap-x-3">
-        {/* A long name wraps in its own place, so the buttons stay next to the picture. */}
-        <div className={cx('min-w-0', Boolean(before) && 'grow basis-0')}>
+        {/* A long name wraps in its own place, so the buttons stay next to the picture. On a phone,
+            more buttons than fit next to it go below it. */}
+        <div className={cx('min-w-0', Boolean(before) && 'grow basis-0 max-sm:basis-52')}>
           <div className="flex items-center gap-3 max-sm:gap-1">
             {back && (
               <Link
