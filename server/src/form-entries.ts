@@ -51,6 +51,8 @@ declare module '@vocator/plugin-kit/server' {
       fields: Record<string, string>
       notKept: Generated<string[]>
       problem: string | null
+      /** Someone who said that it is not spam chose that it starts no campaign. */
+      noCampaigns: Generated<boolean>
       spam: string[] | null
       address: string | null
       network: string | null
@@ -78,6 +80,13 @@ interface Work {
   startSpam: CampaignRuns['startWithSpam']
   endSpam: CampaignRuns['endSpam']
 }
+
+/** What happens in campaigns with an entry that is not spam after all. */
+const NotSpam = z.object({
+  startsCampaigns: z.boolean().default(true),
+  /** The run on the route for suspected spam ends. */
+  endsSpam: z.boolean().default(true),
+})
 
 export type EntryWork = ReturnType<typeof createEntryWork>
 
@@ -180,13 +189,14 @@ export function createEntryWork({
         .selectFrom('formEntries')
         .innerJoin('forms', 'forms.id', 'formId')
         .select(['answers', 'labels', 'consents', 'formEntries.fields as went'])
-        .select(['contactId', 'spam', 'app'])
+        .select(['contactId', 'spam', 'app', 'noCampaigns'])
         .select(['forms.id as formId', 'name', 'published'])
         .where('formEntries.id', '=', id)
         .forUpdate('formEntries')
         .executeTakeFirst()
       if (!entry?.published || entry.contactId || entry.spam) return false
-      const { answers, labels, consents, went, formId, name, published, app } = entry
+      const { answers, labels, consents, went, formId } = entry
+      const { name, published, app, noCampaigns } = entry
       // A box that was ticked already says nothing about what someone wants.
       const consent = Object.values(consents).find(({ marketing, checked }) => marketing && !checked)
       const fields = await readFormFields(transaction)
@@ -216,12 +226,14 @@ export function createEntryWork({
           }
           await done({ contactId: saved.id, problem: null })
           const types = typesOf(published, questions)
-          await startCampaigns(transaction, formId, {
-            ...{ contactId: saved.id!, once: `entry:${id}` },
-            context: {
-              entry: { id, form: { id: formId, name }, answers, labels, types, fields: went },
-            },
-          })
+          if (!noCampaigns) {
+            await startCampaigns(transaction, formId, {
+              ...{ contactId: saved.id!, once: `entry:${id}` },
+              context: {
+                entry: { id, form: { id: formId, name }, answers, labels, types, fields: went },
+              },
+            })
+          }
           return true
         }
         // The type of a plugin can still refuse a value. The other answers go on without it.
@@ -280,8 +292,19 @@ export function createEntryWork({
   }
 
   /** Someone said that it is not spam, so it is an entry like all others now. */
-  async function release(transaction: Kysely<Database>, id: string) {
-    await endSpam(transaction, id)
+  async function release(
+    transaction: Kysely<Database>,
+    id: string,
+    { startsCampaigns, endsSpam }: z.infer<typeof NotSpam>,
+  ) {
+    if (endsSpam) await endSpam(transaction, id)
+    if (!startsCampaigns) {
+      await transaction
+        .updateTable('formEntries')
+        .set({ noCampaigns: true })
+        .where('id', '=', id)
+        .execute()
+    }
     const entry = await transaction
       .selectFrom('formEntries')
       .innerJoin('forms', 'forms.id', 'formId')
@@ -686,6 +709,7 @@ export function entriesRouter({ db, allow, work, confirmChanges, timeZone }: Opt
       .execute()
     response.json({
       ...{ id: entryId, createdAt, spam, address, page, utm, app, problem },
+      ...(spam && { campaigns: await campaignsFor(db, id, entryId) }),
       form: { id, name: formName },
       actions: await withNames(actions),
       answers: showAnswers(entry, await openFields(db, user)),
@@ -718,6 +742,7 @@ export function entriesRouter({ db, allow, work, confirmChanges, timeZone }: Opt
   /** Then it is an entry like all others, so it goes to a contact now, and its actions run. */
   router.post('/:id/entries/:entry/not-spam', allow('entries.edit'), async (request, response) => {
     const { id, entry } = OneEntry.parse(request.params)
+    const choices = NotSpam.parse(request.body ?? {})
     const { createdAt } = await db.transaction().execute(async (transaction) => {
       const changed = await transaction
         .updateTable('formEntries')
@@ -728,7 +753,7 @@ export function entriesRouter({ db, allow, work, confirmChanges, timeZone }: Opt
         .returning('createdAt')
         .executeTakeFirst()
       if (!changed) throw noEntry()
-      await work.release(transaction, entry)
+      await work.release(transaction, entry, choices)
       await write(transaction, request, 'entry.not-spam', id)
       return changed
     })
@@ -752,6 +777,20 @@ export function entriesRouter({ db, allow, work, confirmChanges, timeZone }: Opt
   })
 
   return router
+}
+
+/** What there is to choose in campaigns when an entry turns out not to be spam. */
+async function campaignsFor(db: Kysely<Database>, form: string, entry: string) {
+  const { rows } = await sql<{ starts: boolean; hasRun: boolean }>`
+    select exists (
+      select from campaigns join campaign_versions on campaign_versions.id =
+        case when planned_for <= now() then planned_version else live_version end
+      where content #>> '{start,form}' = ${form} and (ends_at is null or ends_at > now())
+    ) as starts, (
+      exists (select from campaign_runs where entry_id = ${entry} and ended_at is null)
+      or exists (select from campaign_kept_starts where entry_id = ${entry})
+    ) as has_run`.execute(db)
+  return rows[0]!
 }
 
 /** Only who may see the contact gets the name and the ID. Others know that there is one. */

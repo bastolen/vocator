@@ -262,12 +262,17 @@ test('without a route, suspected spam starts nothing', async () => {
   expect(await runs(id)).toEqual([])
 })
 
-test('an entry that is not spam after all leaves the route and starts the normal one', async () => {
+test('whoever says that it is not spam chooses what happens in the campaign', async () => {
   const { id, form } = await start([step('w', 'wait', hour)], {}, { spam: [step('x', 'wait', hour)] })
-  const { id: entry } = await sendSpam(form)
-  await answer(admin(`/auth/api/forms/${form}/entries/${entry}/not-spam`, { json: {} }))
-  expect((await runs(id)).filter(({ contactId }) => contactId)).toHaveLength(1)
+  const release = (entry: string, json: object) =>
+    answer(admin(`/auth/api/forms/${form}/entries/${entry}/not-spam`, { json }))
+  const normal = async () => (await runs(id)).filter(({ contactId }) => contactId).length
+  await release((await sendSpam(form)).id, {})
+  expect(await normal()).toBe(1)
   expect(await spamOf(id)).toMatchObject([{ reason: 'not-spam' }])
+  await release((await sendSpam(form)).id, { startsCampaigns: false, endsSpam: false })
+  expect(await normal()).toBe(1)
+  expect((await spamOf(id)).filter(({ reason }) => !reason)).toHaveLength(1)
 })
 
 test('a deleted entry takes its run along', async () => {

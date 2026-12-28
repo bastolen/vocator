@@ -25,6 +25,7 @@ import type { ShownAnswer as Answer } from '../../../server/src/form-entries.ts'
 import { lastAddress } from '../list-address.ts'
 import { useSpamChecks } from '../plugin-parts.tsx'
 import { useTask } from '../use-task.ts'
+import { NotSpamDialog } from './not-spam-dialog.tsx'
 import { words } from '../words.ts'
 import { actionWords } from './action-words.ts'
 import { entryWords } from './entry-words.ts'
@@ -49,6 +50,8 @@ interface Entry {
   actions: RanAction[]
   /** Why it looks like spam, or nothing when it does not. */
   spam: string[] | null
+  /** For suspected spam: whether a campaign starts with this form, and has a run of this entry. */
+  campaigns?: { starts: boolean; hasRun: boolean }
   problem: string | null
   address: string | null
   page: string | null
@@ -73,13 +76,15 @@ export function EntryPage() {
   const retrying = useTask()
   const deleting = useTask()
   const [asks, setAsks] = useState(false)
+  const [choosing, setChoosing] = useState(false)
   const path = `/forms/${id}/entries/${entry}`
   const back = lastAddress(`/forms/${id}/entries`)
   const { data } = found
 
-  const notSpam = () =>
+  const notSpam = (json?: { startsCampaigns: boolean; endsSpam: boolean }) =>
     run(async () => {
-      await api(`${path}/not-spam`, { method: 'POST' })
+      await api(`${path}/not-spam`, json ? { json } : { method: 'POST' })
+      setChoosing(false)
       toast({ title: text.notSpamDone })
       found.reload()
     })
@@ -122,7 +127,7 @@ export function EntryPage() {
                 title={text.suspected}
                 action={
                   may('entries.edit') && (
-                    <Button kind="second" busy={busy} onClick={notSpam}>
+                    <Button kind="second" busy={busy && !choosing} onClick={() => (entry.campaigns?.starts || entry.campaigns?.hasRun ? setChoosing(true) : notSpam())}>
                       {text.notSpam}
                     </Button>
                   )
@@ -130,8 +135,15 @@ export function EntryPage() {
               >
                 <Reasons spam={entry.spam} />
                 <p>{text.suspectedText}</p>
-                {problem && <p className="text-danger">{problem}</p>}
+                {problem && !choosing && <p className="text-danger">{problem}</p>}
               </Notice>
+            )}
+            {choosing && entry.campaigns && (
+              <NotSpamDialog
+                {...{ ...entry.campaigns, busy, problem }}
+                onClose={() => setChoosing(false)}
+                onSave={notSpam}
+              />
             )}
             {entry.problem && (
               <Notice tone="bad" title={text.problem}>
