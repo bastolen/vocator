@@ -9,7 +9,7 @@ export interface ContactEvent {
   at: string
   /** One of a plugin looks like `hello:greeted`. */
   kind: string
-  /** Nobody when an import or a plugin did it. */
+  /** Nobody when an import, an app or a plugin did it. */
   userName: string | null
   /** The name of another contact that it is about, when this person may see it. */
   other?: string | null

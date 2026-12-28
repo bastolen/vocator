@@ -27,6 +27,11 @@ export interface Match {
   fields?: string[]
 }
 
+export interface AppName {
+  id: string
+  name: string
+}
+
 /** What is in `contact.changed`, and in `contact.merged`. Only what is different is in it. */
 export interface ContactChanges {
   /** The main fields, such as `email`. */
@@ -46,6 +51,8 @@ export interface ContactChanges {
   reason?: 'option' | 'owner-deleted'
   /** The title of the plugin that did it. */
   plugin?: string
+  /** The app that did it with the API. The name stays when someone deletes the app. */
+  app?: AppName
   /** The import that it came from. */
   import?: { id: string; name: string }
   /** Who was merged into this contact. */

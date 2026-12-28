@@ -19,6 +19,8 @@ const en = {
   deleted: (name: string) => `${name} is deleted`,
   deleteQuestion: (name: string) => `Delete ${name}?`,
   moreFor: (name: string) => `More for ${name}`,
+  /** An app of the API that did something, at the start of a sentence. */
+  theApp: (name: string) => `The app ${name}`,
   waiting: 'Waiting',
   waitsFor: 'This continues when this command runs on the server:',
   allCommands: 'All commands',
@@ -671,6 +673,7 @@ const nl: typeof en = {
   deleted: (name) => `${name} is verwijderd`,
   deleteQuestion: (name) => `${name} verwijderen?`,
   moreFor: (name) => `Meer voor ${name}`,
+  theApp: (name) => `De app ${name}`,
   waiting: 'Wacht',
   waitsFor: 'Dit gaat verder als dit commando op de server draait:',
   allCommands: 'Alle commando’s',

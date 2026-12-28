@@ -65,7 +65,11 @@ export async function sensitiveSegments(db: Kysely<Database>, plugins: PluginRul
 }
 
 /** The segments that someone may not look into. */
-export const findClosed = async (db: Kysely<Database>, user: User, plugins: PluginRules) =>
+export const findClosed = async (
+  db: Kysely<Database>,
+  user: Pick<User, 'may'>,
+  plugins: PluginRules,
+) =>
   maySeeSensitive(user) ? new Set<string>() : sensitiveSegments(db, plugins)
 
 /** Refuses rules that Vocator does not understand, or that this person may not use. */

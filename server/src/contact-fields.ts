@@ -347,7 +347,7 @@ export async function addPluginField(
 export function visibleValues(
   fields: ContactField[],
   values: Record<string, FieldValue>,
-  user: User,
+  user: Pick<User, 'may'>,
 ) {
   const maySee = maySeeSensitive(user)
   return Object.fromEntries(
@@ -494,7 +494,7 @@ async function replaceOptions(
     }
     if (type === 'choice') {
       await told(sql`
-        update contacts set fields = ${
+        update contacts set changed_at = now(), fields = ${
           next === null
             ? sql`fields - ${name}::text`
             : sql`jsonb_set(fields, array[${name}::text], to_jsonb(${next}::text))`
@@ -503,7 +503,7 @@ async function replaceOptions(
     }
     // In the order that it had, and never the same one twice.
     await told(sql`
-      update contacts set fields = case when kept.list is null then fields - ${name}::text
+      update contacts set changed_at = now(), fields = case when kept.list is null then fields - ${name}::text
         else jsonb_set(fields, array[${name}::text], kept.list) end
       from (
         select id as contact_id, (

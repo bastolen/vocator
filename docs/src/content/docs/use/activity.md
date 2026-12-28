@@ -19,7 +19,7 @@ The newest entries are at the top, and you can filter on a person, a kind of ent
 - Requests for another email address, and who approved, declined or withdrew them
 - Changes to the list of [IP addresses](../install/ip-addresses.md)
 - [Imports](import.md) of contacts, but only how many contacts and never who they were
-- Contacts that were deleted, but only how many and never who they were
+- Contacts that were deleted, also by an [app](apps.md), but only how many and never who they were
 - Contacts that were [exported](export.md), but only how many and not who they were
 - Contacts that were merged, but not which ones
 - Contact fields and their groups that were made, changed, moved or deleted
