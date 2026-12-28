@@ -6,6 +6,9 @@ import type {
 } from '@vocator/plugin-kit/server'
 import {
   EmailSettings,
+  pathsOf,
+  RandomSettings,
+  SplitSettings,
   isDate,
   WaitSettings,
   type CampaignContent,
@@ -13,8 +16,18 @@ import {
   type CampaignStep,
   type Only,
 } from './campaign-content.ts'
+import { allSteps } from './campaign-paths.ts'
+import { isGoodCondition } from './form-conditions.ts'
 import { reasonOf } from './plugin-blocks.ts'
+import { allRules, type Subject } from './rules.ts'
+import { segmentsIn } from './segment-uses.ts'
 import { dayIn } from './time-zone.ts'
+
+/** What the steps of Vocator get too. */
+interface OwnTools extends CampaignStepTools {
+  /** What the rules of a split can be about. */
+  subjects: Subject[]
+}
 
 /** The steps that a campaign can have. Those of Vocator are added in the same way as those of plugins. */
 export interface CampaignSteps {
@@ -23,7 +36,7 @@ export interface CampaignSteps {
   /** Everything that is missing or wrong in the steps, from the first to the last. */
   findProblems(
     steps: CampaignStep[],
-    tools: CampaignStepTools & { timeZone: string },
+    tools: OwnTools & { timeZone: string },
   ): Promise<CampaignProblem[]>
   /** The emails and the fields that the steps need. */
   usesOf(steps: CampaignStep[]): CampaignUse[]
@@ -33,16 +46,24 @@ export function createCampaignSteps(): CampaignSteps {
   const known = new Map<string, StepWork<any>>([
     ['email', email],
     ['wait', wait],
+    ['split', split as StepWork<any>],
+    ['random', random],
+    ['leave', leave],
   ])
 
   async function ownProblems(
-    { id: at, type, settings, pluginName }: CampaignStep,
+    { id: at, type, settings, pluginName, paths }: CampaignStep,
     tools: CampaignStepTools,
   ): Promise<CampaignProblem[]> {
     const work = known.get(type)
     if (!work) return [{ at, problem: 'plugin', detail: pluginName || type.split(':')[0]! }]
     try {
-      const problems = (await work.findProblems?.(work.settings.parse(settings), tools)) ?? []
+      const parsed = work.settings.parse(settings)
+      const wanted = work.paths?.(parsed)
+      if (wanted?.join() !== paths?.map(({ id }) => id).join()) {
+        return [{ at, problem: 'broken', detail: 'It has other paths now.' }]
+      }
+      const problems = (await work.findProblems?.(parsed, tools)) ?? []
       return problems.map(({ text, texts }) => ({
         ...{ at, problem: 'own' as const, detail: text },
         ...(texts && { details: texts }),
@@ -57,7 +78,8 @@ export function createCampaignSteps(): CampaignSteps {
     async findProblems(steps, { timeZone, ...tools }) {
       const today = dayIn(timeZone, new Date())
       const problems: CampaignProblem[] = []
-      for (const step of steps) {
+      for (const { next } of afterLeave(steps)) problems.push({ at: next, problem: 'after-leave' })
+      for (const step of allSteps(steps)) {
         const time = timeProblem(step, today)
         if (time) problems.push({ at: step.id, problem: time })
         problems.push(...(await ownProblems(step, tools)))
@@ -65,7 +87,7 @@ export function createCampaignSteps(): CampaignSteps {
       return problems
     },
     usesOf: (steps) =>
-      steps.flatMap(({ type, settings }) => {
+      allSteps(steps).flatMap(({ type, settings }) => {
         const work = known.get(type)
         try {
           return work?.uses?.(work.settings.parse(settings)) ?? []
@@ -146,6 +168,82 @@ const wait: StepWork<WaitSettings> = {
   },
   uses: (settings) =>
     settings.for === 'field' && settings.field ? [{ type: 'field', id: settings.field }] : [],
+}
+
+/** What a path is called while nobody gave it a name. */
+const pathName = (name: string | undefined, index: number, count: number) => {
+  const own = name?.trim()
+  if (own) return [own, own] as const
+  return count === 1
+    ? (['Yes', 'Ja'] as const)
+    : ([`Path ${index + 1}`, `Pad ${index + 1}`] as const)
+}
+
+/** Chooses a path by the answers of the form and by what Vocator knows about the contact. */
+const split = {
+  settings: SplitSettings,
+  paths: pathsOf.split,
+  async findProblems({ paths }: SplitSettings, { db, subjects }: OwnTools) {
+    const wanted = paths.flatMap(({ rules }) => segmentsIn(rules))
+    const known = wanted.length
+      ? (await db.selectFrom('segments').select('id').where('id', 'in', wanted).execute()).map(
+          ({ id }) => id,
+        )
+      : []
+    return paths.flatMap(({ name, rules }, index) => {
+      const [path, pad] = pathName(name, index, paths.length).map((name) => `\u2068${name}\u2069`)
+      if (!rules.rules.length) {
+        return say(`Choose who takes the path ${path}.`, `Kies wie het pad ${pad} neemt.`)
+      }
+      const isGood =
+        isGoodCondition(rules, subjects) && segmentsIn(rules).every((id) => known.includes(id))
+      if (isGood) return []
+      return say(
+        `Change the rules of the path ${path}. Something in them is not there any more.`,
+        `Wijzig de regels van het pad ${pad}. Iets daarin is er niet meer.`,
+      )
+    })
+  },
+  uses: ({ paths }: SplitSettings): CampaignUse[] =>
+    paths.flatMap(({ rules }) => [
+      ...allRules(rules).flatMap(({ on }) =>
+        on.startsWith('contact:') ? [{ type: 'field' as const, id: on }] : [],
+      ),
+      ...segmentsIn(rules).map((id) => ({ type: 'segment' as const, id })),
+    ]),
+}
+
+/** Divides people over the paths by chance. */
+const random: StepWork<RandomSettings> = {
+  settings: RandomSettings,
+  paths: pathsOf.random,
+  findProblems({ paths }) {
+    if (paths.some(({ percent }) => !percent)) {
+      return [say('Give every path at least 1%.', 'Geef elk pad minstens 1%.')]
+    }
+    const total = paths.reduce((sum, { percent }) => sum + percent, 0)
+    if (total === 100) return []
+    return [
+      say(
+        `Together, the paths have to be 100%. Now they are ${total}%.`,
+        `Samen moeten de paden 100% zijn. Nu zijn ze ${total}%.`,
+      ),
+    ]
+  },
+}
+
+/** Ends the run. What comes after it on the same path, nobody gets. */
+const leave: StepWork<object> = { settings: { parse: () => ({}) } }
+
+const afterLeave = (steps: CampaignStep[]): { next: string }[] => {
+  const lists = [
+    steps,
+    ...allSteps(steps).flatMap(({ paths = [] }) => paths.map(({ steps }) => steps)),
+  ]
+  return lists.flatMap((list) => {
+    const next = list[list.findIndex(({ type }) => type === 'leave') + 1]
+    return next && list[0] !== next ? [{ next: next.id }] : []
+  })
 }
 
 /** Everything that a campaign needs, so nobody deletes it without knowing. */

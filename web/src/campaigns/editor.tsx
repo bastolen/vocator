@@ -1,5 +1,6 @@
-import { ClipboardIcon, TextboxIcon } from '@phosphor-icons/react'
+import { ArrowBendUpRightIcon, ClipboardIcon, TextboxIcon } from '@phosphor-icons/react'
 import {
+  Button,
   cx,
   Glyph,
   Menu,
@@ -30,18 +31,40 @@ import {
   type CampaignStart,
   type CampaignStep,
 } from '../../../server/src/campaign-content.ts'
+import { allSteps } from '../../../server/src/campaign-paths.ts'
 import type { CampaignChoices } from '../../../server/src/campaigns.ts'
 import { stepOf, useHistory } from '../editor/history.ts'
 import { DragShown } from '../editor/parts.tsx'
 import type { Node, Place } from '../editor/tree.ts'
+import { newId } from '../emails/draft.ts'
 import { useDrag } from '../emails/use-drag.ts'
 import { usePhone } from '../use-phone.ts'
 import { useRoom } from '../use-room.ts'
 import { useCampaign } from './context.ts'
-import { again, insert, isFull, keepStep, keptStep, moveTo, newStep } from './editing.ts'
-import { lookAlong } from './look-along.ts'
+import {
+  again,
+  changeStep,
+  fits,
+  insert,
+  isFull,
+  join,
+  keepStep,
+  keptStep,
+  listAt,
+  moveTo,
+  newStep,
+  placeAcross,
+  placeBeside,
+  placeOf,
+  remove as without,
+  targetsOf,
+  withPaths,
+} from './editing.ts'
+import { JoinDialog } from './join-dialog.tsx'
+import { lookAlong, placeKey } from './look-along.ts'
+import { PathLines, type Way } from './path-lines.tsx'
 import { StartPanel, StepPanel } from './step-panel.tsx'
-import { describe, useStepKinds, type StepKind } from './steps.tsx'
+import { describe, pathTitles, useStepKinds, type StepKind } from './steps.tsx'
 import { sayWhen } from './timing.ts'
 import { useSay } from './use-say.ts'
 import { campaignWords } from './words.ts'
@@ -84,6 +107,7 @@ interface Shown {
 
 const startId = 'start'
 const isolate = (name: string) => `\u2068${name}\u2069`
+const endKey = (row: string, column: number) => `${row}-${column}`
 const elementOf = (id: string) => document.querySelector<HTMLElement>(`[data-step="${id}"]`)
 
 export function CampaignEditor({
@@ -106,6 +130,8 @@ export function CampaignEditor({
   /** The step that Tab goes to. The arrow keys go to the others. */
   const [focused, setFocused] = useState(startId)
   const [news, setNews] = useState('')
+  /** The path for which someone chooses where it goes on. */
+  const [joining, setJoining] = useState<{ row: string; column: number }>()
   const scroller = useRef<HTMLDivElement>(null)
   const { start, steps } = content
   const history = useHistory<CampaignStep, Made>({ start, blocks: steps }, ({ start, blocks }) =>
@@ -117,25 +143,33 @@ export function CampaignEditor({
   const describeStep = (step: CampaignStep) => describe(step, kinds, tools, text.chooseEmail)
   const nameOf = (step: CampaignStep) => isolate(describeStep(step).title)
   const problemsOf = (id: string) => problems.filter(({ at }) => at === id).map(say)
-  const all: Shown[] = [
-    {
-      ...{ id: startId, icon: TextboxIcon, kind: text.formSent },
-      title: forms.find(({ id }) => id === start.form)?.name ?? text.chooseForm,
-      problem: problemsOf(startId).join(' ') || undefined,
-    },
-    ...steps.map((step): Shown => {
-      const { detail, ...shown } = describeStep(step)
-      return {
-        ...{ id: step.id, ...shown },
-        when: step.type === 'wait' ? detail : sayWhen({ language, locale }, step.when),
-        problem: problemsOf(step.id).join(' ') || undefined,
-      }
-    }),
-  ]
-  const isThere = (id?: string) => all.some((one) => one.id === id)
+  const every = allSteps(steps)
+  const shownOf = (step: CampaignStep): Shown => {
+    const { detail, ...shown } = describeStep(step)
+    return {
+      ...{ id: step.id, ...shown },
+      when: step.type === 'wait' ? detail : sayWhen({ language, locale }, step.when),
+      problem: problemsOf(step.id).join(' ') || undefined,
+    }
+  }
+  const first: Shown = {
+    ...{ id: startId, icon: TextboxIcon, kind: text.formSent },
+    title: forms.find(({ id }) => id === start.form)?.name ?? text.chooseForm,
+    problem: problemsOf(startId).join(' ') || undefined,
+  }
+  /** In the order of the list. */
+  const all = [startId, ...every.map(({ id }) => id)]
+  const stepAt = (id?: string) => allSteps(history.now.current).find((step) => step.id === id)
+  const titlesOf = (step: CampaignStep) => pathTitles(step, kinds, tools, text.pathAt)
+  /** What the path of a place is called, or nothing on the first line. */
+  const pathOf = ({ row, column = 0 }: Omit<Place, 'index'>) => {
+    const split = stepAt(row)
+    return split && isolate(titlesOf(split)[column]!)
+  }
+  const isThere = (id?: string) => all.some((one) => one === id)
+  const isWide = view === 'canvas'
   const open = isThere(selected) ? selected : undefined
   const tabbable = isThere(focused) ? focused : startId
-  const places = steps.findIndex(({ id }) => id === open)
 
   const focus = (id: string) => {
     const element = elementOf(id)
@@ -164,45 +198,104 @@ export function CampaignEditor({
   function put(next: CampaignStep[]) {
     flushSync(() => history.set(next))
   }
-  function add(step: CampaignStep, index: number, inside = false) {
+  const noFit = () => void toast({ kind: 'info', title: text.noFit, detail: text.noFitText })
+  function add(step: CampaignStep, place: Place, inside = false) {
     const { current } = history.now
     if (isFull(current)) {
       return void toast({ kind: 'info', title: text.full(number(campaignLimits.steps)) })
     }
-    put(insert(current, index, step))
-    setNews(text.added(nameOf(step), number(index + 1)))
+    const next = insert(current, place, step)
+    if (next === current) return noFit()
+    put(next)
+    const path = pathOf(place)
+    setNews(
+      path ? text.addedOn(nameOf(step), path) : text.added(nameOf(step), number(place.index + 1)),
+    )
     show(step.id, inside)
     if (!inside && !phone) focus(step.id)
   }
-  function move(id: string, index: number) {
-    const next = moveTo(history.now.current, id, index)
-    if (next === history.now.current) return
+  function move(id: string, place?: Place) {
+    if (!place) return
+    const { current } = history.now
+    const from = placeOf(current, id)!
+    const next = moveTo(current, id, place)
+    if (next === current) {
+      const isSame = from.row === place.row && from.column === place.column
+      const stays = isSame && [from.index, from.index + 1].includes(place.index)
+      return stays ? undefined : noFit()
+    }
     put(next)
-    const place = next.findIndex((step) => step.id === id)
-    setNews(text.moved(nameOf(next[place]!), number(place + 1), number(next.length)))
+    const [path, name] = [pathOf(place), nameOf(stepAt(id)!)]
+    const at = allSteps(next).findIndex((step) => step.id === id)
+    setNews(
+      path
+        ? text.movedOn(name, path)
+        : text.moved(name, number(at + 1), number(allSteps(next).length)),
+    )
     if (!phone) focus(id)
   }
   function remove(id: string) {
     const { current } = history.now
-    const index = current.findIndex((step) => step.id === id)
-    if (index < 0) return
-    put(current.toSpliced(index, 1))
-    const next = history.now.current[index] ?? history.now.current[index - 1]
+    const step = stepAt(id)
+    if (!step) return
+    const place = placeOf(current, id)!
+    put(without(current, id))
+    const after = history.now.current
+    const list = listAt(after, place) ?? after
+    const next = (list[place.index] ?? list[place.index - 1])?.id ?? place.row ?? startId
     flushSync(() => {
       setSelected(undefined)
-      setFocused(next?.id ?? startId)
+      setFocused(next)
     })
-    focus(next?.id ?? startId)
+    focus(next)
+    const gone = allSteps(current).length - allSteps(after).length - 1
     toast({
-      title: text.removed(nameOf(current[index]!)),
+      title: gone ? text.removedAll(nameOf(step), gone, number(gone)) : text.removed(nameOf(step)),
       action: {
         label: text.undo,
-        // Something else can have changed since then.
         onClick: () => {
-          if (!history.now.current.some((step) => step.id === id)) add(current[index]!, index)
+          if (history.now.current === after) return takeStep('undo')
+          // Something else changed since then.
+          const isBack = allSteps([step]).some(({ id }) => stepAt(id))
+          if (!isBack && listAt(history.now.current, place)) add(step, place)
         },
       },
     })
+  }
+  /** A split with other settings can have other paths. */
+  function change(step: CampaignStep, part: Partial<CampaignStep>, typing?: string) {
+    const { current } = history.now
+    let next = changeStep(current, step.id, part)
+    const paths =
+      part.settings &&
+      kinds
+        .find(step)
+        ?.screen?.paths?.(part.settings, tools)
+        .map(({ id }) => id)
+    const gone = step.paths?.findIndex(({ id }) => paths && !paths.includes(id)) ?? -1
+    if (paths) next = withPaths(next, step.id, paths)
+    // Such as a path that is gone, where another one went on.
+    if (paths && !fits(next)) return noFit()
+    history.set(next, typing && `${step.id}:${typing}`)
+    const count = gone < 0 ? 0 : allSteps(step.paths![gone]!.steps).length
+    if (!count) return
+    const after = history.now.current
+    toast({
+      title: text.pathGone(isolate(titlesOf(step)[gone]!), count, number(count)),
+      action: {
+        label: text.undo,
+        onClick: () => {
+          if (history.now.current === after) takeStep('undo')
+        },
+      },
+    })
+  }
+  function goOnAt(path: { row: string; column: number }, to?: string) {
+    setJoining(undefined)
+    put(join(history.now.current, path, to))
+    const name = pathOf(path)!
+    const target = stepAt(to)
+    setNews(target ? text.joined(name, nameOf(target)) : text.ends(name))
   }
   function copy(step: CampaignStep) {
     if (keepStep(step)) toast({ title: text.stepCopied })
@@ -254,8 +347,13 @@ export function CampaignEditor({
       }
       return
     }
-    const index = all.findIndex((one) => one.id === id)
-    const step = steps[index - 1]
+    const index = all.indexOf(id)
+    const step = stepAt(id)
+    const place = step ? placeOf(steps, id)! : { index: -1 }
+    const after = { ...place, index: place.index + 1 }
+    const isUpDown = event.key === 'ArrowDown' || event.key === 'ArrowUp'
+    /** On the canvas, up and down go to the path above or below. In the list, all is one line. */
+    const across = isWide && isUpDown && every.some(({ paths }) => paths)
     const rtl = getComputedStyle(target).direction === 'rtl'
     const forward =
       event.key === 'ArrowDown'
@@ -273,18 +371,23 @@ export function CampaignEditor({
       if (key === 'c' && step) copy(step)
       else if (key === 'v') {
         const kept = keptStep()
-        if (kept) add(again(kept), index)
-      } else if (key === 'd' && step) add(again(step), index)
+        if (kept) add(again(kept, newId), after)
+      } else if (key === 'd' && step) add(again(step, newId), after)
       else return
       return event.preventDefault()
     }
     if (forward && event.altKey) {
-      if (step && mayEdit) move(id, forward > 0 ? index + 1 : index - 2)
+      const by = forward > 0 ? 1 : -1
+      if (step && mayEdit) move(id, (across ? placeAcross : placeBeside)(steps, id, by))
     } else if (forward) {
-      const next = all[index + forward]
-      if (next) go(next.id)
+      const next = across
+        ? closest(target, forward)
+        : isWide && step && forward < 0
+          ? (listAt(steps, place)![place.index - 1]?.id ?? place.row ?? startId)
+          : all[index + forward]
+      if (next) go(next)
     } else if (event.key === 'Home') go(startId)
-    else if (event.key === 'End') go(all.at(-1)!.id)
+    else if (event.key === 'End') go(all.at(-1)!)
     else if ((event.key === 'Delete' || event.key === 'Backspace') && step && mayEdit) remove(id)
     else if (event.key === 'Escape' && open) setSelected(undefined)
     else return
@@ -299,52 +402,90 @@ export function CampaignEditor({
     ...{ canvas: scroller, scroller, blocks: steps as unknown as Node[] },
     ...{ lookAt: lookAlong, sideways: true },
     onDrop(what, to) {
-      const { index } = to as Place
-      if ('id' in what) move(what.id, index)
-      else if ('type' in what) add(newStep(what.type), index)
+      const place = to as Place
+      if ('id' in what) move(what.id, place)
+      else if ('type' in what) add(newStep(what.type, tools, newId()), place)
     },
   })
 
   /** Everything that can come at this place. */
-  const choicesAt = (index: number): MenuItem[] => {
+  const choicesAt = (place: Place, isEnd: boolean): MenuItem[] => {
     const kept = keptStep()
+    const { row, column = 0 } = place
+    const mayJoin = isEnd && row && targetsOf(steps, place).length > 0
     return [
       ...kinds.choices.map((kind) => ({
         ...{ label: kind.title, icon: kind.icon },
-        onSelect: () => add(newStep(kind), index, true),
+        onSelect: () => add(newStep(kind, tools, newId()), place, true),
       })),
+      ...(kept || mayJoin ? ['divider' as const] : []),
       ...(kept
-        ? ([
-            'divider',
+        ? [
             {
               ...{ label: text.paste, icon: ClipboardIcon },
-              onSelect: () => add(again(kept), index),
+              onSelect: () => add(again(kept, newId), place),
             },
-          ] satisfies MenuItem[])
+          ]
+        : []),
+      ...(mayJoin
+        ? [
+            {
+              ...{ label: text.goOn, icon: ArrowBendUpRightIcon },
+              onSelect: () => setJoining({ row, column }),
+            },
+          ]
         : []),
     ]
   }
-  const plus = (index: number) => {
-    const isLast = index === steps.length
+  /** `before` is the step in front of it, and `end` is the last place on its path. */
+  const plus = (place: Place, before: string, end: boolean) => {
+    const path = pathOf(place)
+    const at = number(place.index + 1)
     return (
       <Menu
-        items={choicesAt(index)}
+        items={choicesAt(place, end)}
         trigger={(open) => (
           <StepPlus
             {...open}
-            between={!isLast}
+            between={!end}
             // Only the one after the step that has the focus, so Tab does not stop at all of them.
-            tabIndex={isLast || all[index]?.id === tabbable ? 0 : -1}
-            data-name={isLast ? 'steps' : undefined}
-            aria-label={isLast ? text.addEnd : text.addAt(number(index + 1))}
+            tabIndex={end || before === tabbable ? 0 : -1}
+            data-name={end && !place.row ? 'steps' : undefined}
+            aria-label={
+              end
+                ? path
+                  ? text.addOn(path)
+                  : text.addEnd
+                : path
+                  ? text.addOnAt(at, path)
+                  : text.addAt(at)
+            }
           />
         )}
       />
     )
   }
+  const goesOnAt = (row: string, column: number, to: string) => {
+    const target = stepAt(to)
+    if (!target) return null
+    const said = text.goesOn(nameOf(target))
+    return mayEdit ? (
+      <Button
+        type="button"
+        kind="second"
+        size="small"
+        icon={ArrowBendUpRightIcon}
+        className="max-w-60"
+        onClick={() => setJoining({ row, column })}
+      >
+        <span className="truncate">{said}</span>
+      </Button>
+    ) : (
+      <span className="text-small text-text-muted">{said}</span>
+    )
+  }
 
-  const step = steps[places]
-  const isWide = view === 'canvas'
+  const step = every.find(({ id }) => id === open)
   const common = { mayEdit, onClose: close, problems: open ? problemsOf(open) : [] }
   const panel = (className: string) =>
     open === startId ? (
@@ -360,24 +501,30 @@ export function CampaignEditor({
           title={kinds.find(step)?.title ?? (step.kind || step.type)}
           icon={describeStep(step).icon}
           usual={describeStep({ ...step, name: undefined }).title}
-          onChange={(change, typing) =>
-            history.set(
-              history.now.current.map((one) => (one.id === step.id ? { ...one, ...change } : one)),
-              typing && `${step.id}:${typing}`,
-            )
-          }
+          onChange={(part, typing) => change(stepAt(step.id)!, part, typing)}
           onMove={{
-            ...(places > 0 && { earlier: () => move(step.id, places - 1) }),
-            ...(places < steps.length - 1 && { later: () => move(step.id, places + 2) }),
+            ...(all[1] !== step.id && {
+              earlier: () => move(step.id, placeBeside(steps, step.id, -1)),
+            }),
+            ...(placeBeside(steps, step.id, 1) && {
+              later: () => move(step.id, placeBeside(steps, step.id, 1)),
+            }),
           }}
-          onDuplicate={isFull(steps) ? undefined : () => add(again(step), places + 1)}
+          onDuplicate={
+            isFull(steps) || step.paths
+              ? undefined
+              : () => {
+                  const place = placeOf(steps, step.id)!
+                  add(again(step, newId), { ...place, index: place.index + 1 })
+                }
+          }
           onCopy={() => copy(step)}
           onRemove={() => remove(step.id)}
         />
       )
     )
 
-  const props = ({ id, title, problem }: Shown, index: number) => ({
+  const props = ({ id, title, problem }: Shown) => ({
     ...{ problem, selected: id === open, 'data-step': id },
     tabIndex: id === tabbable ? 0 : -1,
     'aria-describedby': id === tabbable ? 'campaign-help' : undefined,
@@ -386,7 +533,8 @@ export function CampaignEditor({
     onClick: ({ detail }: { detail: number }) => show(id, detail === 0),
     onPointerDown: (event: React.PointerEvent) => {
       // A finger scrolls the canvas. It moves a step with the menu.
-      if (index && mayEdit && isWide && event.pointerType !== 'touch') grab(event, { id }, title)
+      if (id !== startId && mayEdit && isWide && event.pointerType !== 'touch')
+        grab(event, { id }, title)
     },
   })
 
@@ -401,30 +549,177 @@ export function CampaignEditor({
     </p>
   )
 
+  const joinDialog = joining && stepAt(joining.row) && (
+    <JoinDialog
+      value={stepAt(joining.row)!.paths?.[joining.column]?.to}
+      options={targetsOf(steps, joining).map((step) => ({
+        ...{ value: step.id, label: describeStep(step).title },
+        detail: `${describeStep(step).kind}, ${number(all.indexOf(step.id))}`,
+      }))}
+      onClose={() => setJoining(undefined)}
+      onSave={(to) => goOnAt(joining, to)}
+    />
+  )
+  /** The start of the campaign is in the same list as the first steps. */
+  const itemsOf = (list: CampaignStep[], row?: string): (CampaignStep | undefined)[] =>
+    row ? list : [undefined, ...list]
+
+  /** The steps below each other, with every path a bit further in. */
+  function rows(list: CampaignStep[], at: Omit<Place, 'index'>, to?: string) {
+    const items = itemsOf(list, at.row)
+    const last = list.at(-1)
+    const line = (place: Place, before: string) => {
+      const end = place.index === list.length
+      if (end && last?.type === 'leave') return null
+      return (
+        (mayEdit || !end) && (
+          <span className="group/line relative ms-7 grid h-10 w-px place-items-center">
+            <span aria-hidden className="absolute inset-y-0 w-0.5 bg-control-border/60" />
+            {mayEdit && (
+              <span className="absolute start-0 -translate-x-1/2 rtl:translate-x-1/2">
+                {plus(place, before, end)}
+              </span>
+            )}
+          </span>
+        )
+      )
+    }
+    return (
+      <>
+        {at.row && line({ ...at, index: 0 }, at.row)}
+        <ol aria-label={at.row ? undefined : text.steps} className="flex min-w-0 grow flex-col">
+          {items.map((step, n) => {
+            const one = step ? shownOf(step) : first
+            const index = at.row ? n + 1 : n
+            return (
+              <li key={one.id} className="flex flex-col">
+                <ListStep
+                  {...one}
+                  {...props(one)}
+                  place={step ? number(all.indexOf(step.id)) : 0}
+                />
+                {step?.paths ? (
+                  <ul
+                    aria-label={text.pathsOf(nameOf(step))}
+                    className="ms-7 flex flex-col gap-4 border-s-2 border-control-border/60 ps-4 pt-4 max-sm:ps-3"
+                  >
+                    {step.paths.map(({ id, steps, to }, column) => (
+                      <li key={id} aria-label={titlesOf(step)[column]} className="flex flex-col">
+                        <PathName>{titlesOf(step)[column]!}</PathName>
+                        {rows(steps, { row: step.id, column }, to)}
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  line({ ...at, index }, one.id)
+                )}
+              </li>
+            )
+          })}
+        </ol>
+        {to && at.row && !last?.paths && (
+          <div className="ps-3">{goesOnAt(at.row, at.column!, to)}</div>
+        )}
+      </>
+    )
+  }
+
   if (!isWide) {
     return (
       <div onKeyDown={keys} className="flex items-start gap-6">
         {help}
         {live}
-        <ol aria-label={text.steps} className="flex max-w-[640px] min-w-0 grow flex-col">
-          {all.map((one, index) => (
-            <li key={one.id} className="flex flex-col">
-              <ListStep {...one} {...props(one, index)} place={index && number(index)} />
-              {(mayEdit || index < steps.length) && (
-                <span className="group/line relative ms-7 grid h-10 w-px place-items-center">
-                  <span aria-hidden className="absolute inset-y-0 w-0.5 bg-control-border/60" />
-                  {mayEdit && (
-                    <span className="absolute start-0 -translate-x-1/2 rtl:translate-x-1/2">
-                      {plus(index)}
-                    </span>
+        <div className="flex max-w-[640px] min-w-0 grow flex-col">{rows(steps, {})}</div>
+        {panel('sticky top-20 max-h-[calc(100dvh-6rem)] shrink-0')}
+        {joinDialog}
+      </div>
+    )
+  }
+
+  const ways: Way[] = every.flatMap(({ id: row, paths = [] }) =>
+    paths.flatMap(({ steps, to }, column): Way[] => {
+      const point = endKey(row, column)
+      const joins = to && !steps.at(-1)?.paths
+      return [
+        { from: row, to: `${point}-start` },
+        ...(joins ? [{ from: `${point}-end`, to, joins }] : []),
+      ]
+    }),
+  )
+  const straight = <span aria-hidden className="h-0.5 w-6 shrink-0 bg-control-border/60" />
+
+  /** The steps next to each other. After a split, its paths are below each other. */
+  function row(list: CampaignStep[], at: Omit<Place, 'index'>, to?: string) {
+    const last = list.at(-1)
+    const between = (index: number, before: string) => (
+      <span
+        data-place={mayEdit ? placeKey({ ...at, index }) : undefined}
+        className="group/line relative grid h-14 w-11 shrink-0 place-items-center"
+      >
+        <span aria-hidden className="absolute inset-x-0 h-0.5 bg-control-border/60" />
+        {mayEdit && plus({ ...at, index }, before, false)}
+      </span>
+    )
+    const hasEnd = !last?.paths && last?.type !== 'leave'
+    const joins = to && at.row && hasEnd
+    return (
+      <>
+        <ol
+          aria-label={at.row ? undefined : text.steps}
+          className={cx('flex shrink-0 items-center', !list.length && at.row && 'hidden')}
+        >
+          {itemsOf(list, at.row).map((step, n) => {
+            const one = step ? shownOf(step) : first
+            // The start is the first one, but no step.
+            const index = at.row ? n : n - 1
+            return (
+              <li key={one.id} className="flex items-center">
+                {step && between(index, list[index - 1]?.id ?? at.row ?? startId)}
+                <span data-point={one.id} className="flex shrink-0">
+                  {one.tile ? (
+                    <StepTile {...picked(one)} {...props(one)} />
+                  ) : (
+                    <StepCard {...picked(one)} {...props(one)} />
                   )}
                 </span>
-              )}
-            </li>
-          ))}
+                {step?.paths && (
+                  <ul
+                    aria-label={text.pathsOf(nameOf(step))}
+                    className="ms-14 flex shrink-0 flex-col gap-8"
+                  >
+                    {step.paths.map(({ id, steps, to }, column) => (
+                      <li
+                        key={id}
+                        aria-label={titlesOf(step)[column]}
+                        className="flex min-h-20 items-center"
+                      >
+                        <span
+                          data-point={`${endKey(step.id, column)}-start`}
+                          className="flex shrink-0"
+                        >
+                          <PathName>{titlesOf(step)[column]!}</PathName>
+                        </span>
+                        {row(steps, { row: step.id, column }, to)}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            )
+          })}
         </ol>
-        {panel('sticky top-20 max-h-[calc(100dvh-6rem)] shrink-0')}
-      </div>
+        {hasEnd && (mayEdit || joins) && (
+          <span
+            data-place={mayEdit ? placeKey({ ...at, index: list.length }) : undefined}
+            data-point={joins ? `${endKey(at.row!, at.column!)}-end` : undefined}
+            className="flex shrink-0 items-center"
+          >
+            {straight}
+            {mayEdit && plus({ ...at, index: list.length }, last?.id ?? at.row ?? startId, true)}
+            {joins && <span className="ms-2 flex">{goesOnAt(at.row!, at.column!, to)}</span>}
+          </span>
+        )}
+      </>
     )
   }
 
@@ -442,54 +737,75 @@ export function CampaignEditor({
               open && fills && 'scroll-pe-[420px] pe-[420px]! max-lg:pe-[396px]!',
             )}
           >
-            <ol
-              aria-label={text.steps}
-              className={cx(
-                'm-auto ms-0 flex w-max shrink-0 items-center py-6',
-                mayEdit && fills && 'pb-44',
-              )}
-            >
-              {all.map((one, index) => (
-                <li key={one.id} className="flex items-center">
-                  {index > 0 && (
-                    <span className="group/line relative grid h-14 w-11 place-items-center">
-                      <span aria-hidden className="absolute inset-x-0 h-0.5 bg-control-border/60" />
-                      {mayEdit && plus(index - 1)}
-                    </span>
-                  )}
-                  {one.tile ? (
-                    <StepTile {...picked(one)} {...props(one, index)} />
-                  ) : (
-                    <StepCard {...picked(one)} {...props(one, index)} />
-                  )}
-                </li>
-              ))}
-              {mayEdit && (
-                <li className="flex items-center">
-                  <span aria-hidden className="h-0.5 w-8 bg-control-border/60" />
-                  {plus(steps.length)}
-                </li>
-              )}
-            </ol>
+            <div className={cx('m-auto ms-0 w-max shrink-0 py-6', mayEdit && fills && 'pb-44')}>
+              <div data-canvas className="relative flex items-center">
+                <PathLines ways={ways} />
+                {row(steps, {})}
+              </div>
+            </div>
           </div>
           {mayEdit && (
             <Shelf
               kinds={kinds.choices}
               className={fills ? 'absolute start-0 bottom-0 z-10' : 'mt-4'}
               onAdd={(kind) => {
-                const after = all.findIndex(({ id }) => id === open)
-                add(newStep(kind), after < 0 ? steps.length : after)
+                const place = open && open !== startId ? placeOf(steps, open)! : undefined
+                const next = step?.paths
+                  ? { row: step.id, column: 0, index: 0 }
+                  : place
+                    ? { ...place, index: place.index + 1 }
+                    : open === startId
+                      ? { index: 0 }
+                      : endPlace(steps)
+                add(newStep(kind, tools, newId()), next)
               }}
               onGrab={(event, kind) => grab(event, { type: kind }, kind.title)}
             />
           )}
           {panel(fills ? 'absolute end-0 top-0 bottom-0 z-10' : 'mt-4')}
+          {joinDialog}
           <DragShown shown={shown} newColumn="" />
         </>
       )}
     </Room>
   )
 }
+
+/** The end of the first line, or the first path that is still empty when it ends with a split. */
+function endPlace(steps: CampaignStep[]): Place {
+  const last = steps.at(-1)
+  if (!last?.paths) return { index: steps.length }
+  for (const { id: row, paths = [] } of allSteps(steps)) {
+    const column = paths.findIndex(({ steps, to }) => !steps.length && !to)
+    if (column >= 0) return { row, column, index: 0 }
+  }
+  return { row: last.id, column: 0, index: 0 }
+}
+
+/** The step above or below this one, as someone sees them. */
+function closest(from: HTMLElement, by: number) {
+  const center = (element: Element) => {
+    const { left, top, width, height } = element.getBoundingClientRect()
+    return { x: left + width / 2, y: top + height / 2 }
+  }
+  const own = center(from)
+  const found = [...from.closest('[data-canvas]')!.querySelectorAll<HTMLElement>('[data-step]')]
+    .map((element) => ({ id: element.dataset.step!, ...center(element) }))
+    .filter(({ y }) => (y - own.y) * by > 20)
+    .map(({ id, x, y }) => ({ id, far: Math.hypot((x - own.x) * 2, y - own.y) }))
+    .toSorted((one, other) => one.far - other.far)
+  return found[0]?.id
+}
+
+/** On the line to a path: who goes there. */
+const PathName = ({ children }: { children: string }) => (
+  <span
+    aria-hidden
+    className="w-fit max-w-40 truncate rounded-tag bg-float px-2.5 py-1 text-small font-semibold shadow-[0_0_0_1px_var(--color-edge)] forced-colors:border"
+  >
+    <bdi>{children}</bdi>
+  </span>
+)
 
 /** As high as what is left of the window, unless that is too little. */
 function Room({
@@ -592,7 +908,7 @@ function ListStep({
           <bdi>{title}</bdi>
         </span>
         <span className="block text-small text-text-muted">
-          {[kind, when].filter(Boolean).join(' · ')}
+          {[kind !== title && kind, when].filter(Boolean).join(' · ')}
         </span>
         {problem && <span className="block text-small text-danger">{problem}</span>}
       </span>

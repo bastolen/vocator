@@ -1,11 +1,12 @@
 ---
 title: Campaigns
-description: Put emails and waits in the right order, for after someone sends a form.
+description: Send the right emails after someone sends a form, with waits and different paths.
 sidebar:
   order: 5
 ---
 
-A campaign is a row of steps that starts with something a contact does, such as sending a form. You find campaigns in the
+A campaign is a row of steps, with a path for each kind of person when you want. It starts with something a
+contact does, such as sending a form. You find campaigns in the
 menu, when your [role](roles.md) may see them.
 
 :::note
@@ -33,6 +34,9 @@ You never have to line up anything, because Vocator places the steps itself.
 | --- | --- |
 | **Email** | Sends an [email](emails.md) that is published |
 | **Wait** | Waits for a while, until a date, or until a number of days before or after a date |
+| **Split on data** | Chooses a path by the answers of the form or by what Vocator knows about the contact |
+| **Split at random** | Divides people over paths by percentages |
+| **Leave campaign** | Ends the campaign for this person |
 
 [Plugins](../plugins/campaign-steps.md) can add more.
 
@@ -53,6 +57,40 @@ Choose an email, or make one with **New email**. When you open the email from th
 - **Until a date**: a date and a time.
 - **Until a date of the form or contact**: a number of days before or after a date in the form or in a
   [contact field](contact-fields.md). With 0 days, it is the day itself. Switch on **Every year** for a birthday.
+
+### Split on data
+
+Each path has rules that say who takes it, such as a course start date in the next 30 days. They work like the rules of a
+[segment](segments.md), and can be about the answers of the form, a contact field, a tag, the owner or a segment. Choose
+**Choose who** to write them.
+
+Someone takes the first path that fits, from the top. Whoever fits none of them, or has nothing filled in, takes the last
+one. With one path and the last one, they are called **Yes** and **No** until you give them a name. You can add up to ten.
+
+Vocator looks at the contact at the moment that this person comes at the split, not when the campaign started. When the
+split has a time under **When**, it looks at that later moment. The answers of the form do not change.
+
+Everyone who may edit campaigns can use a sensitive field in a rule. They do not see what is in it.
+
+### Split at random
+
+Give each path a percentage. Together they have to be 100%. **Divide evenly** makes them all the same again.
+
+### Leave campaign
+
+This person leaves the campaign, and nothing more happens. Nobody gets a step that comes after it on the same path, so
+that step gets a mark.
+
+## Paths
+
+After a split, each path has steps of its own. Nothing comes after a split on the same line. When you put a split between
+two steps, the steps after it go on on its first path.
+
+A path can go on at a step of another path. Choose the plus at its end and then **Go on at another step**. From there,
+everyone gets the same steps, and the canvas shows a dashed line. A path cannot go back to an earlier step.
+
+When you remove a split, the steps on its paths go away too. When only one path has steps, those stay. A path that you
+remove in the settings takes its steps along. **Undo** brings everything back.
 
 ## When a step happens
 
@@ -77,24 +115,24 @@ Choose **Check** to see what is missing, such as an email that is not published 
 
 ## As a list
 
-**List** at the top shows the same steps under each other. On a phone, a campaign opens like this.
+**List** at the top shows the same steps under each other, with the steps of a path further in. On a phone, a campaign opens like this.
 
 ## Rename, duplicate and delete
 
 These are in the menu of a campaign. For a copy you choose again what starts it.
 
-When you delete an email, a form or a contact field, Vocator first says which campaigns use it. The step stays in the
+When you delete an email, a form, a segment or a contact field, Vocator first says which campaigns use it. The step stays in the
 campaign, and gets a mark.
 
 ## Keyboard
 
 | Keys | What they do |
 | --- | --- |
-| Arrow keys | Go to another step |
+| Arrow keys | Go to another step. On the canvas, up and down go to the path above or below |
 | **Home**, **End** | Go to the start or the last step |
 | **Enter** | Change the step |
 | **Escape** | Go back from the settings to the step |
-| **Alt** + an arrow key | Move the step |
+| **Alt** + an arrow key | Move the step, also to another path |
 | **Tab** | Go to the plus after the step |
 | **Delete** | Remove the step |
 | **Ctrl** + **C**, **Ctrl** + **V** | Copy the step, and paste it after the selected one |

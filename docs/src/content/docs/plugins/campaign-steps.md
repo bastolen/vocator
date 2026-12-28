@@ -56,10 +56,11 @@ export const campaignSteps = { enroll }
 | `icon` | An icon from [Phosphor](https://phosphoricons.com) |
 | `start` | The settings of a new step. They can be anything that fits in JSON, up to 50,000 characters |
 | `look` | `tile` for a small step that does nothing for a person itself, such as waiting. Otherwise leave it out |
+| `paths` | For a step that splits, see [Paths](#paths) |
 | `title` | What the step is called until someone gives it a name |
 | `Settings` | The fields next to the canvas. Leave it out when there is nothing to choose |
 
-`title` and `Settings` also get `tools`:
+`title`, `paths` and `Settings` also get `tools`:
 
 | Part | What it is for |
 | --- | --- |
@@ -83,11 +84,33 @@ const plugin: ServerPlugin = ({ addCampaignStep }) => {
 | --- | --- |
 | `settings` | Checks what is stored, such as with [Zod](https://zod.dev). It also has to accept a step that is not finished |
 | `findProblems` | What someone still has to do. It gets `db` and the same `fields` as on the screen |
-| `uses` | The emails, forms and contact fields that the step needs, such as `[{ type: 'email', id }]`. Vocator then warns before someone deletes one |
+| `paths` | For a step that splits, see [Paths](#paths) |
+| `uses` | The emails, forms, segments and contact fields that the step needs, such as `[{ type: 'email', id }]`. Vocator then warns before someone deletes one |
 
 :::caution
 When you change the settings in a new version of your plugin, keep accepting the old ones. They are in campaigns that
 people made before.
 :::
+
+## Paths
+
+A step can split, like **Split on data** does. Then `paths` says which paths come after it, from one to ten. On the
+screen, each one also has a title:
+
+```tsx title="src/screen.tsx"
+paths: ({ courses }) => [
+  ...courses.map(({ id, name }) => ({ id, title: name })),
+  { id: 'else', title: 'Another course' },
+],
+```
+
+On the server, it only gives the ids, in the same order:
+
+```ts title="src/server.ts"
+paths: ({ courses }) => [...courses.map(({ id }) => id), 'else'],
+```
+
+An id has letters, numbers, `-` and `_`, up to 40 of them. Keep the id of a path the same when someone changes its name,
+because the steps on it belong to that id. A path that is not there any more goes away with its steps.
 
 Without your plugin, the step stays in its place with the name of the plugin. People can move or remove it.

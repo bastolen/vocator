@@ -1,5 +1,5 @@
 import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen'
-import { LanguageProvider } from '@vocator/ui-kit'
+import { LanguageProvider, Toasts } from '@vocator/ui-kit'
 import { createRoot } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
@@ -30,6 +30,12 @@ const choices: CampaignChoices = {
     {
       ...{ id: 'brochure', name: 'Request a brochure', published: true },
       fields: [{ id: 'entry:start', title: 'First lesson', type: 'date' }],
+      subjects: [
+        {
+          ...{ on: 'entry:start', kind: 'date', title: 'First lesson', titles: {}, options: [] },
+          sensitive: false,
+        },
+      ],
     },
   ],
   contact: [{ id: 'contact:birthdate', title: 'Birthdate', type: 'date' }],
@@ -39,6 +45,35 @@ const usual: CampaignStep[] = [
   { id: 'one', type: 'email', settings: { email: 'hello' } },
   { id: 'two', type: 'wait', settings: day },
   { id: 'three', type: 'email', settings: { email: 'later' } },
+]
+const about = {
+  subjects: [
+    {
+      ...{ on: 'contact:city', kind: 'text', title: 'City', titles: {}, options: [] },
+      sensitive: false,
+    },
+  ],
+  ...{ tags: [], owners: [], segments: [] },
+}
+const email = (id: string): CampaignStep => ({ id, type: 'email', settings: { email: 'hello' } })
+/** A wait, and then a split with two steps on the first path and one on the other. */
+const paths: CampaignStep[] = [
+  { id: 'wait', type: 'wait', settings: day },
+  {
+    ...{ id: 'split', type: 'split', name: 'Soon?' },
+    settings: {
+      paths: [
+        {
+          id: 'first',
+          rules: { match: 'all', rules: [{ on: 'entry:start', is: 'next', value: 30 }] },
+        },
+      ],
+    },
+    paths: [
+      { id: 'first', steps: [email('a'), email('b')] },
+      { id: 'else', steps: [email('c')] },
+    ],
+  },
 ]
 let round = 0
 
@@ -58,6 +93,7 @@ async function open({ steps = usual, may = () => true, search = '', ...options }
   const draft = { format: 1, start: { type: 'form', form: 'brochure' }, steps }
   vi.spyOn(window, 'fetch').mockImplementation(async (path, request) => {
     if (String(path).endsWith('/choices')) return Response.json(choices)
+    if (String(path).endsWith('/campaigns/about')) return Response.json(about)
     if (String(path).endsWith('/copy')) {
       copies.push(JSON.parse(String(request?.body)))
       return Response.json({ id: 'copy' })
@@ -67,7 +103,7 @@ async function open({ steps = usual, may = () => true, search = '', ...options }
       return Response.json({ problems: options.problems ?? [] })
     }
     if (String(path).endsWith('/campaigns')) {
-      const row = { changedAt: '2026-12-01T10:00:00Z', changedBy: 'Noor', steps: 2 }
+      const row = { changedAt: '2026-12-01T10:00:00Z', changedBy: 'Noor', steps: 2, shape: {} }
       return Response.json([
         { ...row, id: 'a', name: 'Welcome' },
         { ...row, id: 'b', name: 'Open day', changedAt: '2026-12-02T10:00:00Z' },
@@ -89,6 +125,7 @@ async function open({ steps = usual, may = () => true, search = '', ...options }
     <LanguageProvider language="en" direction={options.direction}>
       <UserContext value={{ may } as unknown as CurrentUser}>
         <RouterProvider router={router} />
+        <Toasts />
       </UserContext>
     </LanguageProvider>,
   )
@@ -271,6 +308,141 @@ test('someone who may only look cannot change anything', async () => {
   at('two').click()
   await expect.element(page.getByLabelText('How long')).toBeDisabled()
   expect(page.getByRole('button', { name: 'Remove step' }).elements()).toHaveLength(0)
+})
+
+test('the paths of a split are below each other, and the arrow keys go to them', async () => {
+  await open({ steps: paths })
+  await expect.element(page.getByText('Yes', { exact: true })).toBeVisible()
+  const [a, c] = ['a', 'c'].map((id) => at(id).getBoundingClientRect())
+  expect(c!.top).toBeGreaterThan(a!.bottom)
+  expect(a!.left).toBeGreaterThan(at('split').getBoundingClientRect().right)
+  at('split').focus()
+  const go = async (key: string) => {
+    await userEvent.keyboard(key)
+    return focused()
+  }
+  expect(await go('{ArrowRight}')).toBe('a')
+  expect(await go('{ArrowDown}')).toBe('c')
+  expect(await go('{ArrowUp}')).toBe('a')
+  expect(await go('{ArrowRight}')).toBe('b')
+  await userEvent.keyboard('{Alt>}{ArrowDown}{/Alt}')
+  expect(order()).toEqual(['wait', 'split', 'a', 'c', 'b'])
+  expect(focused()).toBe('b')
+  await expect.element(page.getByText(/is now on the path .*No/)).toBeInTheDocument()
+  // The first step of a path goes back to the split, and then in front of it.
+  expect(await go('{ArrowLeft}{ArrowLeft}')).toBe('split')
+  at('a').focus()
+  await userEvent.keyboard('{Alt>}{ArrowLeft}{/Alt}')
+  expect(order()).toEqual(['wait', 'a', 'split', 'c', 'b'])
+})
+
+test('from right to left, the lines go to the paths on the left', async () => {
+  await open({ steps: paths, direction: 'rtl' })
+  const split = at('split').getBoundingClientRect()
+  await vi.waitFor(() => {
+    const lines = [...document.querySelectorAll('[data-canvas] path[d^=M]')].filter(
+      (line) => line.closest('svg')!.parentElement!.dataset.canvas !== undefined,
+    )
+    expect(lines).toHaveLength(2)
+    for (const line of lines) {
+      expect(Math.abs(line.getBoundingClientRect().right - split.left)).toBeLessThan(4)
+    }
+  })
+})
+
+test('a new split takes what comes after it along on its first path', async () => {
+  await open()
+  at('one').focus()
+  await userEvent.keyboard('{Tab}{Enter}')
+  await page.getByRole('menuitem', { name: 'Split at random' }).click()
+  await expect.element(page.getByText('Path 1, 50%')).toBeVisible()
+  await vi.waitFor(() => expect(saved?.steps).toHaveLength(2))
+  expect(saved!.steps[1]!.paths!.map(({ steps }) => steps.map(({ id }) => id))).toEqual([
+    ['two', 'three'],
+    [],
+  ])
+  // Three paths are as even as they can be.
+  await page.getByRole('button', { name: 'Add a path' }).click()
+  await expect.element(page.getByText('Path 1, 34%')).toBeVisible()
+  await page.getByRole('spinbutton', { name: 'Percentage' }).first().fill('50')
+  await expect.element(page.getByText('Together: 116%')).toBeVisible()
+  await page.getByRole('button', { name: 'Divide evenly' }).click()
+  await expect.element(page.getByText('Together: 100%')).toBeVisible()
+})
+
+test('someone chooses with rules who takes a path', async () => {
+  await open({ steps: paths })
+  await page.elementLocator(at('split')).click()
+  await expect.element(page.getByText(/First lesson.* is in the next 30 days/)).toBeVisible()
+  await page.getByRole('button', { name: 'Change who' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Add a rule' }).click()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  // It is not finished, so nothing changes yet.
+  await expect.element(dialog.getByText('Some rules are not finished.')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancel' }).click()
+  await page.getByRole('button', { name: 'Add a path' }).click()
+  await expect.element(page.getByText('Path 2', { exact: true })).toBeVisible()
+  await expect.element(page.getByText('Everyone else', { exact: true })).toBeVisible()
+})
+
+test('a path that goes away takes its steps along, and Undo brings them back', async () => {
+  await open({ steps: paths })
+  await page.elementLocator(at('split')).click()
+  await page.getByRole('button', { name: 'Add a path' }).click()
+  await page.getByRole('button', { name: /Remove the path .*Path 1/ }).click()
+  expect(order()).toEqual(['wait', 'split', 'c'])
+  await expect.element(page.getByText(/Path 1.* is removed, with 2 steps/)).toBeVisible()
+  await page.getByRole('button', { name: 'Undo' }).last().click()
+  expect(order()).toEqual(['wait', 'split', 'a', 'b', 'c'])
+})
+
+test('a path goes on at a step of another path, and then that step stands after it', async () => {
+  await open({ steps: paths })
+  await page.getByRole('button', { name: /Add a step on the path .*No/ }).click()
+  await page.getByRole('menuitem', { name: 'Go on at another step' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: /^Step/ }).click()
+  await page.getByRole('option').nth(1).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await vi.waitFor(() => expect(saved?.steps[1]!.paths![1]!.to).toBe('b'))
+  const button = page.getByRole('button', { name: /Goes on at/ })
+  await vi.waitFor(() =>
+    expect(at('b').getBoundingClientRect().left).toBeGreaterThan(
+      button.element().getBoundingClientRect().right,
+    ),
+  )
+  await button.click()
+  await page.getByRole('button', { name: 'End the path here' }).click()
+  await vi.waitFor(() => expect(saved?.steps[1]!.paths![1]!.to).toBeUndefined())
+})
+
+test('someone drags a step to another path, also in an empty one', async () => {
+  const steps = structuredClone(paths)
+  steps[1]!.paths![1]!.steps = []
+  await open({ steps })
+  const plus = page.getByRole('button', { name: /Add a step on the path .*No/ }).element()
+  const { left, top } = plus.getBoundingClientRect()
+  drag(at('wait'), left + 10, top + 10)
+  await vi.waitFor(() => expect(order()).toEqual(['split', 'a', 'b', 'wait']))
+})
+
+test('nothing comes after a split, and the list shows its paths too', async () => {
+  await open({ steps: paths, search: '?view=list' })
+  await expect.element(page.getByRole('list', { name: /Paths after .*Soon/ })).toBeVisible()
+  at('split').focus()
+  await userEvent.keyboard('{ArrowDown}{ArrowDown}{ArrowDown}')
+  expect(focused()).toBe('c')
+  // Up from the first place of a path is the end of the path before it.
+  await userEvent.keyboard('{Alt>}{ArrowUp}{/Alt}')
+  expect(order()).toEqual(['wait', 'split', 'a', 'b', 'c'])
+  await vi.waitFor(() => expect(saved?.steps[1]!.paths![0]!.steps).toHaveLength(3))
+  at('wait').focus()
+  await userEvent.keyboard('{Control>}c{/Control}')
+  at('split').focus()
+  await userEvent.keyboard('{Control>}v{/Control}')
+  await expect.element(page.getByText('This does not fit here')).toBeVisible()
+  await userEvent.keyboard('{Delete}')
+  await vi.waitFor(() => expect(order()).toEqual(['wait', 'a', 'b', 'c']))
 })
 
 test('a step of a plugin that is gone stays, and someone can remove it', async () => {

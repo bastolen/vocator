@@ -20,7 +20,12 @@ import {
 } from '@vocator/ui-kit'
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import type { CampaignContent, CampaignProblem } from '../../../server/src/campaign-content.ts'
+import type {
+  CampaignContent,
+  CampaignProblem,
+  SplitSettings,
+} from '../../../server/src/campaign-content.ts'
+import { allSteps } from '../../../server/src/campaign-paths.ts'
 import type { CampaignChoices } from '../../../server/src/campaigns.ts'
 import { useDraft, type Doc, type Home } from '../emails/draft.ts'
 import { NotSaved, useLeave } from '../emails/not-saved.tsx'
@@ -103,7 +108,7 @@ function OpenCampaign({
   const form = forms.find(({ id }) => id === content.start.form)
   const open = useMemo(
     () => ({
-      ...{ id, timeZone },
+      ...{ id, timeZone, answers: form?.subjects ?? [] },
       tools: { language, locale, emails, fields: [...(form?.fields ?? []), ...contact] },
     }),
     [id, timeZone, language, locale, emails, form, contact],
@@ -113,10 +118,15 @@ function OpenCampaign({
   // expects that what they chose does not work any more.
   const shown = problems.filter(({ at, problem }) => {
     if (wanted?.problems.some((other) => other.at === at)) return true
-    if (['form-gone', 'plugin', 'broken'].includes(problem)) return true
-    const { settings } = content.steps.find((step) => step.id === at) ?? {}
+    if (['form-gone', 'plugin', 'broken', 'after-leave'].includes(problem)) return true
+    const { type, settings } = allSteps(content.steps).find((step) => step.id === at) ?? {}
     const isEmailGone = settings?.email && !emails.some(({ id }) => id === settings.email)
-    return problem === 'own' && Boolean(isEmailGone || settings?.field)
+    // Everything was chosen, so something in it is gone or does not add up.
+    const isSplitWrong =
+      type === 'random' ||
+      (type === 'split' &&
+        (settings as unknown as SplitSettings).paths.every(({ rules }) => rules.rules.length))
+    return problem === 'own' && Boolean(isEmailGone || settings?.field || isSplitWrong)
   })
 
   async function check() {
@@ -129,8 +139,9 @@ function OpenCampaign({
     setWanted((before) => ({ problems, round: (before?.round ?? 0) + 1 }))
   }
   function sayAt(problem: CampaignProblem) {
-    const place = content.steps.findIndex((step) => step.id === problem.at)
-    const step = content.steps[place]
+    const all = allSteps(content.steps)
+    const place = all.findIndex((step) => step.id === problem.at)
+    const step = all[place]
     if (!step) return problem.at === 'start' ? text.atStart(say(problem)) : say(problem)
     const { title } = describe(step, kinds, open.tools, text.email)
     return text.atStep(number(place + 1), `\u2068${title}\u2069`, say(problem))

@@ -4,6 +4,7 @@ import {
   blocksInside,
   hasOptions,
   isQuestion,
+  questionsIn,
   type FormBlock,
   type PluginQuestion,
   type Question,
@@ -50,18 +51,43 @@ export function subjectsBefore(
   countries: Subject['options'],
 ): Subject[] {
   const all = allBlocks(blocks)
-  return all.slice(0, all.findIndex((block) => block.id === id)).flatMap((block): Subject[] => {
+  const before = all.slice(0, all.findIndex((block) => block.id === id))
+  return before.flatMap((block): Subject[] => {
     const kind = isQuestion(block) && kindOf(block, baseOf)
+    return kind ? [{ ...about(block, kind, countries), fixed: true }] : []
+  })
+}
+
+const about = (block: Question, kind: Kind, countries: Subject['options']): Subject => ({
+  ...{ on: block.id, kind, title: block.title, titles: {}, sensitive: false },
+  options: hasOptions(block) ? block.options : block.type === 'country' ? countries : [],
+  ...((kind === 'yes-no' || block.type === 'slider') && { always: true }),
+})
+
+/** An answer that a rule of a campaign can be about. */
+export interface EntrySubject extends Subject {
+  /** The options are codes of countries, which the browser has names for. */
+  countries?: true
+}
+
+/** What a rule in a campaign can be about after someone sent this form, such as `entry:course`. */
+export const entrySubjects = (
+  blocks: FormBlock[],
+  baseOf: BaseOf,
+  countries: string[],
+): EntrySubject[] =>
+  questionsIn(blocks).flatMap((block): EntrySubject[] => {
+    const kind = kindOf(block, baseOf)
     if (!kind) return []
+    const codes = countries.map((code) => ({ value: code, label: code }))
     return [
       {
-        ...{ on: block.id, kind, title: block.title, titles: {}, sensitive: false, fixed: true },
-        options: hasOptions(block) ? block.options : block.type === 'country' ? countries : [],
-        ...((kind === 'yes-no' || block.type === 'slider') && { always: true }),
+        ...about(block, kind, codes),
+        ...{ on: `entry:${block.name}`, title: block.title || block.name },
+        ...(block.type === 'country' && { countries: true }),
       },
     ]
   })
-}
 
 /** Whether every rule is about a question before the block, and about options that it still has. */
 export const isGoodCondition = (condition: RuleGroup, subjects: Subject[]) =>

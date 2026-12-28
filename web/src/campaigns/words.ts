@@ -131,6 +131,59 @@ const en = {
   to: 'To',
   inZone: (zone: string) => `In the time zone of Vocator, ${zone}.`,
 
+  // Paths
+  split: 'Split on data',
+  random: 'Split at random',
+  leave: 'Leave campaign',
+  yes: 'Yes',
+  no: 'No',
+  pathAt: (place: string) => `Path ${place}`,
+  everyoneElse: 'Everyone else',
+  paths: 'Paths',
+  pathsOf: (name: string) => `Paths after ${name}`,
+  splitText:
+    'Someone takes the first path that fits. Whoever fits none of them takes the last one.',
+  randomText: 'Chance decides who takes which path.',
+  pathName: 'Name of this path',
+  who: 'Who takes this path',
+  whoOf: (path: string) => `Who takes the path ${path}`,
+  whoText:
+    'Vocator looks at the contact at the moment that someone comes here. The answers of the form stay as they were.',
+  chooseWho: 'Choose who',
+  changeWho: 'Change who',
+  noWho: 'Nobody yet',
+  elseText: 'Whoever fits none of the paths above, or has nothing filled in.',
+  goneRule: 'something that is gone',
+  goneRuleText: 'It was deleted, or the campaign starts with another form now. Remove the rule.',
+  percent: 'Percentage',
+  total: (total: string) => `Together: ${total}`,
+  divide: 'Divide evenly',
+  addPath: 'Add a path',
+  removePath: (path: string) => `Remove the path ${path}`,
+  pathGone: (path: string, count: number, shown: string) =>
+    count === 1 ? `${path} is removed, with 1 step` : `${path} is removed, with ${shown} steps`,
+  leaveText:
+    'This person leaves this campaign here. Nothing more happens, and they can come in again later.',
+  removedAll: (name: string, count: number, shown: string) =>
+    count === 1
+      ? `${name} is removed, with 1 step on its paths`
+      : `${name} is removed, with ${shown} steps on its paths`,
+  addOn: (path: string) => `Add a step on the path ${path}`,
+  addOnAt: (place: string, path: string) => `Add a step at place ${place} on the path ${path}`,
+  addedOn: (name: string, path: string) => `${name} is added on the path ${path}`,
+  movedOn: (name: string, path: string) => `${name} is now on the path ${path}`,
+  goOn: 'Go on at another step',
+  goOnText: 'This path then has the same steps from there. It cannot go back to an earlier step.',
+  goOnAt: 'Step',
+  chooseStep: 'Choose a step',
+  goesOn: (step: string) => `Goes on at ${step}`,
+  endHere: 'End the path here',
+  joined: (path: string, step: string) => `The path ${path} goes on at ${step}`,
+  ends: (path: string) => `The path ${path} ends here`,
+  noFit: 'This does not fit here',
+  noFitText:
+    'Nothing can come after a split on the same line, and a path cannot go back to an earlier step.',
+
   // In a sentence on a step
   after: (time: string) => `After ${time}`,
   until: (date: string) => `Until ${date}`,
@@ -149,6 +202,7 @@ const en = {
     'form-gone': 'The form was deleted. Choose another one.',
     'form-draft': (form: string) => `Publish the form ${form}.`,
     'no-steps': 'Add a step.',
+    'after-leave': 'Nobody gets here, because everyone leaves the campaign before it.',
     plugin: (plugin: string) => `Install the plugin ${plugin} again, or remove the step.`,
     broken: (reason: string) => `The plugin of this step made a mistake: ${reason}`,
     'no-amount': 'Fill in how long.',
@@ -294,6 +348,60 @@ const nl: CampaignWords = {
   to: 'Tot',
   inZone: (zone) => `In de tijdzone van Vocator, ${zone}.`,
 
+  split: 'Splitsen op gegevens',
+  random: 'Willekeurig splitsen',
+  leave: 'Campagne verlaten',
+  yes: 'Ja',
+  no: 'Nee',
+  pathAt: (place) => `Pad ${place}`,
+  everyoneElse: 'Alle anderen',
+  paths: 'Paden',
+  pathsOf: (name) => `Paden na ${name}`,
+  splitText: 'Iemand neemt het eerste pad dat past. Wie nergens bij past, neemt het laatste.',
+  randomText: 'Het toeval bepaalt wie welk pad neemt.',
+  pathName: 'Naam van dit pad',
+  who: 'Wie dit pad neemt',
+  whoOf: (path) => `Wie het pad ${path} neemt`,
+  whoText:
+    'Vocator kijkt naar het contact op het moment dat iemand hier komt. De antwoorden van het formulier blijven zoals ze waren.',
+  chooseWho: 'Kiezen wie',
+  changeWho: 'Wijzigen wie',
+  noWho: 'Nog niemand',
+  elseText: 'Wie bij geen van de paden hierboven past, of niets heeft ingevuld.',
+  goneRule: 'iets wat weg is',
+  goneRuleText:
+    'Het is verwijderd, of de campagne begint nu met een ander formulier. Verwijder de regel.',
+  percent: 'Percentage',
+  total: (total) => `Samen: ${total}`,
+  divide: 'Gelijk verdelen',
+  addPath: 'Pad toevoegen',
+  removePath: (path) => `Pad ${path} verwijderen`,
+  pathGone: (path, count, shown) =>
+    count === 1
+      ? `${path} is verwijderd, met 1 stap`
+      : `${path} is verwijderd, met ${shown} stappen`,
+  leaveText:
+    'Deze persoon verlaat deze campagne hier. Er gebeurt niets meer, en diegene kan er later weer in komen.',
+  removedAll: (name, count, shown) =>
+    count === 1
+      ? `${name} is verwijderd, met 1 stap op de paden`
+      : `${name} is verwijderd, met ${shown} stappen op de paden`,
+  addOn: (path) => `Stap toevoegen op het pad ${path}`,
+  addOnAt: (place, path) => `Stap toevoegen op plek ${place} op het pad ${path}`,
+  addedOn: (name, path) => `${name} is toegevoegd op het pad ${path}`,
+  movedOn: (name, path) => `${name} staat nu op het pad ${path}`,
+  goOn: 'Verdergaan bij een andere stap',
+  goOnText: 'Dit pad heeft vanaf daar dezelfde stappen. Het kan niet terug naar een eerdere stap.',
+  goOnAt: 'Stap',
+  chooseStep: 'Kies een stap',
+  goesOn: (step) => `Gaat verder bij ${step}`,
+  endHere: 'Het pad hier laten eindigen',
+  joined: (path, step) => `Het pad ${path} gaat verder bij ${step}`,
+  ends: (path) => `Het pad ${path} eindigt hier`,
+  noFit: 'Dit past hier niet',
+  noFitText:
+    'Na een splitsing kan er niets op dezelfde lijn komen, en een pad kan niet terug naar een eerdere stap.',
+
   after: (time) => `Na ${time}`,
   until: (date) => `Tot ${date}`,
   range: (from, to) => `${from} tot ${to}`,
@@ -310,6 +418,7 @@ const nl: CampaignWords = {
     'form-gone': 'Het formulier is verwijderd. Kies een ander.',
     'form-draft': (form) => `Publiceer het formulier ${form}.`,
     'no-steps': 'Voeg een stap toe.',
+    'after-leave': 'Niemand komt hier, omdat iedereen de campagne ervoor verlaat.',
     plugin: (plugin) => `Installeer de plugin ${plugin} opnieuw, of verwijder de stap.`,
     broken: (reason) => `De plugin van deze stap maakte een fout: ${reason}`,
     'no-amount': 'Vul in hoe lang.',

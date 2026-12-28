@@ -10,14 +10,19 @@ import {
   type CampaignProblem,
   type CampaignStart,
 } from './campaign-content.ts'
+import { allSteps, shapeOf, type Shape } from './campaign-paths.ts'
 import { usesOf, type CampaignSteps } from './campaign-steps.ts'
 import { readFields } from './contact-fields.ts'
 import { Words } from './email-content.ts'
 import { fail } from './errors.ts'
+import { entrySubjects, type EntrySubject } from './form-conditions.ts'
 import { answerType, questionsIn, type FormContent } from './form-content.ts'
 import type { PluginQuestions } from './form-questions.ts'
+import { countries } from './fuzzy.ts'
 import type { MergeSource } from './merge-sources.ts'
 import { notAllowed } from './permissions.ts'
+import { aboutRules } from './rule-access.ts'
+import { readSubjects, type PluginRules } from './rule-query.ts'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -44,18 +49,42 @@ const Draft = z.object({
   from: z.array(Revision).min(1).max(100),
   to: Revision,
 })
-const Use = z.object({ type: z.enum(['email', 'form', 'field']), id: z.string().max(200) })
+const Use = z.object({
+  type: z.enum(['email', 'form', 'field', 'segment']),
+  id: z.string().max(200),
+})
 
 /** What someone has to be allowed to delete, to ask which campaigns need it. */
-const deletes = { email: 'emails.delete', form: 'forms.delete', field: 'fields.delete' } as const
+const deletes = {
+  ...{ email: 'emails.delete', form: 'forms.delete' },
+  ...{ field: 'fields.delete', segment: 'segments.delete' },
+} as const
 
 /** What someone can choose in a campaign. */
 export interface CampaignChoices {
   emails: { id: string; name: string; published: boolean }[]
-  forms: { id: string; name: string; published: boolean; fields: CampaignField[] }[]
+  forms: {
+    id: string
+    name: string
+    published: boolean
+    fields: CampaignField[]
+    /** What a rule about the answers can be about. */
+    subjects: EntrySubject[]
+  }[]
   /** The fields of a contact. */
   contact: CampaignField[]
   timeZone: string
+}
+
+/** One in the list. */
+export interface CampaignRow {
+  id: string
+  name: string
+  changedAt: Date
+  changedBy: string | null
+  /** How many. */
+  steps: number
+  shape: Shape
 }
 
 interface Options {
@@ -63,23 +92,28 @@ interface Options {
   allow: PluginContext['allow']
   steps: CampaignSteps
   questions: PluginQuestions
+  rules: PluginRules
   timeZone: () => Promise<string>
 }
 
 /** The routes of campaigns, at `/auth/api/campaigns`. */
-export function campaignsRouter({ db, allow, steps, questions, timeZone }: Options) {
+export function campaignsRouter({ db, allow, steps, questions, rules, timeZone }: Options) {
   const router = Router()
 
   router.get('/', allow('campaigns.view'), async (_request, response) => {
     const campaigns = await db
       .selectFrom('campaigns')
       .leftJoin('users', 'users.id', 'campaigns.changedBy')
-      .select(['campaigns.id', 'campaigns.name', 'changedAt', 'users.name as changedBy'])
-      .select(sql<number>`jsonb_array_length(draft -> 'steps')`.as('steps'))
+      .select(['campaigns.id', 'campaigns.name', 'draft'])
+      .select(['changedAt', 'users.name as changedBy'])
       .orderBy('changedAt', 'desc')
       .orderBy('campaigns.id')
       .execute()
-    response.json(campaigns)
+    const rows = campaigns.map(({ draft: { steps }, ...campaign }): CampaignRow => ({
+      ...campaign,
+      ...{ steps: allSteps(steps).length, shape: shapeOf(steps) },
+    }))
+    response.json(rows)
   })
 
   router.post('/', allow('campaigns.edit'), async (request, response) => {
@@ -111,11 +145,21 @@ export function campaignsRouter({ db, allow, steps, questions, timeZone }: Optio
       forms: forms.map(({ id, name, draft, published }) => ({
         ...{ id, name, published: published !== null },
         fields: entryFields(published ?? draft, questions),
+        subjects: subjectsOf(published ?? draft),
       })),
       contact: await contactFields(db),
       timeZone: await timeZone(),
     }
     response.json(choices)
+  })
+
+  /**
+   * What the rules of a split can be about, next to the answers. Everyone who works on campaigns can
+   * use a sensitive field, but never sees what is in it.
+   */
+  router.get('/about', allow('campaigns.view'), async ({ user }, response) => {
+    const may = (key: string) => key === 'contacts.sensitive' || user.may(key)
+    response.json(await aboutRules(db, { ...user, may }, rules))
   })
 
   /** Which campaigns need something that someone wants to delete. */
@@ -228,11 +272,16 @@ export function campaignsRouter({ db, allow, steps, questions, timeZone }: Optio
       problems.push({ at: 'start', problem: 'form-draft', detail: form.name })
     }
     if (!all.length) problems.push({ at: 'steps', problem: 'no-steps' })
-    const entry = form ? entryFields(form.published ?? form.draft, questions) : []
+    const content = form && (form.published ?? form.draft)
+    const entry = content ? entryFields(content, questions) : []
     const fields = [...entry, ...(await contactFields(db))]
-    const tools = { db, fields, timeZone: await timeZone() }
+    const subjects = [...(content ? subjectsOf(content) : []), ...(await readSubjects(db, rules))]
+    const tools = { db, fields, subjects, timeZone: await timeZone() }
     return [...problems, ...(await steps.findProblems(all, tools))]
   }
+
+  const subjectsOf = ({ blocks }: FormContent) =>
+    entrySubjects(blocks, (question) => questions.baseOf(question), countries)
 
   return router
 }

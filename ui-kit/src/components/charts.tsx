@@ -520,7 +520,7 @@ export function DailyDots({
         <svg
           viewBox={`0 0 ${count * daySpace} ${height}`}
           role="presentation"
-          className="block h-auto w-full rtl:-scale-x-100"
+          className="block h-auto w-full overflow-visible rtl:-scale-x-100"
         >
           {days.map(({ label, people }, day) => (
             <g key={day}>
@@ -723,14 +723,16 @@ export function Flow({
       childTop += room(child) + gap
     }
   }
-  draw(start, 0, (height - room(start)) / 2)
+  // A draft with many paths needs more room than a line. The line around a square needs some too.
+  const high = draft ? Math.max(height, room(start) + 4) : height
+  draw(start, 0, (high - room(start)) / 2)
 
   return (
     <svg
       role="img"
       aria-label={label}
-      viewBox={`0 0 ${width} ${height}`}
-      className="block h-auto w-full rtl:-scale-x-100"
+      viewBox={`0 0 ${width} ${high}`}
+      className="block h-auto w-full overflow-visible rtl:-scale-x-100"
     >
       {lines}
       {marks}

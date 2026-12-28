@@ -3,7 +3,13 @@ import { useLanguage, useWords } from '@vocator/ui-kit'
 import { campaignWords } from './words.ts'
 
 /** Before someone deletes something: which campaigns need it. It is only there when there are some. */
-export function CampaignUses({ type, id }: { type: 'email' | 'form' | 'field'; id: string }) {
+export function CampaignUses({
+  type,
+  id,
+}: {
+  type: 'email' | 'form' | 'field' | 'segment'
+  id: string
+}) {
   const text = useWords(campaignWords)
   const { number, locale } = useLanguage()
   const { data } = useApi<{ count: number; names: string[] }>(

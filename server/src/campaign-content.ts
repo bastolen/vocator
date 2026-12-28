@@ -1,5 +1,7 @@
 import { z } from 'zod'
+import { allSteps, fitTogether } from './campaign-paths.ts'
 import { storable, Words } from './email-content.ts'
+import { Rules } from './rules.ts'
 
 /**
  * What a campaign is made of: how it starts, and the steps after that. It is stored as JSON with the
@@ -8,7 +10,9 @@ import { storable, Words } from './email-content.ts'
  */
 
 const mostSettings = 50_000
-export const campaignLimits = { steps: 200, amount: 1000 }
+export const campaignLimits = { steps: 200, amount: 1000, paths: 10 }
+/** How many splits can come after each other on one path. */
+export const deepest = 20
 
 export const units = ['minutes', 'hours', 'days', 'weeks', 'months'] as const
 export type Unit = (typeof units)[number]
@@ -67,39 +71,118 @@ export const WaitSettings = z.discriminatedUnion('for', [
 ])
 export type WaitSettings = z.infer<typeof WaitSettings>
 
+const Id = z.string().regex(/^[\w-]{1,40}$/)
+const PathName = Words(100).optional()
+const areUnique = (paths: { id: string }[]) =>
+  new Set(paths.map(({ id }) => id)).size === paths.length
+
+/** The path of a split for everyone who fits none of the others. */
+export const elsePath = 'else'
+
+/** Someone takes the first path with rules that fit. The last path is for everyone else. */
+export const SplitSettings = z.object({
+  paths: z
+    .array(z.object({ id: Id.refine((id) => id !== elsePath), name: PathName, rules: Rules }))
+    .min(1)
+    .max(campaignLimits.paths - 1)
+    .refine(areUnique),
+  /** What someone calls the path for everyone else. */
+  elseName: PathName,
+})
+export type SplitSettings = z.infer<typeof SplitSettings>
+
+/** Divides people by chance. */
+export const RandomSettings = z.object({
+  paths: z
+    .array(z.object({ id: Id, name: PathName, percent: z.int().min(0).max(100) }))
+    .min(2)
+    .max(campaignLimits.paths)
+    .refine(areUnique),
+})
+export type RandomSettings = z.infer<typeof RandomSettings>
+
+/** The ids of the paths of a step of Vocator. */
+export const pathsOf = {
+  split: ({ paths }: SplitSettings) => [...paths.map(({ id }) => id), elsePath],
+  random: ({ paths }: RandomSettings) => paths.map(({ id }) => id),
+}
+
 /** One of Vocator, or one of a plugin, such as `hello:greet`. */
 const StepType = z.union([
-  z.enum(['email', 'wait']),
+  z.enum(['email', 'wait', 'split', 'random', 'leave']),
   z.string().regex(/^[a-z][a-z0-9-]{0,99}:[a-z][\w-]{0,99}$/i),
 ])
-const ownSettings: Record<string, z.ZodType> = { email: EmailSettings, wait: WaitSettings }
+const ownSettings: Record<string, z.ZodType> = {
+  ...{ email: EmailSettings, wait: WaitSettings, leave: z.strictObject({}) },
+  ...{ split: SplitSettings, random: RandomSettings },
+}
 
-const Step = z
-  .object({
-    id: z.string().regex(/^[\w-]{1,40}$/),
-    type: StepType,
-    /** What someone calls it. Without a name, it is called after what it does. */
-    name: Words(200).optional(),
-    when: When.optional(),
-    /** Only the code of the step knows what this has to be. */
-    settings: z
-      .record(z.string(), z.json())
-      .refine((settings) => JSON.stringify(settings).length <= mostSettings)
-      .transform((settings) => storable(settings) as typeof settings),
-    /** What a step of a plugin is called, for when the plugin is not there any more. */
-    ...{ kind: Words(200).optional(), pluginName: Words(200).optional() },
-  })
-  // A plugin says itself what is wrong with its settings, see campaign-steps.ts.
-  .refine(({ type, settings }) => ownSettings[type]?.safeParse(settings).success ?? true, {
-    path: ['settings'],
-    message: 'These are not the settings of this step',
-  })
-  .refine(({ type, when }) => type !== 'wait' || !when, {
-    path: ['when'],
-    message: 'A step that waits has no time of its own',
-  })
-export type CampaignStep = z.infer<typeof Step>
-export const CampaignStepSchema = Step
+const OneStep = z.object({
+  id: Id,
+  type: StepType,
+  /** What someone calls it. Without a name, it is called after what it does. */
+  name: Words(200).optional(),
+  when: When.optional(),
+  /** Only the code of the step knows what this has to be. */
+  settings: z
+    .record(z.string(), z.json())
+    .refine((settings) => JSON.stringify(settings).length <= mostSettings)
+    .transform((settings) => storable(settings) as typeof settings),
+  /** What a step of a plugin is called, for when the plugin is not there any more. */
+  ...{ kind: Words(200).optional(), pluginName: Words(200).optional() },
+})
+
+/** One of the ways to go on after a step. */
+export interface CampaignPath {
+  /** The settings of the step say which paths there are. */
+  id: string
+  steps: CampaignStep[]
+  /** The id of a step on another path, where this one goes on after its last step. */
+  to?: string
+}
+export interface CampaignStep extends z.infer<typeof OneStep> {
+  /** Only for a step that splits. No other step comes after it in the same list. */
+  paths?: CampaignPath[]
+}
+
+/** A plugin says itself what is wrong with its settings, see campaign-steps.ts. */
+function hasOwnSettings({ type, settings, paths }: CampaignStep) {
+  const parsed = ownSettings[type]?.safeParse(settings)
+  if (!parsed) return true
+  if (!parsed.success) return false
+  const wanted =
+    type === 'split' || type === 'random' ? pathsOf[type](parsed.data as never) : undefined
+  return wanted?.join() === paths?.map(({ id }) => id).join()
+}
+
+/** One schema for each level, so steps that go too deep do not fit in it. */
+function stepAt(level: number): z.ZodType<CampaignStep> {
+  const paths =
+    level < deepest
+      ? z
+          .array(
+            z.object({
+              id: Id,
+              steps: z.array(stepAt(level + 1)).max(campaignLimits.steps),
+              to: Id.optional(),
+            }),
+          )
+          .min(1)
+          .max(campaignLimits.paths)
+          .refine(areUnique)
+          .optional()
+      : z.undefined()
+  return OneStep.extend({ paths })
+    .refine(hasOwnSettings, {
+      path: ['settings'],
+      message: 'These are not the settings of this step',
+    })
+    .refine(({ type, when }) => (type !== 'wait' && type !== 'leave') || !when, {
+      path: ['when'],
+      message: 'This step has no time of its own',
+    })
+}
+export const CampaignStepSchema = stepAt(0)
 
 /** The kind of start never changes, because the steps can use what comes with it. */
 const Start = z.object({
@@ -114,11 +197,12 @@ export const CampaignContent = z.object({
   format: z.literal(1),
   start: Start,
   steps: z
-    .array(Step)
+    .array(CampaignStepSchema)
     .max(campaignLimits.steps)
-    .refine((steps) => new Set(steps.map(({ id }) => id)).size === steps.length, {
-      message: 'Two steps have the same id',
-    }),
+    .refine((steps) => allSteps(steps).length <= campaignLimits.steps, {
+      message: `A campaign has at most ${campaignLimits.steps} steps`,
+    })
+    .refine(fitTogether, { message: 'The steps do not fit together' }),
 })
 export type CampaignContent = z.infer<typeof CampaignContent>
 
@@ -141,6 +225,8 @@ export interface CampaignProblem {
     | 'form-gone'
     | 'form-draft'
     | 'no-steps'
+    /** Everyone leaves the campaign at the step before it. */
+    | 'after-leave'
     /** The plugin of the step is not there. */
     | 'plugin'
     /** The plugin does not understand its own settings. */

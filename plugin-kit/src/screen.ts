@@ -77,6 +77,11 @@ export interface CampaignStepScreen<Settings = unknown> {
   start: Settings
   /** A `tile` is smaller, for a step that does nothing for a person itself. Usually it is a `card`. */
   look?: 'card' | 'tile'
+  /**
+   * For a step that splits: the paths after it, from one to ten. The id of a path stays the same when
+   * someone changes the settings, because the steps on it belong to that id.
+   */
+  paths?(settings: Settings, tools: CampaignStepScreenTools): { id: string; title: string }[]
   /** What it does, in a few words, for a step without a name. */
   title?(settings: Settings, tools: CampaignStepScreenTools): string | undefined
   /** The fields next to the canvas. `onChange` takes only what is different. */
