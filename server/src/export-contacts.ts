@@ -182,7 +182,7 @@ const readContacts = (db: Kysely<Database>, user: User, ids: string[]) =>
     .execute()
 
 /** After the first part, an error can only break off the download. The browser then says it failed. */
-async function send(
+export async function send(
   response: Response,
   file: AsyncIterable<string | Uint8Array>,
   contentType: string,

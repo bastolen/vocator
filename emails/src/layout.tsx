@@ -24,6 +24,8 @@ export interface LayoutProps {
   /** What the inbox shows after the subject. */
   preview: string
   paragraphs: string[]
+  /** Names with what belongs to them, such as questions with their answers. */
+  details?: { name: string; value: string }[]
   button?: string
   link?: string
   /** To type somewhere, in place of a button. */
@@ -39,6 +41,7 @@ export function Layout({
   title,
   preview,
   paragraphs,
+  details = [],
   button,
   link,
   code,
@@ -99,6 +102,17 @@ export function Layout({
               {paragraphs.map((text) => (
                 <Text key={text} className="text" style={paragraph}>
                   {text}
+                </Text>
+              ))}
+              {details.map(({ name, value }, index) => (
+                <Text
+                  key={index}
+                  className="text"
+                  style={{ ...paragraph, margin: '0 0 12px', whiteSpace: 'pre-line' }}
+                >
+                  <strong>{name}</strong>
+                  <br />
+                  {value}
                 </Text>
               ))}
               {code && (

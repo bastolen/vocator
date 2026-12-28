@@ -4,6 +4,7 @@ import {
   EnvelopeSimpleIcon,
   FileCsvIcon,
   FileTextIcon,
+  ListChecksIcon,
   KeyIcon,
   PlugsIcon,
   TerminalWindowIcon,
@@ -54,6 +55,7 @@ const Nothing = ({ children }: { children: ReactNode }) => (
 
 const icons: Record<AttentionIcon, Icon> = {
   ...{ command: TerminalWindowIcon, import: FileCsvIcon, file: FileTextIcon, people: UsersIcon },
+  form: ListChecksIcon,
   ...{ email: EnvelopeSimpleIcon, key: KeyIcon, money: CoinsIcon, calendar: CalendarBlankIcon },
   ...{ connection: PlugsIcon, warning: WarningIcon },
 }

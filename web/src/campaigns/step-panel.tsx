@@ -1,0 +1,313 @@
+import {
+  CopyIcon,
+  CopySimpleIcon,
+  DotsThreeIcon,
+  TextboxIcon,
+  TrashIcon,
+  ArrowLeftIcon,
+  ArrowRightIcon,
+} from '@phosphor-icons/react'
+import { useUser } from '@vocator/plugin-kit/screen'
+import {
+  Button,
+  ChoiceField,
+  cx,
+  Dialog,
+  Field,
+  IconButton,
+  Menu,
+  Notice,
+  SidePanel,
+  useWords,
+  type Icon,
+} from '@vocator/ui-kit'
+import { Component, type ReactNode } from 'react'
+import type { CampaignStart, CampaignStep } from '../../../server/src/campaign-content.ts'
+import type { CampaignChoices } from '../../../server/src/campaigns.ts'
+import { usePhone } from '../use-phone.ts'
+import { words } from '../words.ts'
+import { useCampaign } from './context.ts'
+import { useStepKinds } from './steps.tsx'
+import { WhenFields } from './time-fields.tsx'
+import { campaignWords } from './words.ts'
+
+/** Next to the canvas, or in a dialog on a phone. */
+function Panel({
+  title,
+  icon,
+  className,
+  onClose,
+  footer,
+  children,
+}: {
+  title: string
+  icon: Icon
+  className?: string
+  onClose: () => void
+  footer?: ReactNode
+  children: ReactNode
+}) {
+  const phone = usePhone()
+  const inside = (
+    <div
+      data-fields
+      className={cx(
+        'flex flex-col gap-5',
+        // The buttons below it stay in view.
+        !phone && '-mx-5 -my-1 min-h-0 grow overflow-y-auto px-5 py-1',
+      )}
+    >
+      {children}
+    </div>
+  )
+  return phone ? (
+    <Dialog open title={title} icon={icon} onClose={onClose} actions={footer}>
+      {inside}
+    </Dialog>
+  ) : (
+    <SidePanel {...{ title, icon, className, onClose, footer }}>{inside}</SidePanel>
+  )
+}
+
+/** For who may only look. The links in it still work. */
+const Fields = ({ mayEdit, children }: { mayEdit: boolean; children: ReactNode }) => (
+  <fieldset disabled={!mayEdit} className="contents">
+    {children}
+  </fieldset>
+)
+
+interface Common {
+  className?: string
+  problems: string[]
+  mayEdit: boolean
+  onClose: () => void
+}
+
+const Problems = ({ problems }: { problems: string[] }) =>
+  problems.map((problem) => (
+    <Notice key={problem} tone="bad">
+      {problem}
+    </Notice>
+  ))
+
+export function StartPanel({
+  start,
+  forms,
+  onChange,
+  problems,
+  mayEdit,
+  ...panel
+}: Common & {
+  start: CampaignStart
+  forms: CampaignChoices['forms']
+  onChange: (start: CampaignStart) => void
+}) {
+  const text = useWords(campaignWords)
+  const { may } = useUser()
+  const form = forms.find(({ id }) => id === start.form)
+  return (
+    <Panel {...panel} title={text.formStart} icon={TextboxIcon}>
+      <Problems problems={problems} />
+      <Fields mayEdit={mayEdit}>
+        <FormChoice
+          forms={forms}
+          hint={text.formHint}
+          value={form?.id ?? ''}
+          onChange={(form) => onChange({ type: 'form', form })}
+        />
+      </Fields>
+      {form && (
+        <>
+          {may('forms.view') && (
+            <Button kind="second" size="small" to={`/forms/${form.id}`} className="self-start">
+              {text.openForm}
+            </Button>
+          )}
+          <section className="rounded-control bg-surface-tint p-4">
+            <h3 className="font-semibold">{text.answers}</h3>
+            {form.fields.length ? (
+              <>
+                <p className="text-small text-text-muted">{text.answersText}</p>
+                <ul className="mt-3 flex flex-col gap-2">
+                  {form.fields.map(({ id, title }) => (
+                    <li key={id} className="wrap-anywhere">
+                      <bdi className="font-medium">{title}</bdi>
+                      <span className="block text-small text-text-muted">
+                        {text.tag(`\u2068{{${id}}}\u2069`)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="text-small text-text-muted">{text.noAnswers}</p>
+            )}
+          </section>
+        </>
+      )}
+    </Panel>
+  )
+}
+
+export function FormChoice({
+  forms,
+  hint,
+  error,
+  value,
+  onChange,
+  later,
+}: {
+  forms: CampaignChoices['forms']
+  hint: string
+  error?: string
+  value: string
+  onChange: (form: string) => void
+  /** What the field says while nothing is chosen, when that is fine too. */
+  later?: string
+}) {
+  const text = useWords(campaignWords)
+  return (
+    <ChoiceField
+      label={text.form}
+      {...{ hint, error, value, onChange }}
+      placeholder={later ?? text.chooseForm}
+      options={forms.map(({ id, name, published }) => ({
+        ...{ value: id, label: name },
+        ...(!published && { detail: text.formNotPublished }),
+      }))}
+    />
+  )
+}
+
+export function StepPanel({
+  step,
+  title,
+  usual,
+  icon,
+  onChange,
+  onMove,
+  onDuplicate,
+  onCopy,
+  onRemove,
+  problems,
+  mayEdit,
+  ...panel
+}: Common & {
+  step: CampaignStep
+  title: string
+  /** What the step is called without a name of its own. */
+  usual: string
+  icon: Icon
+  onChange: (change: Partial<CampaignStep>, typing?: string) => void
+  /** Without one, it is already the first or the last. */
+  onMove: { earlier?: () => void; later?: () => void }
+  onDuplicate?: () => void
+  onCopy: () => void
+  onRemove: () => void
+}) {
+  const text = useWords(campaignWords)
+  const own = useWords(words)
+  const { tools } = useCampaign()
+  const kind = useStepKinds().find(step)
+  const Settings = kind?.screen?.Settings
+  const pluginName = step.pluginName || step.type.split(':')[0]!
+  return (
+    <Panel
+      {...panel}
+      {...{ title, icon }}
+      footer={
+        mayEdit && (
+          <>
+            <Button type="button" kind="quiet" icon={TrashIcon} onClick={onRemove}>
+              {text.removeStep}
+            </Button>
+            <span className="ms-auto flex items-center gap-1">
+              <Menu
+                align="end"
+                items={[
+                  {
+                    ...{ label: text.earlier, icon: ArrowLeftIcon, disabled: !onMove.earlier },
+                    onSelect: () => onMove.earlier?.(),
+                  },
+                  {
+                    ...{ label: text.later, icon: ArrowRightIcon, disabled: !onMove.later },
+                    onSelect: () => onMove.later?.(),
+                  },
+                  'divider',
+                  {
+                    ...{ label: text.duplicate, icon: CopySimpleIcon, disabled: !onDuplicate },
+                    onSelect: () => onDuplicate?.(),
+                  },
+                  { label: text.copyStep, icon: CopyIcon, onSelect: onCopy },
+                ]}
+                trigger={(open) => (
+                  <IconButton {...open} type="button" icon={DotsThreeIcon} label={text.more} />
+                )}
+              />
+              <Button type="button" kind="second" onClick={panel.onClose}>
+                {own.done}
+              </Button>
+            </span>
+          </>
+        )
+      }
+    >
+      <Problems problems={problems} />
+      <Fields mayEdit={mayEdit}>
+        <Field
+          label={text.stepName}
+          placeholder={usual}
+          autoComplete="off"
+          maxLength={200}
+          value={step.name ?? ''}
+          onChange={({ target }) => onChange({ name: target.value || undefined }, 'name')}
+        />
+        {!kind || kind.state === 'failed' ? (
+          <p className="text-text-muted">{text.pluginGone(`\u2068${pluginName}\u2069`)}</p>
+        ) : kind.state === 'loading' ? (
+          <p className="text-text-muted">{text.pluginLoading}</p>
+        ) : (
+          Settings && (
+            <Safe key={step.id} name={pluginName}>
+              <Settings
+                settings={step.settings}
+                tools={tools}
+                onChange={(change) =>
+                  // What is `undefined` goes away. Another kind of wait replaces all of it.
+                  onChange(
+                    {
+                      settings: JSON.parse(
+                        JSON.stringify(
+                          step.type === 'wait' && 'for' in change
+                            ? change
+                            : { ...step.settings, ...change },
+                        ),
+                      ),
+                    },
+                    `settings:${Object.keys(change).join()}`,
+                  )
+                }
+              />
+            </Safe>
+          )
+        )}
+        {step.type !== 'wait' && (
+          <WhenFields when={step.when} onChange={(when) => onChange({ when }, 'when')} />
+        )}
+      </Fields>
+    </Panel>
+  )
+}
+
+/** A mistake in the settings of a plugin does not take the whole campaign away. */
+class Safe extends Component<{ name: string; children: ReactNode }, { failed: boolean }> {
+  override state = { failed: false }
+  static getDerivedStateFromError = () => ({ failed: true })
+  override render() {
+    return this.state.failed ? <Broken name={this.props.name} /> : this.props.children
+  }
+}
+function Broken({ name }: { name: string }) {
+  const text = useWords(campaignWords)
+  return <Notice tone="bad">{text.pluginGone(`\u2068${name}\u2069`)}</Notice>
+}

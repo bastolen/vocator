@@ -17,7 +17,7 @@ const answer = (more: object) => ({ type: 'text', notKept: false, ...more })
 const email = answer({ name: 'email', title: 'Your email', type: 'email', value: 'ada@example.com' })
 const row = {
   ...{ id: 'e1', createdAt: new Date().toISOString(), spam: null, address: '192.0.2.1' },
-  ...{ hasContact: true, contact: { id: 'c1', name: 'Ada' } },
+  ...{ hasContact: true, contact: { id: 'c1', name: 'Ada' }, failed: true, actions: [] },
   answers: [
     email,
     answer({ name: 'course', title: 'Course', value: 'pottery', label: 'Pottery for all' }),
@@ -25,7 +25,7 @@ const row = {
   ],
 }
 const found = {
-  form: { id: 'f', name: 'Open day' },
+  form: { id: 'f', name: 'Open day', keepDays: null },
   questions: [
     { name: 'email', title: 'Your email', type: 'email' },
     {
@@ -59,6 +59,8 @@ async function open(path: string, answers: { entry?: object; may?: (key: string)
   vi.spyOn(window, 'fetch').mockImplementation(async (url, init) => {
     const path = String(url)
     asked(init?.method ?? 'GET', path, init?.body && JSON.parse(String(init.body)))
+    if (path.endsWith('/export')) return new Response('file')
+    if (path.endsWith('/retry')) return Response.json({ good: true })
     return Response.json(path.endsWith('/search') ? found : { ...entry, ...answers.entry })
   })
   const element = document.body.appendChild(document.createElement('div'))
@@ -225,5 +227,61 @@ test('says which websites may show forms, and gives HTML to start from', async (
   await userEvent.click(page.getByRole('switch', { name: 'Accept entries from own HTML' }))
   await vi.waitFor(() =>
     expect(sent).toHaveBeenLastCalledWith({ ownHtml: false }),
+  )
+})
+
+test('the file has what is in the list, with the columns that someone chose', async () => {
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+  await open('/forms/f/entries?failed=yes')
+  await expect.element(page.getByText('Something went wrong').first()).toBeVisible()
+  await userEvent.click(button('Export'))
+  await userEvent.click(button('Download 1 entry'))
+  await vi.waitFor(() => expect(click).toHaveBeenCalled())
+  const [, path, body] = asked.mock.calls.find(([, path]) => path.endsWith('/export'))!
+  expect(path).toContain('/forms/f/entries/export')
+  expect(body).toMatchObject({ failed: true, spam: false, down: true })
+  expect(body).not.toHaveProperty('page')
+  expect(body.columns.map(({ id }: { id: string }) => id)).toEqual([
+    ...['sent', 'contact', 'answer:email', 'answer:course'],
+  ])
+})
+
+test('only who may export or delete entries sees that', async () => {
+  await open('/forms/f/entries', { may: (key) => key === 'entries.view' })
+  await expect.element(page.getByText('Pottery for all')).toBeVisible()
+  expect(button('Export').elements()).toHaveLength(0)
+  expect(button('How long entries stay').elements()).toHaveLength(0)
+})
+
+test('someone chooses how long entries stay', async () => {
+  await open('/forms/f/entries')
+  await userEvent.click(button('How long entries stay'))
+  await userEvent.click(page.getByRole('combobox', { name: 'Delete entries' }))
+  await userEvent.click(page.getByRole('option', { name: 'After 90 days' }))
+  await userEvent.click(button('Save'))
+  await vi.waitFor(() =>
+    expect(asked).toHaveBeenCalledWith(
+      ...(['PUT', expect.stringContaining('/entries/keep'), { days: 90 }] as const),
+    ),
+  )
+})
+
+test('an entry says what happened after it, and someone tries it again', async () => {
+  const actions = [
+    {
+      ...{ id: 'a', status: 'done', problem: null, about: 'Newsletter' },
+      action: { id: 'a', type: 'segment', way: 'in', segment: 's' },
+    },
+    {
+      ...{ id: 'b', status: 'failed', problem: 'no-mail', about: 'Bo' },
+      action: { id: 'b', type: 'colleague', user: 'u', language: 'en' },
+    },
+  ]
+  await open('/forms/f/entries/e1', { entry: { actions } })
+  await expect.element(page.getByText('There is no mail server yet.')).toBeVisible()
+  expect(plain()).toContain('Add to Newsletter')
+  await userEvent.click(button('Try again'))
+  await vi.waitFor(() =>
+    expect(asked).toHaveBeenCalledWith('POST', expect.stringContaining('/e1/retry'), undefined),
   )
 })

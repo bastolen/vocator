@@ -2,6 +2,7 @@ import { useApi } from '@vocator/plugin-kit/screen'
 import { Field, SelectField, Stack, TextArea, useLanguage, useWords } from '@vocator/ui-kit'
 import {
   formTextKeys,
+  type FormAction,
   stepTextKeys,
   type FormAfter,
   type FormTexts,
@@ -9,6 +10,9 @@ import {
 import type { FormProblem } from '../../../server/src/form-problems.ts'
 import type { Theme } from '../../../server/src/email-style.ts'
 import { styleWords } from '../emails/style-words.ts'
+import { actionWords } from './action-words.ts'
+import { ActionsButton } from './form-actions.tsx'
+import { FormResults } from './form-results.tsx'
 import { formWords } from './words.ts'
 
 interface Look {
@@ -62,25 +66,32 @@ function LookChoice({
 
 /** The look, the text of the button, what happens after sending, and what visitors read in between. */
 export function FormSettings({
+  id,
   texts,
   after,
+  actions = [],
   hasSteps,
   problems,
   say,
   onChange,
   onAfter,
+  onActions,
   ...look
 }: {
+  id: string
   texts: FormTexts
   after: FormAfter
+  actions?: FormAction[]
   /** Without steps, nobody sees the texts for those. */
   hasSteps: boolean
   problems: FormProblem[]
   say: (problem: FormProblem) => string
   onChange: (change: Partial<FormTexts>) => void
   onAfter: (change: Partial<FormAfter>) => void
+  onActions: (actions: FormAction[]) => void
 } & Parameters<typeof LookChoice>[0]) {
   const text = useWords(formWords)
+  const own = useWords(actionWords)
   const buttons = ['submit', ...(hasSteps ? stepTextKeys : [])] as const
   const messages = formTextKeys.filter(
     (key) => key !== 'submit' && !(stepTextKeys as readonly string[]).includes(key),
@@ -107,6 +118,7 @@ export function FormSettings({
       {buttons.map((key) => (
         <Field key={key} autoComplete="off" {...fieldOf(key)} />
       ))}
+      <h3 className="mt-2 font-semibold">{own.title}</h3>
       <SelectField
         label={text.after}
         options={(['message', 'page'] as const).map((value) => ({
@@ -141,6 +153,13 @@ export function FormSettings({
           onChange={({ target }) => onAfter({ link: target.value })}
         />
       )}
+      <ActionsButton
+        actions={actions}
+        errorOf={(id) => errorAt(`action-${id}`)}
+        onChange={onActions}
+      />
+      <h3 className="mt-2 font-semibold">{own.results}</h3>
+      <FormResults id={id} />
       <h3 className="mt-2 font-semibold">{text.messages}</h3>
       <p className="-mt-2 text-small text-text-muted">{text.messagesHint}</p>
       {messages.map((key) => (

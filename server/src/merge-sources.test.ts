@@ -108,13 +108,13 @@ test('a preview of a sensitive field shows an example', async () => {
 
 test.each([
   ['in a text', content([paragraph(field('contact:town'))]), 'a', 'tag'],
-  ['of a plugin that is gone', content([paragraph(field('webshop:order'))]), 'a', 'source'],
+  ['of the email itself', content([paragraph(field('email:nothing'))]), 'a', 'tag'],
   ['in a link', content([button('https://example.com/?a={{contact:town}}')]), 'b-link', 'tag'],
   [
     'in the subject',
-    content([button('https://a.com')], { subject: [field('x:y')] }),
+    content([button('https://a.com')], { subject: [field('contact:y')] }),
     'subject',
-    'source',
+    'tag',
   ],
   ['in code', content([], { mjml: '<mjml>{{firstName}}</mjml>' }), 'mjml', 'tag'],
   [
@@ -134,6 +134,19 @@ test.each([
   expect(problems).toContainEqual(expect.objectContaining({ at, problem }))
   const response = await publish(id, revision)
   expect([response.status, (await response.json()).code]).toEqual([400, 'not-finished'])
+})
+
+test('a field of a campaign or of a plugin that is not there does not stop publishing', async () => {
+  const { id, revision, problems } = await email(
+    content([
+      paragraph(field('entry:course', 'a course')),
+      button('https://example.com/?c={{entry:course|all}}'),
+    ]),
+  )
+  expect(problems).toEqual([])
+  expect((await publish(id, revision)).status).toBe(201)
+  const page = await admin(`/auth/api/emails/${id}/preview?person=sample`)
+  expect(await page.text()).toContain('a course')
 })
 
 test('a field without a source, or with a wrong name, cannot be saved', async () => {

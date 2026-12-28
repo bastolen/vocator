@@ -2,8 +2,10 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type {
   AttentionRow,
+  CampaignStep,
   Comparison,
   ContactAction,
+  FormActionRun,
   ContactsMerged,
   ContactRuleValue,
   Database,
@@ -31,6 +33,8 @@ import { commandsRouter } from './commands-routes.ts'
 import { contactsRouter, contactWasActive, currentId } from './contacts.ts'
 import { createDashboard, type Source } from './dashboard.ts'
 import { coreAttention, coreParts } from './dashboard-parts.ts'
+import { campaignsRouter, startSources } from './campaigns.ts'
+import { createCampaignSteps } from './campaign-steps.ts'
 import { openCountry } from './default-country.ts'
 import { createBulkChanges, type ContactActions } from './bulk-changes.ts'
 import { checkFew, checkSomeContacts, type PluginWays, type Way } from './duplicates.ts'
@@ -39,6 +43,8 @@ import { saveContact } from './save-contact.ts'
 import { emailRequestsRouter, ownEmailRequestRouter } from './email-requests.ts'
 import { emailsRouter } from './emails.ts'
 import { exportRouter, type ExportFormats } from './export-contacts.ts'
+import { createFormActions } from './form-actions.ts'
+import { createFormCounts } from './form-counts.ts'
 import { createEntryWork, entriesRouter } from './form-entries.ts'
 import { createPluginQuestions } from './form-questions.ts'
 import { formPreviewRouter, publicFormsRouter } from './form-routes.ts'
@@ -69,9 +75,11 @@ import { createPluginBlocks } from './plugin-blocks.ts'
 import {
   importServerPart,
   listPlugins,
+  type PluginBlockInfo,
   type PluginEditorBlock,
   type PluginComparison,
   type PluginContactAction,
+  type PluginFormAction,
   type PluginContactEvent,
   type PluginExportFormat,
   type PluginFieldType,
@@ -135,6 +143,7 @@ interface PluginInfo {
   menu: PluginMenu
   blocks: PluginEditorBlock[]
   questions: PluginQuestionInfo[]
+  campaignSteps: PluginBlockInfo[]
   spamChecks: PluginSpamCheck[]
   parts: PluginPart[]
   fieldTypes: PluginFieldType[]
@@ -143,6 +152,7 @@ interface PluginInfo {
   contactEvents: PluginContactEvent[]
   /** What someone can do with many contacts at once. */
   contactActions: PluginContactAction[]
+  formActions: PluginFormAction[]
   exportFormats: PluginExportFormat[]
   error: string | null
   screen: string | null
@@ -219,7 +229,9 @@ export async function createApp({
   app.get('/auth/api/auth/passkey/generate-authenticate-options', auth.handler)
   app.post('/auth/api/auth/change-password', auth.requireLogin, auth.changePassword)
   // These can be long. This comes first, because the other one refuses it.
-  const long = ['emails', 'patterns', 'forms', 'pages'].map((name) => `/auth/api/${name}`)
+  const long = ['emails', 'patterns', 'forms', 'pages', 'campaigns'].map(
+    (name) => `/auth/api/${name}`,
+  )
   app.use(long, express.json({ limit: '2mb' }))
   app.use('/auth/api', express.json())
 
@@ -316,18 +328,28 @@ export async function createApp({
   api.use('/patterns', patternsRouter({ db, allow, maker }))
   const questions = createPluginQuestions()
   const spamChecks = createSpamChecks()
-  const entries = createEntryWork({ db, fieldTypes, ways, questions, checkFew: checkNow })
-  api.use('/forms', formsRouter({ db, allow, questions, websites: formWebsites.current, publicUrl }))
+  const counts = createFormCounts(db, zone)
+  const formActions = createFormActions({ db, mail, publicUrl, rules, timeZone: zone })
+  const entries = createEntryWork({
+    ...{ db, fieldTypes, ways, questions, counts, actions: formActions, checkFew: checkNow },
+  })
+  api.use('/forms', formsRouter({
+    ...{ db, allow, questions, counts, actions: formActions, publicUrl },
+    websites: formWebsites.current,
+  }))
   api.use('/forms', formPreviewRouter({ db, allow, questions }))
-  api.use('/forms', entriesRouter({ db, allow, work: entries, timeZone: zone }))
+  api.use('/forms', entriesRouter({ db, allow, work: entries, confirmChanges, timeZone: zone }))
   // For visitors of websites, so everyone can open what is under /e, from any address.
   const visits = createVisits(secret)
   app.use('/e', publicFormsRouter({
-      ...{ db, visits, questions, spamChecks, websites: formWebsites.current, publicUrl },
+      ...{ db, visits, counts, questions, spamChecks, websites: formWebsites.current, publicUrl },
       work: entries,
     }))
   api.use('/pages', pagesRouter({ db, allow, maker, timeZone: zone }))
-  api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources))
+  // Plugins start later, and add their steps then.
+  const steps = createCampaignSteps()
+  api.use('/campaigns', campaignsRouter({ db, allow, steps, questions, timeZone: zone }))
+  api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources, (id) => startSources(db, questions, id)))
   api.use('/pictures', picturesRouter({ db, allow }))
   api.use('/themes', themesRouter({ db, allow }))
   api.use('/templates', templatesRouter({ db, allow, maker }))
@@ -383,11 +405,13 @@ export async function createApp({
     menu,
     blocks,
     questions: ownQuestions,
+    campaignSteps,
     spamChecks: ownSpamChecks,
     parts,
     fieldTypes: ownTypes,
     contactEvents,
     contactActions,
+    formActions: ownFormActions,
     exportFormats,
     mergeSources,
     comparisons,
@@ -401,6 +425,7 @@ export async function createApp({
     let error: string | null = problem
     const checks = new Map<string, FieldCheck>()
     const runs = new Map<string, ContactAction>()
+    const formRuns = new Map<string, FormActionRun>()
     const writers = new Map<string, ExportFormat>()
     const ownWays = new Map<string, Comparison>()
     const values = new Map<string, ContactRuleValue>()
@@ -422,6 +447,7 @@ export async function createApp({
         const patterns = new Map<string, ReadyPattern>()
         const asked = new Map<string, FormQuestion<any>>()
         const guards = new Map<string, SpamCheck>()
+        const ownSteps = new Map<string, CampaignStep<any>>()
         await start({
           router,
           db,
@@ -493,6 +519,12 @@ export async function createApp({
             }
             runs.set(key, run)
           },
+          addFormAction(key, run) {
+            if (!ownFormActions.some((known) => known.key === key)) {
+              throw new Error(`"${key}" is not under "formActions" in the package.json.`)
+            }
+            formRuns.set(key, run)
+          },
           addExportFormat(key, write) {
             if (!exportFormats.some((known) => known.key === key)) {
               throw new Error(`"${key}" is not under "exportFormats" in the package.json.`)
@@ -548,6 +580,12 @@ export async function createApp({
             }
             asked.set(key, question)
           },
+          addCampaignStep(key, step) {
+            if (!campaignSteps.some((known) => known.key === key)) {
+              throw new Error(`"${key}" is not under "campaignSteps" in the package.json.`)
+            }
+            ownSteps.set(key, step)
+          },
           addSpamCheck(key, check) {
             if (!ownSpamChecks.some((known) => known.key === key)) {
               throw new Error(`"${key}" is not under "spamChecks" in the package.json.`)
@@ -574,12 +612,18 @@ export async function createApp({
         if (missing) throw new Error(`server.ts does not add the block "${missing.key}".`)
         const noQuestion = ownQuestions.find(({ key }) => !asked.has(key))
         if (noQuestion) throw new Error(`server.ts does not add the question "${noQuestion.key}".`)
+        const noStep = campaignSteps.find(({ key }) => !ownSteps.has(key))
+        if (noStep) throw new Error(`server.ts does not add the campaign step "${noStep.key}".`)
         const noCheck = ownSpamChecks.find(({ key }) => !guards.has(key))
         if (noCheck) throw new Error(`server.ts does not add the spam check "${noCheck.key}".`)
         const noRule = ownRules.find(({ on }) => !values.has(on))
         if (noRule) throw new Error(`server.ts does not add the rule "${noRule.title}".`)
         const noAction = contactActions.find(({ key }) => !runs.has(key))
         if (noAction) throw new Error(`server.ts does not add the action "${noAction.title}".`)
+        const noFormAction = ownFormActions.find(({ key }) => !formRuns.has(key))
+        if (noFormAction) {
+          throw new Error(`server.ts does not add the form action "${noFormAction.title}".`)
+        }
         const noWriter = exportFormats.find(({ key }) => !writers.has(key))
         if (noWriter) {
           throw new Error(`server.ts does not add the export format "${noWriter.title}".`)
@@ -592,6 +636,7 @@ export async function createApp({
         for (const { key, base } of ownQuestions) {
           questions.add(id, key, { ...asked.get(key)!, base })
         }
+        for (const [key, step] of ownSteps) steps.add(`${id}:${key}`, step)
         for (const [key, check] of guards) spamChecks.add(`${id}:${key}`, check)
         maker.plugins.patterns.push(...patterns.values())
         for (const source of dashboardParts.values()) dashboard.addPart(source)
@@ -617,6 +662,9 @@ export async function createApp({
       }
       for (const { key, permission } of contactActions) {
         actions.set(`${id}:${key}`, { permission, run: runs.get(key)! })
+      }
+      for (const { key, permission, needsContact, fields } of ownFormActions) {
+        formActions.add(id, key, { permission, needsContact, fields, run: formRuns.get(key)! })
       }
       for (const { key, permission } of exportFormats) {
         formats.set(`${id}:${key}`, { permission, format: writers.get(key)! })
@@ -651,6 +699,7 @@ export async function createApp({
       menu,
       blocks,
       questions: ownQuestions,
+      campaignSteps,
       spamChecks: ownSpamChecks,
       parts,
       fieldTypes: ownTypes,
@@ -658,6 +707,7 @@ export async function createApp({
       importSources: ownSources,
       contactEvents,
       contactActions,
+      formActions: ownFormActions,
       exportFormats,
       error,
       screen: screenDir ? `${files}/index.js` : null,
@@ -702,6 +752,8 @@ export async function createApp({
     imports,
     /** Emails to contacts that wait, for the command `email:send`. */
     sending,
+    /** Tries again what failed after people sent a form, for the command `form:entry:retry`. */
+    retryEntries: entries.retryAll,
     /** Emails about apps that stop soon, for the command `api:app:notify`. */
     tellAboutApps: (signal?: AbortSignal) =>
       tellAboutApps(db, { mail, publicUrl, timeZone: zone }, signal),

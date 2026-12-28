@@ -156,6 +156,26 @@ export const corePermissions: PermissionGroup[] = [
     ],
   },
   {
+    ...{ id: 'campaigns', title: 'Campaigns', titles: { nl: 'Campagnes' }, plugin: false },
+    permissions: [
+      {
+        ...{ key: 'campaigns.view', ...usualTitles.view!, owned: false },
+        description: 'See every campaign and its steps.',
+        descriptions: { nl: 'Alle campagnes en hun stappen zien.' },
+      },
+      {
+        ...{ key: 'campaigns.edit', ...usualTitles.edit!, owned: false, needs: 'campaigns.view' },
+        description: 'Make, change and copy campaigns.',
+        descriptions: { nl: 'Campagnes maken, wijzigen en kopiëren.' },
+      },
+      {
+        ...{ key: 'campaigns.delete', ...usualTitles.delete!, owned: false, needs: 'campaigns.view' },
+        description: 'Delete campaigns for good.',
+        descriptions: { nl: 'Campagnes definitief verwijderen.' },
+      },
+    ],
+  },
+  {
     ...{ id: 'emails', title: 'Emails', titles: { nl: 'E-mails' }, plugin: false },
     permissions: [
       {
@@ -255,6 +275,12 @@ export const corePermissions: PermissionGroup[] = [
         ...{ key: 'entries.delete', ...usualTitles.delete!, owned: false, needs: 'entries.view' },
         description: 'Delete entries for good. The contacts stay.',
         descriptions: { nl: 'Inzendingen definitief verwijderen. De contacten blijven.' },
+      },
+      {
+        ...{ key: 'entries.export', title: 'Export', titles: { nl: 'Exporteren' } },
+        ...{ owned: false, needs: 'entries.view' },
+        description: 'Download what people filled in as a file, with their IP address.',
+        descriptions: { nl: 'Downloaden wat mensen hebben ingevuld, met hun IP-adres.' },
       },
     ],
   },

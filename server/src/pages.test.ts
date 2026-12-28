@@ -239,7 +239,7 @@ test('a page has to be finished before it is published', async () => {
     [
       ['title', 'empty'],
       ['image', 'alt'],
-      ['field', 'source'],
+      ['field', 'tag'],
       ['image', 'gone'],
       ['picture', 'gone'],
     ],

@@ -47,6 +47,46 @@ export interface FormQuestionScreen<Settings = unknown> {
   Settings?: ComponentType<{ settings: Settings; onChange(change: Partial<Settings>): void }>
 }
 
+/** What a step of a campaign knows about the campaign around it. */
+export interface CampaignStepScreenTools {
+  /** The language of the person, such as `nl`. */
+  language: string
+  /** How they write dates and numbers, such as `nl-BE`. */
+  locale: string
+  /** Every email, to show the name of one. */
+  emails: { id: string; name: string; published: boolean }[]
+  /**
+   * What the step can use: what came with the start, such as `entry:course` for an answer in a form,
+   * and the fields of the contact, such as `contact:city`.
+   */
+  fields: { id: string; title: string; type?: string }[]
+}
+
+/**
+ * How a step of a campaign looks and what its settings are. Export yours from `screen.tsx` as
+ * `campaignSteps`, with the keys under `campaignSteps` in the package.json:
+ *
+ *   export const campaignSteps = { call: { icon, start, title, Settings } }
+ *
+ * Vocator itself takes care of the name of a step, and of when it happens.
+ */
+export interface CampaignStepScreen<Settings = unknown> {
+  /** An icon of Phosphor. */
+  icon: ComponentType<any>
+  /** The settings of a new step. */
+  start: Settings
+  /** A `tile` is smaller, for a step that does nothing for a person itself. Usually it is a `card`. */
+  look?: 'card' | 'tile'
+  /** What it does, in a few words, for a step without a name. */
+  title?(settings: Settings, tools: CampaignStepScreenTools): string | undefined
+  /** The fields next to the canvas. `onChange` takes only what is different. */
+  Settings?: ComponentType<{
+    settings: Settings
+    onChange(change: Partial<Settings>): void
+    tools: CampaignStepScreenTools
+  }>
+}
+
 /** One person, as the parts of a plugin get them. What is not known is empty. */
 export interface Contact {
   id: string

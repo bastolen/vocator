@@ -81,6 +81,16 @@
         "base": "number"
       }
     ],
+    "campaignSteps": [
+      {
+        "key": "greet",
+        "title": "Say hello",
+        "titles": {
+          "nl": "Hallo zeggen"
+        },
+        "permission": "greet"
+      }
+    ],
     "spamChecks": [
       {
         "key": "links",
@@ -158,6 +168,26 @@
           "nl": "Hallo zeggen"
         },
         "permission": "greet"
+      }
+    ],
+    "formActions": [
+      {
+        "key": "greet",
+        "title": "Say hello",
+        "titles": {
+          "nl": "Hallo zeggen"
+        },
+        "permission": "greet",
+        "needsContact": true,
+        "fields": [
+          {
+            "key": "note",
+            "title": "Note for your colleagues",
+            "titles": {
+              "nl": "Notitie voor je collega's"
+            }
+          }
+        ]
       }
     ],
     "exportFormats": [

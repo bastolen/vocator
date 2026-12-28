@@ -97,6 +97,7 @@ test('every route needs its permission', async () => {
     [`${path}/${id}`, put({ content: draft, from: [revision], to: newRevision() })],
     [`${path}/${id}/name`, put({ name: 'X' })],
     [`${path}/${id}/copy`, { json: { name: 'X' } }],
+    [`${path}/${id}/description`, put({ description: 'X' })],
     [`${path}/${id}/publish`, { json: { revision } }],
     [`${path}/${id}/discard`, { json: { revision } }],
     [`${path}/${id}`, remove],
@@ -195,6 +196,29 @@ test('someone can rename and delete a form, and the activity log says so', async
     ['form.published', 'New'],
     ['form.deleted', 'New'],
   ])
+})
+
+test('a form says what it is for, and so does its copy', async () => {
+  const json = { name: 'Open day', description: ' For the open day in May. ' }
+  const { id } = await answer(send(path, { json }), 201)
+  expect((await read(id)).description).toBe('For the open day in May.')
+  await answer(send(`${path}/${id}/description`, put({ description: 'For every open day.' })))
+  const copy = await answer(send(`${path}/${id}/copy`, { json: { name: 'Copy' } }), 201)
+  expect((await read(copy.id)).description).toBe('For every open day.')
+  // Visitors never get it.
+  const { revision } = await read(id)
+  await answer(send(`${path}/${id}/publish`, { json: { revision } }))
+  const page = await fetch(`${vocator.publicUrl}/e/forms/${id}`)
+  expect([page.status, (await page.text()).includes('For every open day')]).toEqual([200, false])
+  const kinds = await db
+    .selectFrom('activity')
+    .select('kind')
+    .where('kind', '=', 'form.described')
+    .execute()
+  expect(kinds).toHaveLength(1)
+  const long = put({ description: 'x'.repeat(501) })
+  expect((await send(`${path}/${id}/description`, long)).status).toBe(400)
+  await answer(send(`${path}/${id}`, remove))
 })
 
 test('a contact field stays while a form fills it, also in columns', async () => {

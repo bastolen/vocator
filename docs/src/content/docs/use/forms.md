@@ -11,12 +11,18 @@ settings at the right. What you can do with forms depends on your [role](roles.m
 ## Create a form
 
 1. In the menu under **Content**, choose **Forms** and then **New form**.
-2. Give it a name. Only people who work in your Vocator see it.
+2. Give it a name and, if you like, a description. Only people who work in your Vocator see those.
 3. Add questions, and choose **Publish** when the form is ready.
 4. Choose **Place on a website** and copy the code. See [Place a form](#place-a-form-on-your-website).
 
 A new form starts with a question for the first name and one for the email address. The list of forms has a search and a
 filter for the status. They are in the address of the page, so you can share or bookmark what you see.
+
+A form has three tabs:
+
+- **Details**: the [results](#results), the description, the [actions](#actions), and the landing pages that have the form.
+- **Editor**: the questions, the texts and what happens after sending.
+- **Preview**: what visitors get.
 
 ## Questions
 
@@ -154,6 +160,37 @@ changes. Visitors do not see hidden fields, so those are listed above the page.
 
 On the tab **Form** you choose what visitors get **After sending**: a message in the place of the form, or another page.
 For another page, the whole website goes there.
+
+## Actions
+
+Under **When someone sends it**, on the tab **Form**, you choose what else happens. Choose **Add an action**:
+
+| Action | What it does |
+| --- | --- |
+| **Add or remove tags** | Changes the tags of the contact |
+| **Add to or remove from a segment** | Does the same as adding or removing someone by hand in a [segment](segments.md). What a colleague chose for that contact stays |
+| **Email a colleague** | Sends an email with a link to the entry. **Put the answers in the email** also adds the answers, except those for sensitive contact fields |
+
+[Plugins](../plugins/form-actions.md) can add more. A form can have several actions, and they run from top to bottom.
+You can change them on the tab **Details**, and in the editor with **Edit actions**. They belong to the draft, so they start to work after you publish. An entry keeps the actions that the form had when
+someone sent it.
+
+The entry is always saved first, and visitors never wait for an email. When an action fails, nothing is lost: see
+[What happened with an entry](form-entries.md#what-happened-with-an-entry).
+
+Tags and segments need a contact. Without an email address or an external ID in the form, Vocator skips those actions.
+
+You can only choose a segment that you may change yourself, and a colleague who may see entries.
+
+## Results
+
+On the tab **Details** you see how often people saw the form, started filling it in and sent it, and how much spam Vocator
+stopped. Choose the last 7, 30 or 90 days. A graph shows how often people sent it each day. The numbers of the last 30
+days are also next to the form in the editor.
+
+These are views and not people. Vocator uses no cookies for this and keeps nothing about who it was, so someone who comes
+back counts again. Search engines and other programs that say what they are do not count, and neither does a preview. For
+[your own HTML](#own-html), Vocator only knows how often people sent it.
 
 ## Place a form on your website
 

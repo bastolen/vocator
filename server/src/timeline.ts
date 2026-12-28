@@ -95,8 +95,8 @@ export function timelineRouter({ db, allow, rules }: Options) {
       userName: (details as ContactChanges).import ? null : userName,
       details: event.kind.startsWith('contact.') || event.kind === 'form.sent'
         ? withEmail(withForm(withImport(withoutHidden(details, fields), imports), entries), user)
-        : event.kind === 'segment.joined'
-          ? withImport(details, imports)
+        : event.kind.startsWith('segment.')
+          ? withForm(withImport(details, imports), entries)
           : event.kind.startsWith('email.')
             ? withEmail(details, user)
             : details,

@@ -51,6 +51,11 @@ const en = {
       one: 'Exported in a file with only this contact',
       other: `Exported in a file with ${shown} contacts`,
     }),
+  exportedAnswers: (form: string, shown: string, count: number) =>
+    plural('en', count, {
+      one: `Answers to ${form} exported in a file with only this entry`,
+      other: `Answers to ${form} exported in a file with ${shown} entries`,
+    }),
   anotherContact: 'another contact',
   contactable: {
     'contact.unsubscribed': 'Unsubscribed',
@@ -169,6 +174,11 @@ const nl: typeof en = {
     plural('nl', count, {
       one: 'Geëxporteerd in een bestand met alleen dit contact',
       other: `Geëxporteerd in een bestand met ${shown} contacten`,
+    }),
+  exportedAnswers: (form, shown, count) =>
+    plural('nl', count, {
+      one: `Antwoorden op ${form} geëxporteerd in een bestand met alleen deze inzending`,
+      other: `Antwoorden op ${form} geëxporteerd in een bestand met ${shown} inzendingen`,
     }),
   anotherContact: 'een ander contact',
   contactable: {

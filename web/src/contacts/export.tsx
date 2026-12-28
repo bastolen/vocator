@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useStandardTitle } from '../fields/groups.ts'
 import { fieldWords } from '../fields/words.ts'
 import { useExportFormats } from '../plugin-parts.tsx'
+import { saveFile, today } from '../save-file.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { stopWords } from './contactable-words.ts'
@@ -153,7 +154,7 @@ function Export({
         throw new ApiError(text.failed, 0)
       })
       if (stop.signal.aborted) return
-      save(file, `${name} ${today()}.${plugin?.extension ?? 'csv'}`)
+      saveFile(file, `${name} ${today()}.${plugin?.extension ?? 'csv'}`)
       toast({ title: text.done })
       onClose()
     })
@@ -229,20 +230,4 @@ function Export({
       </Stack>
     </Dialog>
   )
-}
-
-/** The day here, such as 2026-12-31, so files are in order by their name. */
-function today() {
-  const now = new Date()
-  const two = (part: number) => String(part).padStart(2, '0')
-  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`
-}
-
-function save(file: Blob, name: string) {
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(file)
-  link.download = name
-  link.click()
-  // The browser needs the address for a moment longer.
-  setTimeout(() => URL.revokeObjectURL(link.href), 60_000)
 }

@@ -46,10 +46,12 @@ export function EmailPage({ canEmail }: { canEmail: boolean }) {
   const { may } = useUser()
   const { id } = useParams()
   const answer = useApi<Email>(`/emails/${id}`)
-  const { isLoading, fields } = useMergeSources()
+  const campaign = useCampaign()
+  const back = useBack()
+  const { isLoading, fields } = useMergeSources(campaign)
   if (!answer.data || isLoading) {
     return (
-      <Page title={own.emails} back="/emails">
+      <Page title={own.emails} back={back}>
         <Content {...answer} {...(answer.data && { state: 'loading' })} kind="form">
           {() => null}
         </Content>
@@ -65,12 +67,25 @@ export function EmailPage({ canEmail }: { canEmail: boolean }) {
   )
 }
 
+/** The campaign that someone came from. It is in the address, so a reload keeps it. */
+const useCampaign = () => useSearchParams()[0].get('campaign')
+
+/** Back to that campaign, or else to all emails. */
+function useBack() {
+  const campaign = useCampaign()
+  return campaign ? `/campaigns/${encodeURIComponent(campaign)}` : '/emails'
+}
+
 /** The tab and the version are in the address, so Back and a reload keep them. */
 function useTab(first: Tab) {
   const [search, setSearch] = useSearchParams()
   const wanted = search.get('tab') as Tab | null
+  const campaign = search.get('campaign')
   const go = (tab: Tab, version?: string) =>
-    setSearch({ tab, ...(version && { version }) }, { replace: true })
+    setSearch(
+      { tab, ...(version && { version }), ...(campaign && { campaign }) },
+      { replace: true },
+    )
   return { tab: wanted ?? first, which: search.get('version') ?? 'draft', go }
 }
 
@@ -79,18 +94,19 @@ function ReadEmail({ email }: Props) {
   const text = useWords(emailWords)
   const navigate = useNavigate()
   const { tab, which, go } = useTab('preview')
+  const back = useBack()
   const { id, name, kind, draft, revision, publishedRevision, versions } = email
   return (
     <Page
       title={name}
-      back="/emails"
+      back={back}
       intro={
         <span className="flex flex-wrap items-center gap-x-4 text-small">
           <KindOf kind={kind} />
           <State version={versions[0]?.number ?? null} changed={revision !== publishedRevision} />
         </span>
       }
-      actions={<EmailMenu id={id} name={name} kind={kind} onDeleted={() => navigate('/emails')} />}
+      actions={<EmailMenu id={id} name={name} kind={kind} onDeleted={() => navigate(back)} />}
     >
       <Tabs
         label={text.parts}
@@ -126,6 +142,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
   const { number } = useLanguage()
   const navigate = useNavigate()
   const { tab, which, go } = useTab('details')
+  const back = useBack()
   const { draft, state } = useDraft(email)
   const [open, setOpen] = useState<'publish' | 'test' | 'rename'>()
   /** Whether someone wants a name of only spaces. */
@@ -203,7 +220,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
           onClick={() => setOpen('rename')}
         />
       }
-      back="/emails"
+      back={back}
       intro={
         <span className="flex flex-wrap items-center gap-x-4 text-small">
           <KindOf kind={email.kind} />
@@ -221,7 +238,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
             draft={draft}
             onDeleted={() => {
               draft.forget()
-              navigate('/emails')
+              navigate(back)
             }}
           />
           <Button kind="second" icon={PaperPlaneTiltIcon} onClick={() => setOpen('test')}>

@@ -1,5 +1,12 @@
-import { ColumnsIcon, FunnelSimpleIcon, TrayIcon } from '@phosphor-icons/react'
-import { api } from '@vocator/plugin-kit/screen'
+import {
+  ClockCountdownIcon,
+  ColumnsIcon,
+  FileArrowDownIcon,
+  FunnelSimpleIcon,
+  TrayIcon,
+  WarningIcon,
+} from '@phosphor-icons/react'
+import { api, useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
   Content,
@@ -14,6 +21,7 @@ import {
   SearchField,
   SelectField,
   Stack,
+  Status,
   Table,
   Tabs,
   TextLink,
@@ -27,6 +35,7 @@ import type { ShownAnswer as Answer } from '../../../server/src/form-entries.ts'
 import { readNames, readPage, useListAddress, writeNames, type Changes } from '../list-address.ts'
 import { usePhone } from '../use-phone.ts'
 import { useWhen } from '../when.ts'
+import { ExportEntries, KeepEntries } from './entry-dialogs.tsx'
 import { entryWords } from './entry-words.ts'
 import { ShownAnswer, useTitleOf } from './shown-answer.tsx'
 
@@ -42,13 +51,15 @@ interface EntryRow {
   id: string
   createdAt: string
   address: string | null
+  /** Whether something went wrong after it was sent. */
+  failed: boolean
   answers: Answer[]
   hasContact: boolean
   contact: { id: string; name: string } | null
 }
 
 interface Found {
-  form: { id: string; name: string }
+  form: { id: string; name: string; keepDays: number | null }
   questions: Question[]
   entries: EntryRow[]
   total: number
@@ -66,6 +77,8 @@ export function EntriesPage() {
   const { id } = useParams()
   const { number } = useLanguage()
   const phone = usePhone()
+  const { may } = useUser()
+  const [dialog, setDialog] = useState<'export' | 'keep'>()
   const titleOf = useTitleOf()
   const { values, words, typed, type, change } = useListAddress()
   const filterId = useId()
@@ -74,14 +87,18 @@ export function EntriesPage() {
   const chosen = Object.fromEntries(
     [...values].flatMap(([key, value]) => (key.startsWith('answer.') ? [[key.slice(7), value]] : [])),
   )
-  const count = Object.keys(chosen).length + Number(Boolean(from)) + Number(Boolean(to))
+  // Nothing happens after spam, so nothing can go wrong there.
+  const failed = !spam && values.get('failed') === 'yes'
+  const count =
+    Object.keys(chosen).length + [from, to, failed].filter(Boolean).length
   const [showsFilter, setShowsFilter] = useState(count > 0)
   const down = values.get('sort') !== 'oldest'
   const page = readPage(values)
-  const found = useEntries(id!, {
-    ...{ query: words, spam, down, page, answers: chosen, ...(from && { from }) },
-    ...(to && { to }),
-  })
+  const search = {
+    ...{ query: words, spam, failed, down, answers: chosen },
+    ...{ ...(from && { from }), ...(to && { to }) },
+  }
+  const found = useEntries(id!, { ...search, page })
   const { data } = found
   const isFiltered = Boolean(words.trim()) || count > 0
 
@@ -118,7 +135,7 @@ export function EntriesPage() {
   const filter = (changes: Changes) => change({ ...changes, page: undefined })
   function clear() {
     filter({
-      ...{ from: undefined, to: undefined },
+      ...{ from: undefined, to: undefined, failed: undefined },
       ...Object.fromEntries(Object.keys(chosen).map((name) => [answerKey(name), undefined])),
     })
     type('')
@@ -129,6 +146,27 @@ export function EntriesPage() {
     <Page
       title={data ? text.title(`\u2068${data.form.name}\u2069`) : text.entries}
       back={`/forms/${id}`}
+      actions={
+        data && (
+          <>
+            {may('entries.delete') && (
+              <Button kind="second" icon={ClockCountdownIcon} onClick={() => setDialog('keep')}>
+                {text.keep}
+              </Button>
+            )}
+            {may('entries.export') && (
+              <Button
+                kind="second"
+                icon={FileArrowDownIcon}
+                disabled={!found.current || !data.total}
+                onClick={() => setDialog('export')}
+              >
+                {text.export}
+              </Button>
+            )}
+          </>
+        )
+      }
     >
       <Tabs
         label={text.entries}
@@ -204,6 +242,17 @@ export function EntriesPage() {
                     value={to ?? ''}
                     onChange={(day) => filter({ to: day || undefined })}
                   />
+                  {!spam && (
+                    <SelectField
+                      label={text.result}
+                      options={[
+                        { value: '', label: text.everyResult },
+                        { value: 'yes', label: text.failed },
+                      ]}
+                      value={failed ? 'yes' : ''}
+                      onChange={(value) => filter({ failed: value || undefined })}
+                    />
+                  )}
                   {data?.questions.map((question) => (
                     <AnswerFilter
                       key={question.name}
@@ -261,9 +310,41 @@ export function EntriesPage() {
           </Content>
         </Stack>
       </Tabs>
+      {data && dialog === 'export' && (
+        <ExportEntries
+          form={id!}
+          name={data.form.name}
+          total={data.total}
+          columns={[
+            { id: 'sent', title: text.sentAt },
+            ...columns.slice(0, -1).map(({ id, title }) => ({ id: exportId(id), title })),
+            { id: 'page', title: text.page },
+            ...utmNames.map((name) => ({ id: `utm:${name}`, title: name })),
+            { id: 'address', title: text.address },
+          ]}
+          shown={shown.map(exportId)}
+          search={search}
+          onClose={() => setDialog(undefined)}
+        />
+      )}
+      {data && dialog === 'keep' && (
+        <KeepEntries
+          form={id!}
+          days={data.form.keepDays}
+          onClose={() => setDialog(undefined)}
+          onDone={() => {
+            setDialog(undefined)
+            found.reload()
+          }}
+        />
+      )}
     </Page>
   )
 }
+
+const utmNames = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content']
+/** In a file, the column of a question has a colon, as the fields of contacts do. */
+const exportId = (id: string) => id.replace(/^answer\./, 'answer:')
 
 /** Only for a question with fixed answers. For the others there is the search field. */
 function AnswerFilter({
@@ -316,11 +397,12 @@ function Entries({
   if (phone) {
     return (
       <List>
-        {entries.map(({ id, createdAt, contact, answers }) => (
+        {entries.map(({ id, createdAt, contact, answers, failed }) => (
           <ListItem
             key={id}
             to={`${path}/${id}`}
             title={when.moment(createdAt)}
+            after={failed && <Failed />}
             detail={
               <span className="line-clamp-2">
                 {contact ? (
@@ -346,10 +428,13 @@ function Entries({
       columns={[
         {
           ...{ id: 'sent', title: text.sentAt, width: '20%', sortable: true },
-          cell: ({ id, createdAt }) => (
-            <TextLink alone to={`${path}/${id}`} className="text-text">
-              {when.moment(createdAt)}
-            </TextLink>
+          cell: ({ id, createdAt, failed }) => (
+            <span className="flex flex-col items-start gap-1">
+              <TextLink alone to={`${path}/${id}`} className="text-text">
+                {when.moment(createdAt)}
+              </TextLink>
+              {failed && <Failed />}
+            </span>
           ),
         },
         ...columns.map(({ id, title, question }) => ({
@@ -379,9 +464,19 @@ function Entries({
   )
 }
 
+function Failed() {
+  const { failed } = useWords(entryWords)
+  return (
+    <Status tone="bad" icon={WarningIcon}>
+      {failed}
+    </Status>
+  )
+}
+
 interface Search {
   query: string
   spam: boolean
+  failed: boolean
   down: boolean
   page: number
   from?: string
@@ -406,9 +501,10 @@ function useEntries(form: string, search: Search) {
     setAnswer({})
     setRound((round) => round + 1)
   }, [])
+  const reload = useCallback(() => setRound((round) => round + 1), [])
   const { data, failed, of } = answer
   return {
-    ...{ data, onRetry, current: of === wanted },
+    ...{ data, onRetry, reload, current: of === wanted },
     state: failed ? ('failed' as const) : data ? ('ready' as const) : ('loading' as const),
   }
 }

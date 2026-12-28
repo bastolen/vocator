@@ -5,9 +5,14 @@ import type { MergeSource } from '../../../server/src/merge-sources.ts'
 import { useTranslated } from '../fields/use-fields.ts'
 import { emailWords } from './words.ts'
 
-/** Everything that an email can fill in, for `MergeFieldsContext`. */
-export function useMergeSources() {
-  const { state, data } = useApi<MergeSource[]>('/merge-sources')
+/**
+ * Everything that an email can fill in, for `MergeFieldsContext`. Someone who comes from a campaign
+ * also gets what comes with the start of it.
+ */
+export function useMergeSources(campaign?: string | null) {
+  const { state, data } = useApi<MergeSource[]>(
+    campaign ? `/merge-sources?campaign=${encodeURIComponent(campaign)}` : '/merge-sources',
+  )
   const { valueOf } = useWords(emailWords)
   const { language } = useLanguage()
   const all = useMemo(

@@ -1,0 +1,166 @@
+import { CopyIcon, DotsThreeIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react'
+import { api, useUser } from '@vocator/plugin-kit/screen'
+import {
+  Button,
+  DeleteDialog,
+  Dialog,
+  Field,
+  IconButton,
+  Menu,
+  Stack,
+  toast,
+  useWords,
+  type MenuItem,
+} from '@vocator/ui-kit'
+import { useState } from 'react'
+import { useNavigate } from 'react-router'
+import { isolate, Named } from '../forms/form-menu.tsx'
+import { useTask } from '../use-task.ts'
+import { words } from '../words.ts'
+import { FormChoice } from './step-panel.tsx'
+import { useChoices } from './use-choices.ts'
+import { campaignWords } from './words.ts'
+
+interface Props {
+  campaign: { id: string; name: string }
+  /** The form that it starts with now, when that is known. */
+  form?: string
+  /** For a campaign that is open: saves what is still on its way, and says whether that worked. */
+  beforeCopy?: () => Promise<boolean>
+  onRenamed: () => void
+  onDeleted: () => void
+}
+
+/** The name, a copy and deleting, for whoever may do that. */
+export function CampaignMenu({ campaign, form, beforeCopy, onRenamed, onDeleted }: Props) {
+  const text = useWords(campaignWords)
+  const own = useWords(words)
+  const { may } = useUser()
+  const navigate = useNavigate()
+  const { busy, run, problem, clear } = useTask()
+  const [open, setOpen] = useState<'rename' | 'copy' | 'delete'>()
+  const { id, name } = campaign
+  const items: MenuItem[] = []
+  const start = (what: 'rename' | 'copy' | 'delete') => () => {
+    clear()
+    setOpen(what)
+  }
+  if (may('campaigns.edit')) {
+    items.push({ label: text.rename, icon: PencilSimpleIcon, onSelect: start('rename') })
+    items.push({ label: text.copy, icon: CopyIcon, onSelect: start('copy') })
+  }
+  if (may('campaigns.delete')) {
+    if (items.length) items.push('divider')
+    items.push({ label: own.delete, icon: TrashIcon, danger: true, onSelect: start('delete') })
+  }
+  if (!items.length) return null
+  const onClose = () => setOpen(undefined)
+  const rename = (name: string) =>
+    run(async () => {
+      await api(`/campaigns/${id}/name`, { method: 'PUT', json: { name } })
+      toast({ title: text.renamed(isolate(name.trim())) })
+      onClose()
+      onRenamed()
+    })
+  const copy = (name: string, form?: string) =>
+    run(async () => {
+      if (beforeCopy && !(await beforeCopy())) return onClose()
+      const json = { name, start: { type: 'form', form } }
+      const copy = await api<{ id: string }>(`/campaigns/${id}/copy`, { json })
+      toast({ title: text.copied(isolate(name.trim())) })
+      onClose()
+      navigate(`/campaigns/${copy.id}`)
+    })
+  async function remove() {
+    if (!(await run(() => api(`/campaigns/${id}`, { method: 'DELETE' })))) return
+    toast({ title: own.deleted(name) })
+    onDeleted()
+  }
+  return (
+    <>
+      <Menu
+        align="end"
+        items={items}
+        trigger={(open) => <IconButton {...open} icon={DotsThreeIcon} label={own.moreFor(name)} />}
+      />
+      {open === 'rename' && (
+        <Named {...{ busy, problem, onClose }} title={text.rename} name={name} onSave={rename} />
+      )}
+      {open === 'copy' && <Copy {...{ busy, problem, onClose, form }} name={name} onCopy={copy} />}
+      {open === 'delete' && (
+        <DeleteDialog
+          open
+          busy={busy}
+          onClose={onClose}
+          onDelete={remove}
+          title={own.deleteQuestion(name)}
+          deleteLabel={text.deleteCampaign}
+        >
+          {problem ? <span className="text-danger">{problem}</span> : text.deleteText}
+        </DeleteDialog>
+      )}
+    </>
+  )
+}
+
+/** A copy can start with something else, so this asks for that again. */
+function Copy({
+  name: first,
+  form: now,
+  busy,
+  problem,
+  onClose,
+  onCopy,
+}: {
+  name: string
+  form?: string
+  busy: boolean
+  problem?: string
+  onClose: () => void
+  onCopy: (name: string, form?: string) => void
+}) {
+  const text = useWords(campaignWords)
+  const own = useWords(words)
+  const [name, setName] = useState(text.copyOf(first).slice(0, 200))
+  const [form, setForm] = useState(now ?? '')
+  const forms = useChoices().data?.forms ?? []
+  return (
+    <Dialog
+      large
+      open
+      onClose={onClose}
+      onSubmit={() => onCopy(name, form || undefined)}
+      title={text.copy}
+      intro={text.copyText}
+      actions={
+        <>
+          <Button type="button" kind="second" onClick={onClose}>
+            {own.cancel}
+          </Button>
+          <Button busy={busy}>{text.copy}</Button>
+        </>
+      }
+    >
+      <Stack className="gap-5!">
+        <Field
+          label={text.name}
+          error={problem}
+          autoComplete="off"
+          height={44}
+          maxLength={200}
+          autoFocus
+          required
+          value={name}
+          onChange={({ target }) => setName(target.value)}
+        />
+        <FormChoice
+          forms={forms}
+          hint={text.startHint}
+          later={text.startLater}
+          value={forms.some(({ id }) => id === form) ? form : ''}
+          onChange={setForm}
+        />
+      </Stack>
+    </Dialog>
+  )
+}

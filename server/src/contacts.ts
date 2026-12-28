@@ -626,7 +626,7 @@ export async function addChange(
   changed: ContactChanges,
   userId?: string,
   /** Why it changed, when nobody did it by hand. */
-  why: Pick<ContactChanges, 'match' | 'plugin' | 'import' | 'app'> = {},
+  why: Pick<ContactChanges, 'match' | 'plugin' | 'import' | 'app' | 'form'> = {},
 ) {
   if (!isChange(changed)) return
   const details = { ...changed, ...why }

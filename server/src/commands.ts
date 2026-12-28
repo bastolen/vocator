@@ -50,6 +50,20 @@ export const commands = [
     },
   },
   {
+    ...{ name: 'form:entry:retry', scheduled: true },
+    description: 'Tries again what failed after people sent a form, such as an email to a colleague.',
+    descriptions: {
+      nl: 'Probeert opnieuw wat mislukte nadat mensen een formulier verstuurden, zoals een e-mail aan een collega.',
+    },
+  },
+  {
+    ...{ name: 'form:entry:clean-up', scheduled: true },
+    description: 'Deletes entries of forms that are too old, and suspected spam after 30 days.',
+    descriptions: {
+      nl: 'Verwijdert inzendingen van formulieren die te oud zijn, en vermoedelijke spam na 30 dagen.',
+    },
+  },
+  {
     ...{ name: 'cleanup:run', scheduled: true },
     description: 'Deletes what Vocator does not keep, such as old sign-ins and old activity.',
     descriptions: { nl: 'Verwijdert wat Vocator niet bewaart, zoals oude aanmeldingen en oude activiteit.' },

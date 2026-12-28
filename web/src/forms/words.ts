@@ -59,8 +59,19 @@ const en = {
 
   // The builder
   parts: 'Parts of the form page',
+  details: 'Details',
   editor: 'Editor',
   preview: 'Preview',
+  description: 'Description',
+  descriptionHint: 'What it is for, so your colleagues know it too. Visitors do not see it.',
+  noDescription: 'No description yet.',
+  addDescription: 'Add a description',
+  editDescription: 'Edit description',
+  described: 'The description is saved',
+  where: 'Landing pages with this form',
+  nowhere: 'This form is not on a landing page. Vocator does not know on which other websites it is.',
+  hiddenUses: 'It is also on landing pages or in patterns that you may not see.',
+  pattern: 'Pattern',
   exampleTitle: 'An example of your page',
   exampleText: 'This page is only here to show the form in its place. You put the form on your own website.',
   tryIt: 'You can fill in the form here to try it. Nothing is saved.',
@@ -258,9 +269,15 @@ const en = {
 
   // What has to change before publishing
   problem: ({ at, problem, detail }: FormProblem, block?: string): string => {
+    if (at.startsWith('action-')) {
+      if (problem === 'plugin') return `An action after sending: the plugin ${detail} is not installed or did not start. Install it again, or remove the action.`
+      return problem === 'action-gone'
+        ? 'An action after sending: what you chose is gone. Choose something else, or remove the action.'
+        : 'An action after sending: fill in what is missing.'
+    }
     if (at === 'blocks') return 'Add at least one question that visitors can fill in.'
     if (!block) return 'Every message and the button need a text.'
-    const what: Record<FormProblem['problem'], string> = {
+    const what: Record<Exclude<FormProblem['problem'], 'action' | 'action-gone'>, string> = {
       empty: 'add a question.',
       title: 'write the question.',
       name: 'give it a name with a-z, 0-9 and underscores.',
@@ -288,7 +305,7 @@ const en = {
       broken: `the plugin made a mistake. ${detail}`,
       own: `${detail}`,
     }
-    return `${block}: ${what[problem]}`
+    return `${block}: ${what[problem as keyof typeof what]}`
   },
   textMissing: (text: string) => `${text}: write a text.`,
   afterMissing: 'After sending: give a full URL, such as https://example.com',
@@ -389,8 +406,19 @@ const nl: typeof en = {
   discarded: 'De wijzigingen zijn weggegooid',
 
   parts: 'Onderdelen van de formulierpagina',
+  details: 'Gegevens',
   editor: 'Editor',
   preview: 'Voorbeeld',
+  description: 'Omschrijving',
+  descriptionHint: 'Waar het voor is, zodat je collega’s dat ook weten. Bezoekers zien het niet.',
+  noDescription: 'Nog geen omschrijving.',
+  addDescription: 'Omschrijving toevoegen',
+  editDescription: 'Omschrijving bewerken',
+  described: 'De omschrijving is opgeslagen',
+  where: 'Landingspagina’s met dit formulier',
+  nowhere: 'Dit formulier staat niet op een landingspagina. Vocator weet niet op welke andere websites het staat.',
+  hiddenUses: 'Het staat ook op landingspagina’s of in patronen die je niet mag zien.',
+  pattern: 'Patroon',
   exampleTitle: 'Een voorbeeld van je pagina',
   exampleText:
     'Deze pagina laat alleen zien hoe het formulier op zijn plek staat. Je zet het formulier op je eigen website.',
@@ -586,9 +614,15 @@ const nl: typeof en = {
     names.length > 1 ? `${names.join(' en ')} worden getallen.` : `${names[0]} wordt het getal.`,
 
   problem: ({ at, problem, detail }, block) => {
+    if (at.startsWith('action-')) {
+      if (problem === 'plugin') return `Een actie na het versturen: de plugin ${detail} is niet geïnstalleerd of niet gestart. Installeer die opnieuw, of verwijder de actie.`
+      return problem === 'action-gone'
+        ? 'Een actie na het versturen: wat je koos, is er niet meer. Kies iets anders, of verwijder de actie.'
+        : 'Een actie na het versturen: vul in wat er nog mist.'
+    }
     if (at === 'blocks') return 'Voeg minstens één vraag toe die bezoekers kunnen invullen.'
     if (!block) return 'Elke melding en de knop hebben een tekst nodig.'
-    const what: Record<FormProblem['problem'], string> = {
+    const what: Record<Exclude<FormProblem['problem'], 'action' | 'action-gone'>, string> = {
       empty: 'voeg een vraag toe.',
       title: 'schrijf de vraag.',
       name: 'geef een naam met a-z, 0-9 en underscores.',
@@ -616,7 +650,7 @@ const nl: typeof en = {
       broken: `de plugin heeft een fout gemaakt. ${detail}`,
       own: `${detail}`,
     }
-    return `${block}: ${what[problem]}`
+    return `${block}: ${what[problem as keyof typeof what]}`
   },
   textMissing: (text) => `${text}: schrijf een tekst.`,
   afterMissing: 'Na het versturen: geef een volledige URL, zoals https://voorbeeld.nl',

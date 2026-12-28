@@ -178,6 +178,25 @@ export function useContactActions() {
     )
 }
 
+/** What plugins can do after someone sent a form. Not everyone may add each of them. */
+export function useFormActionKinds() {
+  const { plugins } = useContext(PartsContext)
+  const { language } = useLanguage()
+  const { may } = useUser()
+  return plugins
+    .filter(({ error }) => !error)
+    .flatMap(({ id, title: pluginName, titles: names, formActions = [] }) =>
+      formActions.map(({ key, title, titles, permission, needsContact, fields }) => ({
+        ...{ plugin: id, key, needsContact, title: titles[language] ?? title },
+        ...{ pluginName: names[language] ?? pluginName, mayAdd: !permission || may(permission) },
+        fields: fields.map((field) => ({
+          ...field,
+          title: field.titles[language] ?? field.title,
+        })),
+      })),
+    )
+}
+
 /** The kinds of files that this person can export contacts to, from the plugins that run now. */
 export function useExportFormats() {
   const { plugins } = useContext(PartsContext)

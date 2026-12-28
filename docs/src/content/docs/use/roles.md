@@ -36,6 +36,7 @@ Whoever may edit or delete can also view.
 | **Contact fields** | See the settings of [contact fields](contact-fields.md) | Add, change and move fields, and everything with groups | Delete, restore and erase fields |
 | **Duplicate rules** | See the [rules](duplicates.md#rules) that find duplicates | Add, change and order rules | Delete a rule |
 | **Segments** | See the rules of [segments](segments.md) and how many people are in them. To see who, someone also needs **View** for contacts | Make, change and copy segments, and add or remove people by hand | Delete a segment |
+| **Campaigns** | See every [campaign](campaigns.md) | Make, change, rename and copy campaigns. They can use a sensitive contact field, but never see what is in it | Delete a campaign |
 | **Emails** | See every email with its versions, copy the HTML, and see every picture | Make, change, copy and publish emails, send tests, and add pictures | Delete an email with all its versions, and pictures |
 | **Patterns** | See every pattern and where it is used, and insert them in emails | Make, change and rename patterns. To make or publish a synced one, someone also needs **Edit** for emails | Delete a pattern |
 | **Forms** | See every form | Make, change, rename and publish forms | Delete a form. When it has entries, someone also needs **Delete** for form entries |
@@ -80,7 +81,8 @@ without an owner.
 
 ## Export
 
-For contacts there is also **Export**, to [download them as a file](export.md). A new role does not have it, because
+For [contacts](export.md) and for [form entries](form-entries.md#export-entries) there is also **Export**, to download
+them as a file. A new role does not have it, because
 someone can take a whole file of personal details along.
 
 ## Sensitive fields

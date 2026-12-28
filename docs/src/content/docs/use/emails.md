@@ -442,7 +442,8 @@ Type `{{` in a text, the subject or the preview text to put something about the 
 **Add a merge tag** does the same. Each person gets their own.
 
 The part before the `:` is where it comes from. `contact` is for everything about a contact, and a
-[plugin](../plugins/email-blocks.md#merge-tags) can add more, such as an event. With more than one, the list has a
+[plugin](../plugins/email-blocks.md#merge-tags) can add more, such as an event. In an email that you open from a
+[campaign](campaigns.md#email), `entry` is for the answers of its form. With more than one, the list has a
 heading for each. If you type a tag without that part, such as `{{first_name}}`, Vocator adds it, unless two sources
 have that name.
 
@@ -465,6 +466,8 @@ empty, and press **Enter**, **Tab** or `}}` to go on after it. If the text has t
 
 A merge tag is normal text, so you can change it at any time: click in it and type. When it is not a merge tag
 any more, such as `{{contact:frist_name}}`, it gets a wavy line, and you have to correct it before you can publish.
+A field of a form or a plugin that is not there does not stop you. It is empty then, so people read
+the words after the `|`.
 
 ### In a link
 

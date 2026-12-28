@@ -152,13 +152,16 @@ export const HasMoreSources = meta.story({
   render: function HasMoreSources() {
     const [value, setValue] = useState<TextPart[]>([
       { type: 'field', field: 'webshop:last_order', fallback: '' },
+      { type: 'field', field: 'contact:shoe_size', fallback: '' },
     ])
     return <MergeTextField label="Text" fields={twoSources} value={value} onChange={setValue} />
   },
   play: async ({ canvas, userEvent }) => {
-    // The plugin of this one is gone.
+    // A contact does not have this field any more.
     const field = canvas.getByRole('textbox', { name: 'Text' })
-    await expect(canvas.getByText(/There is no merge tag {{webshop:last_order}}/)).toBeVisible()
+    await expect(canvas.getByText(/There is no merge tag {{contact:shoe_size}}/)).toBeVisible()
+    // The other one can come with a campaign.
+    await expect(canvas.queryByText(/There is no merge tag {{webshop:/)).toBeNull()
     goTo(field, 0)
     document.execCommand('selectAll')
     type('{{')

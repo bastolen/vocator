@@ -123,6 +123,19 @@ export interface PluginContactAction {
   permission?: string
 }
 
+/** Something that can happen after someone sent a form. The code of the plugin does it. */
+export interface PluginFormAction {
+  key: string
+  title: string
+  titles: Record<string, string>
+  /** Only people with this permission can add it to a form, such as `hello.greet`. */
+  permission?: string
+  /** Whether it only runs when the entry has a contact. */
+  needsContact: boolean
+  /** What people fill in when they add it. Every answer is a text. */
+  fields: { key: string; title: string; titles: Record<string, string>; required: boolean }[]
+}
+
 /** A kind of file to export contacts to, next to CSV. What is in it comes from the code of the plugin. */
 export interface PluginExportFormat {
   key: string
@@ -199,6 +212,10 @@ export interface ActivityKind {
  *
  *   "questions": [{ "key": "mood", "title": "Mood", "base": "text" }]
  *
+ * It can add steps to campaigns, in the same way as blocks:
+ *
+ *   "campaignSteps": [{ "key": "call", "title": "Call", "titles": { "nl": "Bellen" } }]
+ *
  * It can look for spam in the entries of forms. The title says why something is spam:
  *
  *   "spamChecks": [{ "key": "words", "title": "Words of spammers" }]
@@ -226,6 +243,14 @@ export interface ActivityKind {
  * It can add actions for many contacts at once in the list. The code of each is in server.ts:
  *
  *   "contactActions": [{ "key": "greet", "title": "Say hello", "permission": "greet" }]
+ *
+ * It can add actions for after someone sent a form, with fields to fill in. The code of each is in
+ * server.ts:
+ *
+ *   "formActions": [{
+ *     "key": "greet", "title": "Send a card", "needsContact": true,
+ *     "fields": [{ "key": "words", "title": "Words on the card", "required": true }]
+ *   }]
  *
  * It can add kinds of files to export contacts to. The code of each is in server.ts:
  *
@@ -259,11 +284,14 @@ export interface Plugin extends PluginPermissions {
   menu: PluginMenu
   blocks: PluginEditorBlock[]
   questions: PluginQuestionInfo[]
+  /** The steps that it adds to campaigns. */
+  campaignSteps: PluginBlockInfo[]
   spamChecks: PluginSpamCheck[]
   parts: PluginPart[]
   fieldTypes: PluginFieldType[]
   contactEvents: PluginContactEvent[]
   contactActions: PluginContactAction[]
+  formActions: PluginFormAction[]
   exportFormats: PluginExportFormat[]
   mergeSources: MergeSource[]
   comparisons: PluginComparison[]
@@ -357,6 +385,8 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
       ? 'A plugin with blocks needs both server.ts and screen.tsx.'
       : (vocator as Manifest).blocks?.some(({ script }) => script) && !hasPage
       ? 'A plugin with a script for landing pages needs page.ts.'
+      : vocator.campaignSteps?.length && !hasBoth
+      ? 'A plugin with campaign steps needs both server.ts and screen.tsx.'
       : vocator.questions?.length && !hasBoth
       ? 'A plugin with questions needs both server.ts and screen.tsx.'
       : vocator.parts?.length && !existsSync(join(screenDir, 'index.js'))
@@ -373,6 +403,8 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
               ? 'A plugin with rules needs server.ts.'
               : vocator.contactActions?.length && !existsSync(serverFile)
                 ? 'A plugin with contact actions needs server.ts.'
+                : vocator.formActions?.length && !existsSync(serverFile)
+                ? 'A plugin with form actions needs server.ts.'
                 : vocator.importSources?.length && !existsSync(serverFile)
                   ? 'A plugin with import sources needs server.ts.'
                   : vocator.exportFormats?.length && !existsSync(serverFile)
@@ -400,6 +432,12 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
       ({ key, title, titles = {}, permission, on = ['email'], script = false, websites = {} }) => ({
         ...{ key, title, titles, on, script },
         websites: { data: websites.data ?? [], frames: websites.frames ?? [] },
+        ...(permission && { permission: `${vocator.id}.${permission}` }),
+      }),
+    ),
+    campaignSteps: (problem ? [] : ((vocator as Manifest).campaignSteps ?? [])).map(
+      ({ key, title, titles = {}, permission }) => ({
+        ...{ key, title, titles },
         ...(permission && { permission: `${vocator.id}.${permission}` }),
       }),
     ),
@@ -455,6 +493,15 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
         ...{ on: `${vocator.id}:${key}`, kind: kindOf(type as FieldType), title, titles, options },
       }),
     ),
+    formActions: (problem ? [] : ((vocator as Manifest).formActions ?? [])).map(
+      ({ key, title, titles = {}, permission, needsContact = false, fields = [] }) => ({
+        ...{ key, title, titles, needsContact },
+        fields: fields.map(({ key, title, titles = {}, required = false }) => ({
+          ...{ key, title, titles, required },
+        })),
+        ...(permission && { permission: `${vocator.id}.${permission}` }),
+      }),
+    ),
     importSources: (problem ? [] : ((vocator as Manifest).importSources ?? [])).map(
       ({ key, title, titles = {}, permission }) => ({
         ...{ key, title, titles },
@@ -475,6 +522,12 @@ interface Manifest {
     category?: string | { title: string; titles?: Record<string, string> }
     items?: { path?: string; title: string; titles?: Record<string, string>; permission?: string }[]
   }
+  campaignSteps?: {
+    key: string
+    title: string
+    titles?: Record<string, string>
+    permission?: string
+  }[]
   blocks?: {
     key: string
     title: string
@@ -516,6 +569,14 @@ interface Manifest {
     title: string
     titles?: Record<string, string>
     permission?: string
+  }[]
+  formActions?: {
+    key: string
+    title: string
+    titles?: Record<string, string>
+    permission?: string
+    needsContact?: boolean
+    fields?: { key: string; title: string; titles?: Record<string, string>; required?: boolean }[]
   }[]
   exportFormats?: {
     key: string
@@ -609,17 +670,10 @@ function findMenuMistake({ menu = {}, permissions = [] }: Manifest) {
 const blockPlaces = ['email', 'page']
 const isWebsite = /^https:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/
 
-function findBlockMistake({ blocks = [], permissions = [] }: Manifest) {
-  const keys = new Set<string>()
-  for (const { key, title, permission, on = ['email'], script, websites = {} } of blocks) {
-    if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
-      return `"${key}" cannot be the key of a block.`
-    }
-    if (keys.has(key)) return `The block "${key}" is there twice.`
-    if (!title) return `The block "${key}" has no title.`
-    if (permission && !permissions.some((known) => known.key === permission)) {
-      return `There is no permission "${permission}" for the block "${key}".`
-    }
+function findBlockMistake({ blocks = [], permissions }: Manifest) {
+  const mistake = findKeyMistake('block', blocks, permissions)
+  if (mistake) return mistake
+  for (const { key, on = ['email'], script, websites = {} } of blocks) {
     if (!Array.isArray(on) || !on.length || on.some((place) => !blockPlaces.includes(place))) {
       return `The block "${key}" has to be on "email", "page" or both.`
     }
@@ -630,6 +684,27 @@ function findBlockMistake({ blocks = [], permissions = [] }: Manifest) {
     for (const website of [websites.data ?? [], websites.frames ?? []].flat()) {
       if (typeof website === 'string' && isWebsite.test(website)) continue
       return `"${website}" is not a website for the block "${key}". Write it as "https://example.com".`
+    }
+  }
+}
+
+const findStepMistake = ({ campaignSteps, permissions }: Manifest) =>
+  findKeyMistake('step', campaignSteps, permissions)
+
+function findKeyMistake(
+  what: 'block' | 'step',
+  parts: NonNullable<Manifest['campaignSteps']> = [],
+  permissions: Manifest['permissions'] = [],
+) {
+  const keys = new Set<string>()
+  for (const { key, title, permission } of parts) {
+    if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
+      return `"${key}" cannot be the key of a ${what}.`
+    }
+    if (keys.has(key)) return `The ${what} "${key}" is there twice.`
+    if (!title) return `The ${what} "${key}" has no title.`
+    if (permission && !permissions.some((known) => known.key === permission)) {
+      return `There is no permission "${permission}" for the ${what} "${key}".`
     }
     keys.add(key)
   }
@@ -746,6 +821,27 @@ function findContactEventMistake({ contactEvents = [] }: Manifest) {
   }
 }
 
+function findFormActionMistake({ formActions = [], permissions = [] }: Manifest) {
+  const keys = new Set<string>()
+  const isKey = (key: unknown) => typeof key === 'string' && /^[a-z][\w-]{0,99}$/i.test(key)
+  for (const { key, title, permission, fields = [] } of formActions) {
+    if (!isKey(key)) return `"${key}" cannot be the key of a form action.`
+    if (keys.has(key)) return `The form action "${key}" is there twice.`
+    if (!title) return `The form action "${key}" has no title.`
+    if (permission && !permissions.some((known) => known.key === permission)) {
+      return `There is no permission "${permission}" for the form action "${key}".`
+    }
+    const own = new Set<string>()
+    for (const field of fields) {
+      if (!isKey(field.key)) return `"${field.key}" cannot be the key of a field of "${key}".`
+      if (own.has(field.key)) return `The field "${field.key}" of "${key}" is there twice.`
+      if (!field.title) return `The field "${field.key}" of "${key}" has no title.`
+      own.add(field.key)
+    }
+    keys.add(key)
+  }
+}
+
 function findContactActionMistake({ contactActions = [], permissions = [] }: Manifest) {
   const keys = new Set<string>()
   for (const { key, title, permission } of contactActions) {
@@ -846,12 +942,14 @@ function findMistake(manifest: Manifest) {
   return (
     findMenuMistake(manifest) ??
     findBlockMistake(manifest) ??
+    findStepMistake(manifest) ??
     findQuestionMistake(manifest) ??
     findSpamCheckMistake(manifest) ??
     findPartMistake(manifest) ??
     findFieldTypeMistake(manifest) ??
     findContactEventMistake(manifest) ??
     findContactActionMistake(manifest) ??
+    findFormActionMistake(manifest) ??
     findExportFormatMistake(manifest) ??
     findSourceMistake(manifest) ??
     findComparisonMistake(manifest) ??

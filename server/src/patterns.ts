@@ -607,7 +607,7 @@ export async function findPatternProblems(
   return problems
 }
 
-export const isAboutField = ({ problem }: Problem) => problem === 'tag' || problem === 'source'
+export const isAboutField = ({ problem }: Problem) => problem === 'tag'
 
 const emptyPattern = (): PatternContent => ({
   format: 3,

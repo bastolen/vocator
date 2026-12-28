@@ -2,6 +2,7 @@ import type { ServerPlugin } from '@vocator/plugin-kit/server'
 import { sql, type Generated } from 'kysely'
 import { z } from 'zod'
 import { countdownBlock } from './countdown-block.ts'
+import { greetStep } from './greet-step.ts'
 import { greetingBlock, greetingOnPage } from './greeting-block.ts'
 import { scaleQuestion } from './scale-question.ts'
 import { welcomePattern } from './welcome-pattern.ts'
@@ -32,6 +33,7 @@ const plugin: ServerPlugin = async ({
   addEmailPattern,
   addMergeValues,
   addFormQuestion,
+  addCampaignStep,
   addSpamCheck,
   checkFieldType,
   addComparison,
@@ -40,6 +42,7 @@ const plugin: ServerPlugin = async ({
   whenContactsMerge,
   addContactRule,
   addContactAction,
+  addFormAction,
   addExportFormat,
   addApiRequest,
   addDashboardPart,
@@ -49,6 +52,8 @@ const plugin: ServerPlugin = async ({
   addPageBlock('greeting', greetingOnPage)
   addPageBlock('countdown', countdownBlock)
   addEmailPattern('welcome', welcomePattern)
+  addCampaignStep('greet', greetStep)
+
   // Fills in {{greeting:from}}: who greeted this contact last. It gives nothing for someone who was never
   // greeted, and the email then has the words for when it is empty.
   addMergeValues('greeting', async (db, contactId) => {
@@ -132,6 +137,17 @@ const plugin: ServerPlugin = async ({
     for (const contactId of contactIds) {
       await addContactEvent(db, { contactId, kind: 'greeted', userId })
     }
+  })
+
+  // After someone sent a form. It only gets the forms where a colleague added this action.
+  addFormAction('greet', async (db, { contactId, settings }) => {
+    await sql`
+      insert into hello_contacts (contact_id, greetings) values (${contactId}, 1)
+      on conflict (contact_id) do update set greetings = hello_contacts.greetings + 1`.execute(db)
+    await addContactEvent(db, {
+      ...{ contactId: contactId!, kind: 'greeted' },
+      ...(settings.note && { detail: settings.note }),
+    })
   })
 
   // Contacts as JSON. It gives each part as soon as it is there, so a large file needs little memory.

@@ -6,6 +6,7 @@ import { readFields } from './contact-fields.ts'
 import { titleOf } from './contacts.ts'
 import { mostRows, type LoadTools, type Source } from './dashboard.ts'
 import { hiddenReasons } from './duplicates-routes.ts'
+import { isOpen, retryDays } from './form-actions.ts'
 import { fewRows } from './import-work.ts'
 import { listImports } from './imports.ts'
 import type { ActivityKind, Plugin } from './plugins.ts'
@@ -198,6 +199,14 @@ const consequences: Partial<Record<CommandName, { text: string; nl: string }>> =
     text: 'People do not hear that their app stops soon.',
     nl: 'Mensen horen niet dat hun app binnenkort stopt.',
   },
+  'form:entry:retry': {
+    text: 'What failed after people sent a form is not tried again.',
+    nl: 'Wat mislukte nadat mensen een formulier verstuurden, wordt niet opnieuw geprobeerd.',
+  },
+  'form:entry:clean-up': {
+    text: 'Old entries and suspected spam of forms are not deleted.',
+    nl: 'Oude inzendingen en vermoedelijke spam van formulieren worden niet verwijderd.',
+  },
   'cleanup:run': {
     text: 'Old data stays longer than it should.',
     nl: 'Oude gegevens blijven langer staan dan zou moeten.',
@@ -227,6 +236,17 @@ async function brokenCommands({ db }: LoadTools): Promise<AttentionRow[]> {
       ('api:app:notify', exists (
         select from apps
         where expires_at between now() and now() + interval '14 days' and warned_days is null
+      ))
+      ,
+      ('form:entry:retry', exists (
+        select from form_entry_actions where ${isOpen} and added_at < now() - interval '10 minutes'
+          and added_at > now() - ${retryDays} * interval '1 day'
+      )),
+      ('form:entry:clean-up', exists (
+        select from form_entries join forms on forms.id = form_id
+        where spam is null and form_entries.created_at < now() - interval '1 day' * keep_days
+      ) or exists (
+        select from form_entries where spam is not null and created_at < now() - interval '30 days'
       ))
     ) work(command, waits) where waits`.execute(db)
   const waiting = rows.map(({ command }) => command)
@@ -278,6 +298,35 @@ async function failedImports({ db }: LoadTools): Promise<AttentionRow[]> {
     details: { nl: '{when}. De import stopte voor het einde.' },
     values: { name, when: { at: workedAt } },
     ...{ action: 'Open import', actions: { nl: 'Import openen' } },
+  }))
+}
+
+/** Forms with entries where something went wrong in the last week. */
+async function failedEntries({ db }: LoadTools): Promise<AttentionRow[]> {
+  const { rows } = await sql<{ id: string; name: string; count: number; newest: Date }>`
+    select forms.id, forms.name, count(*)::int as count, max(form_entries.created_at) as newest
+    from form_entries join forms on forms.id = form_id
+    where spam is null and form_entries.created_at > now() - interval '7 days' and (
+      problem is not null or exists (
+        select from form_entry_actions where entry_id = form_entries.id and status = 'failed'
+      )
+    )
+    group by forms.id order by newest desc limit 100`.execute(db)
+  return rows.map(({ id, name, count, newest }) => ({
+    ...{ level: 'warning', icon: 'form', to: `/forms/${id}/entries?failed=yes` },
+    ...(count === 1
+      ? {
+          text: 'Something went wrong with {count} entry of {name}',
+          texts: { nl: 'Er ging iets mis bij {count} inzending van {name}' },
+        }
+      : {
+          text: 'Something went wrong with {count} entries of {name}',
+          texts: { nl: 'Er ging iets mis bij {count} inzendingen van {name}' },
+        }),
+    detail: 'The last one was sent {when}. The answers are saved.',
+    details: { nl: 'De laatste is verstuurd: {when}. De antwoorden zijn bewaard.' },
+    values: { name, count, when: { at: newest } },
+    ...{ action: 'Open entries', actions: { nl: 'Inzendingen openen' } },
   }))
 }
 
@@ -352,6 +401,7 @@ export const coreAttention = (): Source<AttentionRow[]>[] => [
     ...{ id: 'attention/imports', version: '1', permission: 'contacts.edit', reach: false },
     load: failedImports,
   },
+  { id: 'attention/form-entries', version: '1', permission: 'entries.view', load: failedEntries },
   {
     ...{ id: 'attention/duplicates', version: '1', permission: 'contacts.view' },
     ...{ dependsOn: ['contacts.sensitive'], load: possibleDuplicates },
