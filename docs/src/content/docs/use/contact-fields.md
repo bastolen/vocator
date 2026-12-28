@@ -6,8 +6,8 @@ sidebar:
 ---
 
 Every contact has a name, email address, phone number and external ID. For everything else you add contact
-fields, under **Settings**, then **Contact fields**. Vocator starts with **City**, **Country**, **Language** and
-**Birthdate**. You can change or delete those too.
+fields, under **Settings**, then **Contact fields**. Vocator starts with **City**, **Country**, **Language**,
+**Birthdate** and **Time zone**. You can change or delete those too.
 
 ## Add a field
 

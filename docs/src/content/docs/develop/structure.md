@@ -107,6 +107,10 @@ sidebar:
   canvas and the list are two views of the same steps, in `editor.tsx`. A split is the last step of its list, and each
   of its `paths` has a list of its own. With `to`, a path goes on at a step of another one. `campaign-paths.ts` walks
   along them and refuses circles, and `editing.ts` has every change that someone can make.
+- **Runs of campaigns.** Putting a campaign live stores its steps as a version that never changes, in `campaign-live.ts`.
+  A run is one contact who goes through one version, and `campaign-runs.ts` moves it. Sending a form only stores the run, in
+  the same transaction as the entry. The command `campaign:run` does the steps. A run knows its next step and when that
+  is due, so the command only has to look for what is late. `campaign-work.ts` has what each step of Vocator does.
 - **Finished HTML.** `finished-html.ts` keeps the HTML of published versions, each only once. A version can
   have several over time, and the newest is what people get. HTML never changes. Start with `lockHtml` in
   every transaction that adds or deletes some, so publishing an email and a pattern at the same time works.

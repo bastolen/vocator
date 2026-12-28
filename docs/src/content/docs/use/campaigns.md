@@ -9,8 +9,9 @@ A campaign is a row of steps, with a path for each kind of person when you want.
 contact does, such as sending a form. You find campaigns in the
 menu, when your [role](roles.md) may see them.
 
-:::note
-You can build and check campaigns now. They cannot go live yet, so nobody gets an email from one.
+:::caution
+For the steps of a campaign, the command [`campaign:run`](../install/commands.md#do-the-steps-of-campaigns) has to run on
+the server. Without it, people start a campaign and nothing more happens.
 :::
 
 ## Make a campaign
@@ -18,7 +19,7 @@ You can build and check campaigns now. They cannot go live yet, so nobody gets a
 Choose **New campaign**, write a name and choose the [form](forms.md) that starts it. You can also choose the form later.
 Only people who work in Vocator see the name.
 
-Everything you change is saved in the draft. When someone else changed the same campaign, you choose which one to keep.
+Everything you change is saved in the draft, and nobody gets it before you [put it live](#put-it-live). When someone else changed the same campaign, you choose which one to keep.
 
 ## Add steps
 
@@ -64,6 +65,14 @@ Each path has rules that say who takes it, such as a course start date in the ne
 [segment](segments.md), and can be about the answers of the form, a contact field, a tag, the owner or a segment. Choose
 **Choose who** to write them.
 
+Two kinds of rules are only in campaigns:
+
+- **Now in campaign** and **Went through campaign** look at other campaigns. Someone went through a campaign after the last
+  step of a path, and not after **Leave campaign** or when someone stopped it. When you choose the campaign itself, the run
+  that is at the split does not count.
+- **Is the same as** compares an answer with a contact field of the same type, such as the city in the form with the city of
+  the contact. Capitals make no difference. When one of them is empty, they are not the same.
+
 Someone takes the first path that fits, from the top. Whoever fits none of them, or has nothing filled in, takes the last
 one. With one path and the last one, they are called **Yes** and **No** until you give them a name. You can add up to ten.
 
@@ -100,18 +109,68 @@ and time.
 With **Only on certain days and hours**, a step waits for the next moment that fits, such as Monday to Friday from 09:00
 to 17:00. The canvas shows it at the step.
 
-All times are in the [time zone](segments.md#time-zone) of Vocator.
+All times are in the [time zone](segments.md#time-zone) of Vocator. With **Use the time zone of the contact**, 09:00 is
+09:00 where this person lives. Vocator reads it from the [contact field](contact-fields.md) **Time zone**, such as
+`Europe/Amsterdam`. When that is empty or not a time zone, it uses its own.
 
 ## What starts it
 
 The first step on the canvas is the form. Select it to choose another form, and to see its answers. When the other form
 does not have an answer that a step waits for, that step gets a mark.
 
-The answers stay as they were when this person sent the form, also when the contact changes after that.
+The answers stay as they were when this person sent the form, also when the contact changes after that. An entry that
+looks like [spam](form-entries.md) starts nothing.
+
+Each start is a run of its own, with its own answers. Next to the canvas you choose:
+
+- **Contacts can start this campaign again**: without it, each contact goes through the campaign once, also when you put a
+  new version live.
+- **Contacts can be in it several times at once**: without it, a new start does nothing while this person is still in the
+  campaign.
+- **Leave at the end of a path**: without it, people stay in the campaign after their last step, and count as in progress.
 
 ## Check
 
 Choose **Check** to see what is missing, such as an email that is not published yet. Each line brings you to its step.
+
+## Put it live
+
+Choose **Put live**. When something is missing, Vocator shows what. Otherwise the draft becomes a version with a number, and
+everyone who sends the form from then on gets that version. Whoever sent the form before does not start. You need the
+permission [**Run**](roles.md#parts-of-vocator) for campaigns, and **Send** for emails when there is an email in it.
+
+You can go on with the draft after that. Nobody notices until you put it live again. At the top you choose between the
+version that is live, on a dark background, and **Draft**. You cannot change a version.
+
+When there are still people in an older version, you choose what happens to them:
+
+- **Let them finish**: they go on with the steps that they started with.
+- **End them now**: they leave the campaign, and get nothing more from it.
+
+An email that you publish again is different: from then on, everyone gets its new version, also people who are already in
+the campaign.
+
+**Versions** in the menu of a campaign shows every version, when it was live, who did that and how many people went through
+it. Open one to see its steps.
+
+While a campaign is live, you cannot delete it, or an email, form, segment, contact field or other campaign that it uses.
+
+### Stop
+
+**Stop** makes sure that nobody starts any more. You choose whether the people in it finish or leave right away. You can put
+the campaign live again later.
+
+### When something goes wrong
+
+A step that fails, for example because a mail service does not answer, is tried again after 1, 5, 15 and 30 minutes, and
+then less and less often, for a day. After that, this person stays where they are, and the campaign says how many times
+that happened. Someone without an email address, or who unsubscribed, goes on with the next step.
+
+## In the timeline
+
+The [timeline](contacts.md#timeline-and-notes) of a contact says which campaign this person started, and why. **Show steps**
+shows what they got, which path they took and why. When a path depends on a sensitive field, only people who may see that
+field see which path it was.
 
 ## As a list
 
@@ -122,7 +181,7 @@ Choose **Check** to see what is missing, such as an email that is not published 
 These are in the menu of a campaign. For a copy you choose again what starts it.
 
 When you delete an email, a form, a segment or a contact field, Vocator first says which campaigns use it. The step stays in the
-campaign, and gets a mark.
+campaign, and gets a mark. While the campaign is live, you cannot delete them.
 
 ## Keyboard
 
