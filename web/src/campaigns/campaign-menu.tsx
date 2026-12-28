@@ -62,8 +62,8 @@ export function CampaignMenu({ campaign, form, beforeCopy, onVersions, onRenamed
     items.push({ label: text.rename, icon: PencilSimpleIcon, onSelect: start('rename') })
     items.push({ label: text.copy, icon: CopyIcon, onSelect: start('copy') })
   }
-  // One that is live has to stop first.
-  if (may('campaigns.delete') && campaign.status !== 'live') {
+  // One that is live has to stop first, also during a pause.
+  if (may('campaigns.delete') && !['live', 'paused'].includes(campaign.status)) {
     if (items.length) items.push('divider')
     items.push({ label: own.delete, icon: TrashIcon, danger: true, onSelect: start('delete') })
   }

@@ -3,6 +3,8 @@ import {
   ArrowCounterClockwiseIcon,
   FlowArrowIcon,
   ListIcon,
+  PauseIcon,
+  PlayIcon,
   RocketLaunchIcon,
   StopIcon,
 } from '@phosphor-icons/react'
@@ -13,6 +15,7 @@ import {
   cx,
   FormErrors,
   IconButton,
+  Notice,
   Page,
   Segmented,
   toast,
@@ -32,6 +35,7 @@ import { useDraft, type Doc, type Home } from '../emails/draft.ts'
 import { NotSaved, useLeave } from '../emails/not-saved.tsx'
 import { lastAddress } from '../list-address.ts'
 import { usePhone } from '../use-phone.ts'
+import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { CampaignMenu } from './campaign-menu.tsx'
 import { CampaignContext } from './context.ts'
@@ -46,6 +50,8 @@ import {
   VersionsDialog,
   type State,
 } from './live.tsx'
+import { FailedRuns } from './failed-runs.tsx'
+import { CampaignNotices, ContinueCampaign } from './pauses.tsx'
 import { describe, useStepKinds } from './steps.tsx'
 import { useChoices } from './use-choices.ts'
 import { useSay } from './use-say.ts'
@@ -112,11 +118,14 @@ function OpenCampaign({
     setSearch((now) => ({ ...Object.fromEntries(now), ...change }), { replace: true })
   const live = campaign.state
   const versions = useVersions(campaign.id)
-  const wantedVersion = search.get('version') ?? (live.status === 'live' ? live.version : 'draft')
+  const wantedVersion =
+    search.get('version') ??
+    (live.status === 'live' || live.status === 'paused' ? live.version : 'draft')
   /** The version that someone looks at. Without it, it is the draft. */
   const version = Number(wantedVersion) || undefined
   const counted = versions.data?.find(({ number }) => number === version)
-  const [asked, setAsked] = useState<'live' | 'stop' | 'versions'>()
+  const [asked, setAsked] = useState<'live' | 'stop' | 'versions' | 'continue' | 'failed'>()
+  const pausing = useTask()
   const wantedView = search.get('view')
   // On a phone there is little room for a canvas, so it starts with the list.
   const view: View =
@@ -157,7 +166,7 @@ function OpenCampaign({
   }
   async function goLive() {
     if (!(await isComplete())) return
-    if (live.status === 'live' && draft.get().revision === campaign.liveRevision) {
+    if (live.status === 'live' && !live.plan && draft.get().revision === campaign.liveRevision) {
       return void toast({ kind: 'info', title: text.sameAsLive })
     }
     setAsked('live')
@@ -167,6 +176,12 @@ function OpenCampaign({
     reload()
     versions.reload()
   }
+  const pause = () =>
+    pausing.run(async () => {
+      await api(`/campaigns/${id}/pause`, { method: 'POST' })
+      toast({ title: text.isPaused })
+      loadAgain()
+    })
   function sayAt(problem: CampaignProblem) {
     const all = allSteps(content.steps)
     const place = all.findIndex((step) => step.id === problem.at)
@@ -213,7 +228,10 @@ function OpenCampaign({
                     value={String(version ?? 'draft')}
                     onChange={(version) => look({ version })}
                   />
-                  {counted && text.liveSince(date(counted.liveAt, moment))}
+                  {counted &&
+                    (counted.plannedFor
+                      ? text.versionPlanned
+                      : text.liveSince(date(counted.liveAt, moment)))}
                 </>
               ) : (
                 <CampaignStatus status="draft" />
@@ -280,17 +298,41 @@ function OpenCampaign({
               )}
               {version === live.version &&
                 may('campaigns.run') &&
-                (live.status === 'live' || live.counts.runsNow > 0) && (
-                  <Button kind="second" icon={StopIcon} onClick={() => setAsked('stop')}>
-                    {live.status === 'live' ? text.stop : text.endRuns}
-                  </Button>
+                (live.status === 'live' || live.status === 'paused' || live.counts.runsNow > 0) && (
+                  <>
+                    <Button kind="second" icon={StopIcon} onClick={() => setAsked('stop')}>
+                      {live.status === 'stopped' ? text.endRuns : text.stop}
+                    </Button>
+                    {live.pause ? (
+                      <Button icon={PlayIcon} onClick={() => setAsked('continue')}>
+                        {text.continue}
+                      </Button>
+                    ) : (
+                      <Button kind="second" icon={PauseIcon} busy={pausing.busy} onClick={pause}>
+                        {text.pause}
+                      </Button>
+                    )}
+                  </>
                 )}
             </>
           }
         >
+          <CampaignNotices
+            {...{ id, state: live }}
+            onDone={loadAgain}
+            shown={version}
+            onFailed={() => setAsked('failed')}
+          />
+          {pausing.problem && <Notice tone="bad">{pausing.problem}</Notice>}
           {version ? (
             <VersionView key={version} {...{ id, version, view, choices }}>
-              {counted && <LiveNumbers counts={counted} />}
+              {counted && !counted.plannedFor && (
+                <LiveNumbers
+                  counts={counted}
+                  // Otherwise the notice above has this button.
+                  onFailed={live.pause?.reason ? undefined : () => setAsked('failed')}
+                />
+              )}
             </VersionView>
           ) : (
             <>
@@ -322,8 +364,8 @@ function OpenCampaign({
           {...{ id, state: live, revision: state.revision }}
           hasEmails={allSteps(content.steps).some(({ type }) => type === 'email')}
           onClose={() => setAsked(undefined)}
-          onDone={() => {
-            look({ version: String((live.version ?? 0) + 1) })
+          onDone={(version) => {
+            look({ version: String(version) })
             loadAgain()
           }}
         />
@@ -335,9 +377,26 @@ function OpenCampaign({
           onDone={loadAgain}
         />
       )}
+      {asked === 'continue' && (
+        <ContinueCampaign
+          {...{ id, state: live }}
+          onClose={() => setAsked(undefined)}
+          onDone={loadAgain}
+        />
+      )}
+      {asked === 'failed' && (
+        <FailedRuns
+          id={id}
+          onClose={() => setAsked(undefined)}
+          onDone={() => {
+            reload()
+            versions.reload()
+          }}
+        />
+      )}
       {asked === 'versions' && (
         <VersionsDialog
-          id={id}
+          {...{ id, isPaused: live.status === 'paused' }}
           onClose={() => setAsked(undefined)}
           onOpen={({ number }) => {
             setAsked(undefined)

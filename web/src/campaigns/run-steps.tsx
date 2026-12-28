@@ -15,7 +15,7 @@ export const runState = (
   text: CampaignWords,
 ) =>
   reason
-    ? text.runState[reason]
+    ? text.runState[reason === 'failed' ? 'gaveUp' : reason]
     : failed
       ? text.runState.failed
       : isAtEnd
@@ -53,9 +53,10 @@ function Steps({ run, choices }: { run: Run; choices: CampaignChoices }) {
 
   return (
     <span role="list" className="flex flex-col gap-3">
-      {run.steps.map(({ at, step, path, hidden, status, problem }, index) => {
+      {run.steps.map(({ at, step, path, hidden, status, problem, skipped }, index) => {
         const shown = step && describe(step as CampaignStep, kinds, tools, text.email)
         const lines: ReactNode[] = [
+          skipped && text.skippedStep,
           status && sent.states[status as keyof typeof sent.states],
           problem && sent.problems[problem as keyof typeof sent.problems],
           path !== undefined && step && taken(step as CampaignStep, path),

@@ -178,11 +178,17 @@ function PeriodFields({
   )
 }
 
-function MomentFields({
+/** A date and a time in the time zone of Vocator. */
+export function MomentFields({
+  label,
   value: { date, time },
+  error,
   onChange,
 }: {
+  /** Only when there is more than one date. */
+  label?: string
   value: { date: string; time: string }
+  error?: string
   onChange: (change: { date?: string; time?: string }) => void
 }) {
   const text = useWords(campaignWords)
@@ -191,7 +197,8 @@ function MomentFields({
   return (
     <>
       <DateField
-        label={text.date}
+        label={label ?? text.date}
+        error={error}
         value={date}
         min={today}
         onChange={(date) => onChange({ date })}

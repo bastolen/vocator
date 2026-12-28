@@ -216,6 +216,78 @@ const en = {
     ...{ live: 'Live', paused: 'Paused', stopped: 'Stopped' },
     ...{ planned: 'Planned', draft: 'Draft' },
   },
+  liveNow: 'Now',
+  liveAt: 'At a date and time',
+  hasEnd: 'End date',
+  firstDay: 'Live on',
+  lastDay: 'Ends on',
+  hasEndHint: 'After this, nobody new starts. Whoever is in it finishes.',
+  plan: 'Plan',
+  isPlanned: (version: string) => `Version ${version} is planned`,
+  livePaused: 'The campaign stays paused until you continue it.',
+  replacesPlan: (when: string) => `This takes the place of the version that is planned for ${when}.`,
+  planned: (version: string, when: string) => `Version ${version} goes live on ${when}.`,
+  versionPlanned: 'Not live yet',
+  plannedBy: (when: string, who: string) => `Planned for ${when} by ${who}`,
+  cancelPlan: 'Cancel plan',
+  planCanceled: 'This version does not go live any more',
+  endsOn: (when: string) => `Nobody new starts after ${when}.`,
+
+  // Pausing
+  pause: 'Pause',
+  isPaused: 'The campaign is paused',
+  pausedBy: (when: string, who: string) => `Paused since ${when} by ${who}.`,
+  pausedItself: (when: string) => `Vocator paused this campaign on ${when}.`,
+  pausedWhy: (runs: string) => `Within an hour, a step did not work for ${runs} runs.`,
+  pausedText: 'Nobody goes on to a next step, and new form entries are kept.',
+  continue: 'Continue',
+  continueTitle: 'Continue this campaign?',
+  continueText: 'Everyone goes on where they were.',
+  isContinued: 'The campaign goes on',
+  waited: (count: number, shown: string): string =>
+    count === 1
+      ? 'The wait of 1 run ended during the pause'
+      : count
+        ? `The waits of ${shown} runs ended during the pause`
+        : 'People who wait',
+  waitsNow: 'Keep the times as they are',
+  waitsNowText: 'Whoever waited long enough goes on right away.',
+  waitsLonger: 'Wait longer',
+  waitsLongerText: 'All waits last longer by the time of the pause, also those until a date.',
+  kept: (count: number, shown: string): string =>
+    count === 1 ? '1 form entry was kept' : `${shown} form entries were kept`,
+  keptStart: 'Let them start now',
+  keptStartText: 'Their waits count from now.',
+  keptLeave: 'Leave them out',
+  keptLeaveText: 'The entries stay with the form, but do not start this campaign.',
+
+  // Runs that stay at a step
+  seeFailed: 'See what does not work',
+  failedTitle: 'Steps that do not work',
+  failedText: 'Vocator tried for a day, or trying again has no use before something changes.',
+  noFailed: 'Everything works',
+  noFailedText: 'Nobody stays at a step.',
+  stays: (count: number, shown: string): string =>
+    count === 1 ? '1 run stays here' : `${shown} runs stay here`,
+  again: 'Try again',
+  skip: 'Skip step',
+  endRun: 'End run',
+  allAgain: 'Try all again',
+  allSkip: 'Skip step for all',
+  allEnd: 'End all',
+  endFailed: (count: number, shown: string): string =>
+    count === 1 ? 'End this run?' : `End these ${shown} runs?`,
+  hiddenPerson: 'Someone you cannot see',
+  andMore: (count: string) => `And ${count} more. The buttons above are for everyone.`,
+  solved: {
+    again: (count: number, shown: string): string =>
+      count === 1 ? 'Vocator tries 1 run again' : `Vocator tries ${shown} runs again`,
+    skip: (count: number, shown: string): string =>
+      count === 1 ? '1 run goes on without this step' : `${shown} runs go on without this step`,
+    end: (count: number, shown: string): string =>
+      count === 1 ? '1 run ended' : `${shown} runs ended`,
+  },
+  skippedStep: 'Someone skipped this step, because it did not work',
   goLive: 'Put live',
   goLiveTitle: (version: string) => `Put version ${version} live?`,
   goLiveText: 'From then on, everyone who sends the form gets this version.',
@@ -227,6 +299,7 @@ const en = {
   finish: 'Let them finish',
   finishOld: 'They go on with the version that they started with.',
   end: 'End them now',
+  endThen: 'End them at that moment',
   endOld: 'They get nothing more from the older version, and do not start again.',
   stop: 'Stop',
   stopTitle: 'Stop this campaign?',
@@ -279,6 +352,7 @@ const en = {
     leave: 'Left at a step',
     stopped: 'Ended, because someone stopped the campaign',
     'new-version': 'Ended, because a new version went live',
+    gaveUp: 'Ended by someone, at a step that did not work',
   },
   staysAtEnd: 'At the end, and still in it',
   tookPath: (path: string) => `Took the path ${path}`,
@@ -507,6 +581,82 @@ const nl: CampaignWords = {
     ...{ live: 'Live', paused: 'Gepauzeerd', stopped: 'Gestopt' },
     ...{ planned: 'Gepland', draft: 'Concept' },
   },
+  liveNow: 'Nu',
+  liveAt: 'Op een datum en tijd',
+  hasEnd: 'Einddatum',
+  firstDay: 'Live op',
+  lastDay: 'Eindigt op',
+  hasEndHint: 'Hierna begint er niemand meer. Wie erin zit, maakt de campagne af.',
+  plan: 'Plannen',
+  isPlanned: (version) => `Versie ${version} is gepland`,
+  livePaused: 'De campagne blijft gepauzeerd tot je die hervat.',
+  replacesPlan: (when) => `Dit komt in de plaats van de versie die gepland is voor ${when}.`,
+  planned: (version, when) => `Versie ${version} gaat live op ${when}.`,
+  versionPlanned: 'Nog niet live',
+  plannedBy: (when, who) => `Gepland voor ${when} door ${who}`,
+  cancelPlan: 'Planning annuleren',
+  planCanceled: 'Deze versie gaat niet meer live',
+  endsOn: (when) => `Na ${when} begint er niemand meer.`,
+
+  pause: 'Pauzeren',
+  isPaused: 'De campagne is gepauzeerd',
+  pausedBy: (when, who) => `Gepauzeerd sinds ${when} door ${who}.`,
+  pausedItself: (when) => `Vocator heeft deze campagne gepauzeerd op ${when}.`,
+  pausedWhy: (runs) => `Binnen een uur werkte een stap niet bij ${runs} doorlopen.`,
+  pausedText: 'Niemand gaat verder naar een volgende stap, en nieuwe inzendingen worden bewaard.',
+  continue: 'Hervatten',
+  continueTitle: 'Deze campagne hervatten?',
+  continueText: 'Iedereen gaat verder waar die was.',
+  isContinued: 'De campagne gaat verder',
+  waited: (count, shown) =>
+    count === 1
+      ? 'De wachttijd van 1 doorloop eindigde tijdens de pauze'
+      : count
+        ? `De wachttijd van ${shown} doorlopen eindigde tijdens de pauze`
+        : 'Mensen die wachten',
+  waitsNow: 'De tijden zo laten',
+  waitsNowText: 'Wie lang genoeg heeft gewacht, gaat meteen verder.',
+  waitsLonger: 'Langer wachten',
+  waitsLongerText:
+    'Elke wachttijd duurt zoveel langer als de pauze duurde, ook het wachten tot een datum.',
+  kept: (count, shown) =>
+    count === 1 ? '1 inzending is bewaard' : `${shown} inzendingen zijn bewaard`,
+  keptStart: 'Nu laten beginnen',
+  keptStartText: 'Hun wachttijden tellen vanaf nu.',
+  keptLeave: 'Niet laten beginnen',
+  keptLeaveText: 'De inzendingen blijven bij het formulier, maar beginnen niet aan deze campagne.',
+
+  seeFailed: 'Bekijken wat niet werkt',
+  failedTitle: 'Stappen die niet werken',
+  failedText:
+    'Vocator probeerde het een dag lang, of opnieuw proberen heeft geen zin tot er iets verandert.',
+  noFailed: 'Alles werkt',
+  noFailedText: 'Niemand blijft bij een stap staan.',
+  stays: (count, shown) =>
+    count === 1 ? '1 doorloop blijft hier' : `${shown} doorlopen blijven hier`,
+  again: 'Opnieuw proberen',
+  skip: 'Stap overslaan',
+  endRun: 'Doorloop beëindigen',
+  allAgain: 'Alles opnieuw proberen',
+  allSkip: 'Stap overslaan voor iedereen',
+  allEnd: 'Alles beëindigen',
+  endFailed: (count, shown) =>
+    count === 1 ? 'Deze doorloop beëindigen?' : `Deze ${shown} doorlopen beëindigen?`,
+  hiddenPerson: 'Iemand die je niet kunt zien',
+  andMore: (count) => `En nog ${count}. De knoppen hierboven gelden voor iedereen.`,
+  solved: {
+    again: (count, shown) =>
+      count === 1
+        ? 'Vocator probeert 1 doorloop opnieuw'
+        : `Vocator probeert ${shown} doorlopen opnieuw`,
+    skip: (count, shown) =>
+      count === 1
+        ? '1 doorloop gaat verder zonder deze stap'
+        : `${shown} doorlopen gaan verder zonder deze stap`,
+    end: (count, shown) =>
+      count === 1 ? '1 doorloop is beëindigd' : `${shown} doorlopen zijn beëindigd`,
+  },
+  skippedStep: 'Iemand sloeg deze stap over, omdat die niet werkte',
   goLive: 'Live zetten',
   goLiveTitle: (version) => `Versie ${version} live zetten?`,
   goLiveText: 'Vanaf dan krijgt iedereen die het formulier verstuurt deze versie.',
@@ -519,6 +669,7 @@ const nl: CampaignWords = {
   finish: 'Laten afmaken',
   finishOld: 'Ze gaan verder met de versie waarmee ze begonnen.',
   end: 'Nu beëindigen',
+  endThen: 'Op dat moment beëindigen',
   endOld: 'Ze krijgen niets meer van de oudere versie, en beginnen niet opnieuw.',
   stop: 'Stoppen',
   stopTitle: 'Deze campagne stoppen?',
@@ -572,6 +723,7 @@ const nl: CampaignWords = {
     leave: 'Verliet de campagne bij een stap',
     stopped: 'Beëindigd, omdat iemand de campagne stopte',
     'new-version': 'Beëindigd, omdat een nieuwe versie live ging',
+    gaveUp: 'Door iemand beëindigd, bij een stap die niet werkte',
   },
   staysAtEnd: 'Aan het einde, en zit er nog in',
   tookPath: (path) => `Nam het pad ${path}`,
