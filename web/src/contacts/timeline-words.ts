@@ -56,6 +56,8 @@ const en = {
   byMerging: 'By merging contacts',
   /** With the name of the file. */
   byImport: 'Import ',
+  /** Another system, which used the API. */
+  byApp: (app: string) => `App ${app}`,
   byPlugin: (plugin: string) => `Plugin ${plugin}`,
   unknown: 'Not recorded',
   /** Why details from elsewhere changed this contact, or why it is a possible duplicate. */
@@ -152,6 +154,7 @@ const nl: typeof en = {
   byHand: 'Met de hand',
   byMerging: 'Door contacten samen te voegen',
   byImport: 'Import ',
+  byApp: (app) => `App ${app}`,
   byPlugin: (plugin) => `Plugin ${plugin}`,
   unknown: 'Niet vastgelegd',
   matched: {

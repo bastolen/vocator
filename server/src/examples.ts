@@ -223,7 +223,9 @@ if (await db.selectFrom('users').select('id').limit(1).executeTakeFirst()) {
           ? (['openapi.read', 429, 'too-many-requests'] as const)
           : n % 29 === 3
             ? ([null, 404, 'not-found'] as const)
-            : (['app.read', 200, null] as const)
+            : n % 13 === 2
+              ? (['contacts.change', 400, 'field-value'] as const)
+              : ([n % 3 ? 'contacts.save' : 'contacts.list', 200, null] as const)
       const line = { appId, request, status, code, milliseconds: 4 + ((n * 7) % 23) }
       await db
         .insertInto('appRequests')

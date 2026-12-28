@@ -408,6 +408,13 @@ export interface ApiRequest<Params = any, Query = any, Body = any, Answer = any>
   description: string
   /** Leaves this request out of the limit per minute of the app. It is still in its log. */
   unlimited?: boolean
+  /**
+   * For a `POST` that changes nothing, such as a search for an email address. Personal data belongs in
+   * the body, because servers write addresses down.
+   */
+  onlyReads?: boolean
+  /** The status of the answer. Without it, that is 201 for a `POST` that adds something, or 200. */
+  status?: 200 | 201 | 202
   /** What is between { and } in the path. Every value is a text. */
   params?: ApiSchema<Params>
   /** What comes after the ? in the address. Every value is a text, or a list of them. */

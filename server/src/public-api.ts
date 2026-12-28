@@ -5,8 +5,10 @@ import { sql, type Generated, type Kysely } from 'kysely'
 import { rangesCover } from './addresses.ts'
 import { refuse, sendProblem, type FieldError } from './api-errors.ts'
 import { describeApi } from './api-document.ts'
+import { apiTools } from './api-request.ts'
 import { coreRequests } from './api-requests.ts'
 import { hashKey } from './app-keys.ts'
+import { readFields } from './contact-fields.ts'
 import type { PermissionGroup } from './permissions.ts'
 import { trustProxy } from './visitor.ts'
 
@@ -71,7 +73,7 @@ const wrongKeys = { tries: 20, minutes: 5, wait: 15 }
 
 export type PublicApi = ReturnType<typeof createPublicApi>
 
-interface Options {
+interface Options extends NonNullable<Parameters<typeof apiTools>[0]> {
   db: Kysely<Database>
   groups: PermissionGroup[]
   publicUrl: string
@@ -81,7 +83,7 @@ interface Options {
  * Everything under `/api/v1`, for apps with a key. The requests of Vocator itself are in
  * api-requests.ts, and plugins add theirs in the same way.
  */
-export function createPublicApi({ db, groups, publicUrl }: Options) {
+export function createPublicApi({ db, groups, publicUrl, ...parts }: Options) {
   const requests: KnownRequest[] = []
   const needsHttps = publicUrl.startsWith('https:')
   const router = Router({ caseSensitive: true })
@@ -96,6 +98,9 @@ export function createPublicApi({ db, groups, publicUrl }: Options) {
     }
     if (!request.title || !request.description) {
       throw new Error(`The request "${key}" needs a title and a description.`)
+    }
+    if (request.onlyReads && method !== 'POST') {
+      throw new Error(`Only a POST needs "onlyReads", not the request "${key}".`)
     }
     if (method === 'GET' && request.body) throw new Error(`The request "${key}" cannot have a body.`)
     if (request.path.includes('{') && !params) {
@@ -174,9 +179,9 @@ export function createPublicApi({ db, groups, publicUrl }: Options) {
           `The answer of ${request.key} does not fit: ${JSON.stringify(checked.issues.map(toFieldError))}`,
         )
       }
-      return { status: request.method === 'POST' ? 201 : 200, answer: checked.value }
+      return { status: statusOf(request), answer: checked.value }
     }
-    if (request.method === 'GET') return send(response, await run(db))
+    if (!changes(request)) return send(response, await run(db))
     const code = call.get('Idempotency-Key')
     if (code !== undefined && !/^[\x20-\x7e]{1,200}$/.test(code)) throw refuse('idempotency-key')
     const done = await db.transaction().execute(async (transaction) => {
@@ -242,8 +247,10 @@ export function createPublicApi({ db, groups, publicUrl }: Options) {
   })
   router.use(handleError)
 
-  const document = () => describeApi(requests, { groups, publicUrl })
-  for (const [key, request] of Object.entries(coreRequests(document))) add(key, request)
+  const document = async () =>
+    describeApi(requests, { groups, publicUrl, fields: await readFields(db) })
+  const tools = apiTools({ publicUrl, ...parts })
+  for (const [key, request] of Object.entries(coreRequests(tools, document))) add(key, request)
   return { router, add, removePlugin, open, requests, document }
 }
 
@@ -378,6 +385,14 @@ export async function forgetRequests(db: Kysely<Database>) {
 
 /** For so many days, people can see what an app asked for. */
 export const requestDays = 7
+
+/** Whether it can change something, so it needs a transaction and can have an Idempotency-Key. */
+export const changes = ({ method, onlyReads }: ApiRequest) => method !== 'GET' && !onlyReads
+
+export const statusOf = (request: ApiRequest) =>
+  request.answer
+    ? (request.status ?? (request.method === 'POST' && changes(request) ? 201 : 200))
+    : 204
 
 /** Two paths with the same one are the same address, whatever the names between { and } are. */
 function shape(path: string) {

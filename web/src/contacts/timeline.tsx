@@ -16,6 +16,7 @@ import {
   TrashIcon,
   UserCircleIcon,
   UserPlusIcon,
+  WebhooksLogoIcon,
 } from '@phosphor-icons/react'
 import { useUser } from '@vocator/plugin-kit/screen'
 import {
@@ -431,6 +432,7 @@ function useReason(fields: ContactField[]) {
     const plugin =
       details.plugin ?? (isPlugin ? plugins.find(({ id }) => id === kind)?.pluginName : undefined)
     const itsPlugin = plugin && text.byPlugin(isolate(plugin))
+    const itsApp = details.app && text.byApp(isolate(details.app.name))
     const more = [
       why && <bdi>{why}</bdi>,
       cause === 'merge' && text.byMerging,
@@ -449,7 +451,8 @@ function useReason(fields: ContactField[]) {
       )
       return { icon: FileArrowUpIcon, title, detail: stack(...more) }
     }
-    if (userName) return { person: userName, detail: stack(itsPlugin, ...more) }
+    if (userName) return { person: userName, detail: stack(itsApp, itsPlugin, ...more) }
+    if (itsApp) return { icon: WebhooksLogoIcon, title: itsApp, detail: stack(...more) }
     if (itsPlugin) return { icon: PuzzlePieceIcon, title: itsPlugin, detail: stack(...more) }
     if (cause === 'rules') {
       const title = kind === 'segment.joined' ? text.fitsRules : text.leftRules

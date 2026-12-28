@@ -2,6 +2,7 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import { dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describeApi } from '../../server/src/api-document.ts'
+import { apiTools } from '../../server/src/api-request.ts'
 import { coreRequests } from '../../server/src/api-requests.ts'
 import { listPermissions } from '../../server/src/permissions.ts'
 
@@ -10,7 +11,7 @@ import { listPermissions } from '../../server/src/permissions.ts'
  * makes a page of each. It needs no database, and has no requests of plugins.
  */
 export async function writeOpenApi() {
-  const requests = Object.entries(coreRequests(() => ({}))).map(([key, request]) => ({
+  const requests = Object.entries(coreRequests(apiTools({}), async () => ({}))).map(([key, request]) => ({
     ...request,
     key,
   }))

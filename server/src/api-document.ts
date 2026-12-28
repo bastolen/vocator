@@ -1,7 +1,9 @@
 import type { ApiSchema } from '@vocator/plugin-kit/server'
 import { apiErrors, type ApiErrorCode } from './api-errors.ts'
 import type { PermissionGroup } from './permissions.ts'
-import type { KnownRequest } from './public-api.ts'
+import type { ContactField } from './contact-fields.ts'
+import type { FieldType } from './field-types.ts'
+import { changes, statusOf, type KnownRequest } from './public-api.ts'
 
 type Json = Record<string, any>
 
@@ -9,16 +11,18 @@ interface About {
   groups: PermissionGroup[]
   /** Of this Vocator. The documentation on the website does not have one. */
   publicUrl?: string
+  /** The contact fields that people made. The documentation on the website has none. */
+  fields?: ContactField[]
 }
 
 /** Describes all requests as OpenAPI 3.1, from the same schemas that check them. */
-export function describeApi(requests: KnownRequest[], { groups, publicUrl }: About) {
+export function describeApi(requests: KnownRequest[], { groups, publicUrl, fields }: About) {
   const paths: Record<string, Json> = {}
   for (const request of requests) {
     paths[request.path] ??= {}
     paths[request.path]![request.method.toLowerCase()] = describeRequest(request, groups)
   }
-  return {
+  const document = {
     openapi: '3.1.0',
     info: {
       title: 'Vocator API',
@@ -59,10 +63,57 @@ export function describeApi(requests: KnownRequest[], { groups, publicUrl }: Abo
           },
           required: ['type', 'title', 'status', 'code', 'detail'],
         },
+        ...(fields && { ContactFields: describeFields(fields) }),
       },
     },
   }
+  return withFields(document, Boolean(fields)) as typeof document
 }
+
+/** Puts the fields of this Vocator where a request says that they are. */
+function withFields(part: unknown, known: boolean): unknown {
+  if (Array.isArray(part)) return part.map((one) => withFields(one, known))
+  if (typeof part !== 'object' || !part) return part
+  const { 'x-contact-fields': isHere, ...rest } = part as Json
+  if (isHere && known) {
+    return { $ref: '#/components/schemas/ContactFields', description: rest.description }
+  }
+  return Object.fromEntries(Object.entries(rest).map(([key, value]) => [key, withFields(value, known)]))
+}
+
+const jsonTypes: Record<FieldType, Json> = {
+  ...{ text: { type: 'string' }, 'long-text': { type: 'string' }, number: { type: 'number' } },
+  date: { type: 'string', format: 'date' },
+  'date-time': { type: 'string', format: 'date-time' },
+  ...{ 'yes-no': { type: 'boolean' }, choice: { type: 'string' }, choices: { type: 'array' } },
+  email: { type: 'string', format: 'email' },
+  ...{ phone: { type: 'string' }, url: { type: 'string', format: 'uri' } },
+}
+
+const describeFields = (fields: ContactField[]) => ({
+  type: 'object',
+  description: 'The contact fields of this Vocator. `null` clears one.',
+  properties: Object.fromEntries(
+    fields.map(({ name, title, description, type, options, sensitive, least, most, maxLength }) => {
+      const { type: json, ...rest } = jsonTypes[type]!
+      const values = options.map(({ value }) => value)
+      const about = [description, sensitive && 'Sensitive: only for apps that may see these fields.']
+      return [
+        name,
+        {
+          ...{ type: [json, 'null'], ...rest, title },
+          ...(about.some(Boolean) && { description: about.filter(Boolean).join(' ') }),
+          ...(type === 'choice' && { enum: [...values, null] }),
+          ...(type === 'choices' && { items: { type: 'string', enum: values } }),
+          ...(typeof least === 'number' && { minimum: least }),
+          ...(typeof most === 'number' && { maximum: most }),
+          ...(typeof maxLength === 'number' && { maxLength }),
+        },
+      ]
+    }),
+  ),
+  additionalProperties: false,
+})
 
 /** Plugins each have their own part, and Vocator has one for each kind of thing. */
 const tagOf = ({ path, plugin }: KnownRequest) => {
@@ -70,11 +121,12 @@ const tagOf = ({ path, plugin }: KnownRequest) => {
   const [, first = ''] = path.split('/')
   return titles[first] ?? 'General'
 }
-const titles: Record<string, string> = { contacts: 'Contacts' }
+const titles: Record<string, string> = { contacts: 'Contacts', tags: 'Contacts' }
 
 function describeRequest(request: KnownRequest, groups: PermissionGroup[]) {
-  const { key, title, description, permission, method, params, query, body, answer } = request
-  const status = answer ? (method === 'POST' ? 201 : 200) : 204
+  const { key, title, description, permission, params, query, body, answer } = request
+  const status = statusOf(request)
+  const isChange = changes(request)
   const problem = (codes: ApiErrorCode[]) => ({
     description: codes.map((code) => `\`${code}\`: ${apiErrors[code].title}.`).join(' '),
     content: { 'application/problem+json': { schema: { $ref: '#/components/schemas/Problem' } } },
@@ -85,7 +137,7 @@ function describeRequest(request: KnownRequest, groups: PermissionGroup[]) {
     ...(params ? (['not-found'] as const) : []),
     ...(body ? (['bad-json', 'too-large', 'not-json'] as const) : []),
     ...(query || body ? (['check-input'] as const) : []),
-    ...(method === 'GET' ? [] : (['idempotency-key', 'idempotency-key-used'] as const)),
+    ...(isChange ? (['idempotency-key', 'idempotency-key-used'] as const) : []),
     ...(['too-many-requests', 'too-many-wrong-keys', 'server-error'] as const),
   ]
   const byStatus = Map.groupBy(errors, (code) => apiErrors[code].status)
@@ -98,15 +150,15 @@ function describeRequest(request: KnownRequest, groups: PermissionGroup[]) {
     parameters: [
       ...parametersOf('path', params),
       ...parametersOf('query', query),
-      ...(method === 'GET'
-        ? []
-        : [
+      ...(isChange
+        ? [
             {
               ...{ name: 'Idempotency-Key', in: 'header', schema: { type: 'string', maxLength: 200 } },
               description:
                 'A code that you make up for this change. Send the same one again when you are not sure that it arrived. Within 24 hours, Vocator then gives the first answer again and does nothing twice.',
             },
-          ]),
+          ]
+        : []),
     ],
     ...(body && {
       requestBody: {

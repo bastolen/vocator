@@ -125,7 +125,7 @@ test('the description has every request, only for apps', async () => {
   const document = await (await call(key, '/openapi.json')).json()
   expect(document.openapi).toBe('3.1.0')
   expect(document.servers).toEqual([{ url: `${vocator.publicUrl}/api/v1` }])
-  expect(Object.keys(document.paths)).toEqual(['/app', '/openapi.json'])
+  expect(Object.keys(document.paths).slice(0, 3)).toEqual(['/app', '/openapi.json', '/contacts'])
 })
 
 test('nobody can give an app more than they may do themselves', async () => {

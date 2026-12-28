@@ -2,7 +2,7 @@
 title: Limits and trying again
 description: How much an app can ask, and how to send a change again without doing it twice.
 sidebar:
-  order: 3
+  order: 4
 ---
 
 ## Requests per minute
@@ -10,6 +10,8 @@ sidebar:
 An app can send 6,000 requests each minute, unless someone chose another number for it. The count
 starts again with every minute on the clock. Above it, the answer is `too-many-requests`, with
 in the header `Retry-After` how many seconds to wait.
+
+100 contacts in one request count as one request.
 
 Refused requests count too, so wait instead of trying again right away.
 
@@ -37,4 +39,4 @@ the first answer again, with the header `Idempotency-Replayed: true`, and nothin
 - Vocator remembers a code for 24 hours, for each app.
 - A code is for one request. With other content, the answer is `idempotency-key-used`.
 - After an error nothing changed, and you can use the same code again.
-- A `GET` changes nothing, so it does not need one.
+- A `GET` changes nothing, so it does not need one. Neither does `POST /contacts/find`.

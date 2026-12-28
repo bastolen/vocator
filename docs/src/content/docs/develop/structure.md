@@ -52,7 +52,7 @@ sidebar:
   time. Do such work in small parts, each in its own transaction, so an interrupted command can go on.
   `commands.ts` has the name and description of every command, for `--help` and for the page in the settings.
 - **API.** `public-api.ts` checks the key, the limit and the permission of an app, and sends the answer.
-  `api-requests.ts` has the requests of Vocator, made in the same way as [those of a plugin](../plugins/api.md), and
+  `api-requests.ts` and `api-contacts.ts` have the requests of Vocator, made in the same way as [those of a plugin](../plugins/api.md), and
   `api-document.ts` describes them all. Every error is in `api-errors.ts`. The pages about them on this site are made
   from these files. `apps.ts` has the routes for the screens about apps.
 - **Duplicates.** `duplicates.ts` compares contacts, with `fuzzy.ts` for what does not matter, such as accents,

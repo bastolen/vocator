@@ -9,8 +9,8 @@ With the API, your webshop, bookkeeping or own script can work with Vocator. Eve
 is an **app**, with its own key and its own permissions.
 
 :::note
-The API is new. An app can ask for its own details now, and plugins can add requests. Contacts, tags,
-segments and the rest come in the next versions. You can already give an app the permissions for them.
+The API is new. An app can work with [contacts](contacts.md), tags and notes now, and plugins can add requests.
+Contact fields, segments and the rest come in the next versions. You can already give an app the permissions for them.
 :::
 
 ## 1. Make an app
@@ -52,11 +52,14 @@ The answer is the app that the key belongs to, and what it may do:
 
 When something is not right, the answer says what. See [errors](errors.mdx).
 
+Next, [send your first contacts](contacts.md).
+
 ## Good to know
 
 - Every request and answer is JSON, and times are in UTC, such as `2027-01-14T09:30:00.000Z`.
 - The API only works with https. Only a Vocator with an `http` address, such as during development,
   also takes requests without it from the same computer or a private network.
+- A list has at most 100 items. `next` is the address of the next page, or `null` on the last one.
 - An app is not a person. It sees the contacts of every owner, when it may see contacts.
 - The API does not work from the code of a website, because browsers do not let that code read the
   answers. Send requests from a server.
@@ -65,5 +68,5 @@ When something is not right, the answer says what. See [errors](errors.mdx).
 
 ## Description for tools
 
-`GET /api/v1/openapi.json` gives every request as OpenAPI 3.1, also those of the plugins in your
-Vocator. Tools such as Postman can read it, and others make code from it. It needs a key too.
+`GET /api/v1/openapi.json` gives every request as OpenAPI 3.1, also those of the plugins and with the contact
+fields of your Vocator. Tools such as Postman can read it, and others make code from it. It needs a key too.

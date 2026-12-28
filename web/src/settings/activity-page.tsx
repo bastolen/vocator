@@ -265,6 +265,7 @@ const isolate = (name: string) => `\u2068${name}\u2069`
 /** Turns an entry into a sentence in the language of the reader. */
 function useEvent(about: About) {
   const own = useWords(activityWords)
+  const common = useWords(words)
   const { date, language } = useLanguage()
   const lines = useLines(about)
   const standardTitle = useStandardTitle()
@@ -272,7 +273,9 @@ function useEvent(about: About) {
   const plugins = about.plugins.flatMap(({ kinds }) => kinds)
 
   function sentenceOf({ kind, userName, subjectName, details }: Entry) {
-    const who = isolate(userName ?? own.onServer)
+    const { app } = details
+    const byApp = !userName && typeof app === 'string'
+    const who = byApp ? common.theApp(isolate(app)) : isolate(userName ?? own.onServer)
     const isBuiltIn = kind === 'field.moved' && subjectName !== null && isStandard(subjectName)
     // The first group has no name of its own until someone gives it one.
     const isFirstGroup = kind === 'field-group.deleted' && subjectName === ''
@@ -355,6 +358,8 @@ function useLines(about: About) {
       .filter(
         ([key]) => !(/^contact\.(deleted|imported|exported)$/.test(kind) && key === 'contacts'),
       )
+      // The sentence starts with the app that did it.
+      .filter(([key]) => key !== 'app')
       .filter(() => kind !== 'field.moved')
       .map(([key, value]) => {
         const field = own.fields[key] ?? permissions.get(key)?.name ?? key

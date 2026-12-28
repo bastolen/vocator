@@ -124,3 +124,15 @@ test('an old event without a cause says so, and the filter has counts', async ()
   await button(/^Show:/).click()
   await expect.element(page.getByRole('menuitemradio', { name: 'Done by people (1)' })).toBeVisible()
 })
+
+test('names the app that did something with the API', async () => {
+  const app = { id: 'a', name: 'Webshop' }
+  const match = { by: 'email' }
+  open([
+    event({ kind: 'note', note: 'Order 7001', details: { app } }),
+    event({ kind: 'contact.changed', details: { app, match, addedTags: ['New'] } }),
+  ])
+  await expect.element(page.getByText('Matched by the email address')).toBeVisible()
+  expect(plain().match(/App Webshop/g)).toHaveLength(2)
+  expect(plain()).not.toContain('Not recorded')
+})
