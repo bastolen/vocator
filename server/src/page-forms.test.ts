@@ -158,3 +158,22 @@ test('nothing is saved from the preview', async () => {
   ])
   expect(await countEntries()).toBe(before)
 })
+
+test('says where a form is, also when it is in a pattern', async () => {
+  const form = await makeForm()
+  const page = await live('uses', place(form))
+  const content = { format: 3, blocks: [place(form)] }
+  const { id: pattern } = await answer(
+    send('/auth/api/patterns', { json: { name: 'Sign-up box', synced: true, content } }),
+    201,
+  )
+  const through = await makePage('through', { id: 'p', type: 'pattern', pattern })
+  const { uses } = await answer(send(`/auth/api/forms/${form}/uses`))
+  expect(uses.map(({ kind, id }: { kind: string; id: string }) => [kind, id])).toEqual([
+    ['page', through.id],
+    ['page', page],
+    ['pattern', pattern],
+  ])
+  const only = await vocator.logInWithRole({ 'forms.view': 'all' })
+  expect(await answer(only(`/auth/api/forms/${form}/uses`))).toEqual({ uses: [], hidden: 3 })
+})

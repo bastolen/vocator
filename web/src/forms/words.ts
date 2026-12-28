@@ -27,6 +27,8 @@ const en = {
   copyOf: (name: string) => `Copy of ${name}`,
   copied: (name: string) => `${name} is ready to change`,
   deleteForm: 'Delete form',
+  usedOn: (pages: string) => `This form is on: ${pages}. Visitors do not see it there any more.`,
+  usedElsewhere: 'This form is also on landing pages or in patterns that you may not see.',
   deleteText:
     'The draft, the published version and all entries go away. The contacts stay. This cannot be undone.',
 
@@ -353,6 +355,8 @@ const nl: typeof en = {
   copyOf: (name) => `Kopie van ${name}`,
   copied: (name) => `Je kunt ${name} nu wijzigen`,
   deleteForm: 'Formulier verwijderen',
+  usedOn: (pages) => `Dit formulier staat op: ${pages}. Bezoekers zien het daar niet meer.`,
+  usedElsewhere: 'Dit formulier staat ook op landingspagina’s of in patronen die jij niet mag zien.',
   deleteText:
     'Het concept, de gepubliceerde versie en alle inzendingen verdwijnen. De contacten blijven. Je kunt dit niet ongedaan maken.',
 

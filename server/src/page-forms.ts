@@ -25,3 +25,37 @@ export async function findMissingForms(db: Kysely<Database>, blocks: Block[]): P
     return [{ at, problem: isPublished === undefined ? 'form-gone' : 'form-draft' }]
   })
 }
+
+export interface FormUse {
+  kind: 'page' | 'pattern'
+  id: string
+  name: string
+}
+
+/**
+ * The landing pages and patterns with a form, in their draft or in what is published. A page with a
+ * synced pattern counts when the form is in the pattern.
+ */
+export async function findFormUses(db: Kysely<Database>, form: string) {
+  const has = (column: string) =>
+    sql`jsonb_path_exists(
+      ${sql.raw(column)}, '$.blocks.** ? (@.type == "form" && @.form == $form)',
+      jsonb_build_object('form', ${form}::text)
+    )`
+  const { rows } = await sql<FormUse>`
+    with inside as (
+      select id, name from patterns
+      where deleted_at is null and (${has('draft')} or ${has('published')})
+    )
+    select 'page' as kind, id, name from pages
+    where ${has('draft')} or ${has('published')} or exists (
+      select from inside where jsonb_build_array(
+        jsonb_build_object('type', 'pattern', 'pattern', inside.id)
+      ) <@ (draft->'blocks') or jsonb_build_array(
+        jsonb_build_object('type', 'pattern', 'pattern', inside.id)
+      ) <@ (published->'blocks')
+    )
+    union all select 'pattern', id, name from inside
+    order by kind, name, id`.execute(db)
+  return rows
+}

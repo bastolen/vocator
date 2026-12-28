@@ -54,7 +54,7 @@ The form keeps the look that you chose under [Look on a website](forms.md#the-lo
 the website**, it takes the fonts and colors of your page.
 
 Each [entry](form-entries.md) shows which page it came from. Visitors without JavaScript get the form in a frame, and can send
-it too.
+it too. When you delete a form, Vocator shows the pages that have it.
 
 ## Address
 
