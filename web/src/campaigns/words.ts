@@ -145,6 +145,7 @@ const en = {
   atStep: (place: string, name: string, problem: string) => `Step ${place}, ${name}: ${problem}`,
   atStart: (problem: string) => `Start: ${problem}`,
   problems: {
+    'after-leave': 'Nobody gets here, because everyone leaves the campaign before it.',
     'no-form': 'Choose a form.',
     'form-gone': 'The form was deleted. Choose another one.',
     'form-draft': (form: string) => `Publish the form ${form}.`,
@@ -306,6 +307,7 @@ const nl: CampaignWords = {
   atStep: (place, name, problem) => `Stap ${place}, ${name}: ${problem}`,
   atStart: (problem) => `Begin: ${problem}`,
   problems: {
+    'after-leave': 'Niemand komt hier, omdat iedereen de campagne ervoor verlaat.',
     'no-form': 'Kies een formulier.',
     'form-gone': 'Het formulier is verwijderd. Kies een ander.',
     'form-draft': (form) => `Publiceer het formulier ${form}.`,

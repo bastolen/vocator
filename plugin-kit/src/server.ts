@@ -304,8 +304,8 @@ export interface FormTools {
 
 /** Something that a campaign needs. Vocator warns before someone deletes it. */
 export interface CampaignUse {
-  type: 'email' | 'form' | 'field'
-  /** The id of an email or a form. For a field, the name in a merge tag, such as `contact:birthdate`. */
+  type: 'email' | 'form' | 'field' | 'segment'
+  /** The id of an email, a form or a segment. For a field, the name in a merge tag, such as `contact:birthdate`. */
   id: string
 }
 
@@ -337,8 +337,13 @@ export interface CampaignStep<Settings = unknown> {
     settings: Settings,
     tools: CampaignStepTools,
   ): CampaignStepProblem[] | Promise<CampaignStepProblem[]>
-  /** The emails, forms and fields that it needs. */
+  /** The emails, forms, fields and segments that it needs. */
   uses?(settings: Settings): CampaignUse[]
+  /**
+   * For a step that splits: the ids of the paths after it, in the same order as in `screen.tsx`. They
+   * have letters, numbers, `-` and `_`, and at most 40 of them.
+   */
+  paths?(settings: Settings): string[]
 }
 
 /** An entry that a spam check looks at. */

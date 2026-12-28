@@ -2,6 +2,7 @@ import type { Permissions } from '@vocator/plugin-kit/server'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import type { CampaignContent, CampaignStep } from './campaign-content.ts'
 import { formAfter, formTexts, type FormBlock } from './form-content.ts'
+import type { Rule } from './rules.ts'
 import { createTestDatabase, startVocator, type Send } from './testing.ts'
 
 const { db, drop } = await createTestDatabase()
@@ -91,7 +92,12 @@ async function save(
   const json = { content: { format: 1, start, steps }, from: [revision], to: newRevision() }
   return send(`${path}/${id}`, put(json))
 }
-const step = (id: string, type: string, settings: object, more: Partial<CampaignStep> = {}) => ({
+const step = (
+  id: string,
+  type: string,
+  settings: CampaignStep['settings'],
+  more: Partial<CampaignStep> = {},
+) => ({
   ...{ id, type, settings, ...more },
 })
 const day = { for: 'period', amount: 1, unit: 'days' }
@@ -217,6 +223,116 @@ test.each([
   await expectRefused(save(id, steps), 400, 'check-input')
 })
 
+const course: Rule = { on: 'entry:course', is: 'is', value: 'Ceramics' }
+const rulesOf = (...rules: Rule[]) => ({ match: 'all', rules }) as unknown as string
+/** A split with one path for these rules, and one for everyone else. */
+const split = (id: string, rules: Rule[], yes: object = {}, no: object = {}) => ({
+  ...step(id, 'split', { paths: [{ id: 'yes', rules: rulesOf(...rules) }] }),
+  paths: [
+    { id: 'yes', steps: [], ...yes },
+    { id: 'else', steps: [], ...no },
+  ],
+})
+const divide = (id: string, ...percents: number[]) => ({
+  ...step(id, 'random', { paths: percents.map((percent, n) => ({ id: `p${n}`, percent })) }),
+  paths: percents.map((_, n) => ({ id: `p${n}`, steps: [] as object[] })),
+})
+
+test('a campaign keeps its paths, also when they join, and counts every step', async () => {
+  const form = await addForm('Paths')
+  const id = await make('Paths', form)
+  const steps = [
+    step('w', 'wait', day),
+    split(
+      's',
+      [course],
+      { steps: [step('a', 'wait', day), step('b', 'wait', day)] },
+      { steps: [divide('r', 50, 50)] },
+    ),
+  ]
+  steps[1]!.paths![1]!.steps[0] = {
+    ...divide('r', 50, 50),
+    paths: [
+      { id: 'p0', steps: [step('c', 'wait', day)], to: 'b' },
+      { id: 'p1', steps: [step('l', 'leave', {})] },
+    ],
+  }
+  expect(await answer(save(id, steps, { type: 'form', form }))).toEqual({ problems: [] })
+  expect((await read(id)).draft.steps).toEqual(steps)
+  const list = await answer(send(path))
+  expect(list.find((row: { id: string }) => row.id === id)).toMatchObject({
+    steps: 7,
+    // After the wait comes the split, with two steps on one path and a split on the other.
+    shape: { next: [{ next: [{ next: [{ next: [{}] }, { next: [{}, {}] }] }] }] },
+  })
+})
+
+const wait = (id: string) => step(id, 'wait', day)
+test.each([
+  ['a step after a split', [split('s', [course]), wait('a')]],
+  ['a path to a step that is not there', [split('s', [course], { to: 'x' })]],
+  ['a path back to an earlier step', [wait('a'), split('s', [course], { to: 'a' })]],
+  [
+    'two paths that go around',
+    [split('s', [course], { steps: [wait('a')], to: 'b' }, { steps: [wait('b')], to: 'a' })],
+  ],
+  [
+    'the same step on two paths',
+    [split('s', [course], { steps: [wait('a')] }, { steps: [wait('a')] })],
+  ],
+  ['other paths than its settings say', [{ ...split('s', [course]), paths: [] }]],
+  ['paths on a step that does not split', [{ ...wait('a'), paths: [{ id: 'x', steps: [] }] }]],
+])('a campaign with %s cannot be saved', async (_, steps) => {
+  const id = await make('Wrong paths')
+  await expectRefused(save(id, steps), 400, 'check-input')
+})
+
+test('the check looks at the rules, the percentages and what comes after leaving', async () => {
+  const form = await addForm('Rules')
+  const id = await make('Rules', form)
+  const problemsOf = async (...steps: object[]) => {
+    const { problems } = await answer(save(id, steps, { type: 'form', form }))
+    return problems.map(({ at, problem, detail }: Record<string, string>) => [
+      at,
+      detail ?? problem,
+    ])
+  }
+  const gone =
+    'Change the rules of the path \u2068Yes\u2069. Something in them is not there any more.'
+  expect(await problemsOf(split('s', []))).toEqual([
+    ['s', 'Choose who takes the path \u2068Yes\u2069.'],
+  ])
+  expect(await problemsOf(split('s', [{ ...course, on: 'entry:gone' }]))).toEqual([['s', gone]])
+  const segment: Rule = { on: 'segment', is: 'any', value: [crypto.randomUUID()] }
+  expect(await problemsOf(split('s', [segment]))).toEqual([['s', gone]])
+  expect(await problemsOf(divide('r', 50, 40))).toEqual([
+    ['r', 'Together, the paths have to be 100%. Now they are 90%.'],
+  ])
+  expect(await problemsOf(divide('r', 100, 0))).toEqual([['r', 'Give every path at least 1%.']])
+  expect(await problemsOf(step('l', 'leave', {}), wait('a'), wait('b'))).toEqual([
+    ['a', 'after-leave'],
+  ])
+})
+
+test('whoever deletes a segment hears which campaigns have a rule about it', async () => {
+  const { id: segment } = await db
+    .insertInto('segments')
+    .values({ name: 'Students', description: '', rules: { match: 'all', rules: [] } } as never)
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  const form = await addForm('Segment')
+  const id = await make('For students', form)
+  const inside = split('in', [{ on: 'segment', is: 'any', value: [segment] }])
+  const steps = [split('s', [course], { steps: [inside] })]
+  expect(await answer(save(id, steps, { type: 'form', form }))).toEqual({ problems: [] })
+  const user = await vocator.logInWithRole({
+    ...{ 'campaigns.view': 'all', 'segments.view': 'all', 'segments.delete': 'all' },
+  })
+  expect(await answer(user(`${path}/uses?type=segment&id=${segment}`))).toEqual({
+    ...{ count: 1, names: ['For students'] },
+  })
+})
+
 test('nobody saves over what someone else saved', async () => {
   const id = await make('Two people')
   const { draft, revision } = await read(id)
@@ -235,6 +351,10 @@ test('there is a choice of emails, forms with their answers, and fields of a con
     fields: [
       { id: 'entry:course', title: 'Course', type: 'text' },
       { id: 'entry:start', title: 'First lesson', type: 'date' },
+    ],
+    subjects: [
+      expect.objectContaining({ on: 'entry:course', kind: 'text', title: 'Course' }),
+      expect.objectContaining({ on: 'entry:start', kind: 'date', title: 'First lesson' }),
     ],
   })
   expect(contact).toContainEqual({ id: 'contact:birthdate', title: 'Birthdate', type: 'date' })

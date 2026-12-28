@@ -6,7 +6,7 @@ const office = { days: [1, 2, 3, 4, 5], from: '09:00', to: '17:00' }
 
 export default {
   title: 'Campaigns',
-  description: 'Drafts that start with a form, with emails and waits. Add forms and emails first.',
+  description: 'Drafts that start with a form, some with a split. Add forms and emails first.',
   order: 8,
   count: 9,
   async add(db, count) {
@@ -24,6 +24,23 @@ export default {
       ...{ id: id(), type: 'wait' },
       settings: { for: 'period', amount: pick([1, 2, 3, 7]), unit: 'days' },
     })
+    /** Half of the people on each path, and the second path goes on at the last step of the first. */
+    const split = (): CampaignStep => {
+      const last = email()
+      return {
+        ...{ id: id(), type: 'random' },
+        settings: {
+          paths: [
+            { id: 'first', percent: 50 },
+            { id: 'second', percent: 50 },
+          ],
+        },
+        paths: [
+          { id: 'first', steps: [email(), last] },
+          { id: 'second', steps: [wait()], to: last.id },
+        ],
+      }
+    }
     const campaigns = Array.from({ length: count }, (_, n) => {
       const maker = users.length ? pick(users).id : null
       const createdAt = past()
@@ -34,7 +51,8 @@ export default {
           start: { type: 'form', ...(forms.length && { form: pick(forms).id }) },
           steps: Array.from({ length: 1 + (n % 4) }, () => [email(), wait()])
             .flat()
-            .slice(0, -1),
+            .slice(0, -1)
+            .concat(n % 3 === 1 ? split() : []),
         }),
         ...{ revision: newRevision(), createdBy: maker, changedBy: maker, createdAt },
         changedAt: since(createdAt),

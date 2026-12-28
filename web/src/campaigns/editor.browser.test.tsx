@@ -29,6 +29,7 @@ const choices: CampaignChoices = {
   forms: [
     {
       ...{ id: 'brochure', name: 'Request a brochure', published: true },
+      subjects: [],
       fields: [{ id: 'entry:start', title: 'First lesson', type: 'date' }],
     },
   ],
