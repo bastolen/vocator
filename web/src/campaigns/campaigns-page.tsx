@@ -15,6 +15,7 @@ import {
   useWords,
   type FlowStep,
 } from '@vocator/ui-kit'
+import type { Shape } from '../../../server/src/campaign-paths.ts'
 import { matches } from '../emails/find.ts'
 import { emailWords } from '../emails/words.ts'
 import { useListAddress } from '../list-address.ts'
@@ -32,17 +33,13 @@ interface Row {
   changedBy: string | null
   /** How many. */
   steps: number
+  shape: Shape
 }
 
 const orders = ['changed', 'changed-asc', 'name', 'name-desc'] as const
 type Order = (typeof orders)[number]
 
-/** More squares than this do not say more. */
-const mostShown = 12
-const shapeOf = (steps: number): FlowStep => ({
-  people: 0,
-  ...(steps > 0 && { next: [shapeOf(steps - 1)] }),
-})
+const drawingOf = ({ next = [] }: Shape): FlowStep => ({ people: 0, next: next.map(drawingOf) })
 
 /** All campaigns. There are never so many that the server has to search in them. */
 export function CampaignsPage() {
@@ -113,7 +110,7 @@ export function CampaignsPage() {
               {rows.length ? (
                 <ul className="grid grid-cols-3 gap-5 max-xl:grid-cols-2 max-md:grid-cols-1">
                   {rows.map((campaign) => {
-                    const { id, name, steps, changedAt, changedBy } = campaign
+                    const { id, name, steps, shape, changedAt, changedBy } = campaign
                     return (
                       <li key={id} className="grid">
                         <Card className="relative flex flex-col hover:shadow-[0_0_0_1px_var(--color-control-border)]">
@@ -121,7 +118,7 @@ export function CampaignsPage() {
                             draft
                             height={60}
                             label={text.shape(steps, number(steps))}
-                            start={shapeOf(Math.min(steps, mostShown))}
+                            start={drawingOf(shape)}
                           />
                           <h2 className="mt-4 text-base wrap-anywhere">
                             {/* The whole card is the link, and the menu lies over it. */}

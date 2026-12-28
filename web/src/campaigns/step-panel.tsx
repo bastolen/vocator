@@ -291,7 +291,7 @@ export function StepPanel({
             </Safe>
           )
         )}
-        {step.type !== 'wait' && (
+        {step.type !== 'wait' && step.type !== 'leave' && (
           <WhenFields when={step.when} onChange={(when) => onChange({ when }, 'when')} />
         )}
       </Fields>

@@ -1,4 +1,11 @@
-import { ClockIcon, EnvelopeSimpleIcon, PuzzlePieceIcon } from '@phosphor-icons/react'
+import {
+  ClockIcon,
+  EnvelopeSimpleIcon,
+  GitBranchIcon,
+  PuzzlePieceIcon,
+  ShuffleIcon,
+  SignOutIcon,
+} from '@phosphor-icons/react'
 import {
   useUser,
   type CampaignStepScreen,
@@ -15,13 +22,18 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import type {
-  CampaignStep,
-  EmailSettings,
-  WaitSettings,
+import {
+  elsePath,
+  type CampaignStep,
+  type EmailSettings,
+  type RandomSettings,
+  type SplitSettings,
+  type WaitSettings,
 } from '../../../server/src/campaign-content.ts'
 import type { Plugin } from '../app.tsx'
 import { EmailFields } from './email-fields.tsx'
+import { LeaveText, RandomFields, SplitFields } from './path-fields.tsx'
+import { randomNames, splitNames } from './path-names.ts'
 import { WaitFields } from './time-fields.tsx'
 import { sayWait } from './timing.ts'
 import { campaignWords } from './words.ts'
@@ -52,6 +64,43 @@ const wait: CampaignStepScreen<WaitSettings> = {
   look: 'tile',
   title: (settings, { fields, ...language }) => sayWait(language, settings, fields),
   Settings: WaitFields,
+}
+
+const split: CampaignStepScreen<SplitSettings> = {
+  icon: GitBranchIcon,
+  start: { paths: [{ id: 'first', rules: { match: 'all', rules: [] } }] },
+  look: 'tile',
+  paths(settings, tools) {
+    const ids = [...settings.paths.map(({ id }) => id), elsePath]
+    return splitNames(settings, tools).map((title, index) => ({ id: ids[index]!, title }))
+  },
+  Settings: SplitFields,
+}
+
+const random: CampaignStepScreen<RandomSettings> = {
+  icon: ShuffleIcon,
+  start: {
+    paths: [
+      { id: 'first', percent: 50 },
+      { id: 'second', percent: 50 },
+    ],
+  },
+  look: 'tile',
+  paths(settings, tools) {
+    const say = new Intl.NumberFormat(tools.locale, { style: 'percent' })
+    return randomNames(settings, tools).map((title, index) => {
+      const { id, percent } = settings.paths[index]!
+      return { id, title: `${title}, ${say.format(percent / 100)}` }
+    })
+  },
+  Settings: RandomFields,
+}
+
+const leave: CampaignStepScreen<object> = {
+  icon: SignOutIcon,
+  start: {},
+  look: 'tile',
+  Settings: LeaveText,
 }
 
 type Screens = Record<string, CampaignStepScreen<any>>
@@ -125,6 +174,9 @@ export function useStepKinds() {
     const kinds: StepKind[] = [
       { ...own, type: 'email', title: text.email, icon: EnvelopeSimpleIcon, screen: email },
       { ...own, type: 'wait', title: text.wait, icon: ClockIcon, screen: wait },
+      { ...own, type: 'split', title: text.split, icon: GitBranchIcon, screen: split },
+      { ...own, type: 'random', title: text.random, icon: ShuffleIcon, screen: random },
+      { ...own, type: 'leave', title: text.leave, icon: SignOutIcon, screen: leave },
       ...added,
     ]
     return {
@@ -132,7 +184,7 @@ export function useStepKinds() {
       choices: kinds.filter(({ mayAdd, screen }) => mayAdd && screen),
       find: (step: CampaignStep) => kinds.find(({ type }) => type === step.type),
     }
-  }, [added, text.email, text.wait])
+  }, [added, text])
 }
 export type StepKinds = ReturnType<typeof useStepKinds>
 
@@ -160,4 +212,22 @@ export function describe(
     detail: step.name?.trim() ? own : undefined,
     tile: kind?.screen?.look === 'tile',
   }
+}
+
+/** What the paths after a step are called, in the same order as in the step. */
+export function pathTitles(
+  { settings, paths = [], type }: CampaignStep,
+  kinds: StepKinds,
+  tools: CampaignStepScreenTools,
+  pathAt: (place: string) => string,
+) {
+  let known: { id: string; title: string }[] = []
+  try {
+    known = kinds.find({ type } as CampaignStep)?.screen?.paths?.(settings, tools) ?? []
+  } catch (error) {
+    console.error(error)
+  }
+  return paths.map(
+    ({ id }, index) => known.find((path) => path.id === id)?.title || pathAt(String(index + 1)),
+  )
 }
