@@ -23,7 +23,10 @@ import {
   type ImportWork,
   type SavedImport,
 } from './import-work.ts'
+import { findClosed } from './rule-access.ts'
+import type { PluginRules } from './rule-query.ts'
 import { isRunning } from './run-once.ts'
+import { segmentToFill } from './segment-import.ts'
 import { notAllowed } from './permissions.ts'
 
 /**
@@ -46,6 +49,8 @@ export interface ImportCounts {
    * are there already.
    */
   duplicates: number
+  /** How many people joined the segment. Only when someone chose one. */
+  joined?: number
   /** Why rows were skipped, with the numbers of the first ones. */
   reasons: { problem: string; field: string | null; count: number; rows: number[] }[]
 }
@@ -70,6 +75,8 @@ const Settings = z.object({
   dates: z.enum(dateOrders),
   /** Everyone in the import gets these. */
   tags: z.array(Words(60).pipe(z.string().trim().min(1))).max(20),
+  /** Everyone who is not skipped joins it. */
+  segmentId: z.uuid().nullish(),
 })
 export type ImportSettings = z.infer<typeof Settings>
 /** Someone can also import without looking first. */
@@ -169,6 +176,7 @@ interface Options {
   allow: PluginContext['allow']
   sources: ImportSources
   work: ImportWork
+  rules: PluginRules
 }
 
 const raw = express.raw({ type: 'application/octet-stream', limit: importLimits.piece })
@@ -184,7 +192,7 @@ const readPiece: RequestHandler = (request, response, next) =>
  * The routes of imports, at `/auth/api/imports`. Everyone who may import sees what happened in all of
  * them. Only who started one, or an administrator, can go on with it or stop it.
  */
-export function importsRouter({ db, allow, sources, work }: Options) {
+export function importsRouter({ db, allow, sources, work, rules }: Options) {
   const router = Router()
   // It has no contacts in it, only what this person sent.
   const importer = allow('contacts.edit', { reach: false })
@@ -385,6 +393,7 @@ export function importsRouter({ db, allow, sources, work }: Options) {
       },
       /** Without the time that it was stopped. */
       workedMs: Number(found.workedMs),
+      segment: await segmentOf(user, settings),
       waiting: isUnfinished(found) && !(await isRunning(db, 'import:run')),
       /** A command does more rows than this. */
       isLarge: found.lines > fewRows,
@@ -393,11 +402,25 @@ export function importsRouter({ db, allow, sources, work }: Options) {
     })
   })
 
+  /** The segment that people join, for who may see it. */
+  async function segmentOf(user: User, settings: ImportSettings | null) {
+    const id = settings?.segmentId
+    if (!id || !user.may('segments.view') || (await findClosed(db, user, rules)).has(id))
+      return null
+    const segment = await db
+      .selectFrom('segments')
+      .select(['id', 'name'])
+      .where('id', '=', id)
+      .executeTakeFirst()
+    return segment ?? null
+  }
+
   /** Looks what would happen, and changes nothing. With `background` it imports without looking. */
   router.post('/:id/check', importer, async ({ user, params, body }, response) => {
     const { id } = Id.parse(params)
     const { background, ...settings } = Begin.parse(body)
     checkColumns(settings, await readFields(db), user)
+    if (settings.segmentId) await segmentToFill(db, user, rules, settings.segmentId)
     await change(user, id, ['ready', 'checked', 'stopped'], async (transaction, one) => {
       if (settings.columns.length !== one.columns) {
         throw fail(400, 'This is about other columns.', 'import-columns')

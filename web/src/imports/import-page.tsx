@@ -15,6 +15,7 @@ import {
   Section,
   Stack,
   Steps,
+  TextLink,
   useLanguage,
   useWords,
 } from '@vocator/ui-kit'
@@ -203,11 +204,18 @@ function Status({
   }
 
   if (status === 'checked' && mayChange) {
-    const count = checked!.added + checked!.updated
+    // Someone who is up to date can still join the segment.
+    const same = one.settings?.segmentId ? checked!.same : 0
+    const count = checked!.added + checked!.updated + same
     return (
       <Stack gap="large">
         {problem && <Notice tone="bad" title={problem} />}
-        <Counts title={text.checkTitle} intro={text.checkText} counts={checked!} />
+        <Counts
+          title={text.checkTitle}
+          intro={text.checkText}
+          counts={checked!}
+          segment={one.segment}
+        />
         <Reasons counts={checked!} about={about} />
         {!count && <Notice tone="wait">{text.nothingToDo}</Notice>}
         <p className="text-text-muted">{text.waits(number(hoursToFinish))}</p>
@@ -243,6 +251,7 @@ function Status({
       <Counts
         title={text.resultTitle}
         counts={result!}
+        segment={one.segment}
         onDuplicates={() => {
           duplicates.current?.scrollIntoView({ block: 'start' })
           duplicates.current?.focus({ preventScroll: true })
@@ -356,12 +365,15 @@ function Counts({
   title,
   intro,
   counts,
+  segment,
   actions,
   onDuplicates,
 }: {
   title: string
   intro?: string
   counts: ImportCounts
+  /** The one that everyone joins. */
+  segment: OneImport['segment']
   actions?: ReactNode
   /** Goes to the list of them. A check has none yet. */
   onDuplicates?: () => void
@@ -379,6 +391,22 @@ function Counts({
             { name: text.updated, value: number(counts.updated) },
             ...(counts.same ? [{ name: text.same, value: number(counts.same) }] : []),
             { name: text.skipped, value: number(counts.skipped) },
+            ...(segment
+              ? [
+                  {
+                    name: counts.joined === undefined ? text.segmentName : text.joined,
+                    value: (
+                      <span className="flex flex-wrap items-center gap-x-3">
+                        {/* A check does not know how many are in it already. */}
+                        {counts.joined !== undefined && number(counts.joined)}
+                        <TextLink to={`/segments/${segment.id}`}>
+                          <bdi className="wrap-anywhere">{segment.name}</bdi>
+                        </TextLink>
+                      </span>
+                    ),
+                  },
+                ]
+              : []),
             ...(duplicates
               ? [
                   {

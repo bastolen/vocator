@@ -87,6 +87,8 @@ the page of a contact. It works right away.
 The page of a contact shows its segments as tags. Point at one to see when and why someone is in it, or press it to
 remove them or to go to the segment. With many segments, choose **Show all** to see the rest.
 
+An [import](import.md#add-everyone-to-a-segment) can add everyone in a file. That counts as adding them by hand.
+
 What you choose by hand stays that way, whatever the rules say. **Added by hand** and **Removed by hand** show whom that
 is about. With **Leave it to the rules**, the next update decides again.
 
@@ -94,7 +96,8 @@ When you [merge two contacts](duplicates.md#merge-two-contacts), what someone ch
 When one was added and the other removed, the contact stays out of the segment.
 
 The [timeline](contacts.md#timeline-and-notes) of a contact says when they joined or left a segment, and what caused it:
-the rules, or the name of the colleague who did it by hand. Vocator does not keep a list of who was in a segment before.
+the rules, an import, or the name of the colleague who did it by hand. Vocator does not keep a
+list of who was in a segment before.
 
 ## Export a segment
 

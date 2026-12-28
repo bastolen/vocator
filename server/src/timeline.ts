@@ -77,7 +77,9 @@ export function timelineRouter({ db, allow, rules }: Options) {
         userName: (details as ContactChanges).import ? null : userName,
         details: event.kind.startsWith('contact.')
           ? withImport(withoutHidden(details, fields), imports)
-          : details,
+          : event.kind === 'segment.joined'
+            ? withImport(details, imports)
+            : details,
         /** The name of the other contact, for who may see it. */
         other: others.get((details as ContactChanges).otherId ?? '') ?? null,
         mayEdit: event.kind === 'note' && contact.mayEdit && userId === user.id,

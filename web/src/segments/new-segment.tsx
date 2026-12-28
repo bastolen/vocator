@@ -13,8 +13,34 @@ import { segmentWords } from './words.ts'
 /** Makes a segment with the rules of a filter, over the list that it filters. */
 export function SaveAsSegment({ rules, onClose }: { rules: RuleGroup; onClose: () => void }) {
   const text = useWords(segmentWords)
-  const own = useWords(words)
   const navigate = useNavigate()
+  return (
+    <MakeSegment
+      title={text.saveAs}
+      intro={text.saveAsText}
+      rules={rules}
+      onClose={onClose}
+      onMade={(id) => navigate(`/segments/${id}`)}
+    />
+  )
+}
+
+/** Makes a segment without leaving the page. */
+export function MakeSegment({
+  title,
+  intro,
+  rules,
+  onClose,
+  onMade,
+}: {
+  title: string
+  intro?: string
+  rules?: RuleGroup
+  onClose: () => void
+  onMade: (id: string) => void
+}) {
+  const text = useWords(segmentWords)
+  const own = useWords(words)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const { busy, run, problem } = useTask()
@@ -23,7 +49,7 @@ export function SaveAsSegment({ rules, onClose }: { rules: RuleGroup; onClose: (
       const json = { name, description, rules }
       const { id } = await api<{ id: string }>('/segments', { json })
       toast({ title: text.made(`\u2068${name.trim()}\u2069`) })
-      navigate(`/segments/${id}`)
+      onMade(id)
     })
   return (
     <Dialog
@@ -31,8 +57,8 @@ export function SaveAsSegment({ rules, onClose }: { rules: RuleGroup; onClose: (
       open
       onClose={onClose}
       onSubmit={save}
-      title={text.saveAs}
-      intro={text.saveAsText}
+      title={title}
+      intro={intro}
       actions={
         <>
           <Button type="button" kind="second" onClick={onClose}>

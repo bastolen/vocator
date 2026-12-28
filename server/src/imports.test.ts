@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, expect, test, vi } from 'vitest'
 import { runBackground } from './background-commands.ts'
 import { connect } from './database.ts'
 import { forgetOldImports, importSome } from './import-work.ts'
+import { updateAll } from './segment-updates.ts'
 import { createTestDatabase, startVocator, type Send } from './testing.ts'
 
 const { db, url, drop } = await createTestDatabase()
@@ -24,7 +25,13 @@ afterAll(async () => {
 })
 
 beforeEach(async () => {
-  for (const table of ['contacts', 'contactImports', 'activity', 'duplicateRules'] as const) {
+  for (const table of [
+    'contacts',
+    'contactImports',
+    'activity',
+    'duplicateRules',
+    'segments',
+  ] as const) {
     await db.deleteFrom(table).execute()
   }
   await db.deleteFrom('contactFields').where('name', '<>', 'city').execute()
@@ -32,7 +39,7 @@ beforeEach(async () => {
 
 const imports = '/auth/api/imports'
 const contacts = '/auth/api/contacts'
-const tools = { fieldTypes: new Map(), ways: new Map() }
+const tools = { fieldTypes: new Map(), ways: new Map(), rules: new Map() }
 const settings = { titles: true, mode: 'both', dates: 'year', tags: [] }
 const refusal = async (response: Response) => [response.status, (await response.json()).code]
 
@@ -793,4 +800,119 @@ test('a skipped row leads to its contact', async () => {
   const { id } = await imported('Email\nold@example.com', { columns: ['email'], mode: 'add' })
   const { rows } = await (await admin(`${imports}/${id}/skipped`)).json()
   expect(rows).toMatchObject([{ number: 2, who: 'old@example.com', contactId: old }])
+})
+
+const segments = '/auth/api/segments'
+async function makeSegment(rules?: object) {
+  const response = await admin(segments, { json: { name: 'Newsletter', rules } })
+  expect(response.status, await response.clone().text()).toBe(201)
+  return (await response.json()).id as string
+}
+const membersOf = async (id: string) =>
+  (
+    await db
+      .selectFrom('segmentMembers')
+      .innerJoin('contacts', 'contacts.id', 'contactId')
+      .select('email')
+      .where('segmentId', '=', id)
+      .orderBy('email')
+      .execute()
+  ).map(({ email }) => email)
+
+test('everyone who is not skipped joins the segment, except who was taken out by hand', async () => {
+  const [same, out] = [
+    await make({ email: 'same@example.com' }),
+    await make({ email: 'out@example.com' }),
+  ]
+  // Nobody in the file fits its rules.
+  const segmentId = await makeSegment({
+    match: 'all',
+    rules: [{ on: 'contact:first_name', is: 'filled' }],
+  })
+  const byHand = { json: { contactId: out, choice: 'out' } }
+  expect((await admin(`${segments}/${segmentId}/by-hand`, byHand)).status).toBe(200)
+
+  const file = 'Email;Phone\nsame@example.com;\nout@example.com;\nnew@example.com;030\nwrong;'
+  const id = await uploaded(file)
+  await check(id, { columns: ['email', 'phone'], segmentId })
+  const before = await read(id)
+  expect(before).toMatchObject({ segment: { id: segmentId, name: 'Newsletter' } })
+  expect(before.checked).not.toHaveProperty('joined')
+  expect(await membersOf(segmentId)).toEqual([])
+  await step(id, 'start')
+  expect((await read(id)).result).toMatchObject({ added: 1, same: 2, skipped: 1, joined: 2 })
+  const joined = ['new@example.com', 'same@example.com']
+  expect(await membersOf(segmentId)).toEqual(joined)
+  expect(await (await admin(`${segments}/${segmentId}`)).json()).toMatchObject({
+    ...{ people: 2, withEmail: 2, withPhone: 1 },
+  })
+
+  // It was the import, and who did not change is not in the list of imported contacts.
+  const [event] = await eventsOf(same)
+  expect(event).toMatchObject({
+    ...{ kind: 'segment.joined', userName: null },
+    details: { segment: 'Newsletter', cause: 'import', import: { id, name: 'students.csv' } },
+  })
+  const viewer = await vocator.logInWithRole({ 'contacts.view': 'all', 'segments.view': 'all' })
+  const { events } = await (await viewer(`${contacts}/${same}/events`)).json()
+  expect(events[0].details.import).toEqual({ name: 'students.csv' })
+  const list = await admin(`${contacts}/search`, { json: { import: { id } } })
+  expect((await list.json()).total).toBe(1)
+
+  // The rules do not take them out again, and a second time nobody joins.
+  for await (const _ of updateAll(db, new Map(), 'UTC'));
+  expect(await membersOf(segmentId)).toEqual(joined)
+  const again = await uploaded(file)
+  await check(again, { columns: ['email', 'phone'], segmentId })
+  await step(again, 'start')
+  expect((await read(again)).result.joined).toBe(0)
+})
+
+test('a large import is one line in the graph of the segment', async () => {
+  const segmentId = await makeSegment()
+  const id = await uploaded(many())
+  await check(id, { columns: ['email'], segmentId, background: true })
+  expect((await work()).good).toBe(true)
+  expect((await read(id)).result).toMatchObject({ added: 700, joined: 700 })
+  expect(await membersOf(segmentId)).toHaveLength(700)
+  expect(
+    await db.selectFrom('segmentCounts').select(['people', 'joined', 'left']).execute(),
+  ).toEqual([{ people: 700, joined: 700, left: 0 }])
+}, 30_000)
+
+test('only who may change a segment can add people to it, and a deleted one stops the import', async () => {
+  const segmentId = await makeSegment()
+  const role = { 'contacts.view': 'all', 'contacts.edit': 'all' } as const
+  const editor = await vocator.logInWithRole({ ...role, 'segments.view': 'all' })
+  const refused = await uploaded(many(), editor)
+  const wanted = { columns: ['email'], segmentId, background: true }
+  expect((await check(refused, wanted, editor)).status).toBe(403)
+
+  const id = await uploaded(many())
+  expect((await check(id, wanted)).status).toBe(200)
+  // Someone who may not see segments does not see its name.
+  const other = await vocator.logInWithRole(role)
+  expect((await read(id, other)).segment).toBeNull()
+  await admin(`${segments}/${segmentId}`, { method: 'DELETE' })
+  expect((await work()).good).toBe(false)
+  expect(await read(id)).toMatchObject({ status: 'stopped', problem: 'no-segment', segment: null })
+  expect(await everyone()).toEqual([])
+  expect(await refusal(await check(id, wanted))).toEqual([404, 'no-segment'])
+  // Without a segment it goes on.
+  expect((await check(id, { ...wanted, segmentId: null })).status).toBe(200)
+  await work()
+  expect(await everyone()).toHaveLength(700)
+}, 30_000)
+
+test('nobody without that permission adds people to a segment about a sensitive field', async () => {
+  const field = { name: 'secret', title: 'Secret', type: 'text', sensitive: true }
+  expect((await admin('/auth/api/contact-fields', { json: field })).ok).toBe(true)
+  const rules = { match: 'all', rules: [{ on: 'contact:secret', is: 'filled' }] }
+  const segmentId = await makeSegment(rules)
+  const editor = await vocator.logInWithRole({
+    ...{ 'contacts.view': 'all', 'contacts.edit': 'all' },
+    ...{ 'segments.view': 'all', 'segments.edit': 'all' },
+  })
+  const id = await uploaded('Email\na@example.com', editor)
+  expect((await check(id, { columns: ['email'], segmentId }, editor)).status).toBe(403)
 })

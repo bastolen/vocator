@@ -61,10 +61,24 @@ decides which contact is updated, and nothing else. So you can change many email
 
 An import never changes the Vocator ID itself.
 
-### Empty cells, tags and owners
+### Empty cells and tags
 
 An empty cell never erases anything. **Tags for everyone** gives all people in the file the same tags, next to the ones
 they have.
+
+### Add everyone to a segment
+
+With **Add everyone to a segment**, the people in the file also join a [segment](segments.md). Choose **New segment…** to
+make one. You need a role that lets you change segments.
+
+- Everyone who is not skipped joins it, also contacts that have everything already.
+- It counts as adding them by hand, so they stay in it, whatever the rules of the segment say.
+- Someone who was removed from the segment by hand stays out.
+
+The timeline of each contact says that they joined with this import. When someone deletes the segment while the import is
+busy, the import stops. You can then choose another one and go on.
+
+### Owners
 
 When your role only lets you edit your own contacts, you become the owner of the people you add. Rows about contacts of
 others are skipped.

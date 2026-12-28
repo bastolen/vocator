@@ -422,6 +422,8 @@ export async function matching(
         .selectFrom('contactEvents')
         .select('contactId')
         .where(sql<boolean>`details #>> '{import,id}' = ${imported.id}`)
+        // Not who only joined a segment.
+        .where('kind', 'like', 'contact.%')
         .$if(imported.only !== undefined, (query) =>
           query.where('kind', '=', `contact.${imported.only!}`),
         ),

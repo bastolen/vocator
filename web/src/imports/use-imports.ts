@@ -30,6 +30,8 @@ export interface OneImport extends ImportInList {
   isLarge: boolean
   columns: number
   settings: ImportSettings | null
+  /** The segment that everyone joins, when this person may see it. */
+  segment: { id: string; name: string } | null
   startedAt: string | null
   /** Without the time that it was stopped. */
   workedMs: number
