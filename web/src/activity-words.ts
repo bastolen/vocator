@@ -357,6 +357,10 @@ const en = {
       label: 'Form renamed',
       sentence: (who, what) => `${who} renamed the form ${what}`,
     },
+    'form.described': {
+      label: 'Description of a form changed',
+      sentence: (who, what) => `${who} changed the description of the form ${what}`,
+    },
     'form.published': {
       label: 'Form published',
       sentence: (who, what) => `${who} published the form ${what}`,
@@ -383,6 +387,18 @@ const en = {
     'entry.deleted': {
       label: 'Entry deleted',
       sentence: (who, what) => `${who} deleted an entry of the form ${what}`,
+    },
+    'entry.exported': {
+      label: 'Entries exported',
+      sentence: (who, what, { entries }) =>
+        `${who} exported ${plural('en', Number(entries), { one: '1 entry', other: `${Number(entries).toLocaleString('en')} entries` })} of the form ${what}`,
+    },
+    'entry.kept': {
+      label: 'How long entries stay changed',
+      sentence: (who, what, { days }) =>
+        days
+          ? `${who} chose that entries of the form ${what} are deleted after ${plural('en', Number(days), { one: '1 day', other: `${days} days` })}`
+          : `${who} chose that entries of the form ${what} stay for good`,
     },
     'page.made': {
       label: 'Landing page made',
@@ -910,6 +926,10 @@ const nl: typeof en = {
       label: 'Formulier hernoemd',
       sentence: (who, what) => `${who} heeft het formulier ${what} hernoemd`,
     },
+    'form.described': {
+      label: 'Omschrijving van een formulier gewijzigd',
+      sentence: (who, what) => `${who} heeft de omschrijving van het formulier ${what} gewijzigd`,
+    },
     'form.published': {
       label: 'Formulier gepubliceerd',
       sentence: (who, what) => `${who} heeft het formulier ${what} gepubliceerd`,
@@ -937,6 +957,18 @@ const nl: typeof en = {
     'entry.deleted': {
       label: 'Inzending verwijderd',
       sentence: (who, what) => `${who} heeft een inzending van het formulier ${what} verwijderd`,
+    },
+    'entry.exported': {
+      label: 'Inzendingen geëxporteerd',
+      sentence: (who, what, { entries }) =>
+        `${who} heeft ${plural('nl', Number(entries), { one: '1 inzending', other: `${Number(entries).toLocaleString('nl')} inzendingen` })} van het formulier ${what} geëxporteerd`,
+    },
+    'entry.kept': {
+      label: 'Bewaartijd van inzendingen gewijzigd',
+      sentence: (who, what, { days }) =>
+        days
+          ? `${who} koos dat inzendingen van het formulier ${what} na ${plural('nl', Number(days), { one: '1 dag', other: `${days} dagen` })} worden verwijderd`
+          : `${who} koos dat inzendingen van het formulier ${what} altijd blijven`,
     },
     'page.made': {
       label: 'Landingspagina gemaakt',

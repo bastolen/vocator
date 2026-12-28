@@ -35,6 +35,10 @@ const first: FormBlock[] = [
     ],
   },
 ]
+const choices = {
+  segments: [{ id: 'news', name: 'Newsletter' }],
+  ...{ tags: ['Fair'], colleagues: [{ id: 'bo', name: 'Bo' }] },
+}
 let now: FormContent
 const user = { may: () => true } as unknown as CurrentUser
 
@@ -47,6 +51,7 @@ function Screen({ published }: { published: ReadonlyMap<string, Question> }) {
     <div data-app className="flex min-h-screen flex-col">
       <Page compact title="A form">
         <FormEditor
+          id="form"
           content={content}
           published={published}
           onChange={(made) => setContent({ ...content, ...made })}
@@ -64,7 +69,13 @@ beforeEach(() => page.viewport(1512, 900))
 afterEach(() => stop())
 
 async function open(published: ReadonlyMap<string, Question> = new Map()) {
-  vi.spyOn(window, 'fetch').mockImplementation(async () => Response.json([]))
+  vi.spyOn(window, 'fetch').mockImplementation(async (url) => {
+    const path = String(url)
+    if (path.endsWith('/results')) {
+      return Response.json({ seen: 3940, started: 1310, sent: 842, spam: 61 })
+    }
+    return Response.json(path.endsWith('/action-choices') ? choices : [])
+  })
   const place = document.body.appendChild(document.createElement('div'))
   const root = createRoot(place)
   root.render(
@@ -266,4 +277,52 @@ test('a long list is folded on the form, and the window has all of it', async ()
   find('[data-block="course"]').focus()
   await expect.element(page.getByRole('button', { name: 'All 20 options' })).toBeVisible()
   await expect.element(option(11)).not.toBeInTheDocument()
+})
+
+test('someone adds, changes and removes what happens after sending', async () => {
+  await open()
+  await page.getByRole('button', { name: 'Edit actions' }).click()
+  const add = async (kind: string) => {
+    await page.getByRole('button', { name: 'Add an action' }).click()
+    await page.getByRole('menuitem', { name: kind }).click()
+  }
+  const save = page.getByRole('button', { name: 'Save' })
+  await add('Email a colleague')
+  await save.click()
+  // Nothing is added before it is complete.
+  await expect.element(page.getByText('Fill this in.')).toBeVisible()
+  expect(now.actions).toBeUndefined()
+  await page.getByRole('combobox', { name: 'Colleague' }).click()
+  await page.getByRole('option', { name: 'Bo' }).click()
+  await page.getByRole('switch', { name: /Put the answers/ }).click()
+  await save.click()
+  expect(now.actions).toMatchObject([
+    { type: 'colleague', user: 'bo', answers: true, language: 'en' },
+  ])
+  const list = page.getByRole('list', { name: 'When someone sends it' })
+  await expect.element(list).toBeVisible()
+  expect(list.element().textContent).toMatch(/Email .?Bo.?With the answers, and a link/)
+
+  await add('Add to or remove from a segment')
+  await page.getByRole('combobox', { name: 'Segment' }).click()
+  await page.getByRole('option', { name: 'Newsletter' }).click()
+  await save.click()
+  expect(now.actions).toHaveLength(2)
+
+  await page.getByRole('button', { name: /^More for Email/ }).click()
+  await page.getByRole('menuitem', { name: 'Remove' }).click()
+  expect(now.actions).toMatchObject([{ type: 'segment', way: 'in', segment: 'news' }])
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect.element(page.getByText('1 action after sending')).toBeVisible()
+  await page.getByRole('button', { name: 'Undo' }).click()
+  expect(now.actions).toHaveLength(2)
+})
+
+test('next to the form is how many people saw and sent it', async () => {
+  await open()
+  const results = page.getByRole('list', { name: 'Last 30 days' })
+  await vi.waitFor(() =>
+    expect(results.element().textContent).toMatch(/Saw the form 3,940.*1,310.*Sent it 842/),
+  )
+  await expect.element(page.getByText(/61 spam entries stopped/)).toBeVisible()
 })

@@ -1,5 +1,5 @@
 import { api, useUser } from '@vocator/plugin-kit/screen'
-import { Button, Field, NoAccess, Page, toast, useWords } from '@vocator/ui-kit'
+import { Button, Field, NoAccess, Page, Stack, TextArea, toast, useWords } from '@vocator/ui-kit'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { FormScreen, useKeepTyped } from '../form-screen.tsx'
@@ -18,7 +18,8 @@ export function NewForm({ asPage }: { asPage?: boolean }) {
   const close = useCloseOver(back)
   const mayEdit = useUser().may('forms.edit')
   const [name, setName] = useState('')
-  const typed = useKeepTyped(Boolean(name.trim()))
+  const [description, setDescription] = useState('')
+  const typed = useKeepTyped(Boolean(name.trim() || description.trim()))
   const { busy, run, problem } = useTask()
   if (!mayEdit) {
     return (
@@ -29,10 +30,10 @@ export function NewForm({ asPage }: { asPage?: boolean }) {
   }
   const make = () =>
     run(async () => {
-      const { id } = await api<{ id: string }>('/forms', { json: { name } })
+      const { id } = await api<{ id: string }>('/forms', { json: { name, description } })
       typed.saved()
       toast({ title: text.made(`\u2068${name.trim()}\u2069`) })
-      navigate(`/forms/${id}`, { replace: true })
+      navigate(`/forms/${id}?tab=editor`, { replace: true })
     })
   return (
     <FormScreen
@@ -51,18 +52,28 @@ export function NewForm({ asPage }: { asPage?: boolean }) {
         </>
       }
     >
-      <Field
-        label={text.name}
-        hint={text.nameHint}
-        error={problem}
-        autoComplete="off"
-        height={44}
-        maxLength={200}
-        autoFocus
-        required
-        value={name}
-        onChange={({ target }) => setName(target.value)}
-      />
+      <Stack className="gap-5!">
+        <Field
+          label={text.name}
+          hint={text.nameHint}
+          error={problem}
+          autoComplete="off"
+          height={44}
+          maxLength={200}
+          autoFocus
+          required
+          value={name}
+          onChange={({ target }) => setName(target.value)}
+        />
+        <TextArea
+          label={text.description}
+          hint={text.descriptionHint}
+          rows={3}
+          maxLength={500}
+          value={description}
+          onChange={({ target }) => setDescription(target.value)}
+        />
+      </Stack>
     </FormScreen>
   )
 }

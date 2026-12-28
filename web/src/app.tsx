@@ -19,6 +19,7 @@ import type {
   PluginQuestionInfo,
   PluginComparison,
   PluginContactAction,
+  PluginFormAction,
   PluginExportFormat,
   PluginContactEvent,
   PluginSpamCheck,
@@ -105,6 +106,7 @@ export interface Plugin {
   contactEvents: PluginContactEvent[]
   spamChecks: PluginSpamCheck[]
   contactActions: PluginContactAction[]
+  formActions: PluginFormAction[]
   exportFormats: PluginExportFormat[]
   error: string | null
   screen: string | null

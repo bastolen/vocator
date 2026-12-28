@@ -12,7 +12,7 @@ import {
 import { useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { questionsIn, type FormContent } from '../../../server/src/form-content.ts'
+import { questionsIn, type FormAction, type FormContent } from '../../../server/src/form-content.ts'
 import type { FormProblem } from '../../../server/src/form-problems.ts'
 import { Discard, type Version } from '../editor/versions.tsx'
 import { useDraft, type Home } from '../emails/draft.ts'
@@ -21,6 +21,7 @@ import { lastAddress } from '../list-address.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { keepNames } from './blocks.ts'
+import { FormDetails } from './form-details.tsx'
 import { FormEditor } from './form-editor.tsx'
 import { FormMenu } from './form-menu.tsx'
 import { FormStatus } from './forms-page.tsx'
@@ -33,6 +34,8 @@ import { formWords, type FormWords } from './words.ts'
 interface Form {
   id: string
   name: string
+  /** What it is for. Only colleagues see it. */
+  description: string
   draft: FormContent
   revision: string
   published: FormContent | null
@@ -91,24 +94,30 @@ const explain = (text: FormWords, is: { published: boolean; changed: boolean; li
         ? text.newerText
         : text.liveText
 
+const tabs = ['details', 'editor', 'preview'] as const
+type Tab = (typeof tabs)[number]
+
 /** The tab and the version are in the address, so Back and a reload keep them. */
 function useView(first: Version) {
   const [search, setSearch] = useSearchParams()
   const version = search.get('version')
   return {
-    tab: search.get('tab') === 'preview' ? ('preview' as const) : ('editor' as const),
+    tab: tabs.find((tab) => tab === search.get('tab')) ?? 'details',
     which: version === 'live' || version === 'draft' ? version : first,
-    go: (tab: 'editor' | 'preview', version?: Version) =>
+    go: (tab: Tab, version?: Version) =>
       setSearch({ tab, ...(version && { version }) }, { replace: true, flushSync: true }),
   }
 }
+
+const isSame = (some: FormAction[] = [], others: FormAction[] = []) =>
+  JSON.stringify(some) === JSON.stringify(others)
 
 /** For someone who may only look. */
 function ReadForm({ form, reload }: Props) {
   const text = useWords(formWords)
   const navigate = useNavigate()
   const { name, revision, published: live, publishedRevision } = form
-  const { which, go } = useView(live ? 'live' : 'draft')
+  const { tab, which, go } = useView(live ? 'live' : 'draft')
   const published = live !== null
   const changed = revision !== publishedRevision
   return (
@@ -128,16 +137,30 @@ function ReadForm({ form, reload }: Props) {
         </>
       }
     >
-      <FormPreview
-        id={form.id}
-        revision={revision}
-        content={which === 'live' && live ? live : form.draft}
-        published={published && changed}
-        which={which}
-        onWhich={(version) => go('preview', version)}
+      <Tabs
+        label={text.parts}
+        value={tab === 'preview' ? 'preview' : 'details'}
+        onChange={(tab) => go(tab)}
+        tabs={(['details', 'preview'] as const).map((id) => ({ id, title: text[id] }))}
       >
-        {explain(text, { published, changed, live: which === 'live' && published })}
-      </FormPreview>
+        {tab !== 'preview' ? (
+          <FormDetails
+            {...{ form, published, reload }}
+            actions={(live ?? form.draft).actions}
+          />
+        ) : (
+          <FormPreview
+            id={form.id}
+            revision={revision}
+            content={which === 'live' && live ? live : form.draft}
+            published={published && changed}
+            which={which}
+            onWhich={(version) => go('preview', version)}
+          >
+            {explain(text, { published, changed, live: which === 'live' && published })}
+          </FormPreview>
+        )}
+      </Tabs>
     </Page>
   )
 }
@@ -187,7 +210,6 @@ function EditForm({ form, reload }: Props) {
   const done = () => {
     setAsking(undefined)
     setWanted(undefined)
-    show('editor')
     reload()
   }
 
@@ -241,13 +263,22 @@ function EditForm({ form, reload }: Props) {
         label={text.parts}
         value={tab}
         onChange={(tab) => show(tab)}
-        tabs={[
-          { id: 'editor', title: text.editor },
-          { id: 'preview', title: text.preview },
-        ]}
+        tabs={tabs.map((id) => ({ id, title: text[id] }))}
       >
-        {tab === 'editor' ? (
+        {tab === 'details' ? (
+          <FormDetails
+            {...{ form, published, reload }}
+            actions={content.actions}
+            notLive={published && !isSame(content.actions, live.actions)}
+            errorOf={(at) => shown.filter((problem) => problem.at === at).map(say)[0]}
+            onActions={(change) => {
+              const { content } = draft.get()
+              draft.change({ content: { ...content, actions: change(content.actions ?? []) } })
+            }}
+          />
+        ) : tab === 'editor' ? (
           <FormEditor
+            id={form.id}
             content={content}
             published={known}
             // An Undo can go back to before it was published, when a name could still change.
