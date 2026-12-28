@@ -2,6 +2,14 @@ import { useLanguage, useWords } from '@vocator/ui-kit'
 import type { Group } from '../settings/roles-page.tsx'
 import { appWords } from './words.ts'
 
+export type Access = 'key' | 'user' | 'system'
+
+/** Where an app with OAuth has to be. */
+export interface OAuthPlaces {
+  authorization_endpoint: string
+  token_endpoint: string
+}
+
 export interface App {
   id: string
   name: string
@@ -19,6 +27,14 @@ export interface App {
   /** The name of who made it, also when that person is gone. */
   maker: string
   makerGone: boolean
+  /** An API key, or OAuth for a `user` or for a `system` without one. */
+  access: Access
+  /** An app with OAuth on a phone has none. */
+  hasSecret: boolean
+  /** Where people go back to, after they allowed the app. */
+  returnAddresses: string[]
+  /** How many people it works for. */
+  users: number
   /** The start and the end of the key, such as `voc_abc…wxyz`. */
   shortKey: string | null
   oldKeyStopsAt: string | null
@@ -39,6 +55,12 @@ export interface AppRole {
 /** Only then it matters which roles an app has. */
 export const managesUsers = (permissions: string[]) =>
   permissions.includes('users.edit') || permissions.includes('users.delete')
+
+/** The words about an app. One with OAuth has a secret, and no key. */
+export function useAppWords(access: Access) {
+  const text = useWords(appWords)
+  return access === 'key' ? text : { ...text, ...text.oauth }
+}
 
 /** Writes a day such as `2027-01-14`, which is the same day everywhere. */
 export function useDay() {

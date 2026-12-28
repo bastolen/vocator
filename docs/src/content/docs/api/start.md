@@ -6,7 +6,7 @@ sidebar:
 ---
 
 With the API, your webshop, bookkeeping or own script can work with Vocator. Everything that connects
-is an **app**, with its own key and its own permissions.
+is an **app**, with its own permissions. It has a key, or it uses [OAuth](oauth.md).
 
 ## 1. Make an app
 
@@ -41,7 +41,8 @@ The answer is the app that the key belongs to, and what it may do:
   "name": "Webshop",
   "permissions": ["contacts.view", "contacts.edit"],
   "perMinute": 6000,
-  "expiresAt": null
+  "expiresAt": null,
+  "user": null
 }
 ```
 
@@ -69,7 +70,8 @@ the plugins. So whoever steals a key cannot take over Vocator with it. A [plugin
 - The API only works with https. Only a Vocator with an `http` address, such as during development,
   also takes requests without it from the same computer or a private network.
 - A list has at most 100 items. `next` is the address of the next page, or `null` on the last one.
-- An app is not a person. It sees the contacts of every owner, when it may see contacts.
+- An app with a key sees the contacts of every owner, when it may see contacts. One that
+  [works for a user](oauth.md#what-the-app-can-do) sees only what that person sees.
 - The API does not work from the code of a website, because browsers do not let that code read the
   answers. Send requests from a server.
 - Answers can get more fields later, so ignore the ones you do not know. A field that is there does not

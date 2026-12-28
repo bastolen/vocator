@@ -1,6 +1,6 @@
 ---
 title: Your account
-description: Change your name, email address, password, language and colours.
+description: Change your name, email address, password, language and colours, and disconnect apps.
 sidebar:
   order: 2
 ---
@@ -17,6 +17,13 @@ first.
 
 Vocator sometimes asks for your password again before a change, such as a new email address. It asks
 this again after 15 minutes.
+
+## Connected apps
+
+Under **Connected apps** you see which other apps work in Vocator for you, since when, and when they last did something.
+An app is only there after you [allowed it](apps.md#connect-with-oauth). It can never do more than you.
+
+Choose **Disconnect** to stop one right away. What it changed stays. You can connect it again from the app itself.
 
 ## Request another email address
 

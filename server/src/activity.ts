@@ -115,6 +115,8 @@ export const kinds = [
   'app.changed',
   'app.key',
   'app.deleted',
+  'app.connected',
+  'app.disconnected',
   'plugin.added',
   'plugin.updated',
   'plugin.removed',

@@ -132,6 +132,10 @@ const apps: {
   may: string[]
   /** The roles that it can give to users. */
   roles?: string[]
+  /** With OAuth, for a user or as a system without one. */
+  access?: 'user' | 'system'
+  /** Who connected it, by their place in `owners`. */
+  users?: number[]
   by: number
   usedHoursAgo: number
   endsInDays?: number
@@ -145,6 +149,11 @@ const apps: {
     ...{ name: 'Staff list', may: ['users.view', 'users.edit'], roles: ['Editor', 'Reader'] },
     ...{ by: 0, usedHoursAgo: 11 },
   },
+  {
+    ...{ name: 'Agenda', may: ['contacts.view', 'contacts.edit', 'segments.view'], access: 'user' },
+    ...{ users: [0, 1, 2], by: 0, usedHoursAgo: 0.4 },
+  },
+  { name: 'Data warehouse', may: ['contacts.view'], access: 'system', by: 0, usedHoursAgo: 8 },
 ]
 
 const db = await openDatabase()
@@ -220,7 +229,8 @@ if (await db.selectFrom('users').select('id').limit(1).executeTakeFirst()) {
       await addEvent(db, { ...event, kind: 'note', at: ago(daysAgo * 0.3), note })
     }
   }
-  for (const { name, may, roles = [], by, usedHoursAgo, endsInDays, requests = 0 } of apps) {
+  for (const { name, may, by, usedHoursAgo, endsInDays, ...app } of apps) {
+    const { roles = [], access = 'key', users = [], requests = 0 } = app
     const maker = owners[by]!
     const { id: appId } = await db
       .insertInto('apps')
@@ -229,10 +239,17 @@ if (await db.selectFrom('users').select('id').limit(1).executeTakeFirst()) {
         permissions: Object.fromEntries(may.map((permission) => [permission, 'all' as const])),
         lastUsedAt: ago(usedHoursAgo / 24),
         ...(endsInDays && { expiresAt: ago(-endsInDays) }),
+        ...{ access, returnAddresses: access === 'user' ? ['https://agenda.example.com/back'] : [] },
       })
       .returning('id')
       .executeTakeFirstOrThrow()
     await giveKey(db, appId)
+    for (const user of users) {
+      await sql`
+        insert into oauth_consents (client_id, user_id, scopes, created_at, last_used_at)
+        values (${appId}, ${owners[user]!.id}, '["api", "offline_access"]',
+          ${ago(40 + user * 9)}, ${ago((usedHoursAgo * (user + 1)) / 24)})`.execute(db)
+    }
     if (roles.length) {
       await db
         .insertInto('appRoles')

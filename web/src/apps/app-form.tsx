@@ -6,6 +6,7 @@ import {
   Field,
   Notice,
   NumberField,
+  Radios,
   Section,
   Switch,
   TextArea,
@@ -13,12 +14,17 @@ import {
   useWords,
 } from '@vocator/ui-kit'
 import { PermissionParts, type Group } from '../settings/roles-page.tsx'
-import { managesUsers, type App, type AppRole } from './apps.ts'
+import { words } from '../words.ts'
+import { managesUsers, useAppWords, type Access, type App, type AppRole } from './apps.ts'
 import { appWords } from './words.ts'
 
 /** What someone fills in. A number is a text while they type it. */
 export interface Draft {
   name: string
+  access: Access
+  /** Only for an app that works for users, as is what is after it. */
+  hasSecret: boolean
+  returnAddresses: string
   permissions: string[]
   /** The IDs of the roles that it can give. */
   roles: string[]
@@ -31,12 +37,18 @@ export interface Draft {
 }
 
 export const emptyDraft: Draft = {
+  ...{ access: 'key', hasSecret: true, returnAddresses: '' },
   ...{ name: '', permissions: [], roles: [], perMinute: '6000', lastDay: '' },
   ...{ limited: false, addresses: '' },
 }
 
 export const toDraft = (app: App): Draft => ({
   ...{ name: app.name, permissions: app.permissions, perMinute: String(app.perMinute) },
+  ...{
+    access: app.access,
+    hasSecret: app.hasSecret,
+    returnAddresses: app.returnAddresses.join('\n'),
+  },
   roles: app.roles.map(({ id }) => id),
   ...{ lastDay: app.lastDay ?? '', limited: Boolean(app.addresses?.length) },
   addresses: app.addresses?.join('\n') ?? '',
@@ -49,6 +61,7 @@ export const toJson = (draft: Draft, isAdmin: boolean) => ({
   ...{ name: draft.name, permissions: draft.permissions, perMinute: Number(draft.perMinute) },
   roles: managesUsers(draft.permissions) ? draft.roles : [],
   lastDay: draft.lastDay || null,
+  returnAddresses: draft.access === 'user' ? linesOf(draft.returnAddresses) : [],
   ...(isAdmin && { addresses: draft.limited ? linesOf(draft.addresses) : [] }),
 })
 
@@ -59,8 +72,18 @@ const sorted = ({ permissions, roles, ...draft }: Draft) => ({
   ...{ ...draft, permissions: permissions.toSorted(), roles: roles.toSorted() },
 })
 
+/** What nobody can change later. */
+export const toNewJson = (draft: Draft, isAdmin: boolean) => ({
+  ...{ ...toJson(draft, isAdmin), access: draft.access },
+  hasSecret: draft.access !== 'user' || draft.hasSecret,
+})
+
+const missesReturn = ({ access, returnAddresses }: Draft) =>
+  access === 'user' && !linesOf(returnAddresses).length
+const missesAddress = (draft: Draft) => draft.limited && !linesOf(draft.addresses).length
+
 /** A switch that is on without an address would let the app work from everywhere. */
-export const misses = (draft: Draft) => draft.limited && !linesOf(draft.addresses).length
+export const misses = (draft: Draft) => missesAddress(draft) || missesReturn(draft)
 
 export function AppFields({
   draft,
@@ -85,7 +108,8 @@ export function AppFields({
   problem?: string
   onChange: (draft: Draft) => void
 }) {
-  const text = useWords(appWords)
+  const text = useAppWords(draft.access)
+  const common = useWords(words)
   const { admin } = useUser()
   const { locale } = useLanguage()
   const list = new Intl.ListFormat(locale, { type: 'unit' })
@@ -107,7 +131,37 @@ export function AppFields({
         error={of('app-name-taken')}
         onChange={(event) => set({ name: event.target.value })}
       />
-      <Section title={text.permissions} intro={text.permissionsText}>
+      {isNew && <Way {...{ draft, set }} />}
+      {draft.access === 'user' && (
+        <TextArea
+          label={text.returnAddresses}
+          hint={text.returnAddressesHint}
+          dir="ltr"
+          rows={3}
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          className="font-mono text-small"
+          value={draft.returnAddresses}
+          error={
+            of('app-return', 'app-return-missing') ??
+            (tried && missesReturn(draft) ? common.errors['app-return-missing'] : undefined)
+          }
+          onChange={(event) => set({ returnAddresses: event.target.value })}
+        />
+      )}
+      {isNew && draft.access === 'user' && (
+        <Checkbox
+          label={text.keepsSecret}
+          hint={text.keepsSecretHint}
+          checked={draft.hasSecret}
+          onChange={({ target }) => set({ hasSecret: target.checked })}
+        />
+      )}
+      <Section
+        title={text.permissions}
+        intro={draft.access === 'user' ? text.permissionsForUser : text.permissionsText}
+      >
         <PermissionParts
           groups={groups}
           permissions={Object.fromEntries(draft.permissions.map((key) => [key, 'all' as const]))}
@@ -183,7 +237,7 @@ export function AppFields({
               value={draft.addresses}
               error={
                 of('bad-address', 'range-start') ??
-                (tried && misses(draft) ? text.noAddress : undefined)
+                (tried && missesAddress(draft) ? text.noAddress : undefined)
               }
               onChange={(event) => set({ addresses: event.target.value })}
             />
@@ -191,6 +245,37 @@ export function AppFields({
         </div>
       </Section>
     </div>
+  )
+}
+
+/** A key or OAuth. Nobody can change it later. */
+function Way({ draft, set }: { draft: Draft; set: (change: Partial<Draft>) => void }) {
+  const text = useWords(appWords)
+  return (
+    <Section title={text.connection} intro={text.connectionText}>
+      <div className="flex flex-col gap-5">
+        <Radios
+          label={text.way}
+          value={draft.access === 'key' ? 'key' : 'oauth'}
+          onChange={(way) => set({ access: way === 'key' ? 'key' : 'user' })}
+          options={[
+            { value: 'key', label: text.wayKey, detail: text.wayKeyDetail },
+            { value: 'oauth', label: text.wayOauth, detail: text.wayOauthDetail },
+          ]}
+        />
+        {draft.access !== 'key' && (
+          <Radios
+            label={text.worksFor}
+            value={draft.access}
+            onChange={(access) => set({ access })}
+            options={[
+              { value: 'user', label: text.forUser, detail: text.forUserDetail },
+              { value: 'system', label: text.forSystem, detail: text.forSystemDetail },
+            ]}
+          />
+        )}
+      </div>
+    </Section>
   )
 }
 
@@ -233,4 +318,7 @@ function RoleChoice({
 }
 
 /** The errors that a field shows itself. */
-export const fieldErrors = ['app-name-taken', 'day-past', 'bad-address', 'range-start']
+export const fieldErrors = [
+  ...['app-name-taken', 'day-past', 'bad-address', 'range-start'],
+  ...['app-return', 'app-return-missing'],
+]

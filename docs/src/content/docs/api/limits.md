@@ -2,7 +2,7 @@
 title: Limits and trying again
 description: How much an app can ask, and how to send a change again without doing it twice.
 sidebar:
-  order: 9
+  order: 10
 ---
 
 ## Requests per minute
@@ -17,7 +17,7 @@ Refused requests count too, so wait instead of trying again right away.
 
 ## Wrong keys
 
-After 20 wrong keys within 5 minutes, an IP address has to wait 15 minutes. That is also for right keys
+After 20 wrong keys or tokens within 5 minutes, an IP address has to wait 15 minutes. That is also for right keys
 from the same address. Addresses in a private network do not have this limit.
 
 ## Size
@@ -36,7 +36,7 @@ When the connection breaks, you do not know whether a change arrived. Send the h
 Did the answer not come? Send the same request with the same code. When Vocator already did it, you get
 the first answer again, with the header `Idempotency-Replayed: true`, and nothing happens twice.
 
-- Vocator remembers a code for 24 hours, for each app.
+- Vocator remembers a code for 24 hours, for each app and each user that it works for.
 - A code is for one request. With other content, the answer is `idempotency-key-used`.
 - After an error nothing changed, and you can use the same code again.
 - A `GET` changes nothing, so it does not need one. Neither does `POST /contacts/find`.

@@ -18,6 +18,7 @@ import { flushSync } from 'react-dom'
 import { useSearchParams } from 'react-router'
 import { useWide } from '../use-phone.ts'
 import { useTask } from '../use-task.ts'
+import { useAppWords, type Access } from './apps.ts'
 import { appWords } from './words.ts'
 
 interface AppRequest {
@@ -39,8 +40,8 @@ interface Answer {
 }
 
 /** What an app asked for in the last days. */
-export function AppRequests({ id }: { id: string }) {
-  const text = useWords(appWords)
+export function AppRequests({ id, access }: { id: string; access: Access }) {
+  const text = useAppWords(access)
   const [values, setValues] = useSearchParams()
   const show = values.get('show') === 'errors' ? 'errors' : ''
   const path = `/apps/${id}/requests?${new URLSearchParams(show && { show })}`

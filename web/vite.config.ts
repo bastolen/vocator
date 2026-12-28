@@ -52,6 +52,7 @@ export default defineConfig(({ command }) => ({
       ...{ '/api': server, '/auth/api': server, '/auth/plugin-files': server, '/media': server },
       // The forms for websites. `/e` alone would also match `/emails`.
       '^/e/': server,
+      '/.well-known': server,
       // The developer tools only answer on this computer, so tell the server who asks.
       '/dev-tools': { target: server, xfwd: true },
     },

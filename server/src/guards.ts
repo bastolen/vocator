@@ -23,8 +23,9 @@ export function markReached(user: object, permission: string) {
   reached.set(user, (reached.get(user) ?? new Set()).add(permission))
 }
 
+/** Whether a query of this user selected only what the permission covers. */
 export const hasReached = (user: object, permission: string) =>
-  Boolean(reached.get(user)?.has(permission))
+  reached.get(user)?.has(permission) ?? false
 
 /** The parts of an Express router that say which routes it has. */
 interface Layer {
@@ -76,7 +77,7 @@ export const checkAnswers: RequestHandler = (request, response, next) => {
     const by = letIn.get(request)
     const route = `${request.method} ${request.originalUrl.split('?')[0]}`
     if (!by) return `${route} answered without allow('…'), which says who may use it.`
-    if (!by.reach || reached.get(request.user)?.has(by.reach)) return
+    if (!by.reach || hasReached(request.user, by.reach)) return
     return `${route} answered without request.user.reach('${by.reach}', …) in a query, so it could show the items of others. For an answer without such items, use allow('${by.reach}', { reach: false }).`
   })
   next()

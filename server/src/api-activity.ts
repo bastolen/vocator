@@ -17,6 +17,7 @@ const Entry = z.object({
       type: z.enum(['user', 'app']),
       id: z.uuid().nullable().describe('The ID of the user. Empty for an app.'),
       name: z.string().describe('The name at that time.'),
+      user: z.string().optional().describe('The user that the app did it for, with OAuth.'),
     })
     .nullable()
     .describe('Who did it. Empty when nobody was signed in, or when it happened on the server.'),
@@ -85,12 +86,12 @@ export const activityRequests = (tools: ApiTools): Record<string, ApiRequest> =>
         ({ place, id }) => [place, id],
         ({ id, at, kind, userId, userName, subjectId, subjectName, details, address }) => {
           const { app, ...rest } = details
-          const isApp = !userName && typeof app === 'string'
+          const isApp = typeof app === 'string'
           return {
             ...{ id, at: at.toISOString(), kind, address },
             details: isApp ? rest : details,
             by: isApp
-              ? { type: 'app' as const, id: null, name: app }
+              ? { type: 'app' as const, id: null, name: app, ...(userName && { user: userName }) }
               : userName === null
                 ? null
                 : { type: 'user' as const, id: userId, name: userName },

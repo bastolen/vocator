@@ -6,7 +6,7 @@ import { sql } from 'kysely'
 import { afterAll, beforeAll, expect, test, vi } from 'vitest'
 import { z } from 'zod'
 import { apiRequest } from './api-request.ts'
-import { giveKey } from './app-keys.ts'
+import { giveKey, hashToken, makeToken } from './app-keys.ts'
 import { fail } from './errors.ts'
 import { listPermissions } from './permissions.ts'
 import { createPublicApi, forgetRequests, groupOf } from './public-api.ts'
@@ -131,6 +131,29 @@ test('an app needs the permission of each request', async () => {
     ...{ code: 'not-allowed', detail: expect.stringContaining('"contacts.edit"') },
   })
   expect(await names()).not.toContain('Nope')
+})
+
+test('for a user who sees only some items, a request cannot forget about that', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  const token = makeToken('access')
+  await makeApp('For a user', ['contacts.view', 'contacts.edit'])
+  await sql`
+    with app as (update apps set access = 'user' where name = 'For a user' returning id),
+      role as (insert into roles (name, permissions)
+        values ('Own', '{"contacts.view": "all", "contacts.edit": "own"}') returning id),
+      person as (insert into users (name, email, role_id)
+        select 'Noor', 'noor@example.com', id from role returning id),
+      consent as (insert into oauth_consents (client_id, user_id, scopes)
+        select app.id, person.id, '[]' from app, person)
+    insert into oauth_access_tokens (token, client_id, user_id, scopes, expires_at)
+    select ${hashToken(token)}, app.id, person.id, '[]', now() + interval '1 hour'
+    from app, person`.execute(db)
+  expect((await call('/tags', {}, token)).status).toBe(200)
+  // The request has no `app.reach`, so what it did is undone.
+  expect(await read(await post({ name: 'Forgot' }, {}, token))).toEqual([500, 'server-error'])
+  expect(await names()).not.toContain('Forgot')
+  expect(String(log.mock.calls)).toContain("without app.reach('contacts.edit'")
+  log.mockRestore()
 })
 
 test('a request can need several permissions', async () => {
