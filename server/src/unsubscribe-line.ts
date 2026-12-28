@@ -68,7 +68,8 @@ export const withLineIfNeeded = async <Made extends Finished & { kind: EmailKind
 export const needsLine = (made: Finished & { kind: EmailKind }) =>
   made.kind === 'marketing' && !hasLink(made)
 
-function beforeEnd(html: Pieces, line: Pieces): Pieces {
+/** Puts something at the end of what is in the email. */
+export function beforeEnd(html: Pieces, line: Pieces): Pieces {
   const at = html.findLastIndex((piece) => typeof piece === 'string' && piece.includes('</body>'))
   if (at < 0) return [...html, ...line]
   const piece = html[at] as string

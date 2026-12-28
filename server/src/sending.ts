@@ -14,6 +14,8 @@ import { isTheirAddress, readEntryValues } from './entry-values.ts'
 import type { Part, Person } from './email-content.ts'
 import { fail } from './errors.ts'
 import { fieldsIn, fill, fillHtml, fillSubject } from './email-render.ts'
+import { followedLink, newOpenCode, storedOpens, withPixel } from './email-clicks.ts'
+import { followingOf, type EmailFollowing } from './email-following.ts'
 import type { Pacer } from './email-pace.ts'
 import { findNewestHtml, lockHtml } from './finished-html.ts'
 import type { Failure, Mail } from './mail.ts'
@@ -35,7 +37,8 @@ export type EmailSource =
   /** The user is who sent it. */
   | { type: 'broadcast'; id: string; userId: string | null }
 
-export type SentStatus = 'waiting' | 'sending' | 'sent' | 'failed' | 'held' | 'unclear'
+const statuses = ['waiting', 'sending', 'sent', 'failed', 'held', 'unclear'] as const
+export type SentStatus = (typeof statuses)[number]
 
 type Json<T> = ColumnType<T, string | undefined, string>
 
@@ -66,6 +69,13 @@ declare module '@vocator/plugin-kit/server' {
       kind: EmailKind | null
       line: ColumnType<Line | null, never, string | null>
       broadcastId: string | null
+      /** Whether its links go through Vocator. */
+      followsClicks: Generated<boolean>
+      /** How opens count. Empty is not at all. */
+      opens: 'person' | 'totals' | null
+      openedAt: Date | null
+      /** When this person unsubscribed with the link in it. */
+      unsubscribedAt: Date | null
     }
   }
 }
@@ -114,6 +124,8 @@ interface Options {
   /** The line to unsubscribe, in the language of the contact. */
   lineFor: LineFor
   pacer: Pacer
+  /** What counts when an email says nothing about it. */
+  following: EmailFollowing['current']
 }
 
 interface NewEmail {
@@ -138,7 +150,7 @@ export type Sending = ReturnType<typeof createSending>
  * Sends emails to contacts. Everything that sends one goes through here: people, plugins, and the
  * parts of Vocator that do it by themselves.
  */
-export function createSending({ db, maker, mail, timeZone, lineFor, pacer }: Options) {
+export function createSending({ db, maker, mail, timeZone, lineFor, pacer, following }: Options) {
   const checks: Check[] = []
   const listeners: Told[] = []
   const { publicUrl, plugins } = maker
@@ -350,9 +362,17 @@ export function createSending({ db, maker, mail, timeZone, lineFor, pacer }: Opt
         Object.entries(linksFor(publicUrl, code)).filter(([link]) => used.includes(link)),
       ),
     }
+    const { clicks, opens } = followingOf(newest.content, await following())
+    const openCode =
+      opens === 'totals'
+        ? await newOpenCode(transaction, { emailId: email.emailId, broadcastId })
+        : undefined
+    const linkTo = clicks ? followedLink(publicUrl, code, openCode) : undefined
+    const page = opens === 'off' ? html : withPixel(html, publicUrl, openCode ?? code)
     await transaction
       .updateTable('sentEmails')
       .set({
+        ...{ followsClicks: clicks, opens: storedOpens(opens) },
         ...{ status: 'sending', startedAt: sql`now()`, tries: sql`tries + 1`, problem: null },
         ...{ name: newest.name, version: newest.number, htmlId, address, kind },
         line: line && JSON.stringify(line),
@@ -364,7 +384,8 @@ export function createSending({ db, maker, mail, timeZone, lineFor, pacer }: Opt
       ...{ email, broadcastId },
       message: {
         ...{ to: address, subject: fillSubject(subject, person), attachments: [] },
-        ...{ html: fillHtml(html, person), text: fill(plain, person) },
+        html: fillHtml(page, person, linkTo),
+        text: fill(plain, person, undefined, linkTo),
         ...(replyTo.trim() && { replyTo: replyTo.trim() }),
         ...(kind === 'marketing' && {
           headers: inboxButton(unsubscribeAddress(publicUrl, code)),
@@ -423,7 +444,7 @@ export function createSending({ db, maker, mail, timeZone, lineFor, pacer }: Opt
       await transaction
         .deleteFrom('contactEvents')
         .where('contactId', '=', contactId)
-        .where('kind', 'like', 'email.%')
+        .where('kind', 'in', statuses.map((status) => `email.${status}`))
         .where(sql<boolean>`details #>> '{email,sent}' = ${id}`)
         .execute()
       const details: ContactChanges = {

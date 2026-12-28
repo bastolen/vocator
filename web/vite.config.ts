@@ -16,6 +16,8 @@ const redirects: Plugin = {
       // Who asks decides whether it counts as a view of a landing page.
       const { 'user-agent': browser = '', 'sec-purpose': purpose = '' } = request.headers
       if (request.method !== 'GET' || !accept?.includes('text/html')) return next()
+      // Asking first would count as the click of a program.
+      if (request.url?.startsWith('/r/')) return next()
       const ask = (method: string) =>
         fetch(server + request.url, {
           method,
@@ -69,6 +71,7 @@ export default defineConfig(({ command }) => ({
       // The forms for websites. `/e` alone would also match `/emails`.
       '^/e/': server,
       '^/unsubscribe/': server,
+      '^/r/': server,
       '/.well-known': server,
       // The developer tools only answer on this computer, so tell the server who asks.
       '/dev-tools': { target: server, xfwd: true },

@@ -4,7 +4,9 @@ import {
   ArrowsOutLineVerticalIcon,
   ArrowsSplitIcon,
   CaretDownIcon,
+  CursorClickIcon,
   DotsThreeIcon,
+  EnvelopeOpenIcon,
   EnvelopeSimpleIcon,
   EyeIcon,
   FileArrowDownIcon,
@@ -17,6 +19,8 @@ import {
   ProhibitIcon,
   PuzzlePieceIcon,
   QuestionIcon,
+  RobotIcon,
+  ShieldCheckIcon,
   TagIcon,
   TrashIcon,
   UserCircleIcon,
@@ -353,6 +357,25 @@ function useItem(
         icon: isBack ? EnvelopeSimpleIcon : ProhibitIcon,
       }
     }
+    if (kind === 'email.opened' || kind === 'email.clicked') {
+      const { email, click, automatic } = details
+      const name = isolate(email?.name ?? '')
+      if (kind === 'email.opened') return { title: sent.opened(name), icon: EnvelopeOpenIcon }
+      if (automatic) {
+        return {
+          ...{ title: sent.checked(name), icon: ShieldCheckIcon },
+          detail: sent.checkedText(automatic, number(automatic)),
+        }
+      }
+      return {
+        ...{ title: sent.clicked(name), icon: CursorClickIcon },
+        detail: click && (
+          <bdi dir="ltr" className="wrap-anywhere">
+            {click.link}
+          </bdi>
+        ),
+      }
+    }
     if (kind.startsWith('email.')) {
       const status = kind.slice('email.'.length) as keyof typeof sent.events
       const { email, problem, held } = details
@@ -561,6 +584,11 @@ function useReason(fields: ContactField[]) {
         title: isSent ? (link ?? text.byForm) : <>{text.byForm} {link ?? words}</>,
         detail: stack(itsApp, ...more),
       }
+    }
+    if (kind === 'email.opened' || kind === 'email.clicked') {
+      return details.automatic
+        ? { icon: RobotIcon, title: text.byProgram, detail: stack(...more) }
+        : { icon: UserCircleIcon, title: text.byThemselves, detail: stack(...more) }
     }
     if (details.email && kind.startsWith('contact.')) {
       const title = text.withEmail(isolate(details.email.name))

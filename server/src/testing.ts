@@ -55,6 +55,7 @@ interface Options {
   port?: number
   /** To get the rules that plugins add for segments. */
   rules?: PluginRules
+  clickPatience?: number
 }
 
 export type Send = (path: string, init?: RequestInit & { json?: unknown }) => Promise<Response>
@@ -74,6 +75,7 @@ export async function startVocator({
   secret = testSecret,
   port,
   rules,
+  clickPatience,
 }: Options) {
   port ??= await freePort()
   const publicUrl = `http://127.0.0.1:${port}`
@@ -87,6 +89,7 @@ export async function startVocator({
     webDir,
     activityDays,
     rules,
+    clickPatience,
   })
   const server = app.listen(port, '127.0.0.1')
   await once(server, 'listening')
