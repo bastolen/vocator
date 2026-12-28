@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { complete, linkOf, partsOfLink } from './link-parts.ts'
 
-test('an address has its personal fields apart, and stays the same', () => {
+test('an address has its merge tags apart, and stays the same', () => {
   const link =
     'https://example.com/{{contact:email}}?name={{contact:first_name|dear friend}}&a={{other}}'
   const parts = partsOfLink(link)
@@ -20,7 +20,7 @@ test('an address has its personal fields apart, and stays the same', () => {
   )
 })
 
-test('the start of an address is added, also with a personal field in it', () => {
+test('the start of an address is added, also with a merge tag in it', () => {
   expect(complete(' example.com/?a={{contact:first_name|dear friend}} ')).toBe(
     'https://example.com/?a={{contact:first_name|dear friend}}',
   )

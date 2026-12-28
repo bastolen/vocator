@@ -300,7 +300,7 @@
   }
 }
 
-/* A personal field in a text, such as {{first name|there}}. */
+/* A merge tag in a text, such as {{first name|there}}. */
 ::highlight(merge-tag) {
   background-color: #fae1ea;
   color: #7a1f45;

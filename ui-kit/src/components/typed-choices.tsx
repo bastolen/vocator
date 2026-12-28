@@ -7,7 +7,7 @@ import { TypedList } from './typed-list.tsx'
 export interface TypedChoicesProps {
   /** The element where someone writes. It has to be there before this one shows. */
   editor: () => HTMLElement | null
-  /** What the list has, such as "Personal fields". */
+  /** What the list has, such as "Merge tags". */
   label: string
   choices: MergeFieldName[]
   /**

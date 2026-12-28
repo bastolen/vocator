@@ -110,8 +110,8 @@ test('a page has a menu, with links to other pages', async () => {
   await page.getByRole('button', { name: 'Menu', exact: true }).click()
   await page.getByRole('button', { name: 'Add a link' }).first().click()
   await page.getByRole('textbox', { name: 'Text', exact: true }).fill('Courses')
-  // Nobody can fill in a personal field on a page, so there is no button for it.
-  expect(page.getByRole('button', { name: /personal field/ }).elements()).toHaveLength(0)
+  // Nobody can fill in a merge tag on a page, so there is no button for it.
+  expect(page.getByRole('button', { name: /merge tag/ }).elements()).toHaveLength(0)
   const choice = page.getByLabelText('Landing page', { exact: true }).first()
   await choice.click()
   await page.getByRole('option', { name: /Pottery.*not published yet/ }).click()

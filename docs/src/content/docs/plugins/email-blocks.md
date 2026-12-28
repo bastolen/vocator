@@ -55,7 +55,7 @@ export const emailBlocks = { course }
 | `Look` | How the block looks in the email. Leave out buttons and fields. `look` has the colors, font and align that apply |
 | `Settings` | The fields next to the email. Leave it out when there is nothing to choose |
 
-`MergeTextField` of the UI kit is a text with personal fields, such as a first name. Give it the fields that people can
+`MergeTextField` of the UI kit is a text with merge tags, such as a first name. Give it the fields that people can
 choose:
 
 ```tsx title="src/screen.tsx"
@@ -93,7 +93,7 @@ const plugin: ServerPlugin = ({ addEmailBlock }) => {
 | `components` | MJML components of your own, to use in `draw` |
 
 Put everything that someone wrote in the HTML with `text`, and every address in an `href` with `link`. They make it
-safe. `text` also fills in the personal fields. The attributes of an element are always safe.
+safe. `text` also fills in the merge tags. The attributes of an element are always safe.
 
 :::caution
 When you change the settings in a new version of your plugin, keep accepting the old ones. They are in emails that
@@ -102,7 +102,7 @@ people made before.
 
 ## Merge tags
 
-Emails can fill in [personal fields](../use/emails.md#personal-fields) from contacts, such as
+Emails can fill in [merge tags](../use/emails.md#merge-tags) from contacts, such as
 `{{contact:first_name}}`. Your plugin can add a source of its own, such as an event:
 
 ```json title="package.json"

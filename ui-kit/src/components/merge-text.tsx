@@ -32,7 +32,7 @@ export interface MergeTextFieldProps extends Omit<FieldProps, 'height' | 'invali
   name?: string
 }
 
-/** Text with personal fields in it, written as {{contact:first_name|there}}. */
+/** Text with merge tags in it, written as {{contact:first_name|there}}. */
 export function MergeTextField({
   value,
   onChange,

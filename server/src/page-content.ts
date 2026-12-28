@@ -103,7 +103,7 @@ export function addressFrom(name: string) {
   return addressProblem(address) ? `page-${address}` : address
 }
 
-/** Nothing about a contact can be on a page yet, so every personal field is a mistake. */
+/** Nothing about a contact can be on a page yet, so every merge tag is a mistake. */
 export const noFields = { ids: new Set<string>(), sources: new Set<string>() }
 
 /** What has to change before this can be published. A draft may be unfinished. */

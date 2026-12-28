@@ -148,7 +148,7 @@ interface Tools {
   page: PageContent
   pictures: PagePictures
   put: Put
-  /** An address, with places for the personal fields in it. */
+  /** An address, with places for the merge tags in it. */
   address: (link: string) => string
   /** Browsers wait with pictures that nobody sees yet, but not with the first one. */
   loading: () => string

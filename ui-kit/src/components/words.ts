@@ -67,11 +67,11 @@ const en = {
   uploading: 'Uploading',
   almostDone: 'Almost done',
   pickColour: (label: string) => `${label}, pick a colour`,
-  addMergeField: 'Add a personal field',
-  mergeFields: 'Personal fields',
+  addMergeField: 'Add a merge tag',
+  mergeFields: 'Merge tags',
   typeBar: 'Choose one, and then type what to use when it is empty.',
   unknownTag: (tag: string) =>
-    `There is no personal field ${tag}. Choose one from the list, or delete it.`,
+    `There is no merge tag ${tag}. Choose one from the list, or delete it.`,
 
   onLine: (line: string, problem: string) => `Line ${line}: ${problem}`,
   goToLine: (line: string) => `Go to line ${line}`,
@@ -209,11 +209,11 @@ const nl: Words = {
   uploading: 'Uploaden',
   almostDone: 'Bijna klaar',
   pickColour: (label) => `${label}, kies een kleur`,
-  addMergeField: 'Persoonlijk veld toevoegen',
-  mergeFields: 'Persoonlijke velden',
+  addMergeField: 'Merge tag toevoegen',
+  mergeFields: 'Merge tags',
   typeBar: 'Kies er een, en typ dan wat er komt als het leeg is.',
   unknownTag: (tag) =>
-    `Er is geen persoonlijk veld ${tag}. Kies er een uit de lijst, of verwijder het.`,
+    `Er is geen merge tag ${tag}. Kies er een uit de lijst, of verwijder het.`,
   onLine: (line, problem) => `Regel ${line}: ${problem}`,
   goToLine: (line) => `Naar regel ${line}`,
 

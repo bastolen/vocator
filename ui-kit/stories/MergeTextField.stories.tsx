@@ -70,7 +70,7 @@ export const AddsAField = Examples.extend({
   tags: ['!autodocs'],
   play: async ({ canvas, userEvent }) => {
     const subject = canvas.getByRole('textbox', { name: 'Subject' })
-    await userEvent.click(canvas.getByRole('button', { name: 'Add a personal field: Subject' }))
+    await userEvent.click(canvas.getByRole('button', { name: 'Add a merge tag: Subject' }))
     await userEvent.click(canvas.getAllByRole('menuitem', { name: 'City' })[0]!)
     await waitFor(() => expect(subject).toHaveTextContent('Clay evenings{{contact:city|}}'))
     await expect(canvas.getAllByRole('status')[0]).toHaveTextContent('City added')
@@ -141,7 +141,7 @@ export const HasAWrongTag = Examples.extend({
     type('town}}')
     await expect(canvas.queryByRole('listbox')).toBeNull()
     await waitFor(() => expect(subject).toHaveAttribute('aria-invalid', 'true'))
-    await expect(canvas.getByText(/There is no personal field {{town}}/)).toBeVisible()
+    await expect(canvas.getByText(/There is no merge tag {{town}}/)).toBeVisible()
     await expect(subject).toHaveTextContent('Clay evenings {{town}}')
   },
 })
@@ -158,7 +158,7 @@ export const HasMoreSources = meta.story({
   play: async ({ canvas, userEvent }) => {
     // The plugin of this one is gone.
     const field = canvas.getByRole('textbox', { name: 'Text' })
-    await expect(canvas.getByText(/There is no personal field {{webshop:last_order}}/)).toBeVisible()
+    await expect(canvas.getByText(/There is no merge tag {{webshop:last_order}}/)).toBeVisible()
     goTo(field, 0)
     document.execCommand('selectAll')
     type('{{')
@@ -168,7 +168,7 @@ export const HasMoreSources = meta.story({
     await userEvent.keyboard('{Enter}')
     await expect(field).toHaveTextContent('{{event:title|}}')
 
-    canvas.getByRole('button', { name: 'Add a personal field: Text' }).focus()
+    canvas.getByRole('button', { name: 'Add a merge tag: Text' }).focus()
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(canvas.getByRole('menuitem', { name: 'First name' })).toHaveFocus())
     await userEvent.keyboard('{ArrowDown}{ArrowDown}')
@@ -188,7 +188,7 @@ export const InAGroup = meta.story({
     )
   },
   play: async ({ canvas, userEvent }) => {
-    canvas.getByRole('button', { name: 'Add a personal field: Text' }).focus()
+    canvas.getByRole('button', { name: 'Add a merge tag: Text' }).focus()
     await userEvent.keyboard('{Enter}')
     await waitFor(() => expect(canvas.getByRole('menuitem', { name: 'First name' })).toHaveFocus())
     await userEvent.keyboard('{ArrowDown}{Enter}')

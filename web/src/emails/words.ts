@@ -120,7 +120,7 @@ const en = {
   pluginFailed: (plugin: string) => `The plugin ${plugin} cannot show this block.`,
   addHere: 'Add',
   howToMove:
-    'Drag a block to move it, also next to another block. With the keyboard, use Alt and the arrow keys. Type {{ in a text to add a personal field.',
+    'Drag a block to move it, also next to another block. With the keyboard, use Alt and the arrow keys. Type {{ in a text to add a merge tag.',
   newColumn: 'new column',
   writeHere: {
     heading: 'Write a heading',
@@ -266,16 +266,16 @@ const en = {
   linkTo: 'URL',
   wrongLink: (problem: 'link' | 'link-field' | 'tag'): string =>
     problem === 'tag'
-      ? 'Something between {{ and }} is not a personal field. Choose one from the list.'
+      ? 'Something between {{ and }} is not a merge tag. Choose one from the list.'
       : problem === 'link'
         ? 'Give a full address, such as https://example.com'
-        : 'A personal field can only come after the domain, as in https://example.com/?name=',
+        : 'A merge tag can only come after the domain, as in https://example.com/?name=',
   saveLink: 'Save link',
   removeLink: 'Remove link',
-  addField: 'Add a personal field',
-  personalFields: 'Personal fields',
+  addField: 'Add a merge tag',
+  personalFields: 'Merge tags',
   unknownTag: (tag: string) =>
-    `There is no personal field ${tag}. Choose one from the list, or delete it.`,
+    `There is no merge tag ${tag}. Choose one from the list, or delete it.`,
   headingLevel: 'Heading level',
   heading: (level: number) => `Heading ${level}`,
   howMany: 'Number of columns',
@@ -293,7 +293,7 @@ const en = {
   toPartsTitle: 'Back to blocks?',
   toPartsText: 'The email is then as it was before you edited the code. The code is lost.',
   code: 'MJML',
-  codeHint: 'A personal field is {{contact:first_name|friend}}, with the word for when it is empty.',
+  codeHint: 'A merge tag is {{contact:first_name|friend}}, with the word for when it is empty.',
   link: 'Link',
   linkHint: 'Starts with https://, mailto: or tel:',
   blockAt: (kind: string, place: string) => `${place}. ${kind}`,
@@ -312,7 +312,7 @@ const en = {
     problem === 'tag' || problem === 'source'
       ? `${block ?? { subject: 'Subject', mjml: 'MJML' }[at] ?? 'Preview text'}: ${detail ?? 'something between {{ and }}'} ${
           problem === 'tag'
-            ? 'is not a personal field. Choose one from the list, or delete it.'
+            ? 'is not a merge tag. Choose one from the list, or delete it.'
             : 'comes from a plugin that is not installed or did not start. Install it again, or delete the field.'
         }`
       : at === 'mjml'
@@ -334,7 +334,7 @@ const en = {
                       : problem === 'only-pages'
                         ? `${block}: only a landing page can have this. Delete the block.`
                         : problem === 'only-emails'
-                          ? `${block}: only an email can have this, or a personal field in it. Delete the block.`
+                          ? `${block}: only an email can have this, or a merge tag in it. Delete the block.`
                           : problem === 'picture'
                         ? `${block}: choose a picture, or delete it.`
                         : problem === 'gone'
@@ -354,7 +354,7 @@ const en = {
                                       : problem === 'link'
                                     ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
                                     : problem === 'link-field'
-                                      ? `${block}${place ? `, picture ${place}` : ''}: a personal field in a link can only come after the domain, as in https://example.com/?name=`
+                                      ? `${block}${place ? `, picture ${place}` : ''}: a merge tag in a link can only come after the domain, as in https://example.com/?name=`
                                       : `${block}: write something, or delete it.`,
 
   nothingInside: (block: string) => `${block}: add a block to it, or delete it.`,
@@ -398,7 +398,7 @@ const en = {
   previewOf: (what: string) => `Preview of ${what.toLowerCase()}`,
   copyHtml: 'Copy the HTML',
   htmlCopied: 'The HTML is copied',
-  htmlCopiedText: 'Personal fields have the words for when they are empty.',
+  htmlCopiedText: 'Merge tags have the words for when they are empty.',
   htmlOf: 'The finished HTML',
 
   // A test
@@ -419,7 +419,7 @@ const en = {
     emailSettings: 'Page style',
     blocksEmpty: 'There is nothing on this page yet.',
     detailsLimit: '',
-    unknownTag: (tag: string) => `A page cannot have personal fields. Delete ${tag}.`,
+    unknownTag: (tag: string) => `A page cannot have merge tags. Delete ${tag}.`,
     widthHint: 'How wide the content gets at most. On a phone it is as wide as the screen.',
     badWidth: 'Choose a width from 320 to 1600 px.',
   },
@@ -541,7 +541,7 @@ const nl: typeof en = {
   pluginFailed: (plugin) => `De plugin ${plugin} kan dit blok niet laten zien.`,
   addHere: 'Toevoegen',
   howToMove:
-    'Sleep een blok om het te verplaatsen, ook naast een ander blok. Met het toetsenbord gebruik je Alt en de pijltjestoetsen. Typ {{ in een tekst om een persoonlijk veld toe te voegen.',
+    'Sleep een blok om het te verplaatsen, ook naast een ander blok. Met het toetsenbord gebruik je Alt en de pijltjestoetsen. Typ {{ in een tekst om een merge tag toe te voegen.',
   newColumn: 'nieuwe kolom',
   writeHere: {
     heading: 'Schrijf een kop',
@@ -669,16 +669,16 @@ const nl: typeof en = {
   linkTo: 'URL',
   wrongLink: (problem) =>
     problem === 'tag'
-      ? 'Iets tussen {{ en }} is geen persoonlijk veld. Kies er een uit de lijst.'
+      ? 'Iets tussen {{ en }} is geen merge tag. Kies er een uit de lijst.'
       : problem === 'link'
         ? 'Geef een volledig adres, zoals https://example.com'
-        : 'Een persoonlijk veld kan alleen na het domein komen, zoals in https://example.com/?naam=',
+        : 'Een merge tag kan alleen na het domein komen, zoals in https://example.com/?naam=',
   saveLink: 'Link opslaan',
   removeLink: 'Link verwijderen',
-  addField: 'Persoonlijk veld toevoegen',
-  personalFields: 'Persoonlijke velden',
+  addField: 'Merge tag toevoegen',
+  personalFields: 'Merge tags',
   unknownTag: (tag) =>
-    `Er is geen persoonlijk veld ${tag}. Kies er een uit de lijst, of verwijder het.`,
+    `Er is geen merge tag ${tag}. Kies er een uit de lijst, of verwijder het.`,
   headingLevel: 'Kopniveau',
   heading: (level) => `Kop ${level}`,
   howMany: 'Aantal kolommen',
@@ -695,7 +695,7 @@ const nl: typeof en = {
   toPartsTitle: 'Terug naar blokken?',
   toPartsText: 'De e-mail is dan zoals voordat je de code bewerkte. De code gaat verloren.',
   code: 'MJML',
-  codeHint: 'Een persoonlijk veld is {{contact:first_name|vriend}}, met het woord voor als het leeg is.',
+  codeHint: 'Een merge tag is {{contact:first_name|vriend}}, met het woord voor als het leeg is.',
   link: 'Link',
   linkHint: 'Begint met https://, mailto: of tel:',
   blockAt: (kind, place) => `${place}. ${kind}`,
@@ -712,7 +712,7 @@ const nl: typeof en = {
     problem === 'tag' || problem === 'source'
       ? `${block ?? { subject: 'Onderwerp', mjml: 'MJML' }[at] ?? 'Voorbeeldtekst'}: ${detail ?? 'iets tussen {{ en }}'} ${
           problem === 'tag'
-            ? 'is geen persoonlijk veld. Kies er een uit de lijst, of verwijder het.'
+            ? 'is geen merge tag. Kies er een uit de lijst, of verwijder het.'
             : 'komt van een plugin die niet geïnstalleerd is of niet startte. Installeer die opnieuw, of verwijder het veld.'
         }`
       : at === 'mjml'
@@ -734,7 +734,7 @@ const nl: typeof en = {
                       : problem === 'only-pages'
                         ? `${block}: dit kan alleen op een landingspagina. Verwijder het blok.`
                         : problem === 'only-emails'
-                          ? `${block}: dit kan alleen in een e-mail, of er zit een persoonlijk veld in. Verwijder het blok.`
+                          ? `${block}: dit kan alleen in een e-mail, of er zit een merge tag in. Verwijder het blok.`
                           : problem === 'picture'
                         ? `${block}: kies een afbeelding, of verwijder dit blok.`
                         : problem === 'gone'
@@ -754,7 +754,7 @@ const nl: typeof en = {
                                       : problem === 'link'
                                     ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
                                     : problem === 'link-field'
-                                      ? `${block}${place ? `, afbeelding ${place}` : ''}: een persoonlijk veld in een link kan alleen na het domein komen, zoals in https://example.com/?naam=`
+                                      ? `${block}${place ? `, afbeelding ${place}` : ''}: een merge tag in een link kan alleen na het domein komen, zoals in https://example.com/?naam=`
                                       : `${block}: schrijf iets, of verwijder dit blok.`,
 
   nothingInside: (block) => `${block}: voeg er een blok aan toe, of verwijder dit blok.`,
@@ -796,7 +796,7 @@ const nl: typeof en = {
   previewOf: (what) => `Voorbeeld van ${what.toLowerCase()}`,
   copyHtml: 'HTML kopiëren',
   htmlCopied: 'De HTML is gekopieerd',
-  htmlCopiedText: 'In de persoonlijke velden staat de tekst voor als ze leeg zijn.',
+  htmlCopiedText: 'In de merge tags staat de tekst voor als ze leeg zijn.',
   htmlOf: 'De HTML van deze e-mail',
 
   sendTest: 'Test sturen',
@@ -815,7 +815,7 @@ const nl: typeof en = {
     emailSettings: 'Stijl van de pagina',
     blocksEmpty: 'Er staat nog niets op deze pagina.',
     detailsLimit: '',
-    unknownTag: (tag) => `Een pagina kan geen persoonlijke velden hebben. Verwijder ${tag}.`,
+    unknownTag: (tag) => `Een pagina kan geen merge tags hebben. Verwijder ${tag}.`,
     widthHint: 'Hoe breed de inhoud hoogstens wordt. Op een telefoon is die zo breed als het scherm.',
     badWidth: 'Kies een breedte van 320 tot 1600 px.',
   },

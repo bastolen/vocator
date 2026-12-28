@@ -19,7 +19,7 @@ different:
 - **Background across the screen.** Select a group and switch on **Full-width background**. What is in the group stays in
   place.
 - **Phone.** On a phone, columns go below each other.
-- **No personal fields.** A page is the same for everyone who opens it.
+- **No merge tags.** A page is the same for everyone who opens it.
 - **Menu.** A block with links to other pages. An email cannot have one.
 
 A new page starts with the default [theme](themes.md). You can choose another one in the editor, under **Page**.

@@ -393,11 +393,11 @@ In a list and a table, Tab does something else while you write. Press Escape fir
 
 **Move** in the toolbar also moves a block into the group or the cover above or below it, and out of a group, a cover or columns.
 
-## Personal fields
+## Merge tags
 
 Type `{{` in a text, the subject or the preview text to put something about the person there, such as a first name or a
 [contact field](contact-fields.md) that you made. The list gets shorter as you type, **Enter** takes the one that is marked, and **Escape** closes the list. The button
-**Add a personal field** does the same. Each person gets their own.
+**Add a merge tag** does the same. Each person gets their own.
 
 The part before the `:` is where it comes from. `contact` is for everything about a contact, and a
 [plugin](../plugins/email-blocks.md#merge-tags) can add more, such as an event. With more than one, the list has a
@@ -421,12 +421,12 @@ You do not always know someone's name. After the `|` you write what to use then:
 name then reads “Hi there”. When you choose a field, the cursor is already at that place. Type the words, or leave it
 empty, and press **Enter**, **Tab** or `}}` to go on after it. If the text has the same field already, its words are filled in.
 
-A personal field is normal text, so you can change it at any time: click in it and type. When it is not a personal field
+A merge tag is normal text, so you can change it at any time: click in it and type. When it is not a merge tag
 any more, such as `{{contact:frist_name}}`, it gets a wavy line, and you have to correct it before you can publish.
 
 ### In a link
 
-A personal field also works in the address of a link, a button, a picture or an icon, such as
+A merge tag also works in the address of a link, a button, a picture or an icon, such as
 `https://example.com/?name={{contact:first_name|friend}}`. It can only come after the domain, so nobody ends up on another
 website, and it does not work in `mailto:` and `tel:`. Vocator encodes what it fills in, so a space or `&` in a name does not break the address. UTM
 tags come after it as usual. In the **Preview** you see the address filled in.
@@ -435,7 +435,7 @@ tags come after it as usual. In the **Preview** you see the address filled in.
 
 **Edit code** turns the email into [MJML](https://documentation.mjml.io), a language for emails that
 work in every inbox. You then write the code yourself, and Vocator says on which line something is
-wrong. A personal field is `{{contact:first_name|there}}`, with the word for when it is empty. In code you always
+wrong. A merge tag is `{{contact:first_name|there}}`, with the word for when it is empty. In code you always
 write the part before the `:` too. Vocator does not read other files, so `mj-include` does nothing.
 
 A cover becomes `<mj-cover>`, which is not in MJML itself. It goes in an `<mj-column>` and has one or more
@@ -475,12 +475,12 @@ Under **Versions** you can:
 themselves. Under **Filled in for** you choose who to fill in: a contact that you search for, a made-up person, or
 someone you know nothing about. Links do not open in the preview.
 
-**Copy the HTML** copies the whole email. Each personal field then has the words for when it is empty.
+**Copy the HTML** copies the whole email. Each merge tag then has the words for when it is empty.
 
 ## Send yourself a test
 
 Choose **Send a test**. Your own address is already there, and you can type another. The subject starts
-with “[Test]”, and the personal fields are filled in for the made-up person.
+with “[Test]”, and the merge tags are filled in for the made-up person.
 
 You can send 20 tests in an hour. It only works when Vocator has a
 [mail server](../install/settings.md).

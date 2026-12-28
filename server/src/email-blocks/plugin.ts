@@ -84,7 +84,7 @@ export function plainPlugin(
   return known.plain(known.settings.parse(block.settings), { text, link }).trim()
 }
 
-/** Writes a text, or parts with personal fields. Parts that are not right are left out. */
+/** Writes a text, or parts with merge tags. Parts that are not right are left out. */
 const writerOf =
   (write: (text: string) => string, writeParts: (parts: Part[]) => string): WriteText =>
   (text) => {

@@ -69,7 +69,7 @@ cancel. You can also choose **Move up**, **Move down** or **Move to group** in t
 
 ## Use a field in an email
 
-Each field is in the list of [personal fields](emails.md#personal-fields) in the editor. In the text it has its name,
+Each field is in the list of [merge tags](emails.md#merge-tags) in the editor. In the text it has its name,
 such as `{{contact:favorite_course}}`.
 
 ## Use a field in a segment

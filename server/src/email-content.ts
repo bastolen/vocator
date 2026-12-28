@@ -386,7 +386,7 @@ export const newContent = (): Content => ({
 })
 
 /**
- * A personal field in code and in the address of a link: `{{contact:first_name|there}}`, with the id
+ * A merge tag in code and in the address of a link: `{{contact:first_name|there}}`, with the id
  * of the field, and after the | what comes there when it is empty.
  */
 export const fieldInText = new RegExp(
@@ -402,7 +402,7 @@ export const withoutFields = (link: string) => link.replace(fieldInText, 'x')
 
 /**
  * What is wrong with an address. Only those that are safe to open from an email are good, so never
- * `javascript:`. A personal field cannot change to which website a link goes.
+ * `javascript:`. A merge tag cannot change to which website a link goes.
  */
 export function linkProblem(
   link: string,
@@ -430,9 +430,9 @@ export interface Problem {
   problem:
     | 'empty'
     | 'link'
-    /** A personal field in the wrong place of an address. */
+    /** A merge tag in the wrong place of an address. */
     | 'link-field'
-    /** Something such as {{nobody}}, which is not a personal field. It is in `detail`. */
+    /** Something such as {{nobody}}, which is not a merge tag. It is in `detail`. */
     | 'tag'
     /** A field of a source that is not there, such as one of a plugin. It is in `detail`. */
     | 'source'
@@ -443,7 +443,7 @@ export interface Problem {
     | 'pattern'
     /** In an email: a block for landing pages, or a synced pattern with one. */
     | 'only-pages'
-    /** On a page: a block for emails, or a synced pattern with one or with a personal field. */
+    /** On a page: a block for emails, or a synced pattern with one or with a merge tag. */
     | 'only-emails'
     | 'alt'
     | 'summary'
@@ -479,7 +479,7 @@ function wrongField(id: string, known?: KnownFields): WrongTag | undefined {
   return { problem: hasSource ? 'tag' : 'source', detail: `{{${id}}}` }
 }
 
-/** The first tag in a text that is not a personal field. The editor makes fields of the others. */
+/** The first tag in a text that is not a merge tag. The editor makes fields of the others. */
 const wrongTag = (parts: Part[], known?: KnownFields): WrongTag | undefined =>
   parts
     .map((part): WrongTag | undefined => {
@@ -497,7 +497,7 @@ const wrongTagInCode = (code: string, known?: KnownFields): WrongTag | undefined
     )
     .find(Boolean)
 
-/** The personal fields in the settings of a block of a plugin, wherever they are. */
+/** The merge tags in the settings of a block of a plugin, wherever they are. */
 function fieldsInside(value: unknown): string[] {
   if (typeof value !== 'object' || value === null) return []
   const { type, field } = value as Record<string, unknown>
@@ -532,7 +532,7 @@ export const leavesOf = (blocks: Block[]): Leaf[] =>
 export const hasPageBlocks = (blocks: Block[]) =>
   leavesOf(blocks).some(({ type }) => type === 'menu')
 
-/** Whether there is a personal field in the text, which only an email can fill in. */
+/** Whether there is a merge tag in the text, which only an email can fill in. */
 export const hasFields = (blocks: Block[]) =>
   leavesOf(blocks).some((leaf) =>
     leaf.type === 'plugin' ? fieldsInside(leaf.settings).length : textOf(leaf).some(isField),
