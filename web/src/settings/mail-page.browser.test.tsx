@@ -3,7 +3,7 @@ import { LanguageProvider, Toasts } from '@vocator/ui-kit'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import '../style.css'
 import { MailPage } from './mail-page.tsx'
 import { NewSenderPage, SenderPage } from './mail-sender-page.tsx'
@@ -52,6 +52,7 @@ function open(
       defaults: { marketing: 'news', service: 'news', version: 0 },
       to: 'a@example.com',
       pace: { perSecond: 10, version: 0, inEnv: false },
+      limit: { emails: 0, days: 7, version: 0, inEnv: false },
       following: {
         ...{ opens: 'totals', clicks: 'on', versions: { opens: 0, clicks: 0 } },
         inEnv: { opens: false, clicks: false },
@@ -218,4 +219,32 @@ test('what is in .env can only be read, and who may only look changes nothing', 
   open('/senders/news', { may: false })
   await expect.element(page.getByText('news@a.example')).toBeVisible()
   expect(button('Save').elements()).toHaveLength(0)
+})
+
+test('the frequency limit asks for numbers only when it is on', async () => {
+  let wrong = true
+  const answer = () =>
+    wrong ? Response.json({ code: 'bad-limit-days' }, { status: 400 }) : Response.json({})
+  const asked = open('', { answer })
+  const limit = page.getByRole('checkbox', { name: 'Limit marketing emails per person' })
+  await expect.element(limit).not.toBeChecked()
+  expect(page.getByLabelText('Most emails per person').elements()).toHaveLength(0)
+  await limit.click()
+  await expect.element(page.getByLabelText('Most emails per person')).toHaveValue('2')
+  const days = page.getByLabelText('In how many days')
+  await days.fill('0')
+  await userEvent.keyboard('{Enter}')
+  await expect.element(page.getByText('Fill in a whole number from 1 to 365.')).toBeVisible()
+  wrong = false
+  await days.fill('14')
+  await userEvent.keyboard('{Enter}')
+  await expect.element(page.getByText('Saved')).toBeVisible()
+  expect(asked.at(-1)).toEqual(['PUT', '/limit', { emails: '2', days: '14', version: 0 }])
+})
+
+test('a frequency limit from .env can only be read', async () => {
+  open('', { change: { limit: { emails: 3, days: 7, version: 0, inEnv: true } } })
+  await expect.element(page.getByText(/^This comes from MAIL_LIMIT_EMAILS/)).toBeVisible()
+  await expect.element(page.getByText('In how many days')).toBeVisible()
+  expect(page.getByRole('checkbox', { name: /^Limit/ }).elements()).toHaveLength(0)
 })

@@ -27,6 +27,8 @@ docker compose up --detach
 | `MAIL_FROM` | The first [sender](../use/email.md#senders) of the emails | The one in **Settings**, **Email** |
 | `MAIL_DKIM_RECORD` | With SMTP, the [name of the DKIM record](../use/email.md#with-smtp) for the sender in `MAIL_FROM`, such as `mail._domainkey.example.com` | The one in **Settings**, **Email** |
 | `MAIL_PER_SECOND` | The [most emails per second](../use/email.md#sending-speed) to contacts, from 1 to 1000 | The one in **Settings**, **Email**, or 10 |
+| `MAIL_LIMIT_EMAILS` | The most marketing emails per person of the [frequency limit](../use/email.md#frequency-limit), from 1 to 100, or `0` for no limit. Set `MAIL_LIMIT_DAYS` too | The one in **Settings**, **Email**, or no limit |
+| `MAIL_LIMIT_DAYS` | In how many days, from 1 to 365. Set `MAIL_LIMIT_EMAILS` too | The one in **Settings**, **Email** |
 | `MAIL_OPENS` | How [opens](../use/email.md#opens-and-clicks) of emails to contacts count: `person`, `totals` or `off` | The one in **Settings**, **Email**, or `totals` |
 | `MAIL_CLICKS` | Whether new emails follow [clicks](../use/email.md#opens-and-clicks): `on` or `off` | The one in **Settings**, **Email**, or `on` |
 | `ACTIVITY_DAYS` | After how many days an entry of the [activity log](../use/activity.md) is deleted. 1 or more | `31` |
