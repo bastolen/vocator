@@ -431,6 +431,8 @@ const en = {
   tookPath: (path: string) => `Took the path ${path}`,
   tookPathWhy: (path: string, why: string) => `Took the path ${path}: ${why}`,
   hiddenPath: 'You cannot see which path, because it depends on a sensitive field.',
+  exitWhy: (why: string) => `Left early: ${why}`,
+  hiddenExit: 'You cannot see which rule, because it is about a sensitive field.',
   noSteps: 'No step was done yet.',
   goneStep: 'A step that is gone',
 
@@ -875,6 +877,8 @@ const nl: CampaignWords = {
   tookPath: (path) => `Nam het pad ${path}`,
   tookPathWhy: (path, why) => `Nam het pad ${path}: ${why}`,
   hiddenPath: 'Je kunt niet zien welk pad, omdat dat van een gevoelig veld afhangt.',
+  exitWhy: (why) => `Eerder weggegaan: ${why}`,
+  hiddenExit: 'Je kunt niet zien welke regel, omdat die over een gevoelig veld gaat.',
   noSteps: 'Er is nog geen stap gedaan.',
   goneStep: 'Een stap die weg is',
 

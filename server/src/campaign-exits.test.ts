@@ -108,6 +108,7 @@ test('whoever fits the rules leaves, also in the middle of a wait', async () => 
   await change(leaves, { city: 'Utrecht' })
   await run()
   expect(await reasons(id)).toEqual({ [leaves]: 'exit', [stays]: null })
+  expect(await shown(leaves)).toMatchObject({ reason: 'exit', exit: fromUtrecht })
   // Changing back does not bring them back.
   await change(leaves, { city: 'Delft' })
   await run()
@@ -120,6 +121,14 @@ test('whoever fits them at the start does no step', async () => {
   await add(id, contact)
   await run()
   expect(await shown(contact)).toMatchObject({ reason: 'exit', steps: [] })
+})
+
+test('the timeline says which rule it was when one is enough', async () => {
+  const id = await start({ match: 'any', rules: [cityIs('Utrecht'), cityIs('Delft')] })
+  const contact = await addContact({ city: 'Delft' })
+  await add(id, contact)
+  await run()
+  expect(await shown(contact)).toMatchObject({ exit: { match: 'all', rules: [cityIs('Delft')] } })
 })
 
 test('whoever stays at the end, or is in a paused campaign, leaves too', async () => {
@@ -217,4 +226,21 @@ test('a rule that nothing knows now stops nobody else, and holds the next step',
   expect(await reasons(id)).toEqual({ [contact]: 'exit' })
   expect(await reasons(gone)).toEqual({ [contact]: null })
   expect(await db.selectFrom('campaignRunSteps').select('step').execute()).toEqual([])
+})
+
+test('the timeline does not give a sensitive field away', async () => {
+  await answer(
+    admin('/auth/api/contact-fields', {
+      json: { name: 'debt', title: 'Debt', type: 'text', sensitive: true },
+    }),
+    201,
+  )
+  const id = await start({ match: 'all', rules: [{ on: 'contact:debt', is: 'filled' }] })
+  const contact = await addContact({ debt: 'yes' })
+  await add(id, contact)
+  await run()
+  const viewer = await vocator.logInWithRole({ 'contacts.view': 'all', 'campaigns.view': 'all' })
+  const seen = await shown(contact, viewer)
+  expect(seen).toMatchObject({ reason: 'exit', exitHidden: true })
+  expect(seen).not.toHaveProperty('exit')
 })
