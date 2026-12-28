@@ -328,7 +328,7 @@ An email that you publish again is different: from then on, everyone gets its ne
 the campaign.
 
 **Versions** in the menu of a campaign shows every version, when it was live, who did that and how many people went through
-it. Open one to see its steps.
+it. Open one to see its steps and [results](#see-the-results), or choose a number to see who they are.
 
 While a campaign is live, you cannot delete it, or an email, form, segment, contact field or other campaign that it uses.
 
@@ -361,6 +361,27 @@ campaign stays paused until someone continues it.
 
 **Stop** makes sure that nobody starts any more. You choose whether the people in it finish or leave right away. You can put
 the campaign live again later. **Stop** also cancels a plan.
+
+### See the results
+
+Open the version that is live. Its canvas shows what happens:
+
+- A line is wider when more people came along it, and each path says how many runs took it.
+- A wait says how many people are there now. An email says how many people opened it. When Vocator does not follow opens for
+  each person, that is how many clicked or how many emails were sent.
+
+Below the canvas are the number of runs and people, and how many are in progress. Choose a period to count only the runs
+that started in the last 7 or 30 days. For another version, open it from **Versions**. Suspected spam is counted apart.
+
+- **Choose a step** for its numbers, and for who is there now, since when and until when.
+- **People** shows everyone in this version, or only who is still in it.
+- **Who left, and where** says why runs ended and what their last step was.
+- **Find a person** at the top shows which way each run of one contact took, in every version, with the time and the
+  reason of each choice.
+
+To see names you need **View** for contacts, and you only see the contacts that you may see. When a step gives the value of
+a sensitive field away, people who may not see that field do not see who is there. When a contact is deleted, their runs
+stay in the total for **All time**, but not at the steps.
 
 ### When something goes wrong
 
