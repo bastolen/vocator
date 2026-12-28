@@ -18,6 +18,7 @@ import { useLogOut } from '../use-log-out.ts'
 import { useRoleName } from '../use-role-name.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
+import { ConnectedApps } from './connected-apps.tsx'
 import { EmailRequest, RequestDialog, useOwnRequest } from './email-request.tsx'
 
 export function AccountPage({ reload }: { reload: () => void }) {
@@ -31,6 +32,7 @@ export function AccountPage({ reload }: { reload: () => void }) {
         <div className="flex max-w-[560px] flex-col gap-8 [&>*+*]:border-t [&>*+*]:border-line [&>*+*]:pt-7">
           <DetailsForm reload={reload} />
           <PasswordForm />
+          <ConnectedApps />
           <Section title={text.display} intro={text.displayIntro}>
             <LanguageChoice />
             <ModeChoice />
@@ -42,7 +44,7 @@ export function AccountPage({ reload }: { reload: () => void }) {
             <bdi>{user.name}</bdi>
           </p>
           <p className="text-text-muted">{roleName({ ...user, name: user.role })}</p>
-          <Button kind="second" icon={SignOutIcon} onClick={logOut} className="mt-5">
+          <Button kind="second" icon={SignOutIcon} onClick={() => logOut()} className="mt-5">
             {text.logOut}
           </Button>
         </aside>

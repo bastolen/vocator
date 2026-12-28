@@ -7,12 +7,16 @@ import type { Response } from 'express'
 export const apiErrors = {
   'key-missing': {
     ...{ status: 401, title: 'The key is missing' },
-    detail: 'Send the key of the app in the header "Authorization: Bearer voc_…".',
+    detail: 'Send the key of the app in the header "Authorization: Bearer voc_…", or a token of OAuth.',
   },
   'key-unknown': {
     ...{ status: 401, title: 'The key does not work' },
     detail:
-      'There is no app with this key. It can be replaced by a new one, or the app is deleted.',
+      'There is no app with this key or token. It can be replaced, the app can be deleted, or a user disconnected it.',
+  },
+  'token-ended': {
+    ...{ status: 401, title: 'The token has ended' },
+    detail: 'A token of OAuth works for one hour. Get a new one, and send the request again.',
   },
   'app-expired': {
     ...{ status: 401, title: 'The app has expired' },
@@ -64,6 +68,10 @@ export const apiErrors = {
   'no-contact': {
     ...{ status: 404, title: 'There is no such contact' },
     detail: 'No contact has this ID. Someone can have deleted the contact.',
+  },
+  'contact-not-yours': {
+    ...{ status: 403, title: 'The user may not change this contact' },
+    detail: 'There is a contact like this, but not one that the user of the app may change.',
   },
   'no-note': {
     ...{ status: 404, title: 'There is no such note' },
@@ -216,7 +224,12 @@ export const apiErrors = {
   },
   'role-not-chosen': {
     ...{ status: 403, title: 'The app may not give or manage this role' },
-    detail: 'Someone can choose the roles in the settings of the app, except the one of administrators.',
+    detail:
+      'Someone can choose the roles in the settings of the app, except the one of administrators. An app that acts for a user can only give a role that the user can give too.',
+  },
+  'own-account': {
+    ...{ status: 403, title: 'This is the account of the user of the app' },
+    detail: 'People change their own account in Vocator, because that needs their password.',
   },
   'no-role': {
     ...{ status: 404, title: 'There is no such role' },
@@ -289,7 +302,11 @@ export function sendProblem(response: Response, error: any): { status: number; c
     : undefined
   if (wait) response.set('Retry-After', String(wait))
   if (allow) response.set('Allow', allow)
-  if (status === 401) response.set('WWW-Authenticate', 'Bearer realm="Vocator"')
+  if (status === 401) {
+    // Libraries for OAuth renew a token when they read this.
+    const reason = shownCode === 'key-missing' ? '' : ', error="invalid_token"'
+    response.set('WWW-Authenticate', `Bearer realm="Vocator"${reason}`)
+  }
   response
     .status(status)
     .type('application/problem+json')

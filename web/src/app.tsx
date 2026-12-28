@@ -57,6 +57,7 @@ import { NewSegment } from './segments/new-segment.tsx'
 import { SegmentPage } from './segments/segment-page.tsx'
 import { SegmentsPage } from './segments/segments-page.tsx'
 import { ActivityPage } from './settings/activity-page.tsx'
+import { ConnectPage } from './login/connect.tsx'
 import { AccountPage } from './settings/account-page.tsx'
 import { AddressesPage } from './settings/addresses-page.tsx'
 import { Leave, loginAddress, WithSession } from './session.tsx'
@@ -110,7 +111,14 @@ export function App() {
       {({ user, mode, canEmail }, reload) =>
         user ? (
           <UserContext value={{ ...user, may: (key) => user.admin || key in user.permissions }}>
-            <Workspace mode={mode} canEmail={canEmail} reload={reload} />
+            <Routes>
+              {/* Someone comes from another app here, so there is no menu to wander off with. */}
+              <Route path="/connect" element={<ConnectPage />} />
+              <Route
+                path="*"
+                element={<Workspace mode={mode} canEmail={canEmail} reload={reload} />}
+              />
+            </Routes>
           </UserContext>
         ) : (
           <Leave to={loginAddress()} />

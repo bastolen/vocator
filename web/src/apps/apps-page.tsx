@@ -91,7 +91,7 @@ export function AppsPage() {
   )
 }
 
-const sorts = ['name', 'used', 'maker'] as const
+const sorts = ['name', 'access', 'used', 'maker'] as const
 type Sort = (typeof sorts)[number]
 
 /** The order is in the address, such as `?sort=-used`. */
@@ -102,7 +102,7 @@ function useOrder() {
   const down = written.startsWith('-')
   const id: Sort = sorts.find((one) => one === written.replace('-', '')) ?? 'name'
   const valueOf = (app: App) =>
-    ({ name: app.name, used: app.lastUsedAt ?? '', maker: app.maker })[id]
+    ({ name: app.name, access: app.access, used: app.lastUsedAt ?? '', maker: app.maker })[id]
   return {
     sort: { id, down },
     onSort: (sort: { id: string; down: boolean }) =>
@@ -144,8 +144,9 @@ function Apps({ apps, groups, reload }: { apps: App[]; groups: Group[]; reload: 
         onSelect: () => navigate(path),
       },
     ]
-    if (app.mayManage) {
-      items.push({ label: text.newKey, icon: KeyIcon, onSelect: () => setTask({ kind: 'key', app }) })
+    if (app.mayManage && app.hasSecret) {
+      const label = app.access === 'key' ? text.newKey : text.oauth.newKey
+      items.push({ label, icon: KeyIcon, onSelect: () => setTask({ kind: 'key', app }) })
     }
     if (may('apps.delete')) {
       items.push('divider', {
@@ -184,7 +185,7 @@ function Apps({ apps, groups, reload }: { apps: App[]; groups: Group[]; reload: 
           onSort={onSort}
           columns={[
             {
-              ...{ id: 'name', title: text.name, width: '27%', sortable: true },
+              ...{ id: 'name', title: text.name, width: '22%', sortable: true },
               cell: (app) => (
                 <span className="flex flex-col items-start">
                   <AppLink app={app} />
@@ -193,7 +194,7 @@ function Apps({ apps, groups, reload }: { apps: App[]; groups: Group[]; reload: 
               ),
             },
             {
-              ...{ id: 'may', title: text.may, width: '30%' },
+              ...{ id: 'may', title: text.may, width: '25%' },
               cell: (app) =>
                 summary(app.permissions).map((line) => (
                   <span key={line} className="block">
@@ -202,11 +203,15 @@ function Apps({ apps, groups, reload }: { apps: App[]; groups: Group[]; reload: 
                 )),
             },
             {
-              ...{ id: 'used', title: text.lastUsed, width: '18%', sortable: true },
+              ...{ id: 'access', title: text.access, width: '17%', sortable: true },
+              cell: (app) => <Way app={app} />,
+            },
+            {
+              ...{ id: 'used', title: text.lastUsed, width: '15%', sortable: true },
               cell: (app) => <span className="text-text-muted">{used(app)}</span>,
             },
             {
-              ...{ id: 'maker', title: text.madeBy, width: '18%', sortable: true },
+              ...{ id: 'maker', title: text.madeBy, width: '15%', sortable: true },
               cell: ({ maker }) => (
                 <span className="flex items-center gap-2">
                   <Avatar name={maker} size={26} />
@@ -214,7 +219,7 @@ function Apps({ apps, groups, reload }: { apps: App[]; groups: Group[]; reload: 
                 </span>
               ),
             },
-            { ...{ id: 'more', title: text.actions, hideTitle: true, width: '7%' }, cell: menu },
+            { ...{ id: 'more', title: text.actions, hideTitle: true, width: '6%' }, cell: menu },
           ]}
         />
       ) : (
@@ -228,6 +233,9 @@ function Apps({ apps, groups, reload }: { apps: App[]; groups: Group[]; reload: 
                   <Marks app={app} />
                   <span className="block">
                     <bdi>{summary(app.permissions).join(' · ')}</bdi>
+                  </span>
+                  <span className="block">
+                    <Way app={app} />
                   </span>
                   <span className="block">
                     {text.lastUsed}: {used(app)}
@@ -250,7 +258,7 @@ function Apps({ apps, groups, reload }: { apps: App[]; groups: Group[]; reload: 
           }}
         />
       )}
-      {task?.kind === 'made' && <KeyDialog name={task.app.name} value={task.key} onClose={done} />}
+      {task?.kind === 'made' && <KeyDialog app={task.app} value={task.key} onClose={done} />}
       {task?.kind === 'delete' && (
         <DeleteAppDialog
           app={task.app}
@@ -274,6 +282,19 @@ const AppLink = ({ app }: { app: App }) => (
     <bdi>{app.name}</bdi>
   </Link>
 )
+
+/** A key or OAuth, and for how many people it works. */
+function Way({ app }: { app: App }) {
+  const text = useWords(appWords)
+  return (
+    <>
+      {text.accessNames[app.access]}
+      {app.access === 'user' && (
+        <span className="block text-text-muted">{text.userCount(app.users)}</span>
+      )}
+    </>
+  )
+}
 
 /** What someone should know about an app before anything else. */
 export function Marks({ app }: { app: App }) {

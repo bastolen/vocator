@@ -32,6 +32,7 @@ The newest entries are at the top, and you can filter on a person, a kind of ent
 - Pictures that were added or deleted, or got another name or alt text
 - Changes to the [time zone](segments.md#time-zone) and the [default country](duplicates.md#exact-or-fuzzy)
 - [Apps for the API](apps.md) that were made, changed or deleted, or got a new key, but never the key
+- Apps that someone connected to their account or disconnected
 - Changes to how Vocator sends [email](email.md), but not to what
 - Plugins that were added, updated or removed
 - What [plugins](../plugins/activity.md) write down themselves

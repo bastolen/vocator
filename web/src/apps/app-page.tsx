@@ -2,6 +2,7 @@ import { DotsThreeIcon, KeyIcon, TrashIcon } from '@phosphor-icons/react'
 import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
+  Code,
   Content,
   Details,
   IconButton,
@@ -23,7 +24,15 @@ import { useTask } from '../use-task.ts'
 import { useWhen } from '../when.ts'
 import { AppFields, fieldErrors, isSameDraft, misses, toDraft, toJson } from './app-form.tsx'
 import { AppRequests } from './app-requests.tsx'
-import { useDay, useSummary, type App, type AppRole } from './apps.ts'
+import { AppUsers } from './app-users.tsx'
+import {
+  useAppWords,
+  useDay,
+  useSummary,
+  type App,
+  type AppRole,
+  type OAuthPlaces,
+} from './apps.ts'
 import { Marks } from './apps-page.tsx'
 import { DeleteAppDialog, KeyDialog, NewKeyDialog } from './key-dialogs.tsx'
 import { appWords } from './words.ts'
@@ -33,11 +42,11 @@ interface Answer {
   groups: Group[]
   roles: AppRole[]
   today: string
+  oauth: OAuthPlaces
 }
 
 /** One app: what it may do, its key and what it asked for. */
 export function AppPage() {
-  const text = useWords(appWords)
   const { id } = useParams()
   const navigate = useNavigate()
   const { may } = useUser()
@@ -46,7 +55,14 @@ export function AppPage() {
   const [open, setOpen] = useState<'key' | 'delete'>()
   const [key, setKey] = useState<string>()
   const app = answer.data?.app
-  const tab = values.get('tab') === 'requests' ? 'requests' : 'settings'
+  const text = useAppWords(app?.access ?? 'key')
+  const tabs = [
+    { id: 'settings', title: text.settings },
+    ...(app?.access === 'user' ? [{ id: 'users', title: text.users }] : []),
+    { id: 'requests', title: text.requests },
+  ]
+  const wanted = values.get('tab')
+  const tab = tabs.some(({ id }) => id === wanted) ? wanted! : 'settings'
 
   return (
     <Page
@@ -56,7 +72,7 @@ export function AppPage() {
       actions={
         app && (
           <>
-            {app.mayManage && (
+            {app.mayManage && app.hasSecret && (
               <Button kind="second" icon={KeyIcon} onClick={() => setOpen('key')}>
                 {text.newKey}
               </Button>
@@ -85,15 +101,14 @@ export function AppPage() {
             label={text.tabs}
             value={tab}
             onChange={(tab) =>
-              setValues(tab === 'requests' ? { tab } : {}, { replace: true })
+              setValues(tab === 'settings' ? {} : { tab }, { replace: true })
             }
-            tabs={[
-              { id: 'settings', title: text.settings },
-              { id: 'requests', title: text.requests },
-            ]}
+            tabs={tabs}
           >
             {tab === 'requests' ? (
-              <AppRequests id={data.app.id} />
+              <AppRequests id={data.app.id} access={data.app.access} />
+            ) : tab === 'users' ? (
+              <AppUsers app={data.app} />
             ) : (
               <Settings key={JSON.stringify(data.app)} {...data} reload={answer.reload} />
             )}
@@ -112,7 +127,7 @@ export function AppPage() {
       )}
       {app && key && (
         <KeyDialog
-          name={app.name}
+          app={app}
           value={key}
           onClose={() => {
             setKey(undefined)
@@ -134,8 +149,15 @@ export function AppPage() {
   )
 }
 
-function Settings({ app, groups, roles, today, reload }: Answer & { reload: () => void }) {
-  const text = useWords(appWords)
+function Settings({
+  app,
+  groups,
+  roles,
+  today,
+  oauth,
+  reload,
+}: Answer & { reload: () => void }) {
+  const text = useAppWords(app.access)
   const day = useDay()
   const { admin, may } = useUser()
   const saved = toDraft(app)
@@ -165,6 +187,7 @@ function Settings({ app, groups, roles, today, reload }: Answer & { reload: () =
       {app.mayManage ? (
         <>
           <KeyFacts app={app} />
+          {app.access !== 'key' && <Places app={app} oauth={oauth} />}
           <AppFields {...{ draft, groups, roles, today, tried, error, problem }} onChange={setDraft} />
           {problem && !fieldErrors.includes(error?.code ?? '') && (
             <Notice tone="bad" title={problem} />
@@ -186,6 +209,7 @@ function Settings({ app, groups, roles, today, reload }: Answer & { reload: () =
             {may('apps.edit') ? text.lockedText : text.viewOnlyText}
           </Notice>
           <KeyFacts app={app} />
+          {app.access !== 'key' && <Places app={app} oauth={oauth} />}
           <Facts app={app} groups={groups} />
         </>
       )}
@@ -194,15 +218,40 @@ function Settings({ app, groups, roles, today, reload }: Answer & { reload: () =
   )
 }
 
-function KeyFacts({ app }: { app: App }) {
+/** What someone fills in in the other app, besides the secret. */
+function Places({ app, oauth }: { app: App; oauth: OAuthPlaces }) {
   const text = useWords(appWords)
+  const places = [
+    { name: text.clientId, value: app.id },
+    ...(app.access === 'user'
+      ? [{ name: text.authorizeUrl, value: oauth.authorization_endpoint }]
+      : []),
+    { name: text.tokenUrl, value: oauth.token_endpoint },
+  ]
+  return (
+    <Section title={text.forOtherApp}>
+      <div className="flex max-w-[760px] flex-col gap-4">
+        {places.map(({ name, value }) => (
+          <div key={name}>
+            <h3 className="mb-1.5 font-semibold">{name}</h3>
+            <Code label={text.copyOf(name)}>{value}</Code>
+          </div>
+        ))}
+      </div>
+    </Section>
+  )
+}
+
+function KeyFacts({ app }: { app: App }) {
+  const text = useAppWords(app.access)
   const when = useWhen()
   const { date } = useLanguage()
   return (
     <div className="max-w-[760px]">
       <Details
         items={[
-          {
+          { name: text.access, value: text.accessNames[app.access] },
+          app.hasSecret && {
             name: text.about,
             value: (
               <code dir="ltr" className="font-mono text-small">
@@ -222,7 +271,7 @@ function KeyFacts({ app }: { app: App }) {
             : []),
           { name: text.lastUsed, value: app.lastUsedAt ? when.moment(app.lastUsedAt) : text.never },
           { name: text.madeBy, value: <bdi>{text.madeByOn(app.maker, date(app.createdAt))}</bdi> },
-        ]}
+        ].filter((item) => item !== false)}
       />
     </div>
   )
@@ -250,6 +299,9 @@ function Facts({ app, groups }: { app: App; groups: Group[] }) {
             },
             ...(app.roles.length
               ? [{ name: text.roles, value: list.format(app.roles.map(({ name }) => name)) }]
+              : []),
+            ...(app.returnAddresses.length
+              ? [{ name: text.returnAddresses, value: <bdi>{app.returnAddresses.join(', ')}</bdi> }]
               : []),
             { name: text.perMinute, value: number(app.perMinute) },
             ...(app.lastDay ? [{ name: text.lastDay, value: day(app.lastDay) }] : []),

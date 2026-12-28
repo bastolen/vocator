@@ -1,4 +1,4 @@
-import type { ApiRequest, Database } from '@vocator/plugin-kit/server'
+import type { ApiApp, ApiRequest, Database } from '@vocator/plugin-kit/server'
 import type { Kysely } from 'kysely'
 import { z } from 'zod'
 import { fieldToApi } from './api-request.ts'
@@ -54,9 +54,9 @@ export const importRequests = (tools: ApiTools): Record<string, ApiRequest> => (
     query: Page,
     answer: pageOf(Import),
     example: { answer: { data: [example], next: null } },
-    async run({ db, query: { after } }) {
+    async run({ app, db, query: { after } }) {
       const [from] = readCursor(after, z.tuple([z.uuid()])) ?? []
-      const rows = await readImports(db)
+      const rows = await readImports(db, app)
         .$if(from !== undefined, (query) => query.where('id', '<', from!))
         .orderBy('id', 'desc')
         .limit(tools.pageSize + 1)
@@ -72,19 +72,21 @@ export const importRequests = (tools: ApiTools): Record<string, ApiRequest> => (
     params: z.object({ id: z.uuid().describe('The ID of the import.') }),
     answer: Import,
     example: { answer: example },
-    async run({ db, params: { id } }) {
-      const row = await readImports(db).where('id', '=', id).executeTakeFirst()
+    async run({ app, db, params: { id } }) {
+      const row = await readImports(db, app).where('id', '=', id).executeTakeFirst()
       if (!row) throw noImport()
       return toImport(row)
     },
   }),
 })
 
-const readImports = (db: Kysely<Database>) =>
+/** Someone who only sees their own contacts has only their own imports here. */
+const readImports = (db: Kysely<Database>, app: ApiApp) =>
   db
     .selectFrom('contactImports')
     .select(['id', 'name', 'userName', 'status', 'problem', 'result', 'settings', 'lines'])
     .select(['createdAt', 'finishedAt'])
+    .where(app.reach('contacts.view', 'contactImports.userId'))
 type Row = Awaited<ReturnType<ReturnType<typeof readImports>['execute']>>[number]
 
 function toImport(row: Row): z.infer<typeof Import> {

@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router'
 import { useKeepTyped } from '../form-screen.tsx'
 import type { Group } from '../settings/roles-page.tsx'
 import { useTask } from '../use-task.ts'
-import { AppFields, emptyDraft, fieldErrors, isSameDraft, misses, toJson } from './app-form.tsx'
+import { AppFields, emptyDraft, fieldErrors, isSameDraft, misses, toNewJson } from './app-form.tsx'
 import type { AppRole } from './apps.ts'
 import { KeyDialog } from './key-dialogs.tsx'
 import { appWords } from './words.ts'
@@ -18,7 +18,7 @@ export function NewAppPage() {
   const about = useApi<{ groups: Group[]; roles: AppRole[]; today: string }>('/apps')
   const [draft, setDraft] = useState(emptyDraft)
   const [tried, setTried] = useState(false)
-  const [made, setMade] = useState<{ id: string; key: string }>()
+  const [made, setMade] = useState<{ id: string; key: string | null }>()
   const { busy, run, error, problem } = useTask()
   const typed = useKeepTyped(!isSameDraft(draft, emptyDraft))
 
@@ -27,8 +27,8 @@ export function NewAppPage() {
     if (misses(draft)) return
     await run(async () => {
       const reason = { text: text.reasonNew, action: text.makeApp }
-      const json = toJson(draft, admin)
-      setMade(await api<{ id: string; key: string }>('/apps', { json, reason }))
+      const json = toNewJson(draft, admin)
+      setMade(await api<{ id: string; key: string | null }>('/apps', { json, reason }))
       typed.saved()
     })
   }
@@ -63,7 +63,7 @@ export function NewAppPage() {
       </Content>
       {made && (
         <KeyDialog
-          name={draft.name}
+          app={{ ...draft, id: made.id }}
           value={made.key}
           onClose={() => {
             toast({ title: text.made(draft.name) })

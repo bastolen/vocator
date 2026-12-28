@@ -50,7 +50,9 @@ On the same page you can let only [some IP addresses](ip-addresses.md) open Voca
 | `/setup` | The first account | Everyone, until there is a user. After that the address is free |
 | `/assets` | The logo, fonts, styles and scripts | Everyone |
 | `/media` | The pictures and icons in emails | Everyone who has the address of a picture. There is no list of them |
-| `/api/v1` | The [API](../api/start.md) for other systems | Apps with a key |
+| `/api/v1` | The [API](../api/start.md) for other systems | Apps with a key or a token |
+| `/api/oauth` | Where apps get a token of [OAuth](../api/oauth.md) | Apps with a secret, or with a code from a user |
+| `/.well-known/oauth-authorization-server` | Tells apps where OAuth is | Everyone |
 | `/api/health` | Tells a monitor whether Vocator works | Everyone |
 
 All other addresses are free for later, such as landing pages.

@@ -1,16 +1,24 @@
 import { createHash } from 'node:crypto'
-import type { ApiApp, ApiRequest, ApiSchema, Database, Permissions } from '@vocator/plugin-kit/server'
+import type {
+  ApiApp,
+  ApiRequest,
+  ApiSchema,
+  Database,
+  Permissions,
+  User,
+} from '@vocator/plugin-kit/server'
 import express, { Router, type ErrorRequestHandler, type Request, type Response } from 'express'
-import { sql, type Generated, type Kysely } from 'kysely'
+import { sql, type Generated, type Kysely, type SqlBool } from 'kysely'
 import { rangesCover } from './addresses.ts'
 import { refuse, sendProblem, type FieldError } from './api-errors.ts'
 import { describeApi } from './api-document.ts'
 import { apiTools } from './api-request.ts'
 import { coreRequests } from './api-requests.ts'
-import { hashKey } from './app-keys.ts'
+import { hashToken } from './app-keys.ts'
 import { readFields } from './contact-fields.ts'
-import type { PermissionGroup } from './permissions.ts'
-import { trustProxy } from './visitor.ts'
+import { hasReached } from './guards.ts'
+import { createUser, type PermissionGroup } from './permissions.ts'
+import { isSafe, trustProxy } from './visitor.ts'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -27,6 +35,11 @@ declare module '@vocator/plugin-kit/server' {
       language: string | null
       createdAt: Generated<Date>
       lastUsedAt: Date | null
+      /** An API key, or OAuth: for a `user`, or as a `system` without one. */
+      access: Generated<'key' | 'user' | 'system'>
+      /** Where a user goes back to, with OAuth. */
+      returnAddresses: Generated<string[]>
+      hasSecret: Generated<boolean>
     }
     appKeys: {
       hash: string
@@ -87,7 +100,6 @@ interface Options extends NonNullable<Parameters<typeof apiTools>[0]> {
  */
 export function createPublicApi({ db, groups, publicUrl, ...parts }: Options) {
   const requests: KnownRequest[] = []
-  const needsHttps = publicUrl.startsWith('https:')
   const router = Router({ caseSensitive: true })
   const routes = Router({ caseSensitive: true })
 
@@ -147,11 +159,12 @@ export function createPublicApi({ db, groups, publicUrl, ...parts }: Options) {
       ]
       routes[lower(request.method)](expressPath(request.path), (call, response, next) => {
         response.locals.request = request.key
-        const { may } = response.locals.app as ApiApp
+        const { may, user } = response.locals.app as ApiApp
         const missing = permissionsOf(request).find((permission) => !may(permission))
         if (missing) {
+          const who = user ? 'Both the app and the user need' : 'The app needs'
           throw refuse('not-allowed', {
-            detail: `The app needs the permission "${missing}" for this request.`,
+            detail: `${who} the permission "${missing}" for this request.`,
           })
         }
         if (request.body && !isJson(call)) throw refuse('not-json')
@@ -184,6 +197,7 @@ export function createPublicApi({ db, groups, publicUrl, ...parts }: Options) {
     /** What is not in the schema of the answer never leaves Vocator. */
     const run = async (from: Kysely<Database>) => {
       const result = await request.run({ app, ...input, db: from, address: call.ip, afterwards })
+      checkReach(request, app)
       if (!request.answer) return { status: 204 }
       const checked = await readWith(request.answer, result)
       if (checked.issues) {
@@ -200,7 +214,8 @@ export function createPublicApi({ db, groups, publicUrl, ...parts }: Options) {
       if (code === undefined) return { ...(await run(transaction)), again: false }
       const mine = {
         appId: app.id,
-        code: hash(code),
+        // Two users of the same app never get each other's answers.
+        code: hash(app.user ? `${app.user.id} ${code}` : code),
         request: request.key,
         content: hash(JSON.stringify([call.params, call.query, call.body ?? null])),
       }
@@ -242,6 +257,25 @@ export function createPublicApi({ db, groups, publicUrl, ...parts }: Options) {
     await finish(done)
   }
 
+  const owned = new Set(
+    groups.flatMap(({ permissions }) => permissions.filter(({ owned }) => owned).map(({ key }) => key)),
+  )
+
+  /**
+   * An answer without `app.reach` could show or change the items of others. This is an error in the
+   * code, and it undoes what the request changed.
+   */
+  function checkReach(request: KnownRequest, { user }: ApiApp) {
+    if (!user || request.reach === false) return
+    const forgotten = permissionsOf(request).find(
+      (key) => owned.has(key) && user.permissions[key] !== 'all' && !hasReached(user, key),
+    )
+    if (!forgotten) return
+    throw new Error(
+      `${request.key} answered without app.reach('${forgotten}', …) in a query, so it could show the items of others. For an answer without such items, give the request "reach: false".`,
+    )
+  }
+
   const handleError: ErrorRequestHandler = (error, _call, response, next) => {
     if (response.headersSent) return next(error)
     const { code, status } = sendProblem(response, explain(error))
@@ -250,7 +284,7 @@ export function createPublicApi({ db, groups, publicUrl, ...parts }: Options) {
 
   router.use(async (call, response, next) => {
     const counts = !requests.some((request) => request.unlimited && isFor(request, call))
-    await letIn(db, call, response, { needsHttps, counts })
+    await letIn(db, call, response, { publicUrl, counts })
     next()
   })
   router.use(routes)
@@ -271,13 +305,10 @@ async function letIn(
   db: Kysely<Database>,
   call: Request,
   response: Response,
-  { needsHttps, counts }: { needsHttps: boolean; counts: boolean },
+  { publicUrl, counts }: { publicUrl: string; counts: boolean },
 ) {
   const started = performance.now()
-  // On this computer or in this network, the web server in front of Vocator can be left out. That is
-  // only for an address with http, such as during development.
-  const isSafe = call.secure || (!needsHttps && trustProxy(call.socket.remoteAddress, 0) && !call.get('X-Forwarded-Proto'))
-  if (!isSafe) throw refuse('https-needed')
+  if (!isSafe(call, publicUrl)) throw refuse('https-needed')
   const key = call.get('Authorization')?.match(/^Bearer +(\S+) *$/i)?.[1]
   if (!key) throw refuse('key-missing')
 
@@ -291,28 +322,53 @@ async function letIn(
     addresses: string[]
     expired: boolean
     unseen: boolean
+    tokenKnown: boolean
+    tokenEnded: boolean
+    user: PersonOfToken | null
   }>`
     select
       (select ceil(extract(epoch from blocked_until - now()))::int from wrong_keys
         where address = ${from ?? ''} and blocked_until > now()) as wait,
-      apps.id, name, permissions, per_minute, addresses,
-      coalesce(expires_at <= now(), false) as expired,
-      coalesce(last_used_at < now() - interval '1 minute', true) as unseen
-    from (select ${hashKey(key) ?? ''} as hash) sent
+      apps.id, apps.name, apps.permissions, per_minute, addresses,
+      coalesce(apps.expires_at <= now(), false) as expired,
+      coalesce(apps.last_used_at < now() - interval '1 minute', true) as unseen,
+      token.token is not null as token_known,
+      coalesce(token.expires_at <= now(), false) as token_ended,
+      to_jsonb(person) as user
+    from (select ${hashToken(key)} as hash) sent
     left join app_keys on app_keys.hash = sent.hash and (stops_at is null or stops_at > now())
-    left join apps on apps.id = app_id`.execute(db)
+    left join oauth_access_tokens as token on token.token = sent.hash
+    left join lateral (
+      select users.id, users.name, email, role_id, roles.name as role, admin,
+        roles.permissions as may,
+        coalesce(consent.last_used_at < now() - interval '1 minute', true) as unseen
+      from users
+      join roles on roles.id = role_id
+      -- Someone can disconnect the app, or be switched off.
+      join oauth_consents as consent on consent.user_id = users.id and consent.client_id = token.client_id
+      where users.id = token.user_id and active
+    ) person on true
+    -- The secret of an app with OAuth is no key, and one that acts for a user does nothing without them.
+    left join apps on case access
+      when 'key' then apps.id = app_id
+      when 'system' then apps.id = token.client_id
+      else apps.id = token.client_id and person.id is not null end`.execute(db)
   const { wait, id, expired, unseen, permissions, perMinute, addresses, name } = rows[0]!
+  const { tokenKnown, tokenEnded, user: person } = rows[0]!
   if (wait) throw refuse('too-many-wrong-keys', { wait })
   if (!id) {
-    if (from) await countWrongKey(db, from)
+    // A user disconnected the app, and it did not know that yet. That is no guess.
+    if (from && !tokenKnown) await countWrongKey(db, from)
     throw refuse('key-unknown')
   }
 
-  const app: ApiApp = {
-    ...{ id, name, permissions: Object.keys(permissions) },
-    may: (permission) => Object.hasOwn(permissions, permission),
-  }
-  response.locals.app = app
+  response.locals.app = person
+    ? appFor(person, { id, name, permissions })
+    : ({
+        ...{ id, name, permissions: Object.keys(permissions) },
+        may: (permission) => Object.hasOwn(permissions, permission),
+        reach: () => sql<SqlBool>`true`,
+      } satisfies ApiApp)
   const { requests, left } = counts ? await count(db, id) : { requests: 0, left: 0 }
   // After the limit, one line for each minute says enough. The rest would only fill up the log.
   if (requests <= perMinute + 1) {
@@ -337,8 +393,34 @@ async function letIn(
       update apps set last_used_at = now()
       where id = ${id} and coalesce(last_used_at < now() - interval '1 minute', true)`.execute(db)
   }
+  if (person?.unseen) {
+    await sql`
+      update oauth_consents set last_used_at = now()
+      where client_id = ${id} and user_id = ${person.id}`.execute(db)
+  }
   if (expired) throw refuse('app-expired')
+  if (tokenEnded) throw refuse('token-ended')
   if (addresses.length && !rangesCover(addresses, call.ip)) throw refuse('address-refused')
+}
+
+interface PersonOfToken extends Pick<User, 'id' | 'name' | 'email' | 'roleId' | 'role' | 'admin'> {
+  /** What their role may do. */
+  may: Permissions
+  unseen: boolean
+}
+
+/** An app that acts for a user may do what both of them may do now. */
+function appFor(
+  { may, admin, unseen, ...person }: PersonOfToken,
+  { id, name, permissions }: { id: string; name: string; permissions: Permissions },
+): ApiApp {
+  const both: Permissions = {}
+  for (const key of Object.keys(permissions)) {
+    const reach = admin ? 'all' : may[key]
+    if (reach) both[key] = reach
+  }
+  const user = createUser({ ...person, admin: false, permissions: both })
+  return { id, name, user, permissions: Object.keys(both), may: user.may, reach: user.reach }
 }
 
 /** Counts the request in this minute, also when several copies of Vocator run. */

@@ -51,6 +51,7 @@ import { securityHeaders } from './headers.ts'
 import { createMail, openMailSettings, type SendMail } from './mail.ts'
 import { pluginProvider } from './mail-providers.ts'
 import { mailRouter } from './mail-routes.ts'
+import { connectRouter, oauthPlaces, tokenRouter } from './oauth.ts'
 import { adminOnly, createAllow, listPermissions } from './permissions.ts'
 import { patternsRouter } from './patterns.ts'
 import { createPublicApi } from './public-api.ts'
@@ -197,6 +198,12 @@ export async function createApp({
   app.use(['/auth/api/emails', '/auth/api/patterns', '/auth/api/forms'], express.json({ limit: '2mb' }))
   app.use('/auth/api', express.json())
 
+  // Apps get their tokens here, from any address. They prove who they are with a code and a secret.
+  app.use('/api/oauth', tokenRouter({ db, auth, publicUrl }))
+  app.get('/.well-known/oauth-authorization-server', (_request, response) => {
+    response.json(oauthPlaces(publicUrl))
+  })
+
   app.get('/api/health', async (_request, response) => {
     await sql`select 1`.execute(db)
     response.json({ status: 'ok' })
@@ -301,6 +308,7 @@ export async function createApp({
     ...{ country: country.current, checkFew: checkNow, plugins: maker.plugins, activityDays },
     ...{ auth, mail },
   })
+  api.use('/connect', connectRouter({ db, auth, allow, groups, publicUrl }))
   api.use('/apps', appsRouter({ db, allow, confirmChanges, groups, publicApi, publicUrl, timeZone: zone }))
   api.use('/general', generalRouter({ db, allow, timeZone, country, checkFew: checkNow }))
   api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings }))

@@ -1,34 +1,45 @@
 import { KeyIcon } from '@phosphor-icons/react'
 import { api } from '@vocator/plugin-kit/screen'
-import { Button, Code, DeleteDialog, Dialog, Notice, Radios, useWords } from '@vocator/ui-kit'
+import { Button, Code, DeleteDialog, Dialog, Notice, Radios } from '@vocator/ui-kit'
 import { useState } from 'react'
 import { useTask } from '../use-task.ts'
-import type { App } from './apps.ts'
-import { appWords } from './words.ts'
+import { useAppWords, type App } from './apps.ts'
 
 /** The only time that anyone sees the key. It is never in the address or in the history. */
 export function KeyDialog({
-  name,
+  app,
   value,
   onClose,
 }: {
-  name: string
-  value: string
+  app: Pick<App, 'id' | 'name' | 'access'>
+  /** Empty for an app without a secret. */
+  value: string | null
   onClose: () => void
 }) {
-  const text = useWords(appWords)
+  const text = useAppWords(app.access)
   return (
     <Dialog
       open
       width="medium"
       icon={KeyIcon}
-      title={text.keyTitle(name)}
-      intro={text.keyText}
+      title={value ? text.keyTitle(app.name) : text.idTitle(app.name)}
+      intro={value ? text.keyText : text.idText}
       onClose={onClose}
-      actions={<Button onClick={onClose}>{text.keyDone}</Button>}
+      actions={<Button onClick={onClose}>{value ? text.keyDone : text.done}</Button>}
     >
-      <Code label={text.copyKey}>{value}</Code>
-      <p className="text-text-muted">{text.keySafe}</p>
+      {app.access !== 'key' && (
+        <div>
+          <h3 className="mb-1.5 font-semibold">{text.clientId}</h3>
+          <Code label={text.copyOf(text.clientId)}>{app.id}</Code>
+        </div>
+      )}
+      {value && (
+        <div>
+          {app.access !== 'key' && <h3 className="mb-1.5 font-semibold">{text.about}</h3>}
+          <Code label={text.copyKey}>{value}</Code>
+        </div>
+      )}
+      {value && <p className="text-text-muted">{text.keySafe}</p>}
     </Dialog>
   )
 }
@@ -42,7 +53,7 @@ export function NewKeyDialog({
   onClose: () => void
   onMade: (key: string) => void
 }) {
-  const text = useWords(appWords)
+  const text = useAppWords(app.access)
   const [oldKey, setOldKey] = useState<'stop' | 'day'>('stop')
   const { busy, run, problem } = useTask()
 
@@ -93,7 +104,7 @@ export function DeleteAppDialog({
   onClose: () => void
   onDeleted: () => void
 }) {
-  const text = useWords(appWords)
+  const text = useAppWords(app.access)
   const { busy, run, problem } = useTask()
   return (
     <DeleteDialog

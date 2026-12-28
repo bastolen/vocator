@@ -1,5 +1,6 @@
 import type { IncomingMessage } from 'node:http'
 import { BlockList, isIP } from 'node:net'
+import type { Request } from 'express'
 
 /** This computer and the network it is in, where a proxy such as Caddy runs. */
 const nearby = new BlockList()
@@ -38,6 +39,17 @@ export function addressInHeader(request: IncomingMessage, name: string) {
   if (typeof value !== 'string' || !trustProxy(connectionOf(request), 0)) return undefined
   return normalAddress(value.split(',').at(-1)!.trim())
 }
+
+/**
+ * Whether nobody can read along with a request of an app. On this computer or in this network, the web
+ * server in front of Vocator can be left out. That is only for an address with http, such as during
+ * development.
+ */
+export const isSafe = (request: Request, publicUrl: string) =>
+  request.secure ||
+  (!publicUrl.startsWith('https:') &&
+    trustProxy(request.socket.remoteAddress, 0) &&
+    !request.get('X-Forwarded-Proto'))
 
 /** The visitor's address. `source` is the name of a header, or `connection`. */
 export const addressOfVisitor = (request: IncomingMessage, source: string) =>

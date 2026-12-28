@@ -237,7 +237,7 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
       await oneSegment(db, id, new Set())
       if ((await findClosed(db, app, tools.rules)).has(id)) throw notAllowed()
       const [from] = readCursor(after, z.tuple([z.uuid()])) ?? []
-      const rows = await readContacts(db)
+      const rows = await readContacts(db, app)
         .leftJoin('segmentMembers as member', (join) =>
           join.onRef('member.contactId', '=', 'contacts.id').on('member.segmentId', '=', id),
         )
@@ -311,6 +311,7 @@ export const segmentRequests = (tools: ApiTools): Record<string, ApiRequest> => 
           .where('id', '=', id)
           // An anonymous visitor is no contact yet, so they cannot be in a segment.
           .where('known', '=', true)
+          .where(app.reach('contacts.view', 'contacts.ownerId'))
           .forKeyShare()
           .executeTakeFirst()
         if (!contact) {
