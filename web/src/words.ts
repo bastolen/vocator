@@ -117,6 +117,9 @@ const en = {
     'moment-far': 'Choose a moment within a year.',
     'bad-pace': 'Fill in a whole number from 1 to 1,000.',
     'campaign-live': 'A campaign that is live or that people are in uses this. Stop it first.',
+    'campaign-not-live': 'Nothing happens in this campaign now.',
+    'plan-past': 'This moment is over. Choose another one.',
+    'end-early': 'The end has to be after the start.',
     'campaign-problems': 'Something is still missing in this campaign.',
     'segment-in-use': 'Another segment has a rule about this one, so you cannot delete it.',
     'segment-circle':
@@ -871,6 +874,9 @@ const nl: typeof en = {
     'bad-pace': 'Vul een heel getal in van 1 tot 1.000.',
     'campaign-live':
       'Een campagne die live is of waar mensen in zitten, gebruikt dit. Stop die eerst.',
+    'campaign-not-live': 'Er gebeurt nu niets in deze campagne.',
+    'plan-past': 'Dit moment is voorbij. Kies een ander.',
+    'end-early': 'Het einde moet na het begin zijn.',
     'campaign-problems': 'Er ontbreekt nog iets in deze campagne.',
     'segment-in-use':
       'Een ander segment heeft een regel over dit segment, dus je kunt het niet verwijderen.',

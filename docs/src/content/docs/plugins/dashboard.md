@@ -132,7 +132,7 @@ addAttention('unpaid', {
 | Setting | What it is for |
 | --- | --- |
 | `level` | `bad` when something does not work, `warning` when it soon will not, and `info` for the rest. The worst comes first |
-| `icon` | `command`, `import`, `file`, `people`, `email`, `key`, `money`, `calendar`, `connection` or `warning` |
+| `icon` | `command`, `import`, `file`, `people`, `email`, `key`, `money`, `calendar`, `connection`, `campaign` or `warning` |
 | `text` and `texts` | What is going on, in a few words, and in other languages |
 | `detail` and `details` | One line that helps. It is not there on a phone |
 | `values` | What comes in the place of `{count}`: a text, a number, a moment as `{ at: date }`, or code as `{ code: 'text' }` |

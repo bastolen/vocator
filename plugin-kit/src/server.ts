@@ -574,7 +574,7 @@ export type DashboardPart<Data = unknown> = DashboardSource<Data>
 
 /** The icons for something that needs attention. */
 export type AttentionIcon =
-  'command' | 'import' | 'file' | 'form' | 'people' | 'email' | 'key' | 'money' | 'calendar' | 'connection' | 'warning'
+  'command' | 'import' | 'file' | 'form' | 'people' | 'email' | 'key' | 'money' | 'calendar' | 'connection' | 'campaign' | 'warning'
 
 /** Something under "Needs attention" on the dashboard. */
 export interface AttentionRow {

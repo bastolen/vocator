@@ -155,10 +155,35 @@ it. Open one to see its steps.
 
 While a campaign is live, you cannot delete it, or an email, form, segment, contact field or other campaign that it uses.
 
+### Go live later, and end
+
+Under **When** you choose between now and a date and time. The version that is planned does not change any more, and you
+cannot delete what it uses. At the top of the campaign you see when it goes live, and **Cancel plan** takes that back. There
+is one plan at a time: another one takes its place.
+
+With an **End date**, nobody new starts after that moment. Whoever is in the campaign then finishes it. The end belongs to
+the version, so for the next version you choose it again.
+
+Dates and times are in the [time zone](../install/settings.md) of Vocator. The version goes live within a minute or so after the time, when
+[`campaign:run`](../install/commands.md#do-the-steps-of-campaigns) runs every minute.
+
+### Pause
+
+**Pause** holds everything: nobody goes on to a next step, and nobody new starts. An email that is already on its way still
+goes out. Vocator keeps who sends the form meanwhile. You can still change the draft, and put a new version live. The
+campaign stays paused until someone continues it.
+
+**Continue** asks two things:
+
+- **Waits that ended during the pause.** With **Keep the times as they are**, whoever waited long enough goes on right
+  away. With **Wait longer**, every wait lasts longer by the time of the pause, also one until a date.
+- **Form entries that were kept.** They start now, and their waits count from now. Or you leave them out, and they
+  never start this campaign.
+
 ### Stop
 
 **Stop** makes sure that nobody starts any more. You choose whether the people in it finish or leave right away. You can put
-the campaign live again later.
+the campaign live again later. **Stop** also cancels a plan.
 
 ### When something goes wrong
 
@@ -166,11 +191,26 @@ A step that fails, for example because a mail service does not answer, is tried 
 then less and less often, for a day. After that, this person stays where they are, and the campaign says how many times
 that happened. Someone without an email address, or who unsubscribed, goes on with the next step.
 
+**See what does not work** shows every step where people stay, who they are, and why. For one person or for everyone at that
+step, you choose:
+
+- **Try again**, for example after you changed the key of the mail service
+- **Skip step**: they go on with the next one. At a split, they take the last path
+- **End run**: they leave the campaign. This cannot be undone
+
+You need **Run** for that. Someone whom you may not see has no name in the list, but the buttons for everyone count for them
+too.
+
+When a step does not work for 20 people or more within an hour, and for more people than it works for, Vocator **pauses the
+campaign by itself**. Whoever put it live gets an email. When that person has no access any more, the administrators get it. The
+campaign is also on the [dashboard](dashboard.md). Solve what is wrong, choose **Try all again**, and continue the
+campaign.
+
 ## In the timeline
 
 The [timeline](contacts.md#timeline-and-notes) of a contact says which campaign this person started, and why. **Show steps**
 shows what they got, which path they took and why. When a path depends on a sensitive field, only people who may see that
-field see which path it was.
+field see which path it was. A step that someone skipped says so.
 
 ## As a list
 

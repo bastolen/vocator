@@ -4,8 +4,15 @@ import type { CampaignContent, CampaignStep, WaitSettings } from './campaign-con
 import { waysOf, type Way } from './campaign-paths.ts'
 import type { CampaignSteps } from './campaign-steps.ts'
 import { momentOf, nextAllowed } from './campaign-time.ts'
+import {
+  changeWhatIsDue,
+  endWhatIsOver,
+  pauseWhenManyFail,
+  tellAboutPauses,
+} from './campaign-pauses.ts'
 import { addEvent } from './contact-events.ts'
 import type { FieldType, FieldValue } from './field-types.ts'
+import type { Mail } from './mail.ts'
 import type { Kind } from './rules.ts'
 import { TimeZone } from './time-zone.ts'
 
@@ -24,8 +31,9 @@ export interface Context {
   }
 }
 
-/** Why a run ended: at the end of a path, at a step, or because someone stopped it. */
-export type EndReason = 'end' | 'leave' | 'stopped' | 'new-version'
+/** Why a run ended: at the end of a path, at a step, or because someone stopped it. `failed` is for one
+ * that someone ended because a step did not work. */
+export type EndReason = 'end' | 'leave' | 'stopped' | 'new-version' | 'failed'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -39,6 +47,16 @@ declare module '@vocator/plugin-kit/server' {
       liveByName: string | null
       liveAt: Generated<Date>
       gone: Generated<number>
+      endsAt: Date | null
+      language: string | null
+    }
+    campaignKeptStarts: {
+      id: Generated<string>
+      campaignId: string
+      contactId: string
+      context: Context
+      once: string
+      at: Generated<Date>
     }
     campaignRuns: {
       id: Generated<string>
@@ -54,6 +72,8 @@ declare module '@vocator/plugin-kit/server' {
       failingSince: Date | null
       problem: string | null
       failed: Generated<boolean>
+      failedAt: Date | null
+      skip: Generated<boolean>
       endedAt: Date | null
       reason: EndReason | null
     }
@@ -73,6 +93,8 @@ export interface StepDetails {
   sent?: string
   status?: string
   problem?: string
+  /** Someone let the run go on without this step. */
+  skipped?: true
 }
 
 /** What a step says after it was the turn of someone. */
@@ -102,6 +124,8 @@ interface Options {
   db: Kysely<Database>
   steps: CampaignSteps
   timeZone: () => Promise<string>
+  mail: Mail
+  publicUrl: string
 }
 
 interface Start {
@@ -114,12 +138,12 @@ interface Start {
 type Run = Pick<
   Database['campaignRuns'],
   'campaignId' | 'versionId' | 'contactId' | 'context' | 'failingSince'
-> & { id: string; step: string; tries: number; name: string }
+> & { id: string; step: string; tries: number; name: string; skip: boolean }
 
 export type CampaignRuns = ReturnType<typeof createCampaignRuns>
 
 /** Lets contacts go through campaigns that are live. */
-export function createCampaignRuns({ db, steps, timeZone }: Options) {
+export function createCampaignRuns({ db, steps, timeZone, mail, publicUrl }: Options) {
   /** The time zone of someone, or that of Vocator when it is not known. */
   async function zoneOf(fields: Record<string, unknown>, isOwn: boolean | undefined) {
     const own = isOwn && TimeZone.safeParse(fields.time_zone)
@@ -152,19 +176,76 @@ export function createCampaignRuns({ db, steps, timeZone }: Options) {
 
   /**
    * Starts the campaigns that begin with this form. Give it the transaction that saves the entry. No
-   * step happens here, so a visitor never waits for a campaign.
+   * step happens here, so a visitor never waits for a campaign. During a pause, it is only kept.
    */
   async function startWithForm(db: Kysely<Database>, form: string, start: Start) {
     const campaigns = await db
       .selectFrom('campaigns')
-      .innerJoin('campaignVersions', 'campaignVersions.id', 'liveVersion')
-      .select(['campaigns.id', 'name', 'campaignVersions.id as versionId', 'content'])
+      // The command can be a little later than the moment that someone planned.
+      .innerJoin('campaignVersions', (join) =>
+        join.on(
+          'campaignVersions.id',
+          '=',
+          sql<string>`case when planned_for <= now() then planned_version else live_version end`,
+        ),
+      )
+      .select(['campaigns.id', 'name', 'campaignVersions.id as versionId', 'content', 'pausedAt'])
+      .where((row) => row.or([row('endsAt', 'is', null), row('endsAt', '>', sql<Date>`now()`)]))
       .where(sql<string>`content #>> '{start,form}'`, '=', form)
       .orderBy('campaigns.id')
       // Someone who stops it now waits, and then sees this run too.
       .forShare('campaigns')
       .execute()
-    for (const campaign of campaigns) await startOne(db, campaign, start)
+    for (const { pausedAt, ...campaign } of campaigns) {
+      if (pausedAt) await keep(db, campaign.id, start)
+      else await startOne(db, campaign, start)
+    }
+  }
+
+  const keep = (db: Kysely<Database>, campaignId: string, start: Start) =>
+    db
+      .insertInto('campaignKeptStarts')
+      .values({ campaignId, ...start })
+      .onConflict((conflict) => conflict.doNothing())
+      .execute()
+
+  /** Starts what was kept during a pause, for the campaigns that go on. */
+  async function startKept(signal: AbortSignal) {
+    let last = '00000000-0000-0000-0000-000000000000'
+    while (!signal.aborted) {
+      const found = await db
+        .selectFrom('campaignKeptStarts')
+        .innerJoin('campaigns', 'campaigns.id', 'campaignId')
+        .innerJoin('campaignVersions', 'campaignVersions.id', 'liveVersion')
+        .select(['campaignKeptStarts.id', 'campaigns.id as campaignId', 'name'])
+        .select(['campaignVersions.id as versionId', 'content'])
+        .where('campaignKeptStarts.id', '>', last)
+        .where('pausedAt', 'is', null)
+        .orderBy('campaignKeptStarts.id')
+        .limit(1)
+        .executeTakeFirst()
+      if (!found) return
+      const { id, campaignId, name, versionId, content } = found
+      last = id
+      await db.transaction().execute(async (transaction) => {
+        // Someone can have paused or stopped it again.
+        const { pausedAt, liveVersion } = await transaction
+          .selectFrom('campaigns')
+          .select(['pausedAt', 'liveVersion'])
+          .where('id', '=', campaignId)
+          .forShare()
+          .executeTakeFirstOrThrow()
+        if (pausedAt || liveVersion !== versionId) return
+        const kept = await transaction
+          .deleteFrom('campaignKeptStarts')
+          .where('id', '=', id)
+          .returning(['contactId', 'context', 'once'])
+          .executeTakeFirst()
+        // The version that is live now can start with another form.
+        if (!kept || kept.context.entry?.form.id !== content.start.form) return
+        await startOne(transaction, { id: campaignId, name, versionId, content }, kept)
+      })
+    }
   }
 
   async function startOne(
@@ -214,6 +295,13 @@ export function createCampaignRuns({ db, steps, timeZone }: Options) {
     const way = ways.get(at)
     try {
       if (!way) throw new CannotGoOn('This step is not in the campaign.')
+      if (run.skip) {
+        // Nobody chose a path, so it is the last one, which is for everyone else.
+        const path = way.paths && Object.keys(way.paths).at(-1)
+        const next = path === undefined ? way.next : way.paths![path]
+        await go(run, { path, details: { skipped: true } }, next, ways, content)
+        return 'done'
+      }
       const { step } = way
       // It can be later than it had to be, such as after a problem or when nothing ran for a while.
       const allowed = await allowedAt(step, contactId)
@@ -286,7 +374,8 @@ export function createCampaignRuns({ db, steps, timeZone }: Options) {
           ? undefined
           : 'end'
       await isStill(transaction, run)
-        .set({ tries: 0, failingSince: null, problem: null, step: following?.id ?? null })
+        .set({ tries: 0, failingSince: null, problem: null, failedAt: null, skip: false })
+        .set({ step: following?.id ?? null })
         .set({
           dueAt: following ? await dueAt(transaction, following, now.contactId, run.context) : null,
         })
@@ -308,9 +397,10 @@ export function createCampaignRuns({ db, steps, timeZone }: Options) {
     const problem = (error instanceof Error ? error.message : String(error)).slice(0, 500)
     if (!(error instanceof CannotGoOn)) console.error(`A step of the run ${run.id} failed.`, error)
     await isStill(db, run)
-      .set({ tries, failingSince: since, problem, failed: isOver })
+      .set({ tries, failingSince: since, problem, failed: isOver, failedAt: new Date() })
       .set(isOver ? {} : { dueAt: next })
       .execute()
+    await pauseWhenManyFail(db, run)
     return 'failed' as const
   }
 
@@ -321,15 +411,19 @@ export function createCampaignRuns({ db, steps, timeZone }: Options) {
     async run(signal: AbortSignal, log: Pick<Console, 'log' | 'error'>) {
       const known = new Map<string, { content: CampaignContent; ways: Map<string, Way> }>()
       const counts = { done: 0, failed: 0, later: 0 }
+      await changeWhatIsDue(db)
+      await startKept(signal)
+      if (!signal.aborted) await endWhatIsOver(db)
       while (!signal.aborted) {
         const run = await db
           .selectFrom('campaignRuns')
           .innerJoin('campaigns', 'campaigns.id', 'campaignId')
           .select(['campaignRuns.id', 'campaignId', 'versionId', 'contactId', 'context', 'name'])
-          .select(['step', 'tries', 'failingSince'])
+          .select(['step', 'tries', 'failingSince', 'skip'])
           .where('dueAt', '<=', sql<Date>`clock_timestamp()`)
           .where('endedAt', 'is', null)
           .where('failed', '=', false)
+          .where('pausedAt', 'is', null)
           .where('step', 'is not', null)
           .orderBy('dueAt')
           .limit(1)
@@ -349,10 +443,12 @@ export function createCampaignRuns({ db, steps, timeZone }: Options) {
         counts[await advance(run, version.ways, version.content)]++
       }
       const { done, failed } = counts
+      const isTold = await tellAboutPauses(db, { mail, publicUrl })
       log.log(done || failed ? `Did ${done} steps of campaigns.` : 'No step of a campaign was due.')
       if (failed) log.error(`Did not work: ${failed}. Those are tried again, or wait for someone.`)
       if (signal.aborted) log.log('Stopped. The next time goes on from here.')
-      return !failed
+      if (!isTold) log.error('Could not send an email about a campaign that paused. The next time tries again.')
+      return !failed && isTold
     },
   }
 }

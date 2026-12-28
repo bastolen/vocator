@@ -254,9 +254,9 @@ async function brokenCommands({ db }: LoadTools): Promise<AttentionRow[]> {
           and start_at < now() - interval '10 minutes'
       )),
       ('campaign:run', exists (
-        select from campaign_runs
+        select from campaign_runs join campaigns on campaigns.id = campaign_id
         where due_at < now() - interval '10 minutes' and ended_at is null and not failed
-          and step is not null
+          and step is not null and paused_at is null
       )),
       ('segment:update', exists (
         select from segments where updated_at is null or rules_changed_at > updated_at
@@ -393,6 +393,48 @@ async function pausedBroadcasts({ db }: LoadTools): Promise<AttentionRow[]> {
   })
 }
 
+/** Campaigns that are paused, and the ones where people stay at a step that does not work. */
+async function stuckCampaigns({ db }: LoadTools): Promise<AttentionRow[]> {
+  const { rows } = await sql<{
+    id: string
+    name: string
+    pausedAt: Date | null
+    byItself: boolean
+    failed: number
+  }>`
+    select id, name, paused_at, pause_reason is not null as by_itself, failed
+    from campaigns cross join lateral (
+      select count(*)::int as failed from campaign_runs
+      where campaign_id = campaigns.id and ended_at is null and failed
+    ) runs
+    where paused_at is not null or failed > 0
+    order by by_itself desc, paused_at is null, lower(name) limit 100`.execute(db)
+  return rows.map(({ id, name, pausedAt, byItself, failed }): AttentionRow => {
+    const page: Pick<AttentionRow, 'icon' | 'to' | 'action' | 'actions'> = {
+      ...{ icon: 'campaign', to: `/campaigns/${id}` },
+      ...{ action: 'Open campaign', actions: { nl: 'Campagne openen' } },
+    }
+    if (pausedAt) {
+      return {
+        ...{ ...page, level: byItself ? 'bad' : 'info' },
+        ...{ text: '{name} is paused', texts: { nl: '{name} is gepauzeerd' } },
+        detail: byItself ? '{when}. A step did not work for many people.' : '{when}.',
+        details: { nl: byItself ? '{when}. Een stap werkte bij veel mensen niet.' : '{when}.' },
+        values: { name, when: { at: pausedAt } },
+      }
+    }
+    const isOne = failed === 1
+    return {
+      ...{ ...page, level: 'warning', values: { name, count: failed } },
+      ...{ text: 'A step of {name} does not work', texts: { nl: 'Een stap van {name} werkt niet' } },
+      detail: isOne ? '{count} run stays there.' : '{count} runs stay there.',
+      details: {
+        nl: isOne ? '{count} doorloop blijft daar staan.' : '{count} doorlopen blijven daar staan.',
+      },
+    }
+  })
+}
+
 /** Counting on would take long, and more than this says enough. */
 const mostDuplicates = 10_000
 
@@ -467,6 +509,7 @@ export const coreAttention = (): Source<AttentionRow[]>[] => [
   },
   { id: 'attention/form-entries', version: '1', permission: 'entries.view', load: failedEntries },
   { id: 'attention/broadcasts', version: '1', permission: 'emails.view', load: pausedBroadcasts },
+  { id: 'attention/campaigns', version: '1', permission: 'campaigns.view', load: stuckCampaigns },
   {
     ...{ id: 'attention/duplicates', version: '1', permission: 'contacts.view' },
     ...{ dependsOn: ['contacts.sensitive'], load: possibleDuplicates },

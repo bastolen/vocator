@@ -104,13 +104,27 @@ interface Options {
 const nobody = { runs: 0, people: 0, runsNow: 0, peopleNow: 0, failed: 0 }
 const draftOnly = {
   ...{ status: 'draft', version: null, liveAt: null, stoppedAt: null, changed: true },
+  ...{ next: 1, plan: null, endsAt: null, pause: null },
   counts: nobody,
 }
 const counts = { runs: 1200, people: 1100, runsNow: 40, peopleNow: 39, failed: 0 }
-const isLive = { ...draftOnly, status: 'live', version: 2, counts }
+const isLive = { ...draftOnly, status: 'live', version: 2, next: 3, counts }
 const versions = [
   { number: 2, liveAt: '2026-12-03T10:00:00Z', liveBy: 'Noor', isLive: true, ...counts },
   { number: 1, liveAt: '2026-12-01T10:00:00Z', liveBy: null, isLive: false, ...nobody },
+]
+
+const failedSteps = [
+  {
+    ...{ version: 2, runs: 2, step: { id: 'one', type: 'email', settings: { email: 'hello' } } },
+    people: [
+      {
+        ...{ run: 'run-1', problem: 'key', failedAt: '2026-12-04T10:00:00Z' },
+        contact: { id: 'ada', name: 'Ada Jansen' },
+      },
+      { run: 'run-2', problem: null, failedAt: null, contact: null },
+    ],
+  },
 ]
 
 async function open({ steps = usual, may = () => true, search = '', ...options }: Options = {}) {
@@ -125,10 +139,11 @@ async function open({ steps = usual, may = () => true, search = '', ...options }
       copies.push(JSON.parse(String(request?.body)))
       return Response.json({ id: 'copy' })
     }
-    const [, action] = String(path).match(/\/(live|stop)$/) ?? []
+    const [, action] = String(path).match(/\/(live|stop|pause|continue|failed|plan)$/) ?? []
+    if (action === 'failed' && !request?.body) return Response.json(failedSteps)
     if (action) {
-      asked.push({ action, ...JSON.parse(String(request?.body)) })
-      return Response.json({ version: 3 })
+      asked.push({ action, ...JSON.parse(String(request?.body ?? '{}')) })
+      return Response.json({ version: 3, runs: 2 })
     }
     if (String(path).endsWith('/versions')) return Response.json(options.state ? versions : [])
     if (String(path).includes('/versions/')) {
@@ -634,4 +649,69 @@ test('rules can be about another campaign, and compare an answer with the contac
     const { paths } = saved!.steps[1]!.settings as { paths: any[] }
     expect(paths[0].rules.rules).toEqual([rules[0], { ...rules[1], is: 'differs' }])
   })
+})
+
+test('someone pauses a campaign, and chooses what happens when it goes on', async () => {
+  await open({ state: isLive })
+  await page.getByRole('button', { name: 'Pause' }).click()
+  await vi.waitFor(() => expect(asked).toEqual([{ action: 'pause' }]))
+  await expect.element(page.getByText('The campaign is paused')).toBeVisible()
+})
+
+const pause = { at: '2026-12-05T10:00:00Z', by: 'Noor', reason: null, waited: 12, kept: 1 }
+
+test('a paused campaign says who did it, and asks about waits and kept entries', async () => {
+  await open({ state: { ...isLive, status: 'paused', pause } })
+  await expect.element(page.getByText(/Paused since .* by .*Noor/)).toBeVisible()
+  expect(document.querySelector('[data-page]')?.getAttribute('data-page')).toBe('white')
+  await page.getByRole('button', { name: 'Continue' }).click()
+  const dialog = page.getByRole('dialog')
+  await expect.element(dialog.getByText('The waits of 12 runs ended during the pause')).toBeVisible()
+  await dialog.getByText('Wait longer').click()
+  await dialog.getByText('Leave them out').click()
+  await dialog.getByRole('button', { name: 'Continue' }).click()
+  await vi.waitFor(() =>
+    expect(asked).toEqual([{ action: 'continue', waitLonger: true, startKept: false }]),
+  )
+})
+
+test('failed runs can be tried again together, or ended one by one', async () => {
+  const reason = { version: 2, step: 'one', failed: 1200 }
+  await open({ state: { ...isLive, status: 'paused', pause: { ...pause, by: null, reason } } })
+  await expect.element(page.getByText(/a step did not work for 1,200 runs/)).toBeVisible()
+  await page.getByRole('button', { name: 'See what does not work' }).click()
+  await expect.element(page.getByText(/The mail service does not know the key/)).toBeVisible()
+  await expect.element(page.getByText('Someone you cannot see')).toBeVisible()
+  await page.getByRole('button', { name: 'Try all again' }).click()
+  const all = { version: 2, step: 'one' }
+  await vi.waitFor(() => expect(asked).toEqual([{ action: 'failed', what: 'again', which: all }]))
+  await page.getByRole('button', { name: 'More for Ada Jansen' }).click()
+  await page.getByRole('menuitem', { name: 'End run' }).click()
+  // That cannot be undone, so it asks first.
+  expect(asked).toHaveLength(1)
+  await page.getByRole('dialog', { name: 'End this run?' }).getByRole('button', { name: 'End run' }).click()
+  await vi.waitFor(() =>
+    expect(asked[1]).toEqual({ action: 'failed', what: 'end', which: { run: 'run-1' } }),
+  )
+})
+
+test('a version can go live later, but not without a date', async () => {
+  await open({ state: isLive, search: '?version=draft' })
+  await page.getByRole('button', { name: 'Put live' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByText('At a date and time').click()
+  await dialog.getByRole('button', { name: 'Plan' }).click()
+  await expect.element(dialog.getByText('Fill in a date and a time.')).toBeVisible()
+  expect(asked).toEqual([])
+})
+
+test('someone cancels a plan', async () => {
+  const plan = { version: 3, at: '2027-02-01T08:00:00Z' }
+  await open({ state: { ...isLive, plan } })
+  await expect.element(page.getByText(/Version 3 goes live on/)).toBeVisible()
+  await expect
+    .element(page.getByRole('link', { name: 'Open Version 3' }))
+    .toHaveAttribute('href', expect.stringContaining('version=3'))
+  await page.getByRole('button', { name: 'Cancel plan' }).click()
+  await vi.waitFor(() => expect(asked).toEqual([{ action: 'plan' }]))
 })

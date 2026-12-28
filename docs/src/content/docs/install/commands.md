@@ -75,7 +75,7 @@ general settings for this page, and nobody can start a command there.
 | Without this command | What happens |
 | --- | --- |
 | `email:send` | Broadcasts in the background and planned ones do not start. An email that the mail service did not take the first time never goes out |
-| `campaign:run` | People start a campaign, but get no step of it |
+| `campaign:run` | People start a campaign, but get no step of it. Planned versions do not go live |
 | `segment:update` | The rules of a segment add and remove nobody |
 | `bulk-change:run` | A change of more than 500 contacts waits. The list of contacts says so |
 | `import:run` | A file with more than 500 rows waits. The page of the import says so |
@@ -160,7 +160,8 @@ someone can continue it on the page of the email.
 docker compose exec vocator vocator campaign:run
 ```
 
-Does every step of a [campaign](../use/campaigns.md) whose time has come, such as sending an email or choosing a path. Run
+Does every step of a [campaign](../use/campaigns.md) whose time has come, such as sending an email or choosing a path. It also
+puts planned versions live, ends campaigns after their end date, and tells people about a campaign that paused by itself. Run
 it every minute. It goes on until nothing is due any more, so after a pause it catches up. A step that fails is tried
 again after 1, 5, 15 and 30 minutes, and then less and less often, for a day.
 

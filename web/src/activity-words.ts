@@ -471,6 +471,53 @@ const en = {
       label: 'Campaign stopped',
       sentence: (who, what) => `${who} stopped the campaign ${what}`,
     },
+    'campaign.planned': {
+      label: 'Campaign planned',
+      sentence: (who, what, { version }) =>
+        `${who} planned when version ${version} of the campaign ${what} goes live`,
+    },
+    'campaign.unplanned': {
+      label: 'Campaign not planned any more',
+      sentence: (who, what, { version }) =>
+        `${who} canceled that version ${version} of the campaign ${what} goes live`,
+    },
+    'campaign.live-planned': {
+      label: 'Planned campaign put live',
+      sentence: (_who, what, { version }) =>
+        `Version ${version} of the campaign ${what} went live, as planned`,
+    },
+    'campaign.ended': {
+      label: 'Campaign ended',
+      sentence: (_who, what) => `The campaign ${what} stopped at its end date`,
+    },
+    'campaign.paused': {
+      label: 'Campaign paused',
+      sentence: (who, what) => `${who} paused the campaign ${what}`,
+    },
+    'campaign.paused-itself': {
+      label: 'Campaign paused by itself',
+      sentence: (_who, what, { failed }) =>
+        `The campaign ${what} paused by itself, because a step did not work for ${failed} runs`,
+    },
+    'campaign.continued': {
+      label: 'Campaign continued',
+      sentence: (who, what) => `${who} continued the campaign ${what}`,
+    },
+    'campaign.failed-again': {
+      label: 'Failed runs tried again',
+      sentence: (who, what, { runs }) =>
+        `${who} let ${runs === 1 ? '1 failed run' : `${runs} failed runs`} of the campaign ${what} try again`,
+    },
+    'campaign.failed-skipped': {
+      label: 'Failed step skipped',
+      sentence: (who, what, { runs }) =>
+        `${who} skipped a failed step for ${runs === 1 ? '1 run' : `${runs} runs`} of the campaign ${what}`,
+    },
+    'campaign.failed-ended': {
+      label: 'Failed runs ended',
+      sentence: (who, what, { runs }) =>
+        `${who} ended ${runs === 1 ? '1 failed run' : `${runs} failed runs`} of the campaign ${what}`,
+    },
     'page.made': {
       label: 'Landing page made',
       sentence: (who, what) => `${who} made the landing page ${what}`,
@@ -1112,6 +1159,53 @@ const nl: typeof en = {
     'campaign.stopped': {
       label: 'Campagne gestopt',
       sentence: (who, what) => `${who} heeft de campagne ${what} gestopt`,
+    },
+    'campaign.planned': {
+      label: 'Campagne gepland',
+      sentence: (who, what, { version }) =>
+        `${who} heeft gepland wanneer versie ${version} van de campagne ${what} live gaat`,
+    },
+    'campaign.unplanned': {
+      label: 'Campagne niet meer gepland',
+      sentence: (who, what, { version }) =>
+        `${who} heeft geannuleerd dat versie ${version} van de campagne ${what} live gaat`,
+    },
+    'campaign.live-planned': {
+      label: 'Geplande campagne live gezet',
+      sentence: (_who, what, { version }) =>
+        `Versie ${version} van de campagne ${what} ging live, zoals gepland`,
+    },
+    'campaign.ended': {
+      label: 'Campagne afgelopen',
+      sentence: (_who, what) => `De campagne ${what} is gestopt op de einddatum`,
+    },
+    'campaign.paused': {
+      label: 'Campagne gepauzeerd',
+      sentence: (who, what) => `${who} heeft de campagne ${what} gepauzeerd`,
+    },
+    'campaign.paused-itself': {
+      label: 'Campagne vanzelf gepauzeerd',
+      sentence: (_who, what, { failed }) =>
+        `De campagne ${what} pauzeerde vanzelf, omdat een stap bij ${failed} doorlopen niet werkte`,
+    },
+    'campaign.continued': {
+      label: 'Campagne hervat',
+      sentence: (who, what) => `${who} heeft de campagne ${what} hervat`,
+    },
+    'campaign.failed-again': {
+      label: 'Mislukte doorlopen opnieuw geprobeerd',
+      sentence: (who, what, { runs }) =>
+        `${who} heeft ${runs === 1 ? '1 mislukte doorloop' : `${runs} mislukte doorlopen`} van de campagne ${what} opnieuw laten proberen`,
+    },
+    'campaign.failed-skipped': {
+      label: 'Mislukte stap overgeslagen',
+      sentence: (who, what, { runs }) =>
+        `${who} heeft een mislukte stap overgeslagen voor ${runs === 1 ? '1 doorloop' : `${runs} doorlopen`} van de campagne ${what}`,
+    },
+    'campaign.failed-ended': {
+      label: 'Mislukte doorlopen beëindigd',
+      sentence: (who, what, { runs }) =>
+        `${who} heeft ${runs === 1 ? '1 mislukte doorloop' : `${runs} mislukte doorlopen`} van de campagne ${what} beëindigd`,
     },
     'page.made': {
       label: 'Landingspagina gemaakt',

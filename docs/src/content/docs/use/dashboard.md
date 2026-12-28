@@ -42,6 +42,7 @@ Under **Needs attention** are:
 - imports of the last seven days that stopped before the end
 - forms with [entries](form-entries.md#what-happened-with-an-entry) of the last seven days where something went wrong
 - [broadcasts](emails.md#send-it-to-segments) that are paused, for people who may see emails
+- [campaigns](campaigns.md#when-something-goes-wrong) that paused by themselves, or where people stay at a step that does not work
 - [possible duplicates](duplicates.md) that wait for someone to compare them
 
 It says so when nothing needs your attention.

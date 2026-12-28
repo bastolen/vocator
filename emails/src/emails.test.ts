@@ -134,6 +134,13 @@ test.each(['en', 'nl'])('a sent form shows its answers as plain text in %s', asy
   expect(html).toContain('&lt;b&gt;Clay&lt;/b&gt;')
 })
 
+test.each(['en', 'nl'])('says in %s that a campaign paused by itself', async (language) => {
+  const about = { name: 'Bo', campaign: 'Brochure', failed: 1200, link }
+  const { subject, text } = await emails(language).campaignPaused(about)
+  expect(subject).toContain('Brochure')
+  for (const part of ['Bo', language === 'nl' ? '1.200' : '1,200', link]) expect(text).toContain(part)
+})
+
 test('a language without translations gets English', async () => {
   expect((await emails('fr-FR,fr;q=0.9').invitation(invited)).subject).toBe(
     'Bas invited you to Vocator',

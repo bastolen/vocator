@@ -1,6 +1,6 @@
 import type { CampaignUse, Database, PluginContext, User } from '@vocator/plugin-kit/server'
 import { Router, type Request } from 'express'
-import { sql, type Generated, type Kysely } from 'kysely'
+import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { record, type Kind } from './activity.ts'
 import {
@@ -17,6 +17,7 @@ import {
   statusOf,
   type CampaignState,
 } from './campaign-live.ts'
+import type { PauseReason } from './campaign-pauses.ts'
 import { allSteps, shapeOf, type Shape } from './campaign-paths.ts'
 import { usesOf, type CampaignSteps } from './campaign-steps.ts'
 import { readFields } from './contact-fields.ts'
@@ -42,6 +43,14 @@ declare module '@vocator/plugin-kit/server' {
       liveVersion: string | null
       /** The revision of the draft that it was. */
       liveRevision: string | null
+      pausedAt: Date | null
+      pausedBy: string | null
+      pauseReason: ColumnType<PauseReason | null, string | null | undefined, string | null>
+      pauseUntold: Generated<boolean>
+      continuedAt: Date | null
+      plannedVersion: string | null
+      plannedFor: Date | null
+      plannedEndOlder: Generated<boolean>
       stoppedAt: Date | null
       createdBy: string | null
       createdAt: Generated<Date>
@@ -122,6 +131,7 @@ export function campaignsRouter({ db, allow, steps, questions, rules, timeZone }
       .leftJoin('users', 'users.id', 'campaigns.changedBy')
       .select(['campaigns.id', 'campaigns.name', 'draft'])
       .select(['changedAt', 'users.name as changedBy', 'liveVersion', 'stoppedAt'])
+      .select(['pausedAt', 'plannedVersion'])
       .select((row) =>
         row
           .selectFrom('campaignRuns')
@@ -133,9 +143,10 @@ export function campaignsRouter({ db, allow, steps, questions, rules, timeZone }
       .orderBy('changedAt', 'desc')
       .orderBy('campaigns.id')
       .execute()
-    const rows = campaigns.map(({ draft: { steps }, liveVersion, stoppedAt, ...campaign }): CampaignRow => ({
+    const rows = campaigns.map(({ draft: { steps }, liveVersion, stoppedAt, pausedAt, plannedVersion, ...campaign }): CampaignRow => ({
       ...campaign,
-      ...{ status: statusOf({ liveVersion, stoppedAt }), peopleNow: campaign.peopleNow ?? 0 },
+      status: statusOf({ liveVersion, stoppedAt, pausedAt, plannedVersion }),
+      peopleNow: campaign.peopleNow ?? 0,
       ...{ steps: allSteps(steps).length, shape: shapeOf(steps) },
     }))
     response.json(rows)
@@ -301,7 +312,7 @@ export function campaignsRouter({ db, allow, steps, questions, rules, timeZone }
   })
 
   addLiveRoutes(router, {
-    ...{ db, allow, problemsOf, write },
+    ...{ db, allow, problemsOf, write, timeZone },
     usesOf: (content) => usesOf(steps, content),
   })
 

@@ -11,6 +11,7 @@ import {
   Radios,
   Stack,
   Status,
+  Switch,
   toast,
   useLanguage,
   useWords,
@@ -19,27 +20,57 @@ import { useState } from 'react'
 import type { CampaignState, RunCounts, VersionRow } from '../../../server/src/campaign-live.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
+import { useCampaign } from './context.ts'
+import { MomentFields } from './time-fields.tsx'
 import { campaignWords } from './words.ts'
 
 /** As the browser gets it. */
-export type Version = Omit<VersionRow, 'liveAt'> & { liveAt: string }
-export type State = Omit<CampaignState, 'liveAt' | 'stoppedAt'> & {
+export type Version = Omit<VersionRow, 'liveAt' | 'plannedFor' | 'endsAt'> & {
+  liveAt: string
+  plannedFor: string | null
+  endsAt: string | null
+}
+export type State = Omit<CampaignState, 'liveAt' | 'stoppedAt' | 'endsAt' | 'plan' | 'pause'> & {
   liveAt: string | null
   stoppedAt: string | null
+  endsAt: string | null
+  plan: { version: number; at: string } | null
+  pause: (Omit<NonNullable<CampaignState['pause']>, 'at'> & { at: string }) | null
 }
 
 /** Not "now" or "today", because these stay in a sentence about when it began. */
 export const moment = { dateStyle: 'long', timeStyle: 'short' } as const
 
+/** For what someone plans: in the time zone of Vocator, just like where they chose it. */
+export function usePlanMoment(): Intl.DateTimeFormatOptions {
+  const { timeZone } = useCampaign()
+  const own = Intl.DateTimeFormat().resolvedOptions().timeZone
+  if (own === timeZone) return moment
+  return {
+    ...{ year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' },
+    ...{ timeZone, timeZoneName: 'short' },
+  }
+}
+
 export const useVersions = (id: string) => useApi<Version[]>(`/campaigns/${id}/versions`)
 
-const statusTones = { live: 'live', stopped: 'quiet', draft: 'draft' } as const
+const statusTones = {
+  live: 'live',
+  paused: 'wait',
+  stopped: 'quiet',
+  planned: 'wait',
+  draft: 'draft',
+} as const
 
 export function CampaignStatus({ status }: { status: State['status'] }) {
   const text = useWords(campaignWords)
   return <Status tone={statusTones[status]}>{text.statuses[status]}</Status>
 }
 
+interface DayAndTime {
+  date: string
+  time: string
+}
 type EndOrFinish = 'finish' | 'end'
 
 /** Asks before the draft becomes the version that new people get. */
@@ -56,22 +87,34 @@ export function GoLive({
   revision: string
   hasEmails: boolean
   onClose: () => void
-  onDone: () => void
+  onDone: (version: number) => void
 }) {
   const text = useWords(campaignWords)
   const own = useWords(words)
-  const { number } = useLanguage()
+  const { number, date } = useLanguage()
   const { may } = useUser()
   const { busy, run, problem } = useTask()
   const [older, setOlder] = useState<EndOrFinish>('finish')
-  const next = number((state.version ?? 0) + 1)
+  const planned = usePlanMoment()
+  const [at, setAt] = useState<DayAndTime>()
+  const [until, setUntil] = useState<DayAndTime>()
+  /** Someone pressed the button before every date was there. */
+  const [isAsked, setAsked] = useState(false)
+  const missing = (moment?: DayAndTime) => Boolean(moment && !(moment.date && moment.time))
+  const errorOf = (moment: DayAndTime) =>
+    isAsked && missing(moment) ? text.problems['no-date'] : undefined
+  const next = number(state.next)
   const { runsNow } = state.counts
   const cannotSend = hasEmails && !may('emails.send')
   async function save() {
-    const json = { revision, endOlder: older === 'end' }
-    if (!(await run(() => api(`/campaigns/${id}/live`, { json })))) return
-    toast({ title: text.isLive(next) })
-    onDone()
+    setAsked(true)
+    if (missing(at) || missing(until)) return
+    const json = { revision, endOlder: older === 'end', at, until }
+    await run(async () => {
+      const { version } = await api<{ version: number }>(`/campaigns/${id}/live`, { json })
+      toast({ title: at ? text.isPlanned(next) : text.isLive(next) })
+      onDone(version)
+    })
   }
   return (
     <Dialog
@@ -86,7 +129,7 @@ export function GoLive({
             {own.cancel}
           </Button>
           <Button busy={busy} disabled={cannotSend}>
-            {text.goLive}
+            {at ? text.plan : text.goLive}
           </Button>
         </>
       }
@@ -94,12 +137,47 @@ export function GoLive({
       <Stack>
         {problem && <Notice tone="bad">{problem}</Notice>}
         {cannotSend && <Notice tone="wait">{text.needsSend}</Notice>}
+        {state.pause && <Notice>{text.livePaused}</Notice>}
+        {state.plan && <Notice>{text.replacesPlan(date(state.plan.at, planned))}</Notice>}
+        <Radios
+          label={text.when}
+          options={[
+            { value: 'now', label: text.liveNow },
+            { value: 'at', label: text.liveAt },
+          ]}
+          value={at ? 'at' : 'now'}
+          onChange={(when) => setAt(when === 'at' ? { date: '', time: '09:00' } : undefined)}
+        />
+        {at && (
+          <MomentFields
+            label={text.firstDay}
+            value={at}
+            error={errorOf(at)}
+            onChange={(part) => setAt({ ...at, ...part })}
+          />
+        )}
+        <Switch
+          label={text.hasEnd}
+          hint={text.hasEndHint}
+          on={Boolean(until)}
+          onChange={(on) => setUntil(on ? { date: '', time: '17:00' } : undefined)}
+        />
+        {until && (
+          <div role="group" aria-label={text.hasEnd} className="flex flex-col gap-4">
+            <MomentFields
+              label={text.lastDay}
+              value={until}
+              error={errorOf(until)}
+              onChange={(part) => setUntil({ ...until, ...part })}
+            />
+          </div>
+        )}
         {runsNow > 0 && (
           <Radios
             label={text.whoIsIn(runsNow, number(runsNow))}
             options={[
               { value: 'finish', label: text.finish, detail: text.finishOld },
-              { value: 'end', label: text.end, detail: text.endOld },
+              { value: 'end', label: at ? text.endThen : text.end, detail: text.endOld },
             ]}
             value={older}
             onChange={setOlder}
@@ -126,7 +204,8 @@ export function StopCampaign({
   const own = useWords(words)
   const { number } = useLanguage()
   const { busy, run, problem } = useTask()
-  const isLive = state.status === 'live'
+  // One that finishes can be paused too.
+  const isLive = ['live', 'paused'].includes(state.status)
   const [now, setNow] = useState<EndOrFinish>(isLive ? 'finish' : 'end')
   const { runsNow } = state.counts
   async function save() {
@@ -172,10 +251,12 @@ export function StopCampaign({
 /** Every version that was live, the newest first. */
 export function VersionsDialog({
   id,
+  isPaused,
   onOpen,
   onClose,
 }: {
   id: string
+  isPaused: boolean
   onOpen: (version: Version) => void
   onClose: () => void
 }) {
@@ -184,6 +265,7 @@ export function VersionsDialog({
   const { someone } = text
   const { number, date } = useLanguage()
   const say = useSayCounts()
+  const planned = usePlanMoment()
   const versions = useVersions(id)
   return (
     <Dialog
@@ -202,21 +284,27 @@ export function VersionsDialog({
         {(all) => (
           <List>
             {all.map((version) => {
-              const { number: count, liveAt, liveBy, isLive } = version
+              const { number: count, liveAt, liveBy, isLive, plannedFor } = version
               const title = text.version(number(count))
+              const who = `\u2068${liveBy ?? someone}\u2069`
               return (
                 <ListItem
                   key={count}
                   title={title}
                   detail={
                     <>
-                      <span className="block text-body text-text">{say(version)}</span>
-                      {text.liveBy(date(liveAt, moment), `\u2068${liveBy ?? someone}\u2069`)}
+                      {!plannedFor && (
+                        <span className="block text-body text-text">{say(version)}</span>
+                      )}
+                      {plannedFor
+                        ? text.plannedBy(date(plannedFor, planned), who)
+                        : text.liveBy(date(liveAt, moment), who)}
                     </>
                   }
                   after={
                     <span className="flex items-center gap-3">
-                      {isLive && <CampaignStatus status="live" />}
+                      {isLive && <CampaignStatus status={isPaused ? 'paused' : 'live'} />}
+                      {plannedFor && <CampaignStatus status="planned" />}
                       <IconButton
                         icon={EyeIcon}
                         label={text.openVersion(title)}
@@ -246,7 +334,7 @@ function useSayCounts() {
 }
 
 /** Below the canvas of a version: how many are in it. */
-export function LiveNumbers({ counts }: { counts: RunCounts }) {
+export function LiveNumbers({ counts, onFailed }: { counts: RunCounts; onFailed?: () => void }) {
   const text = useWords(campaignWords)
   const { number } = useLanguage()
   const { runs, people, runsNow, failed } = counts
@@ -256,13 +344,20 @@ export function LiveNumbers({ counts }: { counts: RunCounts }) {
     ...(failed ? [{ count: failed, said: text.failedNow(failed) }] : []),
   ]
   return (
-    <dl className="flex flex-wrap gap-x-10 gap-y-3">
-      {items.map(({ count, said }) => (
-        <div key={said} className="flex flex-col-reverse">
-          <dt className="text-small text-text-muted">{said}</dt>
-          <dd className="font-display text-heading font-bold tabular-nums">{number(count)}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="flex flex-wrap items-center gap-x-10 gap-y-3">
+      <dl className="flex flex-wrap gap-x-10 gap-y-3">
+        {items.map(({ count, said }) => (
+          <div key={said} className="flex flex-col-reverse">
+            <dt className="text-small text-text-muted">{said}</dt>
+            <dd className="font-display text-heading font-bold tabular-nums">{number(count)}</dd>
+          </div>
+        ))}
+      </dl>
+      {failed > 0 && onFailed && (
+        <Button size="small" kind="second" onClick={onFailed}>
+          {text.seeFailed}
+        </Button>
+      )}
+    </div>
   )
 }

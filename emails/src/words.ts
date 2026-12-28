@@ -73,6 +73,13 @@ export interface Words {
     button: string
     surprise: string
   }
+  campaignPaused: {
+    subject: (campaign: string) => string
+    text: (failed: string) => string
+    next: string
+    button: string
+    surprise: string
+  }
   security: {
     from: (address: string) => string
     button: string
@@ -149,6 +156,15 @@ const en: Words = {
     next: 'You can see everything about this entry in Vocator.',
     button: 'Open the entry',
     surprise: 'You get this email because a colleague chose you in the actions of this form.',
+  },
+  campaignPaused: {
+    subject: (campaign) => `The campaign ${campaign} is paused`,
+    text: (failed) =>
+      `Within an hour, a step did not work for ${failed} runs. That is more than half of them, so Vocator paused the campaign.`,
+    next: 'Nobody goes on for now, and new form entries are kept. Solve the problem, and then continue the campaign.',
+    button: 'Open the campaign',
+    surprise:
+      'You get this email because you put this campaign live, or because you are an administrator.',
   },
   security: {
     from: (address) => `It was done from the IP address ${address}.`,
@@ -285,6 +301,15 @@ const nl: Words = {
     next: 'Alles over deze inzending zie je in Vocator.',
     button: 'Inzending openen',
     surprise: 'Je krijgt deze e-mail omdat een collega jou heeft gekozen in de acties van dit formulier.',
+  },
+  campaignPaused: {
+    subject: (campaign) => `De campagne ${campaign} is gepauzeerd`,
+    text: (failed) =>
+      `Binnen een uur werkte een stap niet bij ${failed} doorlopen. Dat is meer dan de helft, dus heeft Vocator de campagne gepauzeerd.`,
+    next: 'Niemand gaat nu verder, en nieuwe inzendingen worden bewaard. Los het probleem op en hervat daarna de campagne.',
+    button: 'Campagne openen',
+    surprise:
+      'Je krijgt deze e-mail omdat je deze campagne live hebt gezet, of omdat je beheerder bent.',
   },
   security: {
     from: (address) => `Dit gebeurde vanaf het IP-adres ${address}.`,
