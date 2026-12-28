@@ -19,6 +19,7 @@ const operators: OperatorWords = {
     ...{ 'yearly-today': 'is today, in any year', 'yearly-next': 'is, in any year, in the next' },
     ...{ any: 'is one of', all: 'is all of', none: 'is none of' },
     ...{ filled: 'is filled in', empty: 'is not filled in' },
+    ...{ same: 'is the same as', differs: 'is not the same as' },
   },
   of: {
     choices: { any: 'includes one of', all: 'includes all of', none: 'includes none of' },
@@ -27,6 +28,7 @@ const operators: OperatorWords = {
       ...{ filled: 'are filled in', empty: 'are not filled in' },
     },
     owner: { filled: 'is someone', empty: 'is nobody' },
+    campaign: { any: 'one of', none: 'none of' },
   },
 }
 
@@ -140,6 +142,11 @@ const en = {
   added: 'Added',
   activity: 'Last activity',
   operators,
+  inCampaign: 'Now in campaign',
+  throughCampaign: 'Went through campaign',
+  ofContact: (field: string) => `${field} of the contact`,
+  contactField: 'Contact field',
+  chooseField: 'Choose a field',
 
   // People
   show: 'Which people',
@@ -305,6 +312,11 @@ const nl: typeof en = {
   segment: 'Segment',
   added: 'Toegevoegd',
   activity: 'Laatste activiteit',
+  inCampaign: 'Nu in campagne',
+  throughCampaign: 'Doorliep campagne',
+  ofContact: (field) => `${field} van het contact`,
+  contactField: 'Contactveld',
+  chooseField: 'Kies een veld',
   operators: {
     usual: {
       ...{ is: 'is', 'is-not': 'is niet', contains: 'bevat', 'contains-not': 'bevat niet' },
@@ -316,6 +328,7 @@ const nl: typeof en = {
       'yearly-next': 'is, in elk jaar, in de komende',
       ...{ any: 'is een van', all: 'is alle van', none: 'is geen van' },
       ...{ filled: 'is ingevuld', empty: 'is niet ingevuld' },
+      ...{ same: 'is hetzelfde als', differs: 'is niet hetzelfde als' },
     },
     of: {
       choices: { any: 'bevat een van', all: 'bevat alle van', none: 'bevat geen van' },
@@ -324,6 +337,7 @@ const nl: typeof en = {
         ...{ filled: 'zijn ingevuld', empty: 'zijn niet ingevuld' },
       },
       owner: { filled: 'is iemand', empty: 'is niemand' },
+      campaign: { any: 'een van', none: 'geen van' },
     },
   },
 

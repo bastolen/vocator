@@ -3,6 +3,7 @@ import { sql, type Expression, type Kysely, type RawBuilder, type SqlBool } from
 import { readFields } from './contact-fields.ts'
 import type { FieldType } from './field-types.ts'
 import {
+  comparedWith,
   isComplete,
   isGroup,
   type Kind,
@@ -38,6 +39,17 @@ const standard: Subject[] = [
   { ...plain, on: 'segment', kind: 'segment' },
 ]
 
+/** The other campaigns, for the rules of a campaign. */
+export async function campaignSubjects(db: Kysely<Database>): Promise<Subject[]> {
+  const campaigns = await db
+    .selectFrom('campaigns')
+    .select(['id', 'name'])
+    .orderBy((row) => row.fn('lower', ['name']))
+    .execute()
+  const options = campaigns.map(({ id, name }) => ({ value: id, label: name }))
+  return ['campaign', 'campaign-done'].map((on) => ({ ...plain, on, kind: 'campaign', options }))
+}
+
 /** Everything that a rule can be about now. */
 export async function readSubjects(db: Kysely<Database>, plugins: PluginRules): Promise<Subject[]> {
   const fields = await readFields(db)
@@ -48,6 +60,14 @@ export async function readSubjects(db: Kysely<Database>, plugins: PluginRules): 
     })),
     ...[...plugins.values()].map(({ subject }) => subject),
   ]
+}
+
+/** Only for the rules of a campaign. */
+export interface InCampaign {
+  /** What the rules about an entry look at, by the name of the question. */
+  answers?: object
+  /** This run, which does not count when a rule asks whether someone is in a campaign. */
+  run?: string
 }
 
 /** The rules of one segment cannot be used, for example because the plugin of a rule is off. */
@@ -69,8 +89,7 @@ export function toCondition(
   plugins: PluginRules,
   timeZone: string,
   now = new Date(),
-  /** What the rules about an entry look at, by the name of the question. */
-  answers: object = {},
+  { answers = {}, run }: InCampaign = {},
 ): Expression<SqlBool> {
   const about = new Map(subjects.map((subject) => [subject.on, subject]))
   const today = dayIn(timeZone, now)
@@ -87,7 +106,14 @@ export function toCondition(
   function ofRule(rule: Rule): RawBuilder<SqlBool> {
     const subject = about.get(rule.on)
     if (!subject || !isComplete(rule, subject)) throw new UnknownRule(rule.on)
-    return sql`coalesce(${conditionOf(rule, subject, valueOf(rule.on, plugins, answers), today, timeZone)}, false)`
+    if (subject.kind === 'campaign') return ofCampaign(rule, run)
+    const own = valueOf(rule.on, plugins, answers)
+    const field = comparedWith(rule)
+    if (field !== undefined) {
+      if (about.get(field)?.kind !== subject.kind) throw new UnknownRule(field)
+      return compared(rule.is, subject.kind, own.value, valueOf(field, plugins, answers).value)
+    }
+    return sql`coalesce(${conditionOf(rule, subject, own, today, timeZone)}, false)`
   }
   return ofGroup(group)
 }
@@ -159,6 +185,30 @@ function conditionOf(
     }
   }
   throw new UnknownRule(on)
+}
+
+/** Whether both are filled in and the same. */
+function compared(is: Rule['is'], kind: Kind, one: Sql, other: Sql): RawBuilder<SqlBool> {
+  const read = (value: Sql) => {
+    if (kind === 'number') return sql`${value}::numeric`
+    if (kind === 'yes-no') return sql`${value}::boolean`
+    return kind === 'text' ? sql`lower(normalize(trim(${value}::text)))` : sql`${value}::text`
+  }
+  const same = sql<SqlBool>`coalesce(${read(one)} = ${read(other)}, false)`
+  return is === 'differs' ? sql`not ${same}` : same
+}
+
+/** Who is in one of these campaigns now, or went through all of its steps before. */
+function ofCampaign({ on, is, value }: Rule, run?: string): RawBuilder<SqlBool> {
+  const state =
+    on === 'campaign-done'
+      ? sql`reason = 'end'`
+      : sql`ended_at is null and id is distinct from ${run ?? null}::uuid`
+  const found = sql<SqlBool>`exists (
+    select from campaign_runs
+    where contact_id = contacts.id and campaign_id = any(${value as string[]}::uuid[]) and ${state}
+  )`
+  return is === 'none' ? sql`not ${found}` : found
 }
 
 /** `none` is the opposite of `any`, also for someone without a value. */

@@ -250,6 +250,8 @@ export async function refuseWhileLive(db: Kysely<Database>, use: CampaignUse) {
     .select('id')
     .where(sql<boolean>`uses @> ${JSON.stringify([use])}::jsonb`)
     .where(isUsed)
+    // A campaign can also look at itself.
+    .$if(use.type === 'campaign', (query) => query.where('campaignId', '!=', use.id))
     .limit(1)
     .executeTakeFirst()
   if (version) throw fail(409, 'A campaign that is live uses this.', 'campaign-live')

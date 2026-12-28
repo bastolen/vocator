@@ -6,7 +6,7 @@ import type { Context, EndReason, StepDetails } from './campaign-runs.ts'
 import { maySeeSensitive, readFields } from './contact-fields.ts'
 import { findClosed } from './rule-access.ts'
 import { readSubjects, type PluginRules } from './rule-query.ts'
-import { allRules, type RuleGroup } from './rules.ts'
+import { allRules, comparedWith, type RuleGroup } from './rules.ts'
 import { segmentsIn } from './segment-uses.ts'
 
 /** A step that was done, for the timeline of a contact. */
@@ -100,11 +100,16 @@ async function closedRules(db: Kysely<Database>, user: Pick<User, 'may'>, plugin
   // A field that was deleted can have been sensitive.
   const open = new Set(known.filter(({ sensitive }) => !sensitive).map(({ name }) => name))
   const standard = ['email', 'first_name', 'last_name', 'phone', 'external_id']
-  return (rules: RuleGroup, { entry }: Context) =>
+  const isHidden = (field: string) => !standard.includes(field) && !open.has(field)
+  const isAbout = (on: string, { entry }: Context) => {
+    if (on.startsWith('contact:')) return isHidden(on.slice('contact:'.length))
+    if (!on.startsWith('entry:')) return hidden.has(on)
+    const field = entry?.fields[on.slice('entry:'.length)]
+    return field !== undefined && isHidden(field)
+  }
+  return (rules: RuleGroup, context: Context) =>
     segmentsIn(rules).some((id) => segments.has(id)) ||
-    allRules(rules).some(({ on }) => {
-      if (!on.startsWith('entry:')) return hidden.has(on)
-      const field = entry?.fields[on.slice('entry:'.length)]
-      return field !== undefined && !standard.includes(field) && !open.has(field)
-    })
+    allRules(rules).some((rule) =>
+      [rule.on, comparedWith(rule)].some((on) => on !== undefined && isAbout(on, context)),
+    )
 }

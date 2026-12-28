@@ -4,7 +4,13 @@ import type { Kysely } from 'kysely'
 import type { EmailSettings, RandomSettings, SplitSettings } from './campaign-content.ts'
 import { elsePath } from './campaign-content.ts'
 import { CannotGoOn, type Context, type RunTools, type StepResult } from './campaign-runs.ts'
-import { readSubjects, toCondition, UnknownRule, type PluginRules } from './rule-query.ts'
+import {
+  campaignSubjects,
+  readSubjects,
+  toCondition,
+  UnknownRule,
+  type PluginRules,
+} from './rule-query.ts'
 import type { RuleGroup, Subject } from './rules.ts'
 import type { Sending, SendProblem } from './sending.ts'
 
@@ -46,12 +52,17 @@ export function createStepRuns({ sending, rules, timeZone }: Options): Record<st
       return { details: { sent: id, status, ...(problem && { problem }) } }
     },
 
-    async split({ paths }: SplitSettings, { db, contactId, context }) {
-      const subjects = [...(await readSubjects(db, rules)), ...entrySubjectsOf(context)]
+    async split({ paths }: SplitSettings, { db, contactId, context, run }) {
+      const subjects = [
+        ...(await readSubjects(db, rules)),
+        ...(await campaignSubjects(db)),
+        ...entrySubjectsOf(context),
+      ]
       const zone = await timeZone()
       for (const { id, rules: group } of paths) {
-        if (await fits(db, contactId, group, { subjects, rules, zone, context }))
+        if (await fits(db, contactId, group, { subjects, rules, zone, context, run })) {
           return { path: id }
+        }
       }
       return { path: elsePath }
     },
@@ -68,7 +79,17 @@ export function createStepRuns({ sending, rules, timeZone }: Options): Record<st
 /** The answers of this run. The form can have other questions by now. */
 const entrySubjectsOf = ({ entry }: Context): Subject[] =>
   Object.entries(entry?.types ?? {}).flatMap(([name, { kind }]) =>
-    kind ? { on: `entry:${name}`, kind, title: '', titles: {}, options: [], sensitive: false } : [],
+    kind
+      ? {
+          on: `entry:${name}`,
+          kind,
+          title: '',
+          titles: {},
+          options: [],
+          sensitive: false,
+          comparable: true,
+        }
+      : [],
   )
 
 async function fits(
@@ -80,11 +101,12 @@ async function fits(
     rules,
     zone,
     context,
-  }: { subjects: Subject[]; rules: PluginRules; zone: string; context: Context },
+    run,
+  }: { subjects: Subject[]; rules: PluginRules; zone: string; context: Context; run: string },
 ) {
   try {
     const answers = context.entry?.answers
-    const condition = toCondition(group, subjects, rules, zone, new Date(), answers)
+    const condition = toCondition(group, subjects, rules, zone, new Date(), { answers, run })
     const found = await db
       .selectFrom('contacts')
       .select('id')

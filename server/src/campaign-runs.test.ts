@@ -561,3 +561,55 @@ test('when two contacts become one, the run goes on for the one that stays', asy
   expect(await runs(id)).toMatchObject([{ contactId, reason: 'end' }])
   expect(mails).toMatchObject([{ to: kept }])
 })
+
+test('a split compares an answer with the contact, and looks at other campaigns', async () => {
+  const form = await addForm()
+  const wait = (id: string) => step(id, 'wait', hour)
+  const other = await start([wait('w')])
+  const splits = (rule: Rule) => start([splitOn(rule, [wait('yes')], [wait('no')])], { form })
+  const same = await splits({ on: 'entry:name', is: 'same', value: 'contact:first_name' })
+  const differs = await splits({ on: 'entry:name', is: 'differs', value: 'contact:first_name' })
+  const isIn = await splits({ on: 'campaign', is: 'any', value: [other.id] })
+  const isNot = await splits({ on: 'campaign', is: 'none', value: [other.id] })
+  const through = await splits({ on: 'campaign-done', is: 'any', value: [other.id] })
+  const at = async (...campaigns: { id: string }[]) =>
+    (await Promise.all(campaigns.map(async ({ id }) => (await runs(id)).at(-1)!.step))).join(' ')
+
+  const [ada, bo] = [newPerson(), newPerson()]
+  await fillIn(other.form, { email: ada })
+  await fillIn(form, { email: ada, name: 'Ada' })
+  await db.updateTable('contacts').set({ firstName: 'ADA ' }).where('email', '=', ada).execute()
+  await run()
+  expect(await at(same, differs, isIn, isNot, through)).toBe('yes no yes no no')
+
+  await letTimePass()
+  await run()
+  await db.updateTable('contacts').set({ firstName: 'Eva' }).where('email', '=', ada).execute()
+  await fillIn(form, { email: ada })
+  await run()
+  // An answer that is not there is not the same as anything.
+  expect(await at(same, differs, isIn, isNot, through)).toBe('no yes no yes yes')
+  await fillIn(form, { email: bo })
+  await run()
+  expect(await at(isIn, isNot, through)).toBe('no yes no')
+
+  // The rules of a live campaign need the other one.
+  await answer(admin(`${path}/${other.id}/stop`, { json: { endRuns: true } }))
+  await expectRefused(admin(`${path}/${other.id}`, { method: 'DELETE' }), 409, 'campaign-live')
+  const { names } = await answer(admin(`${path}/uses?type=campaign&id=${other.id}`))
+  expect(names).toHaveLength(3)
+})
+
+test('a campaign that looks at itself does not count the run that asks', async () => {
+  const { id, form } = await start([step('wait', 'wait', hour)])
+  const { revision, draft } = await answer(admin(`${path}/${id}`))
+  const to = newRevision()
+  const again = splitOn({ on: 'campaign', is: 'any', value: [id] }, [step('yes', 'wait', hour)], [])
+  const content = { ...draft, steps: [again] }
+  await answer(admin(`${path}/${id}`, { method: 'PUT', json: { content, from: [revision], to } }))
+  await answer(admin(`${path}/${id}/live`, { json: { revision: to, endOlder: true } }))
+  const email = newPerson()
+  await fillIn(form, { email })
+  await run()
+  expect(await runs(id)).toMatchObject([{ step: null, reason: 'end' }])
+})

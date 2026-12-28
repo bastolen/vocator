@@ -304,8 +304,8 @@ export interface FormTools {
 
 /** Something that a campaign needs. Vocator warns before someone deletes it. */
 export interface CampaignUse {
-  type: 'email' | 'form' | 'field' | 'segment'
-  /** The id of an email, a form or a segment. For a field, the name in a merge tag, such as `contact:birthdate`. */
+  type: 'email' | 'form' | 'field' | 'segment' | 'campaign'
+  /** The id of an email, a form, a segment or another campaign. For a field, the name in a merge tag, such as `contact:birthdate`. */
   id: string
 }
 

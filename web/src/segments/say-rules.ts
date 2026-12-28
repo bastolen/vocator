@@ -12,6 +12,7 @@ import { segmentWords } from './words.ts'
 export function useSayRules(subjects: Subject[], gone: string) {
   const text = useWords(segmentWords)
   const { locale, number, day } = useSaid()
+  const titleOf = (on: string) => subjects.find((subject) => subject.on === on)?.title ?? gone
   function ofRule({ on, is, value }: Rule) {
     const subject = subjects.find((subject) => subject.on === on)
     if (!subject) return gone
@@ -30,6 +31,8 @@ export function useSayRules(subjects: Subject[], gone: string) {
         ? ''
         : input === 'count'
           ? `${number(value as number)} ${is === 'longer-ago' ? text.daysAgo : text.days}`
+          : input === 'field'
+            ? text.ofContact(`\u2068${titleOf(String(value))}\u2069`)
           : input === 'list'
             ? new Intl.ListFormat(locale, { type: 'unit' }).format((value as string[]).map(one))
             : [value].flat().map(one).join(` ${text.and} `)

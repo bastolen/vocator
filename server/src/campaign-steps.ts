@@ -21,7 +21,7 @@ import { isGoodCondition } from './form-conditions.ts'
 import type { RunTools, StepResult } from './campaign-runs.ts'
 import type { StepRun } from './campaign-work.ts'
 import { reasonOf } from './plugin-blocks.ts'
-import { allRules, type Subject } from './rules.ts'
+import { allRules, comparedWith, type RuleGroup, type Subject } from './rules.ts'
 import { segmentsIn } from './segment-uses.ts'
 import { dayIn } from './time-zone.ts'
 
@@ -195,6 +195,11 @@ const pathName = (name: string | undefined, index: number, count: number) => {
     : ([`Path ${index + 1}`, `Pad ${index + 1}`] as const)
 }
 
+const campaignsIn = (rules: RuleGroup) =>
+  allRules(rules).flatMap(({ on, value }) =>
+    on.startsWith('campaign') && Array.isArray(value) ? (value as string[]) : [],
+  )
+
 /** Chooses a path by the answers of the form and by what Vocator knows about the contact. */
 const split = {
   settings: SplitSettings,
@@ -222,9 +227,12 @@ const split = {
   },
   uses: ({ paths }: SplitSettings): CampaignUse[] =>
     paths.flatMap(({ rules }) => [
-      ...allRules(rules).flatMap(({ on }) =>
-        on.startsWith('contact:') ? [{ type: 'field' as const, id: on }] : [],
+      ...allRules(rules).flatMap((rule) =>
+        [rule.on, comparedWith(rule) ?? ''].flatMap((id) =>
+          id.startsWith('contact:') ? [{ type: 'field' as const, id }] : [],
+        ),
       ),
+      ...campaignsIn(rules).map((id) => ({ type: 'campaign' as const, id })),
       ...segmentsIn(rules).map((id) => ({ type: 'segment' as const, id })),
     ]),
 }

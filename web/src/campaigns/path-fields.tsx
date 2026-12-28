@@ -10,7 +10,7 @@ import type { EntrySubject } from '../../../server/src/form-conditions.ts'
 import type { Subject } from '../../../server/src/rules.ts'
 import { newId } from '../emails/draft.ts'
 import { useCountryName } from '../forms/use-country-name.ts'
-import { noRules } from '../segments/rule-editor.tsx'
+import { noRules, useTitleOf } from '../segments/rule-editor.tsx'
 import { RulesDialog } from '../segments/rules-dialog.tsx'
 import { useSayRules } from '../segments/say-rules.ts'
 import { useAboutRules, type AboutRules } from '../segments/use-segments.ts'
@@ -89,11 +89,15 @@ function useCampaignRules(answers: EntrySubject[]): AboutRules | undefined {
 }
 
 /** The same subjects, where tags, owners and segments have their names too. */
-const named = ({ subjects, tags, owners, segments }: AboutRules) => {
+const named = (
+  { subjects, tags, owners, segments }: AboutRules,
+  titleOf: ReturnType<typeof useTitleOf>,
+) => {
   const lists: Record<string, { id: string; name: string }[]> = {
     ...{ tags, owner: owners, segment: segments },
   }
-  return subjects.map((subject) => {
+  return subjects.map((one) => {
+    const subject = { ...one, title: titleOf(one) }
     const list = lists[subject.kind]
     return list
       ? { ...subject, options: list.map(({ id, name }) => ({ value: id, label: name })) }
@@ -105,8 +109,9 @@ const named = ({ subjects, tags, owners, segments }: AboutRules) => {
 export function useSayWho(answers: EntrySubject[]) {
   const text = useWords(campaignWords)
   const about = useCampaignRules(answers)
+  const titleOf = useTitleOf()
   const say = useSayRules(
-    useMemo(() => (about ? named(about) : []), [about]),
+    useMemo(() => (about ? named(about, titleOf) : []), [about, text]),
     text.goneRule,
   )
   return { about, say: about && say }

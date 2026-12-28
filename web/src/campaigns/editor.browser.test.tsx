@@ -36,7 +36,7 @@ const choices: CampaignChoices = {
       subjects: [
         {
           ...{ on: 'entry:start', kind: 'date', title: 'First lesson', titles: {}, options: [] },
-          sensitive: false,
+          ...{ sensitive: false, comparable: true },
         },
       ],
     },
@@ -49,11 +49,20 @@ const usual: CampaignStep[] = [
   { id: 'two', type: 'wait', settings: day },
   { id: 'three', type: 'email', settings: { email: 'later' } },
 ]
+const summer = '01a2bda1-9f3d-7beb-86fc-c26b89f558a0'
 const about = {
   subjects: [
     {
       ...{ on: 'contact:city', kind: 'text', title: 'City', titles: {}, options: [] },
       sensitive: false,
+    },
+    {
+      ...{ on: 'contact:birthdate', kind: 'date', title: 'Birthdate', titles: {}, options: [] },
+      sensitive: false,
+    },
+    {
+      ...{ on: 'campaign', kind: 'campaign', title: '', titles: {}, sensitive: false },
+      options: [{ value: summer, label: 'Summer school' }],
     },
   ],
   ...{ tags: [], owners: [], segments: [] },
@@ -599,4 +608,30 @@ test('nothing goes live again when nothing changed', async () => {
   await page.getByRole('button', { name: 'Put live' }).click()
   await expect.element(page.getByText('This is already live, nothing has changed')).toBeVisible()
   expect(page.getByRole('dialog').elements()).toEqual([])
+})
+
+test('rules can be about another campaign, and compare an answer with the contact', async () => {
+  const rules = [
+    { on: 'campaign', is: 'any', value: [summer] },
+    { on: 'entry:start', is: 'same', value: 'contact:birthdate' },
+  ]
+  const [wait, split] = structuredClone(paths) as [CampaignStep, any]
+  split.settings.paths[0].rules.rules = rules
+  await open({ steps: [wait, split] })
+  await page.elementLocator(at('split')).click()
+  const said = () => document.body.textContent!.replace(/[\u2068\u2069]/g, '')
+  await vi.waitFor(() =>
+    expect(said()).toContain(
+      'Now in campaign one of Summer school and First lesson is the same as Birthdate of the contact',
+    ),
+  )
+  await page.getByRole('button', { name: 'Change who' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('combobox', { name: 'What it says' }).last().click()
+  await page.getByRole('option', { name: 'is not the same as' }).click()
+  await dialog.getByRole('button', { name: 'Save' }).click()
+  await vi.waitFor(() => {
+    const { paths } = saved!.steps[1]!.settings as { paths: any[] }
+    expect(paths[0].rules.rules).toEqual([rules[0], { ...rules[1], is: 'differs' }])
+  })
 })

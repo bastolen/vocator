@@ -11,6 +11,7 @@ import {
 } from './form-content.ts'
 import {
   allRules,
+  comparedWith,
   isComplete,
   isGroup,
   type Kind,
@@ -84,6 +85,7 @@ export const entrySubjects = (
       {
         ...about(block, kind, codes),
         ...{ on: `entry:${block.name}`, title: block.title || block.name },
+        comparable: true,
         ...(block.type === 'country' && { countries: true }),
       },
     ]
@@ -94,7 +96,9 @@ export const isGoodCondition = (condition: RuleGroup, subjects: Subject[]) =>
   allRules(condition).every((rule) => {
     const subject = subjects.find(({ on }) => on === rule.on)
     if (!isComplete(rule, subject)) return false
-    if (!['choice', 'choices'].includes(subject!.kind) || !Array.isArray(rule.value)) return true
+    const field = comparedWith(rule)
+    if (field) return subjects.some(({ on, kind }) => on === field && kind === subject!.kind)
+    if (!['choice', 'choices', 'campaign'].includes(subject!.kind) || !Array.isArray(rule.value)) return true
     const known = new Set(subject!.options.map(({ value }) => value))
     return (rule.value as string[]).every((value) => known.has(value))
   })

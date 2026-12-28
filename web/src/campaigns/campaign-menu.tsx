@@ -26,6 +26,7 @@ import { words } from '../words.ts'
 import type { State } from './live.tsx'
 import { FormChoice } from './step-panel.tsx'
 import { useChoices } from './use-choices.ts'
+import { CampaignUses } from './uses.tsx'
 import { campaignWords } from './words.ts'
 
 interface Props {
@@ -110,6 +111,7 @@ export function CampaignMenu({ campaign, form, beforeCopy, onVersions, onRenamed
           deleteLabel={text.deleteCampaign}
         >
           {problem ? <span className="text-danger">{problem}</span> : text.deleteText}
+          <CampaignUses type="campaign" id={id} />
         </DeleteDialog>
       )}
     </>
