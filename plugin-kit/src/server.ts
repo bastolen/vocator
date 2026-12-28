@@ -471,6 +471,22 @@ export interface CampaignStep<Settings = unknown> {
    * it is.
    */
   run?(settings: Settings, run: CampaignRun): Promise<{ path?: string } | void>
+  /**
+   * Says what the step would do, for someone who tests the campaign with this contact. Change nothing
+   * here, and tell other systems nothing. Without this, a test goes past the step, and whoever tests
+   * chooses the path of a step that splits.
+   */
+  test?(settings: Settings, run: CampaignRun): Promise<CampaignStepTest>
+}
+
+/** What a step would do in a test. Everyone who works on campaigns can read it. */
+export interface CampaignStepTest {
+  /** Such as "Gives a discount of 10%". */
+  text?: string
+  /** The same in other languages, such as `{ nl: 'Geeft 10% korting' }`. */
+  texts?: Record<string, string>
+  /** For a step that splits. Without it, whoever tests chooses one. */
+  path?: string
 }
 
 /** Something that happened to a contact in a plugin, which starts campaigns. */

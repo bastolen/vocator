@@ -14,7 +14,7 @@ import type {
 import type { Exits } from './campaign-exits.ts'
 import { closedRules, exitOf } from './campaign-history.ts'
 import { waysOf } from './campaign-paths.ts'
-import type { CampaignRuns, Context } from './campaign-runs.ts'
+import { valuesOf, type CampaignRuns, type Context } from './campaign-runs.ts'
 import type { CampaignSteps } from './campaign-steps.ts'
 import { takePath } from './campaign-work.ts'
 import { noContact } from './contacts.ts'
@@ -115,7 +115,7 @@ interface Options {
 }
 
 export function addTestRoutes(router: Router, options: Options) {
-  const { db, allow, rules, maker, mail, lineFor, timeZone } = options
+  const { db, allow, steps, rules, maker, mail, lineFor, timeZone } = options
   const { momentFor, findExit, problemsOf, typesOf } = options
 
   router.post(
@@ -192,9 +192,15 @@ export function addTestRoutes(router: Router, options: Options) {
         if (step.type === 'email') {
           return { ...done, email: await testEmail(step.settings as unknown as EmailSettings) }
         }
-        // Nobody knows what the step of a plugin does.
-        if (step.paths) return { ...chosen('plugin'), isSkipped: true }
-        return { ...done, isSkipped: true }
+        const said = await steps.test(step, {
+          ...{ db, contactId, key: `test:${id}:${step.id}`, campaign: { id, name } },
+          values: valuesOf(context),
+        })
+        const words = said
+          ? { ...(said.text && { text: said.text, texts: said.texts }) }
+          : { isSkipped: true as const }
+        if (step.paths && said?.path === undefined) return { ...chosen('plugin'), ...words }
+        return { ...done, ...words, ...(said?.path !== undefined && { path: said.path }) }
       }
 
       async function testEmail({ email }: EmailSettings): Promise<TestDone['email']> {

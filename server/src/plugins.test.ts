@@ -839,6 +839,44 @@ test('the step of a plugin does something for a contact, once their turn has com
   await db.deleteFrom('contacts').where('id', '=', contactId).execute()
 })
 
+test('a plugin says what its step would do in a test, and does nothing', async () => {
+  const vocator = await startVocator({ db, pluginsDir })
+  onTestFinished(vocator.stop)
+  const send = await vocator.logInAsAdmin()
+  const segment = await db
+    .insertInto('segments')
+    .values({ name: 'Newsletter' } as never)
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  const step = { id: 'greet', type: 'hello:greet', settings: { words: 'Welcome!' } }
+  const start = { type: 'segment' as const, segment: segment.id }
+  const { id } = await db
+    .insertInto('campaigns')
+    .values({
+      ...{ name: 'Test', revision: 'a', createdBy: null, changedBy: null },
+      draft: { format: 1 as const, start, steps: [step] },
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  const { id: contact } = await db
+    .insertInto('contacts')
+    .values({ firstName: 'Ada', email: 'ada.test@example.com' })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  const began = new Date().toISOString()
+  const json = { contact, began, time: began, revision: 'a', at: 'greet' }
+  const tested = await send(`/auth/api/campaigns/${id}/test`, { json })
+  expect(await tested.json()).toMatchObject({
+    done: { text: 'Greets with "Welcome!"', texts: { nl: 'Groet met "Welcome!"' } },
+    ended: 'end',
+  })
+  const { events } = await (await send(`/auth/api/contacts/${contact}/events`)).json()
+  expect(events.filter(({ kind }: { kind: string }) => kind === 'hello:greeted')).toEqual([])
+  await db.deleteFrom('campaigns').where('id', '=', id).execute()
+  await db.deleteFrom('segments').where('id', '=', segment.id).execute()
+  await db.deleteFrom('contacts').where('id', '=', contact).execute()
+})
+
 test('a plugin starts campaigns, and the steps use what comes with it', async () => {
   const vocator = await startVocator({ db, pluginsDir })
   onTestFinished(vocator.stop)

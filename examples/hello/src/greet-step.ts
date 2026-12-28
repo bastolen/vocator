@@ -27,4 +27,10 @@ export const greetStep = (greet: Greet): CampaignStep<z.infer<typeof Settings>> 
       .transaction()
       .execute((transaction) => greet(transaction, [contactId], { detail: words, why }))
   },
+
+  // Vocator shows this when someone tests the campaign. Nobody is greeted then.
+  test: async ({ words }) => ({
+    text: `Greets with "${words}"`,
+    texts: { nl: `Groet met "${words}"` },
+  }),
 })
