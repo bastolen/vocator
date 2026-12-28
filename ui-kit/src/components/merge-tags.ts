@@ -69,7 +69,10 @@ export interface MergeTag {
   text: string
   /** Without it, this is no field, or the tag has no end. */
   field?: string
-  /** False for a field that is not there now, for example because its plugin is gone. */
+  /**
+   * False for a field of a contact or of the email itself that is not there. Any other one can come
+   * with a campaign or from a plugin. Without fields to choose from, there is no place for tags at all.
+   */
   isKnown: boolean
   fallback: string
   /** Where the text for when it is empty starts and ends. */
@@ -89,9 +92,10 @@ export function readTags(text: string, fields: MergeFieldName[]): MergeTag[] {
     const known = isClosed && fallback.length <= most ? findField(fields, name) : undefined
     const whole = isClosed && fallback.length <= most && isWhole(name.trim())
     const field = known ?? (whole ? name.trim() : undefined)
+    const isOther = whole && fields.length > 0 && !/^(contact|email):/.test(name.trim())
     const from = isClosed ? start + 2 + name.length + (rest ? 1 : 0) : end
     const to = isClosed ? end - 2 : end
-    return { start, end, text: all, field, isKnown: Boolean(known), fallback, isClosed, from, to }
+    return { start, end, text: all, field, isKnown: Boolean(known) || isOther, fallback, isClosed, from, to }
   })
 }
 

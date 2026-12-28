@@ -53,7 +53,7 @@ test('a tag that is not a field is found as well', () => {
 
 test('a field of a plugin that is gone stays a field', () => {
   expect(read('{{webshop:last_order|nothing}}')).toEqual([
-    ['{{webshop:last_order|nothing}}', 'webshop:last_order', 'nothing', false],
+    ['{{webshop:last_order|nothing}}', 'webshop:last_order', 'nothing', true],
   ])
 })
 

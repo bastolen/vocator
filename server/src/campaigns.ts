@@ -1,0 +1,317 @@
+import type { CampaignUse, Database, PluginContext, User } from '@vocator/plugin-kit/server'
+import { Router, type Request } from 'express'
+import { sql, type Generated, type Kysely } from 'kysely'
+import { z } from 'zod'
+import { record, type Kind } from './activity.ts'
+import {
+  CampaignContent,
+  CampaignStartSchema,
+  type CampaignField,
+  type CampaignProblem,
+  type CampaignStart,
+} from './campaign-content.ts'
+import { usesOf, type CampaignSteps } from './campaign-steps.ts'
+import { readFields } from './contact-fields.ts'
+import { Words } from './email-content.ts'
+import { fail } from './errors.ts'
+import { answerType, questionsIn, type FormContent } from './form-content.ts'
+import type { PluginQuestions } from './form-questions.ts'
+import type { MergeSource } from './merge-sources.ts'
+import { notAllowed } from './permissions.ts'
+
+declare module '@vocator/plugin-kit/server' {
+  interface Database {
+    campaigns: {
+      id: Generated<string>
+      name: string
+      draft: CampaignContent
+      revision: string
+      createdBy: string | null
+      createdAt: Generated<Date>
+      changedBy: string | null
+      changedAt: Generated<Date>
+    }
+  }
+}
+
+const Id = z.object({ id: z.uuid() })
+const Named = z.object({ name: Words(200).pipe(z.string().trim().min(1)) })
+const NewCampaign = Named.extend({ start: CampaignStartSchema })
+const Revision = z.string().regex(/^[0-9a-f]{32}$/)
+/** The same as for the draft of an email. */
+const Draft = z.object({
+  content: CampaignContent,
+  from: z.array(Revision).min(1).max(100),
+  to: Revision,
+})
+const Use = z.object({ type: z.enum(['email', 'form', 'field']), id: z.string().max(200) })
+
+/** What someone has to be allowed to delete, to ask which campaigns need it. */
+const deletes = { email: 'emails.delete', form: 'forms.delete', field: 'fields.delete' } as const
+
+/** What someone can choose in a campaign. */
+export interface CampaignChoices {
+  emails: { id: string; name: string; published: boolean }[]
+  forms: { id: string; name: string; published: boolean; fields: CampaignField[] }[]
+  /** The fields of a contact. */
+  contact: CampaignField[]
+  timeZone: string
+}
+
+interface Options {
+  db: Kysely<Database>
+  allow: PluginContext['allow']
+  steps: CampaignSteps
+  questions: PluginQuestions
+  timeZone: () => Promise<string>
+}
+
+/** The routes of campaigns, at `/auth/api/campaigns`. */
+export function campaignsRouter({ db, allow, steps, questions, timeZone }: Options) {
+  const router = Router()
+
+  router.get('/', allow('campaigns.view'), async (_request, response) => {
+    const campaigns = await db
+      .selectFrom('campaigns')
+      .leftJoin('users', 'users.id', 'campaigns.changedBy')
+      .select(['campaigns.id', 'campaigns.name', 'changedAt', 'users.name as changedBy'])
+      .select(sql<number>`jsonb_array_length(draft -> 'steps')`.as('steps'))
+      .orderBy('changedAt', 'desc')
+      .orderBy('campaigns.id')
+      .execute()
+    response.json(campaigns)
+  })
+
+  router.post('/', allow('campaigns.edit'), async (request, response) => {
+    const { name, start } = NewCampaign.parse(request.body)
+    const id = await db.transaction().execute(async (transaction) => {
+      const id = await add(transaction, request, name, { format: 1, start, steps: [] })
+      await write(transaction, request, 'campaign.made', { id, name })
+      return id
+    })
+    response.status(201).json({ id })
+  })
+
+  // Before the routes with an id. Someone who makes campaigns only gets to know what there is to
+  // choose, so this needs no permission for emails, forms or contacts.
+  router.get('/choices', allow('campaigns.view'), async (_request, response) => {
+    const emails = await db
+      .selectFrom('emails')
+      .select(['id', 'name'])
+      .select(sql<boolean>`published_revision is not null`.as('published'))
+      .orderBy((row) => row.fn('lower', ['name']))
+      .execute()
+    const forms = await db
+      .selectFrom('forms')
+      .select(['id', 'name', 'draft', 'published'])
+      .orderBy((row) => row.fn('lower', ['name']))
+      .execute()
+    const choices: CampaignChoices = {
+      emails,
+      forms: forms.map(({ id, name, draft, published }) => ({
+        ...{ id, name, published: published !== null },
+        fields: entryFields(published ?? draft, questions),
+      })),
+      contact: await contactFields(db),
+      timeZone: await timeZone(),
+    }
+    response.json(choices)
+  })
+
+  /** Which campaigns need something that someone wants to delete. */
+  router.get('/uses', allow('signed-in'), async ({ user, query }, response) => {
+    const use = Use.parse(query)
+    if (!user.may(deletes[use.type])) throw notAllowed()
+    const campaigns = await findUses(db, steps, use)
+    response.json({ count: campaigns.length, names: namesFor(user, campaigns) })
+  })
+
+  router.get('/:id', allow('campaigns.view'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const campaign = await db
+      .selectFrom('campaigns')
+      .leftJoin('users', 'users.id', 'campaigns.changedBy')
+      .select(['campaigns.id', 'campaigns.name', 'draft', 'revision'])
+      .select(['changedAt', 'changedBy as changedById', 'users.name as changedBy'])
+      .where('campaigns.id', '=', id)
+      .executeTakeFirst()
+    if (!campaign) throw noCampaign()
+    response.json({ ...campaign, problems: await problemsOf(campaign.draft) })
+  })
+
+  // The draft saves by itself, so this is not in the activity log.
+  router.put('/:id', allow('campaigns.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { content, from, to } = Draft.parse(request.body)
+    await db.transaction().execute(async (transaction) => {
+      const campaign = await transaction
+        .selectFrom('campaigns')
+        .select('revision')
+        .where('id', '=', id)
+        .forUpdate()
+        .executeTakeFirst()
+      if (!campaign) throw noCampaign()
+      if (!from.includes(campaign.revision)) throw draftChanged()
+      await transaction
+        .updateTable('campaigns')
+        .set({ draft: content, revision: to })
+        .set({ changedBy: request.user.id, changedAt: sql`now()` })
+        .where('id', '=', id)
+        .execute()
+    })
+    response.json({ problems: await problemsOf(content) })
+  })
+
+  router.put('/:id/name', allow('campaigns.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { name } = Named.parse(request.body)
+    await db.transaction().execute(async (transaction) => {
+      const old = await transaction
+        .selectFrom('campaigns')
+        .select('name')
+        .where('id', '=', id)
+        .forUpdate()
+        .executeTakeFirst()
+      if (!old) throw noCampaign()
+      if (old.name === name) return
+      await transaction
+        .updateTable('campaigns')
+        .set({ name, changedBy: request.user.id, changedAt: sql`now()` })
+        .where('id', '=', id)
+        .execute()
+      const details = { name: [old.name, name] }
+      await write(transaction, request, 'campaign.renamed', { id, name }, details)
+    })
+    response.json({ id })
+  })
+
+  /** The copy has the same steps, and starts in the way that someone chooses for it. */
+  router.post('/:id/copy', allow('campaigns.edit'), async (request, response) => {
+    const { id: from } = Id.parse(request.params)
+    const { name, start } = NewCampaign.parse(request.body)
+    const id = await db.transaction().execute(async (transaction) => {
+      const campaign = await transaction
+        .selectFrom('campaigns')
+        .select(['name', 'draft'])
+        .where('id', '=', from)
+        .executeTakeFirst()
+      if (!campaign) throw noCampaign()
+      const id = await add(transaction, request, name, { ...campaign.draft, start })
+      const details = { from: campaign.name }
+      await write(transaction, request, 'campaign.copied', { id, name }, details)
+      return id
+    })
+    response.status(201).json({ id })
+  })
+
+  router.delete('/:id', allow('campaigns.delete'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    await db.transaction().execute(async (transaction) => {
+      const campaign = await transaction
+        .deleteFrom('campaigns')
+        .where('id', '=', id)
+        .returning('name')
+        .executeTakeFirst()
+      if (!campaign) return
+      await write(transaction, request, 'campaign.deleted', { id, name: campaign.name })
+    })
+    response.json({ id })
+  })
+
+  /** Everything that is missing, from the start to the last step. */
+  async function problemsOf({ start, steps: all }: CampaignContent): Promise<CampaignProblem[]> {
+    const form = await findForm(db, start)
+    const problems: CampaignProblem[] = []
+    if (!start.form) problems.push({ at: 'start', problem: 'no-form' })
+    else if (!form) problems.push({ at: 'start', problem: 'form-gone' })
+    else if (!form.published) {
+      problems.push({ at: 'start', problem: 'form-draft', detail: form.name })
+    }
+    if (!all.length) problems.push({ at: 'steps', problem: 'no-steps' })
+    const entry = form ? entryFields(form.published ?? form.draft, questions) : []
+    const fields = [...entry, ...(await contactFields(db))]
+    const tools = { db, fields, timeZone: await timeZone() }
+    return [...problems, ...(await steps.findProblems(all, tools))]
+  }
+
+  return router
+}
+
+const findForm = async (db: Kysely<Database>, { form }: CampaignStart) =>
+  form
+    ? db
+        .selectFrom('forms')
+        .select(['name', 'draft', 'published'])
+        .where('id', '=', form)
+        .executeTakeFirst()
+    : undefined
+
+/** The answers of a form, as the steps of a campaign can use them. */
+export const entryFields = (
+  { blocks }: Pick<FormContent, 'blocks'>,
+  questions: Pick<PluginQuestions, 'baseOf'>,
+): CampaignField[] =>
+  questionsIn(blocks).map((question) => ({
+    ...{ id: `entry:${question.name}`, title: question.title || question.name },
+    type: question.type === 'plugin' ? questions.baseOf(question) : answerType(question),
+  }))
+
+/** What an email in this campaign can fill in, next to the fields of the contact. */
+export async function startSources(
+  db: Kysely<Database>,
+  questions: Pick<PluginQuestions, 'baseOf'>,
+  id: string,
+): Promise<MergeSource[]> {
+  const campaign = await db
+    .selectFrom('campaigns')
+    .select('draft')
+    .where('id', '=', id)
+    .executeTakeFirst()
+  const form = campaign && (await findForm(db, campaign.draft.start))
+  if (!form) return []
+  const fields = entryFields(form.published ?? form.draft, questions).map(({ id, title }) => ({
+    ...{ id, title, titles: {}, sample: '' },
+  }))
+  const title = `Entry of ${form.name}`
+  return [{ id: 'entry', title, titles: { nl: `Inzending van ${form.name}` }, fields }]
+}
+
+const contactFields = async (db: Kysely<Database>): Promise<CampaignField[]> =>
+  (await readFields(db)).map(({ name, title, type }) => ({ id: `contact:${name}`, title, type }))
+
+/** There are never so many campaigns that the database has to look inside them. */
+async function findUses(db: Kysely<Database>, steps: CampaignSteps, { type, id }: CampaignUse) {
+  const campaigns = await db
+    .selectFrom('campaigns')
+    .select(['name', 'draft'])
+    .orderBy((row) => row.fn('lower', ['name']))
+    .execute()
+  return campaigns.filter(({ draft }) =>
+    usesOf(steps, draft).some((use) => use.type === type && use.id === id),
+  )
+}
+
+/** Someone who may not see campaigns only hears how many there are. */
+const namesFor = (user: Pick<User, 'may'>, campaigns: { name: string }[]) =>
+  user.may('campaigns.view') ? campaigns.slice(0, 5).map(({ name }) => name) : []
+
+async function add(db: Kysely<Database>, { user }: Request, name: string, draft: CampaignContent) {
+  const revision = crypto.randomUUID().replaceAll('-', '')
+  const { id } = await db
+    .insertInto('campaigns')
+    .values({ name, draft, revision, createdBy: user.id, changedBy: user.id })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  return id
+}
+
+const write = (
+  db: Kysely<Database>,
+  request: Request,
+  kind: Kind,
+  subject: { id: string; name: string },
+  details = {},
+) => record(db, { kind, userId: request.user.id, subject, details, address: request.ip })
+
+const noCampaign = () => fail(404, 'This campaign does not exist.', 'no-campaign')
+const draftChanged = () => fail(409, 'Someone else changed this draft.', 'draft-changed')

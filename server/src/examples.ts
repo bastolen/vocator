@@ -20,6 +20,7 @@ const roles: { name: string; description: string; permissions: Permissions }[] =
       ...{ 'contacts.sensitive': 'all', 'contacts.export': 'all' },
       ...{ 'duplicates.view': 'all', 'duplicates.edit': 'all', 'duplicates.delete': 'all' },
       ...{ 'segments.view': 'all', 'segments.edit': 'all', 'segments.delete': 'all' },
+      ...{ 'campaigns.view': 'all', 'campaigns.edit': 'all', 'campaigns.delete': 'all' },
       ...{ 'emails.view': 'all', 'emails.edit': 'all', 'emails.delete': 'all' },
       'emails.send': 'all',
       ...{ 'patterns.view': 'all', 'patterns.edit': 'all', 'patterns.delete': 'all' },
@@ -34,6 +35,7 @@ const roles: { name: string; description: string; permissions: Permissions }[] =
     description: 'Writes, but does not send',
     permissions: {
       ...{ 'contacts.view': 'own', 'contacts.edit': 'own' },
+      ...{ 'campaigns.view': 'all', 'campaigns.edit': 'all' },
       ...{ 'emails.view': 'all', 'emails.edit': 'all' },
       ...{ 'patterns.view': 'all', 'patterns.edit': 'all' },
       ...{ 'forms.view': 'all', 'forms.edit': 'all' },
@@ -44,7 +46,7 @@ const roles: { name: string; description: string; permissions: Permissions }[] =
     name: 'Reader',
     description: 'Looks at results',
     permissions: {
-      ...{ 'contacts.view': 'all', 'segments.view': 'all' },
+      ...{ 'contacts.view': 'all', 'segments.view': 'all', 'campaigns.view': 'all' },
       ...{ 'emails.view': 'all', 'patterns.view': 'all', 'forms.view': 'all' },
       'pages.view': 'all',
     },

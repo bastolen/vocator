@@ -342,12 +342,8 @@ const en = {
 
   // What has to change before publishing
   problem: ({ at, problem, detail, place }: Problem, block?: string) =>
-    problem === 'tag' || problem === 'source'
-      ? `${block ?? { subject: 'Subject', mjml: 'MJML' }[at] ?? 'Preview text'}: ${detail ?? 'something between {{ and }}'} ${
-          problem === 'tag'
-            ? 'is not a merge tag. Choose one from the list, or delete it.'
-            : 'comes from a plugin that is not installed or did not start. Install it again, or delete the field.'
-        }`
+    problem === 'tag'
+      ? `${block ?? { subject: 'Subject', mjml: 'MJML' }[at] ?? 'Preview text'}: ${detail ?? 'something between {{ and }}'} is not a merge tag. Choose one from the list, or delete it.`
       : at === 'mjml'
         ? (detail ?? 'Write some MJML.')
         : at === 'subject'
@@ -781,12 +777,8 @@ const nl: typeof en = {
   valueOf: (field) => `${field} (waarde)`,
 
   problem: ({ at, problem, detail, place }, block) =>
-    problem === 'tag' || problem === 'source'
-      ? `${block ?? { subject: 'Onderwerp', mjml: 'MJML' }[at] ?? 'Voorbeeldtekst'}: ${detail ?? 'iets tussen {{ en }}'} ${
-          problem === 'tag'
-            ? 'is geen merge tag. Kies er een uit de lijst, of verwijder het.'
-            : 'komt van een plugin die niet geïnstalleerd is of niet startte. Installeer die opnieuw, of verwijder het veld.'
-        }`
+    problem === 'tag'
+      ? `${block ?? { subject: 'Onderwerp', mjml: 'MJML' }[at] ?? 'Voorbeeldtekst'}: ${detail ?? 'iets tussen {{ en }}'} is geen merge tag. Kies er een uit de lijst, of verwijder het.`
       : at === 'mjml'
         ? (detail ?? 'Schrijf MJML.')
         : at === 'subject'

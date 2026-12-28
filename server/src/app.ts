@@ -31,6 +31,8 @@ import { commandsRouter } from './commands-routes.ts'
 import { contactsRouter, contactWasActive, currentId } from './contacts.ts'
 import { createDashboard, type Source } from './dashboard.ts'
 import { coreAttention, coreParts } from './dashboard-parts.ts'
+import { campaignsRouter, startSources } from './campaigns.ts'
+import { createCampaignSteps } from './campaign-steps.ts'
 import { openCountry } from './default-country.ts'
 import { createBulkChanges, type ContactActions } from './bulk-changes.ts'
 import { checkFew, checkSomeContacts, type PluginWays, type Way } from './duplicates.ts'
@@ -214,7 +216,9 @@ export async function createApp({
   app.get('/auth/api/auth/passkey/generate-authenticate-options', auth.handler)
   app.post('/auth/api/auth/change-password', auth.requireLogin, auth.changePassword)
   // These can be long. This comes first, because the other one refuses it.
-  const long = ['emails', 'patterns', 'forms', 'pages'].map((name) => `/auth/api/${name}`)
+  const long = ['emails', 'patterns', 'forms', 'pages', 'campaigns'].map(
+    (name) => `/auth/api/${name}`,
+  )
   app.use(long, express.json({ limit: '2mb' }))
   app.use('/auth/api', express.json())
 
@@ -322,7 +326,9 @@ export async function createApp({
       work: entries,
     }))
   api.use('/pages', pagesRouter({ db, allow, maker, timeZone: zone }))
-  api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources))
+  const steps = createCampaignSteps()
+  api.use('/campaigns', campaignsRouter({ db, allow, steps, questions, timeZone: zone }))
+  api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources, (id) => startSources(db, questions, id)))
   api.use('/pictures', picturesRouter({ db, allow }))
   api.use('/themes', themesRouter({ db, allow }))
   api.use('/templates', templatesRouter({ db, allow, maker }))
