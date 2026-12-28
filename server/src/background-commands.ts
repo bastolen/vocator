@@ -89,6 +89,16 @@ never happens twice.`,
       return true
     },
   },
+  'domain:check': {
+    more: 'The dashboard and the page about email then show what is wrong. It never stops an email.',
+    async work({ openApp, log }) {
+      const found = await (await openApp()).domains.run()
+      if (!found) log.log('There is no domain to check. Look under Settings, Email who the sender is.')
+      else if (!found.wrong.length) log.log(`Nothing is wrong with ${found.domain}.`)
+      else log.log(`Look at ${found.wrong.join(', ')} of ${found.domain}, under Settings, Email.`)
+      return true
+    },
+  },
   'cleanup:run': {
     more: `These are sign-ins that ended, entries of the activity log that are too old, the values of contact
 fields that were deleted 30 days ago, changes of many contacts that ended a day ago, the rows of old

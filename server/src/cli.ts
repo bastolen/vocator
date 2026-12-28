@@ -37,6 +37,7 @@ const help = `Usage:
   vocator api:app:notify
   vocator form:entry:retry
   vocator form:entry:clean-up
+  vocator domain:check
   vocator cleanup:run
   vocator plugin:list
   vocator plugin:add <npm package, .tgz file, folder or URL>

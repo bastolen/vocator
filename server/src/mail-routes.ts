@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { record } from './activity.ts'
 import type { Auth } from './auth.ts'
 import { lastReports, remember, type ReportAddress } from './mail-reports.ts'
+import type { DomainCheck } from './domain-check.ts'
 import { mayEmail } from './email-limits.ts'
 import { Following, type EmailFollowing } from './email-following.ts'
 import { Pace, type openPace } from './email-pace.ts'
@@ -46,12 +47,14 @@ interface Options {
   pace: ReturnType<typeof openPace>
   following: EmailFollowing
   reportAddress: ReportAddress
+  domains: Pick<DomainCheck, 'forget' | 'router'>
 }
 
 /** The routes for how Vocator sends email, at `/auth/api/mail`. */
 export function mailRouter(options: Options) {
-  const { db, auth, allow, settings, pace, following, reportAddress } = options
+  const { db, auth, allow, settings, pace, following, reportAddress, domains } = options
   const router = Router()
+  router.use('/domain', domains.router)
   const { sender, chosen, ways } = settings
 
   router.get('/', allow('mail.view'), async (request, response) => {
@@ -216,6 +219,7 @@ export function mailRouter(options: Options) {
       await chosen.save(transaction, { id: service.id })
       await record(transaction, { kind: 'mail.changed', userId, address: request.ip })
     })
+    await domains.forget()
     response.json({ to })
   })
 
