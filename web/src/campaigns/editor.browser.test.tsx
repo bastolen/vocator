@@ -42,6 +42,12 @@ const choices: CampaignChoices = {
     },
   ],
   segments: [{ id: 'newsletter', name: 'Newsletter', people: 3 }],
+  campaigns: [{ id: 'summer', name: 'Summer school' }],
+  users: [
+    { id: 'bo', name: 'Bo' },
+    { id: 'mila', name: 'Mila' },
+  ],
+  tags: ['Pupil'],
   starts: [
     {
       ...{ id: 'shop:ordered', title: 'Someone orders', titles: { nl: 'Iemand bestelt' } },
@@ -94,6 +100,19 @@ const paths: CampaignStep[] = [
       { id: 'first', steps: [email('a'), email('b')] },
       { id: 'else', steps: [email('c')] },
     ],
+  },
+]
+const contactFields = {
+  ...{ groups: [], deleted: [], daysToRestore: 30 },
+  fields: [['level', 'Level', 'text'], ['visits', 'Visits', 'number']].map(([name, title, type]) => ({
+    ...{ id: name, name, title, type, description: '', groupId: '', required: false, options: [] },
+    ...{ isUnique: false, searchable: false, sensitive: false, pluginType: null, pluginTitle: null },
+  })),
+}
+const sources = [
+  {
+    ...{ id: 'contact', title: 'Contact', titles: {} },
+    fields: [{ id: 'contact:first_name', title: 'First name', titles: {}, sample: '' }],
   },
 ]
 let round = 0
@@ -152,6 +171,8 @@ async function open({
   const draft = { format: 1, start, steps }
   vi.spyOn(window, 'fetch').mockImplementation(async (path, request) => {
     if (String(path).endsWith('/choices')) return Response.json(choices)
+    if (String(path).endsWith('/contact-fields')) return Response.json(contactFields)
+    if (String(path).includes('/merge-sources')) return Response.json(sources)
     if (String(path).endsWith('/campaigns/about')) return Response.json(about)
     if (String(path).endsWith('/contacts/search')) return Response.json(found)
     if (String(path).endsWith('/test')) {
@@ -878,4 +899,97 @@ test('on a phone, the test is in the menu', async () => {
   await page.getByRole('button', { name: 'More for Welcome' }).click()
   await page.getByRole('menuitem', { name: 'Test with one person' }).click()
   await expect.element(page.getByRole('button', { name: 'Start the test' })).toBeDisabled()
+})
+
+const act = (id: string, type: string, settings: object): CampaignStep =>
+  ({ id, type, settings }) as CampaignStep
+
+test('the steps that change something say what they do', async () => {
+  await open({
+    steps: [
+      act('fields', 'fields', { changes: [{ field: 'first_name', how: 'empty' }] }),
+      act('tags', 'tags', { add: ['Pupil'], remove: [] }),
+      act('owner', 'owner', { way: 'turn', users: ['bo', 'mila'] }),
+      act('segment', 'segment', { way: 'out', segment: 'newsletter' }),
+      act('mail', 'colleague', { to: 'user', user: 'bo', text: [], language: 'en' }),
+      act('next', 'start', { other: true, campaign: 'summer' }),
+      act('again', 'start', {}),
+    ],
+  })
+  const says = (id: string) => at(id).textContent!.replace(/[\u2068\u2069]/g, '')
+  expect(says('fields')).toContain('First name')
+  expect(says('tags')).toContain('Add tags: Pupil')
+  expect(says('owner')).toContain('Bo and Mila in turn')
+  expect(says('segment')).toContain('Remove from Newsletter')
+  expect(says('mail')).toContain('Bo')
+  expect(says('next')).toContain('Summer school')
+  expect(says('again')).toContain('This campaign again')
+})
+
+test('a number can go up, and a text cannot', async () => {
+  await open({ steps: [act('one', 'fields', { changes: [] })] })
+  await userEvent.click(at('one'))
+  await page.getByRole('button', { name: /^Field/ }).click()
+  await page.getByRole('option', { name: 'Level' }).click()
+  await page.getByRole('combobox', { name: /What happens/ }).click()
+  await expect.element(page.getByRole('option', { name: 'Copy a value' })).toBeVisible()
+  expect(page.getByRole('option', { name: 'Add or subtract' }).elements()).toHaveLength(0)
+  await userEvent.keyboard('{Escape}')
+  await page.getByRole('button', { name: /^Field/ }).click()
+  await page.getByRole('option', { name: 'Visits' }).click()
+  await page.getByRole('combobox', { name: /What happens/ }).click()
+  await page.getByRole('option', { name: 'Add or subtract' }).click()
+  await page.getByLabelText(/^Amount/).fill('-2')
+  await vi.waitFor(() =>
+    expect(saved?.steps[0]!.settings).toEqual({
+      changes: [{ field: 'visits', how: 'add', amount: -2 }],
+    }),
+  )
+})
+
+test('steps can follow after leaving another campaign, and not after leaving this one', async () => {
+  await open({
+    steps: [act('one', 'leave', { other: true, campaign: 'summer' }), act('two', 'leave', {})],
+  })
+  expect(order()).toEqual(['one', 'two'])
+  await userEvent.click(at('one'))
+  await page.getByRole('combobox', { name: /Which campaign/ }).click()
+  await page.getByRole('option', { name: 'This campaign' }).click()
+  await vi.waitFor(() => expect(saved?.steps[0]!.settings).toEqual({}))
+})
+
+test('nobody can add a step that does what they may not do', async () => {
+  await open({ may: (key) => key !== 'contacts.edit' })
+  const shelf = page.getByRole('region', { name: 'Add a step' })
+  await expect.element(shelf.getByRole('button', { name: /Start campaign/ })).toBeVisible()
+  expect(shelf.getByRole('button', { name: /Change tags/ }).elements()).toHaveLength(0)
+})
+
+test('a text field takes merge tags', async () => {
+  await open({ steps: [act('one', 'fields', { changes: [] })] })
+  await userEvent.click(at('one'))
+  await page.getByRole('button', { name: /^Field/ }).click()
+  await page.getByRole('option', { name: 'Level' }).click()
+  await page.getByRole('textbox', { name: 'Value' }).click()
+  await userEvent.keyboard('Hi {{{{contact:first_name}}')
+  await vi.waitFor(() =>
+    expect(saved?.steps[0]!.settings).toMatchObject({
+      changes: [
+        {
+          ...{ field: 'level', how: 'text' },
+          text: [{ text: 'Hi ' }, { type: 'field', field: 'contact:first_name' }],
+        },
+      ],
+    }),
+  )
+})
+
+test('the cursor stays where someone types a note', async () => {
+  await open({ steps: [act('one', 'note', { text: [] })] })
+  await userEvent.click(at('one'))
+  await page.getByRole('textbox', { name: 'Note' }).click()
+  await userEvent.keyboard('Hello there')
+  await vi.waitFor(() =>
+    expect(saved?.steps[0]!.settings).toEqual({ text: [{ type: 'text', text: 'Hello there' }] }),
+  )
 })

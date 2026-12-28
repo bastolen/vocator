@@ -65,7 +65,9 @@ export function MergeTextField({
 
   // The browser changes the text itself while someone types, so React stays out of it.
   useEffect(() => {
-    if (value === shown.current) return
+    // A copy of what someone just typed is not new, and writing it again would move the cursor.
+    const isSame = JSON.stringify(value) === JSON.stringify(shown.current)
+    if (value === shown.current || isSame) return
     shown.current = value
     caret.current = undefined
     editor.current!.textContent = value

@@ -20,6 +20,7 @@ import {
 } from './campaign-live.ts'
 import { refuseWhileLive } from './campaign-uses.ts'
 import type { PauseReason } from './campaign-pauses.ts'
+import { possibleOwners } from './contacts.ts'
 import { givenSubjects, type PluginStart, type PluginStarts } from './campaign-plugin-starts.ts'
 import type { CampaignRuns } from './campaign-runs.ts'
 import { addTestRoutes } from './campaign-tests.ts'
@@ -106,6 +107,11 @@ export interface CampaignChoices {
   /** The fields of a contact. */
   contact: CampaignField[]
   segments: { id: string; name: string; people: number }[]
+  campaigns: { id: string; name: string }[]
+  /** Who can be the owner of a contact, or get an email about one. */
+  users: { id: string; name: string }[]
+  /** Only for who may see contacts. */
+  tags: string[]
   /** What plugins add. */
   starts: (PluginStart & { subjects: Subject[] })[]
   timeZone: string
@@ -192,7 +198,7 @@ export function campaignsRouter({
 
   // Before the routes with an id. Someone who makes campaigns only gets to know what there is to
   // choose, so this needs no permission for emails, forms or contacts.
-  router.get('/choices', allow('campaigns.view'), async (_request, response) => {
+  router.get('/choices', allow('campaigns.view'), async ({ user }, response) => {
     const emails = await db
       .selectFrom('emails')
       .select(['id', 'name'])
@@ -209,8 +215,21 @@ export function campaignsRouter({
       .select(['id', 'name', 'people'])
       .orderBy((row) => row.fn('lower', ['name']))
       .execute()
+    const campaigns = await db
+      .selectFrom('campaigns')
+      .select(['id', 'name'])
+      .orderBy((row) => row.fn('lower', ['name']))
+      .execute()
+    const users = await possibleOwners(db).orderBy('users.name').execute()
+    const tags = user.may('contacts.view')
+      ? await db
+          .selectFrom('tags')
+          .select('name')
+          .orderBy((row) => row.fn('lower', ['name']))
+          .execute()
+      : []
     const choices: CampaignChoices = {
-      segments,
+      ...{ segments, campaigns, users, tags: tags.map(({ name }) => name) },
       starts: [...starts.values()].map((start) => ({
         ...start,
         subjects: givenSubjects(start),
