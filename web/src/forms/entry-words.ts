@@ -89,6 +89,14 @@ const en = {
   deleteQuestion: 'Delete this entry?',
   deleteText: 'The answers go away for good. What they changed in a contact stays.',
   deleted: 'The entry is deleted',
+
+  // In a test of an email
+  answersOf: 'Answers of a form',
+  answersOfHint: 'For merge tags such as {{entry:course}}. Choose a form to use the answers of a real entry.',
+  examples: 'Examples',
+  oneEntry: 'Entry',
+  oneEntryHint: 'The newest entries come first. Type a word of an answer to find another one.',
+  findEntry: 'Choose an entry',
 }
 
 const nl: typeof en = {
@@ -179,6 +187,13 @@ const nl: typeof en = {
   deleteText:
     'De antwoorden verdwijnen definitief. Wat ze in een contact hebben gewijzigd, blijft.',
   deleted: 'De inzending is verwijderd',
+
+  answersOf: 'Antwoorden van een formulier',
+  answersOfHint: 'Voor merge tags zoals {{entry:course}}. Kies een formulier om de antwoorden van een echte inzending te gebruiken.',
+  examples: 'Voorbeelden',
+  oneEntry: 'Inzending',
+  oneEntryHint: 'De nieuwste inzendingen staan bovenaan. Typ een woord uit een antwoord om een andere te vinden.',
+  findEntry: 'Kies een inzending',
 }
 
 export const entryWords = { en, nl }

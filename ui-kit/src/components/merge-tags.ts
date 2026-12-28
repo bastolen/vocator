@@ -6,6 +6,11 @@ export interface MergeFieldName {
   label: string
   /** The heading above the fields of the same source, such as "Contact". */
   group?: string
+  /**
+   * A part of the group that people choose first, such as a form. The same field can be in more of them,
+   * each time with its own label.
+   */
+  place?: string
 }
 
 const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -35,9 +40,12 @@ export function findField(fields: MergeFieldName[], words: string) {
     ({ id }: MergeFieldName) => nameOf(id),
     ({ label }: MergeFieldName) => label,
   ]
-  for (const way of ways) {
-    const same = fields.filter((field) => letters(way(field)) === wanted)
-    if (same.length) return same.length === 1 ? same[0]!.id : undefined
+  // A form that asks for a first name does not change what {{first_name}} is.
+  for (const some of [fields.filter(({ place }) => !place), fields]) {
+    for (const way of ways) {
+      const same = new Set(some.filter((field) => letters(way(field)) === wanted).map(({ id }) => id))
+      if (same.size) return same.size === 1 ? [...same][0] : undefined
+    }
   }
 }
 

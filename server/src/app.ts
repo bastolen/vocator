@@ -329,7 +329,7 @@ export async function createApp({
   const questions = createPluginQuestions()
   const spamChecks = createSpamChecks()
   const counts = createFormCounts(db, zone)
-  const formActions = createFormActions({ db, mail, publicUrl, rules, timeZone: zone })
+  const formActions = createFormActions({ db, mail, sending, publicUrl, rules, timeZone: zone })
   const entries = createEntryWork({
     ...{ db, fieldTypes, ways, questions, counts, actions: formActions, checkFew: checkNow },
   })

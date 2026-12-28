@@ -59,6 +59,7 @@ export {
   type FindAnythingProps,
   type FoundItem,
   type MenuGroup,
+  type MenuPart,
   type MenuItem,
   type MenuProps,
   type MenuRow,

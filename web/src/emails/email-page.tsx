@@ -18,6 +18,7 @@ import {
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { renameCampaign } from '../../../server/src/utm.ts'
+import { EntryChoice } from '../forms/entry-choice.tsx'
 import { Named } from '../forms/form-menu.tsx'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
@@ -334,6 +335,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
           canEmail={canEmail}
           first={tab === 'preview' ? which : 'draft'}
           save={draft.flush}
+          mayHaveAnswers={hasAnswers(state.content)}
           onClose={() => setOpen(undefined)}
           onSent={(to) => {
             setOpen(undefined)
@@ -389,11 +391,16 @@ function Publish({
   )
 }
 
+/** What is in a synced pattern is not in the email, so then it can always have answers. */
+const hasAnswers = (content: Email['draft']) =>
+  /entry:[a-z]|"type":"pattern"/.test(JSON.stringify(content))
+
 function SendTest({
   email,
   canEmail,
   first,
   save,
+  mayHaveAnswers,
   onClose,
   onSent,
 }: {
@@ -402,6 +409,8 @@ function SendTest({
   /** What to send, unless someone chooses something else. */
   first: string
   save: () => Promise<boolean>
+  /** Whether answers of a form can be in it. */
+  mayHaveAnswers: boolean
   onClose: () => void
   onSent: (to: string) => void
 }) {
@@ -411,6 +420,7 @@ function SendTest({
   const versions = useVersions(email)
   const [which, setWhich] = useState(first)
   const [to, setTo] = useState(me.email)
+  const [entry, setEntry] = useState<{ id?: string; isReady: boolean }>({ isReady: true })
   const { busy, run, problem } = useTask()
   if (!canEmail) {
     return (
@@ -426,7 +436,7 @@ function SendTest({
   const send = async () => {
     // Without a connection, the page behind this says so.
     if (isDraft(which) && !(await save())) return onClose()
-    const json = { to, ...(!isDraft(which) && { version: which }) }
+    const json = { to, entry: entry.id, ...(!isDraft(which) && { version: which }) }
     if (await run(() => api(`/emails/${email.id}/test`, { json }))) onSent(to)
   }
   const { sample } = email.people
@@ -443,7 +453,9 @@ function SendTest({
           <Button type="button" kind="second" onClick={onClose}>
             {own.cancel}
           </Button>
-          <Button busy={busy}>{text.sendIt}</Button>
+          <Button busy={busy} disabled={!entry.isReady}>
+            {text.sendIt}
+          </Button>
         </>
       }
     >
@@ -455,6 +467,9 @@ function SendTest({
           onChange={setWhich}
           height={44}
         />
+      )}
+      {me.may('entries.view') && me.may('forms.view') && (mayHaveAnswers || !isDraft(which)) && (
+        <EntryChoice onChange={(id, isReady) => setEntry({ id, isReady })} />
       )}
       <Field
         label={text.sendTo}

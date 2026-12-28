@@ -20,6 +20,7 @@ import {
   type ReadAnswers,
 } from './form-answers.ts'
 import {
+  aboutOf,
   answerType,
   hasOptions,
   questionsIn,
@@ -625,10 +626,7 @@ export function entriesRouter({ db, allow, work, confirmChanges, timeZone }: Opt
   async function withNames<Row extends { action: FormAction }>(rows: Row[]) {
     const names = await namesIn(db, rows.map(({ action }) => action))
     return rows.map((row) => {
-      const { action } = row
-      const about =
-        action.type === 'segment' ? action.segment : action.type === 'colleague' ? action.user : ''
-      return { ...row, about: names.get(about ?? '') ?? null }
+      return { ...row, about: names.get(aboutOf(row.action) ?? '') ?? null }
     })
   }
 
@@ -708,15 +706,14 @@ async function write(
   await record(db, { ...about, details })
 }
 
-/** The names of the segments and the colleagues that actions are about. */
+/** The names of the segments, colleagues and emails that actions are about. */
 export async function namesIn(db: Kysely<Database>, actions: FormAction[]) {
-  const ids = actions.flatMap((action) =>
-    action.type === 'segment' ? (action.segment ?? []) : action.type === 'colleague' ? (action.user ?? []) : [],
-  )
+  const ids = actions.flatMap((action) => aboutOf(action) ?? [])
   if (!ids.length) return new Map<string, string>()
   const { rows } = await sql<{ id: string; name: string }>`
     select id, name from segments where id = any(${ids}::uuid[])
-    union all select id, name from users where id = any(${ids}::uuid[])`.execute(db)
+    union all select id, name from users where id = any(${ids}::uuid[])
+    union all select id, name from emails where id = any(${ids}::uuid[])`.execute(db)
   return new Map(rows.map(({ id, name }) => [id, name]))
 }
 

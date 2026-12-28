@@ -118,3 +118,17 @@ test('formatting stays the same in the editor and back', () => {
   ]
   expect(fromDoc(toDoc('text', { lines }), fields)).toEqual([{ lines }])
 })
+
+test('the questions of forms never change what a short tag means, and are found once', () => {
+  const answer = (id: string, label: string, place: string) => ({ group: 'Answers of a form', id, label, place })
+  const all = [
+    ...fields,
+    answer('entry:first_name', 'First name', 'Brochure'),
+    answer('entry:course', 'Course', 'Brochure'),
+    answer('entry:course', 'Which course?', 'Open day'),
+  ]
+  const fieldOf = (tag: string) => readTags(`{{${tag}}}`, all)[0]!.field
+  expect(fieldOf('first name')).toBe('contact:first_name')
+  expect(fieldOf('course')).toBe('entry:course')
+  expect(fieldOf('entry:first_name')).toBe('entry:first_name')
+})

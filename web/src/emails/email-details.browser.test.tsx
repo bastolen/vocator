@@ -53,6 +53,12 @@ function open(screen: 'page' | 'new', change: Partial<typeof email> = {}) {
   vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
     const url = String(input)
     const method = init?.method ?? 'GET'
+    if (url.includes('/entries/search')) {
+      const contact = { id: 'c', name: 'Sanne' }
+      const entries = [{ id: 'e1', createdAt: '2026-12-01T10:00:00Z', answers: [], contact }]
+      return Response.json({ entries })
+    }
+    if (url.endsWith('/forms')) return Response.json([{ id: 'f', name: 'Brochure', entries: 1 }])
     if (method !== 'GET') {
       sent.push({ method, url, body: JSON.parse(String(init!.body)) })
       return Response.json({ id: 'made', problems: [] })
@@ -189,4 +195,22 @@ test('a new email starts with the default theme, and shows the templates of a th
   expect(sent.map(({ body }) => body)).toEqual([
     { name: 'Autumn', kind: 'service', theme: null },
   ])
+})
+
+test('a test can have the answers of a real entry, when the email uses them', async () => {
+  const subject = [{ type: 'field' as const, field: 'entry:course', fallback: '' }]
+  const sent = open('page', { draft: { ...draft, subject } })
+  await page.getByRole('button', { name: 'Send a test' }).click()
+  await page.getByRole('combobox', { name: 'Answers of a form' }).click()
+  await page.getByRole('option', { name: 'Brochure' }).click()
+  // First it has to be clear whose answers.
+  const send = page.getByRole('dialog').getByRole('button', { name: 'Send', exact: true })
+  await expect.element(send).toBeDisabled()
+  await page.getByRole('button', { name: /^Entry/ }).click()
+  await page.getByRole('option', { name: /Sanne/ }).click()
+  await page.getByRole('textbox', { name: 'Send it to' }).fill('me@school.example')
+  await send.click()
+  await vi.waitFor(() =>
+    expect(sent.at(-1)).toMatchObject({ body: { to: 'me@school.example', entry: 'e1' } }),
+  )
 })

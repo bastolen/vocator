@@ -186,6 +186,8 @@ const Action = z.discriminatedUnion('type', [
     /** The language of the email. */
     language: z.enum(['en', 'nl']),
   }),
+  /** An email from the editor to the address that someone filled in. */
+  z.object({ id, type: z.literal('person'), email: z.uuid().optional() }),
   z.object({
     ...{ id, type: z.literal('plugin'), plugin: PluginName, action: PluginName },
     /** What they are called, for when the plugin is not there any more. */
@@ -195,6 +197,13 @@ const Action = z.discriminatedUnion('type', [
   }),
 ])
 export type FormAction = z.infer<typeof Action>
+
+/** The id of the segment, the colleague or the email that an action is about. */
+export function aboutOf(action: FormAction) {
+  if (action.type === 'segment') return action.segment
+  if (action.type === 'colleague') return action.user
+  if (action.type === 'person') return action.email
+}
 
 /** The texts that only a form with steps shows. */
 export const stepTextKeys = ['next', 'back', 'step'] as const

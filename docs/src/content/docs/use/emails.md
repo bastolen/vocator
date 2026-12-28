@@ -442,15 +442,29 @@ Type `{{` in a text, the subject or the preview text to put something about the 
 **Add a merge tag** does the same. Each person gets their own.
 
 The part before the `:` is where it comes from. `contact` is for everything about a contact, and a
-[plugin](../plugins/email-blocks.md#merge-tags) can add more, such as an event. In an email that you open from a
-[campaign](campaigns.md#email), `entry` is for the answers of its form. With more than one, the list has a
-heading for each. If you type a tag without that part, such as `{{first_name}}`, Vocator adds it, unless two sources
+[plugin](../plugins/email-blocks.md#merge-tags) can add more, such as an event. `entry` is for the
+[answers of a form](#answers-of-a-form). With more than one, the list has a heading for each. If you type a tag
+without that part, such as `{{first_name}}`, Vocator adds it, unless two sources
 have that name.
 
 ### The label or the value of a choice
 
 A field with one or more choices is in the list twice. `{{contact:country}}` shows the label, such as Netherlands.
 `{{contact:country.value}}` shows the value, such as NL, which is useful in a link.
+
+### Answers of a form
+
+An email can have what someone answered in a [form](forms.md). Choose **Add a merge tag**, then **Answers of a form**, then
+the form and the question. The tag has the name of the question, such as `{{entry:course}}`, so one email works for every
+form with a question that has that name.
+
+For a question with options, `{{entry:course}}` shows the label and `{{entry:course.value}}` the value. Whatever someone
+typed is always plain text: HTML and merge tags in an answer do nothing.
+
+Only an email that [a form sends](forms.md#email-the-person) has an entry. In every other email, these tags have the words
+for [when they are empty](#when-it-is-empty). They have those too when the form does not
+ask the question, or not any more. An email that you open from a [campaign](campaigns.md#email) shows the answers of
+its form first.
 
 ### Sensitive fields
 
@@ -526,6 +540,10 @@ someone you know nothing about. Links do not open in the preview.
 
 Choose **Send a test**. Your own address is already there, and you can type another. The subject starts
 with “[Test]”, and the merge tags are filled in for the made-up person.
+
+When the email has answers of a form, you can choose a form and then an entry under **Answers of a form**. The test then has
+the real answers. Everything about the contact is still from the made-up person. For this you need to see
+entries, and answers that you may not see are ••••.
 
 You can send 20 tests in an hour. It only works when Vocator has a
 [mail server](../install/settings.md).

@@ -12,6 +12,7 @@ import {
   type FormBlock,
   type FormContent,
 } from './form-content.ts'
+import { newContent, type Content } from './email-content.ts'
 import { createVisits } from './form-visits.ts'
 import { addPlugin } from './plugins.ts'
 import { createTestDatabase, startVocator, testSecret, type Send } from './testing.ts'
@@ -54,7 +55,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   isDown = false
   sent.length = 0
-  await sql`truncate forms, contacts, segments, tags, activity cascade`.execute(db)
+  await sql`truncate forms, contacts, segments, tags, activity, emails cascade`.execute(db)
 })
 afterAll(async () => {
   vocator.stop()
@@ -198,6 +199,175 @@ test('what a colleague chose for a contact stays', async () => {
     .where('contactId', '=', id)
     .executeTakeFirstOrThrow()
   expect(included).toBe(false)
+})
+
+/** Publishes an email with these tags in the subject and the text. */
+async function publishEmail(tags: [field: string, fallback?: string][]) {
+  const parts = tags.flatMap(([field, fallback = '']) => [
+    { type: 'field' as const, field, fallback },
+    { type: 'text' as const, text: ' / ' },
+  ])
+  const content: Content = {
+    ...newContent(),
+    subject: parts,
+    blocks: [{ id: 'a', type: 'text', lines: [{ text: parts }] }],
+  }
+  const { id } = await json(admin('/auth/api/emails', { json: { name: 'Thanks' } }), 201)
+  const { revision } = await json(admin(`/auth/api/emails/${id}`))
+  const to = crypto.randomUUID().replaceAll('-', '')
+  const draft = { name: 'Thanks', content, from: [revision], to }
+  await json(admin(`/auth/api/emails/${id}`, { method: 'PUT', json: draft }))
+  await json(admin(`/auth/api/emails/${id}/publish`, { json: { revision: to, note: '' } }), 201)
+  return id as string
+}
+const choice = question({
+  ...{ type: 'radio', name: 'level', title: 'Your level' },
+  options: [{ value: 'start', label: 'Beginner' }, { value: 'on', label: 'Advanced' }],
+})
+
+test('the person gets an email with their answers as plain text, and the timeline shows it', async () => {
+  // A tag needs a form with that question.
+  await publish([], [email, course, choice])
+  const reply = await publishEmail([
+    ['entry:course'],
+    ['entry:level'],
+    ['entry:level.value'],
+    ['contact:email'],
+  ])
+  const form = await publish([{ id: 'a', type: 'person', email: reply }], [email, course, choice])
+  const answers = { email: 'ada@example.com', course: '<b>Pottery</b> {{contact:phone}}', level: 'start' }
+  const entry = await post(form, answers)
+  await settled(entry, ['done'])
+  expect(sent).toHaveLength(1)
+  const [mail] = sent
+  expect(mail!.to).toBe('ada@example.com')
+  expect(mail!.subject).toBe(
+    '<b>Pottery</b> {{contact:phone}} / Beginner / start / ada@example.com /',
+  )
+  expect(mail!.html).toContain('&#60;b&#62;Pottery&#60;/b&#62;')
+  expect(mail!.html).not.toContain('<b>Pottery')
+  const [event] = (await eventsOf(await contactOf(entry))).filter(({ kind }) => kind === 'email.sent')
+  expect(event.details).toMatchObject({
+    ...{ email: { name: 'Thanks' }, form: { id: form, name: 'Brochure', entry } },
+  })
+  // Trying again never sends it twice.
+  await json(admin(`/auth/api/forms/${form}/entries/${entry}/retry`, { method: 'POST' }))
+  expect(sent).toHaveLength(1)
+})
+
+test('the editor gets the questions of each form, also when two have the same name', async () => {
+  await publish([], [email, choice])
+  await publish([], [course])
+  const sources = await json(admin('/auth/api/merge-sources'))
+  const { fields } = sources.at(-1)
+  expect(fields.map((field: any) => [field.form.name, field.id, field.title])).toEqual([
+    ['Brochure', 'entry:email', 'Your email'],
+    ['Brochure', 'entry:level', 'Your level'],
+    ['Brochure', 'entry:level.value', 'Your level'],
+    ['Brochure (2)', 'entry:course', 'Which course?'],
+  ])
+})
+
+test('what someone did not answer has the words for when it is empty', async () => {
+  await publish([])
+  const reply = await publishEmail([['entry:course', 'your course']])
+  const form = await publish([{ id: 'a', type: 'person', email: reply }])
+  await settled(await post(form, { email: 'ada@example.com' }), ['done'])
+  expect(sent[0]!.subject).toBe('your course /')
+})
+
+test('one address gets a few emails a day, also with other capitals', async () => {
+  await publish([])
+  const reply = await publishEmail([['entry:course', 'x']])
+  const form = await publish([{ id: 'a', type: 'person', email: reply }])
+  for (let count = 0; count < 5; count++) {
+    await settled(await post(form, { email: 'ada@example.com' }), ['done'])
+  }
+  await settled(await post(form, { email: 'ADA@example.com' }), ['skipped too-many-replies'])
+  await settled(await post(form, { email: 'bo@example.com' }), ['done'])
+  expect(sent).toHaveLength(6)
+  await sql`update sent_emails set created_at = now() - interval '25 hours'`.execute(db)
+  await settled(await post(form, { email: 'ada@example.com' }), ['done'])
+})
+
+test('someone with the external ID of another person gets none of their details', async () => {
+  await db
+    .insertInto('contacts')
+    .values({ email: 'ada@example.com', externalId: 'C-1', phone: '+31 20 794 0000', fields: '{}' } as never)
+    .execute()
+  const customer = question({ type: 'text', name: 'customer', field: 'externalId' })
+  const reply = await publishEmail([['contact:phone', 'secret']])
+  const form = await publish([{ id: 'a', type: 'person', email: reply }], [email, customer])
+  // The second time, the contact has the address of the wrong person already.
+  for (let count = 1; count <= 2; count++) {
+    const entry = await post(form, { email: 'eve@example.com', customer: 'C-1' })
+    await settled(entry, ['done'])
+    expect(sent.at(-1)).toMatchObject({ to: 'eve@example.com', subject: 'secret /' })
+  }
+  await settled(await post(form, { email: 'bo@example.com' }), ['done'])
+})
+
+test('a colleague sees no sensitive answers in an email or a test, and none without the right', async () => {
+  const field = { title: 'Diet', name: 'diet', type: 'text', sensitive: true }
+  await json(admin('/auth/api/contact-fields', { json: field }), 201)
+  const diet = question({ type: 'text', name: 'diet', field: 'diet' })
+  await publish([], [email, course, diet])
+  const reply = await publishEmail([['entry:course'], ['entry:diet']])
+  const form = await publish([{ id: 'a', type: 'person', email: reply }], [email, course, diet])
+  const entry = await post(form, { email: 'ada@example.com', course: 'Clay', diet: 'No nuts' })
+  await settled(entry, ['done'])
+  expect(sent[0]!.subject).toBe('Clay / No nuts /')
+
+  const contact = await contactOf(entry)
+  const { id } = await db.selectFrom('sentEmails').select('id').executeTakeFirstOrThrow()
+  const look = async (send: Send) =>
+    (await json(send(`/auth/api/contacts/${contact}/emails/${id}`))).subject
+  const may = { 'contacts.view': 'all', 'emails.view': 'all', 'emails.edit': 'all' } as const
+  const colleague = await vocator.logInWithRole({ ...may, 'forms.view': 'all', 'entries.view': 'all' })
+  const outsider = await vocator.logInWithRole(may)
+  expect(await look(admin)).toBe('Clay / No nuts /')
+  expect(await look(colleague)).toBe('Clay / •••• /')
+  expect(await look(outsider)).toBe('•••• / •••• /')
+
+  sent.length = 0
+  const path = `/auth/api/emails/${reply}/test`
+  await json(colleague(path, { json: { to: 'me@example.com', entry } }))
+  expect(sent[0]).toMatchObject({ to: 'me@example.com', subject: '[Test] Clay / •••• /' })
+  expect((await outsider(path, { json: { to: 'me@example.com', entry } })).status).toBe(403)
+  await json(outsider(path, { json: { to: 'me@example.com' } }))
+  expect(sent[1]!.subject).toBe('[Test] Example / Example /')
+  await db.deleteFrom('contactFields').where('name', '=', 'diet').execute()
+})
+
+test('an email to the person needs a published email, an address and the right to send', async () => {
+  const { id: unpublished } = await json(
+    admin('/auth/api/emails', { json: { name: 'Later' } }),
+    201,
+  )
+  await publish([], [email, course])
+  const ready = await publishEmail([['entry:course']])
+  const { id } = await json(admin('/auth/api/forms', { json: { name: 'Fair' } }), 201)
+  const { draft, revision } = await json(admin(`/auth/api/forms/${id}`))
+  const actions = [
+    { id: 'a', type: 'person' },
+    { id: 'b', type: 'person', email: unpublished },
+    { id: 'c', type: 'person', email: crypto.randomUUID() },
+    { id: 'd', type: 'person', email: ready },
+  ]
+  const to = crypto.randomUUID().replaceAll('-', '')
+  const save = { name: 'Fair', content: { ...draft, blocks: [course], actions }, from: [revision], to }
+  await json(admin(`/auth/api/forms/${id}`, { method: 'PUT', json: save }))
+  expect((await json(admin(`/auth/api/forms/${id}`))).problems).toMatchObject([
+    { at: 'action-a', problem: 'action' },
+    { at: 'action-b', problem: 'action-unpublished' },
+    { at: 'action-c', problem: 'action-gone' },
+    { at: 'action-d', problem: 'action-address' },
+  ])
+  const editor = await vocator.logInWithRole({ 'forms.view': 'all', 'forms.edit': 'all' })
+  expect((await json(editor('/auth/api/forms/action-choices'))).emails).toEqual([])
+  expect((await json(admin('/auth/api/forms/action-choices'))).emails).toEqual([
+    { id: ready, name: 'Thanks' },
+  ])
 })
 
 test('a colleague gets a link, and the answers only when the form says so', async () => {

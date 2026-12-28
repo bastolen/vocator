@@ -50,6 +50,10 @@ export interface FormProblem {
     /** An action does not say what it is about, or that is gone. */
     | 'action'
     | 'action-gone'
+    /** The email of the action was never published. */
+    | 'action-unpublished'
+    /** The action needs a question for the email address of the contact. */
+    | 'action-address'
     /** The plugin is not there, something in its question is wrong, or it says so itself. */
     | 'plugin'
     | 'broken'

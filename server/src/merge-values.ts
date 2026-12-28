@@ -22,7 +22,7 @@ const yesNo: Record<string, [yes: string, no: string]> = {
 }
 
 /** The language of someone, from the field that Vocator starts with. */
-function localeOf(language: unknown) {
+export function localeOf(language: unknown) {
   // Dates in English are written with the day first, because that is clear to everyone.
   if (typeof language !== 'string' || /^en$/i.test(language)) return 'en-GB'
   try {
@@ -33,7 +33,11 @@ function localeOf(language: unknown) {
 }
 
 /** A value as it is in an email, in the language of who gets it. */
-function writeValue({ type, options }: ContactField, value: FieldValue, to: Reader) {
+export function writeValue(
+  { type, options }: Pick<ContactField, 'type' | 'options'>,
+  value: FieldValue,
+  to: Reader,
+) {
   const labelOf = (value: unknown) =>
     options.find((option) => option.value === value)?.label ?? String(value)
   switch (type) {

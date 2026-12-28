@@ -1,4 +1,5 @@
 import {
+  ArrowBendUpLeftIcon,
   DotsThreeIcon,
   EnvelopeSimpleIcon,
   FunnelSimpleIcon,
@@ -6,9 +7,10 @@ import {
   PuzzlePieceIcon,
   TagIcon,
 } from '@phosphor-icons/react'
-import { useApi } from '@vocator/plugin-kit/screen'
+import { useApi, useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
+  ChoiceField,
   Dialog,
   Field,
   IconButton,
@@ -24,7 +26,7 @@ import {
 } from '@vocator/ui-kit'
 import { useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { mostActions, type FormAction } from '../../../server/src/form-content.ts'
+import { aboutOf, mostActions, type FormAction } from '../../../server/src/form-content.ts'
 import { newId } from '../emails/draft.ts'
 import { useFormActionKinds } from '../plugin-parts.tsx'
 import { words } from '../words.ts'
@@ -39,15 +41,17 @@ export interface ActionChoices {
   segments: Named[]
   tags: string[]
   colleagues: Named[]
+  /** Only the published ones, and none for who may not send. */
+  emails: Named[]
 }
 
 const icons = {
   ...{ tags: TagIcon, segment: FunnelSimpleIcon },
-  ...{ colleague: EnvelopeSimpleIcon, plugin: PuzzlePieceIcon },
+  ...{ colleague: EnvelopeSimpleIcon, person: ArrowBendUpLeftIcon, plugin: PuzzlePieceIcon },
 }
 const isolate = (name: string) => `\u2068${name}\u2069`
 
-/** Says what an action does. `about` is the name of its segment or colleague, when that is known. */
+/** Says what an action does. `about` is the name of its segment, colleague or email, when that is known. */
 export function useDescribeAction() {
   const text = useWords(actionWords)
   const { fromPlugin } = useWords(words)
@@ -72,6 +76,9 @@ export function useDescribeAction() {
         detail: action.answers ? text.withAnswers : text.withLink,
       }
     }
+    if (action.type === 'person') {
+      return { icon, title: text.reply(about ? isolate(about) : text.anEmail) }
+    }
     // The plugin can be gone, so the action also knows its name itself.
     const kind = kinds.find(({ plugin, key }) => plugin === action.plugin && key === action.action)
     return {
@@ -81,7 +88,7 @@ export function useDescribeAction() {
   }
 }
 
-/** The same for someone who may only look, and who gets no names of segments and colleagues. */
+/** The same for someone who may only look, and who gets no names of what they are about. */
 export function ReadActions({ actions }: { actions: FormAction[] }) {
   const text = useWords(actionWords)
   const describe = useDescribeAction()
@@ -139,12 +146,11 @@ export function FormActions({ actions, errorOf, onChange }: Props) {
   const kinds = useFormActionKinds()
   const { data: choices } = useApi<ActionChoices>('/forms/action-choices')
   const [open, setOpen] = useState<FormAction>()
+  const { may } = useUser()
   const nameOf = (action: FormAction) =>
-    action.type === 'segment'
-      ? choices?.segments.find(({ id }) => id === action.segment)?.name
-      : action.type === 'colleague'
-        ? choices?.colleagues.find(({ id }) => id === action.user)?.name
-        : undefined
+    [choices?.segments, choices?.colleagues, choices?.emails]
+      .flatMap((names = []) => names)
+      .find(({ id }) => id === aboutOf(action))?.name
 
   const save = (action: FormAction) => {
     const isKnown = actions.some(({ id }) => id === action.id)
@@ -200,7 +206,7 @@ export function FormActions({ actions, errorOf, onChange }: Props) {
       {actions.length < mostActions && (
         <Menu
           items={[
-            ...(['tags', 'segment', 'colleague'] as const).map((type) => ({
+            ...simple.filter((type) => type !== 'person' || may('emails.send')).map((type) => ({
               ...{ label: text.kinds[type], icon: icons[type] },
               onSelect: () => setOpen(newAction(type, language === 'nl' ? 'nl' : 'en')),
             })),
@@ -239,16 +245,20 @@ export function FormActions({ actions, errorOf, onChange }: Props) {
   )
 }
 
-function newAction(type: 'tags' | 'segment' | 'colleague', language: 'en' | 'nl'): FormAction {
+/** The kinds of Vocator itself, in the order of the menu. */
+const simple = ['tags', 'segment', 'colleague', 'person'] as const
+
+function newAction(type: (typeof simple)[number], language: 'en' | 'nl'): FormAction {
   const id = newId()
   if (type === 'tags') return { id, type, add: [], remove: [] }
   if (type === 'segment') return { id, type, way: 'in' }
+  if (type === 'person') return { id, type }
   return { id, type, language }
 }
 
 function EditAction({
   action: first,
-  choices = { segments: [], tags: [], colleagues: [] },
+  choices = { segments: [], tags: [], colleagues: [], emails: [] },
   onSave,
   onClose,
 }: {
@@ -273,7 +283,9 @@ function EditAction({
         ? !action.segment
         : action.type === 'colleague'
           ? !action.user
-          : !!kind?.fields.some(({ key, required }) => required && !action.settings[key]?.trim())
+          : action.type === 'person'
+            ? !action.email
+            : !!kind?.fields.some(({ key, required }) => required && !action.settings[key]?.trim())
   const needed = (isEmpty: boolean) => (tried && isEmpty ? text.needed : undefined)
   const select = (names: Named[]) => names.map(({ id, name }) => ({ value: id, label: name }))
 
@@ -341,6 +353,20 @@ function EditAction({
         />
       </>
     )
+  } else if (action.type === 'person') {
+    fields = choices.emails.length ? (
+      <ChoiceField
+        label={text.chosenEmail}
+        hint={text.emailHint}
+        error={needed(isMissing)}
+        placeholder={text.choose}
+        options={select(choices.emails)}
+        value={action.email ?? ''}
+        onChange={(email) => setAction({ ...action, email })}
+      />
+    ) : (
+      <Notice title={text.noEmails}>{text.noEmailsText}</Notice>
+    )
   } else {
     fields = kind?.fields.map(({ key, title, required }) => (
       <Field
@@ -356,6 +382,9 @@ function EditAction({
       />
     ))
   }
+  const hasNothing =
+    (action.type === 'segment' && !choices.segments.length) ||
+    (action.type === 'person' && !choices.emails.length)
   const needsContact = action.type === 'plugin' ? kind?.needsContact : action.type !== 'colleague'
 
   return (
@@ -364,13 +393,15 @@ function EditAction({
       onClose={onClose}
       onSubmit={() => (isMissing ? setTried(true) : onSave(action))}
       title={action.type === 'plugin' ? (kind?.title ?? action.name) : text.kinds[action.type]}
-      intro={needsContact ? text.needsContact : undefined}
+      intro={
+        action.type === 'person' ? text.replyText : needsContact ? text.needsContact : undefined
+      }
       actions={
         <>
           <Button type="button" kind="second" onClick={onClose}>
             {own.cancel}
           </Button>
-          <Button disabled={action.type === 'segment' && !choices.segments.length}>{text.save}</Button>
+          <Button disabled={hasNothing}>{text.save}</Button>
         </>
       }
     >

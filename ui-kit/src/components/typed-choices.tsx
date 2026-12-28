@@ -55,9 +55,11 @@ export function TypedChoices({ editor, label, choices, onChoose }: TypedChoicesP
   const open = options.length > 0
 
   function find(words: string) {
-    const found = searchFields(choices, words).map(({ id, label, group }) => ({
-      ...{ value: id, label, group },
-    }))
+    // The same field can be in more than one place, and gives the same tag there.
+    const once = new Map(searchFields(choices, words).toReversed().map((field) => [field.id, field]))
+    const found = [...once.values()]
+      .toReversed()
+      .map(({ id, label, group }) => ({ value: id, label, group }))
     // One source needs no heading of its own.
     const groups = new Set(choices.map(({ group }) => group))
     // Those of one source are together, in the order of the sources.

@@ -129,7 +129,7 @@ Emails can fill in [merge tags](../use/emails.md#merge-tags) from contacts, such
 
 People find **Event title** in the list under **Event**, and the tag is `{{event:title}}`. The `sample` is what the
 preview and a test show for the made-up person. A key has small letters, numbers and `-`, and a name has small letters, numbers and `_`. Both
-start with a letter. You cannot use `contact`, `email` or the key of another plugin.
+start with a letter. You cannot use `contact`, `email`, `entry` or the key of another plugin.
 
 When someone removes your plugin, emails keep the tag, and people read the words for when it is empty.
 

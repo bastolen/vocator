@@ -38,6 +38,7 @@ const first: FormBlock[] = [
 const choices = {
   segments: [{ id: 'news', name: 'Newsletter' }],
   ...{ tags: ['Fair'], colleagues: [{ id: 'bo', name: 'Bo' }] },
+  emails: [{ id: 'thanks', name: 'Thanks' }],
 }
 let now: FormContent
 const user = { may: () => true } as unknown as CurrentUser
@@ -360,4 +361,19 @@ test('someone adds, changes and removes what happens after sending', async () =>
   await expect.element(page.getByText('1 action after sending')).toBeVisible()
   await page.getByRole('button', { name: 'Undo' }).click()
   expect(now.actions).toHaveLength(2)
+})
+
+test('someone chooses the email that the person gets', async () => {
+  await open()
+  await page.getByRole('button', { name: 'Edit actions' }).click()
+  await page.getByRole('button', { name: 'Add an action' }).click()
+  await page.getByRole('menuitem', { name: 'Email the person who sent it' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  await expect.element(page.getByText('Fill this in.')).toBeVisible()
+  await page.getByRole('button', { name: /^Email Choose/ }).click()
+  await page.getByRole('option', { name: 'Thanks' }).click()
+  await page.getByRole('button', { name: 'Save' }).click()
+  expect(now.actions).toMatchObject([{ type: 'person', email: 'thanks' }])
+  const list = page.getByRole('list', { name: 'When someone sends it' })
+  expect(list.element().textContent).toMatch(/Send .?Thanks.? to the person/)
 })

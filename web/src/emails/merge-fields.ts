@@ -18,8 +18,8 @@ export function useMergeSources(campaign?: string | null) {
   const all = useMemo(
     () =>
       data?.flatMap((source) =>
-        source.fields.map(({ id, title, titles }) => ({
-          id,
+        source.fields.map(({ id, title, titles, form }) => ({
+          ...{ id, place: form?.name },
           title: titles[language] ?? title,
           group: source.titles[language] ?? source.title,
           // The fields that Vocator starts with have a name in every language.
@@ -32,10 +32,9 @@ export function useMergeSources(campaign?: string | null) {
   const fields = useMemo(
     () =>
       (translated ?? []).map(
-        ({ id, title, group }): MergeField => ({
-          id,
+        ({ id, title, group, place }): MergeField => ({
           label: id.endsWith('.value') ? valueOf(title) : title,
-          group,
+          ...{ id, group, ...(place && { place }) },
         }),
       ),
     [translated, valueOf],

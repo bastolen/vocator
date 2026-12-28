@@ -14,6 +14,7 @@ import {
   Words,
   type KnownFields,
   type Part,
+  type Person,
   type Problem,
 } from './email-content.ts'
 import { mayEmail } from './email-limits.ts'
@@ -26,7 +27,9 @@ import {
   findMistake,
   findPluginProblems,
   toMjml,
+  type Pieces,
 } from './email-render.ts'
+import { hideAnswers, readEntryValues } from './entry-values.ts'
 import { fail } from './errors.ts'
 import { dropHtml, findHtml, finish, keepHtml, listHtml, lockHtml } from './finished-html.ts'
 import { previewHeaders } from './headers.ts'
@@ -36,6 +39,7 @@ import { exampleCode, linksFor, readKnown, readSample } from './merge-sources.ts
 import { hidden, hideSensitive, readPerson } from './merge-values.ts'
 import { withSources } from './old-fields.ts'
 import { findPatternProblems, readContent, withPatterns } from './patterns.ts'
+import { notAllowed } from './permissions.ts'
 import { findGone, keepPictures, picturesOf } from './pictures.ts'
 import type { Maker } from './plugin-blocks.ts'
 import { startContent, themeOf, type UsedTheme } from './themes.ts'
@@ -105,7 +109,11 @@ const Preview = Which.extend({
   person: z.enum(['tags', 'sample', 'nobody']).default('tags'),
   contact: z.uuid().optional(),
 })
-const Test = Which.extend({ to: Email })
+const Test = Which.extend({
+  to: Email,
+  /** An entry of a form, for the answers. Without it, there are examples. */
+  entry: z.uuid().optional(),
+})
 
 interface Options {
   db: Kysely<Database>
@@ -424,7 +432,8 @@ export function emailsRouter({ db, allow, maker, mail, timeZone, lineFor }: Opti
 
   router.post('/:id/test', allow('emails.edit'), async (request, response) => {
     const { id } = Id.parse(request.params)
-    const { to, version } = Test.parse(request.body)
+    const { to, version, entry } = Test.parse(request.body)
+    if (entry && !request.user.may('entries.view')) throw notAllowed()
     if (!(await mail.canSend()))
       throw fail(409, 'This Vocator cannot send email yet.', 'cannot-email')
     const { name, subject, replyTo, html, plain, number } = await withLineIfNeeded(
@@ -435,12 +444,19 @@ export function emailsRouter({ db, allow, maker, mail, timeZone, lineFor }: Opti
       throw fail(429, 'You can send 20 tests in an hour.', 'too-many-tests')
     }
     const { sample } = await findPeople()
+    const person = entry
+      ? await withAnswers(request.user, entry, sample, [
+          html,
+          plain,
+          subject.map((part) => (part.type === 'text' ? part.text : part)),
+        ])
+      : sample
     try {
       await mail.send({
         to,
-        subject: `[Test] ${fillSubject(subject, sample)}`.trim(),
-        html: fillHtml(html, sample),
-        text: fill(plain, sample),
+        subject: `[Test] ${fillSubject(subject, person)}`.trim(),
+        html: fillHtml(html, person),
+        text: fill(plain, person),
         attachments: [],
         // A draft can have half an address.
         ...(replyTo && isGoodAddress(replyTo.trim()) && { replyTo: replyTo.trim() }),
@@ -453,11 +469,21 @@ export function emailsRouter({ db, allow, maker, mail, timeZone, lineFor }: Opti
       kind: 'email.tested',
       userId: request.user.id,
       subject: { id, name },
-      details: { to, ...(number && { version: number }) },
+      details: { to, ...(number && { version: number }), ...(entry && { answers: true }) },
       address: request.ip,
     })
     response.json({ id })
   })
+
+  /** The made-up person with the real answers of an entry. What is not answered is empty, as for them. */
+  async function withAnswers(user: User, entry: string, sample: Person, pieces: Pieces[]) {
+    const answers = await readEntryValues(db, entry, await timeZone())
+    if (!answers) throw fail(404, 'This entry does not exist.', 'no-entry')
+    const used = pieces.flatMap(fieldsIn)
+    const rest = Object.entries(sample).filter(([id]) => !id.startsWith('entry:'))
+    const person = { ...Object.fromEntries(rest), ...answers }
+    return hideAnswers(db, person, { entry, used, user })
+  }
 
   /** Also the patterns and pictures that are gone. Publishing finds pictures in `keepPictures`. */
   const allProblemsOf = async (content: Content) => {
