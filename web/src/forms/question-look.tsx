@@ -17,9 +17,9 @@ import { formWords } from './words.ts'
  * is dark. Nothing here can be filled in: it is a picture of the question.
  */
 
-const box =
+export const box =
   'flex min-h-11 w-full items-center gap-2 rounded-[8px] border border-[#957886] bg-white px-3 py-2 text-[16px]'
-const soft = 'text-[#6b6b6b]'
+export const soft = 'text-[#6b6b6b]'
 
 /** What is in a field at the start, or else its placeholder. */
 function Filled({ value, placeholder }: { value?: string | number; placeholder?: string }) {
@@ -31,7 +31,7 @@ function Filled({ value, placeholder }: { value?: string | number; placeholder?:
   )
 }
 
-const Tick = ({ round, on }: { round?: boolean; on?: boolean }) => (
+export const Tick = ({ round, on }: { round?: boolean; on?: boolean }) => (
   <span
     aria-hidden
     className={cx(
@@ -63,8 +63,9 @@ const parts: {
   date: DateLook,
   country: CountryLook,
   dropdown: DropdownLook,
-  radio: OptionsLook,
-  checkboxes: OptionsLook,
+  // Only their options.
+  radio: () => null,
+  checkboxes: () => null,
   rating: RatingLook,
   slider: ({ block: { least, most, default: value = least } }) => (
     <span className="flex items-center gap-3 text-[15px]">
@@ -130,26 +131,6 @@ function DropdownLook({ block }: { block: Extract<Question, { type: 'dropdown' }
   )
 }
 
-function OptionsLook({
-  block: { type, options, default: value },
-}: {
-  block: Extract<Question, { type: 'radio' | 'checkboxes' }>
-}) {
-  const text = useWords(formWords)
-  const chosen = [value ?? []].flat()
-  if (!options.length) return <span className={soft}>{text.noOptions}</span>
-  return (
-    <ul className="grid grid-cols-1 gap-2 @md/form:grid-cols-2">
-      {options.map((option, index) => (
-        <li key={index} className={cx(box, 'items-start! leading-6')}>
-          <Tick round={type === 'radio'} on={chosen.includes(option.value)} />
-          <bdi className="min-w-0 wrap-anywhere">{option.label || '\u00a0'}</bdi>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 function RatingLook({ block }: { block: Extract<Question, { type: 'rating' }> }) {
   const text = useWords(formWords)
   const { number } = useLanguage()
@@ -186,8 +167,16 @@ function PluginLook({ block }: { block: PluginQuestion }) {
   )
 }
 
-/** A question. The builder gives a `title` that someone can type in. */
-export function QuestionLook({ block, title }: { block: Question; title: ReactNode }) {
+/** A question. The builder gives a `title` and `options` that someone can type in. */
+export function QuestionLook({
+  block,
+  title,
+  options,
+}: {
+  block: Question
+  title: ReactNode
+  options?: ReactNode
+}) {
   const text = useWords(formWords)
   const isRequired = block.type !== 'hidden' && block.required
   const mark = isRequired && (
@@ -234,6 +223,7 @@ export function QuestionLook({ block, title }: { block: Question; title: ReactNo
       </div>
       {/* TypeScript cannot see that the part belongs to this kind of block. */}
       <Part block={block as never} />
+      {options}
       {help}
     </div>
   )

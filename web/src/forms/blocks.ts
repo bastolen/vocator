@@ -1,6 +1,7 @@
 import type { FieldType, Option } from '../../../server/src/field-types.ts'
 import {
   formLeaves,
+  formLimits,
   freeName,
   hasOptions,
   isQuestion,
@@ -232,6 +233,24 @@ export function removeOption(block: WithOptions, index: number): WithOptions {
   const options = block.options.filter((_, at) => at !== index)
   const changed = { ...block, options }
   return options.some((option) => option.value === value) ? changed : withDefault(changed, value)
+}
+
+/** The lines of a text that someone pasted, each only once. Lists in a text often start with a dash or a dot. */
+export const linesOf = (text: string) => [
+  ...new Set(
+    text
+      .split(/[\r\n]+/)
+      .map((line) => line.replace(/^\s*[-*•]\s+/, '').trim().slice(0, 200))
+      .filter(Boolean),
+  ),
+]
+
+/** Adds options, as many as fit. */
+export const insertOptions = <B extends WithOptions>(block: B, at: number, labels: string[]): B => {
+  const added = labels
+    .slice(0, formLimits.options - block.options.length)
+    .map((label) => ({ label, value: label }))
+  return { ...block, options: block.options.toSpliced(at, 0, ...added) }
 }
 
 /** Other options at once. A default that is not one of them goes away. */

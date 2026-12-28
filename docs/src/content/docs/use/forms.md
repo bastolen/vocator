@@ -55,8 +55,19 @@ fixed. You can still change the titles.
 
 ### Options
 
-Every option has a label and a value. People read the label, and the value is stored. The value follows the label until
-you change it, or until the form or the contact field uses that value already.
+Type the options of radio buttons, checkboxes and a dropdown right on the form. A dropdown shows its options while it is
+selected.
+
+- <kbd>Enter</kbd> adds an option below, and <kbd>Backspace</kbd> deletes an empty one.
+- Up and down go to another option. With <kbd>Alt</kbd>, they move the option.
+- Paste a list with an option on each line, and you get them all at once.
+
+A question with more than 12 options shows the first 10 in the editor. **All options** opens the rest. Visitors always
+get every option.
+
+**Edit options** at the right opens a window with more room. There you can drag options to another place, paste a list,
+and see the values. People read the label, and the value is stored. The value follows the label until you change it, or
+until the form or the contact field uses that value already.
 
 ### Consent
 
