@@ -280,7 +280,10 @@ export async function createApp({
   api.use('/addresses', adminOnly, auth.confirmChanges, addressesRouter(db, addresses))
   api.use('/commands', commandsRouter(db, allow))
   // Plugins start later, and add their requests then.
-  const publicApi = createPublicApi({ db, groups, publicUrl, fieldTypes, ways, rules })
+  const publicApi = createPublicApi({
+    ...{ db, groups, publicUrl, fieldTypes, ways, rules },
+    ...{ country: country.current, checkFew: checkNow },
+  })
   api.use('/apps', appsRouter({ db, allow, confirmChanges, groups, publicApi, publicUrl, timeZone: zone }))
   api.use('/general', generalRouter({ db, allow, timeZone, country, checkFew: checkNow }))
   api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings }))

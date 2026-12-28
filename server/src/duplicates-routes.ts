@@ -1,8 +1,8 @@
 import type { Database, PluginContext, User } from '@vocator/plugin-kit/server'
-import { Router, type Request } from 'express'
+import { Router } from 'express'
 import { sql, type Kysely, type SqlBool } from 'kysely'
 import { z } from 'zod'
-import { record, type Kind } from './activity.ts'
+import { byPerson, recordBy, type By } from './by.ts'
 import { addEvent } from './contact-events.ts'
 import { maySeeSensitive, readFields } from './contact-fields.ts'
 import { contactColumns, mayDo, tagsOf, withVisible } from './contacts.ts'
@@ -25,7 +25,7 @@ import { mostAlike, mostFields, type RuleField } from './match-kinds.ts'
 import { notAllowed } from './permissions.ts'
 import { isRunning } from './run-once.ts'
 
-const RuleShape = z.object({
+export const RuleShape = z.object({
   fields: z
     .array(
       z.object({
@@ -39,7 +39,7 @@ const RuleShape = z.object({
     .refine((fields) => new Set(fields.map(({ name }) => name)).size === fields.length),
   action: z.enum(['show', 'update']),
 })
-type RuleShape = z.infer<typeof RuleShape>
+export type RuleShape = z.infer<typeof RuleShape>
 const Id = z.object({ id: z.uuid() })
 const Order = z.object({ ids: z.array(z.uuid()).max(1000) })
 const Search = z.object({
@@ -64,6 +64,7 @@ interface Options {
 /** The routes of duplicate rules and possible duplicates, at `/auth/api/duplicates`. */
 export function duplicatesRouter({ db, allow, ways, country, checkFew }: Options) {
   const router = Router()
+  const parts = { ways, country }
 
   router.get('/rules', allow('duplicates.view'), async (_request, response) => {
     const custom = await readFields(db)
@@ -83,37 +84,22 @@ export function duplicatesRouter({ db, allow, ways, country, checkFew }: Options
 
   router.post('/rules', allow('duplicates.edit'), async (request, response) => {
     const rule = RuleShape.parse(request.body)
-    const id = await db.transaction().execute(async (transaction) => {
-      await lockDuplicates(transaction)
-      const name = await checkRule(transaction, rule, request.user)
-      const { id } = await transaction
-        .insertInto('duplicateRules')
-        .values({
-          ...{ action: rule.action, fields: JSON.stringify(rule.fields), checkedUntil: null },
-          country: await countryFor(rule),
-          position: sql<number>`(select coalesce(max(position), 0) + 1 from duplicate_rules)`,
-        })
-        .returning('id')
-        .executeTakeFirstOrThrow()
-      await write(transaction, request, 'duplicates.made', { id, name })
-      return id
-    })
+    const id = await db
+      .transaction()
+      .execute((transaction) => addRule(transaction, rule, byPerson(request), parts))
     await checkFew()
     response.status(201).json({ id })
   })
 
   router.put('/rules/order', allow('duplicates.edit'), async (request, response) => {
     const { ids } = Order.parse(request.body)
-    await sql`
-      update duplicate_rules set position = wanted.position
-      from unnest(${ids}::uuid[]) with ordinality wanted(id, position)
-      where duplicate_rules.id = wanted.id`.execute(db)
+    await orderRules(db, ids)
     response.json({ ids })
   })
 
   router.post('/rules/try', allow('duplicates.edit'), async ({ user, body }, response) => {
     const rule = RuleShape.parse(body)
-    await checkRule(db, rule, user)
+    await checkRule(db, rule, user, ways)
     const { pairs, ...result } = await tryRule(
       db,
       prepare(rule.fields, await readFields(db), ways, await country())!,
@@ -141,49 +127,16 @@ export function duplicatesRouter({ db, allow, ways, country, checkFew }: Options
   router.patch('/rules/:id', allow('duplicates.edit'), async (request, response) => {
     const { id } = Id.parse(request.params)
     const rule = RuleShape.parse(request.body)
-    await db.transaction().execute(async (transaction) => {
-      await lockDuplicates(transaction)
-      const old = await transaction
-        .selectFrom('duplicateRules')
-        .select('fields')
-        .where('id', '=', id)
-        .executeTakeFirst()
-      if (!old) throw noRule()
-      const name = await checkRule(transaction, rule, request.user)
-      const isSame = JSON.stringify(sorted(old.fields)) === JSON.stringify(sorted(rule.fields))
-      await transaction
-        .updateTable('duplicateRules')
-        .set({
-          action: rule.action,
-          fields: JSON.stringify(rule.fields),
-          country: await countryFor(rule),
-        })
-        .$if(!isSame, (query) => query.set({ checked: false, checkedUntil: null }))
-        .where('id', '=', id)
-        .execute()
-      if (!isSame) {
-        await forgetRule(transaction, id)
-      }
-      await write(transaction, request, 'duplicates.changed', { id, name })
-    })
+    await db
+      .transaction()
+      .execute((transaction) => changeRule(transaction, id, rule, byPerson(request), parts))
     await checkFew()
     response.json({ id })
   })
 
   router.delete('/rules/:id', allow('duplicates.delete'), async (request, response) => {
     const { id } = Id.parse(request.params)
-    await db.transaction().execute(async (transaction) => {
-      await lockDuplicates(transaction)
-      const deleted = await transaction
-        .deleteFrom('duplicateRules')
-        .where('id', '=', id)
-        .returning('fields')
-        .executeTakeFirst()
-      if (!deleted) throw noRule()
-      await forgetRule(transaction, id)
-      const name = await nameOf(transaction, deleted.fields)
-      await write(transaction, request, 'duplicates.deleted', { id, name })
-    })
+    await db.transaction().execute((transaction) => deleteRule(transaction, id, byPerson(request)))
     response.json({ id })
   })
 
@@ -294,26 +247,102 @@ export function duplicatesRouter({ db, allow, ways, country, checkFew }: Options
     response.json({ ids, different })
   })
 
-  /** Only a rule that compares phone numbers has to start again when the country changes. */
-  const countryFor = async ({ fields }: RuleShape) =>
-    (fields.some(({ match }) => match === 'phone') && (await country())) || null
-
-  /** Refuses a rule that cannot work, and gives its name for the activity log. */
-  async function checkRule(db: Kysely<Database>, { fields, action }: RuleShape, user: User) {
-    const rule = prepare(fields, await readFields(db), ways)
-    if (!rule) throw fail(400, 'A field cannot be compared in this way.', 'duplicate-field')
-    if (rule.sensitive && !maySeeSensitive(user)) throw notAllowed()
-    if (fields.every(({ emptyIsSame }) => emptyIsSame)) {
-      throw fail(400, 'At least one field has to be filled in.', 'duplicate-all-empty')
-    }
-    // Two different people can look alike.
-    if (action === 'update' && fields.some(({ match }) => match !== 'exact')) {
-      throw fail(400, 'A rule with a fuzzy field only shows duplicates.', 'duplicate-fuzzy-update')
-    }
-    return nameOf(db, fields)
-  }
-
   return router
+}
+
+type Parts = Pick<Options, 'ways' | 'country'>
+
+/** Makes a duplicate rule after the others, and gives its ID. Give it a transaction. */
+export async function addRule(db: Kysely<Database>, rule: RuleShape, by: By, parts: Parts) {
+  await lockDuplicates(db)
+  const name = await checkRule(db, rule, by.user, parts.ways)
+  const { id } = await db
+    .insertInto('duplicateRules')
+    .values({
+      ...{ action: rule.action, fields: JSON.stringify(rule.fields), checkedUntil: null },
+      country: await countryFor(rule, parts),
+      position: sql<number>`(select coalesce(max(position), 0) + 1 from duplicate_rules)`,
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  await recordBy(db, by, 'duplicates.made', { id, name })
+  return id
+}
+
+/** What is left out stays. Give it a transaction. */
+export async function changeRule(
+  db: Kysely<Database>,
+  id: string,
+  change: Partial<RuleShape>,
+  by: By,
+  parts: Parts,
+) {
+  await lockDuplicates(db)
+  const old = await db
+    .selectFrom('duplicateRules')
+    .select(['fields', 'action'])
+    .where('id', '=', id)
+    .executeTakeFirst()
+  if (!old) throw noRule()
+  const rule = { fields: change.fields ?? old.fields, action: change.action ?? old.action }
+  const name = await checkRule(db, rule, by.user, parts.ways)
+  const isSame = JSON.stringify(sorted(old.fields)) === JSON.stringify(sorted(rule.fields))
+  await db
+    .updateTable('duplicateRules')
+    .set({
+      action: rule.action,
+      fields: JSON.stringify(rule.fields),
+      country: await countryFor(rule, parts),
+    })
+    .$if(!isSame, (query) => query.set({ checked: false, checkedUntil: null }))
+    .where('id', '=', id)
+    .execute()
+  if (!isSame) await forgetRule(db, id)
+  await recordBy(db, by, 'duplicates.changed', { id, name })
+}
+
+/** Give it a transaction. */
+export async function deleteRule(db: Kysely<Database>, id: string, by: By) {
+  await lockDuplicates(db)
+  const deleted = await db
+    .deleteFrom('duplicateRules')
+    .where('id', '=', id)
+    .returning('fields')
+    .executeTakeFirst()
+  if (!deleted) throw noRule()
+  await forgetRule(db, id)
+  await recordBy(db, by, 'duplicates.deleted', { id, name: await nameOf(db, deleted.fields) })
+}
+
+/** The first one that matches decides. */
+export const orderRules = (db: Kysely<Database>, ids: string[]) =>
+  sql`
+    update duplicate_rules set position = wanted.position
+    from unnest(${ids}::uuid[]) with ordinality wanted(id, position)
+    where duplicate_rules.id = wanted.id`.execute(db)
+
+/** Only a rule that compares phone numbers has to start again when the country changes. */
+const countryFor = async ({ fields }: RuleShape, { country }: Parts) =>
+  (fields.some(({ match }) => match === 'phone') && (await country())) || null
+
+/** Refuses a rule that cannot work, and gives its name for the activity log. */
+async function checkRule(
+  db: Kysely<Database>,
+  { fields, action }: RuleShape,
+  user: Pick<User, 'may'>,
+  ways: PluginWays,
+) {
+  const rule = prepare(fields, await readFields(db), ways)
+  if (!rule) throw fail(400, 'A field cannot be compared in this way.', 'duplicate-field')
+  if (rule.sensitive && !maySeeSensitive(user)) throw notAllowed()
+  if (fields.every(({ emptyIsSame }) => emptyIsSame)) {
+    throw fail(400, 'At least one field has to be filled in.', 'duplicate-all-empty')
+  }
+  // Two different people can look alike.
+  if (action === 'update' && fields.some(({ match }) => match !== 'exact')) {
+    throw fail(400, 'A rule with a fuzzy field only shows duplicates.', 'duplicate-fuzzy-update')
+  }
+  return nameOf(db, fields)
 }
 
 const mainTitles: Record<string, string> = {
@@ -436,12 +465,5 @@ async function tryRule(db: Kysely<Database>, rule: Rule) {
   return { matches, leftOut, tried: contacts.size, total: Number(total), pairs }
 }
 
-const write = (
-  db: Kysely<Database>,
-  { user, ip }: Request,
-  kind: Kind,
-  subject: { id: string; name: string },
-) => record(db, { kind, userId: user.id, subject, address: ip })
-
-const noRule = () => fail(404, 'This rule does not exist.', 'no-duplicate-rule')
+export const noRule = () => fail(404, 'This rule does not exist.', 'no-duplicate-rule')
 const noPair = () => fail(404, 'These contacts are no longer in the list.', 'no-duplicate-pair')

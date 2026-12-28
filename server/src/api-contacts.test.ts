@@ -1,7 +1,12 @@
 import { sql } from 'kysely'
 import { afterAll, beforeAll, beforeEach, expect, test } from 'vitest'
-import { giveKey } from './app-keys.ts'
-import { createTestDatabase, startVocator, type Send } from './testing.ts'
+import {
+  createTestDatabase,
+  makeTestApp,
+  startVocator,
+  type Send,
+  type TestApp,
+} from './testing.ts'
 
 const { db, drop } = await createTestDatabase()
 let vocator: Awaited<ReturnType<typeof startVocator>>
@@ -12,33 +17,11 @@ let reader: App
 let full: App
 let trusted: App
 
-type App = Awaited<ReturnType<typeof makeApp>>
+type App = TestApp
 type Json = Record<string, any>
 
-async function makeApp(name: string, permissions: string[]) {
-  const all = Object.fromEntries(permissions.map((permission) => [permission, 'all' as const]))
-  const { id } = await db
-    .insertInto('apps')
-    .values({ name, permissions: all, makerName: 'Ada' })
-    .returning('id')
-    .executeTakeFirstOrThrow()
-  const key = await giveKey(db, id)
-  /** As a server does it: without cookies, and with a key. */
-  return async (method: string, path: string, body?: unknown, headers = {}) => {
-    const url = path.startsWith('http') ? path : `${vocator.publicUrl}/api/v1${path}`
-    const response = await fetch(url, {
-      method,
-      headers: {
-        Authorization: `Bearer ${key}`,
-        ...(body !== undefined && { 'Content-Type': 'application/json' }),
-        ...headers,
-      },
-      ...(body !== undefined && { body: JSON.stringify(body) }),
-    })
-    const text = await response.text()
-    return { status: response.status, json: (text ? JSON.parse(text) : undefined) as Json }
-  }
-}
+const makeApp = (name: string, permissions: string[]) =>
+  makeTestApp({ db, publicUrl: vocator.publicUrl }, name, permissions)
 
 beforeAll(async () => {
   vocator = await startVocator({ db })
@@ -387,7 +370,8 @@ test('lists the tags that contacts have', async () => {
   await add({ email: 'eva@example.com', addTags: ['newsletter', 'Customer'] })
   await sql`insert into tags (name) values ('Unused')`.execute(db)
   expect((await reader('GET', '/tags')).json).toEqual({
-    ...{ data: [{ name: 'Customer' }, { name: 'newsletter' }], next: null },
+    data: ['Customer', 'newsletter'].map((name) => ({ id: expect.any(String), name })),
+    next: null,
   })
 })
 

@@ -26,6 +26,8 @@ interface Membership {
   chosenAt: string | null
   /** Nobody when that person is gone. */
   chosenBy: string | null
+  /** The app that did it with the API. */
+  chosenByApp: string | null
 }
 
 /** How many segments show before someone asks for all of them. */
@@ -132,7 +134,8 @@ function SegmentTag({
   const when = useWhen()
   const choose = useByHand(onDone)
   const why = useId()
-  const { name, joinedAt, included, chosenAt, chosenBy } = segment
+  const { name, joinedAt, included, chosenAt, chosenByApp } = segment
+  const chosenBy = chosenByApp ? text.byApp(chosenByApp) : segment.chosenBy
   const moment = when.moment((included === null ? joinedAt : chosenAt)!)
   const reason =
     included === null

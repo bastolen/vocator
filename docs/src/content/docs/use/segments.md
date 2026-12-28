@@ -88,6 +88,7 @@ The page of a contact shows its segments as tags. Point at one to see when and w
 remove them or to go to the segment. With many segments, choose **Show all** to see the rest.
 
 An [import](import.md#add-everyone-to-a-segment) can add everyone in a file. That counts as adding them by hand.
+An [app](../api/segments.md#add-or-remove-someone) can do it too. The page of the contact then has the name of the app.
 
 What you choose by hand stays that way, whatever the rules say. **Added by hand** and **Removed by hand** show whom that
 is about. With **Leave it to the rules**, the next update decides again.

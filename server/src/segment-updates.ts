@@ -106,6 +106,7 @@ const update = (db: Kysely<Database>, plugins: PluginRules, timeZone: string, id
         select someone.contact_id, ${at}::timestamptz,
           case when joined then 'segment.joined' else 'segment.left' end, users.id, users.name,
           ${details}::jsonb || case when choice.included is null then '{}' else '{"cause": "user"}' end::jsonb
+            || case when choice.chosen_app is null then '{}' else jsonb_build_object('app', choice.chosen_app) end
         from (
           select contact_id, true as joined from added
           union all select contact_id, false from gone

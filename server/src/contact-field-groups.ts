@@ -1,8 +1,8 @@
 import type { Database, PluginContext } from '@vocator/plugin-kit/server'
-import { Router, type Request } from 'express'
+import { Router } from 'express'
 import { sql, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
-import { record, type Kind } from './activity.ts'
+import { byPerson, recordBy, type By } from './by.ts'
 import { Words } from './email-content.ts'
 import { fail } from './errors.ts'
 
@@ -24,7 +24,7 @@ export interface FieldGroup {
 
 export const GroupTitle = Words(100).pipe(z.string().trim().min(1))
 const Named = z.object({ title: GroupTitle })
-const Layout = z.object({
+export const Layout = z.object({
   groups: z
     .array(z.object({ id: z.uuid(), fields: z.array(z.string().max(100)).max(1000) }))
     .min(1)
@@ -38,82 +38,101 @@ export function fieldGroupsRouter(db: Kysely<Database>, allow: PluginContext['al
 
   router.post('/groups', allow('fields.edit'), async (request, response) => {
     const { title } = Named.parse(request.body)
-    const id = await db.transaction().execute(async (transaction) => {
-      await lock(transaction)
-      const id = await addGroup(transaction, title)
-      await write(transaction, request, 'field-group.made', { id, name: title })
-      return id
-    })
+    const id = await db
+      .transaction()
+      .execute((transaction) => makeGroup(transaction, title, byPerson(request)))
     response.status(201).json({ id })
   })
 
   router.patch('/groups/:id', allow('fields.edit'), async (request, response) => {
     const { id } = Id.parse(request.params)
     const { title } = Named.parse(request.body)
-    await db.transaction().execute(async (transaction) => {
-      await lock(transaction)
-      await checkTitle(transaction, title, id)
-      const { numUpdatedRows } = await transaction
-        .updateTable('contactFieldGroups')
-        .set({ title })
-        .where('id', '=', id)
-        .executeTakeFirstOrThrow()
-      if (!numUpdatedRows) throw noGroup()
-      await write(transaction, request, 'field-group.renamed', { id, name: title })
-    })
+    await db
+      .transaction()
+      .execute((transaction) => renameGroup(transaction, id, title, byPerson(request)))
     response.json({ id })
   })
 
-  /** Never deletes a field. They go to the end of the first group that is left. */
   router.delete('/groups/:id', allow('fields.edit'), async (request, response) => {
     const { id } = Id.parse(request.params)
-    await db.transaction().execute(async (transaction) => {
-      await lock(transaction)
-      const groups = await readGroups(transaction)
-      const gone = groups.find((group) => group.id === id)
-      if (!gone) throw noGroup()
-      const [first, ...others] = groups.filter((group) => group !== gone)
-      if (!first) throw fail(409, 'There has to be one group.', 'last-field-group')
-      const fields = [...first.fields, ...gone.fields]
-      await saveLayout(transaction, [{ ...first, fields }, ...others])
-      // Someone can still restore a field that is deleted.
-      await transaction
-        .updateTable('contactFields')
-        .set({ groupId: first.id })
-        .where('groupId', '=', id)
-        .execute()
-      await transaction.deleteFrom('contactFieldGroups').where('id', '=', id).execute()
-      await write(transaction, request, 'field-group.deleted', { id, name: gone.title })
-    })
+    await db.transaction().execute((transaction) => deleteGroup(transaction, id, byPerson(request)))
     response.json({ id })
   })
 
-  /** The order of the groups, and which fields are in each. What is not in it stays where it is. */
   router.put('/layout', allow('fields.edit'), async (request, response) => {
     const { groups } = Layout.parse(request.body)
-    await db.transaction().execute(async (transaction) => {
-      await lock(transaction)
-      const before = await readGroups(transaction)
-      if (groups.some(({ id }) => !before.some((group) => group.id === id))) throw noGroup()
-      await saveLayout(transaction, groups)
-      const titles = await transaction
-        .selectFrom('contactFields')
-        .select(['id', 'name', 'title'])
-        .where('deletedAt', 'is', null)
-        .execute()
-      for (const { id, title, fields } of await readGroups(transaction)) {
-        const old = before.find((group) => group.id === id)!.fields
-        for (const name of fields.filter((name) => !old.includes(name))) {
-          const field = titles.find((field) => field.name === name)
-          const subject = { id: field?.id, name: field?.title ?? name }
-          await write(transaction, request, 'field.moved', subject, { group: title })
-        }
-      }
-    })
+    await db
+      .transaction()
+      .execute((transaction) => arrangeFields(transaction, groups, byPerson(request)))
     response.json({})
   })
 
   return router
+}
+
+/** Makes a group at the end, and gives its ID. Give it a transaction, like the others here. */
+export async function makeGroup(db: Kysely<Database>, title: string, by: By) {
+  await lock(db)
+  const id = await addGroup(db, title)
+  await recordBy(db, by, 'field-group.made', { id, name: title })
+  return id
+}
+
+export async function renameGroup(db: Kysely<Database>, id: string, title: string, by: By) {
+  await lock(db)
+  await checkTitle(db, title, id)
+  const { numUpdatedRows } = await db
+    .updateTable('contactFieldGroups')
+    .set({ title })
+    .where('id', '=', id)
+    .executeTakeFirstOrThrow()
+  if (!numUpdatedRows) throw noGroup()
+  await recordBy(db, by, 'field-group.renamed', { id, name: title })
+}
+
+/** Never deletes a field. They go to the end of the first group that is left. */
+export async function deleteGroup(db: Kysely<Database>, id: string, by: By) {
+  await lock(db)
+  const groups = await readGroups(db)
+  const gone = groups.find((group) => group.id === id)
+  if (!gone) throw noGroup()
+  const [first, ...others] = groups.filter((group) => group !== gone)
+  if (!first) throw fail(409, 'There has to be one group.', 'last-field-group')
+  const fields = [...first.fields, ...gone.fields]
+  await saveLayout(db, [{ ...first, fields }, ...others])
+  // Someone can still restore a field that is deleted.
+  await db
+    .updateTable('contactFields')
+    .set({ groupId: first.id })
+    .where('groupId', '=', id)
+    .execute()
+  await db.deleteFrom('contactFieldGroups').where('id', '=', id).execute()
+  await recordBy(db, by, 'field-group.deleted', { id, name: gone.title })
+}
+
+/** The order of the groups, and which fields are in each. What is not in it stays where it is. */
+export async function arrangeFields(
+  db: Kysely<Database>,
+  groups: Pick<FieldGroup, 'id' | 'fields'>[],
+  by: By,
+) {
+  await lock(db)
+  const before = await readGroups(db)
+  if (groups.some(({ id }) => !before.some((group) => group.id === id))) throw noGroup()
+  await saveLayout(db, groups)
+  const titles = await db
+    .selectFrom('contactFields')
+    .select(['id', 'name', 'title'])
+    .where('deletedAt', 'is', null)
+    .execute()
+  for (const { id, title, fields } of await readGroups(db)) {
+    const old = before.find((group) => group.id === id)!.fields
+    for (const name of fields.filter((name) => !old.includes(name))) {
+      const field = titles.find((field) => field.name === name)
+      const subject = { id: field?.id, name: field?.title ?? name }
+      await recordBy(db, by, 'field.moved', subject, { group: title })
+    }
+  }
 }
 
 export async function readGroups(db: Kysely<Database>): Promise<FieldGroup[]> {
@@ -204,13 +223,5 @@ async function saveLayout(db: Kysely<Database>, groups: Pick<FieldGroup, 'id' | 
 /** One change at a time, so two people never save half of each other's order. */
 const lock = (db: Kysely<Database>) =>
   sql`lock table contact_field_groups in share row exclusive mode`.execute(db)
-
-const write = (
-  db: Kysely<Database>,
-  { user, ip }: Request,
-  kind: Kind,
-  subject: { id?: string; name: string },
-  details?: Record<string, unknown>,
-) => record(db, { kind, userId: user.id, subject, details, address: ip })
 
 const noGroup = () => fail(404, 'This group does not exist any more.', 'no-field-group')
