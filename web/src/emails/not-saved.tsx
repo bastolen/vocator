@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router'
 import { useExplain, useTask } from '../use-task.ts'
 import { inOrder, isColumns, isGroup } from './blocks.ts'
 import type { Block, Draft, Problem } from './draft.ts'
+import { useEditorWords, useInPage } from './in-page.ts'
 import { useNameOfKind } from './plugin-blocks.tsx'
 import { emailWords } from './words.ts'
 
@@ -27,7 +28,8 @@ export function useLeave(draft: Draft<any, any>) {
 
 /** Says what is wrong with one of these blocks. */
 export function useSay(blocks: Block[]) {
-  const text = useWords(emailWords)
+  const text = useEditorWords(emailWords)
+  const inPage = useInPage()
   const { number, language } = useLanguage()
   const nameOfKind = useNameOfKind()
   return (problem: Problem) => {
@@ -36,6 +38,9 @@ export function useSay(blocks: Block[]) {
     const block = all[index]
     const name = block && text.blockAt(nameOfKind(block), number(index + 1))
     if (name && (isColumns(block) || isGroup(block))) return text.nothingInside(name)
+    if (inPage && name && ['tag', 'source'].includes(problem.problem)) {
+      return `${name}: ${text.unknownTag(problem.detail ?? '{{ }}')}`
+    }
     const detail = problem.details?.[language] ?? problem.detail
     return text.problem({ ...problem, detail }, name)
   }

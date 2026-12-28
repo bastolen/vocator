@@ -1,6 +1,7 @@
 import {
   ArrowClockwiseIcon,
   ArrowCounterClockwiseIcon,
+  BrowserIcon,
   CodeIcon,
   EnvelopeSimpleIcon,
   SlidersHorizontalIcon,
@@ -86,8 +87,9 @@ import { EmailSettings } from './email-settings.tsx'
 import type { Choice as SlashChoice } from './slash-list.tsx'
 import { typeAtEnd } from './rich-text.tsx'
 import { useNameOfKind, usePluginBlocks } from './plugin-blocks.tsx'
-import { boxCss, canvasCss, colorNames, mergeStyle, useEmailLook, useLook } from './look.ts'
+import { boxCss, canvasCss, colorNames, mergeStyle, useLook } from './look.ts'
 import { look as lookFor, useDrag, type Dragged, type Drop, type Target } from './use-drag.ts'
+import { useEditorWords, useEmailLook, useInPage } from './in-page.ts'
 import { useFiles } from './use-files.ts'
 import { usePictures, type Upload } from './use-pictures.ts'
 import { mediaWords } from './media-words.ts'
@@ -112,6 +114,7 @@ export function Editor({
   say,
   onCode,
   inPattern,
+  direction: given,
 }: {
   content: Content
   onChange: (made: Made) => void
@@ -121,8 +124,11 @@ export function Editor({
   onCode?: () => void
   /** For the content of a pattern, which has the look of the email that it is in. */
   inPattern?: 'synced' | 'normal'
+  /** Which way someone reads it. Without it, the words say so. */
+  direction?: 'ltr' | 'rtl'
 }) {
-  const text = useWords(emailWords)
+  const text = useEditorWords(emailWords)
+  const inPage = useInPage()
   const own = useWords(words)
   const ofPattern = useWords(patternWords)
   const ofMedia = useWords(mediaWords)
@@ -132,7 +138,7 @@ export function Editor({
   const { number } = useLanguage()
   const { blocks, style } = content
   const { look, deleted } = useLook(content.theme)
-  const around = useEmailLook(look, style)
+  const around = useEmailLook(look, content)
   const patterns = usePatterns(blocks, content.theme, inPattern)
   const css = useMemo(
     () => canvasCss({ blocks: patterns.all, style }, look),
@@ -176,7 +182,7 @@ export function Editor({
     onChange,
   )
   const rootName = inPattern ? ofPattern.pattern : text.email
-  const rootIcon = inPattern ? blockIcons.pattern : EnvelopeSimpleIcon
+  const rootIcon = inPattern ? blockIcons.pattern : inPage ? BrowserIcon : EnvelopeSimpleIcon
   const { now } = history
   const nameOfKind = useNameOfKind()
   const pluginBlocks = usePluginBlocks()
@@ -416,7 +422,8 @@ export function Editor({
     files: File[],
     to: Target | { into: string } | ((added: Block[]) => Block[]),
   ) {
-    if (!may('emails.edit')) return void toast({ kind: 'failed', title: ofMedia.mayNotAdd })
+    if (!may('emails.edit') && !may('pages.edit'))
+      return void toast({ kind: 'failed', title: ofMedia.mayNotAdd })
     const bad = files.filter(problemOf)
     if (bad.length) {
       const codes = [...new Set(bad.map((file) => problemOf(file)!))]
@@ -509,7 +516,8 @@ export function Editor({
   const written = [...content.subject, ...leavesOf(patterns.all).flatMap(textOf)].map((part) =>
     part.type === 'text' ? part.text : '',
   )
-  const direction = rightToLeft.test(written.join('').match(/\p{L}/u)?.[0] ?? '') ? 'rtl' : 'ltr'
+  const first = written.join('').match(/\p{L}/u)?.[0] ?? ''
+  const direction = given ?? (rightToLeft.test(first) ? 'rtl' : 'ltr')
 
   const tools: Tools = {
     blocks,
@@ -564,7 +572,7 @@ export function Editor({
     },
     several: new Set(several?.map(({ id }) => id)),
     // The menu gives the focus back to its button first.
-    createPattern: may('patterns.edit')
+    createPattern: may('patterns.edit') && !inPage
       ? () => requestAnimationFrame(() => setCreating(several ?? (chosen && [chosen])))
       : undefined,
     remove(id) {
@@ -1036,7 +1044,7 @@ function Adder({
   place?: 'end' | 'inside'
   choices?: readonly NewKind[]
 }) {
-  const text = useWords(emailWords)
+  const text = useEditorWords(emailWords)
   const { insert } = useWords(patternWords)
   const pluginBlocks = usePluginBlocks()
   const choices = [

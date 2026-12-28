@@ -1,4 +1,5 @@
 import {
+  BrowserIcon,
   CopyIcon,
   EnvelopeSimpleIcon,
   FunnelSimpleIcon,
@@ -88,6 +89,7 @@ export function useMenu(plugins: Plugin[]): MenuCategory[] {
         ...(may('emails.view')
           ? [{ to: '/emails', title: text.emails, icon: EnvelopeSimpleIcon }]
           : []),
+        ...(may('pages.view') ? [{ to: '/pages', title: text.pages, icon: BrowserIcon }] : []),
         ...(may('patterns.view')
           ? [{ to: '/patterns', title: text.patterns, icon: SquaresFourIcon }]
           : []),

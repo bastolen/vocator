@@ -266,7 +266,7 @@ const PatternBlock = z.object({
   /** Never there. Its look comes from what is in it, and from the email. */
   style: z.undefined().optional(),
 })
-const Block = z.discriminatedUnion('type', [...leaves, Columns, Section, PatternBlock])
+export const Block = z.discriminatedUnion('type', [...leaves, Columns, Section, PatternBlock])
 /** How many blocks a pattern can have, and how many synced patterns an email. */
 export const patternLimits = { blocks: 200, inEmail: 20 }
 
@@ -274,12 +274,12 @@ export const patternLimits = { blocks: 200, inEmail: 20 }
 export const utmTags = ['source', 'medium', 'campaign', 'term', 'content'] as const
 const Utm = z.partialRecord(z.enum(utmTags), Words(200))
 
-const fewSelectors = ({ style, blocks }: { style?: EmailStyle; blocks: Block[] }) =>
+export const fewSelectors = ({ style, blocks }: { style?: EmailStyle; blocks: Block[] }) =>
   stylesOf(blocks, style).reduce(
     (sum, style) => sum + (style?.css ? scopeCss(style.css, 'v').selectors : 0),
     0,
   ) <= mostSelectors
-const manySelectors = {
+export const manySelectors = {
   path: ['blocks'],
   message: `More than ${mostSelectors} selectors`,
   params: { problem: 'size' },

@@ -1,7 +1,9 @@
 import { cx, useWords } from '@vocator/ui-kit'
 import { useRef } from 'react'
 import type { Section } from '../../../server/src/email-content.ts'
+import { fullBackground } from '../../../server/src/email-style.ts'
 import { AnyBlock, finalOf, Frame, type Tools } from './block.tsx'
+import { useInPage } from './in-page.ts'
 import { boxCss, classesOf } from './look.ts'
 import { emailWords } from './words.ts'
 
@@ -18,7 +20,8 @@ export function GroupBlock({
   const text = useWords(emailWords)
   const list = useRef<HTMLOListElement>(null)
   const { blocks, style } = block
-  const { background, border, borderRadius, padding } = finalOf(block, tools)
+  const { background, border, borderRadius, padding, width } = finalOf(block, tools)
+  const isFull = useInPage() && width === 'full'
   return (
     <Frame
       block={block}
@@ -29,7 +32,11 @@ export function GroupBlock({
     >
       <div
         className={classesOf('section', block.id, style)}
-        style={boxCss({ background, border, borderRadius, padding })}
+        style={
+          isFull
+            ? { ...boxCss({ padding }), borderImage: background && fullBackground(background) }
+            : boxCss({ background, border, borderRadius, padding })
+        }
       >
         <ol
           ref={list}
@@ -38,7 +45,7 @@ export function GroupBlock({
           className={cx(
             'min-h-10',
             // Someone who took away its whole look still sees where it is.
-            !background && !border?.width && 'shadow-[inset_0_0_0_1px_#e6dade]',
+            !background && (isFull || !border?.width) && 'shadow-[inset_0_0_0_1px_#e6dade]',
           )}
         >
           {blocks.map((inside) => (

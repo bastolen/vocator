@@ -5,10 +5,10 @@ const en = {
   uploading: 'Uploading the picture',
   uploadingAll: (count: string, isOne: boolean) =>
     isOne ? 'Uploading the picture' : `Uploading ${count} pictures`,
-  uploaded: (name: string) => `${name} is in the email`,
+  uploaded: (name: string) => `${name} is added`,
   notAdded: (name: string) => `${name} is not added`,
   severalNotAdded: (count: string) => `${count} files are not added`,
-  mayNotAdd: 'You cannot add pictures. Someone who may edit emails can.',
+  mayNotAdd: 'You cannot add pictures. Ask an administrator for access.',
   stopped: 'Not all pictures are added',
   stoppedText: 'You left the editor before they were uploaded. Add them again.',
   linkHint: 'Opens when someone clicks the picture. It can stay empty.',
@@ -45,6 +45,10 @@ const en = {
   thumbnail: 'Thumbnail',
   videoText:
     'An email cannot play a video. People see the thumbnail with a play button, and it opens the video.',
+  inPage: {
+    videoText:
+      'The video does not play on this page. People see the thumbnail with a play button, and it opens the video.',
+  },
   watch: 'Watch the video',
   watchThis: (title: string) => `Watch the video: ${title}`,
 }
@@ -56,10 +60,10 @@ const nl: typeof en = {
   uploading: 'Afbeelding uploaden',
   uploadingAll: (count, isOne) =>
     isOne ? 'Afbeelding uploaden' : `${count} afbeeldingen uploaden`,
-  uploaded: (name) => `${name} staat in de e-mail`,
+  uploaded: (name) => `${name} is toegevoegd`,
   notAdded: (name) => `${name} is niet toegevoegd`,
   severalNotAdded: (count) => `${count} bestanden zijn niet toegevoegd`,
-  mayNotAdd: 'Je kunt geen afbeeldingen toevoegen. Iemand die e-mails mag bewerken kan dat wel.',
+  mayNotAdd: 'Je kunt geen afbeeldingen toevoegen. Vraag een beheerder om toegang.',
   stopped: 'Niet alle afbeeldingen zijn toegevoegd',
   stoppedText: 'Je verliet de editor voordat ze geüpload waren. Voeg ze opnieuw toe.',
   linkHint: 'Opent als iemand op de afbeelding klikt. Dit mag leeg blijven.',
@@ -92,6 +96,10 @@ const nl: typeof en = {
   thumbnail: 'Thumbnail',
   videoText:
     'Een e-mail kan geen video afspelen. Mensen zien de thumbnail met een afspeelknop, en die opent de video.',
+  inPage: {
+    videoText:
+      'De video speelt niet op deze pagina. Mensen zien de thumbnail met een afspeelknop, en die opent de video.',
+  },
   watch: 'Bekijk de video',
   watchThis: (title) => `Bekijk de video: ${title}`,
 }

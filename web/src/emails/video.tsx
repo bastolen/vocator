@@ -1,14 +1,14 @@
-import { useWords } from '@vocator/ui-kit'
 import type { Video } from '../../../server/src/email-content.ts'
 import { PictureField } from '../pictures/picture-field.tsx'
 import { finalOf, Frame, type Tools } from './block.tsx'
+import { useEditorWords } from './in-page.ts'
 import { mediaWords } from './media-words.ts'
 import { LinkField } from './link-field.tsx'
 import { PictureLook, enter, NoPicture } from './media.tsx'
 
 /** A picture with a play button that opens the video. Nothing comes from the website of the video. */
 export function VideoBlock({ block, label, tools }: { block: Video; label: string; tools: Tools }) {
-  const text = useWords(mediaWords)
+  const text = useEditorWords(mediaWords)
   const { picture, alt } = block
   /** Another thumbnail keeps the text that someone wrote. */
   const choose = (id: string, title?: string) =>

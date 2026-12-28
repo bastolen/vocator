@@ -7,7 +7,7 @@ import { sharedModules } from './shared-modules.ts'
 // The server that `pnpm dev` starts next to this one.
 const server = `http://127.0.0.1:${place.serverPort}`
 
-/** Vite serves the screens here, so ask the server first whether there is one, or a redirect. */
+/** Vite serves the screens here, so ask the server first: for a redirect or a landing page. */
 const redirects: Plugin = {
   name: 'vocator-redirects',
   configureServer({ middlewares }) {
@@ -27,9 +27,15 @@ const redirects: Plugin = {
         return response.end(await (await ask('GET')).text())
       }
       if (answer?.status === 404) return response.writeHead(404).end('There is nothing here.')
-      if (answer?.status !== 302) return next()
+      const policy = answer?.headers.get('content-security-policy')
+      // A landing page. The screens of Vocator have another policy, and those are here.
+      if (answer?.status === 200 && policy?.startsWith("default-src 'none'")) {
+        const page = await ask('GET')
+        return response.writeHead(200, Object.fromEntries(page.headers)).end(await page.text())
+      }
+      if (answer?.status !== 302 && answer?.status !== 301) return next()
       const location = answer.headers.get('location')!
-      response.writeHead(302, { location, 'cache-control': 'no-store' }).end()
+      response.writeHead(answer.status, { location, 'cache-control': 'no-store' }).end()
     })
   },
 }

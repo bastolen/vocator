@@ -10,8 +10,8 @@ export const isPage = ({ method, headers }: Request) =>
 
 /**
  * Decides which addresses are screens. Everything under /auth needs a login, except the screens
- * above. All other addresses stay free, for public pages that Vocator gets later. While there are no
- * users everyone goes to the setup. After that, /setup is an address like any other.
+ * above. All other addresses are for landing pages, see pages.ts, and nothing is at one without a page.
+ * While there are no users everyone goes to the setup. After that, /setup is an address like any other.
  * `web/src/session.tsx` does the same for what changes on an open page.
  */
 export function createRedirects(auth: Auth): RequestHandler {

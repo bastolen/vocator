@@ -469,10 +469,12 @@ export function TextButtons({
             ))}
         </FormatButtons>
       )}
-      <Menu
-        items={fieldItems(fields, add)}
-        trigger={(open) => <IconButton {...open} icon={UserIcon} label={text.addField} />}
-      />
+      {fields.length > 0 && (
+        <Menu
+          items={fieldItems(fields, add)}
+          trigger={(open) => <IconButton {...open} icon={UserIcon} label={text.addField} />}
+        />
+      )}
     </>
   )
 }

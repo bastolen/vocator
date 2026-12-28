@@ -42,6 +42,7 @@ import { createPluginQuestions } from './form-questions.ts'
 import { publicFormsRouter } from './form-routes.ts'
 import { createSpamChecks, createVisits } from './form-visits.ts'
 import { formsRouter } from './forms.ts'
+import { pagesRouter, publicPages } from './pages.ts'
 import { createImportWork } from './import-work.ts'
 import { importsRouter, type ImportSources } from './imports.ts'
 import { mergeRouter, type Movers } from './merge-contacts.ts'
@@ -200,8 +201,9 @@ export async function createApp({
   )
   app.get('/auth/api/auth/passkey/generate-authenticate-options', auth.handler)
   app.post('/auth/api/auth/change-password', auth.requireLogin, auth.changePassword)
-  // An email, a pattern or a form can be long. This comes first, because the other one refuses it.
-  app.use(['/auth/api/emails', '/auth/api/patterns', '/auth/api/forms'], express.json({ limit: '2mb' }))
+  // These can be long. This comes first, because the other one refuses it.
+  const long = ['emails', 'patterns', 'forms', 'pages'].map((name) => `/auth/api/${name}`)
+  app.use(long, express.json({ limit: '2mb' }))
   app.use('/auth/api', express.json())
 
   // Apps get their tokens here, from any address. They prove who they are with a code and a secret.
@@ -301,6 +303,7 @@ export async function createApp({
   // For visitors of websites, so everyone can open what is under /e, from any address.
   const visits = createVisits(secret)
   app.use('/e', publicFormsRouter({ db, visits, questions, spamChecks, work: entries }))
+  api.use('/pages', pagesRouter({ db, allow, publicUrl }))
   api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources))
   api.use('/pictures', picturesRouter({ db, allow }))
   api.use('/themes', themesRouter({ db, allow }))
@@ -598,6 +601,8 @@ export async function createApp({
     express.static(join(webDir, 'assets/build'), { immutable: true, maxAge: '1y' }),
   )
   app.use(express.static(webDir, { index: false }))
+  // The landing pages. Everyone may see them, from any IP address.
+  app.use(publicPages(db, publicUrl))
   // What is left after this is a screen, and the browser decides which one to show.
   app.use(createRedirects(auth))
 

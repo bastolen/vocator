@@ -91,7 +91,7 @@ is `s`, `m`, `l`, `xl` or a number of pixels.
 | `letterSpacing` | From -2 to 20 pixels |
 | `bold`, `italic`, `underline`, `uppercase` | `true` or `false` |
 | `align` | `start`, `center` or `end` |
-| `width` | The width of the email, from 320 to 900 pixels |
+| `width` | The width of the email, from 320 to 900 pixels. A landing page has a width of its own |
 | `padding` | `top`, `end`, `bottom` and `start`, each from 0 to 200 pixels |
 | `border` | `width` from 0 to 8, `style` (`solid`, `dashed` or `dotted`) and `color` |
 | `borderRadius` | From 0 to 100 pixels |
