@@ -1,94 +1,37 @@
 import { useApi } from '@vocator/plugin-kit/screen'
-import { ColorField, cx, Segmented, useLanguage, useWords } from '@vocator/ui-kit'
-import { useRef, useState, type CSSProperties } from 'react'
-import {
-  standardOverlay,
-  type Cover,
-  type HeadingLevel,
-  type Item,
-} from '../../../server/src/email-content.ts'
-import { contrast, resolve, type Group } from '../../../server/src/email-style.ts'
+import { ColorField, cx, useLanguage, useWords } from '@vocator/ui-kit'
+import { useRef } from 'react'
+import { standardOverlay, type Cover } from '../../../server/src/email-content.ts'
+import { contrast } from '../../../server/src/email-style.ts'
 import { PictureField } from '../pictures/picture-field.tsx'
 import type { Picture } from '../pictures/use-upload.ts'
-import { Buttons, finalOf, Frame, headingIcons, TextButtons, type Tools } from './block.tsx'
-import { partsOf } from './blocks.ts'
-import { boxCss, classesOf, groupsOf, mergeStyle, textCss } from './look.ts'
+import { AnyBlock, finalOf, Frame, type Tools } from './block.tsx'
+import { boxCss, classesOf, mergeStyle } from './look.ts'
 import { mediaWords } from './media-words.ts'
-import { LinkField } from './link-field.tsx'
 import { Amount, NoPicture } from './media.tsx'
-import { EditText, typeAtEnd, useTextEditor } from './rich-text.tsx'
 import { useThemeColors } from './style-panel.tsx'
 import { emailWords } from './words.ts'
 
-type Part = 'heading' | 'text' | 'button'
-const nothing = () => {}
-
-/** Someone types in a part of the cover as in a heading or a button. */
-function usePart(part: Part, block: Cover, label: string, tools: Tools) {
-  const now = useRef(block)
-  now.current = block
-  return useTextEditor({
-    kind: part === 'button' ? 'button' : 'heading',
-    written: { lines: [{ text: block[part] }] },
-    label,
-    onLines: (lines: Item[]) => tools.change({ ...now.current, [part]: lines[0]?.text ?? [] }),
-    ...{ onPieces: nothing, onStart: nothing, onLeave: nothing },
-  })
-}
-
-/** A heading, a text and a button on a picture. */
+/** Blocks on a picture, with a colour in between so they are easy to read. */
 export function CoverBlock({ block, label, tools }: { block: Cover; label: string; tools: Tools }) {
   const text = useWords(mediaWords)
   const own = useWords(emailWords)
   const { number } = useLanguage()
   const colors = useThemeColors(tools.look)
-  const { picture, overlay = standardOverlay, level, link } = block
-  const look = finalOf(block, tools)
-  const { color, align, height, border, borderRadius } = look
+  const list = useRef<HTMLOListElement>(null)
+  const { picture, overlay = standardOverlay, blocks } = block
+  const { color, height, border, borderRadius, padding, ...look } = finalOf(block, tools)
   const background = look.background!
-  const padding = look.padding!
-  const [part, setPart] = useState<Part>('heading')
-  const nameOf = (part: Part) => `${label}, ${text.parts[part]}`
-  const editors = {
-    heading: usePart('heading', block, nameOf('heading'), tools),
-    text: usePart('text', block, nameOf('text'), tools),
-    button: usePart('button', block, nameOf('button'), tools),
-  }
-  /** An empty part is not in the email, so it only shows for whoever works on this block. */
-  const working = tools.selected?.id === block.id || !partsOf(block).length
-  const show = (part: Part) => working || block[part].length > 0
   const choose = (picture?: string) => tools.change({ ...block, picture }, '')
   const clear = contrast(color, background)
-
-  // What is in it follows the cover, as in a column.
-  const inside: Group[] = [
-    ...groupsOf(tools.blocks, { id: block.id }),
-    { kind: 'column', style: { color, align } },
-  ]
-  const lookOf = (type: string, level?: HeadingLevel) =>
-    resolve(tools.look, tools.email, inside, { type, level })
-  const looks = { heading: lookOf('heading', level), text: look, button: lookOf('button') }
-  const typed = (part: Part): CSSProperties => ({
-    ...textCss(looks[part]),
-    ...{ color: 'inherit', textAlign: 'inherit' },
-  })
-  const { innerPadding: room, borderRadius: corners } = looks.button
 
   return (
     <Frame
       block={block}
       label={label}
       tools={tools}
-      onEnter={() => typeAtEnd(editors.heading.view.dom)}
-      extra={
-        <TextButtons
-          key={part}
-          {...{ block, tools }}
-          editor={editors[part]}
-          rich={false}
-          list={false}
-        />
-      }
+      enterTo="inside"
+      onEnter={() => list.current?.querySelector<HTMLElement>('[data-block], button')?.focus()}
       settings={
         <>
           <PictureField
@@ -125,101 +68,58 @@ export function CoverBlock({ block, label, tools }: { block: Cover; label: strin
             value={overlay}
             onChange={(overlay) => tools.change({ ...block, overlay })}
           />
-          <Buttons label={own.headingLevel}>
-            <Segmented
-              iconsOnly
-              label={own.headingLevel}
-              value={`${level}`}
-              onChange={(level) =>
-                tools.change({ ...block, level: Number(level) as HeadingLevel }, '')
-              }
-              options={headingIcons.map((icon, index) => ({
-                ...{ value: `${index + 1}`, icon },
-                label: own.heading(index + 1),
-              }))}
-            />
-          </Buttons>
-          <LinkField
-            label={text.buttonLink}
-            hint={own.linkHint}
-            value={link}
-            onChange={(link) => tools.change({ ...block, link })}
-          />
         </>
       }
     >
-      {/* The same as in server/src/email-blocks/cover.ts. */}
+      {/* The same as in server/src/email-blocks/cover.ts. The bars of the blocks can stick out. */}
       <div
-        className={cx('relative overflow-hidden', classesOf('cover', block.id, block.style))}
-        style={{ ...boxCss({ background, border, borderRadius }), color }}
-        onFocus={({ target }) => {
-          const part = target.closest<HTMLElement>('[data-part]')?.dataset.part
-          if (part) setPart(part as Part)
-        }}
+        className={cx('relative', classesOf('cover', block.id, block.style))}
+        style={boxCss({ background, border, borderRadius })}
       >
-        {picture && <Backdrop id={picture} />}
+        {picture && <Backdrop id={picture} radius={borderRadius} />}
         {picture && (
           <span
             aria-hidden
             className="absolute inset-0"
-            style={{ background, opacity: overlay / 100 }}
+            style={{ background, borderRadius, opacity: overlay / 100 }}
           />
         )}
         <div
-          className={cx(
-            'relative flex flex-col justify-center gap-4',
-            { start: 'text-start', center: 'text-center', end: 'text-end' }[align],
-          )}
-          style={{
-            minHeight: height,
-            paddingBlock: `${padding.top}px ${padding.bottom}px`,
-            paddingInline: `${padding.start}px ${padding.end}px`,
-          }}
+          className="relative flex flex-col justify-center"
+          style={{ minHeight: height, ...boxCss({ padding }) }}
         >
-          {!picture && <NoPicture bare onChoose={({ id }) => choose(id)} />}
-          {(['heading', 'text'] as const).map((part) => (
-            <div key={part} data-part={part} className={show(part) ? undefined : 'hidden'}>
-              <EditText
-                editor={editors[part]}
-                empty={block[part].length ? undefined : text.writeHere[part]}
-                emptyClassName="text-current!"
-                style={typed(part)}
-              />
+          {!picture && (
+            <div className="v-tools py-2">
+              <NoPicture bare onChoose={({ id }) => choose(id)} />
             </div>
-          ))}
-          <div data-part="button" className={show('button') ? undefined : 'hidden'}>
-            <div
-              className={cx(
-                'inline-block max-w-full text-center',
-                !block.button.length && 'min-w-[min(8rem,100%)]',
-              )}
-              style={{
-                ...{ background: color, color: background, borderRadius: corners },
-                paddingBlock: room!.top,
-                paddingInline: room!.start,
-              }}
-            >
-              <EditText
-                editor={editors.button}
-                empty={block.button.length ? undefined : text.writeHere.button}
-                emptyClassName="text-current!"
-                style={typed('button')}
-              />
-            </div>
-          </div>
+          )}
+          <ol
+            ref={list}
+            data-row={block.id}
+            aria-label={own.kinds.cover}
+            // The grey of an empty block is hard to read on a picture.
+            className="min-h-10 [--hint:currentColor]"
+          >
+            {blocks.map((inside) => (
+              <li key={inside.id}>
+                <AnyBlock block={inside} tools={tools} />
+              </li>
+            ))}
+            {!blocks.length && <li className="v-tools px-1.5 py-3">{tools.adder(block.id)}</li>}
+          </ol>
         </div>
       </div>
     </Frame>
   )
 }
 
-function Backdrop({ id }: { id: string }) {
+function Backdrop({ id, radius }: { id: string; radius?: number }) {
   const { data } = useApi<Picture>(`/pictures/${id}`)
   return (
     <span
       aria-hidden
       className="absolute inset-0 bg-cover bg-center"
-      style={data && { backgroundImage: `url(${data.path})` }}
+      style={{ borderRadius: radius, ...(data && { backgroundImage: `url(${data.path})` }) }}
     />
   )
 }

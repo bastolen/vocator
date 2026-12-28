@@ -505,7 +505,7 @@ export function EditText({
         <span
           aria-hidden
           className={cx(
-            'pointer-events-none absolute inset-x-0 top-0 text-[#6b6b6b]',
+            'pointer-events-none absolute inset-x-0 top-0 text-(--hint,#6b6b6b)',
             emptyClassName,
           )}
         >

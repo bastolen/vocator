@@ -2,7 +2,7 @@ import type { BlockLook } from '@vocator/plugin-kit/screen'
 import { useWords } from '@vocator/ui-kit'
 import type { ReactNode } from 'react'
 import type { PluginBlock as Block } from '../../../server/src/email-content.ts'
-import { colourOf, resolveEmail, type Final } from '../../../server/src/email-style.ts'
+import { backgroundIn, resolveEmail, type Final } from '../../../server/src/email-style.ts'
 import { ErrorBoundary } from '../error-boundary.tsx'
 import { finalOf, Frame, type Tools } from './block.tsx'
 import { boxCss, classesOf, groupsOf, textCss } from './look.ts'
@@ -24,7 +24,7 @@ export function PluginBlock({
   const { settings } = block
   const pluginName = known?.pluginName ?? (block.pluginName || block.plugin)
   const note = (words: string) => (
-    <p dir={document.documentElement.dir} className="v-tools p-6 text-center text-[#6b6b6b]">
+    <p dir={document.documentElement.dir} className="v-tools p-6 text-center text-(--hint,#6b6b6b)">
       {words}
     </p>
   )
@@ -92,9 +92,7 @@ function lookOf(block: Block, final: Final, { blocks, look, email, direction }: 
     align: { start, end, center: 'center' as const }[align],
     background:
       final.background ??
-      groupsOf(blocks, { id: block.id })
-        .map(({ style }) => colourOf(look, style?.background))
-        .findLast(Boolean) ??
+      backgroundIn(look, email, groupsOf(blocks, { id: block.id })) ??
       resolveEmail(look, email).contentBackground,
   }
 }

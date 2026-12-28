@@ -59,6 +59,7 @@ import {
   insertAll,
   insertBeside,
   isColumns,
+  isBox,
   isGroup,
   kindOf,
   moveTo,
@@ -267,6 +268,9 @@ export function Editor({
     focus()
   }
 
+  const inBox = (id: string) =>
+    find(now.current, id)?.block.type === 'cover' ? text.inCover : text.inGroup
+
   /** Says where a block is now, for someone who does not see it. */
   function tell(id: string) {
     const found = find(now.current, id)
@@ -276,7 +280,7 @@ export function Editor({
     setNews(
       place.row === undefined
         ? where
-        : `${where}, ${place.column === undefined ? text.inGroup : text.inColumn(number(place.column + 1))}`,
+        : `${where}, ${place.column === undefined ? inBox(place.row) : text.inColumn(number(place.column + 1))}`,
     )
   }
 
@@ -607,7 +611,7 @@ export function Editor({
       if (!found || all.length === 1) return
       const at = all.findIndex((block) => block.id === id)
       const { row, column } = found.place
-      const isText = (block: Block) => !isColumns(block) && !isGroup(block)
+      const isText = (block: Block) => !isColumns(block) && !isBox(block)
       const before = all.slice(0, at).findLast(isText)
       const after = all.slice(at + 1).find(isText)
       const near = go === 'before' ? (before ?? after) : (after ?? before)
@@ -625,7 +629,7 @@ export function Editor({
     },
     choices(id) {
       const { row, column } = find(now.current, id)!.place
-      const here = (type: Kind) => fits(type, { row, column })
+      const here = (type: Kind) => fits(blocks, type, { row, column })
       const icon = (Icon: Icon) => <Glyph icon={Icon} size={18} className="text-link" />
       return [
         ...kindGroups.flatMap(({ group, kinds }) =>
@@ -672,7 +676,7 @@ export function Editor({
         place="inside"
         onAdd={(type) => add(type, { row, column, index: 0 })}
         onPattern={patternAt({ row, column, index: 0 })}
-        choices={kinds.filter((type) => fits(type, { row, column }))}
+        choices={kinds.filter((type) => fits(blocks, type, { row, column }))}
       />
     ),
   }

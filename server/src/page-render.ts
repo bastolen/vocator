@@ -30,6 +30,7 @@ import {
   type Put,
 } from './email-render.ts'
 import {
+  backgroundIn,
   colourOf,
   fullBackground,
   mix,
@@ -353,35 +354,17 @@ function drawLeaf(block: Leaf, groups: Group[], tools: Tools): string {
     }
     case 'cover': {
       const { background, height } = final
-      const { picture, overlay = standardOverlay, level } = block
+      const { picture, overlay = standardOverlay } = block
       const behind = pictures.get(picture ?? '')
       const [red, green, blue] = [1, 3, 5].map((at) => parseInt(background!.slice(at, at + 2), 16))
       const over = `rgba(${red},${green},${blue},${overlay / 100})`
-      const within: Group[] = [
-        ...groups,
-        { kind: 'column', style: { color, align: final.align } },
-      ]
-      const own = (type: string, level?: 1) => resolve(look, page.style, within, { type, level })
-      const top = (made: string[]) => only({ 'margin-top': made.length > 0 && '16px' })
-      const parts: string[] = []
-      const heading = plain(block.heading, tools)
-      if (heading) {
-        const css = { ...typeOf(own('heading', level as 1)), color }
-        parts.push(`<h${level}${classed(sheet.use(css))}>${heading}</h${level}>`)
-      }
-      const text = plain(block.text, tools)
-      if (text) parts.push(`<p${classed(sheet.use(top(parts)))}>${text}</p>`)
-      const words = plain(block.button, tools)
-      if (words) {
-        // The colours of the cover the other way around, so they are as easy to tell apart.
-        const button = { ...own('button'), color: background!, background: color }
-        parts.push(
-          `<p${classed(sheet.use(top(parts)))}>${drawButton(words, block.link, button, tools)}</p>`,
-        )
-      }
-      return around(parts.length ? `<div>${parts.join('')}</div>` : ' ', {
+      const { style, align } = block
+      const html = drawAll(block.blocks, [...groups, { kind: 'cover', style, align }], tools)
+      return around(`<div>${html}</div>`, {
         ...inside,
         ...{ display: 'grid', 'align-content': 'center', 'min-height': px(height ?? 0) },
+        // Without it, a table or a long word makes the cover wider than the screen.
+        'grid-template-columns': 'minmax(0,1fr)',
         ...(behind && {
           'background-image': `linear-gradient(${over},${over}),url(${behind.path})`,
           ...{ 'background-position': 'center', 'background-size': 'cover' },
@@ -391,7 +374,7 @@ function drawLeaf(block: Leaf, groups: Group[], tools: Tools): string {
     case 'table': {
       const surface =
         final.background ??
-        groups.map(({ style }) => colourOf(look, style?.background)).findLast(Boolean) ??
+        backgroundIn(look, page.style, groups) ??
         resolvePage(look, page).contentBackground
       const stripe = mix(surface, color, 0.06)
       const line = border?.width ? border : undefined
@@ -519,7 +502,7 @@ function drawColumns(block: Columns, groups: Group[], tools: Tools) {
     const own = resolve(look, page.style, [...groups, row], { type: 'column', style })
     const share = width / whole
     const inGroups: Group[] = [...groups, row, { kind: 'column', style, share }]
-    const inside = blocks.map((leaf) => drawLeaf(leaf, inGroups, tools)).join('')
+    const inside = drawAll(blocks, inGroups, tools)
     const all = gap * (block.columns.length - 1)
     // A box is as high as what is in it, the same as in an email.
     const alone = !verticalAlign && (own.background || own.border?.width)
@@ -553,11 +536,7 @@ function drawSection(block: Section, tools: Tools) {
   const { sheet, look, page } = tools
   const final = resolve(look, page.style, [], block)
   const around: Group[] = [{ kind: 'section', style: block.style }]
-  const inside = block.blocks
-    .map((one) =>
-      one.type === 'columns' ? drawColumns(one, around, tools) : drawLeaf(one, around, tools),
-    )
-    .join('')
+  const inside = drawAll(block.blocks, around, tools)
   const isFull = final.width === 'full'
   const css = isFull
     ? {
@@ -568,14 +547,19 @@ function drawSection(block: Section, tools: Tools) {
   return `<div${classed(...sheet.named('section', block.style), sheet.use(css))}>${inside}</div>`
 }
 
-const drawBlock = (block: Block, tools: Tools) =>
-  block.type === 'section'
-    ? drawSection(block, tools)
-    : block.type === 'columns'
-      ? drawColumns(block, [], tools)
-      : block.type === 'pattern'
-        ? ''
-        : drawLeaf(block, [], tools)
+/** What is in the page itself, a group, a column or a cover. */
+const drawAll = (blocks: Block[], groups: Group[], tools: Tools): string =>
+  blocks
+    .map((block) =>
+      block.type === 'section'
+        ? drawSection(block, tools)
+        : block.type === 'columns'
+          ? drawColumns(block, groups, tools)
+          : block.type === 'pattern'
+            ? ''
+            : drawLeaf(block, groups, tools),
+    )
+    .join('')
 
 /** Makes the HTML. What is unfinished in a draft is left out. */
 export function renderPage(
@@ -615,7 +599,7 @@ export function renderPage(
     ...boxOf({ background: contentBackground, border, borderRadius, padding }),
     'max-width': px(width),
   })
-  const inside = page.blocks.map((block) => drawBlock(block, tools)).join('\n')
+  const inside = drawAll(page.blocks, [], tools)
 
   const title = escape(page.title.replace(/\s+/g, ' ').trim())
   const description = escape(page.description.replace(/\s+/g, ' ').trim())

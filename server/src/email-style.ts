@@ -247,9 +247,9 @@ const defaults: Record<string, Style> = {
   image: { padding: { top: 10, end: 25, bottom: 10, start: 25 }, align: 'center' },
   gallery: { padding: { top: 10, end: 25, bottom: 10, start: 25 }, gap: 10 },
   video: { padding: { top: 10, end: 25, bottom: 10, start: 25 }, align: 'center' },
-  // The space is inside the picture, and the height is the least that it has.
+  // The space is inside the picture, next to that of the blocks. The height is the least that it has.
   cover: {
-    padding: { top: 40, end: 25, bottom: 40, start: 25 },
+    padding: { top: 30, end: 0, bottom: 30, start: 0 },
     ...{ background: 'main', color: 'on-main', align: 'center', height: 300 },
   },
   // Of a table, `border` and `innerPadding` are those of every cell.
@@ -294,8 +294,10 @@ const follows: Record<string, readonly (typeof passedOn)[number][]> = {
 export type Origin = 'theme' | 'email' | Group['kind'] | 'block'
 /** What a block is in, from the outside to the inside. */
 export interface Group {
-  kind: 'section' | 'columns' | 'column'
+  kind: 'section' | 'columns' | 'column' | 'cover'
   style?: Style
+  /** Of a cover, which has it next to its style. */
+  align?: Style['align']
   /** Which part of the width of its row a column has, from 0 to 1. */
   share?: number
 }
@@ -448,10 +450,54 @@ function layersOf(theme: Theme, email: EmailStyle | undefined, groups: Group[], 
     ...general('theme', ownLook.style),
     ...general('theme', theme.style, true),
     ...general('email', email),
-    ...groups.map(({ kind, style }): Layer => [kind, pick(style, keys)]),
+    ...groups.map(
+      (group, index): Layer => [
+        group.kind,
+        group.kind === 'cover'
+          ? inCover(theme, email, groups.slice(0, index), group, type, keys)
+          : pick(group.style, keys),
+      ],
+    ),
     ['block', type === 'list' ? { ...style, align: undefined } : style],
     ['block', { align: type === 'list' ? undefined : align }],
   ] satisfies Layer[]
+}
+
+/**
+ * What a cover gives to a block. It always has a background, so its own colours count and not those
+ * from further out. A button has them the other way around, so it is as easy to read.
+ */
+function inCover(
+  theme: Theme,
+  email: EmailStyle | undefined,
+  around: Group[],
+  { style, align }: Group,
+  type: string,
+  keys: readonly string[],
+): Partial<Loose> {
+  const final = resolve(theme, email, around, { type: 'cover', style, align })
+  const { color, background } = final
+  const given = { linkColor: color, ...style, color, align: final.align }
+  if (type === 'button') {
+    const border = { width: 0, style: 'solid', color } as const
+    return { ...pick(given, keys), color: background, background: color, border }
+  }
+  return { ...pick(given, keys), ...(type === 'social' && { background: color }) }
+}
+
+/** The background that the groups around a block give it. Without one, it is that of the email. */
+export function backgroundIn(
+  theme: Theme,
+  email: EmailStyle | undefined,
+  groups: Group[],
+): string | undefined {
+  return groups
+    .map(({ kind, style, align }, index) =>
+      kind === 'cover'
+        ? resolve(theme, email, groups.slice(0, index), { type: kind, style, align }).background
+        : colourOf(theme, style?.background),
+    )
+    .findLast(Boolean)
 }
 
 /** The final look of a block, or of a group itself. */

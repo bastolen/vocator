@@ -29,6 +29,7 @@ import { dropHtml, findHtml, finish, keepHtml, listHtml, lockHtml } from './fini
 import { previewHeaders } from './headers.ts'
 import type { Mail } from './mail.ts'
 import { readKnown, readSample } from './merge-sources.ts'
+import { openCovers } from './email-blocks/old-cover.ts'
 import { withSources } from './old-fields.ts'
 import { findPatternProblems, readContent, withPatterns } from './patterns.ts'
 import { findGone, keepPictures, picturesOf } from './pictures.ts'
@@ -278,7 +279,7 @@ export function emailsRouter({ db, allow, maker, mail }: Options) {
       const isNewest = old.number === (await newestNumber(transaction, id))
       await transaction
         .updateTable('emails')
-        .set({ draft: withSources(old.content), revision: next })
+        .set({ draft: openCovers(withSources(old.content)), revision: next })
         .set({ changedBy: request.user.id, changedAt: sql`now()` })
         // Then the draft is the same as what was published last, so there is nothing to publish.
         .set(isNewest ? { publishedRevision: next } : {})

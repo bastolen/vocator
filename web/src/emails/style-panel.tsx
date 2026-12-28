@@ -28,7 +28,7 @@ import { useState, type ReactNode } from 'react'
 import type { Block, EmailStyle, HeadingLevel } from '../../../server/src/email-content.ts'
 import { findCssMistake } from '../../../server/src/email-css.ts'
 import {
-  colourOf,
+  backgroundIn,
   contrast,
   originOf,
   resolve,
@@ -107,12 +107,9 @@ const optionsOf: Record<string, Options> = {
   },
   // Its background is the colour over its picture, which is in its own settings.
   cover: {
-    color: { color: 'first' },
+    color: { color: 'first', linkColor: 'menu' },
     layout: { height: 'first' },
-    typography: {
-      ...{ align: 'first', fontSize: 'menu', font: 'menu', bold: 'menu', italic: 'menu' },
-      ...{ lineHeight: 'menu', ...rare },
-    },
+    typography: { ...passes.typography, align: 'first' },
     spacing: { padding: 'menu' },
     border: { border: 'menu', borderRadius: 'menu' },
   },
@@ -449,8 +446,7 @@ export function behindOf(
 ) {
   if (type === 'social' && now.containerBackground) return now.containerBackground
   if (now.background && type !== 'social') return now.background
-  const around = groups.findLast(({ style }) => style?.background)?.style?.background
-  return colourOf(look, around) ?? resolveEmail(look, email).contentBackground
+  return backgroundIn(look, email, groups) ?? resolveEmail(look, email).contentBackground
 }
 
 /** Closed until someone opens it, or when something in it was used already. */

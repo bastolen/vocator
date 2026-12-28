@@ -326,6 +326,8 @@ export function prepare(
 /** The keys that are not in what Zod made of it. */
 function findExtra(raw: unknown, known: unknown, file: string, at: Path, problems: ThemeProblem[]) {
   if (typeof raw !== 'object' || !raw || typeof known !== 'object' || !known) return
+  // Of an older cover, `openCover` puts everything in another place.
+  if ('type' in raw && raw.type === 'cover' && !('blocks' in raw)) return
   for (const [key, value] of Object.entries(raw)) {
     const path = [...at, Array.isArray(raw) ? Number(key) : key]
     if (!Object.hasOwn(known, key)) problems.push({ problem: 'unknown-key', file, at: path })

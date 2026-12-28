@@ -385,6 +385,32 @@ test('columns go under each other on a phone, and a group can fill the screen', 
   expect(resolvePage(ownLook, content(full))).toMatchObject({ padding: { top: 0, bottom: 0 } })
 })
 
+test('a cover has any blocks on it, in the colours of the cover', () => {
+  const button: Extract<Leaf, { type: 'button' }> = {
+    ...{ id: 'b', type: 'button', link: 'https://example.com/' },
+    text: [{ type: 'text', text: 'Join' }],
+  }
+  const made = html([
+    {
+      ...{ id: 'c', type: 'cover', style: { background: '#112233' } },
+      blocks: [
+        {
+          ...{ id: 'r', type: 'columns' },
+          columns: [
+            { width: 1, blocks: [heading('Only a title') as typeof button] },
+            { width: 1, blocks: [button] },
+          ],
+        },
+      ],
+    },
+  ])
+  expect(made).toMatch(/class="v-cover [^>]*><div><div class="v-columns/)
+  const name = made.match(/<a href="https:\/\/example\.com\/" class="(v-s\d+)"/)![1]!
+  const css = made.match(new RegExp(`\\.${name}\\{([^}]*)`))![1]
+  expect(css).toContain('color:#112233')
+  expect(css).toContain('background-color:#ffffff')
+})
+
 test('a table has its border around the cells, and not around itself', () => {
   const rows = [[[{ type: 'text' as const, text: 'Clay' }]]]
   const made = html([{ id: 'table', type: 'table', rows }])

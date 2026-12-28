@@ -4,6 +4,7 @@ import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { record, type Kind } from './activity.ts'
 import {
+  leavesOf,
   Content,
   expand,
   findBlockProblems,
@@ -108,7 +109,11 @@ export function patternsRouter({ db, allow, maker }: Options) {
       .select(sql<boolean>`published_revision is distinct from revision`.as('changed'))
       .select(sql<boolean>`published is not null`.as('published'))
       .select(
-        sql<Block['type'][]>`jsonb_path_query_array(published, '$.blocks[*].type')`.as('types'),
+        // A row with a cover in it does not fit in another cover, so that counts too.
+        sql<Block['type'][]>`
+          jsonb_path_query_array(published, '$.blocks[*].type') || jsonb_path_query_array(
+            published, '$.blocks[*].columns[*].blocks[*].type ? (@ == "cover")'
+          )`.as('types'),
       )
       .select(sql<boolean>`coalesce(${hasPattern('published')}, false)`.as('hasSynced'))
       .where('deletedAt', 'is', null)
@@ -154,7 +159,10 @@ export function patternsRouter({ db, allow, maker }: Options) {
         .filter(({ needs }) => needs.every((permission) => user.may(permission)))
         .map(({ id, about, from, fromNames, theme = null, blocks }) => ({
           ...{ id, ...about, from, fromNames, theme },
-          types: blocks.map(({ type }) => type),
+          types: [
+            ...blocks.map(({ type }) => type),
+            ...(leavesOf(blocks).some(({ type }) => type === 'cover') ? ['cover'] : []),
+          ],
         })),
     )
   })

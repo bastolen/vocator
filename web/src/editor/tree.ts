@@ -5,7 +5,7 @@ import { layouts } from '../../../server/src/email-content.ts'
  * and it knows nothing of the screen.
  */
 
-/** A block. Of its kind, this only has to know `columns` and `section`. */
+/** A block. Of its kind, this only has to know `columns`, `section` and `cover`. */
 export interface Node {
   id: string
   type: string
@@ -16,9 +16,9 @@ interface Row<B> {
   columns: { width: number; blocks: B[] }[]
 }
 
-/** Where a block can go: a place in the document itself, in a group, or in a column of a row. */
+/** Where a block can go: in the document itself, in a group or a cover, or in a column of a row. */
 export interface Place {
-  /** The group, or the row with the columns. Without it, the document itself. */
+  /** The group or the cover, or the row with the columns. Without it, the document itself. */
   row?: string
   column?: number
   index: number
@@ -37,16 +37,18 @@ export interface Step {
   column?: number
 }
 
-/** A list of blocks: the document itself, a group or a column. */
+/** A list of blocks: the document itself, a group, a cover or a column. */
 type Spot = Omit<Place, 'index'>
 
 const isRow = (block: Node) => block.type === 'columns'
-const isGroup = (block: Node) => block.type === 'section'
+const isCover = (block: Node) => block.type === 'cover'
+/** A group or a cover: blocks under each other in a box. */
+export const isBox = (block: Node) => block.type === 'section' || isCover(block)
 const columnsOf = <B extends Node>(block: B) => (block as unknown as Row<B>).columns
 const blocksOf = <B extends Node>(block: B) => (block as unknown as { blocks: B[] }).blocks
 
 const listsIn = <B extends Node>(block: B): [B[], Spot][] =>
-  isGroup(block)
+  isBox(block)
     ? [[blocksOf(block), { row: block.id }]]
     : isRow(block)
       ? columnsOf(block).map(({ blocks }, column) => [blocks, { row: block.id, column }])
@@ -62,7 +64,7 @@ function change<B extends Node>(
     const lists = listsIn(block).map(([list, spot]) => change(list, edit, spot))
     if (listsIn(block).every(([list], index) => list === lists[index])) return block
     // `fits` keeps out what cannot be in here.
-    if (isGroup(block)) return { ...block, blocks: lists[0]! }
+    if (isBox(block)) return { ...block, blocks: lists[0]! }
     return {
       ...block,
       columns: columnsOf(block).map((one, index) => ({ ...one, blocks: lists[index]! })),
@@ -72,20 +74,34 @@ function change<B extends Node>(
   return edit(same ? blocks : inside, spot)
 }
 
+const onlyOutside = ['section', 'pattern', 'step']
+
 /**
- * A group, a synced pattern and a step of a form are only in the document itself, and a row is not in
- * a column.
+ * A group, a synced pattern and a step of a form are only in the document itself, a row is not in a
+ * column, and a cover is not in another cover. For a block that is there, what is in it counts too.
  */
-export const fits = (type: string, { row, column }: Spot) =>
-  ['section', 'pattern', 'step'].includes(type)
-    ? row === undefined
-    : type !== 'columns' || column === undefined
+export function fits(blocks: Node[], what: string | Node, { row, column }: Spot) {
+  const types = typeof what === 'string' ? [what] : inOrder([what]).map(({ type }) => type)
+  const type = types[0]!
+  if (onlyOutside.includes(type)) return row === undefined && column === undefined
+  if (type === 'columns' && column !== undefined) return false
+  if (row === undefined || !types.includes('cover')) return true
+  return !pathTo(blocks, { id: row }).some(({ id }) => isCover(find(blocks, id)!.block))
+}
+
+/** Whether it fits in a column next to a block, or in a new column of a row. */
+export const fitsBeside = (blocks: Node[], what: string | Node, beside: string) =>
+  fits(blocks, what, { row: find(blocks, beside)?.place.row, column: 0 })
 
 /** The closest place where a block fits: here, or after what it does not fit in. */
-export function closestPlace<B extends Node>(blocks: B[], type: string, place: Place): Place {
-  const around = !fits(type, place) && find(blocks, place.row!)
+export function closestPlace<B extends Node>(
+  blocks: B[],
+  what: string | NoInfer<B>,
+  place: Place,
+): Place {
+  const around = !fits(blocks, what, place) && find(blocks, place.row!)
   if (!around) return place
-  return closestPlace(blocks, type, { ...around.place, index: around.place.index + 1 })
+  return closestPlace(blocks, what, { ...around.place, index: around.place.index + 1 })
 }
 
 interface Found<B> {
@@ -120,7 +136,7 @@ export const insert = <B extends Node>(
   block: NoInfer<B>,
   { index, ...to }: Place,
 ): B[] =>
-  fits(block.type, to)
+  fits(blocks, block, to)
     ? change(blocks, (list, { row, column }) =>
         row === to.row && column === to.column ? list.toSpliced(index, 0, block) : list,
       )
@@ -152,7 +168,7 @@ const tidy = <B extends Node>(blocks: B[], from: Place): B[] =>
 
 export function moveTo<B extends Node>(blocks: B[], id: string, to: Place): B[] {
   const found = find(blocks, id)
-  if (!found || !fits(found.block.type, to)) return blocks
+  if (!found || !fits(blocks, found.block, to)) return blocks
   const { block, place: from } = found
   const same = from.row === to.row && from.column === to.column
   // Without the block itself, everything after it is one place earlier.
@@ -169,12 +185,12 @@ export function putBeside<B extends Node>(
   { beside, at }: Beside,
   newId: string,
 ): B[] {
-  if (!fits(block.type, { row: beside, column: at }) || block.id === beside) return blocks
+  if (!fitsBeside(blocks, block, beside) || block.id === beside) return blocks
   const from = find(blocks, block.id)?.place
   const found = find(blocks, beside)
   if (!found || found.place.column !== undefined) return blocks
   // Only what fits in a column can get one next to it.
-  if (!isRow(found.block) && !fits(found.block.type, { row: beside, column: at })) return blocks
+  if (!isRow(found.block) && !fitsBeside(blocks, found.block, beside)) return blocks
   if (isRow(found.block) && columnsOf(found.block).length > 3) return blocks
   const put = (other: B): B => {
     if (other.id !== beside) return other
@@ -222,6 +238,9 @@ export function closest(count: number, edge: number, share: number, now: number[
   return layouts[count]!.toSorted((a, b) => distance(a) - distance(b))[0]!
 }
 
+const listAt = <B extends Node>(blocks: B[], { row, column }: Spot): B[] =>
+  listsIn(find(blocks, row!)!.block).find(([, spot]) => spot.column === column)![0]
+
 /** Where a block goes with the keyboard. Nothing when it cannot go there. */
 export function step<B extends Node>(
   blocks: B[],
@@ -235,11 +254,12 @@ export function step<B extends Node>(
   if (way === 'up') return index > 0 ? { ...spot, index: index - 1 } : undefined
   if (way === 'down') return index < found.count - 1 ? { ...spot, index: index + 2 } : undefined
   if (way === 'in') {
-    // The group below it, or else the one above it.
-    if (row !== undefined || !fits(found.block.type, { row: '' })) return
-    const [below, above] = [blocks[index + 1], blocks[index - 1]]
-    if (below && isGroup(below)) return { row: below.id, index: 0 }
-    return above && isGroup(above) ? { row: above.id, index: blocksOf(above).length } : undefined
+    // The group or the cover below it, or else the one above it.
+    const list = row === undefined ? blocks : listAt(blocks, { row, column })
+    const [below, above] = [list[index + 1], list[index - 1]]
+    const canGo = (to?: B) => to && isBox(to) && fits(blocks, found.block, { row: to.id })
+    if (canGo(below)) return { row: below!.id, index: 0 }
+    return canGo(above) ? { row: above!.id, index: blocksOf(above!).length } : undefined
   }
   const around = row !== undefined && find(blocks, row)
   if (!around) return
@@ -299,7 +319,7 @@ export const replaceAll = <B extends Node>(
 ): B[] =>
   change(blocks, (list, spot) => {
     const at = list.findIndex(({ id }) => id === ids[0])
-    if (at < 0 || !next.every(({ type }) => fits(type, spot))) return list
+    if (at < 0 || !next.every((block) => fits(blocks, block, spot))) return list
     return list.toSpliced(at, ids.length, ...next)
   })
 
@@ -309,7 +329,7 @@ export const insertAll = <B extends Node>(
   added: NoInfer<B>[],
   place: Place,
 ): B[] => {
-  const { index, ...to } = added.reduce((to, { type }) => closestPlace(blocks, type, to), place)
+  const { index, ...to } = added.reduce((to, block) => closestPlace(blocks, block, to), place)
   return change(blocks, (list, { row, column }) =>
     row === to.row && column === to.column ? list.toSpliced(index, 0, ...added) : list,
   )
@@ -323,7 +343,7 @@ export function insertBeside<B extends Node>(
   newId: string,
 ): B[] {
   const [first, ...rest] = added
-  if (!first || !added.every(({ type }) => fits(type, { row: to.beside, column: to.at }))) {
+  if (!first || !added.every((block) => fitsBeside(blocks, block, to.beside))) {
     return blocks
   }
   const next = putBeside(blocks, first, to, newId)

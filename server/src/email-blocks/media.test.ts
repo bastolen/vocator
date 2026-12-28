@@ -46,11 +46,17 @@ const gallery = {
   ],
 }
 const cover = {
-  ...{ id: 'c', type: 'cover', picture: wide, level: 2, link },
-  heading: [text('Clay for '), firstName],
-  text: [text('Every\nTuesday')],
-  button: [text('Join')],
+  ...{ id: 'c', type: 'cover', picture: wide },
+  blocks: [
+    { id: 'h', type: 'heading', level: 2, text: [text('Clay for '), firstName] },
+    { id: 't', type: 'text', lines: [{ text: [text('Every\nTuesday')] }] },
+    { id: 'b', type: 'button', text: [text('Join')], link },
+  ],
 }
+const columns = (...lists: unknown[][]) => ({
+  ...{ id: 'r', type: 'columns' },
+  columns: lists.map((blocks) => ({ width: 1, blocks })),
+})
 const video = { id: 'v', type: 'video', picture: wide, alt: 'Watch the video: Clay', link }
 
 test('the blocks refuse what does not fit', () => {
@@ -59,6 +65,8 @@ test('the blocks refuse what does not fit', () => {
     { id: 'i', type: 'image' },
     { ...gallery, pictures: [] },
     { ...cover, picture: undefined },
+    { ...cover, blocks: [columns([image], [cover.blocks[0]])] },
+    columns([cover], []),
     { ...video, picture: undefined },
   ])
     expect(accepts(block)).toBe(true)
@@ -73,8 +81,11 @@ test('the blocks refuse what does not fit', () => {
     { ...cover, overlay: 101 },
     { ...cover, overlay: -1 },
     { ...cover, overlay: 1.5 },
-    { ...cover, level: 7 },
-    { ...cover, heading: 'Clay' },
+    { ...cover, blocks: undefined },
+    { ...cover, blocks: [cover] },
+    { ...cover, blocks: [columns([cover], [])] },
+    { ...cover, blocks: [{ id: 's', type: 'section', blocks: [] }] },
+    { ...cover, blocks: [{ id: 'p', type: 'pattern', pattern: wide }] },
     { ...video, link: undefined },
   ])
     expect(accepts(block), JSON.stringify(block).slice(0, 200)).toBe(false)
@@ -131,7 +142,7 @@ test('what someone writes about a picture stays text', async () => {
     email(
       { ...image, alt, link: bad },
       { ...gallery, pictures: [{ picture: wide, alt, link: bad }] },
-      { ...cover, heading: [text(alt)], text: [text(alt)], button: [text(alt)], link: bad },
+      { ...cover, blocks: [{ id: 'b', type: 'button', text: [text(alt)], link: bad }] },
       { ...video, alt, link: bad },
     ),
   )
@@ -180,10 +191,10 @@ test('a cover has a colour for where its picture does not show', async () => {
   expect(html).toContain('bgcolor="#4a0d2b"')
   expect(html).toContain(`background-image:url(${publicUrl}/media/${wide}.jpg)`)
   expect(html).toContain('background-color:rgba(74,13,43,0.6)')
-  expect(html).toMatch(/<h2 style="[^"]*color:#ffffff[^"]*">Clay for you<\/h2>/)
+  expect(html).toMatch(/color:#ffffff[^>]*>\s*<h2[^>]*>Clay for you<\/h2>/)
   expect(html).toContain('Every<br>Tuesday')
   // The button has the colours the other way around.
-  expect(html).toMatch(/bgcolor="#ffffff"[^>]*><a [^>]*color:#4a0d2b[^>]*>Join<\/a>/)
+  expect(html).toMatch(/bgcolor="#ffffff"[^>]*>\s*<a[^>]*;color:#4a0d2b[^>]*>\s*Join\s*<\/a>/)
   expect(plain).toBe(`Clay for you\n\nEvery\nTuesday\n\nJoin: ${link}`)
   const clear = await draw(email({ ...cover, overlay: 0 }))
   expect(clear.html).toContain('rgba(31,31,31,0)')
@@ -191,6 +202,27 @@ test('a cover has a colour for where its picture does not show', async () => {
   const plainCover = await draw(email({ ...cover, picture: gone }))
   expect(plainCover.html).not.toContain('background-image')
   expect(plainCover.html).toContain('bgcolor="#1f1f1f"')
+})
+
+test('what is in a cover knows how much room it has', async () => {
+  const inside = columns([image], [image])
+  const style = { padding: { start: 40, end: 40 }, border: { width: 5, style: 'solid', color: 'main' } }
+  const { html } = await draw(email({ ...cover, style, blocks: [image, inside] }))
+  // From 600 go the space and the border at both sides, and then the space of the picture.
+  expect(imagesOf(html).map(sizeOf)).toEqual([
+    [460, 230],
+    [205, 103],
+    [205, 103],
+  ])
+  // In Outlook every column has a cell of its own.
+  expect(html).toMatch(/<td[^>]*width:255px/)
+})
+
+test('a cover can be without a heading, and without anything', async () => {
+  const { plain } = await draw(email({ ...cover, blocks: [cover.blocks[1]] }))
+  expect(plain).toBe('Every\nTuesday')
+  const { html } = await draw(email({ ...cover, blocks: [] }))
+  expect(html).toContain('background-image:url(')
 })
 
 test('a cover keeps its own colours in a column with others', async () => {
@@ -226,7 +258,7 @@ test('every link of these blocks gets the UTM tags', async () => {
 
 test('a link has the same place in the HTML and in the plain text', async () => {
   const other = `${link}&c=3`
-  const blocks = [{ ...image, link }, gallery, { ...cover, link: other }, video]
+  const blocks = [{ ...image, link }, gallery, { ...cover, blocks: [{ ...cover.blocks[2], link: other }] }, video]
   const { html, plain } = await render(email(...blocks), ownLook, media)
   const placesOf = (pieces: typeof html) =>
     pieces.flatMap((piece) =>
@@ -285,12 +317,14 @@ test('what is missing in these blocks', () => {
     ['g', { problem: 'alt', place: 2 }],
     ['g-link', { problem: 'link', place: 2 }],
   ])
-  const empty = { heading: [], text: [], button: [], link: '' }
-  expect(problems({ ...cover, ...empty })).toEqual([['c', { problem: 'empty' }]])
+  expect(problems({ ...cover, blocks: [] })).toEqual([['c', { problem: 'empty' }]])
   expect(problems({ ...cover, picture: undefined })).toEqual([['c', { problem: 'picture' }]])
-  expect(problems({ ...cover, button: [] })).toEqual([['c', { problem: 'button' }]])
-  expect(problems({ ...cover, button: [], link: '' })).toEqual([])
-  expect(problems({ ...cover, link: '' })).toEqual([['c-link', { problem: 'link' }]])
+  const [heading, , button] = cover.blocks
+  expect(problems({ ...cover, blocks: [{ ...button, link: '' }] })).toEqual([
+    ['b-link', { problem: 'link' }],
+  ])
+  const row = columns([], [{ ...heading, text: [] }])
+  expect(problems({ ...cover, blocks: [row] })).toEqual([['h', { problem: 'empty' }]])
   expect(problems({ ...video, link: '' })).toEqual([['v-link', { problem: 'link' }]])
   expect(problems({ ...video, alt: undefined })).toEqual([['v', { problem: 'alt' }]])
   expect(problems({ ...video, picture: undefined })).toEqual([['v', { problem: 'picture' }]])

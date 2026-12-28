@@ -1,125 +1,123 @@
-import { standardOverlay, type Cover, type Part } from '../email-content.ts'
+import { createRequire } from 'node:module'
+import { standardOverlay, type Cover } from '../email-content.ts'
 import {
-  breaks,
-  goodLink,
   only,
   px,
-  write,
   writeBorder,
-  writeCss,
   writeSides,
   type Node,
-  type Put,
-  type PutLink,
   type Tools,
 } from '../email-render.ts'
-import { resolve, type Final, type Group } from '../email-style.ts'
+import type { Final, Group } from '../email-style.ts'
 
-const table = 'role="presentation" border="0" cellpadding="0" cellspacing="0"'
+/** What this uses of a component of MJML. The package has no types, and is made for `require`. */
+interface Component {
+  context: { containerWidth: string }
+  props: { children: Node[] }
+  getAttribute(name: string): string | undefined
+  getShorthandAttrValue(attribute: string, side: 'left' | 'right' | 'top' | 'bottom'): number
+  getShorthandBorderValue(side: 'left' | 'right'): number
+  htmlAttributes(attributes: Record<string, unknown>): string
+  renderChildren(children: Node[]): string
+}
+
+const BodyComponent: new () => Component =
+  createRequire(import.meta.url)('mjml-core').BodyComponent
 
 /**
- * A heading, a text and a button on a picture. The colour under the picture is also the one over
- * it. So the text is readable in Outlook on Windows, which does not show a picture behind text, and
- * for people who do not load pictures. This is not `mj-hero`, because that only fits outside
- * columns and Outlook would show its picture without the colour over it.
+ * Sections on a picture, in a column. The colour under the picture is also the one over it. So the
+ * text is readable in Outlook on Windows, which does not show a picture behind text, and for people
+ * who do not load pictures. This is not `mj-hero`, because that only fits outside columns and has no
+ * columns in it, and Outlook would show its picture without the colour over it.
  */
-export function drawCover(
-  block: Cover,
-  final: Final,
-  groups: Group[],
-  { put, safe, rightToLeft, theme, email, media }: Tools,
-  attributes: Record<string, string>,
-): Node {
-  const { picture, overlay = standardOverlay, level } = block
-  const { color, align, fontSize, lineHeight, borderRadius, border } = final
-  const background = final.background!
-  const padding = final.padding!
-  const found = media.pictures.get(picture ?? '')
-  const [start, end] = rightToLeft ? ['right', 'left'] : ['left', 'right']
-  const side = { start, end, center: 'center' }[align]
-  const round = borderRadius ? { 'border-radius': px(borderRadius) } : {}
+export class MjCover extends BodyComponent {
+  static componentName = 'mj-cover'
+  static allowedAttributes = {
+    ...{ 'background-color': 'color', 'background-url': 'string', 'overlay-color': 'color' },
+    ...{ border: 'string', 'border-radius': 'string', height: 'unit(px)' },
+    ...{ padding: 'unit(px,%){1,4}', 'inner-padding': 'unit(px,%){1,4}' },
+    ...{ align: 'enum(left,right,center)', 'container-background-color': 'color' },
+    direction: 'enum(ltr,rtl)',
+  }
+  static defaultAttributes = { padding: '0', 'inner-padding': '0', direction: 'ltr' }
 
-  // What is in it follows the cover, as in a column.
-  const inside: Group[] = [...groups, { kind: 'column', style: { color, align } }]
-  const words = (parts: Part[]) => breaks(write(parts, put, safe))
-  const typed = ({ font, fontSize, lineHeight, letterSpacing, ...look }: Final) =>
-    writeCss({
-      ...{ 'font-family': font, 'font-size': px(fontSize) },
-      'line-height': px(Math.round(fontSize * lineHeight)),
-      'font-weight': look.bold ? '700' : '400',
-      ...(letterSpacing !== undefined && { 'letter-spacing': px(letterSpacing) }),
-      ...(look.italic && { 'font-style': 'italic' }),
-      ...(look.underline && { 'text-decoration': 'underline' }),
-      ...(look.uppercase && { 'text-transform': 'uppercase' }),
+  /** So the sections know how much room they have, also in Outlook. */
+  getChildContext() {
+    const [left, right] = (['left', 'right'] as const).map(
+      (side) =>
+        this.getShorthandAttrValue('inner-padding', side) + this.getShorthandBorderValue(side),
+    ) as [number, number]
+    const width = parseInt(this.context.containerWidth, 10) - left - right
+    return { ...this.context, containerWidth: `${width}px`, gap: undefined }
+  }
+
+  render() {
+    const get = (name: string) => this.getAttribute(name)
+    const url = get('background-url')
+    const round = { 'border-radius': get('border-radius') }
+    const table = this.htmlAttributes({
+      ...{ role: 'presentation', border: '0', cellpadding: '0', cellspacing: '0', width: '100%' },
+      style: { width: '100%', 'border-collapse': 'separate' },
     })
-
-  const parts: string[] = []
-  const above = () => (parts.length ? 'padding-top:16px;' : '')
-  /** Every part has a row, because Outlook on Windows only takes space from a cell. */
-  const add = (html: string) =>
-    parts.push(`<tr><td align="${side}" style="${above()}color:${color}">${html}</td></tr>`)
-
-  const heading = words(block.heading)
-  if (heading) {
-    const look = resolve(theme, email, inside, { type: 'heading', level })
-    add(`<h${level} style="margin:0;color:${color};${typed(look)}">${heading}</h${level}>`)
-  }
-  const text = words(block.text)
-  if (text)
-    add(
-      `<p style="margin:0;color:${color};${typed({ ...final, fontSize, lineHeight })}">${text}</p>`,
+    const behind = this.htmlAttributes({
+      bgcolor: get('background-color'),
+      style: {
+        'background-color': get('background-color'),
+        ...(url && {
+          'background-image': `url(${url})`,
+          ...{ 'background-position': 'center', 'background-size': 'cover' },
+        }),
+        ...{ border: get('border'), ...round },
+      },
+    })
+    // The height of a cell is without its padding.
+    const [top, bottom] = (['top', 'bottom'] as const).map((side) =>
+      this.getShorthandAttrValue('inner-padding', side),
+    ) as [number, number]
+    const over = this.htmlAttributes({
+      height: Math.max(1, parseInt(get('height') ?? '0', 10) - top - bottom),
+      valign: 'middle',
+      style: {
+        ...{ direction: get('direction'), padding: get('inner-padding') },
+        ...{ 'background-color': url && get('overlay-color'), ...round },
+      },
+    })
+    // A column gets wider on a phone, and then a cover in it has to do that too.
+    const { containerWidth } = this.getChildContext()
+    const inside = this.renderChildren(this.props.children).replaceAll(
+      `margin:0px auto;max-width:${containerWidth};`,
+      'margin:0px auto;',
     )
-  const button = words(block.button)
-  if (button) {
-    const look = resolve(theme, email, inside, { type: 'button' })
-    const link = goodLink(block)
-    const room = writeSides(look.innerPadding!, rightToLeft)
-    const corners = `border-radius:${px(look.borderRadius!)};`
-    const style = `display:inline-block;padding:${room};color:${background};${corners}${typed(look)}text-decoration:none`
-    // The colours of the cover the other way around, so they are as easy to tell apart.
-    const cell = `align="center" bgcolor="${color}" style="background-color:${color};${corners}mso-padding-alt:${room}"`
-    const inner = link
-      ? `<a href="${safe(link)}" target="_blank" style="${style}">${button}</a>`
-      : `<span style="${style}">${button}</span>`
-    add(
-      `<table ${table} style="border-collapse:separate"><tr><td ${cell}>${inner}</td></tr></table>`,
-    )
-  }
-
-  const [red, green, blue] = [1, 3, 5].map((at) => parseInt(background.slice(at, at + 2), 16))
-  const behind = writeCss(
-    only({
-      'background-color': background,
-      ...(found && {
-        'background-image': `url(${safe(media.publicUrl + found.path)})`,
-        ...{ 'background-position': 'center', 'background-size': 'cover' },
-      }),
-      ...round,
-      ...(border && { border: writeBorder(border) }),
-    }),
-  )
-  const over = writeCss(
-    only({
-      padding: writeSides(padding, rightToLeft),
-      ...(found && { 'background-color': `rgba(${red},${green},${blue},${overlay / 100})` }),
-      ...round,
-    }),
-  )
-  // The height of a cell is without its padding.
-  const height = Math.max(1, (final.height ?? 0) - padding.top - padding.bottom)
-  const direction = rightToLeft ? ' dir="rtl"' : ''
-  const content = `<table ${table}${direction} width="100%">${parts.join('')}</table>`
-  return {
-    tagName: 'mj-text',
-    attributes: { padding: '0', color, 'font-family': final.font, ...attributes },
-    content: `<table ${table} width="100%" style="width:100%;border-collapse:separate"><tr><td bgcolor="${background}" style="${behind}"><table ${table} width="100%" style="width:100%;border-collapse:separate"><tr><td height="${height}" valign="middle" style="${over}">${parts.length ? content : ''}</td></tr></table></td></tr></table>`,
+    return `<table${table}><tr><td${behind}><table${table}><tr><td${over}>${inside}</td></tr></table></td></tr></table>`
   }
 }
 
-export function plainCover({ heading, text, button, link }: Cover, put: Put, putLink: PutLink) {
-  const words = write(button, put)
-  const address = words && putLink(goodLink({ link }) ?? '')
-  return [write(heading, put), write(text, put), [words, address].filter(Boolean).join(': ')]
-    .filter(Boolean)
-    .join('\n\n')
+export function drawCover(
+  { picture, overlay = standardOverlay, blocks, style, align }: Cover,
+  { background, padding, height, borderRadius, border }: Final,
+  groups: Group[],
+  { safe, rightToLeft, media, rows }: Tools,
+  attributes: Record<string, string>,
+): Node {
+  const found = media.pictures.get(picture ?? '')
+  const [red, green, blue] = [1, 3, 5].map((at) => parseInt(background!.slice(at, at + 2), 16))
+  return {
+    tagName: 'mj-cover',
+    attributes: {
+      ...only({
+        direction: rightToLeft && 'rtl',
+        'background-color': background,
+        ...(found && {
+          'background-url': safe(media.publicUrl + found.path),
+          'overlay-color': `rgba(${red},${green},${blue},${overlay / 100})`,
+        }),
+        'inner-padding': writeSides(padding!, rightToLeft),
+        height: px(height ?? 0),
+        border: border && writeBorder(border),
+        'border-radius': borderRadius ? px(borderRadius) : undefined,
+      }),
+      ...attributes,
+    },
+    children: rows(blocks, [...groups, { kind: 'cover', style, align }]),
+  }
 }

@@ -269,6 +269,24 @@ test('a version never changes, also not in the database', async () => {
   expect(await row()).toBeUndefined()
 })
 
+test('a cover from before it had blocks gets them when its version is put back', async () => {
+  const { id } = await published('One')
+  const words = [{ type: 'text', text: 'Clay' }]
+  const cover = { id: 'c', type: 'cover', level: 1, heading: words, text: [], button: [], link: '' }
+  const old = { ...content('One'), blocks: [cover] }
+  const { id: version } = await db
+    .insertInto('emailVersions')
+    .values({ emailId: id, number: 2, content: JSON.stringify(old), makerName: 'Ada' } as never)
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  const { revision } = await read(id)
+  const answer = await send(`${path}/${id}/put-back`, { json: { version, revision } })
+  expect(answer.status).toBe(200)
+  expect((await read(id)).draft.blocks).toEqual([
+    { id: 'c', type: 'cover', blocks: [{ id: 'c-1', type: 'heading', level: 1, text: words }] },
+  ])
+})
+
 test('an old version becomes the draft again', async () => {
   const { id, versions } = await published('One', 'Two')
   const [two, one] = versions.map((version) => version.id)
