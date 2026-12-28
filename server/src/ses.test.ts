@@ -36,10 +36,16 @@ test.each([
     body: 'Param1=value1',
     signature: 'd3875051da38690788ef43de4db0d8f280229d82040bfac253562e56c3f20e0b',
   },
-])('signs as in the example $name of Amazon', ({ headers, body, signature }) => {
+  {
+    ...{ name: 'get-vanilla', method: 'GET' as const, headers: {}, body: '' },
+    signature: '5fa00fa31553b73ebf1942676e86291e8372ff2a2260956d9b8aae1d763fbf31',
+  },
+])('signs as in the example $name of Amazon', (example) => {
+  const { headers, body, signature } = example
+  const method = 'method' in example ? example.method : 'POST'
   const signed = sign({
     ...values,
-    ...{ path: '/', body, region: 'us-east-1', service: 'service' },
+    ...{ method, path: '/', body, region: 'us-east-1', service: 'service' },
     headers: { host: 'example.amazonaws.com', ...(headers as Record<string, string>) },
     date: new Date('2015-08-30T12:36:00Z'),
   })

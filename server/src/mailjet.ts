@@ -1,5 +1,11 @@
-import type { BounceReason, MailProvider, MailReport } from '@vocator/plugin-kit/server'
+import type {
+  BounceReason,
+  DnsRecord,
+  MailProvider,
+  MailReport,
+} from '@vocator/plugin-kit/server'
 import { z } from 'zod'
+import { addToSpf } from './domain-records.ts'
 import { ascii, call, post, problem } from './mail-providers.ts'
 
 /** Accounts in the United States have their own address, and the other one does not know their key. */
@@ -111,7 +117,57 @@ export const mailjet: MailProvider<'key' | 'secret'> = {
       })
     },
   },
+
+  async checkDomain({ key, secret }, { domain }, { findTxt }) {
+    const headers = headersFor(key, secret)
+    for (const [index, host] of hosts.entries()) {
+      const path = `https://${host}/v3/REST/dns/${encodeURIComponent(domain)}`
+      // Mailjet looks now and then by itself. This makes it look again.
+      const { status } = await call('POST', `${path}/check`, headers, '{}')
+      if (status === 401 && index < hosts.length - 1) continue
+      const known = status === 404 ? { status, answer: {} } : await call('GET', path, headers)
+      if (known.status === 404) {
+        const part = { state: 'wrong', why: 'not-there' } as const
+        return { spf: part, dkim: part }
+      }
+      if (known.status !== 200) {
+        throw problem(reasonOf(known.status, undefined), `Mailjet: ${known.status}`)
+      }
+      const [dns] = Dns.parse(known.answer).Data
+      const found = (await findTxt(domain)).find((text) => /^v=spf1( |$)/i.test(text))
+      const spf: DnsRecord = {
+        ...{ type: 'TXT', name: domain, value: addToSpf(found, dns.SPFRecordValue) },
+      }
+      const dkim: DnsRecord = {
+        ...{ type: 'TXT', name: dns.DKIMRecordName.replace(/\.$/, ''), value: dns.DKIMRecordValue },
+      }
+      const about = { ...(found && { name: domain, found }) }
+      return {
+        spf:
+          dns.SPFStatus === 'OK'
+            ? { state: 'good', ...about }
+            : { state: 'wrong', why: 'missing', records: [spf], ...about },
+        dkim:
+          dns.DKIMStatus === 'OK'
+            ? { state: 'good', name: dkim.name }
+            : { state: 'wrong', why: 'missing', records: [dkim] },
+      }
+    }
+    throw problem('key', 'Mailjet: 401')
+  },
 }
+
+const Dns = z.object({
+  Data: z.tuple(
+    [
+      z.object({
+        ...{ DKIMRecordName: z.string(), DKIMRecordValue: z.string(), DKIMStatus: z.string() },
+        ...{ SPFRecordValue: z.string(), SPFStatus: z.string() },
+      }),
+    ],
+    z.unknown(),
+  ),
+})
 
 const headersFor = (key: string, secret: string) => ({
   authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString('base64')}`,
