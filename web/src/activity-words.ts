@@ -72,6 +72,8 @@ const en = {
     lastDay: 'Last day',
     addresses: 'Only from some IP addresses',
     oldKeyStays: 'The old key works for 24 more hours',
+    access: 'Connects with',
+    returnAddresses: 'Return addresses',
   } as Record<string, string>,
   /** What someone used besides their password. */
   steps: { app: 'authenticator app', email: 'code by email', backup: 'backup code' } as Record<
@@ -456,6 +458,14 @@ const en = {
       label: 'App deleted',
       sentence: (who, what) => `${who} deleted the app ${what}`,
     },
+    'app.connected': {
+      label: 'App connected',
+      sentence: (who, what) => `${who} connected the app ${what}`,
+    },
+    'app.disconnected': {
+      label: 'App disconnected',
+      sentence: (who, what) => `${who} disconnected the app ${what}`,
+    },
     'plugin.added': {
       label: 'Plugin added',
       sentence: (_who, what) => `The plugin ${what} was added`,
@@ -530,6 +540,8 @@ const nl: typeof en = {
     lastDay: 'Laatste dag',
     addresses: 'Alleen vanaf bepaalde IP-adressen',
     oldKeyStays: 'De oude sleutel werkt nog 24 uur',
+    access: 'Koppelt met',
+    returnAddresses: 'Adressen om naar terug te gaan',
   },
   steps: { app: 'authenticator-app', email: 'code per e-mail', backup: 'back-upcode' },
   groups: {
@@ -932,6 +944,14 @@ const nl: typeof en = {
     'app.deleted': {
       label: 'App verwijderd',
       sentence: (who, what) => `${who} heeft de app ${what} verwijderd`,
+    },
+    'app.connected': {
+      label: 'App gekoppeld',
+      sentence: (who, what) => `${who} heeft de app ${what} gekoppeld`,
+    },
+    'app.disconnected': {
+      label: 'App ontkoppeld',
+      sentence: (who, what) => `${who} heeft de app ${what} ontkoppeld`,
     },
     'plugin.added': {
       label: 'Plugin toegevoegd',

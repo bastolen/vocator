@@ -128,6 +128,7 @@ const By = z
   .object({
     type: z.enum(['user', 'app', 'import', 'plugin']),
     name: z.string().describe('The name at that time.'),
+    user: z.string().optional().describe('The user that the app did it for, with OAuth.'),
   })
   .nullable()
   .describe('Who did it. Empty when it happened by itself, or when the contact did it.')
@@ -208,7 +209,7 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     example: { answer: { data: [example.contact], next: null } },
     async run({ app, db, query: { changedSince, after } }) {
       const from = readCursor(after, z.tuple([z.iso.datetime(), z.uuid()]))
-      const rows = await readContacts(db)
+      const rows = await readContacts(db, app)
         .where('known', '=', true)
         .$if(changedSince !== undefined, (query) =>
           query.where(sql<boolean>`contacts.changed_at >= ${changedSince}::timestamptz`),
@@ -241,9 +242,10 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
       const ids = id
         ? [await currentId(db, id)]
         : externalId && (await findIn(db).byExternalId(externalId)).map(({ id }) => id)
-      if (ids && !ids.length) return { data: [] }
-      const rows = await readContacts(db)
-        .$if(Boolean(ids), (query) => query.where('contacts.id', 'in', ids as string[]))
+      const rows = await readContacts(db, app)
+        .$if(Boolean(ids), (query) => 
+          query.where(sql<boolean>`contacts.id = any(${ids}::uuid[])`),
+        )
         .$if(email !== undefined, (query) => query.where('contacts.email', '=', email!))
         .orderBy('contacts.id')
         .limit(tools.pageSize)
@@ -263,14 +265,15 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     example: { answer: example.contact },
     async run({ app, db, params }) {
       const id = await currentId(db, params.id)
-      const row = await readContacts(db).where('contacts.id', '=', id).executeTakeFirst()
+      const row = await readContacts(db, app).where('contacts.id', '=', id).executeTakeFirst()
       if (!row) throw noContact()
       return toContact(row, await readFields(db), app)
     },
   }),
 
   'contacts.save': apiRequest({
-    ...{ method: 'POST', path: '/contacts', permission: 'contacts.edit', status: 200 },
+    // Saving looks at each contact on its own.
+    ...{ method: 'POST', path: '/contacts', permission: 'contacts.edit', status: 200, reach: false },
     title: 'Add or update contacts',
     description:
       'Takes 1 to 100 contacts. You do not have to know who is in Vocator already: it looks for the ID, the external ID, unique fields and the email address, and then uses the duplicate rules. A mistake in one contact does not stop the others, so look at the `status` of each. The results are in the same order. What you leave out stays as it is, and `null` or an empty text clears a value.',
@@ -324,7 +327,7 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
         if (field) Object.assign(error as object, { errors: [{ field: nameOf(code, field), message }] })
         throw error
       }
-      return { id, possibleDuplicates: await visibleDuplicates(db, id, await hiddenFor(db, app)) }
+      return { id, possibleDuplicates: await visibleDuplicates(db, id, app, await hiddenFor(db, app)) }
     },
   }),
 
@@ -347,11 +350,11 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     answer: pageOf(Contact),
     example: { answer: { data: [example.contact], next: null } },
     async run({ app, db, params, query: { after } }) {
-      const id = await existing(db, params.id)
+      const id = await existing(db, params.id, app)
       const [from] = readCursor(after, z.tuple([z.uuid()])) ?? []
-      const ids = (await visibleDuplicates(db, id, await hiddenFor(db, app))) ?? []
+      const ids = (await visibleDuplicates(db, id, app, await hiddenFor(db, app))) ?? []
       const rows = ids.length
-        ? await readContacts(db)
+        ? await readContacts(db, app)
             .where('contacts.id', 'in', ids)
             .$if(from !== undefined, (query) => query.where('contacts.id', '>', from!))
             .orderBy('contacts.id')
@@ -387,7 +390,7 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
       },
     },
     async run({ app, db, params, query: { after } }) {
-      const id = await existing(db, params.id)
+      const id = await existing(db, params.id, app)
       const rows = await readEvents(db, id, after, tools.pageSize)
         .where(await visibleKinds(db, app, tools.rules))
         .execute()
@@ -407,8 +410,8 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     query: Page,
     answer: pageOf(SavedNote),
     example: { answer: { data: [example.note], next: null } },
-    async run({ db, params, query: { after } }) {
-      const id = await existing(db, params.id)
+    async run({ app, db, params, query: { after } }) {
+      const id = await existing(db, params.id, app)
       const rows = await readEvents(db, id, after, tools.pageSize).where('kind', '=', 'note').execute()
       const path = `/contacts/${id}/notes`
       return tools.page(rows, path, {}, ({ exactly, id }) => [exactly, id], toNote)
@@ -426,9 +429,9 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     example: { body: { text: example.note.text }, answer: example.note },
     async run({ app, db, params, body }) {
       const { text: note } = Note.parse(body)
-      const contactId = await existing(db, params.id, true)
+      const contactId = await existing(db, params.id, app, 'contacts.edit')
       const details = { app: { id: app.id, name: app.name } }
-      const id = await addEvent(db, { contactId, kind: 'note', note, details })
+      const id = await addEvent(db, { contactId, kind: 'note', note, details, userId: app.user?.id })
       return toNote(await oneNote(db, id))
     },
   }),
@@ -443,6 +446,7 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     example: { body: { text: example.note.text }, answer: example.note },
     async run({ app, db, params, body }) {
       const { text: note } = Note.parse(body)
+      await existing(db, params.id, app, 'contacts.edit')
       const { id } = await ownNote(db, params, app)
       await db
         .updateTable('contactEvents')
@@ -459,13 +463,14 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     description: 'Deletes a note that this app wrote. This cannot be undone.',
     params: OneNote,
     async run({ app, db, params }) {
+      await existing(db, params.id, app, 'contacts.edit')
       const { id } = await ownNote(db, params, app)
       await db.deleteFrom('contactEvents').where('id', '=', id).execute()
     },
   }),
 
   'tags.list': apiRequest({
-    ...{ method: 'GET', path: '/tags', permission: 'contacts.view' },
+    ...{ method: 'GET', path: '/tags', permission: 'contacts.view', reach: false },
     title: 'List tags',
     description:
       'Gives the tags that contacts have, in the order of the alphabet. To give a contact a tag or take it away, change the contact.',
@@ -502,12 +507,14 @@ const exactly = (column: string) =>
     'exactly',
   )
 
-export const readContacts = (db: Kysely<Database>) =>
+/** Those that the app may see. */
+export const readContacts = (db: Kysely<Database>, app: ApiApp) =>
   db
     .selectFrom('contacts')
     .leftJoin('users', 'users.id', 'contacts.ownerId')
     .select(contactColumns)
     .select(['contacts.changedAt', tagsOf, exactly('contacts.changedAt')])
+    .where(app.reach('contacts.view', 'contacts.ownerId'))
 
 type Row = Awaited<ReturnType<ReturnType<typeof readContacts>['execute']>>[number]
 
@@ -531,13 +538,19 @@ export async function contactMaker(db: Kysely<Database>, app: ApiApp) {
   return (row: Row) => toContact(row, fields, app)
 }
 
-/** The ID of the contact now. Refuses when there is none. `keep` holds it until the change is done. */
-async function existing(db: Kysely<Database>, given: string, keep = false) {
+/** The ID of the contact now. Refuses when there is none. For a change, it stays until that is done. */
+async function existing(
+  db: Kysely<Database>,
+  given: string,
+  app: ApiApp,
+  permission = 'contacts.view',
+) {
   const contact = await db
     .selectFrom('contacts')
     .select('id')
     .where('id', '=', await currentId(db, given))
-    .$if(keep, (query) => query.forShare())
+    .where(app.reach(permission, 'contacts.ownerId'))
+    .$if(permission !== 'contacts.view', (query) => query.forShare())
     .executeTakeFirst()
   if (!contact) throw noContact()
   return contact.id
@@ -570,7 +583,7 @@ type EventRow = Awaited<ReturnType<ReturnType<typeof events>['execute']>>[number
 function byOf({ userName, details }: EventRow): z.infer<typeof By> {
   const { import: imported, app, plugin } = details as ContactChanges
   if (imported) return { type: 'import', name: imported.name }
-  if (app) return { type: 'app', name: app.name }
+  if (app) return { type: 'app', name: app.name, ...(userName && { user: userName }) }
   if (userName) return { type: 'user', name: userName }
   return plugin ? { type: 'plugin', name: plugin } : null
 }
@@ -619,6 +632,7 @@ async function ownNote(db: Kysely<Database>, { id, note }: z.infer<typeof OneNot
     .where('contactId', '=', await currentId(db, id))
     .where('kind', '=', 'note')
     .where(sql<boolean>`details #>> '{app,id}' = ${app.id}`)
+    .where(sql<boolean>`user_id is not distinct from ${app.user?.id ?? null}::uuid`)
     .forUpdate()
     .executeTakeFirst()
   if (!found) throw refuse('no-note')
@@ -633,7 +647,12 @@ async function hiddenFor(db: Kysely<Database>, app: ApiApp) {
 }
 
 /** The IDs of who may be the same person, as far as the app may know. */
-async function visibleDuplicates(db: Kysely<Database>, id: string, hidden?: string[]) {
+async function visibleDuplicates(
+  db: Kysely<Database>,
+  id: string,
+  app: ApiApp,
+  hidden?: string[],
+) {
   if (!hidden) return undefined
   const { rows } = await sql<{ id: string }>`
     select case when contact_id = ${id} then other_id else contact_id end as id
@@ -641,7 +660,19 @@ async function visibleDuplicates(db: Kysely<Database>, id: string, hidden?: stri
     where ${id}::uuid in (contact_id, other_id) and not different
       and not (reasons <@ ${hidden}::text[])
     order by 1`.execute(db)
-  return rows.map((row) => row.id)
+  return onlyVisible(db, app, rows.map((row) => row.id))
+}
+
+/** Leaves out the contacts that the user of the app may not see. */
+async function onlyVisible(db: Kysely<Database>, app: ApiApp, ids: string[]) {
+  if (!app.user || !ids.length) return ids
+  const seen = await db
+    .selectFrom('contacts')
+    .select('id')
+    .where('id', 'in', ids)
+    .where(app.reach('contacts.view', 'contacts.ownerId'))
+    .execute()
+  return ids.filter((id) => seen.some((contact) => contact.id === id))
 }
 
 /** The first name under `fields` that Vocator does not know. */
@@ -688,6 +719,7 @@ async function saveAll(
     const { status, id, problem, field, possibleDuplicates } = saved
     if (status !== 'refused') results.push({ status, id })
     else if (problem === 'import-id-unknown') results.push(refused('no-contact', 'id'))
+    else if (problem === 'import-not-yours') results.push(refused('contact-not-yours'))
     else {
       const code = problem as ApiErrorCode
       results.push({ ...refused(code, field && nameOf(code, field)), id, possibleDuplicates })
@@ -698,8 +730,11 @@ async function saveAll(
   const hidden = await hiddenFor(db, app)
   for (const result of results) {
     // Without an ID, these are the contacts who can be meant.
-    if (result.id) result.possibleDuplicates = await visibleDuplicates(db, result.id, hidden)
-    else result.possibleDuplicates = hidden && (result.possibleDuplicates ?? [])
+    if (result.id) result.possibleDuplicates = await visibleDuplicates(db, result.id, app, hidden)
+    else {
+      result.possibleDuplicates =
+        hidden && (await onlyVisible(db, app, result.possibleDuplicates ?? []))
+    }
   }
   return results
 }

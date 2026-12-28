@@ -457,9 +457,19 @@ export interface ApiApp {
   id: string
   /** What people call it, such as "Webshop". */
   name: string
-  /** What the app may do, such as `contacts.view`. An app is never limited to items of its own. */
+  /**
+   * The user that the app acts for, with OAuth. They only have the permissions here that the app has too,
+   * so nobody is an administrator. Empty for an app that acts for itself.
+   */
+  user?: User
+  /** What the app may do, such as `contacts.view`. For a user, this is what both of them may do. */
   permissions: string[]
   may(permission: string): boolean
+  /**
+   * Selects the rows this permission covers: `.where(app.reach('contacts.view', 'ownerId'))`. An app that
+   * acts for itself reaches those of everyone. For a user, it is what the user reaches.
+   */
+  reach(permission: string, ownerColumn: string): Expression<SqlBool>
 }
 
 /** Checks what is in a request, and describes it in the documentation. A Zod 4 schema is one. */
@@ -482,6 +492,11 @@ export interface ApiRequest<Params = any, Query = any, Body = any, Answer = any>
    * app needs all of them.
    */
   permission: string | string[] | null
+  /**
+   * After an `owned` permission, the answer has to come from a query with `app.reach`. `false` is for an
+   * answer without items of others, such as after making a new one.
+   */
+  reach?: boolean
   title: string
   description: string
   /** Leaves this request out of the limit per minute of the app. It is still in its log. */

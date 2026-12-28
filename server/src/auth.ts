@@ -7,7 +7,7 @@ import { betterAuth, getCurrentAdapter, type BetterAuthPlugin } from 'better-aut
 import { APIError, createAuthMiddleware, getSessionFromCtx, isAPIError } from 'better-auth/api'
 import { fromNodeHeaders, toNodeHandler } from 'better-auth/node'
 import { twoFactor } from 'better-auth/plugins'
-import type { Request, RequestHandler, Response } from 'express'
+import type { Request as Visit, RequestHandler, Response } from 'express'
 import { sql, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { changes, record, toRow, type Entry } from './activity.ts'
@@ -24,6 +24,7 @@ import { mayEmail } from './email-limits.ts'
 import { emailTaken, fail, isTaken } from './errors.ts'
 import { countFailure } from './failures.ts'
 import type { Mail } from './mail.ts'
+import { oauthParts } from './oauth.ts'
 import { hashPassword, createVerifyPassword } from './passwords.ts'
 import { createUser, notAllowed } from './permissions.ts'
 import { claimCode, findSteps, isStrong, type Step } from './second-step.ts'
@@ -148,6 +149,7 @@ export function createAuth({
         },
       }),
       answerWithSteps(db),
+      ...oauthParts(db, publicUrl),
       passkey({
         rpID: new URL(publicUrl).hostname,
         rpName: 'Vocator',
@@ -348,6 +350,48 @@ export function createAuth({
       () => handler(request, response, next),
     )
 
+  /** The parts of Better Auth for OAuth. Each gives the address where the browser goes next. */
+  const oauth = {
+    /** Only after `requireLogin`, because Better Auth does not know about everything that it checks. */
+    authorize: (query: Record<string, string>, request: Visit) =>
+      nextPlace(
+        auth.api.oauth2Authorize({
+          ...{ method: 'GET', query: query as never, body: {} },
+          headers: asData(request),
+        }),
+      ),
+    answer: (query: string, accept: boolean, request: Visit) =>
+      nextPlace(
+        auth.api.oauth2Consent({
+          body: { accept, oauth_query: query },
+          headers: asData(request),
+        }),
+      ),
+    /** For apps, without a user. */
+    send: (
+      what: 'token' | 'revoke',
+      sent: Record<string, string | undefined>,
+      headers: Record<string, string>,
+    ) =>
+      auth.handler(
+        new Request(`${publicUrl}/auth/api/auth/oauth2/${what}`, {
+          method: 'POST',
+          headers,
+          body: new URLSearchParams(
+            Object.entries(sent).filter((pair): pair is [string, string] => Boolean(pair[1])),
+          ),
+        }),
+      ),
+  }
+
+  const asData = ({ headers: { cookie = '' } }: Visit) =>
+    new Headers({ cookie, accept: 'application/json' })
+
+  async function nextPlace(answer: Promise<unknown>) {
+    const { url } = z.object({ url: z.string() }).parse(await answer.catch(explain))
+    return url
+  }
+
   /** Puts the logged-in user on `request.user`, and refuses everyone else. */
   const requireLogin: RequestHandler = async (request, response, next) => {
     const { user, sessionId } = await findUser(request, response)
@@ -401,7 +445,7 @@ export function createAuth({
    * one is `settingUp`, and can only do that. A visit makes the login last longer, so the answer can get
    * a new cookie.
    */
-  async function findUser(request: Request, response: Response): Promise<Visitor> {
+  async function findUser(request: Visit, response: Response): Promise<Visitor> {
     const { response: session, headers } = await auth.api.getSession({
       headers: fromNodeHeaders(request.headers),
       returnHeaders: true,
@@ -637,6 +681,7 @@ export function createAuth({
 
   return {
     handler,
+    oauth,
     changePassword,
     requireLogin,
     requirePerson,

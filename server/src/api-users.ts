@@ -6,6 +6,7 @@ import { refuse } from './api-errors.ts'
 import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts'
 import { Email, hasNoPassword, Name } from './auth.ts'
 import { byApp } from './by.ts'
+import { covers } from './permissions.ts'
 import { changeUser, deleteUser, inviteUser, noUser, type MayManage } from './users.ts'
 
 const Time = z.iso.datetime()
@@ -128,6 +129,7 @@ export const userRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
     answer: User,
     example: { body: { active: false }, answer: { ...example.user, active: false } },
     async run({ app, db, address, params: { id }, body, afterwards }) {
+      checkOther(app, id)
       const may = await managedBy(db, app)
       if (body.roleId) await findRole(db, body.roleId)
       const before = await changeUser(db, id, body, byApp(app, address), may).catch(explain)
@@ -148,6 +150,7 @@ export const userRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
       'Deletes a user. Their contacts stay, without an owner. The app needs to be able to give the role that the user has.',
     params: Id,
     async run({ app, db, address, params: { id } }) {
+      checkOther(app, id)
       const may = await managedBy(db, app)
       if (!(await deleteUser(db, id, byApp(app, address), may).catch(explain))) throw noUser()
     },
@@ -185,10 +188,24 @@ export const userRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
 })
 
 /** Only the roles that someone chose for this app, and never the one of administrators. */
-async function managedBy(db: Kysely<Database>, { id }: ApiApp): Promise<MayManage> {
+async function managedBy(db: Kysely<Database>, { id, user }: ApiApp): Promise<MayManage> {
   const chosen = await db.selectFrom('appRoles').select('roleId').where('appId', '=', id).execute()
   const ids = new Set(chosen.map(({ roleId }) => roleId))
-  return (role) => !role.admin && ids.has(role.id)
+  // Someone cannot use an app to give a role that can do more than theirs.
+  const own =
+    user &&
+    (await db
+      .selectFrom('users')
+      .innerJoin('roles', 'roles.id', 'roleId')
+      .select(['roleId', 'admin', 'permissions'])
+      .where('users.id', '=', user.id)
+      .executeTakeFirstOrThrow())
+  return (role) => !role.admin && ids.has(role.id) && (!own || covers(own, role))
+}
+
+/** As in Vocator itself, nobody changes their own account here. That needs their password. */
+function checkOther({ user }: ApiApp, id: string) {
+  if (user?.id === id) throw refuse('own-account')
 }
 
 async function findRole(db: Kysely<Database>, id: string) {

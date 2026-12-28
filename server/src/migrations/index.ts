@@ -35,6 +35,7 @@ import { segmentChoicesOfApps } from './0036-segment-choices-of-apps.ts'
 import { forms } from './0037-forms.ts'
 import { rolesOfApps } from './0039-roles-of-apps.ts'
 import { dashboard } from './0040-dashboard.ts'
+import { oauth } from './0042-oauth.ts'
 
 /**
  * Every change to the database tables, in order. Vocator runs the new ones when it starts, so
@@ -77,4 +78,5 @@ export const migrations: Migrations = {
   '0037-forms': forms,
   '0039-roles-of-apps': rolesOfApps,
   '0040-dashboard': dashboard,
+  '0042-oauth': oauth,
 }

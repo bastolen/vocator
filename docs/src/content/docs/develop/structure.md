@@ -55,6 +55,9 @@ sidebar:
   `api-requests.ts` brings the requests of Vocator together from files such as `api-contacts.ts` and `api-users.ts`, made in the same way as [those of a plugin](../plugins/api.md), and
   `api-document.ts` describes them all. Every error is in `api-errors.ts`. The pages about them on this site are made
   from these files. `apps.ts` has the routes for the screens about apps.
+- **OAuth.** `oauth.ts` lets Better Auth make the codes and tokens. It reads the apps from the view `oauth_clients`, and
+  Vocator checks the secrets itself. The other addresses that Better Auth has for this stay closed. Whether a token
+  still works, and for whom, is in `letIn` of `public-api.ts`, with every request.
 - **Duplicates.** `duplicates.ts` compares contacts, with `fuzzy.ts` for what does not matter, such as accents,
   and `duplicates-routes.ts` has the routes. `merge-contacts.ts` makes one contact of two. A new table with something
   about a contact also needs a place there, or merging loses it. Details from another system come in through

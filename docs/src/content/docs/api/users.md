@@ -42,4 +42,6 @@ Did the email not arrive, or is the link too old? Someone can send a new one in 
 - After another email address, both the old and the new address get an email about it. Links that went to the old one stop.
 - After `DELETE /users/{id}`, their contacts stay, without an owner. Apps that they made keep working.
 
+An app that [works for a user](oauth.md) can also only give roles that this user can give, and cannot change their own account.
+
 The [activity log](../use/activity.md) has every change, with the name of the app.

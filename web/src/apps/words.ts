@@ -2,14 +2,14 @@ import { plural } from '@vocator/ui-kit'
 
 const en = {
   title: 'API',
-  intro: 'Apps that work with the data in Vocator, such as your webshop. Each has its own key.',
+  intro: 'Apps that work with the data in Vocator, such as your webshop. Each has its own key or secret.',
   newApp: 'New app',
   makeApp: 'Make app',
   none: 'No apps yet',
   noneText:
     'Make an app for each system that works with Vocator. You then choose what it may do, and see what it asks for.',
   name: 'Name',
-  nameHint: 'Such as the system that uses the key.',
+  nameHint: 'Such as the system that uses the API. People see it when they connect the app.',
   may: 'May',
   lastUsed: 'Last used',
   madeBy: 'Made by',
@@ -21,7 +21,8 @@ const en = {
   expired: 'Expired',
   expires: (day: string) => `Stops after ${day}`,
   unused: 'Not used for 90 days',
-  keyOnce: 'You see a key once, when you make it. Lost it? Make a new key for the same app.',
+  keyOnce:
+    'You see a key or a secret once, when you make it. Lost it? Make a new one for the same app.',
   address: 'The address of the API',
   documentation: 'Read the documentation',
 
@@ -69,6 +70,81 @@ const en = {
   oldKey: 'Old key',
   oldKeyUntil: (moment: string) => `Works until ${moment}`,
   madeByOn: (person: string, day: string) => `${person}, ${day}`,
+
+  // How an app connects
+  connection: 'Connection',
+  connectionText: 'You cannot change this later. For another way, make a new app.',
+  access: 'Connects with',
+  accessNames: { key: 'API key', user: 'OAuth, for a user', system: 'OAuth, without a user' },
+  way: 'How the app connects',
+  wayKey: 'API key',
+  wayKeyDetail: 'The other system sends the same key each time. This is the simplest.',
+  wayOauth: 'OAuth',
+  wayOauthDetail: 'The other system gets a token, which works for one hour. Choose this when it asks for it.',
+  worksFor: 'Who the app works for',
+  forUser: 'For a user',
+  forUserDetail:
+    'Someone connects the app to their own account, and it can never do more than they can.',
+  forSystem: 'Without a user',
+  forSystemDetail: 'The system does its work by itself, such as each night.',
+  returnAddresses: 'Redirect URLs',
+  returnAddressesHint:
+    'Where people go back to after they allowed the app. One on each line. The other app tells you which.',
+  keepsSecret: 'The app can keep a secret',
+  keepsSecretHint:
+    'Turn this off for an app on a phone or a computer, or one that only runs in the browser. Others can read a secret there.',
+  permissionsForUser:
+    'It can do this for people who connect it, and never more than they can themselves. You can only give what you may do yourself.',
+  forOtherApp: 'For the settings of the other app',
+  clientId: 'Client ID',
+  authorizeUrl: 'Authorization URL',
+  tokenUrl: 'Token URL',
+  copyOf: (name: string) => `Copy ${name}`,
+  users: 'Users',
+  usersText: 'The app works for these people. Each of them connected it to their own account.',
+  noUsers: 'Nobody has connected this app yet',
+  noUsersText: 'People connect it from the other app. You then see them here.',
+  usersHidden: (count: number) =>
+    plural('en', count, {
+      one: '1 person connected this app. Your role does not show who.',
+      other: `${count} people connected this app. Your role does not show who.`,
+    }),
+  userCount: (count: number) => plural('en', count, { one: '1 user', other: `${count} users` }),
+  disconnectTitle: (user: string, app: string) => `Disconnect ${user} from ${app}?`,
+  disconnectText:
+    'The app can do nothing for this person any more, right away. They can connect it again.',
+  disconnected: (user: string) => `${user} is disconnected`,
+  idTitle: (app: string) => `The client ID of ${app}`,
+  idText: 'The other app needs this. You can always find it here again.',
+  done: 'Done',
+
+  /** What is different for an app with OAuth, which has a secret instead of a key. */
+  oauth: {
+    about: 'Secret',
+    lastDayHint: 'After this day, the app stops working. Leave it empty for an app that keeps going.',
+    onlyFromHint: 'The app then does not work from anywhere else. Only administrators see this.',
+    expiredText: (day: string) =>
+      `Its last day was ${day}. Choose a later one to let it go on with the same secret.`,
+    lockedText:
+      'That is why you cannot change it or make a new secret. Someone with all permissions of the app can.',
+    oldKey: 'Old secret',
+    newKey: 'New secret',
+    newKeyTitle: (app: string) => `Make a new secret for ${app}?`,
+    newKeyText: 'The client ID, the permissions and the users of the app stay. Nobody has to connect again.',
+    oldKeyLabel: 'What happens with the secret it has now',
+    oldKeyStop: 'It stops right away, with the tokens of the app',
+    oldKeyStopDetail: 'For a secret that someone else may have seen.',
+    makeKey: 'Make new secret',
+    keyTitle: (app: string) => `The secret of ${app}`,
+    keySafe:
+      'Whoever has this secret can pretend to be the app. Do not put it in an email or in a website.',
+    copyKey: 'Copy secret',
+    keyDone: 'I have copied the secret',
+    deleteText:
+      'It stops working right away for everyone, and the list of its requests goes away. What the app changed in Vocator stays.',
+    reasonKey: (app: string) => `You make a new secret for the app ${app}.`,
+    noRequestsText: 'You see here what the app asks for, as soon as it uses the API.',
+  },
 
   // The key
   newKey: 'New key',
@@ -136,6 +212,9 @@ const en = {
     'idempotency-key': 'The Idempotency-Key is not right',
     'idempotency-key-used': 'The Idempotency-Key was for another request',
     'no-contact': 'There is no such contact',
+    'token-ended': 'The token has ended',
+    'contact-not-yours': 'The user may not change this contact',
+    'own-account': 'This is the account of the user',
     'no-note': 'There is no such note',
     'contact-not-known': 'No email address or external ID',
     'contact-email-taken': 'Another contact has this email address',
@@ -191,14 +270,14 @@ const en = {
 const nl: typeof en = {
   title: 'API',
   intro:
-    'Apps die met de gegevens in Vocator werken, zoals je webshop. Elke app heeft een eigen sleutel.',
+    'Apps die met de gegevens in Vocator werken, zoals je webshop. Elke app heeft een eigen sleutel of geheim.',
   newApp: 'Nieuwe app',
   makeApp: 'App maken',
   none: 'Nog geen apps',
   noneText:
     'Maak een app voor elk systeem dat met Vocator werkt. Je kiest dan wat het mag, en ziet wat het opvraagt.',
   name: 'Naam',
-  nameHint: 'Bijvoorbeeld het systeem dat de sleutel gebruikt.',
+  nameHint: 'Bijvoorbeeld het systeem dat de API gebruikt. Mensen zien dit als ze de app koppelen.',
   may: 'Mag',
   lastUsed: 'Laatst gebruikt',
   madeBy: 'Gemaakt door',
@@ -211,7 +290,7 @@ const nl: typeof en = {
   expires: (day) => `Stopt na ${day}`,
   unused: '90 dagen niet gebruikt',
   keyOnce:
-    'Je ziet een sleutel één keer, als je hem maakt. Kwijt? Maak dan een nieuwe sleutel voor dezelfde app.',
+    'Je ziet een sleutel of geheim één keer, bij het maken. Kwijt? Maak dan een nieuwe voor dezelfde app.',
   address: 'Het adres van de API',
   documentation: 'Lees de documentatie',
 
@@ -258,6 +337,78 @@ const nl: typeof en = {
   oldKey: 'Oude sleutel',
   oldKeyUntil: (moment) => `Werkt tot ${moment}`,
   madeByOn: (person, day) => `${person}, ${day}`,
+
+  connection: 'Koppeling',
+  connectionText: 'Dit kun je later niet wijzigen. Maak voor een andere manier een nieuwe app.',
+  access: 'Koppelt met',
+  accessNames: { key: 'API-sleutel', user: 'OAuth, voor een gebruiker', system: 'OAuth, zonder gebruiker' },
+  way: 'Hoe de app koppelt',
+  wayKey: 'API-sleutel',
+  wayKeyDetail: 'Het andere systeem stuurt elke keer dezelfde sleutel. Dit is het eenvoudigst.',
+  wayOauth: 'OAuth',
+  wayOauthDetail: 'Het andere systeem krijgt een token dat een uur werkt. Kies dit als het erom vraagt.',
+  worksFor: 'Voor wie de app werkt',
+  forUser: 'Voor een gebruiker',
+  forUserDetail: 'Iemand koppelt de app aan het eigen account, en de app kan nooit meer dan die persoon.',
+  forSystem: 'Zonder gebruiker',
+  forSystemDetail: 'Het systeem doet zijn werk zelf, bijvoorbeeld elke nacht.',
+  returnAddresses: 'Redirect-URL’s',
+  returnAddressesHint:
+    'Waar mensen naar teruggaan nadat ze de app hebben toegestaan. Eén per regel. De andere app vertelt je welke.',
+  keepsSecret: 'De app kan een geheim bewaren',
+  keepsSecretHint:
+    'Zet dit uit voor een app op een telefoon of computer, of een app die alleen in de browser draait. Anderen kunnen een geheim daar lezen.',
+  permissionsForUser:
+    'De app kan dit voor mensen die hem koppelen, en nooit meer dan zij zelf kunnen. Je kunt alleen geven wat je zelf mag.',
+  forOtherApp: 'Voor de instellingen van de andere app',
+  clientId: 'Client-ID',
+  authorizeUrl: 'Autorisatie-URL',
+  tokenUrl: 'Token-URL',
+  copyOf: (name) => `${name} kopiëren`,
+  users: 'Gebruikers',
+  usersText: 'De app werkt voor deze mensen. Ieder heeft de app aan het eigen account gekoppeld.',
+  noUsers: 'Nog niemand heeft deze app gekoppeld',
+  noUsersText: 'Mensen koppelen de app vanuit de andere app. Je ziet ze dan hier.',
+  usersHidden: (count) =>
+    plural('nl', count, {
+      one: '1 persoon heeft deze app gekoppeld. Je rol laat niet zien wie.',
+      other: `${count} mensen hebben deze app gekoppeld. Je rol laat niet zien wie.`,
+    }),
+  userCount: (count) => plural('nl', count, { one: '1 gebruiker', other: `${count} gebruikers` }),
+  disconnectTitle: (user, app) => `${user} ontkoppelen van ${app}?`,
+  disconnectText:
+    'De app kan meteen niets meer voor deze persoon doen. Die kan de app opnieuw koppelen.',
+  disconnected: (user) => `${user} is ontkoppeld`,
+  idTitle: (app) => `De client-ID van ${app}`,
+  idText: 'De andere app heeft deze nodig. Je kunt hem hier altijd terugvinden.',
+  done: 'Klaar',
+
+  oauth: {
+    about: 'Geheim',
+    lastDayHint: 'Na deze dag werkt de app niet meer. Laat leeg voor een app die door blijft gaan.',
+    onlyFromHint: 'De app werkt dan nergens anders vandaan. Alleen beheerders zien dit.',
+    expiredText: (day) =>
+      `De laatste dag was ${day}. Kies een latere dag om met hetzelfde geheim door te gaan.`,
+    lockedText:
+      'Daarom kun je hem niet wijzigen en geen nieuw geheim maken. Iemand met alle rechten van de app kan dat wel.',
+    oldKey: 'Oud geheim',
+    newKey: 'Nieuw geheim',
+    newKeyTitle: (app) => `Nieuw geheim maken voor ${app}?`,
+    newKeyText: 'De client-ID, de rechten en de gebruikers van de app blijven. Niemand hoeft opnieuw te koppelen.',
+    oldKeyLabel: 'Wat er gebeurt met het huidige geheim',
+    oldKeyStop: 'Dat stopt meteen, met de tokens van de app',
+    oldKeyStopDetail: 'Voor een geheim dat iemand anders misschien heeft gezien.',
+    makeKey: 'Nieuw geheim maken',
+    keyTitle: (app) => `Het geheim van ${app}`,
+    keySafe:
+      'Wie dit geheim heeft, kan zich voordoen als de app. Zet het niet in een e-mail of in een website.',
+    copyKey: 'Geheim kopiëren',
+    keyDone: 'Ik heb het geheim gekopieerd',
+    deleteText:
+      'De app werkt meteen voor niemand meer, en de lijst met verzoeken verdwijnt. Wat de app in Vocator heeft gewijzigd, blijft.',
+    reasonKey: (app) => `Je maakt een nieuw geheim voor de app ${app}.`,
+    noRequestsText: 'Je ziet hier wat de app opvraagt, zodra die de API gebruikt.',
+  },
 
   newKey: 'Nieuwe sleutel',
   newKeyTitle: (app) => `Nieuwe sleutel maken voor ${app}?`,
@@ -322,6 +473,9 @@ const nl: typeof en = {
     'idempotency-key': 'De Idempotency-Key klopt niet',
     'idempotency-key-used': 'De Idempotency-Key was voor een ander verzoek',
     'no-contact': 'Dit contact bestaat niet',
+    'token-ended': 'Het token is verlopen',
+    'contact-not-yours': 'De gebruiker mag dit contact niet wijzigen',
+    'own-account': 'Dit is het account van de gebruiker',
     'no-note': 'Deze notitie bestaat niet',
     'contact-not-known': 'Geen e-mailadres of extern ID',
     'contact-email-taken': 'Een ander contact heeft dit e-mailadres',

@@ -34,6 +34,9 @@ The list is for everything under `/auth`: the login, all screens and their data.
 address sees a page with their address, and that they can ask an administrator. This is also for people
 who were signed in already, and for links in emails that go to these screens.
 
+People also need an address on the list to [connect an app](../use/apps.md#connect-with-oauth). After that, the app works
+from any address, unless an administrator chose addresses for that app.
+
 Everything else stays open to everyone, such as `/api/health` and the pictures in emails, which inboxes
 have to load. See
 [the addresses that Vocator uses](domain.md#addresses-that-vocator-uses).

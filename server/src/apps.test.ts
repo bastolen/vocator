@@ -74,7 +74,7 @@ test('an app asks who it is with its key', async () => {
   expect(response.headers.get('access-control-allow-origin')).toBeNull()
   expect(await response.json()).toEqual({
     ...{ id, name: json.name, permissions: ['contacts.edit', 'contacts.view'] },
-    ...{ perMinute: 6000, expiresAt: null },
+    ...{ perMinute: 6000, expiresAt: null, user: null },
   })
 })
 
@@ -382,7 +382,7 @@ test('the activity log has what someone did with an app', async () => {
   expect(entries).toEqual([
     {
       ...{ kind: 'app.made', subjectName: json.name },
-      details: { perMinute: 6000, 'contacts.view': 'all' },
+      details: { access: 'key', perMinute: 6000, 'contacts.view': 'all' },
     },
     {
       ...{ kind: 'app.changed', subjectName: json.name },

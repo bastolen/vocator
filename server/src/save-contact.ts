@@ -1,4 +1,10 @@
-import type { Database, NewContactDetails, SavedContact, User } from '@vocator/plugin-kit/server'
+import type {
+  ApiApp,
+  Database,
+  NewContactDetails,
+  SavedContact,
+  User,
+} from '@vocator/plugin-kit/server'
 import { sql, type Kysely } from 'kysely'
 import { z } from 'zod'
 import {
@@ -14,7 +20,7 @@ import {
   withoutEmpty,
   withoutMissing,
 } from './contacts.ts'
-import { addEvent, type AppName, type ContactChanges, type Match } from './contact-events.ts'
+import { addEvent, type ContactChanges, type Match } from './contact-events.ts'
 import { readValues, type FieldTypes } from './contact-fields.ts'
 import {
   addKeys,
@@ -47,7 +53,7 @@ export interface Tools {
   /** The title of the plugin that has the details, for the timeline. */
   plugin?: string
   /** The app of the API that sent them, and what it may do. */
-  app?: AppName & Pick<User, 'may'>
+  app?: Pick<ApiApp, 'id' | 'name' | 'may' | 'user'>
   /** The import that has them, and the colleague who started it. */
   from?: { user: User; id: string; name: string }
   /** Refuses people who are not there yet, or who are there already. */
@@ -112,7 +118,7 @@ export interface Finder {
   byEmail(email: string): Promise<Known[]>
   byUnique(name: string, value: unknown): Promise<Comparable[]>
   byRule(rule: SavedRule, details: Comparable): Promise<Comparable[]>
-  mayEdit(user: User, id: string): Promise<boolean>
+  mayEdit(user: Pick<User, 'reach'>, id: string): Promise<boolean>
   hasTags(id: string, names: string[]): Promise<boolean>
 }
 
@@ -191,7 +197,7 @@ async function save(db: Kysely<Database>, given: NewContactDetails, tools: Tools
   const finder = findIn(db)
   const decision = await decide(finder, readDetails(given, tools, rules), tools, rules)
   const { addTags = [], removeTags = [] } = given
-  const user = from?.user
+  const user = from?.user ?? app?.user
   const why = {
     plugin,
     ...(app && { app: { id: app.id, name: app.name } }),
@@ -302,7 +308,7 @@ export function readDetails(
 export async function decide(
   finder: Finder,
   ready: Ready | Refused,
-  { from, only, contactId }: Pick<Tools, 'from' | 'only' | 'contactId'>,
+  { from, app, only, contactId }: Pick<Tools, 'from' | 'app' | 'only' | 'contactId'>,
   rules: Rules,
 ): Promise<Decision> {
   if ('status' in ready) return ready
@@ -329,7 +335,8 @@ export async function decide(
     }
 
     const { id } = contact
-    if (from && !(await finder.mayEdit(from.user, id))) return no('import-not-yours', { id })
+    const editor = from?.user ?? app?.user
+    if (editor && !(await finder.mayEdit(editor, id))) return no('import-not-yours', { id })
     if (only === 'add') return no('import-there-already', { id })
     // The ID that stayed after merging is the right one.
     const isOld =

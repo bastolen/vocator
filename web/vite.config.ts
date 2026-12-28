@@ -50,6 +50,7 @@ export default defineConfig(({ command }) => ({
     strictPort: true,
     proxy: {
       ...{ '/api': server, '/auth/api': server, '/auth/plugin-files': server, '/media': server },
+      '/.well-known': server,
       // The developer tools only answer on this computer, so tell the server who asks.
       '/dev-tools': { target: server, xfwd: true },
     },

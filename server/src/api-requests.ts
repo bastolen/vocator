@@ -13,7 +13,13 @@ import { segmentRequests } from './api-segments.ts'
 const App = z.object({
   id: z.uuid(),
   name: z.string().describe('What people call the app in Vocator.'),
-  permissions: z.array(z.string()).describe('What the app may do.'),
+  permissions: z
+    .array(z.string())
+    .describe('What the app may do. For a user, this is what both of them may do.'),
+  user: z
+    .object({ id: z.uuid(), name: z.string(), email: z.string() })
+    .nullable()
+    .describe('The user that the app acts for, with OAuth.'),
   perMinute: z.int().describe('How many requests the app can send in a minute.'),
   expiresAt: z.iso.datetime().nullable().describe('When the app stops working, if it does.'),
 })
@@ -34,6 +40,7 @@ export const coreRequests = (
         id: '0199f1c2-7a30-7c1e-9d5b-3f2a6c8e4b10',
         name: 'Webshop',
         permissions: ['contacts.view', 'contacts.edit'],
+        user: null,
         perMinute: 6000,
         expiresAt: null,
       },
@@ -44,8 +51,11 @@ export const coreRequests = (
         .select(['perMinute', 'expiresAt'])
         .where('id', '=', app.id)
         .executeTakeFirstOrThrow()
-      const { id, name, permissions } = app
-      return { id, name, permissions, perMinute, expiresAt: expiresAt?.toISOString() ?? null }
+      const { id, name, permissions, user } = app
+      return {
+        ...{ id, name, permissions, perMinute, expiresAt: expiresAt?.toISOString() ?? null },
+        user: user ? { id: user.id, name: user.name, email: user.email } : null,
+      }
     },
   }),
   'openapi.read': apiRequest({

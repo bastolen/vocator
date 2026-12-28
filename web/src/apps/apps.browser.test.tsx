@@ -19,10 +19,18 @@ const groups = [
   },
 ]
 const app = {
-  roles: [],
+  ...{ roles: [], access: 'key', hasSecret: true, returnAddresses: [], users: 0 },
   ...{ id: 'one', name: 'Webshop', permissions: ['contacts.view'], perMinute: 6000, lastDay: null },
   ...{ expired: false, unused: false, createdAt: '2026-12-01T09:00:00Z', lastUsedAt: null },
   ...{ maker: 'Ada', makerGone: false, shortKey: 'voc_abc…wxyz', oldKeyStopsAt: null, mayManage: true },
+}
+const site = 'https://vocator.example.com'
+const oauth = {
+  ...{ authorization_endpoint: `${site}/auth/connect`, token_endpoint: `${site}/api/oauth/token` },
+}
+const connection = {
+  ...{ appId: 'one', app: 'Webshop', userId: 'noor', user: 'Noor' },
+  ...{ since: '2026-12-01T09:00:00Z', lastUsedAt: null },
 }
 const request = {
   ...{ id: '9', at: '2026-12-28T09:00:00Z', request: 'GET /app', status: 200, code: null },
@@ -55,7 +63,8 @@ async function open(
     if (path.startsWith('/apps/one/requests')) {
       return Response.json({ requests: path.includes('errors') ? [] : [request], more: false, days: 7 })
     }
-    if (path === '/apps/one') return Response.json({ ...about, app: shown })
+    if (path === '/apps/one/users') return Response.json({ users: [connection] })
+    if (path === '/apps/one') return Response.json({ ...about, app: shown, oauth })
     return Response.json({ ...about, apps: [shown], address: 'https://vocator.example.com/api/v1' })
   })
   const user = { admin, may: () => true } as unknown as CurrentUser
@@ -109,7 +118,7 @@ test('makes an app, and shows its key once', async () => {
   await expect.element(page.getByText('voc_secret')).toBeVisible()
   expect(sent.find(({ method }) => method === 'POST')!.body).toEqual({
     ...{ name: 'Webshop', permissions: ['contacts.view'], perMinute: 6000, lastDay: null },
-    ...{ addresses: [], roles: [] },
+    ...{ addresses: [], roles: [], access: 'key', hasSecret: true, returnAddresses: [] },
   })
   await page.getByRole('button', { name: 'I have copied the key' }).click()
   await expect.element(address).toHaveTextContent('/settings/api/one')
@@ -200,4 +209,54 @@ test('someone chooses which roles an app can give, once it may change users', as
     stop()
   }
   groups.pop()
+})
+
+test('makes an app with OAuth, which needs an address to go back to', async () => {
+  const sent = await open('/settings/api/new')
+  await page.getByLabelText('Name').fill('Agenda')
+  await page.getByRole('radio', { name: /^OAuth/ }).click()
+  await page.getByRole('button', { name: 'Make app' }).click()
+  await expect.element(page.getByText('Fill in at least one address.')).toBeVisible()
+  expect(sent.some(({ method }) => method === 'POST')).toBe(false)
+  await page.getByLabelText('Redirect URLs').fill('https://agenda.example.com/back')
+  await page.getByRole('button', { name: 'Make app' }).click()
+  // The other app needs both.
+  await expect.element(page.getByText('voc_secret')).toBeVisible()
+  await expect.element(page.getByRole('button', { name: 'Copy Client ID' })).toBeVisible()
+  expect(sent.find(({ method }) => method === 'POST')!.body).toMatchObject({
+    ...{ access: 'user', hasSecret: true, returnAddresses: ['https://agenda.example.com/back'] },
+  })
+})
+
+test('an app without a user has no address, and one on a phone has no secret', async () => {
+  let sent = await open('/settings/api/new')
+  await page.getByLabelText('Name').fill('Warehouse')
+  await page.getByRole('radio', { name: /^OAuth/ }).click()
+  await page.getByRole('radio', { name: /Without a user/ }).click()
+  await expect.element(page.getByLabelText('Redirect URLs')).not.toBeInTheDocument()
+  await page.getByRole('button', { name: 'Make app' }).click()
+  await vi.waitFor(() =>
+    expect(sent.find(({ method }) => method === 'POST')?.body).toMatchObject({
+      ...{ access: 'system', hasSecret: true, returnAddresses: [] },
+    }),
+  )
+  stop()
+  sent = await open('/settings/api/one', { access: 'user', hasSecret: false, shortKey: null })
+  await expect.element(page.getByText('https://vocator.example.com/auth/connect')).toBeVisible()
+  await expect.element(page.getByRole('button', { name: 'New secret' })).not.toBeInTheDocument()
+})
+
+test('an administrator disconnects someone from an app', async () => {
+  for (const width of [1280, 390]) {
+    const sent = await open('/settings/api/one?tab=users', { access: 'user', users: 1, width })
+    await page.getByRole('button', { name: 'Disconnect Noor' }).click()
+    await page.getByRole('button', { name: 'Disconnect', exact: true }).click()
+    await vi.waitFor(() =>
+      expect(sent.find(({ method }) => method === 'DELETE')?.path).toBe('/apps/one/users/noor'),
+    )
+    stop()
+  }
+  await open('/settings/api/one?tab=users', { access: 'user', admin: false })
+  await expect.element(page.getByText('Noor', { exact: true })).toBeVisible()
+  await expect.element(page.getByRole('button', { name: /Disconnect/ })).not.toBeInTheDocument()
 })

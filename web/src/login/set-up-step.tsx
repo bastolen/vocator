@@ -91,7 +91,7 @@ export function SetUpStep({ onDone }: { onDone: () => void }) {
           </Button>
         </Choice>
       </div>
-      <Button kind="quiet" icon={SignOutIcon} className="mt-6 self-start" onClick={logOut}>
+      <Button kind="quiet" icon={SignOutIcon} className="mt-6 self-start" onClick={() => logOut()}>
         {text.logOut}
       </Button>
     </LoginLayout>
