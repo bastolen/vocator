@@ -87,6 +87,8 @@ interface Shared {
   disabled?: boolean
   /** For rules that are not about contacts: what to do with one about something that is gone. */
   goneText?: string
+  /** Without headings between what a rule can be about. */
+  flat?: boolean
 }
 
 /** Every rule of a segment, with the buttons to add more. */
@@ -223,6 +225,7 @@ function OneRule({
   segmentId,
   tried,
   goneText,
+  flat,
   onChange,
   onRemove,
 }: Shared & { rule: Rule; onChange: (rule: Rule) => void; onRemove: () => void }) {
@@ -245,7 +248,9 @@ function OneRule({
   const groupOf = ({ on, title, plugin }: Subject) =>
     plugin
       ? (plugin.titles[language] ?? plugin.title)
-      : !on.startsWith('contact:')
+      : on.startsWith('entry:')
+        ? text.groupAnswers
+        : !on.startsWith('contact:')
         ? text.groupMore
         : title
           ? text.groupFields
@@ -275,7 +280,7 @@ function OneRule({
         value={rule.on}
         options={about.subjects.map((subject) => ({
           ...{ value: subject.on, label: titleOf(subject) },
-          group: goneText ? undefined : groupOf(subject),
+          group: flat ? undefined : groupOf(subject),
         }))}
         onChange={choose}
       />

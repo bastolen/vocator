@@ -1,21 +1,13 @@
-import { GitBranchIcon, TrashIcon, WarningIcon } from '@phosphor-icons/react'
-import { Button, cx, Dialog, Glyph, Notice, useLanguage, useWords } from '@vocator/ui-kit'
+import { GitBranchIcon, WarningIcon } from '@phosphor-icons/react'
+import { Button, cx, Glyph, useLanguage, useWords } from '@vocator/ui-kit'
 import { useMemo, useState } from 'react'
-import { createPortal } from 'react-dom'
 import { isGoodCondition, subjectsBefore } from '../../../server/src/form-conditions.ts'
 import type { FormBlock } from '../../../server/src/form-content.ts'
-import {
-  inputOf,
-  isGroup,
-  type Rule,
-  type RuleGroup,
-  type Subject,
-} from '../../../server/src/rules.ts'
+import type { RuleGroup, Subject } from '../../../server/src/rules.ts'
 import { inOrder } from '../editor/tree.ts'
 import { emailWords } from '../emails/words.ts'
-import { focusOnWrong, isFinished, RuleEditor } from '../segments/rule-editor.tsx'
-import { segmentWords } from '../segments/words.ts'
-import { words } from '../words.ts'
+import { RulesDialog } from '../segments/rules-dialog.tsx'
+import { useSayRules } from '../segments/say-rules.ts'
 import type { Conditional } from './blocks.ts'
 import type { FormTools } from './form-block.tsx'
 import { useNameOfKind, usePluginQuestions } from './plugin-questions.tsx'
@@ -47,54 +39,7 @@ function useSubjects(blocks: FormBlock[], id: string): Subject[] {
   })
 }
 
-/** Says a condition as one sentence, such as "Country is one of Belgium and Age is more than 18". */
-function useSayCondition(subjects: Subject[]) {
-  const text = useWords(segmentWords)
-  const own = useWords(formWords)
-  const { locale, number, day } = useSaid()
-  function ofRule({ on, is, value }: Rule) {
-    const subject = subjects.find((subject) => subject.on === on)
-    if (!subject) return own.goneQuestion
-    const { kind, title, options } = subject
-    const operator = text.operators.of[kind]?.[is] ?? text.operators.usual[is]
-    const one = (part: unknown): string => {
-      if (typeof part === 'boolean') return part ? text.yes : text.no
-      if (typeof part === 'number') return number(part)
-      if (kind === 'date') return day(String(part))
-      const option = options.find(({ value }) => value === part)
-      return `\u2068${option?.label ?? part}\u2069`
-    }
-    const input = inputOf(kind, is)
-    const said =
-      input === 'nothing'
-        ? ''
-        : input === 'list'
-          ? new Intl.ListFormat(locale, { type: 'unit' }).format((value as string[]).map(one))
-          : [value].flat().map(one).join(` ${text.and} `)
-    return `\u2068${title}\u2069 ${operator} ${said}`.trim()
-  }
-  const ofGroup = ({ match, rules }: RuleGroup): string =>
-    rules
-      .map((item, index) => {
-        const said = isGroup(item) ? `(${ofGroup(item)})` : ofRule(item)
-        const join = index ? (match === 'all' ? text.and : own.or) : ''
-        return [join, item.not && text.not, said].filter(Boolean).join(' ')
-      })
-      .join(' ')
-  return ofGroup
-}
-
-function useSaid() {
-  const { locale } = useLanguage()
-  return {
-    locale,
-    number: (value: number) => value.toLocaleString(locale),
-    day: (value: string) =>
-      new Date(`${value}T00:00:00Z`).toLocaleDateString(locale, {
-        ...{ dateStyle: 'medium', timeZone: 'UTC' },
-      }),
-  }
-}
+const none = { tags: [], owners: [], segments: [] }
 
 interface Props {
   block: Conditional
@@ -105,7 +50,7 @@ interface Props {
 export function ConditionLine({ block: { id, showIf }, tools }: Props) {
   const text = useWords(formWords)
   const subjects = useSubjects(tools.blocks, id)
-  const say = useSayCondition(subjects)
+  const say = useSayRules(subjects, text.goneQuestion)
   if (!showIf) return null
   return (
     <p
@@ -123,7 +68,7 @@ export function ConditionSettings({ block, tools }: Props) {
   const text = useWords(formWords)
   const [open, setOpen] = useState(false)
   const subjects = useSubjects(tools.blocks, block.id)
-  const say = useSayCondition(subjects)
+  const say = useSayRules(subjects, text.goneQuestion)
   const { showIf } = block
   const save = (rules?: RuleGroup) => {
     setOpen(false)
@@ -166,88 +111,19 @@ export function ConditionSettings({ block, tools }: Props) {
           {showIf ? text.changeCondition : text.addCondition}
         </Button>
       )}
-      {open &&
-        createPortal(
-          // Its keys are not for the form behind it.
-          <div onKeyDown={(event) => event.stopPropagation()} className="contents">
-            <Rules
-              value={showIf}
-              subjects={subjects}
-              onClose={() => setOpen(false)}
-              onSave={save}
-            />
-          </div>,
-          document.body,
-        )}
+      {open && (
+        <RulesDialog
+          flat
+          title={text.condition}
+          intro={text.conditionText}
+          value={showIf}
+          about={{ subjects, ...none }}
+          goneText={text.goneQuestionText}
+          remove={showIf && { label: text.removeCondition, onRemove: () => save() }}
+          onClose={() => setOpen(false)}
+          onSave={save}
+        />
+      )}
     </div>
-  )
-}
-
-const none = { tags: [], owners: [], segments: [] }
-
-/** Nothing changes on the form until the rules are finished. */
-function Rules({
-  value,
-  subjects,
-  onClose,
-  onSave,
-}: {
-  value?: RuleGroup
-  subjects: Subject[]
-  onClose: () => void
-  onSave: (rules?: RuleGroup) => void
-}) {
-  const text = useWords(formWords)
-  const own = useWords(words)
-  const { notFinishedTitle } = useWords(segmentWords)
-  const [rules, setRules] = useState<RuleGroup>(
-    value ?? { match: 'all', rules: [{ on: '', is: 'is' }] },
-  )
-  const [tried, setTried] = useState(false)
-  function save() {
-    if (isFinished(rules, subjects)) return onSave(rules)
-    setTried(true)
-    requestAnimationFrame(focusOnWrong)
-  }
-  return (
-    <Dialog
-      open
-      width="wide"
-      onClose={onClose}
-      onSubmit={save}
-      title={text.condition}
-      intro={text.conditionText}
-      actions={
-        <>
-          {value && (
-            <Button
-              type="button"
-              kind="quiet"
-              icon={TrashIcon}
-              className="me-auto max-sm:me-0"
-              onClick={() => onSave()}
-            >
-              {text.removeCondition}
-            </Button>
-          )}
-          <Button type="button" kind="second" onClick={onClose}>
-            {own.cancel}
-          </Button>
-          <Button>{own.save}</Button>
-        </>
-      }
-    >
-      <RuleEditor
-        about={{ subjects, ...none }}
-        goneText={text.goneQuestionText}
-        tried={tried}
-        value={rules}
-        onChange={(rules) => {
-          setRules(rules)
-          setTried(false)
-        }}
-      />
-      {tried && <Notice tone="bad" title={notFinishedTitle} />}
-    </Dialog>
   )
 }

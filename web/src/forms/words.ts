@@ -215,7 +215,6 @@ const en = {
   changeCondition: 'Edit the condition',
   removeCondition: 'Remove the condition',
   shownIf: (rules: string) => `Shows when ${rules}`,
-  or: 'or',
   badCondition: 'It uses a question that does not come before this, or an option that is gone.',
   goneQuestion: 'a question that is gone',
   goneQuestionText: 'The question was deleted, or it now comes later in the form. Remove the rule.',
@@ -562,7 +561,6 @@ const nl: typeof en = {
   changeCondition: 'Voorwaarde wijzigen',
   removeCondition: 'Voorwaarde verwijderen',
   shownIf: (rules) => `Zichtbaar als ${rules}`,
-  or: 'of',
   badCondition: 'Die gebruikt een vraag die hier niet voor staat, of een optie die weg is.',
   goneQuestion: 'een vraag die weg is',
   goneQuestionText:
