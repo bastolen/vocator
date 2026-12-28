@@ -40,6 +40,7 @@ import { countries } from './fuzzy.ts'
 import type { Subject } from './rules.ts'
 import type { MergeSource } from './merge-sources.ts'
 import { notAllowed } from './permissions.ts'
+import { spamProblems } from './campaign-spam.ts'
 import { aboutRules } from './rule-access.ts'
 import { campaignSubjects, readSubjects, type PluginRules } from './rule-query.ts'
 
@@ -382,7 +383,7 @@ export function campaignsRouter({
   })
 
   /** Everything that is missing, from the start to the last step. */
-  async function problemsOf({ start, exits, steps: all }: CampaignContent): Promise<CampaignProblem[]> {
+  async function problemsOf({ start, exits, steps: all, spam }: CampaignContent): Promise<CampaignProblem[]> {
     const form = await findForm(db, start)
     const given = start.type === 'plugin' ? starts.get(start.start) : undefined
     const problems: CampaignProblem[] = []
@@ -404,6 +405,7 @@ export function campaignsRouter({
       problems.push({ at: 'start', problem: 'form-draft', detail: form.name })
     }
     if (!all.length) problems.push({ at: 'steps', problem: 'no-steps' })
+    if (spam && !spam.length) problems.push({ at: 'spam', problem: 'no-steps' })
     const content = form && (form.published ?? form.draft)
     const entry = content ? entryFields(content, questions) : []
     const joined = start.type === 'segment' ? segmentFields : []
@@ -418,7 +420,11 @@ export function campaignsRouter({
       problems.push({ at: 'start', problem: 'exits' })
     }
     const tools = { db, fields, subjects, timeZone: await timeZone() }
-    return [...problems, ...(await steps.findProblems(all, tools))]
+    return [
+      ...problems,
+      ...(await steps.findProblems(all, tools)),
+      ...(spam ? [...(await steps.findProblems(spam, tools)), ...spamProblems(spam)] : []),
+    ]
   }
 
   const subjectsOf = ({ blocks }: FormContent) =>

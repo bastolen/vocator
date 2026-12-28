@@ -306,21 +306,44 @@ export const segmentOf = (start: CampaignStart) =>
 export const kindOfStart = (start: CampaignStart) =>
   start.type === 'plugin' ? start.start : start.type
 
-export const CampaignContent = z.object({
+/** The steps that work without a contact, for the route of suspected spam. */
+export const spamSteps = ['wait', 'split', 'colleague'] as const
+export const worksForSpam = ({ type }: Pick<CampaignStep, 'type'>) =>
+  (spamSteps as readonly string[]).includes(type)
+
+const Steps = z
+  .array(CampaignStepSchema)
+  .max(campaignLimits.steps)
+  .refine(fitTogether, { message: 'The steps do not fit together' })
+
+const Content = z.object({
   format: z.literal(1),
   start: Start,
   /** Who comes at the end of a path stays there, and does not leave by themselves. */
   stay: z.literal(true).optional(),
   /** Who fits these rules leaves early, wherever they are. */
   exits: Rules.optional(),
-  steps: z
-    .array(CampaignStepSchema)
-    .max(campaignLimits.steps)
-    .refine((steps) => allSteps(steps).length <= campaignLimits.steps, {
-      message: `A campaign has at most ${campaignLimits.steps} steps`,
-    })
-    .refine(fitTogether, { message: 'The steps do not fit together' }),
+  steps: Steps,
+  /** The route of suspected spam, for a campaign that starts with a form. Without it, spam starts nothing. */
+  spam: Steps.refine((steps) => allSteps(steps).every(worksForSpam), {
+    message: 'This step does not work without a contact',
+  }).optional(),
 })
+/** Every step of a campaign, also those on the route of suspected spam. */
+export const stepsOf = ({ steps, spam = [] }: Pick<z.infer<typeof Content>, 'steps' | 'spam'>) => [
+  ...allSteps(steps),
+  ...allSteps(spam),
+]
+export const CampaignContent = Content.refine(
+  (content) => stepsOf(content).length <= campaignLimits.steps,
+  { message: `A campaign has at most ${campaignLimits.steps} steps` },
+)
+  .refine((content) => new Set(stepsOf(content).map(({ id }) => id)).size === stepsOf(content).length, {
+    message: 'The steps do not fit together',
+  })
+  .refine(({ start, spam }) => !spam || start.type === 'form', {
+    message: 'Only a campaign that starts with a form has a route for spam',
+  })
 export type CampaignContent = z.infer<typeof CampaignContent>
 
 /** What a step can use: the answers of the form, and the fields of the contact. */

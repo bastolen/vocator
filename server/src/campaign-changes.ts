@@ -27,7 +27,6 @@ import type { Maker } from './plugin-blocks.ts'
 import type { PluginRules } from './rule-query.ts'
 import { fail } from './errors.ts'
 import { segmentToFill } from './segment-import.ts'
-import { allSteps } from './campaign-paths.ts'
 import { sensitiveSegments } from './rule-access.ts'
 import { withContext } from './run-values.ts'
 import { chooseByHand } from './segments.ts'
@@ -180,13 +179,14 @@ const notYours = () =>
 export async function checkSteps(
   db: Kysely<Database>,
   user: User,
+  /** All of them, also those on paths. */
   next: CampaignStep[],
   last: CampaignStep[],
   rules: PluginRules,
 ) {
   const known = ({ id, type, settings }: CampaignStep) => JSON.stringify([id, type, settings])
-  const before = new Set(allSteps(last).map(known))
-  const steps = allSteps(next).filter((step) => !before.has(known(step)))
+  const before = new Set(last.map(known))
+  const steps = next.filter((step) => !before.has(known(step)))
   // They change every contact who comes along, and not only the own contacts of someone.
   const mayChangeAll = user.admin || user.permissions['contacts.edit'] === 'all'
   if (steps.some(changesContact) && !mayChangeAll) throw notYours()

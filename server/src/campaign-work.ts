@@ -1,6 +1,6 @@
 import { randomInt } from 'node:crypto'
 import type { Database } from '@vocator/plugin-kit/server'
-import type { Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely'
 import { emails } from '@vocator/emails'
 import { findUser } from './permissions.ts'
 import type {
@@ -97,8 +97,25 @@ export function createStepRuns({ sending, mail, publicUrl, ...tools }: Options):
       }
     },
 
-    async colleague(settings: ColleagueSettings, { db, contactId, campaign, context }) {
+    async colleague(settings: ColleagueSettings, { db, contactId, campaign, context, isSpam }) {
       const { to, text, language } = settings
+      if (isSpam) {
+        const user = to === 'user' && settings.user ? await findUser(db, settings.user) : undefined
+        if (to !== 'address' && !user?.may('contacts.view')) {
+          throw new CannotGoOn('This colleague cannot see contacts.')
+        }
+        if (!(await mail.canSend())) throw new CannotGoOn('There is no mail server.')
+        const { id, form } = context.entry!
+        const email = await emails(language).spamMessage({
+          ...{ name: user?.name, form: form.name, campaign: campaign.name },
+          message: await writeNote(db, '', text, context, tools),
+          link: user?.may('entries.view')
+            ? `${publicUrl}/auth/forms/${form.id}/entries/${id}`
+            : undefined,
+        })
+        await mail.send({ to: user?.email ?? settings.address!, ...email })
+        return { details: { told: 'sent' } }
+      }
       const contact = await db
         .selectFrom('contacts')
         .select(['firstName', 'lastName', 'email', 'externalId', 'ownerId'])
@@ -180,6 +197,11 @@ async function fits(
   try {
     const answers = context.entry?.answers ?? context.given?.values
     const condition = toCondition(group, subjects, rules, zone, now, { answers, run })
+    if (!contactId) {
+      // Suspected spam. Its rules are only about the answers.
+      const { rows } = await sql<{ fits: boolean }>`select coalesce(${condition}, false) as fits`.execute(db)
+      return rows[0]!.fits
+    }
     const found = await db
       .selectFrom('contacts')
       .select('id')

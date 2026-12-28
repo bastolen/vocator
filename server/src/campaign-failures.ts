@@ -2,9 +2,8 @@ import type { Database, PluginContext } from '@vocator/plugin-kit/server'
 import type { Router } from 'express'
 import { sql, type Kysely } from 'kysely'
 import { z } from 'zod'
-import type { CampaignStep } from './campaign-content.ts'
+import { stepsOf, type CampaignStep } from './campaign-content.ts'
 import type { WriteCampaign } from './campaign-live.ts'
-import { allSteps } from './campaign-paths.ts'
 import { titleOf } from './contacts.ts'
 import { fail } from './errors.ts'
 
@@ -31,6 +30,8 @@ export interface FailedStep {
     run: string
     /** Nothing when this person may not see the contact. */
     contact: { id: string; name: string } | null
+    /** On the route of suspected spam, which has no contact. */
+    entry: { id: string; form: string } | null
     problem: string | null
     failedAt: Date | null
   }[]
@@ -63,13 +64,14 @@ export function addFailureRoutes(router: Router, { db, allow, write }: Options) 
       .execute()
     const shown: FailedStep[] = []
     for (const { versionId, number, step: at, content, runs } of groups) {
-      const step = allSteps(content.steps).find(({ id }) => id === at)
+      const step = stepsOf(content).find(({ id }) => id === at)
       if (!step) continue
       const people = await stays(id)
-        .innerJoin('contacts', 'contacts.id', 'contactId')
+        .leftJoin('contacts', 'contacts.id', 'contactId')
         .select(['campaignRuns.id as run', 'problem', 'failedAt', 'contacts.id as contactId'])
-        .select(['firstName', 'lastName', 'email', 'externalId'])
-        .select(sql<boolean>`${user.reach('contacts.view', 'contacts.ownerId')}`.as('isOpen'))
+        .select(['firstName', 'lastName', 'email', 'externalId', 'entryId'])
+        .select(sql<string | null>`context #>> '{entry,form,id}'`.as('form'))
+        .select(sql<boolean>`contacts.id is not null and ${user.reach('contacts.view', 'contacts.ownerId')}`.as('isOpen'))
         .where('versionId', '=', versionId)
         .where('step', '=', at)
         .orderBy('failedAt', (order) => order.desc().nullsLast())
@@ -83,11 +85,12 @@ export function addFailureRoutes(router: Router, { db, allow, write }: Options) 
           ...{ id: stepId, type, name, kind, settings },
           paths: paths?.map(({ id }) => ({ id, steps: [] })),
         },
-        people: people.map(({ run, problem, failedAt, contactId, isOpen, ...contact }) => ({
+        people: people.map(({ run, problem, failedAt, contactId, isOpen, entryId, form, ...contact }) => ({
           ...{ run, failedAt },
-          contact: isOpen ? { id: contactId, name: titleOf(contact) } : null,
+          contact: isOpen ? { id: contactId!, name: titleOf(contact) } : null,
+          entry: entryId && form ? { id: entryId, form } : null,
           // What went wrong can have a value of the contact in it.
-          problem: isOpen ? problem : null,
+          problem: isOpen || (entryId && user.may('entries.view')) ? problem : null,
         })),
       })
     }

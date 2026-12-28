@@ -377,10 +377,11 @@ const afterLeave = (steps: CampaignStep[]): { next: string }[] => {
 /** Everything that a campaign needs, so nobody deletes it without knowing. */
 export const usesOf = (
   steps: CampaignSteps,
-  { start, exits, steps: all }: CampaignContent,
+  { start, exits, steps: all, spam = [] }: CampaignContent,
 ): CampaignUse[] => [
   ...(start.type === 'form' && start.form ? [{ type: start.type, id: start.form }] : []),
   ...(start.type === 'segment' && start.segment ? [{ type: start.type, id: start.segment }] : []),
   ...(exits ? usesOfRules(exits) : []),
   ...steps.usesOf(all),
+  ...steps.usesOf(spam),
 ]

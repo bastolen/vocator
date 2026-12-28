@@ -96,6 +96,11 @@ export interface Words {
     button: string
     surprise: string
   }
+  spamMessage: {
+    subject: (form: string, campaign: string) => string
+    text: (form: string) => string
+    button: string
+  }
   security: {
     from: (address: string) => string
     button: string
@@ -198,6 +203,11 @@ const en: Words = {
     someone: 'A contact',
     button: 'Open the contact',
     surprise: 'You get this email because a campaign sends it to you.',
+  },
+  spamMessage: {
+    subject: (form, campaign) => `Suspected spam from ${form} in the campaign ${campaign}`,
+    text: (form) => `This is about an entry of the form ${form} that looks like spam.`,
+    button: 'Look at the entry',
   },
   security: {
     from: (address) => `It was done from the IP address ${address}.`,
@@ -360,6 +370,11 @@ const nl: Words = {
     someone: 'Een contact',
     button: 'Contact openen',
     surprise: 'Je krijgt deze e-mail omdat een campagne die aan jou stuurt.',
+  },
+  spamMessage: {
+    subject: (form, campaign) => `Vermoedelijke spam van ${form} in de campagne ${campaign}`,
+    text: (form) => `Dit gaat over een inzending van het formulier ${form} die op spam lijkt.`,
+    button: 'Inzending bekijken',
   },
   security: {
     from: (address) => `Dit gebeurde vanaf het IP-adres ${address}.`,

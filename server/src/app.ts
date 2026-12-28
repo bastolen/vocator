@@ -405,6 +405,7 @@ export async function createApp({
   const entries = createEntryWork({
     ...{ db, fieldTypes, ways, questions, counts, actions: formActions, checkFew: checkNow },
     startCampaigns: campaigns.startWithForm,
+    ...{ startSpam: campaigns.startWithSpam, endSpam: campaigns.endSpam },
   })
   api.use('/forms', formsRouter({
     ...{ db, allow, questions, counts, actions: formActions, publicUrl },

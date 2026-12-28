@@ -74,6 +74,9 @@ interface Work {
   checkFew: () => Promise<unknown>
   /** Starts the campaigns of the form, in the transaction that gives the entry to a contact. */
   startCampaigns: CampaignRuns['startWithForm']
+  /** The same for suspected spam, for the campaigns with a route for it. */
+  startSpam: CampaignRuns['startWithSpam']
+  endSpam: CampaignRuns['endSpam']
 }
 
 export type EntryWork = ReturnType<typeof createEntryWork>
@@ -88,11 +91,13 @@ export function createEntryWork({
   counts,
   checkFew,
   startCampaigns,
+  startSpam,
+  endSpam,
 }: Work) {
   /** Saves an entry, with what has to happen. Nothing when someone sent this form already. */
   async function keep(
     transaction: Kysely<Database>,
-    form: { id: string; published: FormContent },
+    form: { id: string; name: string; published: FormContent },
     visit: Visit,
     { answers, labels, consents }: ReadAnswers,
     { address, spam, app }: { address?: string; spam: string[]; app?: AppName },
@@ -109,6 +114,14 @@ export function createEntryWork({
       .returning('id')
       .executeTakeFirst()
     if (entry && !spam.length) await actions.plan(transaction, entry.id, form.published)
+    if (entry && spam.length) {
+      await startSpam(transaction, form.id, {
+        entry: {
+          ...{ id: entry.id, form: { id: form.id, name: form.name }, answers, labels },
+          ...{ types: typesOf(form.published, questions), fields: fieldsOf(form.published) },
+        },
+      })
+    }
     return entry
   }
 
@@ -125,7 +138,7 @@ export function createEntryWork({
    * for other answers from a form that was sent already.
    */
   async function save(
-    form: { id: string; published: FormContent },
+    form: { id: string; name: string; published: FormContent },
     visit: Visit,
     read: ReadAnswers,
     from: { address?: string; spam: string[] },
@@ -268,6 +281,7 @@ export function createEntryWork({
 
   /** Someone said that it is not spam, so it is an entry like all others now. */
   async function release(transaction: Kysely<Database>, id: string) {
+    await endSpam(transaction, id)
     const entry = await transaction
       .selectFrom('formEntries')
       .innerJoin('forms', 'forms.id', 'formId')
