@@ -66,6 +66,7 @@ import { bounceMailboxes } from './0068-bounce-mailboxes.ts'
 import { pluginThemes } from './0069-plugin-themes.ts'
 import { campaignTurns } from './0070-campaign-turns.ts'
 import { campaignSpam } from './0071-campaign-spam.ts'
+import { campaignWaits } from './0072-campaign-waits.ts'
 
 /**
  * Every change to the database tables, in order. Vocator runs the new ones when it starts, so
@@ -139,4 +140,5 @@ export const migrations: Migrations = {
   '0069-plugin-themes': pluginThemes,
   '0070-campaign-turns': campaignTurns,
   '0071-campaign-spam': campaignSpam,
+  '0072-campaign-waits': campaignWaits,
 }

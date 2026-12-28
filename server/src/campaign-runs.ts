@@ -24,6 +24,7 @@ import {
   pauseWhenManyFail,
   tellAboutPauses,
 } from './campaign-pauses.ts'
+import { createWaits, keepEvent } from './campaign-waits.ts'
 import { addEvent } from './contact-events.ts'
 import { fail } from './errors.ts'
 import type { PluginRules } from './rule-query.ts'
@@ -219,6 +220,7 @@ export type CampaignRuns = ReturnType<typeof createCampaignRuns>
 /** Lets contacts go through campaigns that are live. */
 export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, publicUrl }: Options) {
   const exits = createExits({ rules, timeZone })
+  const waits = createWaits({ rules, timeZone })
 
   /** The time zone of someone, or that of Vocator when it is not known. */
   async function zoneOf(fields: Record<string, unknown>, isOwn: boolean | undefined) {
@@ -307,7 +309,7 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
       .execute()
   }
 
-  /** The same for something that happened in a plugin, such as `shop:ordered`. */
+  /** The same for something that happened in a plugin, such as `shop:ordered`. A run can wait for it too. */
   async function startWithPlugin(
     db: Kysely<Database>,
     id: string,
@@ -315,7 +317,9 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
   ) {
     const known = starts.get(id)
     if (!known) throw new Error(`Nothing knows the start "${id}".`)
-    const start = { contactId, context: { given: readGiven(known, values) }, once: `${id}:${once}` }
+    const given = readGiven(known, values)
+    await keepEvent(db, { start: id, contactId, once, values: given.values })
+    const start = { contactId, context: { given }, once: `${id}:${once}` }
     await startAll(db, sql`content #>> '{start,start}' = ${id}`, start)
   }
 
@@ -653,6 +657,7 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
       if (!signal.aborted) await endWhatIsOver(db)
       const { ended, unknown } = await exits.endAllEarly(db, signal)
       counts.left += ended
+      const unknownWaits = await waits.wake(db, signal)
       while (!signal.aborted) {
         const run = await db
           .selectFrom('campaignRuns')
@@ -687,13 +692,16 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
       const isTold = await tellAboutPauses(db, { mail, publicUrl })
       log.log(done || failed ? `Did ${done} steps of campaigns.` : 'No step of a campaign was due.')
       if (left) log.log(`Left a campaign early: ${left}.`)
+      for (const { name, rule } of unknownWaits) {
+        log.error(`People in ${name} wait too long, because nothing knows the rule "${rule}".`)
+      }
       for (const { name, rule } of unknown) {
         log.error(`Nobody leaves ${name} early, because nothing knows the rule "${rule}".`)
       }
       if (failed) log.error(`Did not work: ${failed}. Those are tried again, or wait for someone.`)
       if (signal.aborted) log.log('Stopped. The next time goes on from here.')
       if (!isTold) log.error('Could not send an email about a campaign that paused. The next time tries again.')
-      return !failed && !unknown.length && isTold
+      return !failed && !unknown.length && !unknownWaits.length && isTold
     },
   }
 }

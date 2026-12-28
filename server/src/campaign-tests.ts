@@ -9,8 +9,12 @@ import type {
   CampaignStep,
   EmailSettings,
   SplitSettings,
+  UntilSettings,
   WaitSettings,
 } from './campaign-content.ts'
+import { elsePath } from './campaign-content.ts'
+import { momentOf } from './campaign-time.ts'
+import { limitOf } from './campaign-waits.ts'
 import { changesContact } from './campaign-changes.ts'
 import type { Exits } from './campaign-exits.ts'
 import { closedRules, exitOf } from './campaign-history.ts'
@@ -64,8 +68,11 @@ const Test = About.extend({
 })
 const Shown = About.extend({ step: z.string().max(100) })
 
-/** Why someone chooses the path of a test: it is by chance, a plugin decides, it would say too much, or it is about an email. */
-export type ChooseWhy = 'chance' | 'plugin' | 'hidden' | 'email'
+/**
+ * Why someone chooses the path of a test: it is by chance, a plugin decides, it would say too much, or
+ * it is about what this person does with an email or while the step waits.
+ */
+export type ChooseWhy = 'chance' | 'plugin' | 'hidden' | 'email' | 'until'
 
 export interface TestDone {
   step: string
@@ -143,14 +150,14 @@ export function addTestRoutes(router: Router, options: Options) {
       const ways = waysOf(draft.steps)
 
       /** What comes after a step, or the end. */
-      async function arrive(next: string | undefined): Promise<Partial<TestAnswer>> {
+      async function arrive(next: string | undefined, from = time): Promise<Partial<TestAnswer>> {
         if (next === undefined) return draft.stay ? { isAtEnd: true } : { ended: 'end' }
         const { step } = ways.get(next)!
         // The time would give the date away.
         if (fieldsOfTime(step).some(isFieldClosed)) {
-          return { next: { step: next, at: time, isHidden: true } }
+          return { next: { step: next, at: from, isHidden: true } }
         }
-        return { next: { step: next, at: await momentFor(db, step, contactId, context, time) } }
+        return { next: { step: next, at: await momentFor(db, step, contactId, context, from) } }
       }
 
       async function answer(): Promise<Partial<TestAnswer>> {
@@ -170,7 +177,14 @@ export function addTestRoutes(router: Router, options: Options) {
         if (way.paths && !(done.path !== undefined && Object.hasOwn(way.paths, done.path))) {
           throw fail(400, 'This path does not exist.', 'no-path')
         }
-        return { done, ...(await arrive(way.paths ? way.paths[done.path!] : way.next)) }
+        // Whoever does nothing goes on when the time is over.
+        const isLate = step.type === 'until' && done.path === elsePath
+        const from = isLate
+          ? momentOf(limitOf(step.settings as unknown as UntilSettings), {
+              ...{ from: time, timeZone: await timeZone() },
+            })
+          : time
+        return { done, ...(await arrive(way.paths ? way.paths[done.path!] : way.next, from)) }
       }
 
       async function doStep(
@@ -188,6 +202,7 @@ export function addTestRoutes(router: Router, options: Options) {
         }
         if (step.type === 'random') return chosen('chance')
         if (step.type === 'response') return chosen('email')
+        if (step.type === 'until') return chosen('until')
         if (step.type === 'split') {
           const settings = step.settings as unknown as SplitSettings
           if (settings.paths.some((one) => isClosed(one.rules, context))) return chosen('hidden')

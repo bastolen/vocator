@@ -1094,7 +1094,7 @@ export interface PluginContext {
   addCampaignStep<Settings>(key: string, step: CampaignStep<Settings>): void
   /**
    * Starts the campaigns that are live and begin with this, by its key under `campaignStarts` in the
-   * package.json. Give it the transaction that saves what happened. No step happens here: the command
+   * package.json. Whoever waits for it in a campaign goes on. Give it the transaction that saves what happened. No step happens here: the command
    * `campaign:run` does those.
    */
   startCampaigns(db: Kysely<Database>, key: string, start: CampaignStart): Promise<void>

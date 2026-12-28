@@ -129,6 +129,30 @@ export const ResponseSettings = z.object({
 })
 export type ResponseSettings = z.infer<typeof ResponseSettings>
 
+/** The answer to `value` has to be the same as `as`, such as `entry:course` or `contact:city`. */
+const Same = z.object({ value: Words(200), as: z.string().max(200).regex(/^(entry|start|contact):/) })
+export type Same = z.infer<typeof Same>
+const same = { same: z.array(Same).max(5).optional() }
+
+/** The path for when it happened in time. The other one is `elsePath`. */
+export const happenedPath = 'happened'
+
+/** What someone waits for, and how long at most. */
+const Limit = { amount: Amount, unit: z.enum(units) }
+export const UntilSettings = z.discriminatedUnion('for', [
+  z.object({ for: z.literal('email'), ...Sent, ...Did, ...Limit }),
+  z.object({ for: z.literal('form'), form: z.uuid().toLowerCase().optional(), ...same, ...Limit }),
+  z.object({ for: z.literal('segment'), segment: z.uuid().toLowerCase().optional(), ...Limit }),
+  /** Until the contact fits these rules. */
+  z.object({ for: z.literal('contact'), rules: Rules, ...Limit }),
+  /** Something in a plugin that can also start a campaign, such as `shop:ordered`. */
+  z.object({
+    ...{ for: z.literal('plugin'), start: z.string().max(200).regex(/^([\w.-]+:[\w-]+)?$/) },
+    ...{ pluginName: Words(200).optional(), ...same, ...Limit },
+  }),
+])
+export type UntilSettings = z.infer<typeof UntilSettings>
+
 /** One field of the contact that a step changes. Empty while someone did not choose it yet. */
 const field = { field: Words(60) }
 const FieldChange = z.discriminatedUnion('how', [
@@ -201,12 +225,13 @@ export const pathsOf = {
   split: ({ paths }: SplitSettings) => [...paths.map(({ id }) => id), elsePath],
   random: ({ paths }: RandomSettings) => paths.map(({ id }) => id),
   response: ({ paths }: ResponseSettings) => [...paths.map(({ id }) => id), elsePath],
+  until: () => [happenedPath, elsePath],
 }
 
 /** One of Vocator, or one of a plugin, such as `hello:greet`. */
 const StepType = z.union([
   z.enum([
-    ...(['email', 'wait', 'split', 'random', 'response', 'leave'] as const),
+    ...(['email', 'wait', 'until', 'split', 'random', 'response', 'leave'] as const),
     ...(['fields', 'tags', 'owner', 'segment', 'subscription', 'note'] as const),
     ...(['colleague', 'start'] as const),
   ]),
@@ -215,7 +240,7 @@ const StepType = z.union([
 const ownSettings: Record<string, z.ZodType> = {
   ...{ email: EmailSettings, wait: WaitSettings, leave: OtherSettings },
   ...{ split: SplitSettings, random: RandomSettings },
-  ...{ response: ResponseSettings },
+  ...{ response: ResponseSettings, until: UntilSettings },
   ...{ fields: FieldsSettings, tags: TagsSettings, owner: OwnerSettings },
   ...{ segment: SegmentSettings, subscription: SubscriptionSettings, note: NoteSettings },
   ...{ colleague: ColleagueSettings, start: OtherSettings },
@@ -261,7 +286,7 @@ function hasOwnSettings({ type, settings, paths }: CampaignStep) {
 }
 
 /** The others have a time of their own, or need none. */
-export const hasTime = (type: string) => !['wait', 'leave'].includes(type)
+export const hasTime = (type: string) => !['wait', 'until', 'leave'].includes(type)
 
 /** One schema for each level, so steps that go too deep do not fit in it. */
 function stepAt(level: number): z.ZodType<CampaignStep> {

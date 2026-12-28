@@ -432,7 +432,7 @@ export function campaignsRouter({
     }
     const settings = await following()
     const tools = {
-      ...{ db, fields, subjects, timeZone: await timeZone() },
+      ...{ db, fields, subjects, starts, timeZone: await timeZone() },
       followed: (email: string) => readFollowed(db, email, settings),
     }
     return [

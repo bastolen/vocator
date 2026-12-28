@@ -113,7 +113,11 @@ async function addEmail(opens: Content['opens'] = 'person') {
 const step = (id: string, type: string, settings: object = {}, more: object = {}) =>
   ({ id, type, settings, ...more }) as CampaignStep
 const hour = { for: 'period', amount: 1, unit: 'hours' }
+const week = { amount: 7, unit: 'days' }
 const paths = (...ids: string[]) => ({ paths: ids.map((id) => ({ id, steps: [] })) })
+const until = (settings: object) =>
+  step('until', 'until', { ...week, ...settings }, paths('happened', 'else'))
+
 async function save(id: string, steps: CampaignStep[], form: string) {
   const { revision } = await answer(admin(`${path}/${id}`))
   const to = newRevision()
@@ -234,6 +238,97 @@ test('a click of just now waits until it is clear that it was a person', async (
   expect((await dueAt(other.id))!.getTime()).toBeGreaterThan(Date.now())
 })
 
+test('waiting for a click goes on right after it, or when the time is over', async () => {
+  const steps = async () => [
+    step('email', 'email', { email: await addEmail() }),
+    until({ for: 'email', step: 'email', did: 'clicked' }),
+  ]
+  const [fast, slow] = [await start(await steps()), await start(await steps())]
+  await run()
+  await run()
+  const left = (await dueAt(slow.id))!.getTime() - Date.now()
+  expect(Math.round(left / 86_400_000)).toBe(7)
+  await db
+    .insertInto('emailClicks')
+    .columns(['sentId', 'number', 'link', 'at'])
+    .expression(
+      sql`select id, 1, ${site}, now() - interval '1 minute' from sent_emails where address = ${fast.email}`,
+    )
+    .execute()
+  await run()
+  expect(await did(fast.id)).toEqual(['email', 'until>happened'])
+  expect(await did(slow.id)).toEqual(['email'])
+  await letTimePass(slow.id, '8 days')
+  await run()
+  expect(await did(slow.id)).toEqual(['email', 'until>else'])
+})
+
+test('nobody waits for a click in an email that they did not get', async () => {
+  const { id } = await start([
+    step('email', 'email', { email: await addEmail() }),
+    until({ for: 'email', step: 'email', did: 'clicked' }),
+  ])
+  await db.updateTable('contacts').set({ unsubscribedAt: new Date() }).execute()
+  await run()
+  expect(await did(id)).toEqual(['email', 'until>else'])
+})
+
+test('waiting for a form can ask for the same course', async () => {
+  const { form: signUp } = await make([])
+  const { id, email } = await start(
+    [until({ for: 'form', form: signUp, same: [{ value: 'course', as: 'entry:course' }] })],
+    { course: 'pottery' },
+  )
+  await run()
+  await fillIn(signUp, { email, course: 'drawing' })
+  await fillIn(signUp, { email: 'someone@example.com', course: 'pottery' })
+  await run()
+  expect(await did(id)).toEqual([])
+  await fillIn(signUp, { email, course: 'pottery' })
+  await run()
+  expect(await did(id)).toEqual(['until>happened'])
+})
+
+test('the entry that started the run is not what it waits for', async () => {
+  const { id, form } = await make([])
+  const { to } = await save(id, [until({ for: 'form', form })], form)
+  await answer(admin(`${path}/${id}/live`, { json: { revision: to } }))
+  const email = 'ada@example.com'
+  await fillIn(form, { email })
+  await run()
+  expect(await did(id)).toEqual([])
+  await fillIn(form, { email })
+  await run()
+  // The second entry also started a run of its own, which waits for a third one.
+  expect(await did(id)).toEqual(['until>happened'])
+})
+
+test('waiting for a segment or for a change in the contact, also during a pause', async () => {
+  const { id: segment } = await db
+    .insertInto('segments')
+    .values({ name: 'Students', createdBy: null })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  const joins = await start([until({ for: 'segment', segment })])
+  const rules = { match: 'all', rules: [{ on: 'contact:last_name', is: 'is', value: 'Lovelace' }] }
+  const changes = await start([until({ for: 'contact', rules })])
+  await run()
+  await answer(admin(`${path}/${changes.id}/pause`, { json: {} }))
+  const { id } = await db
+    .selectFrom('contacts')
+    .select('id')
+    .where('email', '=', joins.email)
+    .executeTakeFirstOrThrow()
+  await db.insertInto('segmentMembers').values({ segmentId: segment, contactId: id }).execute()
+  await db.updateTable('contacts').set({ lastName: 'Lovelace' }).execute()
+  await run()
+  expect(await did(joins.id)).toEqual(['until>happened'])
+  expect(await did(changes.id)).toEqual([])
+  await answer(admin(`${path}/${changes.id}/continue`, { json: { waitLonger: false, startKept: true } }))
+  await run()
+  expect(await did(changes.id)).toEqual(['until>happened'])
+})
+
 test('says what is missing or does not work', async () => {
   const said = async (steps: CampaignStep[]) => {
     const { problems } = await make(steps)
@@ -256,7 +351,38 @@ test('says what is missing or does not work', async () => {
   )
   const gone = one({ did: 'link', link: 'https://other.example' }, 'email')
   expect((await said([email(person), gone])).join()).toContain('is not in the email any more')
+  expect(await said([until({ for: 'segment', amount: 0 })])).toEqual([
+    'until: no-amount',
+    'until: Choose a segment.',
+  ])
+  const same = [{ value: 'size', as: 'entry:course' }]
+  const { form } = await make([])
+  expect((await said([until({ for: 'form', form, same })])).join()).toContain('has to be the same')
+  expect(await said([until({ for: 'plugin', start: 'shop:ordered', pluginName: 'Shop' })])).toEqual([
+    'until: The plugin \u2068Shop\u2069 is not there.',
+  ])
   expect(await answer(admin(`${path}/followed/${person}`))).toEqual({
     ...{ links: [site, `${site}/all`], clicks: true, opens: 'person' },
+  })
+})
+
+test('in a test, someone says what this person does', async () => {
+  const steps = [
+    step('email', 'email', { email: await addEmail() }),
+    until({ for: 'email', step: 'email', did: 'clicked' }),
+  ]
+  const { id, email } = await start(steps)
+  const { revision } = await answer(admin(`${path}/${id}`))
+  const { id: contact } = await db
+    .selectFrom('contacts')
+    .select('id')
+    .where('email', '=', email)
+    .executeTakeFirstOrThrow()
+  const time = new Date('2027-03-01T10:00:00Z')
+  const go = (more: object) =>
+    answer(admin(`${path}/${id}/test`, { json: { contact, began: time, time, revision, ...more } }))
+  expect(await go({ at: 'until' })).toMatchObject({ choose: { step: 'until', why: 'until' } })
+  expect(await go({ at: 'until', path: 'else' })).toMatchObject({
+    ...{ done: { step: 'until', path: 'else' }, ended: 'end' },
   })
 })

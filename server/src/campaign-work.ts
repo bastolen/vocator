@@ -10,6 +10,7 @@ import type {
   RandomSettings,
   ResponseSettings,
   SplitSettings,
+  UntilSettings,
 } from './campaign-content.ts'
 import { titleOf } from './contacts.ts'
 import type { Mail } from './mail.ts'
@@ -46,7 +47,7 @@ const afterTry = 30_000
 /** What the steps of Vocator do. How they are made is in campaign-steps.ts. */
 export function createStepRuns({ sending, mail, publicUrl, ...tools }: Options): Record<string, StepRun> {
   const { rules, timeZone } = tools
-  const waits = createWaits()
+  const waits = createWaits(tools)
   const changes = Object.entries(createContactSteps(tools)).map(([type, work]) => [
     type,
     (async (settings, run) => ({
@@ -82,6 +83,7 @@ export function createStepRuns({ sending, mail, publicUrl, ...tools }: Options):
     }),
 
     response: (settings: ResponseSettings, { db, run }) => waits.takeResponse(db, run, settings),
+    until: (settings: UntilSettings, { db, run }) => waits.waitUntil(db, run, settings),
 
     async random({ paths }: RandomSettings) {
       let left = randomInt(paths.reduce((sum, { percent }) => sum + percent, 0))
