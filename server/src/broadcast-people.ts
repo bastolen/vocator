@@ -1,5 +1,6 @@
 import type { Database, User } from '@vocator/plugin-kit/server'
 import { sql, type Kysely, type SqlBool } from 'kysely'
+import { reachedLimit, type ReachedAt } from './email-limit.ts'
 import type { EmailKind } from './unsubscribing.ts'
 
 /** Who a broadcast is for. */
@@ -11,11 +12,13 @@ export interface Audience {
   without: string[]
   /** Whether people who already got this email get it once more. */
   again: boolean
+  /** Who got this many marketing emails gets no more for now. */
+  limit?: ReachedAt
 }
 
 /** Why someone in the segments does not get it. The first one that fits counts. */
 export const skipReasons = [
-  ...(['without', 'hidden', 'no-address', 'blocked', 'bounced', 'unsubscribed', 'got'] as const),
+  ...(['without', 'hidden', 'no-address', 'blocked', 'bounced', 'unsubscribed', 'got', 'limit'] as const),
 ] as const
 export type SkipReason = (typeof skipReasons)[number]
 
@@ -34,7 +37,7 @@ const sampleSize = 20_000
 
 /** The reason that someone does not get it, or null when they do. It goes with `contacts`. */
 const reasonFor = (
-  { emailId, kind, without, again }: Audience,
+  { emailId, kind, without, again, limit }: Audience,
   user: User,
 ) => sql<SkipReason | null>`
   case
@@ -52,6 +55,7 @@ const reasonFor = (
       where got.contact_id = contacts.id and got.email_id = ${emailId}
         and got.status in ('waiting', 'sending', 'sent', 'unclear')
     ) then 'got'
+    when ${kind === 'marketing' && limit ? reachedLimit(sql`contacts.id`, limit) : sql`false`} then 'limit'
   end`
 
 /** Whether a contact is in one of the segments. Someone in more of them counts once. */
@@ -112,7 +116,7 @@ function toCount(rows: Row[], times: number): AudienceCount {
 /** An estimate with more digits than two would only look exact. */
 const roundOff = (number: number) => Number(number.toPrecision(2))
 
-/** Lets everyone who gets it wait for their email. Gives how many that are. */
+/** Lets everyone who gets it wait for their email. Gives how many that are, and how many had enough. */
 export async function addPeople(
   db: Kysely<Database>,
   audience: Audience,
@@ -121,12 +125,20 @@ export async function addPeople(
 ) {
   const source = JSON.stringify({ type: 'broadcast', id, userId: user.id })
   // The code is as long as the others, and just as impossible to guess.
-  const { numAffectedRows = 0n } = await sql`
-    insert into sent_emails (contact_id, email_id, name, code, source, broadcast_id)
-    select contacts.id, ${audience.emailId}, ${name},
-      left(translate(encode(sha256(uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid())),
-        'base64'), '+/=', '-_'), 32),
-      ${source}::jsonb, ${id}
-    from contacts where ${isIn(audience)} and ${reasonFor(audience, user)} is null`.execute(db)
-  return Number(numAffectedRows)
+  const { rows } = await sql<{ total: number; limited: number }>`
+    with found as materialized (
+      select contacts.id, ${reasonFor(audience, user)} as reason
+      from contacts where ${isIn(audience)}
+    ), added as (
+      insert into sent_emails (contact_id, email_id, name, code, source, broadcast_id)
+      select found.id, ${audience.emailId}, ${name},
+        left(translate(encode(sha256(uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid())),
+          'base64'), '+/=', '-_'), 32),
+        ${source}::jsonb, ${id}
+      from found where reason is null
+      returning 1
+    )
+    select (select count(*) from added)::int as total,
+      (select count(*) from found where reason = 'limit')::int as limited`.execute(db)
+  return rows[0]!
 }

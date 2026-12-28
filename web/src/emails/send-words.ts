@@ -58,6 +58,7 @@ const en = {
     bounced: 'Emails do not arrive at their address',
     unsubscribed: 'Unsubscribed',
     got: 'Already got this email',
+    limit: 'Got enough marketing emails for now',
   } satisfies Reasons as Reasons,
 
   // Asking
@@ -99,6 +100,7 @@ const en = {
     unclear: (shown) => `${shown} not clear`,
   } satisfies Counts as Counts,
   notReached: (shown: string) => `${shown} not sent before it stopped`,
+  limited: (shown: string) => `${shown} skipped by the frequency limit`,
   nobody: 'Nobody in the segments could get it.',
   triesAgain: (when: string) => `The rest did not work for now. Vocator tries again at ${when}.`,
   keepOpen: 'Keep this page open. When you close it, the broadcast pauses.',
@@ -187,6 +189,7 @@ const nl: typeof en = {
     bounced: 'E-mails komen niet aan op hun adres',
     unsubscribed: 'Uitgeschreven',
     got: 'Kreeg deze e-mail al',
+    limit: 'Kreeg voorlopig genoeg marketingmails',
   },
 
   sendQuestion: (count, shown) =>
@@ -226,6 +229,7 @@ const nl: typeof en = {
     unclear: (shown) => `${shown} niet duidelijk`,
   },
   notReached: (shown) => `${shown} niet verstuurd voordat hij stopte`,
+  limited: (shown) => `${shown} overgeslagen door de frequentielimiet`,
   nobody: 'Niemand in de segmenten kon hem krijgen.',
   triesAgain: (when) => `De rest lukte nog niet. Vocator probeert het opnieuw om ${when}.`,
   keepOpen: 'Houd deze pagina open. Als je hem sluit, pauzeert de broadcast.',

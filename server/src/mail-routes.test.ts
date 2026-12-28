@@ -561,6 +561,30 @@ test('Amazon SES in .env goes before a mail server that was saved', async () => 
   })
 })
 
+test('the frequency limit is off at first, and .env wins', async () => {
+  expect((await read()).limit).toEqual({ emails: 0, days: 7, version: 0, inEnv: false })
+  const save = (emails: string, days: string, version = 0, send = admin) =>
+    ask(send, '/mail/limit', { emails, days, version }, 'PUT')
+  for (const wrong of ['101', '1.5', '-1', 'two', '']) {
+    expect(await save(wrong, '7')).toMatchObject({ status: 400, code: 'bad-limit-emails' })
+  }
+  for (const wrong of ['0', '366', '']) {
+    expect(await save('2', wrong)).toMatchObject({ status: 400, code: 'bad-limit-days' })
+  }
+  expect((await save('2', '30')).status).toBe(200)
+  const { limit } = await read()
+  expect(limit).toMatchObject({ emails: 2, days: 30 })
+  expect(await save('3', '30')).toMatchObject({ status: 409, code: 'changed-meanwhile' })
+  const changes = db.selectFrom('activity').select('details').where('kind', '=', 'mail.limit')
+  expect(await changes.execute()).toEqual([{ details: { emails: '2', days: '30' } }])
+
+  await expect(restart({ MAIL_LIMIT_EMAILS: '3' })).rejects.toThrow('Set MAIL_LIMIT_DAYS too')
+  const { next, send } = await restart({ MAIL_LIMIT_EMAILS: '3', MAIL_LIMIT_DAYS: '14' })
+  expect((await read(send)).limit).toMatchObject({ emails: 3, days: 14, inEnv: true })
+  expect(await save('4', '7', limit.version, send)).toMatchObject({ code: 'set-in-env' })
+  next.stop()
+})
+
 test('the sending speed is a setting of its own, and .env wins', async () => {
   expect((await read()).pace).toEqual({ perSecond: 10, version: 0, inEnv: false })
   const save = (perSecond: string, version = 0, send = admin) =>

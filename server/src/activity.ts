@@ -83,6 +83,7 @@ export const kinds = [
   'template.deleted',
   'mail.changed',
   'mail.pace',
+  'mail.limit',
   'mail.following',
   'mail.reports',
   'mail.dkim',

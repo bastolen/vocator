@@ -106,6 +106,7 @@ import { securityRouter } from './security.ts'
 import { segmentsRouter } from './segments.ts'
 import { createEmailClicks } from './email-clicks.ts'
 import { openFollowing } from './email-following.ts'
+import { openLimit } from './email-limit.ts'
 import { createPacer, openPace } from './email-pace.ts'
 import { emailResultsRouter } from './email-results.ts'
 import { createSending } from './sending.ts'
@@ -201,6 +202,7 @@ export async function createApp({
   const formWebsites = openFormWebsites(settings)
   const pace = openPace(settings)
   const following = openFollowing(settings)
+  const limit = openLimit(settings, timeZone.current)
   const { groups: unsubscribeLines, lineFor } = openUnsubscribeLines(settings, country)
   const mail = createMail(mailSettings, sendMail, sender)
   const auth = createAuth({ db, publicUrl, secret, mail, cookiePrefix })
@@ -371,11 +373,11 @@ export async function createApp({
   const pacer = createPacer(db, pace.current)
   const sending = createSending({
     ...{ db, maker, mail, timeZone: zone, lineFor, pacer, bounces },
-    following: following.current,
+    ...{ following: following.current, limit: limit.today },
   })
   const broadcasts = createBroadcasts({
     ...{ db, allow, rules, mail, sending, bounces, publicUrl },
-    pace: pace.current,
+    ...{ pace: pace.current, limit: limit.today },
   })
   api.use('/broadcasts', broadcasts.router)
   api.use('/contacts', sentEmailsRouter({ db, allow, mail, sending, publicUrl }))
@@ -443,7 +445,7 @@ export async function createApp({
   api.use(
     '/mail',
     mailRouter({
-      ...{ db, auth, allow, settings: mailSettings, pace, following, reportAddress, domains },
+      ...{ db, auth, allow, settings: mailSettings, pace, following, limit, reportAddress, domains },
     }),
   )
   api.use(
