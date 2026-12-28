@@ -38,7 +38,15 @@ You never have to line up anything, because Vocator places the steps itself.
 | **Wait** | Waits for a while, until a date, or until a number of days before or after a date |
 | **Split on data** | Chooses a path by the answers of the form or by what Vocator knows about the contact |
 | **Split at random** | Divides people over paths by percentages |
-| **Leave campaign** | Ends the campaign for this person |
+| **Tell a colleague** | Sends an email about the contact to a colleague, the owner or another address |
+| **Change fields** | Fills in, changes or empties [contact fields](contact-fields.md) |
+| **Change tags** | Adds and removes tags |
+| **Change owner** | Gives the contact another owner, or none |
+| **Change segments** | Adds the contact to a [segment](segments.md), or removes them from it |
+| **Change subscription** | Unsubscribes the contact from marketing emails, or subscribes them again |
+| **Add a note** | Writes a note in the timeline |
+| **Start campaign** | Starts another campaign for this person, or this one again |
+| **Leave campaign** | Ends this campaign or another one for this person |
 
 [Plugins](../plugins/campaign-steps.md) can add more.
 
@@ -87,10 +95,48 @@ Everyone who may edit campaigns can use a sensitive field in a rule. They do not
 
 Give each path a percentage. Together they have to be 100%. **Divide evenly** makes them all the same again.
 
+### Change a contact
+
+- **Change fields** changes one or more fields. You can fill in a value, make the field empty, or copy a value from the start
+  or from another field. A number can go up or down, and a date can become the day that someone gets here, with some days more or
+  less. A value in a text field can have [merge tags](emails.md#merge-tags), such as `{{contact:first_name}} from
+  {{entry:city}}`. When there is nothing to copy or to fill in, the field stays as it is. The email address and the external ID say who someone is, so a
+  step cannot change those.
+- **Change owner** gives every contact the same owner, or divides them over a few colleagues in turn. Whoever cannot sign in
+  any more, or may not see contacts, misses a turn.
+- **Change segments** does the same as adding or removing someone by hand. What a colleague or an app chose for this person
+  stays.
+- **Change subscription** needs a reason to subscribe someone again. The reason is in the timeline.
+- **Add a note** can have [merge tags](emails.md#merge-tags), such as a remark from the form.
+
+A value of a sensitive field can only go to another sensitive field. In a note or an email to a colleague, it is left out.
+
+When a value does not fit in its field, the contact stays at the step and [you can see why](#when-something-goes-wrong).
+
+### Tell a colleague
+
+The email has your message, the name of the contact and a link to the contact. It goes to a colleague, to the owner of the
+contact or to another address. An email to another address has no link. Without an owner, nobody gets an email and the contact
+goes on.
+
+### Start campaign
+
+The rules of the other campaign say whether this person may start, such as **Contacts can start this campaign again**. When
+they may not, or when that campaign is not live, nothing happens and the timeline says why. When both campaigns have the same
+start, the answers of the form go along.
+
+With **This campaign**, the contact starts again with the same answers. When people cannot be in it several times at once, the
+run that they are in ends first.
+
+Campaigns can start each other. Vocator stops after ten times in a row within a day, so nobody gets emails without end. For the
+same reason, joining a segment starts a campaign at most ten times a day for the same person.
+
 ### Leave campaign
 
-This person leaves the campaign, and nothing more happens. Nobody gets a step that comes after it on the same path, so
-that step gets a mark.
+With **This campaign**, this person leaves, and nothing more happens. Nobody gets a step that comes after it on the same path,
+so that step gets a mark. Other runs of this person go on.
+
+With **Another campaign**, every run of this person in that campaign ends, and this one goes on.
 
 ## Paths
 
@@ -193,6 +239,8 @@ the contact and press a button for each step. You never wait: Vocator shows when
   get them at your own address. You can send 20 tests in an hour.
 - **Split on data** takes the path that fits this contact. For **Split at random**, you choose the path.
 - **Who leaves early** counts too, with the date in the test.
+- Steps that change something, tell a colleague, or start or leave another campaign do nothing. So a split after them sees the
+  contact as it is now.
 
 A campaign that starts with a form uses the last answers of this contact. Someone who never sent the form has no answers.
 When the campaign starts with a segment, the contact doesn't have to be in it.
@@ -210,6 +258,10 @@ Choose **Put live**. When something is missing, Vocator shows what. Otherwise th
 everyone who starts from then on gets that version. Whoever sent the form before does not start. With a segment, you see how
 many people start right away. You need the
 permission [**Run**](roles.md#parts-of-vocator) for campaigns, also when there is an email in it.
+
+You can only put a step live that does what you may do yourself. To change contacts, you need **Edit** for all contacts. For
+**Change segments**, you need **Edit** for segments, and for an email to another address **Send to one person** for emails. Steps that were live
+already do not count.
 
 You can go on with the draft after that. Nobody notices until you put it live again. At the top you choose between the
 version that is live, on a dark background, and **Draft**. You cannot change a version.
@@ -282,7 +334,8 @@ campaign.
 
 The [timeline](contacts.md#timeline-and-notes) of a contact says which campaign this person started, and why. **Show steps**
 shows what they got, which path they took and why. When a path depends on a sensitive field, only people who may see that
-field see which path it was. A step that someone skipped says so. When someone [left early](#who-leaves-early), it says which
+field see which path it was. A step that someone skipped says so. Everything
+that a step changed has the name of the campaign next to it. When someone [left early](#who-leaves-early), it says which
 rule that was. For a rule about a sensitive field, the same people see it.
 
 ## As a list
