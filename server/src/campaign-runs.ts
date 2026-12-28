@@ -128,16 +128,26 @@ export interface StepResult {
   /** It is not done yet, so this looks again then. */
   later?: Date
   details?: StepDetails
+  /** What it changes in Vocator, in the transaction that brings the run to its next step. */
+  change?: (
+    db: Kysely<Database>,
+    contactId: string,
+  ) => Promise<Pick<StepResult, 'leave' | 'details'> | void>
 }
 
 /** What the steps of Vocator know about a run. Those of plugins get a part of it. */
 export interface RunTools extends RunOfPlugin {
+  /** The id of the step. */
+  step: string
   run: string
   context: Context
 }
 
 /** It has no use to try this again before someone changes something. */
 export class CannotGoOn extends Error {}
+
+/** The run ended while its step was busy. */
+class RunGone extends Error {}
 
 /** After how many minutes it tries a step again. The last one repeats, until a day has passed. */
 const pauses = [1, 5, 15, 30, 60, 120, 240, 480]
@@ -376,7 +386,7 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
         return 'later'
       }
       const result = await steps.run(step, {
-        ...{ db, run: id, contactId, context, key: `${id}:${at}` },
+        ...{ db, run: id, step: at, contactId, context, key: `${id}:${at}` },
         campaign: { id: campaignId, name },
         values: valuesOf(context),
       })
@@ -391,6 +401,7 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
       await go(run, result, result.leave ? undefined : next, ways, content)
       return 'done'
     } catch (error) {
+      if (error instanceof RunGone) return 'left'
       return failed(run, error)
     }
   }
@@ -419,20 +430,34 @@ export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, p
 
   async function go(
     run: Run,
-    { path, leave, details = {} }: StepResult,
+    { change, ...result }: StepResult,
     next: string | undefined,
     ways: Map<string, Way>,
     content: CampaignContent,
   ) {
     await db.transaction().execute(async (transaction) => {
       const following = next === undefined ? undefined : ways.get(next)!.step
+      let changed: Pick<StepResult, 'leave' | 'details'> | void = undefined
+      if (change) {
+        const known = await transaction
+          .selectFrom('campaignRuns')
+          .select('contactId')
+          .where('id', '=', run.id)
+          .executeTakeFirst()
+        if (!known) throw new RunGone()
+        // Before the run, because whoever deletes or merges a contact also takes that one first.
+        changed = await change(transaction, known.contactId)
+      }
+      const { path, leave, details = {} } = { ...result, ...changed }
       // Two contacts can become one while the step was busy.
       const now = await transaction
         .selectFrom('campaignRuns')
-        .select('contactId')
+        .select(['contactId', 'step', 'endedAt'])
         .where('id', '=', run.id)
         .forUpdate()
         .executeTakeFirst()
+      // Someone ended it meanwhile, so what the step changed goes back too.
+      if (change && (!now || now.endedAt || now.step !== run.step)) throw new RunGone()
       if (!now) return
       const reason: EndReason | undefined = leave
         ? 'leave'

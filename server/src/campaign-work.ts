@@ -1,8 +1,13 @@
 import { randomInt } from 'node:crypto'
 import type { Database } from '@vocator/plugin-kit/server'
 import type { Kysely } from 'kysely'
-import type { EmailSettings, RandomSettings, SplitSettings } from './campaign-content.ts'
+import type {
+  EmailSettings,
+  RandomSettings,
+  SplitSettings,
+} from './campaign-content.ts'
 import { elsePath } from './campaign-content.ts'
+import { createContactSteps, type ChangeTools } from './campaign-changes.ts'
 import { kindOfGiven } from './campaign-plugin-starts.ts'
 import { CannotGoOn, type Context, type RunTools, type StepResult } from './campaign-runs.ts'
 import {
@@ -15,10 +20,8 @@ import {
 import type { RuleGroup, Subject } from './rules.ts'
 import type { Sending, SendProblem } from './sending.ts'
 
-interface Options {
+interface Options extends ChangeTools {
   sending: Sending
-  rules: PluginRules
-  timeZone: () => Promise<string>
 }
 
 /** What a step does when it is the turn of someone. */
@@ -31,8 +34,16 @@ const ofPerson: SendProblem[] = ['no-address', 'recipient']
 const afterTry = 30_000
 
 /** What the steps of Vocator do. How they are made is in campaign-steps.ts. */
-export function createStepRuns({ sending, rules, timeZone }: Options): Record<string, StepRun> {
+export function createStepRuns({ sending, ...tools }: Options): Record<string, StepRun> {
+  const { rules, timeZone } = tools
+  const changes = Object.entries(createContactSteps(tools)).map(([type, work]) => [
+    type,
+    (async (settings, run) => ({
+      change: async (db, contactId) => void (await work(settings, { ...run, db, contactId })),
+    })) satisfies StepRun,
+  ])
   return {
+    ...Object.fromEntries(changes),
     async email({ email }: EmailSettings, { db, run, key, campaign, contactId }) {
       if (!email) throw new CannotGoOn('No email was chosen.')
       const { id, status, problem } = await sending.send({

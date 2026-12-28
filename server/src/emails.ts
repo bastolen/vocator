@@ -3,7 +3,7 @@ import { Router } from 'express'
 import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { isInBroadcast } from './broadcasts.ts'
-import { refuseWhileLive } from './campaign-live.ts'
+import { refuseWhileLive } from './campaign-uses.ts'
 import { record } from './activity.ts'
 import { Email } from './auth.ts'
 import {

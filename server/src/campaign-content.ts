@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { allSteps, fitTogether } from './campaign-paths.ts'
-import { storable, Words } from './email-content.ts'
+import { PlainParts, storable, Words } from './email-content.ts'
 import { Rules } from './rules.ts'
 
 /**
@@ -104,6 +104,55 @@ export const RandomSettings = z.object({
 })
 export type RandomSettings = z.infer<typeof RandomSettings>
 
+/** One field of the contact that a step changes. Empty while someone did not choose it yet. */
+const field = { field: Words(60) }
+const FieldChange = z.discriminatedUnion('how', [
+  z.object({
+    ...{ ...field, how: z.literal('set') },
+    value: z.union([Words(10_000), z.number(), z.boolean(), z.array(Words(200)).max(500)]).nullable(),
+  }),
+  /** For a text, with merge tags. */
+  z.object({ ...field, how: z.literal('text'), text: PlainParts }),
+  z.object({ ...field, how: z.literal('empty') }),
+  /** From something that came with the start, or from another field, such as `entry:course`. */
+  z.object({ ...field, how: z.literal('copy'), from: Words(200) }),
+  z.object({ ...field, how: z.literal('add'), amount: z.number().min(-1e9).max(1e9) }),
+  /** The day or the moment that it happens, with some days more or less. */
+  z.object({ ...field, how: z.literal('now'), days: z.int().min(-1000).max(1000) }),
+])
+export type FieldChange = z.infer<typeof FieldChange>
+export const FieldsSettings = z.object({ changes: z.array(FieldChange).max(20) })
+export type FieldsSettings = z.infer<typeof FieldsSettings>
+
+const Tags = z.array(Words(60)).max(50)
+export const TagsSettings = z.object({ add: Tags, remove: Tags })
+export type TagsSettings = z.infer<typeof TagsSettings>
+
+/** Always the same colleague, a few of them in turn, or nobody. */
+export const OwnerSettings = z.object({
+  way: z.enum(['one', 'turn', 'none']),
+  users: z
+    .array(z.uuid().toLowerCase())
+    .max(50)
+    .transform((users) => [...new Set(users)]),
+})
+export type OwnerSettings = z.infer<typeof OwnerSettings>
+
+export const SegmentSettings = z.object({
+  way: z.enum(['in', 'out']),
+  segment: z.uuid().toLowerCase().optional(),
+})
+export type SegmentSettings = z.infer<typeof SegmentSettings>
+
+export const SubscriptionSettings = z.object({
+  way: z.enum(['unsubscribed', 'subscribed']),
+  reason: Words(500).optional(),
+})
+export type SubscriptionSettings = z.infer<typeof SubscriptionSettings>
+
+export const NoteSettings = z.object({ text: PlainParts })
+export type NoteSettings = z.infer<typeof NoteSettings>
+
 /** The ids of the paths of a step of Vocator. */
 export const pathsOf = {
   split: ({ paths }: SplitSettings) => [...paths.map(({ id }) => id), elsePath],
@@ -112,12 +161,17 @@ export const pathsOf = {
 
 /** One of Vocator, or one of a plugin, such as `hello:greet`. */
 const StepType = z.union([
-  z.enum(['email', 'wait', 'split', 'random', 'leave']),
+  z.enum([
+    ...(['email', 'wait', 'split', 'random', 'leave'] as const),
+    ...(['fields', 'tags', 'owner', 'segment', 'subscription', 'note'] as const),
+  ]),
   z.string().regex(/^[a-z][a-z0-9-]{0,99}:[a-z][\w-]{0,99}$/i),
 ])
 const ownSettings: Record<string, z.ZodType> = {
   ...{ email: EmailSettings, wait: WaitSettings, leave: z.strictObject({}) },
   ...{ split: SplitSettings, random: RandomSettings },
+  ...{ fields: FieldsSettings, tags: TagsSettings, owner: OwnerSettings },
+  ...{ segment: SegmentSettings, subscription: SubscriptionSettings, note: NoteSettings },
 }
 
 const OneStep = z.object({

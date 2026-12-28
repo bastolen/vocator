@@ -126,7 +126,9 @@ export function timelineRouter({ db, allow, rules }: Options) {
             user,
           )
         : event.kind.startsWith('segment.')
-          ? withForm(withImport(details, imports), entries)
+          ? withCampaign(withForm(withImport(details, imports), entries), user)
+          : event.kind === 'note'
+            ? withCampaign(details, user)
           : event.kind.startsWith('email.')
             ? withBroadcast(withCampaign(withEmail(details, user), user), broadcasts)
             : details,

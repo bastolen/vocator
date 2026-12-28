@@ -8,8 +8,15 @@ import type {
   Database,
 } from '@vocator/plugin-kit/server'
 import type { Kysely } from 'kysely'
+import { changeProblems, say, tagsIn } from './campaign-changes.ts'
 import {
   EmailSettings,
+  FieldsSettings,
+  NoteSettings,
+  OwnerSettings,
+  SegmentSettings,
+  SubscriptionSettings,
+  TagsSettings,
   pathsOf,
   RandomSettings,
   SplitSettings,
@@ -60,6 +67,7 @@ export function createCampaignSteps(runs: Record<string, StepRun> = {}): Campaig
     ['split', split as StepWork<any>],
     ['random', random],
     ['leave', leave],
+    ...Object.entries(changes),
   ])
 
   async function ownProblems(
@@ -145,8 +153,6 @@ function onlyProblem(only?: Only) {
   if (!only.days.length) return 'no-days'
   if (Boolean(only.from) !== Boolean(only.to) || (only.from && only.from >= only.to)) return 'hours'
 }
-
-const say = (text: string, nl: string): CampaignStepProblem => ({ text, texts: { nl } })
 
 /** Sends an email that is published. */
 const email: StepWork<EmailSettings> = {
@@ -271,6 +277,36 @@ const random: StepWork<RandomSettings> = {
         `Samen moeten de paden 100% zijn. Nu zijn ze ${total}%.`,
       ),
     ]
+  },
+}
+
+/** The steps that change a contact. What they do is in campaign-changes.ts. */
+const changes: Record<string, StepWork<any>> = {
+  fields: {
+    settings: FieldsSettings,
+    findProblems: changeProblems.fields,
+    uses: ({ changes }: FieldsSettings) =>
+      changes.flatMap((change) => [
+        { type: 'field' as const, id: `contact:${change.field}` },
+        ...(change.how === 'copy' ? [{ type: 'field' as const, id: change.from }] : []),
+        ...(change.how === 'text' ? tagsIn(change.text) : []).map((id) => ({
+          ...{ type: 'field' as const, id },
+        })),
+      ]),
+  },
+  tags: { settings: TagsSettings, findProblems: changeProblems.tags },
+  owner: { settings: OwnerSettings, findProblems: changeProblems.owner },
+  segment: {
+    settings: SegmentSettings,
+    findProblems: changeProblems.segment,
+    uses: ({ segment }: SegmentSettings) => (segment ? [{ type: 'segment', id: segment }] : []),
+  },
+  subscription: { settings: SubscriptionSettings, findProblems: changeProblems.subscription },
+  note: {
+    settings: NoteSettings,
+    findProblems: changeProblems.note,
+    uses: ({ text }: NoteSettings) =>
+      text.flatMap((part) => (part.type === 'field' ? [{ type: 'field', id: part.field }] : [])),
   },
 }
 

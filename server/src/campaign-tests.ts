@@ -11,6 +11,7 @@ import type {
   SplitSettings,
   WaitSettings,
 } from './campaign-content.ts'
+import { changesContact } from './campaign-changes.ts'
 import type { Exits } from './campaign-exits.ts'
 import { closedRules, exitOf } from './campaign-history.ts'
 import { waysOf } from './campaign-paths.ts'
@@ -74,6 +75,8 @@ export interface TestDone {
   /** What the plugin of the step says that it would do. */
   text?: string
   texts?: Record<string, string>
+  /** The step would change something. */
+  isChange?: true
   /** A step of a plugin that says nothing about tests. */
   isSkipped?: true
 }
@@ -179,6 +182,10 @@ export function addTestRoutes(router: Router, options: Options) {
           path === undefined ? { ...done, choose: why } : { ...done, path }
         if (step.type === 'wait') return done
         if (step.type === 'leave') return { ...done, leave: true }
+        // It only says what the step is called. The contact stays as it is.
+        if (changesContact(step)) {
+          return { ...done, isChange: true }
+        }
         if (step.type === 'random') return chosen('chance')
         if (step.type === 'split') {
           const settings = step.settings as unknown as SplitSettings

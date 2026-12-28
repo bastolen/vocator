@@ -8,7 +8,7 @@ import type {
 import { Router } from 'express'
 import { sql, type ColumnType, type Generated, type Kysely, type RawBuilder } from 'kysely'
 import { z } from 'zod'
-import { refuseWhileLive } from './campaign-live.ts'
+import { refuseWhileLive } from './campaign-uses.ts'
 import { byPerson, recordBy, type By } from './by.ts'
 import { forgetValues } from './contact-events.ts'
 import {

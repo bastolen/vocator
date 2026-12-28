@@ -15,10 +15,10 @@ import {
 import {
   addLiveRoutes,
   readState,
-  refuseWhileLive,
   statusOf,
   type CampaignState,
 } from './campaign-live.ts'
+import { refuseWhileLive } from './campaign-uses.ts'
 import type { PauseReason } from './campaign-pauses.ts'
 import { givenSubjects, type PluginStart, type PluginStarts } from './campaign-plugin-starts.ts'
 import type { CampaignRuns } from './campaign-runs.ts'
@@ -353,7 +353,7 @@ export function campaignsRouter({
   })
 
   addLiveRoutes(router, {
-    ...{ db, allow, problemsOf, write, timeZone, startByHand: runs.startByHand },
+    ...{ db, allow, rules, problemsOf, write, timeZone, startByHand: runs.startByHand },
     usesOf: (content) => usesOf(steps, content),
   })
   addTestRoutes(router, {
