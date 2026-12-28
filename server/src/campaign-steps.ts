@@ -20,6 +20,7 @@ import {
   OwnerSettings,
   SegmentSettings,
   SubscriptionSettings,
+  SystemSettings,
   TagsSettings,
   pathsOf,
   RandomSettings,
@@ -35,6 +36,7 @@ import {
   type Same,
 } from './campaign-content.ts'
 import { allSteps, endsHere, followers, reachable } from './campaign-paths.ts'
+import { systemProblems, tagsOfSystem } from './campaign-system.ts'
 import { responseProblems, type FollowedEmail } from './campaign-responses.ts'
 import { isGoodCondition } from './form-conditions.ts'
 import { questionsIn } from './form-content.ts'
@@ -56,6 +58,8 @@ interface OwnTools extends CampaignStepTools {
   followed: (email: string) => Promise<FollowedEmail | undefined>
   /** The starts that plugins add. */
   starts: PluginStarts
+  /** The hosts that an administrator allows. */
+  hosts: string[]
 }
 
 /** The steps that a campaign can have. Those of Vocator are added in the same way as those of plugins. */
@@ -87,6 +91,7 @@ export function createCampaignSteps(runs: Record<string, StepRun> = {}): Campaig
     ['leave', other],
     ['start', other],
     ['colleague', colleague],
+    ['system', system as StepWork<any>],
     ...Object.entries(changes),
   ])
 
@@ -475,6 +480,14 @@ const colleague: StepWork<ColleagueSettings> = {
   },
   uses: ({ text }) =>
     text.flatMap((part) => (part.type === 'field' ? [{ type: 'field', id: part.field }] : [])),
+}
+
+/** Sends data to another system. */
+const system = {
+  settings: SystemSettings,
+  findProblems: (settings: SystemSettings, { db, hosts }: OwnTools) =>
+    systemProblems(settings, db, hosts),
+  uses: (settings: SystemSettings) => tagsOfSystem(settings).map((id) => ({ type: 'field', id })),
 }
 
 const afterLeave = (steps: CampaignStep[]): { next: string }[] => {

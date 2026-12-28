@@ -25,6 +25,8 @@ import type { PauseReason } from './campaign-pauses.ts'
 import { possibleOwners } from './contacts.ts'
 import { givenSubjects, type PluginStart, type PluginStarts } from './campaign-plugin-starts.ts'
 import type { CampaignRuns } from './campaign-runs.ts'
+import { addSecretRoutes, forgetUnused } from './campaign-secrets.ts'
+import type { Vault } from './secrets.ts'
 import { addTestRoutes } from './campaign-tests.ts'
 import { typesOf } from './form-entries.ts'
 import type { Mail } from './mail.ts'
@@ -167,6 +169,9 @@ interface Options {
   mail: Mail
   lineFor: LineFor
   following: EmailFollowing['current']
+  vault: Vault
+  /** The hosts that an administrator allows. */
+  hosts: () => Promise<string[]>
 }
 
 /** The routes of campaigns, at `/auth/api/campaigns`. */
@@ -180,6 +185,8 @@ export function campaignsRouter({
   timeZone,
   runs,
   following,
+  vault,
+  hosts,
   ...tools
 }: Options) {
   const router = Router()
@@ -422,6 +429,7 @@ export function campaignsRouter({
         .executeTakeFirst()
       if (!campaign) return
       await write(transaction, request, 'campaign.deleted', { id, name: campaign.name })
+      await forgetUnused(transaction)
     })
     response.json({ id })
   })
@@ -430,6 +438,7 @@ export function campaignsRouter({
     ...{ db, allow, rules, problemsOf, write, timeZone, startByHand: runs.startByHand },
     usesOf: (content) => usesOf(steps, content),
   })
+  addSecretRoutes(router, { db, allow, vault })
   addTestRoutes(router, {
     ...{ db, allow, steps, rules, problemsOf, timeZone, ...tools },
     ...{ momentFor: runs.momentFor, findExit: runs.findExit },
@@ -482,6 +491,7 @@ export function campaignsRouter({
     const tools = {
       ...{ db, fields, subjects, starts, timeZone: await timeZone() },
       followed: (email: string) => readFollowed(db, email, settings),
+      hosts: await hosts(),
     }
     return [
       ...problems,

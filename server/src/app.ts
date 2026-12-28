@@ -397,6 +397,7 @@ export async function createApp({
   const steps = createCampaignSteps(
     createStepRuns({
       ...{ sending, rules, timeZone: zone, fieldTypes, ways, maker, mail, publicUrl },
+      ...{ vault, hosts: allowedHosts.current },
     }),
   )
   const starts: PluginStarts = new Map()
@@ -426,6 +427,7 @@ export async function createApp({
   api.use('/campaigns', campaignsRouter({
     ...{ db, allow, steps, starts, questions, rules, timeZone: zone },
     ...{ runs: campaigns, maker, mail, lineFor, following: following.current },
+    ...{ vault, hosts: allowedHosts.current },
   }))
   api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources, (id) => startSources(db, questions, starts, id)))
   api.use('/pictures', picturesRouter({ db, allow }))

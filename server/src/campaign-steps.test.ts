@@ -5,7 +5,7 @@ import { createCampaignSteps } from './campaign-steps.ts'
 
 const tools = {
   ...{ db: undefined as never, fields: [], subjects: [], timeZone: 'Europe/Amsterdam' },
-  ...{ followed: async () => undefined, starts: new Map() },
+  ...{ followed: async () => undefined, starts: new Map(), hosts: [] },
 }
 
 test('a step of a plugin can split, with the paths that its settings say', async () => {

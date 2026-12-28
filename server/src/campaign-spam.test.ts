@@ -20,6 +20,7 @@ let admin: Send
 beforeAll(async () => {
   vocator = await startVocator({
     db,
+    env: { ALLOWED_HOSTS: 'shop.example' },
     async sendMail(mail) {
       if (failure) throw Object.assign(new Error('No mail today'), failure)
       mails.push(mail)
@@ -291,6 +292,10 @@ test('the route only has steps that work without a contact', async () => {
     return (await answer(admin(`${path}/${id}`))).problems.map(({ at, problem }: any) => [at, problem])
   }
   expect(await problems([])).toEqual([['spam', 'no-steps']])
+  const settings = { method: 'POST', address: text('https://shop.example/spam'), headers: [] }
+  expect(
+    await problems([step('s', 'system', { ...settings, format: 'json', content: text('{}') })]),
+  ).toEqual([])
   const owner = { to: 'owner', text: text('Hi'), language: 'en' }
   expect(
     await problems([
