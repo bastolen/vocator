@@ -5,10 +5,10 @@ import type {
   PluginContext,
   User,
 } from '@vocator/plugin-kit/server'
-import { Router, type Request } from 'express'
+import { Router } from 'express'
 import { sql, type ColumnType, type Generated, type Kysely, type RawBuilder } from 'kysely'
 import { z } from 'zod'
-import { record, type Kind } from './activity.ts'
+import { byPerson, recordBy, type By } from './by.ts'
 import { forgetValues } from './contact-events.ts'
 import {
   fieldGroupsRouter,
@@ -72,7 +72,7 @@ const Options = z
     message: 'Two options have the same value',
     params: { problem: 'same-value' },
   })
-const settings = {
+export const settings = {
   title: Filled(100),
   description: Line(500),
   required: z.boolean(),
@@ -84,16 +84,19 @@ const settings = {
   maxLength: z.int().min(1).max(10_000).nullable(),
   options: Options,
 }
-const Changed = z.object(settings).partial().extend({
-  groupId: z.uuid().optional(),
-  /** What comes in the place of an option that is gone: a value that stays, or nothing. */
-  replace: z.record(z.string(), z.string().nullable()).optional(),
-})
+export const ChangedField = z
+  .object(settings)
+  .partial()
+  .extend({
+    groupId: z.uuid().optional(),
+    /** What comes in the place of an option that is gone: a value that stays, or nothing. */
+    replace: z.record(z.string(), z.string().nullable()).optional(),
+  })
 const NewField = z
   .object(settings)
   .partial()
   .extend({ title: settings.title, name: FieldName, type: FieldType })
-const NewFieldOfPerson = NewField.extend({
+export const NewFieldOfPerson = NewField.extend({
   pluginType: z.string().max(200).optional(),
   /** The first group without it. */
   groupId: z.uuid().optional(),
@@ -139,75 +142,18 @@ export function contactFieldsRouter({ db, allow, fieldTypes, checkFew }: RouterO
 
   router.post('/', allow('fields.edit'), async (request, response) => {
     const field = NewFieldOfPerson.parse(request.body)
-    if (field.pluginType && fieldTypes.get(field.pluginType)?.base !== field.type) {
-      throw fail(400, `There is no type "${field.pluginType}".`, 'no-field-type')
-    }
-    if (standardNames.includes(field.name)) throw nameTaken()
-    checkSettings(field)
-    const { options = [], ...rest } = field
-    try {
-      const id = await db.transaction().execute(async (transaction) => {
-        const { id } = await transaction
-          .insertInto('contactFields')
-          .values({
-            ...rest,
-            searchable: rest.searchable ?? (rest.isUnique && !rest.sensitive) ?? false,
-            options: JSON.stringify(options),
-            groupId: await findGroup(transaction, field.groupId),
-            position: atTheEnd,
-          })
-          .returning('id')
-          .executeTakeFirstOrThrow()
-        await write(transaction, request, 'field.made', { id, name: field.title })
-        return id
-      })
-      response.status(201).json({ id })
-    } catch (error) {
-      if (isTaken(error)) throw nameTaken()
-      throw error
-    }
+    const id = await db
+      .transaction()
+      .execute((transaction) => addField(transaction, field, byPerson(request), fieldTypes))
+    response.status(201).json({ id })
   })
 
   router.patch('/:id', allow('fields.edit'), async (request, response) => {
     const { id } = Id.parse(request.params)
-    const { replace = {}, options, ...values } = Changed.parse(request.body)
-    await db.transaction().execute(async (transaction) => {
-      const old = await transaction
-        .selectFrom('contactFields')
-        .selectAll()
-        .where('id', '=', id)
-        .where('deletedAt', 'is', null)
-        .forUpdate()
-        .executeTakeFirst()
-      if (!old) throw noField()
-      // Whoever may not see the values could otherwise open them for themselves.
-      if (old.sensitive && values.sensitive === false && !maySeeSensitive(request.user)) {
-        throw notAllowed()
-      }
-      const field = { ...old, ...values, options: options ?? old.options }
-      checkSettings(field)
-      if (field.groupId !== old.groupId) await findGroup(transaction, field.groupId)
-      await transaction
-        .updateTable('contactFields')
-        .set({
-          ...values,
-          options: JSON.stringify(field.options),
-          ...(field.groupId !== old.groupId && { position: atTheEnd }),
-        })
-        .where('id', '=', id)
-        .execute()
-      if (options) await replaceOptions(transaction, old, options, replace, {
-          user: request.user,
-          sensitive: old.sensitive || field.sensitive,
-        })
-      if (field.sensitive && !old.sensitive) await forgetValues(transaction, old.name)
-      const searchChanged =
-        old.searchable !== field.searchable ||
-        old.sensitive !== field.sensitive ||
-        (field.searchable && options !== undefined)
-      if (searchChanged) await refreshSearch(transaction, old.name)
-      await write(transaction, request, 'field.changed', { id, name: field.title })
-    })
+    const change = ChangedField.parse(request.body)
+    await db
+      .transaction()
+      .execute((transaction) => changeField(transaction, id, change, byPerson(request)))
     // A unique field also says who is the same.
     await checkFew()
     response.json({ id })
@@ -236,21 +182,7 @@ export function contactFieldsRouter({ db, allow, fieldTypes, checkFew }: RouterO
 
   router.delete('/:id', allow('fields.delete'), async (request, response) => {
     const { id } = Id.parse(request.params)
-    await db.transaction().execute(async (transaction) => {
-      const field = await transaction
-        .updateTable('contactFields')
-        .set({ deletedAt: new Date() })
-        .where('id', '=', id)
-        .where('deletedAt', 'is', null)
-        .returning(['name', 'title', 'searchable'])
-        .executeTakeFirst()
-      if (!field) throw noField()
-      if (countUses(await findUses(transaction, field.name))) {
-        throw fail(409, 'Something still uses this field.', 'field-in-use')
-      }
-      if (field.searchable) await refreshSearch(transaction, field.name)
-      await write(transaction, request, 'field.deleted', { id, name: field.title })
-    })
+    await db.transaction().execute((transaction) => deleteField(transaction, id, byPerson(request)))
     await checkFew()
     response.json({ id })
   })
@@ -267,7 +199,7 @@ export function contactFieldsRouter({ db, allow, fieldTypes, checkFew }: RouterO
         .executeTakeFirst()
       if (!field) throw noField()
       if (field.searchable) await refreshSearch(transaction, field.name)
-      await write(transaction, request, 'field.restored', { id, name: field.title })
+      await recordBy(transaction, byPerson(request), 'field.restored', { id, name: field.title })
     })
     await checkFew()
     response.json({ id })
@@ -279,12 +211,104 @@ export function contactFieldsRouter({ db, allow, fieldTypes, checkFew }: RouterO
     await db.transaction().execute(async (transaction) => {
       const [title] = await erase(transaction, [id])
       if (title === undefined) throw noField()
-      await write(transaction, request, 'field.erased', { id, name: title })
+      await recordBy(transaction, byPerson(request), 'field.erased', { id, name: title })
     })
     response.json({ id })
   })
 
   return router
+}
+
+/** Makes a contact field, and gives its ID. Give it a transaction. */
+export async function addField(
+  db: Kysely<Database>,
+  field: z.infer<typeof NewFieldOfPerson>,
+  by: By,
+  fieldTypes: FieldTypes,
+) {
+  if (field.pluginType && fieldTypes.get(field.pluginType)?.base !== field.type) {
+    throw fail(400, `There is no type "${field.pluginType}".`, 'no-field-type')
+  }
+  if (standardNames.includes(field.name)) throw nameTaken()
+  checkSettings(field)
+  const { options = [], ...rest } = field
+  try {
+    const { id } = await db
+      .insertInto('contactFields')
+      .values({
+        ...rest,
+        searchable: rest.searchable ?? (rest.isUnique && !rest.sensitive) ?? false,
+        options: JSON.stringify(options),
+        groupId: await findGroup(db, field.groupId),
+        position: atTheEnd,
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow()
+    await recordBy(db, by, 'field.made', { id, name: field.title })
+    return id
+  } catch (error) {
+    if (isTaken(error)) throw nameTaken()
+    throw error
+  }
+}
+
+/** Changes what is given, and leaves the rest. Give it a transaction. */
+export async function changeField(
+  db: Kysely<Database>,
+  id: string,
+  { replace = {}, options, ...values }: z.infer<typeof ChangedField>,
+  by: By,
+) {
+  const old = await db
+    .selectFrom('contactFields')
+    .selectAll()
+    .where('id', '=', id)
+    .where('deletedAt', 'is', null)
+    .forUpdate()
+    .executeTakeFirst()
+  if (!old) throw noField()
+  // Whoever may not see the values could otherwise open them for themselves.
+  if (old.sensitive && values.sensitive === false && !maySeeSensitive(by.user)) throw notAllowed()
+  const field = { ...old, ...values, options: options ?? old.options }
+  checkSettings(field)
+  if (field.groupId !== old.groupId) await findGroup(db, field.groupId)
+  await db
+    .updateTable('contactFields')
+    .set({
+      ...values,
+      options: JSON.stringify(field.options),
+      ...(field.groupId !== old.groupId && { position: atTheEnd }),
+    })
+    .where('id', '=', id)
+    .execute()
+  if (options) {
+    const sensitive = old.sensitive || field.sensitive
+    await replaceOptions(db, old, options, replace, { by, sensitive })
+  }
+  if (field.sensitive && !old.sensitive) await forgetValues(db, old.name)
+  const searchChanged =
+    old.searchable !== field.searchable ||
+    old.sensitive !== field.sensitive ||
+    (field.searchable && options !== undefined)
+  if (searchChanged) await refreshSearch(db, old.name)
+  await recordBy(db, by, 'field.changed', { id, name: field.title })
+}
+
+/** Someone can still restore it for some time. Give it a transaction. */
+export async function deleteField(db: Kysely<Database>, id: string, by: By) {
+  const field = await db
+    .updateTable('contactFields')
+    .set({ deletedAt: new Date() })
+    .where('id', '=', id)
+    .where('deletedAt', 'is', null)
+    .returning(['name', 'title', 'searchable'])
+    .executeTakeFirst()
+  if (!field) throw noField()
+  if (countUses(await findUses(db, field.name))) {
+    throw fail(409, 'Something still uses this field.', 'field-in-use')
+  }
+  if (field.searchable) await refreshSearch(db, field.name)
+  await recordBy(db, by, 'field.deleted', { id, name: field.title })
 }
 
 export const readFields = (db: Kysely<Database>) =>
@@ -458,7 +482,7 @@ async function replaceOptions(
   { name, type, options: before }: { name: string; type: FieldType; options: Option[] },
   after: Option[],
   replace: Record<string, string | null>,
-  { user, sensitive }: { user: User; sensitive: boolean },
+  { by, sensitive }: { by: By; sensitive: boolean },
 ) {
   /** Every contact that it changes gets a line in the timeline. */
   const told = (update: RawBuilder<unknown>) =>
@@ -468,7 +492,9 @@ async function replaceOptions(
           new.fields -> ${name}::text as after
       )
       insert into contact_events (contact_id, kind, user_id, user_name, details)
-      select id, 'contact.changed', ${user.id}, ${user.name}, jsonb_build_object(
+      select id, 'contact.changed', ${by.userId ?? null}::uuid,
+        (select name from users where id = ${by.userId ?? null}::uuid),
+        ${JSON.stringify(by.app ? { app: by.app } : {})}::jsonb || jsonb_build_object(
         'reason', 'option',
         'fields', jsonb_build_object(${name}::text, ${
           sensitive ? sql`null` : sql`jsonb_build_array(before, after)`
@@ -562,13 +588,6 @@ async function findUses(db: Kysely<Database>, name: string) {
 
 const countUses = ({ emails, patterns, segments, rules }: Awaited<ReturnType<typeof findUses>>) =>
   emails.length + patterns.length + segments.length + rules
-
-const write = (
-  db: Kysely<Database>,
-  { user, ip }: Request,
-  kind: Kind,
-  subject: { id: string; name: string },
-) => record(db, { kind, userId: user.id, subject, address: ip })
 
 const noField = () => fail(404, 'This field does not exist.', 'no-field')
 const nameTaken = () => fail(409, 'There is already a field with this name.', 'field-name-taken')

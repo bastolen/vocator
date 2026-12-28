@@ -64,13 +64,14 @@ export async function mergeSegments(
 
     if (choice && choice.contactId === oldId) {
       const { included, chosenBy, chosenAt } = choice
+      const chosenApp = choice.chosenApp && JSON.stringify(choice.chosenApp)
       await db
         .insertInto('segmentChoices')
-        .values({ segmentId, contactId, included, chosenBy, chosenAt })
+        .values({ segmentId, contactId, included, chosenBy, chosenApp, chosenAt })
         .onConflict((conflict) =>
           conflict
             .columns(['segmentId', 'contactId'])
-            .doUpdateSet({ included, chosenBy, chosenAt }),
+            .doUpdateSet({ included, chosenBy, chosenApp, chosenAt }),
         )
         .execute()
     }

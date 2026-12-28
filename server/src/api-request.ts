@@ -40,6 +40,20 @@ export function readCursor<Place>(after: string | undefined, schema: z.ZodType<P
   }
 }
 
+const mainNames: Record<string, string> = {
+  ...{ first_name: 'firstName', last_name: 'lastName', external_id: 'externalId' },
+  ...{ email: 'email', phone: 'phone' },
+}
+
+/** How the API calls a field of a contact, such as `firstName` or `fields.favorite_course`. */
+export const fieldToApi = (name: string) => mainNames[name] ?? `fields.${name}`
+
+/** The name in Vocator, or nothing when this cannot be a field. It can still be one that is not there. */
+export const fieldFromApi = (path: string) =>
+  path.startsWith('fields.')
+    ? path.slice('fields.'.length)
+    : Object.keys(mainNames).find((name) => mainNames[name] === path)
+
 export type ApiTools = ReturnType<typeof apiTools>
 
 /** What the requests of Vocator itself need. The documentation makes these without a database. */
@@ -48,13 +62,19 @@ export const apiTools = ({
   fieldTypes = new Map(),
   ways = new Map(),
   rules = new Map(),
+  country = async () => undefined,
+  checkFew = async () => {},
 }: {
   publicUrl?: string
   fieldTypes?: FieldTypes
   ways?: PluginWays
   rules?: PluginRules
+  /** Of phone numbers without a country code, when the contact has no country. */
+  country?: () => Promise<string | undefined>
+  /** Looks for duplicates right away, when that is little work. */
+  checkFew?: () => Promise<void>
 }) => ({
-  ...{ fieldTypes, ways, rules, pageSize },
+  ...{ fieldTypes, ways, rules, country, checkFew, pageSize },
   /** Makes an answer of rows, of which there is one more than fits when there is a next page. */
   page<Row, Item>(
     rows: Row[],

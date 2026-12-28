@@ -46,7 +46,7 @@ This one is at `/api/v1/plugins/hello/greetings`.
 | Setting | What it is for |
 | --- | --- |
 | `method` and `path` | A path can have parts such as `/greetings/{id}` |
-| `permission` | What the app needs, or `null` when every app may do it |
+| `permission` | What the app needs, or `null` when every app may do it. With a list, it needs all of them |
 | `title` and `description` | For the documentation, in English |
 | `params`, `query` and `body` | What can be in the path, after the `?` and in the JSON. Anything else is refused with `check-input` |
 | `answer` | What comes back. What is not in it never leaves Vocator. Without it, the answer is empty, with status 204 |
@@ -64,6 +64,8 @@ Good to know:
 - An app sees the items of everyone, so there is no `reach`.
 - To refuse something, throw an error with a `status` from 400 to 499, a `code` and a message in English.
   Any other error becomes `server-error`, and its message only goes to the log of the server.
+- To send an email or ask another system something, give `afterwards` a function. It runs once the change is saved, and not
+  after an error. The app waits for it. When it fails, that is only in the log of the server.
 - `app` says which app it is. Write its name down when you change something, so people can see where it
   came from.
 

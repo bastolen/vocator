@@ -17,6 +17,9 @@ const groups = listPermissions([])
 const plugin = { id: 'shop', title: 'Shop' }
 const Tag = z.object({ name: z.string().min(2).describe('What people read.') })
 
+/** What happened after a change was saved. */
+const later: string[] = []
+
 /** Requests as a plugin adds them. They use the table with tags. */
 const requests: Record<string, ApiRequest> = {
   'tags.list': apiRequest({
@@ -35,16 +38,26 @@ const requests: Record<string, ApiRequest> = {
     ...{ title: 'Make a tag', description: 'Makes a tag.' },
     body: Tag,
     answer: Tag.extend({ id: z.uuid() }),
-    async run({ db, body }) {
+    async run({ db, body, afterwards }) {
       const tag = await db
         .insertInto('tags')
         .values(body)
         .returning(['id', 'name'])
         .executeTakeFirstOrThrow()
+      afterwards(async () => {
+        later.push(body.name)
+        if (body.name === 'late') throw new Error('Too late to undo')
+      })
       if (body.name === 'refused') throw fail(409, 'Not this one.', 'shop-tag')
       if (body.name === 'broken') throw new Error('A secret detail')
       return tag
     },
+  }),
+  'tags.both': apiRequest({
+    ...{ method: 'GET', path: '/both', permission: ['contacts.view', 'contacts.edit'] },
+    ...{ title: 'Both', description: 'Needs two permissions.' },
+    answer: z.object({ ok: z.boolean() }),
+    run: async () => ({ ok: true }),
   }),
   'tags.look': apiRequest({
     ...{ method: 'GET', path: '/looks/{name}', permission: null, unlimited: true },
@@ -118,6 +131,28 @@ test('an app needs the permission of each request', async () => {
     ...{ code: 'not-allowed', detail: expect.stringContaining('"contacts.edit"') },
   })
   expect(await names()).not.toContain('Nope')
+})
+
+test('a request can need several permissions', async () => {
+  expect((await call('/both')).status).toBe(200)
+  const refused = await call('/both', {}, readKey)
+  expect(refused.status).toBe(403)
+  expect((await refused.json()).detail).toContain('"contacts.edit"')
+})
+
+test('what comes afterwards runs once, only after a change that is saved, and cannot break it', async () => {
+  const log = vi.spyOn(console, 'error').mockImplementation(() => {})
+  later.length = 0
+  const again = { 'Idempotency-Key': 'afterwards' }
+  expect((await post({ name: 'early' }, again)).status).toBe(201)
+  expect((await post({ name: 'early' }, again)).status).toBe(201)
+  expect((await post({ name: 'refused' })).status).toBe(409)
+  expect((await post({ name: 'late' })).status).toBe(201)
+  expect(later).toEqual(['early', 'late'])
+  expect(await names()).toContain('late')
+  expect(log).toHaveBeenCalledOnce()
+  log.mockRestore()
+  await db.deleteFrom('tags').execute()
 })
 
 test('a request that is not limited still works above the limit', async () => {

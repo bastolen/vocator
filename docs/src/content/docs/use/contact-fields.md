@@ -11,6 +11,8 @@ fields, under **Settings**, then **Contact fields**. Vocator starts with **City*
 
 ## Add a field
 
+An [app](../api/fields.md) with the permissions for it can add and change fields too.
+
 Choose **New field**.
 
 | Setting | What it is for |

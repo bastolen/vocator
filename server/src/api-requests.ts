@@ -1,7 +1,10 @@
 import type { ApiRequest } from '@vocator/plugin-kit/server'
 import { z } from 'zod'
 import { contactRequests } from './api-contacts.ts'
+import { duplicateRuleRequests } from './api-duplicate-rules.ts'
+import { fieldRequests } from './api-fields.ts'
 import { apiRequest, type ApiTools } from './api-request.ts'
+import { segmentRequests } from './api-segments.ts'
 
 const App = z.object({
   id: z.uuid(),
@@ -50,4 +53,7 @@ export const coreRequests = (
     run: async () => (await describe()) as Record<string, unknown>,
   }),
   ...contactRequests(tools),
+  ...fieldRequests(tools),
+  ...segmentRequests(tools),
+  ...duplicateRuleRequests(tools),
 })
