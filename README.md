@@ -46,7 +46,7 @@ administrator.
 - **Develop:** [run the code](docs/src/content/docs/develop/start.md) and
   [find your way in it](docs/src/content/docs/develop/structure.md)
 
-`pnpm docs` shows all of it as a website, with search.
+`pnpm run docs` shows all of it as a website, with search.
 
 ## Contributing
 

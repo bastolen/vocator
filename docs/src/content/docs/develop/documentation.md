@@ -9,7 +9,7 @@ These pages are Markdown files in `docs/src/content/docs`, so you can read them 
 site is made with [Starlight](https://starlight.astro.build).
 
 ```bash
-pnpm docs
+pnpm run docs
 ```
 
 The site is now at http://localhost:4110. **Edit page** under a page leads to its file.
