@@ -70,7 +70,10 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # With Storybook in it. Also fails on a broken link between pages.
+      - name: Build Storybook
+        run: pnpm storybook:build
+
+      # Also fails on a broken link between pages.
       - name: Build the documentation
         run: pnpm docs:build
 
