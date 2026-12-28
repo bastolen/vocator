@@ -14,13 +14,15 @@ export type Kind =
   | 'tags'
   | 'owner'
   | 'segment'
+  | 'campaign'
 
 /** Something that a rule can be about. */
 export interface Subject {
   /**
    * `contact:city` for a field, `hello:greetings` for a rule of a plugin, and one word for what else
    * Vocator knows: `tags`, `owner`, `segment`, `added`, `activity`, and `unsubscribed` and
-   * `blocked` with their `-reason`.
+   * `blocked` with their `-reason`. Only in a campaign, there is also `entry:course` for an answer, and
+   * `campaign` and `campaign-done` for other campaigns.
    */
   on: string
   kind: Kind
@@ -35,6 +37,8 @@ export interface Subject {
   always?: true
   /** It is only compared with days that someone chose, and never with today. */
   fixed?: true
+  /** It can be compared with a field of the contact, such as an answer in a campaign. */
+  comparable?: true
   /** The title of the plugin that added it. */
   plugin?: { title: string; titles: Record<string, string> }
 }
@@ -45,7 +49,7 @@ export const Operator = z.enum([
   ...(['today', 'last', 'next', 'longer-ago', 'on', 'before', 'after'] as const),
   ...(['yearly-today', 'yearly-next'] as const),
   ...(['any', 'all', 'none'] as const),
-  ...(['filled', 'empty'] as const),
+  ...(['same', 'differs', 'filled', 'empty'] as const),
 ])
 export type Operator = z.infer<typeof Operator>
 
@@ -125,7 +129,11 @@ const byKind: Record<Kind, Operator[]> = {
   tags: ['any', 'all', 'none', ...known],
   owner: ['any', 'none', ...known],
   segment: ['any', 'none'],
+  campaign: ['any', 'none'],
 }
+/** With a field of the contact, of the same kind. */
+export const comparing: Operator[] = ['same', 'differs']
+const canCompare: Kind[] = ['text', 'number', 'date', 'yes-no', 'choice']
 
 /** What a rule about this can say, in the order of the list. */
 export const operatorsOf = ({
@@ -133,18 +141,26 @@ export const operatorsOf = ({
   past,
   always,
   fixed,
-}: Pick<Subject, 'kind' | 'past' | 'always' | 'fixed'>) =>
-  byKind[kind].filter(
+  comparable,
+}: Pick<Subject, 'kind' | 'past' | 'always' | 'fixed' | 'comparable'>) => [
+  ...byKind[kind].filter(
     (operator) =>
       !(past && operator === 'next') &&
       !(always && known.includes(operator)) &&
       !(fixed && aboutToday.includes(operator)),
-  )
+  ),
+  ...(comparable && canCompare.includes(kind) ? comparing : []),
+]
+
+/** The contact field that a rule compares an answer with, such as `contact:city`. */
+export const comparedWith = ({ is, value }: Rule) =>
+  comparing.includes(is) && typeof value === 'string' ? value : undefined
 
 /** What someone fills in after the operator. */
-export type Input = 'nothing' | 'text' | 'number' | 'numbers' | 'count' | 'day' | 'days' | 'list'
+export type Input = 'nothing' | 'text' | 'number' | 'numbers' | 'count' | 'day' | 'days' | 'list' | 'field'
 
 export function inputOf(kind: Kind, operator: Operator): Input | 'yes-no' {
+  if (comparing.includes(operator)) return 'field'
   if (['filled', 'empty', 'today', 'yearly-today'].includes(operator)) return 'nothing'
   if (['last', 'next', 'longer-ago', 'yearly-next'].includes(operator)) return 'count'
   if (['any', 'all', 'none'].includes(operator)) return 'list'
@@ -164,6 +180,7 @@ const inputs: Record<ReturnType<typeof inputOf>, z.ZodType> = {
   day: Day,
   days: z.tuple([Day, Day]).refine(([from, to]) => from <= to),
   list: z.array(z.string().min(1)).min(1),
+  field: z.string().startsWith('contact:'),
   'yes-no': z.boolean(),
 }
 
@@ -171,6 +188,6 @@ const inputs: Record<ReturnType<typeof inputOf>, z.ZodType> = {
 export function isComplete({ is, value }: Rule, subject: Subject | undefined) {
   if (!subject || !operatorsOf(subject).includes(is)) return false
   const input = inputOf(subject.kind, is)
-  const ofIds = input === 'list' && ['tags', 'owner', 'segment'].includes(subject.kind)
+  const ofIds = input === 'list' && ['tags', 'owner', 'segment', 'campaign'].includes(subject.kind)
   return (ofIds ? Ids : inputs[input]).safeParse(value).success
 }

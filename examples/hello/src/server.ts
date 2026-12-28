@@ -1,5 +1,5 @@
-import type { ServerPlugin } from '@vocator/plugin-kit/server'
-import { sql, type Generated } from 'kysely'
+import type { Database, ServerPlugin } from '@vocator/plugin-kit/server'
+import { sql, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { countdownBlock } from './countdown-block.ts'
 import { greetStep } from './greet-step.ts'
@@ -52,7 +52,22 @@ const plugin: ServerPlugin = async ({
   addPageBlock('greeting', greetingOnPage)
   addPageBlock('countdown', countdownBlock)
   addEmailPattern('welcome', welcomePattern)
-  addCampaignStep('greet', greetStep)
+
+  /** Counts a greeting, and adds it to the timeline of each contact. */
+  async function greet(
+    db: Kysely<Database>,
+    contactIds: string[],
+    event: { userId?: string; detail?: string; why?: string },
+  ) {
+    await sql`
+      insert into hello_contacts (contact_id, greetings)
+      select id, 1 from unnest(${contactIds}::uuid[]) id
+      on conflict (contact_id) do update set greetings = hello_contacts.greetings + 1`.execute(db)
+    for (const contactId of contactIds) {
+      await addContactEvent(db, { contactId, kind: 'greeted', ...event })
+    }
+  }
+  addCampaignStep('greet', greetStep(greet))
 
   // Fills in {{greeting:from}}: who greeted this contact last. It gives nothing for someone who was never
   // greeted, and the email then has the words for when it is empty.
@@ -129,15 +144,7 @@ const plugin: ServerPlugin = async ({
   })
 
   // For the contacts that someone selects in the list.
-  addContactAction('greet', async (db, { contactIds, userId }) => {
-    await sql`
-      insert into hello_contacts (contact_id, greetings)
-      select id, 1 from unnest(${contactIds}::uuid[]) id
-      on conflict (contact_id) do update set greetings = hello_contacts.greetings + 1`.execute(db)
-    for (const contactId of contactIds) {
-      await addContactEvent(db, { contactId, kind: 'greeted', userId })
-    }
-  })
+  addContactAction('greet', (db, { contactIds, userId }) => greet(db, contactIds, { userId }))
 
   // After someone sent a form. It only gets the forms where a colleague added this action.
   addFormAction('greet', async (db, { contactId, settings }) => {

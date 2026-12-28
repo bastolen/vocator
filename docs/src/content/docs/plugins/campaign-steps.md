@@ -9,10 +9,6 @@ A plugin can add steps to [campaigns](../use/campaigns.md). They are next to the
 way. Vocator does the name of a step, when it happens, the dragging, the keyboard and undo.
 [examples/hello](https://github.com/bastolen/vocator/tree/main/examples/hello) has a step that you can copy.
 
-:::note
-Campaigns cannot go live yet. What your step does for a contact gets a function of its own when they can.
-:::
-
 ## The name
 
 ```json title="package.json"
@@ -76,6 +72,9 @@ const plugin: ServerPlugin = ({ addCampaignStep }) => {
     settings: z.object({ course: z.string() }),
     findProblems: ({ course }) =>
       course ? [] : [{ text: 'Choose a course.', texts: { nl: 'Kies een cursus.' } }],
+    async run({ course }, { contactId, key }) {
+      await courses.enroll({ course, contact: contactId, reference: key })
+    },
   })
 }
 ```
@@ -83,14 +82,32 @@ const plugin: ServerPlugin = ({ addCampaignStep }) => {
 | Part | What it is for |
 | --- | --- |
 | `settings` | Checks what is stored, such as with [Zod](https://zod.dev). It also has to accept a step that is not finished |
+| `run` | What the step does for one contact, see [For a contact](#for-a-contact) |
 | `findProblems` | What someone still has to do. It gets `db` and the same `fields` as on the screen |
 | `paths` | For a step that splits, see [Paths](#paths) |
-| `uses` | The emails, forms, segments and contact fields that the step needs, such as `[{ type: 'email', id }]`. Vocator then warns before someone deletes one |
+| `uses` | The emails, forms, segments, contact fields and other campaigns that the step needs, such as `[{ type: 'email', id }]`. Vocator then warns before someone deletes one |
 
 :::caution
 When you change the settings in a new version of your plugin, keep accepting the old ones. They are in campaigns that
 people made before.
 :::
+
+## For a contact
+
+The command [`campaign:run`](../install/commands.md#do-the-steps-of-campaigns) calls `run` when it is the turn of someone.
+It gets the settings and:
+
+| Part | What it is for |
+| --- | --- |
+| `db` | The database |
+| `contactId` | Who it is |
+| `campaign` | The `id` and the `name` of the campaign |
+| `values` | The answers of the form as they were at the start, such as `entry:course` |
+| `key` | A text that is different for each step of each person |
+
+When `run` throws an error, Vocator tries again later, for a day at most. When a server stops halfway, `run` can happen
+twice for the same person. Give the `key` to another system, so that it does something only once. Without `run`, people go
+right on to the next step.
 
 ## Paths
 
@@ -109,6 +126,8 @@ On the server, it only gives the ids, in the same order:
 ```ts title="src/server.ts"
 paths: ({ courses }) => [...courses.map(({ id }) => id), 'else'],
 ```
+
+`run` says which path someone takes, with `return { path: 'else' }`. A step that splits needs `run`.
 
 An id has letters, numbers, `-` and `_`, up to 40 of them. Keep the id of a path the same when someone changes its name,
 because the steps on it belong to that id. A path that is not there any more goes away with its steps.

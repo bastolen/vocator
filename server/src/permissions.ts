@@ -169,6 +169,14 @@ export const corePermissions: PermissionGroup[] = [
         descriptions: { nl: 'Campagnes maken, wijzigen en kopiëren.' },
       },
       {
+        ...{ key: 'campaigns.run', title: 'Run', titles: { nl: 'Uitvoeren' } },
+        ...{ owned: false, needs: 'campaigns.view' },
+        description: 'Put campaigns live and stop them. With emails in it, this also needs Send for emails.',
+        descriptions: {
+          nl: 'Campagnes live zetten en stoppen. Met e-mails erin is ook Versturen voor e-mails nodig.',
+        },
+      },
+      {
         ...{ key: 'campaigns.delete', ...usualTitles.delete!, owned: false, needs: 'campaigns.view' },
         description: 'Delete campaigns for good.',
         descriptions: { nl: 'Campagnes definitief verwijderen.' },

@@ -11,16 +11,37 @@ import { ContactTimeline } from './timeline.tsx'
 let stop = () => {}
 afterEach(() => stop())
 
-const counts = { all: 9, people: 1, notes: 2, changes: 3, segments: 4, emails: 2, forms: 1, plugins: 0 }
+const counts = {
+  all: 9,
+  people: 1,
+  notes: 2,
+  changes: 3,
+  segments: 4,
+  campaigns: 1,
+  emails: 2,
+  forms: 1,
+  plugins: 0,
+}
+
+const course = { on: 'entry:course', kind: 'text', title: 'Course', titles: {}, options: [] }
+const choices = {
+  emails: [{ id: 'hello', name: 'Your brochure', published: true }],
+  forms: [{ id: 'f', name: 'Brochure', published: true, fields: [], subjects: [course] }],
+  ...{ contact: [], timeZone: 'UTC' },
+}
 
 function open(events: object[]) {
   vi.spyOn(window, 'fetch').mockImplementation(async (url) =>
     Response.json(
-      String(url).includes('/events')
-        ? { events, more: false, counts }
-        : String(url).includes('/emails/')
-          ? { ...{ name: 'Welcome', version: 2, to: 'anna@example.com' }, ...sentBefore }
-          : [],
+      String(url).endsWith('/campaigns/choices')
+        ? choices
+        : String(url).endsWith('/campaigns/about')
+          ? { subjects: [], tags: [], owners: [], segments: [] }
+          : String(url).includes('/events')
+            ? { events, more: false, counts }
+            : String(url).includes('/emails/')
+              ? { ...{ name: 'Welcome', version: 2, to: 'anna@example.com' }, ...sentBefore }
+              : [],
     ),
   )
   const place = document.body.appendChild(document.createElement('div'))
@@ -66,7 +87,7 @@ test.each<[string, Cause, string | null, string]>([
     ...{ segmentId: 's', segment: 'Course', cause },
     ...(cause === 'import' && { import: { id: 'i', name: 'students.csv' } }),
   }
-    open([event({ kind: `segment.${move}`, userName, details })])
+  open([event({ kind: `segment.${move}`, userName, details })])
   const title = move === 'joined' ? 'Joined the segment' : 'Left the segment'
   await expect.element(page.getByText(new RegExp(`^${title}`))).toBeVisible()
   expect(plain()).toContain(`${title} Course`)
@@ -130,7 +151,9 @@ test('an old event without a cause says so, and the filter has counts', async ()
   await expect.element(page.getByText('Added to contacts')).toBeVisible()
   await expect.element(page.getByText('Not recorded')).toBeVisible()
   await button(/^Show:/).click()
-  await expect.element(page.getByRole('menuitemradio', { name: 'Done by people (1)' })).toBeVisible()
+  await expect
+    .element(page.getByRole('menuitemradio', { name: 'Done by people (1)' }))
+    .toBeVisible()
 })
 
 test('names the app that did something with the API', async () => {
@@ -147,7 +170,13 @@ test('names the app that did something with the API', async () => {
 
 test('a form shows the answers, what changed, and a link to the entry', async () => {
   const answers = [
-    { name: 'email', title: 'Your email', type: 'email', value: 'anna@example.com', notKept: false },
+    {
+      name: 'email',
+      title: 'Your email',
+      type: 'email',
+      value: 'anna@example.com',
+      notKept: false,
+    },
     { name: 'site', title: 'Website', type: 'url', value: 'https://spam.example', notKept: false },
     { name: 'health', title: 'Health', type: 'text', value: null, notKept: false },
   ]
@@ -222,4 +251,41 @@ test('a click says which link, and a program that checks links is no person', as
   expect(plain()).toContain('Email News opened')
   expect(plain().match(/The contact/g)).toHaveLength(2)
   expect(plain()).not.toContain('Not recorded')
+})
+
+test('a run of a campaign folds open, with which path it took and why', async () => {
+  const rules = { match: 'all', rules: [{ on: 'entry:course', is: 'is', value: 'Pottery' }] }
+  const split = {
+    ...{ id: 'split', type: 'split', name: 'Pottery?' },
+    settings: { paths: [{ id: 'yes', rules }] },
+    paths: [
+      { id: 'yes', steps: [] },
+      { id: 'else', steps: [] },
+    ],
+  }
+  const at = '2026-12-02T10:00:00Z'
+  const email = { id: 'email', type: 'email', settings: { email: 'hello' } }
+  open([
+    event({
+      kind: 'campaign.started',
+      details: {
+        campaign: { id: 'c', name: 'Follow-up', run: 'r' },
+        form: { id: 'f', name: 'Brochure', entry: 'e' },
+      },
+      run: {
+        ...{ campaign: 'c', version: 1, form: 'f', endedAt: at, reason: 'end' },
+        ...{ failed: false, isAtEnd: false },
+        steps: [
+          { at, step: split, path: 'yes' },
+          { at, step: email, status: 'failed', problem: 'no-address' },
+        ],
+      },
+    }),
+  ])
+  await expect.element(page.getByText(/Started the campaign/)).toBeVisible()
+  expect(plain()).toContain('Went through the whole campaign')
+  await button(/Show steps/).click()
+  await vi.waitFor(() => expect(plain()).toContain('Took the path Yes: Course is Pottery'))
+  expect(plain()).toContain('Your brochure')
+  expect(plain()).toContain('The contact had no email address.')
 })

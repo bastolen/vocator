@@ -4,6 +4,7 @@ import {
   FunnelSimpleIcon,
   HashIcon,
   ListBulletsIcon,
+  PathIcon,
   PlusIcon,
   PuzzlePieceIcon,
   QuestionIcon,
@@ -57,11 +58,11 @@ export const noRules: RuleGroup = { match: 'all', rules: [] }
 const icons: Record<Kind, Icon> = {
   ...{ text: TextTIcon, number: HashIcon, date: CalendarBlankIcon, 'date-time': CalendarBlankIcon },
   ...{ 'yes-no': CheckSquareIcon, choice: ListBulletsIcon, choices: ListBulletsIcon },
-  ...{ tags: TagIcon, owner: UserIcon, segment: FunnelSimpleIcon },
+  ...{ tags: TagIcon, owner: UserIcon, segment: FunnelSimpleIcon, campaign: PathIcon },
 }
 
 /** The words for what a rule is about. Fields and plugins bring their own title. */
-function useTitleOf() {
+export function useTitleOf() {
   const text = useWords(segmentWords)
   const contact = useWords(contactWords)
   const own = useWords(words)
@@ -73,6 +74,7 @@ function useTitleOf() {
     ...{ added: text.added, activity: text.activity, segment: text.segment },
     ...{ unsubscribed: stops.unsubscribed, 'unsubscribed-reason': stops.unsubscribedReason },
     ...{ blocked: stops.blocked, 'blocked-reason': stops.blockedReason },
+    ...{ campaign: text.inCampaign, 'campaign-done': text.throughCampaign },
   }
   return ({ on, title }: Subject) => title || titles[on] || on
 }
@@ -364,6 +366,7 @@ function Value({
   onChange: (value?: RuleValue) => void
 }) {
   const text = useWords(segmentWords)
+  const titleOf = useTitleOf()
   const wrong = (isEmpty: boolean) => {
     if (isWrong) return isEmpty ? text.notFinished : text.notRight
   }
@@ -463,6 +466,30 @@ function Value({
           />
         </>
       )
+    case 'field': {
+      const fields = about.subjects.filter(
+        ({ on, kind }) => on.startsWith('contact:') && kind === subject.kind,
+      )
+      const isGone = value !== undefined && !fields.some(({ on }) => on === value)
+      return (
+        <span className="w-64 max-sm:w-full">
+          <ChoiceField
+            {...shared}
+            label={text.contactField}
+            placeholder={text.chooseField}
+            value={String(value ?? '')}
+            options={[
+              ...fields.map((field) => ({
+                value: field.on,
+                label: text.ofContact(`\u2068${titleOf(field)}\u2069`),
+              })),
+              ...(isGone ? [{ value: String(value), label: text.unknown }] : []),
+            ]}
+            onChange={onChange}
+          />
+        </span>
+      )
+    }
     case 'yes-no':
       return (
         <SelectField

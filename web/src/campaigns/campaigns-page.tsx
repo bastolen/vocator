@@ -9,7 +9,6 @@ import {
   Page,
   SearchField,
   SelectField,
-  Status,
   TextLink,
   useLanguage,
   useWords,
@@ -24,6 +23,7 @@ import { usePhone } from '../use-phone.ts'
 import { useWhen } from '../when.ts'
 import { words } from '../words.ts'
 import { CampaignMenu } from './campaign-menu.tsx'
+import { CampaignStatus, type State } from './live.tsx'
 import { campaignWords } from './words.ts'
 
 interface Row {
@@ -31,6 +31,9 @@ interface Row {
   name: string
   changedAt: string
   changedBy: string | null
+  status: State['status']
+  /** How many contacts are in it now. */
+  peopleNow: number
   /** How many. */
   steps: number
   shape: Shape
@@ -110,7 +113,8 @@ export function CampaignsPage() {
               {rows.length ? (
                 <ul className="grid grid-cols-3 gap-5 max-xl:grid-cols-2 max-md:grid-cols-1">
                   {rows.map((campaign) => {
-                    const { id, name, steps, shape, changedAt, changedBy } = campaign
+                    const { id, name, steps, shape, status, peopleNow } = campaign
+                    const { changedAt, changedBy } = campaign
                     return (
                       <li key={id} className="grid">
                         <Card className="relative flex flex-col hover:shadow-[0_0_0_1px_var(--color-control-border)]">
@@ -137,7 +141,10 @@ export function CampaignsPage() {
                             )}
                           </p>
                           <div className="mt-auto flex items-center justify-between pt-4">
-                            <Status tone="draft">{text.draft}</Status>
+                            <span className="flex flex-wrap items-center gap-x-3 text-small">
+                              <CampaignStatus status={status} />
+                              {peopleNow > 0 && text.peopleNow(peopleNow, number(peopleNow))}
+                            </span>
                             <span className="relative -me-2 -mb-2">
                               <CampaignMenu
                                 campaign={campaign}

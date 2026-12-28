@@ -8,6 +8,7 @@ import type {
 import { Router } from 'express'
 import { sql, type ColumnType, type Generated, type Kysely, type RawBuilder } from 'kysely'
 import { z } from 'zod'
+import { refuseWhileLive } from './campaign-live.ts'
 import { byPerson, recordBy, type By } from './by.ts'
 import { forgetValues } from './contact-events.ts'
 import {
@@ -308,6 +309,7 @@ export async function deleteField(db: Kysely<Database>, id: string, by: By) {
   if (countUses(await findUses(db, field.name))) {
     throw fail(409, 'Something still uses this field.', 'field-in-use')
   }
+  await refuseWhileLive(db, { type: 'field', id: `contact:${field.name}` })
   if (field.searchable) await refreshSearch(db, field.name)
   await recordBy(db, by, 'field.deleted', { id, name: field.title })
 }

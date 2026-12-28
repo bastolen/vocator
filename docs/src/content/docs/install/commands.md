@@ -15,6 +15,7 @@ the examples below.
 | [`vocator user:two-step:reset`](#take-away-a-second-step) | Takes away the second step of someone | When someone lost their phone, passkeys and backup codes |
 | [`vocator ip-list:disable`](#let-every-ip-address-in) | Switches the list of IP addresses off | When nobody can open Vocator |
 | [`vocator email:send`](#send-emails-that-wait) | Sends [broadcasts](../use/emails.md#send-it-to-segments) and emails to contacts that wait | [On a schedule](#run-commands-on-a-schedule) |
+| [`vocator campaign:run`](#do-the-steps-of-campaigns) | Does the steps of campaigns whose time has come | On a schedule |
 | [`vocator segment:update`](#update-segments) | Finds out who is in each segment | On a schedule |
 | [`vocator bulk-change:run`](#change-many-contacts) | Changes many contacts at once | On a schedule |
 | [`vocator import:run`](#import-large-files) | Checks and imports large files | On a schedule |
@@ -36,6 +37,7 @@ with cron. Run `crontab -e` on the server and add a line for each command:
 
 ```bash
 * * * * * cd /path/to/vocator && docker compose exec -T vocator vocator email:send > /dev/null
+* * * * * cd /path/to/vocator && docker compose exec -T vocator vocator campaign:run > /dev/null
 */15 * * * * cd /path/to/vocator && docker compose exec -T vocator vocator segment:update > /dev/null
 * * * * * cd /path/to/vocator && docker compose exec -T vocator vocator bulk-change:run > /dev/null
 * * * * * cd /path/to/vocator && docker compose exec -T vocator vocator import:run > /dev/null
@@ -73,6 +75,7 @@ general settings for this page, and nobody can start a command there.
 | Without this command | What happens |
 | --- | --- |
 | `email:send` | Broadcasts in the background and planned ones do not start. An email that the mail service did not take the first time never goes out |
+| `campaign:run` | People start a campaign, but get no step of it |
 | `segment:update` | The rules of a segment add and remove nobody |
 | `bulk-change:run` | A change of more than 500 contacts waits. The list of contacts says so |
 | `import:run` | A file with more than 500 rows waits. The page of the import says so |
@@ -150,6 +153,18 @@ says so, and Vocator does not send it again.
 
 It ends with exit code 1 when someone has to change something first, such as a key that the mail service refuses. A broadcast then pauses, and
 someone can continue it on the page of the email.
+
+## Do the steps of campaigns
+
+```bash
+docker compose exec vocator vocator campaign:run
+```
+
+Does every step of a [campaign](../use/campaigns.md) whose time has come, such as sending an email or choosing a path. Run
+it every minute. It goes on until nothing is due any more, so after a pause it catches up. A step that fails is tried
+again after 1, 5, 15 and 30 minutes, and then less and less often, for a day.
+
+When a server stops in the middle of a step, the next run does that step again. An email never goes out twice.
 
 ## Update segments
 

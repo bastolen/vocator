@@ -2,6 +2,7 @@ import type { Database, PluginContext } from '@vocator/plugin-kit/server'
 import { Router, type Request } from 'express'
 import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
+import { refuseWhileLive } from './campaign-live.ts'
 import { record, type Kind } from './activity.ts'
 import { readFields } from './contact-fields.ts'
 import { Words } from './email-content.ts'
@@ -347,6 +348,7 @@ export function formsRouter(options: Options) {
     await db.transaction().execute(async (transaction) => {
       // Nobody can send it any more from here on.
       await transaction.selectFrom('forms').select('id').where('id', '=', id).forUpdate().execute()
+      await refuseWhileLive(transaction, { type: 'form', id })
       const entry = await transaction
         .selectFrom('formEntries')
         .select('id')

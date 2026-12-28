@@ -34,6 +34,21 @@ const toAmount = (typed: string) =>
 const pick = <T extends string>(options: Record<T, string>) =>
   (Object.entries(options) as [T, string][]).map(([value, label]) => ({ value, label }))
 
+/** Whether it is about days or hours, so that a time zone matters. */
+const hasClock = (time: When | WaitSettings) => Boolean(time.only || ('time' in time && time.time))
+
+function OwnZone({ on, onChange }: { on?: true; onChange: (on?: true) => void }) {
+  const text = useWords(campaignWords)
+  return (
+    <Switch
+      label={text.ownZone}
+      hint={text.ownZoneHint}
+      on={Boolean(on)}
+      onChange={(on) => onChange(on || undefined)}
+    />
+  )
+}
+
 /** When a step happens, counted from the one before it. */
 export function WhenFields({
   when = { type: 'now' },
@@ -66,6 +81,12 @@ export function WhenFields({
         <MomentFields value={when} onChange={(part) => change({ ...when, ...part })} />
       )}
       <OnlyFields only={only} onChange={(only) => change({ ...when, only })} />
+      {hasClock(when) && (
+        <OwnZone
+          on={when.ownZone}
+          onChange={(ownZone) => change({ ...when, ownZone })}
+        />
+      )}
     </>
   )
 }
@@ -102,6 +123,9 @@ export function WaitFields({
         <FieldFields value={settings} onChange={onChange} fields={fields} />
       )}
       <OnlyFields only={only} onChange={(only) => onChange({ only })} />
+      {hasClock(settings) && (
+        <OwnZone on={settings.ownZone} onChange={(ownZone) => onChange({ ownZone })} />
+      )}
     </>
   )
 }

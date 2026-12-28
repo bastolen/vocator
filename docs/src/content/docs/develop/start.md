@@ -120,6 +120,7 @@ Run these in the folder of the project.
 | `pnpm dev:reset` | **Deletes the database of this folder**, so the next `pnpm dev` begins empty |
 | `pnpm admin:create` | Makes an administrator in the database of this folder |
 | `pnpm email:send` | Sends the [emails to contacts that wait](../install/commands.md#send-emails-that-wait), to the inbox of `pnpm dev` |
+| `pnpm campaign:run` | Does the [steps of campaigns](../install/commands.md#do-the-steps-of-campaigns) whose time has come |
 | `pnpm segment:update` | Finds out who is in each [segment](../use/segments.md) in the database of this folder |
 | `pnpm bulk-change:run`, `pnpm import:run`, `pnpm duplicate:find`, `pnpm api:app:notify` and `pnpm cleanup:run` | Do the [work that waits](../install/commands.md#run-commands-on-a-schedule) in the database of this folder |
 | `pnpm typecheck` | Checks the types |

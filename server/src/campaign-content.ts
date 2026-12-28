@@ -24,6 +24,9 @@ const Time = z.string().regex(/^(([01]\d|2[0-3]):[0-5]\d)?$/)
 const Day = z.union([z.literal(''), z.iso.date()])
 const Amount = z.int().min(0).max(campaignLimits.amount)
 
+/** Days and hours are those of the contact, when their time zone is known. */
+const OwnZone = { ownZone: z.literal(true).optional() }
+
 /** Only at these moments. At another moment, it waits for the next one. */
 const Only = z.object({
   /** From 1 for Monday to 7 for Sunday. */
@@ -39,26 +42,26 @@ export type Only = z.infer<typeof Only>
 
 /** When a step happens, counted from the one before it. Without this, it is right away. */
 const When = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('now'), only: Only.optional() }),
+  z.object({ type: z.literal('now'), only: Only.optional(), ...OwnZone }),
   z.object({
     ...{ type: z.literal('after'), amount: Amount, unit: z.enum(units) },
-    ...{ time: Time.optional(), only: Only.optional() },
+    ...{ time: Time.optional(), only: Only.optional(), ...OwnZone },
   }),
-  /** In the time zone of Vocator. */
-  z.object({ type: z.literal('at'), date: Day, time: Time, only: Only.optional() }),
+  /** In the time zone of Vocator, unless it says that of the contact. */
+  z.object({ type: z.literal('at'), date: Day, time: Time, only: Only.optional(), ...OwnZone }),
 ])
 export type When = z.infer<typeof When>
 
 export const EmailSettings = z.object({ email: z.uuid().toLowerCase().optional() })
 export type EmailSettings = z.infer<typeof EmailSettings>
 
-/** What someone waits for. The time is in the time zone of Vocator. */
+/** What someone waits for. The time is in the time zone of Vocator, unless it says that of the contact. */
 export const WaitSettings = z.discriminatedUnion('for', [
   z.object({
     ...{ for: z.literal('period'), amount: Amount, unit: z.enum(units) },
-    ...{ time: Time.optional(), only: Only.optional() },
+    ...{ time: Time.optional(), only: Only.optional(), ...OwnZone },
   }),
-  z.object({ for: z.literal('date'), date: Day, time: Time, only: Only.optional() }),
+  z.object({ for: z.literal('date'), date: Day, time: Time, only: Only.optional(), ...OwnZone }),
   z.object({
     for: z.literal('field'),
     /** A date in the context or of the contact, such as `entry:start` or `contact:birthdate`. */
@@ -66,7 +69,7 @@ export const WaitSettings = z.discriminatedUnion('for', [
     ...{ days: Amount, side: z.enum(['before', 'after']), time: Time },
     /** The first time that the day and the month come, for a birthday. */
     yearly: z.literal(true).optional(),
-    only: Only.optional(),
+    only: Only.optional(), ...OwnZone,
   }),
 ])
 export type WaitSettings = z.infer<typeof WaitSettings>
@@ -189,6 +192,10 @@ const Start = z.object({
   type: z.literal('form'),
   /** Someone who sends this form starts the campaign. */
   form: z.uuid().toLowerCase().optional(),
+  /** Each contact goes through it once, counted over all versions. */
+  once: z.literal(true).optional(),
+  /** While a contact is in it, a new start does nothing. */
+  single: z.literal(true).optional(),
 })
 export type CampaignStart = z.infer<typeof Start>
 export const CampaignStartSchema = Start
@@ -196,6 +203,8 @@ export const CampaignStartSchema = Start
 export const CampaignContent = z.object({
   format: z.literal(1),
   start: Start,
+  /** Who comes at the end of a path stays there, and does not leave by themselves. */
+  stay: z.literal(true).optional(),
   steps: z
     .array(CampaignStepSchema)
     .max(campaignLimits.steps)

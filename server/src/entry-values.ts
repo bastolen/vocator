@@ -105,7 +105,18 @@ export async function readEntryValues(
 export async function hideAnswers(
   db: Kysely<Database>,
   person: Person,
-  { entry: entryId, used, user }: { entry?: string; used: string[]; user: Pick<User, 'may'> },
+  {
+    entry: entryId,
+    fields,
+    used,
+    user,
+  }: {
+    entry?: string
+    /** The contact field of each answer, when that is known without the entry. */
+    fields?: Record<string, string>
+    used: string[]
+    user: Pick<User, 'may'>
+  },
 ): Promise<Person> {
   const tags = used.filter((id) => id.startsWith(prefix))
   if (!tags.length) return person
@@ -117,12 +128,13 @@ export async function hideAnswers(
   const open = await openFields(db, user)
   if (!open) return person
   const entry =
-    entryId &&
-    (await db
-      .selectFrom('formEntries')
-      .select('fields')
-      .where('id', '=', entryId)
-      .executeTakeFirst())
+    (fields && { fields }) ??
+    (entryId &&
+      (await db
+        .selectFrom('formEntries')
+        .select('fields')
+        .where('id', '=', entryId)
+        .executeTakeFirst()))
   // Without the entry, nobody knows any more which answers were sensitive.
   if (!entry) return hide(tags)
   return hide(

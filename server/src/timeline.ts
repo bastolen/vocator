@@ -3,6 +3,7 @@ import { Router } from 'express'
 import { sql, type Kysely, type SqlBool } from 'kysely'
 import { z } from 'zod'
 import { addEvent, type ContactChanges } from './contact-events.ts'
+import { readRuns } from './campaign-history.ts'
 import { maySeeSensitive, readFields, type ContactField } from './contact-fields.ts'
 import { currentId, mayDo, noContact, titleOf } from './contacts.ts'
 import { Words } from './email-content.ts'
@@ -17,7 +18,9 @@ const mostText = 10_000
 
 export const Note = z.object({ text: Words(mostText).pipe(z.string().trim().min(1)) })
 const Filter = z.object({
-  only: z.enum(['people', 'notes', 'changes', 'segments', 'emails', 'forms', 'plugins']).optional(),
+  only: z
+    .enum(['people', 'notes', 'changes', 'segments', 'campaigns', 'emails', 'forms', 'plugins'])
+    .optional(),
   /** A longer list is always the whole list, so nothing is in it twice after a change. */
   limit: z.coerce.number().int().min(1).max(10_000).default(25),
 })
@@ -30,6 +33,7 @@ const choices = {
   notes: sql<SqlBool>`kind = 'note'`,
   changes: sql<SqlBool>`kind like 'contact.%'`,
   segments: sql<SqlBool>`kind like 'segment.%'`,
+  campaigns: sql<SqlBool>`(kind like 'campaign.%' or details ? 'campaign')`,
   emails: sql<SqlBool>`kind like 'email.%'`,
   forms: sql<SqlBool>`kind = 'form.sent'`,
   plugins: sql<SqlBool>`kind like '%:%'`,
@@ -95,17 +99,30 @@ export function timelineRouter({ db, allow, rules }: Options) {
       rules,
       rows.flatMap(({ details }) => (details as ContactChanges).broadcast?.id ?? []),
     )
+    const runs = await readRuns(
+      db,
+      user,
+      rows.flatMap(({ kind, details }) =>
+        kind === 'campaign.started' ? ((details as ContactChanges).campaign?.run ?? []) : [],
+      ),
+      rules,
+    )
     const events = rows.map(({ details, userId, userName, ...event }) => ({
       ...event,
       // It was the import that did it. Who started that is on its own page.
       userName: (details as ContactChanges).import ? null : userName,
-      details: event.kind.startsWith('contact.') || event.kind === 'form.sent'
-        ? withEmail(withForm(withImport(withoutHidden(details, fields), imports), entries), user)
+      details: event.kind.startsWith('contact.') || ['form.sent', 'campaign.started'].includes(event.kind)
+        ? withCampaign(
+            withEmail(withForm(withImport(withoutHidden(details, fields), imports), entries), user),
+            user,
+          )
         : event.kind.startsWith('segment.')
           ? withForm(withImport(details, imports), entries)
           : event.kind.startsWith('email.')
-            ? withBroadcast(withEmail(details, user), broadcasts)
+            ? withBroadcast(withCampaign(withEmail(details, user), user), broadcasts)
             : details,
+      /** What the run of a campaign did, for who may see campaigns. */
+      run: runs.get((details as ContactChanges).campaign?.run ?? ''),
       /** What someone filled in, for who may see entries. */
       answers: event.kind === 'form.sent' ? entries.get((details as ContactChanges).form!.entry) : undefined,
       /** The name of the other contact, for who may see it. */
@@ -206,6 +223,7 @@ interface Links {
   form?: { id?: string; name: string; entry?: string }
   email?: { id?: string; name: string; version?: number; sent?: string }
   broadcast?: { id: string }
+  campaign?: { id?: string; name: string; run?: string }
 }
 
 /** Leaves out the ID of an import that this person cannot open. */
@@ -245,6 +263,12 @@ async function broadcastSegments(
 const withBroadcast = (details: Links, segments: Map<string, string[]>) =>
   details.broadcast
     ? { ...details, broadcast: { segments: segments.get(details.broadcast.id) ?? [] } }
+    : details
+
+/** Leaves out the IDs for who cannot open the campaign. */
+const withCampaign = (details: Links, user: User) =>
+  details.campaign && !user.may('campaigns.view')
+    ? { ...details, campaign: { name: details.campaign.name } }
     : details
 
 /** The answers of the entries that are still there, for who may see those. */

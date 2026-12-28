@@ -1,4 +1,10 @@
-import { CopyIcon, DotsThreeIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react'
+import {
+  ClockCounterClockwiseIcon,
+  CopyIcon, 
+  DotsThreeIcon,
+  PencilSimpleIcon,
+  TrashIcon,
+} from '@phosphor-icons/react'
 import { api, useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
@@ -17,22 +23,26 @@ import { useNavigate } from 'react-router'
 import { isolate, Named } from '../forms/form-menu.tsx'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
+import type { State } from './live.tsx'
 import { FormChoice } from './step-panel.tsx'
 import { useChoices } from './use-choices.ts'
+import { CampaignUses } from './uses.tsx'
 import { campaignWords } from './words.ts'
 
 interface Props {
-  campaign: { id: string; name: string }
+  campaign: { id: string; name: string; status: State['status'] }
   /** The form that it starts with now, when that is known. */
   form?: string
   /** For a campaign that is open: saves what is still on its way, and says whether that worked. */
   beforeCopy?: () => Promise<boolean>
+  /** Shows the versions, for a campaign that was live. */
+  onVersions?: () => void
   onRenamed: () => void
   onDeleted: () => void
 }
 
 /** The name, a copy and deleting, for whoever may do that. */
-export function CampaignMenu({ campaign, form, beforeCopy, onRenamed, onDeleted }: Props) {
+export function CampaignMenu({ campaign, form, beforeCopy, onVersions, onRenamed, onDeleted }: Props) {
   const text = useWords(campaignWords)
   const own = useWords(words)
   const { may } = useUser()
@@ -45,11 +55,15 @@ export function CampaignMenu({ campaign, form, beforeCopy, onRenamed, onDeleted 
     clear()
     setOpen(what)
   }
+  if (onVersions) {
+    items.push({ label: text.versions, icon: ClockCounterClockwiseIcon, onSelect: onVersions })
+  }
   if (may('campaigns.edit')) {
     items.push({ label: text.rename, icon: PencilSimpleIcon, onSelect: start('rename') })
     items.push({ label: text.copy, icon: CopyIcon, onSelect: start('copy') })
   }
-  if (may('campaigns.delete')) {
+  // One that is live has to stop first.
+  if (may('campaigns.delete') && campaign.status !== 'live') {
     if (items.length) items.push('divider')
     items.push({ label: own.delete, icon: TrashIcon, danger: true, onSelect: start('delete') })
   }
@@ -97,6 +111,7 @@ export function CampaignMenu({ campaign, form, beforeCopy, onRenamed, onDeleted 
           deleteLabel={text.deleteCampaign}
         >
           {problem ? <span className="text-danger">{problem}</span> : text.deleteText}
+          <CampaignUses type="campaign" id={id} />
         </DeleteDialog>
       )}
     </>

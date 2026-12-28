@@ -792,6 +792,47 @@ test('a plugin adds a step to campaigns', async () => {
   expect(draft.steps[0].settings).toEqual({ words: 'Hi' })
 })
 
+test('the step of a plugin does something for a contact, once their turn has come', async () => {
+  const vocator = await startVocator({ db, pluginsDir })
+  onTestFinished(vocator.stop)
+  const step = { id: 'greet', type: 'hello:greet', settings: { words: 'Welcome!' } }
+  const content = { format: 1 as const, start: { type: 'form' as const }, steps: [step] }
+  const { id: campaignId } = await db
+    .insertInto('campaigns')
+    .values({ name: 'Welcome', draft: content, revision: 'a', createdBy: null, changedBy: null })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  const { id: versionId } = await db
+    .insertInto('campaignVersions')
+    .values({ campaignId, number: 1, content, uses: '[]', liveBy: null, liveByName: null })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  const { id: contactId } = await db
+    .insertInto('contacts')
+    .values({ firstName: 'Ada', email: 'ada.step@example.com' })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  const run = { campaignId, versionId, contactId, context: {}, once: null }
+  await db
+    .insertInto('campaignRuns')
+    .values({ ...run, step: 'greet', dueAt: new Date() })
+    .execute()
+  const log = { log: vi.fn(), error: vi.fn() }
+  expect(await vocator.app.campaigns.run(new AbortController().signal, log)).toBe(true)
+  const send = await vocator.logInAsAdmin()
+  const { events } = await (await send(`/auth/api/contacts/${contactId}/events`)).json()
+  expect(events).toContainEqual(
+    expect.objectContaining({
+      kind: 'hello:greeted',
+      details: expect.objectContaining({ detail: 'Welcome!', why: 'Campaign Welcome' }),
+    }),
+  )
+  expect(await db.selectFrom('campaignRuns').select(['reason', 'failed']).execute()).toEqual([
+    { reason: 'end', failed: false },
+  ])
+  await db.deleteFrom('contacts').where('id', '=', contactId).execute()
+})
+
 test('a plugin brings patterns, also with its own blocks', async () => {
   const send = await startApp()
   const ready = '/auth/api/patterns/ready'

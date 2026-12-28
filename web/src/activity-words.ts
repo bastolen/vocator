@@ -463,6 +463,14 @@ const en = {
       label: 'Campaign deleted',
       sentence: (who, what) => `${who} deleted the campaign ${what}`,
     },
+    'campaign.live': {
+      label: 'Campaign put live',
+      sentence: (who, what, { version }) => `${who} put version ${version} of the campaign ${what} live`,
+    },
+    'campaign.stopped': {
+      label: 'Campaign stopped',
+      sentence: (who, what) => `${who} stopped the campaign ${what}`,
+    },
     'page.made': {
       label: 'Landing page made',
       sentence: (who, what) => `${who} made the landing page ${what}`,
@@ -1095,6 +1103,15 @@ const nl: typeof en = {
     'campaign.deleted': {
       label: 'Campagne verwijderd',
       sentence: (who, what) => `${who} heeft de campagne ${what} verwijderd`,
+    },
+    'campaign.live': {
+      label: 'Campagne live gezet',
+      sentence: (who, what, { version }) =>
+        `${who} heeft versie ${version} van de campagne ${what} live gezet`,
+    },
+    'campaign.stopped': {
+      label: 'Campagne gestopt',
+      sentence: (who, what) => `${who} heeft de campagne ${what} gestopt`,
     },
     'page.made': {
       label: 'Landingspagina gemaakt',

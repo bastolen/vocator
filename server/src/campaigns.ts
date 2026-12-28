@@ -10,6 +10,13 @@ import {
   type CampaignProblem,
   type CampaignStart,
 } from './campaign-content.ts'
+import {
+  addLiveRoutes,
+  readState,
+  refuseWhileLive,
+  statusOf,
+  type CampaignState,
+} from './campaign-live.ts'
 import { allSteps, shapeOf, type Shape } from './campaign-paths.ts'
 import { usesOf, type CampaignSteps } from './campaign-steps.ts'
 import { readFields } from './contact-fields.ts'
@@ -22,7 +29,7 @@ import { countries } from './fuzzy.ts'
 import type { MergeSource } from './merge-sources.ts'
 import { notAllowed } from './permissions.ts'
 import { aboutRules } from './rule-access.ts'
-import { readSubjects, type PluginRules } from './rule-query.ts'
+import { campaignSubjects, readSubjects, type PluginRules } from './rule-query.ts'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -31,6 +38,11 @@ declare module '@vocator/plugin-kit/server' {
       name: string
       draft: CampaignContent
       revision: string
+      /** What new runs get. Without it, nobody starts. */
+      liveVersion: string | null
+      /** The revision of the draft that it was. */
+      liveRevision: string | null
+      stoppedAt: Date | null
       createdBy: string | null
       createdAt: Generated<Date>
       changedBy: string | null
@@ -50,7 +62,7 @@ const Draft = z.object({
   to: Revision,
 })
 const Use = z.object({
-  type: z.enum(['email', 'form', 'field', 'segment']),
+  type: z.enum(['email', 'form', 'field', 'segment', 'campaign']),
   id: z.string().max(200),
 })
 
@@ -58,6 +70,7 @@ const Use = z.object({
 const deletes = {
   ...{ email: 'emails.delete', form: 'forms.delete' },
   ...{ field: 'fields.delete', segment: 'segments.delete' },
+  campaign: 'campaigns.delete',
 } as const
 
 /** What someone can choose in a campaign. */
@@ -82,6 +95,9 @@ export interface CampaignRow {
   name: string
   changedAt: Date
   changedBy: string | null
+  status: CampaignState['status']
+  /** How many contacts are in it now. */
+  peopleNow: number
   /** How many. */
   steps: number
   shape: Shape
@@ -105,12 +121,21 @@ export function campaignsRouter({ db, allow, steps, questions, rules, timeZone }
       .selectFrom('campaigns')
       .leftJoin('users', 'users.id', 'campaigns.changedBy')
       .select(['campaigns.id', 'campaigns.name', 'draft'])
-      .select(['changedAt', 'users.name as changedBy'])
+      .select(['changedAt', 'users.name as changedBy', 'liveVersion', 'stoppedAt'])
+      .select((row) =>
+        row
+          .selectFrom('campaignRuns')
+          .select(sql<number>`count(distinct contact_id)::int`.as('count'))
+          .whereRef('campaignId', '=', 'campaigns.id')
+          .where('endedAt', 'is', null)
+          .as('peopleNow'),
+      )
       .orderBy('changedAt', 'desc')
       .orderBy('campaigns.id')
       .execute()
-    const rows = campaigns.map(({ draft: { steps }, ...campaign }): CampaignRow => ({
+    const rows = campaigns.map(({ draft: { steps }, liveVersion, stoppedAt, ...campaign }): CampaignRow => ({
       ...campaign,
+      ...{ status: statusOf({ liveVersion, stoppedAt }), peopleNow: campaign.peopleNow ?? 0 },
       ...{ steps: allSteps(steps).length, shape: shapeOf(steps) },
     }))
     response.json(rows)
@@ -159,7 +184,9 @@ export function campaignsRouter({ db, allow, steps, questions, rules, timeZone }
    */
   router.get('/about', allow('campaigns.view'), async ({ user }, response) => {
     const may = (key: string) => key === 'contacts.sensitive' || user.may(key)
-    response.json(await aboutRules(db, { ...user, may }, rules))
+    const about = await aboutRules(db, { ...user, may }, rules)
+    const subjects = [...about.subjects, ...(await campaignSubjects(db))]
+    response.json({ ...about, subjects })
   })
 
   /** Which campaigns need something that someone wants to delete. */
@@ -175,12 +202,15 @@ export function campaignsRouter({ db, allow, steps, questions, rules, timeZone }
     const campaign = await db
       .selectFrom('campaigns')
       .leftJoin('users', 'users.id', 'campaigns.changedBy')
-      .select(['campaigns.id', 'campaigns.name', 'draft', 'revision'])
+      .select(['campaigns.id', 'campaigns.name', 'draft', 'revision', 'liveRevision'])
       .select(['changedAt', 'changedBy as changedById', 'users.name as changedBy'])
       .where('campaigns.id', '=', id)
       .executeTakeFirst()
     if (!campaign) throw noCampaign()
-    response.json({ ...campaign, problems: await problemsOf(campaign.draft) })
+    response.json({
+      ...campaign,
+      ...{ state: await readState(db, id), problems: await problemsOf(campaign.draft) },
+    })
   })
 
   // The draft saves by itself, so this is not in the activity log.
@@ -251,6 +281,14 @@ export function campaignsRouter({ db, allow, steps, questions, rules, timeZone }
   router.delete('/:id', allow('campaigns.delete'), async (request, response) => {
     const { id } = Id.parse(request.params)
     await db.transaction().execute(async (transaction) => {
+      const live = await transaction
+        .selectFrom('campaigns')
+        .select('liveVersion')
+        .where('id', '=', id)
+        .forUpdate()
+        .executeTakeFirst()
+      if (live?.liveVersion) throw fail(409, 'Stop this campaign first.', 'campaign-live')
+      await refuseWhileLive(transaction, { type: 'campaign', id })
       const campaign = await transaction
         .deleteFrom('campaigns')
         .where('id', '=', id)
@@ -260,6 +298,11 @@ export function campaignsRouter({ db, allow, steps, questions, rules, timeZone }
       await write(transaction, request, 'campaign.deleted', { id, name: campaign.name })
     })
     response.json({ id })
+  })
+
+  addLiveRoutes(router, {
+    ...{ db, allow, problemsOf, write },
+    usesOf: (content) => usesOf(steps, content),
   })
 
   /** Everything that is missing, from the start to the last step. */
@@ -275,7 +318,9 @@ export function campaignsRouter({ db, allow, steps, questions, rules, timeZone }
     const content = form && (form.published ?? form.draft)
     const entry = content ? entryFields(content, questions) : []
     const fields = [...entry, ...(await contactFields(db))]
-    const subjects = [...(content ? subjectsOf(content) : []), ...(await readSubjects(db, rules))]
+    const subjects = [...(content ? subjectsOf(content) : []), ...(await readSubjects(db, rules)),
+      ...(await campaignSubjects(db)),
+    ]
     const tools = { db, fields, subjects, timeZone: await timeZone() }
     return [...problems, ...(await steps.findProblems(all, tools))]
   }
@@ -334,6 +379,8 @@ async function findUses(db: Kysely<Database>, steps: CampaignSteps, { type, id }
     .selectFrom('campaigns')
     .select(['name', 'draft'])
     .orderBy((row) => row.fn('lower', ['name']))
+    // One that looks at itself goes away with it.
+    .$if(type === 'campaign', (query) => query.where('id', '!=', id))
     .execute()
   return campaigns.filter(({ draft }) =>
     usesOf(steps, draft).some((use) => use.type === type && use.id === id),

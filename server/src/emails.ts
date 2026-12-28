@@ -3,6 +3,7 @@ import { Router } from 'express'
 import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { isInBroadcast } from './broadcasts.ts'
+import { refuseWhileLive } from './campaign-live.ts'
 import { record } from './activity.ts'
 import { Email } from './auth.ts'
 import { currentId, noContact } from './contacts.ts'
@@ -355,6 +356,7 @@ export function emailsRouter(options: Options) {
       if (await isInBroadcast(transaction, { email: id })) {
         throw fail(409, 'Stop the broadcast of this email first.', 'email-in-broadcast')
       }
+      await refuseWhileLive(transaction, { type: 'email', id })
       const html = await listHtml(transaction, id)
       const email = await transaction
         .deleteFrom('emails')

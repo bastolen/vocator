@@ -14,6 +14,7 @@ import { followedLink } from './email-clicks.ts'
 import { exampleCode, linksFor } from './merge-sources.ts'
 import { hidden, hideSensitive } from './merge-values.ts'
 import type { Finished } from './finished-html.ts'
+import { fieldsOfRun } from './run-values.ts'
 import type { Sending } from './sending.ts'
 import { drawPage, languageOf } from './small-page.ts'
 import { withLine } from './unsubscribe-line.ts'
@@ -98,9 +99,10 @@ export function sentEmailsRouter({ db, allow, mail, sending, publicUrl }: Option
     const used = [found.html, found.plain, subject].flatMap(fieldsIn)
     const { source } = found
     const entry = source.type === 'form' ? source.entry : undefined
+    const fields = source.type === 'campaign' ? ((await fieldsOfRun(db, source)) ?? {}) : undefined
     const open = await hideSensitive(db, found.filled, used, user)
     const person = {
-      ...(await hideAnswers(db, open, { entry, used, user })),
+      ...(await hideAnswers(db, open, { entry, fields, used, user })),
       // The real page shows everything to whoever has its address, so a colleague never gets it here.
       ...linksFor(publicUrl, exampleCode),
     }

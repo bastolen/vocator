@@ -29,6 +29,7 @@ const help = `Usage:
   vocator user:two-step:reset --email <address>
   vocator ip-list:disable
   vocator email:send
+  vocator campaign:run
   vocator segment:update [name or ID]
   vocator bulk-change:run
   vocator import:run

@@ -44,6 +44,11 @@ When a server stopped in the middle of sending one, nobody knows whether it went
 contact then says so, and Vocator never sends it twice.`,
     work: async ({ openApp, signal, log }) => (await openApp()).broadcasts.run(signal, log),
   },
+  'campaign:run': {
+    more: `Nobody waits for a campaign when they send a form, so the first step also happens here. Run it every
+minute. A step that does not work is tried again after longer and longer pauses, for a day at most.`,
+    work: async ({ openApp, signal, log }) => (await openApp()).campaigns.run(signal, log),
+  },
   'bulk-change:run': {
     work: async ({ openApp, signal, log }) => (await openApp()).bulk.run(signal, log),
   },

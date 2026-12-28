@@ -18,6 +18,13 @@ export const commands = [
     },
   },
   {
+    ...{ name: 'campaign:run', scheduled: true },
+    description: 'Does the steps of campaigns whose time has come, such as sending an email.',
+    descriptions: {
+      nl: 'Voert de stappen van campagnes uit waarvan de tijd is gekomen, zoals een e-mail versturen.',
+    },
+  },
+  {
     ...{ name: 'segment:update', scheduled: true },
     description: 'Fills the segments: it finds out who fits the rules now, and who does not any more.',
     descriptions: { nl: 'Vult de segmenten: zoekt uit wie nu aan de regels voldoet, en wie niet meer.' },

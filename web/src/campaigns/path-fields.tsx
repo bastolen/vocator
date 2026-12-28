@@ -6,10 +6,11 @@ import {
   type RandomSettings,
   type SplitSettings,
 } from '../../../server/src/campaign-content.ts'
+import type { EntrySubject } from '../../../server/src/form-conditions.ts'
 import type { Subject } from '../../../server/src/rules.ts'
 import { newId } from '../emails/draft.ts'
 import { useCountryName } from '../forms/use-country-name.ts'
-import { noRules } from '../segments/rule-editor.tsx'
+import { noRules, useTitleOf } from '../segments/rule-editor.tsx'
 import { RulesDialog } from '../segments/rules-dialog.tsx'
 import { useSayRules } from '../segments/say-rules.ts'
 import { useAboutRules, type AboutRules } from '../segments/use-segments.ts'
@@ -64,8 +65,7 @@ function PathCard({
 }
 
 /** What a rule can be about: the answers of the form, and what Vocator knows of the contact. */
-function useCampaignRules(): AboutRules | undefined {
-  const { answers } = useCampaign()
+function useCampaignRules(answers: EntrySubject[]): AboutRules | undefined {
   const { data } = useAboutRules('/campaigns/about')
   const countryName = useCountryName()
   return useMemo(
@@ -89,16 +89,32 @@ function useCampaignRules(): AboutRules | undefined {
 }
 
 /** The same subjects, where tags, owners and segments have their names too. */
-const named = ({ subjects, tags, owners, segments }: AboutRules) => {
+const named = (
+  { subjects, tags, owners, segments }: AboutRules,
+  titleOf: ReturnType<typeof useTitleOf>,
+) => {
   const lists: Record<string, { id: string; name: string }[]> = {
     ...{ tags, owner: owners, segment: segments },
   }
-  return subjects.map((subject) => {
+  return subjects.map((one) => {
+    const subject = { ...one, title: titleOf(one) }
     const list = lists[subject.kind]
     return list
       ? { ...subject, options: list.map(({ id, name }) => ({ value: id, label: name })) }
       : subject
   })
+}
+
+/** Says who takes a path. Nothing while it does not know yet what the rules are about. */
+export function useSayWho(answers: EntrySubject[]) {
+  const text = useWords(campaignWords)
+  const about = useCampaignRules(answers)
+  const titleOf = useTitleOf()
+  const say = useSayRules(
+    useMemo(() => (about ? named(about, titleOf) : []), [about, text]),
+    text.goneRule,
+  )
+  return { about, say: about && say }
 }
 
 export function SplitFields({
@@ -109,11 +125,7 @@ export function SplitFields({
   onChange: (change: Partial<SplitSettings>) => void
 }) {
   const text = useWords(campaignWords)
-  const about = useCampaignRules()
-  const say = useSayRules(
-    useMemo(() => (about ? named(about) : []), [about]),
-    text.goneRule,
-  )
+  const { about, say } = useSayWho(useCampaign().answers)
   const { language } = useLanguage()
   const [open, setOpen] = useState<string>()
   const names = splitNames({ paths, elseName }, { language })
@@ -136,7 +148,7 @@ export function SplitFields({
           >
             <div role="group" aria-label={text.who} className="flex flex-col items-start gap-2">
               <p className="text-small wrap-anywhere text-text-muted">
-                {!rules.rules.length ? text.noWho : about ? say(rules) : ' '}
+                {!rules.rules.length ? text.noWho : (say?.(rules) ?? ' ')}
               </p>
               <Button
                 type="button"

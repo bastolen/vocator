@@ -1,12 +1,22 @@
 import { CampaignContent, type CampaignStep } from '../../campaign-content.ts'
+import { allSteps, waysOf, type Way } from '../../campaign-paths.ts'
+import { addEvent } from '../../contact-events.ts'
 import { newRevision, past, pick, since, type Tool } from '../tool.ts'
 import { subjects } from '../words.ts'
 
 const office = { days: [1, 2, 3, 4, 5], from: '09:00', to: '17:00' }
 
+/** Nobody can delete these while the campaign is live. */
+const usesOf = ({ start, steps }: CampaignContent) => [
+  { type: 'form', id: start.form },
+  ...allSteps(steps).flatMap(({ type, settings }) =>
+    type === 'email' ? { type, id: settings.email } : [],
+  ),
+]
+
 export default {
   title: 'Campaigns',
-  description: 'Drafts that start with a form, some with a split. Add forms and emails first.',
+  description: 'Some are live, with people in them. Add contacts, forms and emails first.',
   order: 8,
   count: 9,
   async add(db, count) {
@@ -58,6 +68,62 @@ export default {
         changedAt: since(createdAt),
       }
     })
-    await db.insertInto('campaigns').values(campaigns).execute()
+    const added = await db
+      .insertInto('campaigns')
+      .values(campaigns)
+      .returning(['id', 'name', 'draft', 'revision', 'changedAt'])
+      .execute()
+    // A few of them are live, for the first emails and forms that someone looks at.
+    const people = await db.selectFrom('contacts').select('id').limit(400).execute()
+    if (!forms.length || !emails.length || !people.length) return
+    for (const { id: campaignId, name, draft, revision, changedAt } of added.slice(0, 4)) {
+      const version = await db
+        .insertInto('campaignVersions')
+        .values({
+          ...{ campaignId, number: 1, content: draft, liveAt: changedAt },
+          uses: JSON.stringify(usesOf(draft)),
+          ...{ liveBy: users.length ? pick(users).id : null, liveByName: null },
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow()
+      await db
+        .updateTable('campaigns')
+        .set({ liveVersion: version.id, liveRevision: revision })
+        .where('id', '=', campaignId)
+        .execute()
+      const ways = waysOf(draft.steps)
+      for (const { id: contactId } of people.filter(() => Math.random() < 0.2)) {
+        const startedAt = since(changedAt)
+        /** How far this person is. Whoever got to the end is done. */
+        let left = Math.floor(Math.random() * (allSteps(draft.steps).length + 1))
+        let step = draft.steps[0]?.id
+        const done: { step: string; path: string | null }[] = []
+        while (step && left--) {
+          const { paths, next }: Way = ways.get(step)!
+          const path = paths ? pick(Object.keys(paths)) : null
+          done.push({ step, path })
+          step = path === null ? next : paths![path]
+        }
+        const run = await db
+          .insertInto('campaignRuns')
+          .values({
+            ...{ campaignId, versionId: version.id, contactId, context: {}, once: null, startedAt },
+            ...(step
+              ? { step, dueAt: new Date(Date.now() + Math.random() * 5 * 86_400_000) }
+              : { step: null, dueAt: null, endedAt: since(startedAt), reason: 'end' as const }),
+          })
+          .returning('id')
+          .executeTakeFirstOrThrow()
+        if (done.length) {
+          const steps = done.map((one, n) => ({
+            ...{ ...one, runId: run.id, details: {} },
+            at: new Date(startedAt.getTime() + n * 60_000),
+          }))
+          await db.insertInto('campaignRunSteps').values(steps).execute()
+        }
+        const details = { campaign: { id: campaignId, name, run: run.id } }
+        await addEvent(db, { contactId, kind: 'campaign.started', details, at: startedAt })
+      }
+    }
   },
 } satisfies Tool

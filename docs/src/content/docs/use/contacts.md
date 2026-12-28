@@ -177,6 +177,8 @@ The page of a contact has a timeline, with the newest first. It shows:
 - which [segments](segments.md) the contact joined and left and what caused it, if your role lets you see segments
 - who [exported](export.md) the contact
 - which [forms](form-entries.md) someone sent, with their answers and what changed
+- which [campaigns](campaigns.md#in-the-timeline) this person started, with the steps that they had, if your role lets you
+  see campaigns
 - which [emails](emails.md#send-it-to-a-contact) were sent, and why one was not. **View email** shows what the contact
   got, if your role lets you see emails
 - which links in those emails someone [clicked](emails.md#clicks), and when they opened an email that counts
