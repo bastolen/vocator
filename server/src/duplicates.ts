@@ -261,6 +261,25 @@ export const findByUnique = (db: Kysely<Database>, name: string, value: unknown,
     .limit(mostAlike + 1)
     .execute() as Promise<Comparable[]>
 
+/** The same for many values. The contacts are by their value as JSON. */
+export async function findAllByUnique(db: Kysely<Database>, name: string, values: unknown[]) {
+  const wanted = [...new Set(values.filter((value) => value !== undefined).map((value) => JSON.stringify(value)))]
+  const having = new Map(wanted.map((value) => [value, [] as Comparable[]]))
+  if (!wanted.length) return having
+  const { rows } = await sql<Comparable & { place: number }>`
+    select place::int, ${sql.join(comparable.map((column) => sql.ref(`found.${column}`)))}
+    from unnest(${wanted}::text[]) with ordinality wanted(value, place)
+    cross join lateral (
+      select * from contacts
+      where known and fields @> jsonb_build_object(${name}::text, wanted.value::jsonb)
+        and fields -> ${name}::text = wanted.value::jsonb
+      -- One of them can be the contact that this is about.
+      order by id limit ${mostAlike + 2}
+    ) found`.execute(db)
+  for (const { place, ...contact } of rows) having.get(wanted[place - 1]!)!.push(contact)
+  return having
+}
+
 /** Lets the rules find a new contact, until `checkChanged` looks for its duplicates. */
 export async function addKeys(db: Kysely<Database>, { rules }: Rules, contact: Comparable) {
   const rows = rules.flatMap((rule) => keysOf(rule, contact).map((key) => ({ id: rule.id, key })))
@@ -361,11 +380,13 @@ const forgetReason = (db: Kysely<Database>, reason: string, ids: string[]) =>
 async function matchFixed(db: Kysely<Database>, unique: ContactField[], contacts: Comparable[]) {
   const found: Found[] = []
   const ids = contacts.map(({ id }) => id)
-  for (const contact of contacts) {
-    for (const { name } of unique) {
+  for (const { name } of unique) {
+    const values = contacts.map(({ fields }) => fields[name])
+    const having = await findAllByUnique(db, name, values)
+    for (const contact of contacts) {
       const value = contact.fields[name]
       if (value === undefined) continue
-      const others = await findByUnique(db, name, value, contact.id)
+      const others = having.get(JSON.stringify(value))!.filter(({ id }) => id !== contact.id)
       const reason = `unique:${name}`
       if (others.length > mostAlike) {
         await forgetReason(db, reason, [contact.id, ...others.map(({ id }) => id)])
@@ -530,9 +551,13 @@ export async function forgetRule(db: Kysely<Database>, id: string) {
 }
 
 /** Contacts that changed without a search for duplicates, such as by a plugin. */
-export async function checkChanged(db: Kysely<Database>, ways: PluginWays) {
+export async function checkChanged(
+  db: Kysely<Database>,
+  ways: PluginWays,
+  atOnce = changedAtOnce,
+) {
   const { rows } = await sql<{ contactId: string }>`
-    select contact_id from contacts_to_check order by since limit ${changedAtOnce}
+    select contact_id from contacts_to_check order by since limit ${atOnce}
     for update skip locked`.execute(db)
   await findDuplicates(
     db,

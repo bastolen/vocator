@@ -6,7 +6,7 @@ import { forgetBulkChanges } from './bulk-changes.ts'
 import { config } from './config.ts'
 import { eraseOldFields } from './contact-fields.ts'
 import { connect, migrate } from './database.ts'
-import { forgetOldImports } from './imports.ts'
+import { forgetOldImports, forgetReading } from './import-work.ts'
 import type { SendMail } from './mail.ts'
 import { migrations } from './migrations/index.ts'
 import type { Env } from './settings.ts'
@@ -44,6 +44,7 @@ export async function start(options: Options = {}) {
   await forgetActivity(db, activityDays)
   await eraseOldFields(db)
   await forgetBulkChanges(db)
+  await forgetReading(db)
   await forgetOldImports(db)
   const cleaning = setInterval(
     () => {
@@ -66,11 +67,7 @@ export async function start(options: Options = {}) {
   const given = { ...config, ...(env && { env }), db, sendMail, log, webDir, cookiePrefix }
   const app = await createApp(given)
   await app.bulk.resume()
-  const working = [
-    keepWorking(app.checkContacts, 'Could not look for duplicate contacts.'),
-    // Someone looks at the screen of an import, so it starts soon.
-    keepWorking(app.importContacts, 'Could not go on with an import.', 1000),
-  ]
+  const duplicates = keepWorking(app.checkContacts, 'Could not look for duplicate contacts.')
   const server = app.listen(config.port, config.host, (error) => {
     if (error) throw error
     console.log(`Vocator is running. Open ${config.publicUrl}`)
@@ -78,7 +75,7 @@ export async function start(options: Options = {}) {
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.once(signal, () => {
       clearInterval(cleaning)
-      const stopped = Promise.all([...working.map((one) => one.stop()), app.bulk.stop()])
+      const stopped = Promise.all([duplicates.stop(), app.bulk.stop()])
       server.close(() => void stopped.then(() => db.destroy()))
     })
   }

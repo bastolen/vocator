@@ -11,6 +11,7 @@
     "dev": "node server/src/containers.ts && pnpm --filter @vocator/emails build && pnpm --parallel --filter @vocator/server --filter @vocator/web --filter @vocator/emails dev",
     "admin:create": "node --import ./server/src/development-database.ts server/src/cli.ts admin:create",
     "segment:update": "node --import ./server/src/development-database.ts server/src/cli.ts segment:update",
+    "import:run": "node --import ./server/src/development-database.ts server/src/cli.ts import:run",
     "dev:examples": "node server/src/examples.ts",
     "dev:reset": "node server/src/reset.ts",
     "build": "pnpm --filter @vocator/web --filter @vocator/emails build",

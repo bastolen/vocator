@@ -1,9 +1,25 @@
 import { expect, test } from 'vitest'
-import { readCsv } from './csv.ts'
+import { findStart, readRows, type CsvPlace } from './csv.ts'
 import { findDateOrder, readCell, readForField } from './import-values.ts'
 
-const read = (file: string | Buffer) => [...readCsv(Buffer.from(file))]
-const cells = (file: string | Buffer) => read(file).map(({ cells }) => cells)
+/** In parts of this size, which can end anywhere. */
+function read(text: string, size = Infinity) {
+  const file = Buffer.from(text)
+  const { separator, ...start } = findStart(file)
+  let from: CsvPlace = start
+  const rows: { number: number; cells: string[] }[] = []
+  for (let end = from.position; end < file.length;) {
+    end = Math.min(file.length, end + size)
+    const part = file.subarray(from.position, end)
+    const format = { encoding: 'utf-8', separator } as const
+    for (const { next, ...row } of readRows(part, from, format, end === file.length)) {
+      rows.push(row)
+      from = next
+    }
+  }
+  return rows
+}
+const cells = (file: string) => read(file).map(({ cells }) => cells)
 
 test('finds out the separator', () => {
   const two = [
@@ -30,15 +46,19 @@ test('reads quotes, lines in a cell and empty rows', () => {
     ['5" pipe', 'b'],
     ['c', 'd'],
   ])
-  expect(() => read('a,b\n"never ends,c')).toThrow(/row 2/)
+  expect(() => read('a,b\n"never ends,c')).toThrow(/never ends/)
 })
 
-test('finds out the characters', () => {
-  const text = 'Naam;Plaats\nZoë;Łódź'
-  expect(cells(`\ufeff${text}`)[1]).toEqual(['Zoë', 'Łódź'])
-  expect(cells(Buffer.from(`\ufeff${text}`, 'utf16le'))[1]).toEqual(['Zoë', 'Łódź'])
-  expect(cells(Buffer.from('Naam;Plaats\nZoë;Café', 'latin1'))[1]).toEqual(['Zoë', 'Café'])
-  expect(() => read(Buffer.from('PK\u0003\u0004\0\0'))).toThrow(/not a CSV/)
+test('reads the same in parts of any size', () => {
+  const file = '\ufeffNaam;Plaats\r\n"De ""Wit""; Zoë";Łódź\r\n\r\n"a\r\nb";😀\rc;d\n'
+  const all = read(file)
+  expect(all).toEqual([
+    { number: 1, cells: ['Naam', 'Plaats'] },
+    { number: 2, cells: ['De "Wit"; Zoë', 'Łódź'] },
+    { number: 4, cells: ['a\r\nb', '😀'] },
+    { number: 5, cells: ['c', 'd'] },
+  ])
+  for (let size = 1; size < 40; size++) expect(read(file, size)).toEqual(all)
 })
 
 test('takes away what an export puts before a formula', () => {

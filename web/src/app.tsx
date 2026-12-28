@@ -54,6 +54,7 @@ import { Leave, loginAddress, WithSession } from './session.tsx'
 import { FieldsPage } from './settings/fields-page.tsx'
 import { GeneralPage } from './settings/general-page.tsx'
 import { ImportPage } from './imports/import-page.tsx'
+import { ImportNews } from './imports/import-news.tsx'
 import { ImportsPage } from './imports/imports-page.tsx'
 import { MailPage } from './settings/mail-page.tsx'
 import { PluginsPage } from './settings/plugins-page.tsx'
@@ -165,6 +166,7 @@ function Workspace({
         </TopMenu>
       </div>
       <ConfirmPassword />
+      {user.may('contacts.edit') && <ImportNews pathname={pathname} />}
       <div className="flex grow">
         {pathname.startsWith('/settings') && (
           <div className="flex shrink-0 max-sm:hidden">

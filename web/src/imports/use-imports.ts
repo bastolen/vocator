@@ -13,16 +13,26 @@ export interface ImportInList {
   userName: string
   status: ImportStatus
   result: ImportCounts | null
+  problem: string | null
+  /** The rows in the file, without the one with the titles. */
+  lines: number
+  total: number
+  done: number
+  /** The command that does it on the server does not run now. */
+  waiting: boolean
   createdAt: string
   finishedAt: string | null
 }
 
 export interface OneImport extends ImportInList {
-  problem: string | null
+  source: string | null
+  /** Too many rows to do right away. */
+  isLarge: boolean
   columns: number
   settings: ImportSettings | null
-  total: number
-  done: number
+  startedAt: string | null
+  /** Without the time that it was stopped. */
+  workedMs: number
   checked: ImportCounts | null
   /** Whether this person can go on with it, or stop it. */
   mayChange: boolean
@@ -32,8 +42,8 @@ export interface OneImport extends ImportInList {
   hoursToFinish: number
 }
 
-export const isWorking = ({ status }: { status: ImportStatus }) =>
-  status === 'checking' || status === 'running'
+export const isWorking = ({ status, problem }: { status: ImportStatus; problem: string | null }) =>
+  status === 'checking' || status === 'running' || (status === 'uploading' && !problem)
 
 /** One import. While Vocator works on it, this looks every second how far it is. */
 export function useImport(id: string) {

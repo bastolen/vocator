@@ -96,6 +96,22 @@ test.each(Object.keys(words))(
   },
 )
 
+test.each(['en', 'nl'])(
+  'the end of an import has the numbers and the report, in %s',
+  async (language) => {
+    const link = 'https://vocator.example.com/auth/contacts/import/1'
+    const counts = { added: 1200, updated: 3, skipped: 2, duplicates: 4 }
+    const make = (isDone: boolean) =>
+      emails(language).importEnd({ name: 'Bo', file: 'students.csv', isDone, counts, link })
+    const { subject, text } = await make(true)
+    expect(subject).toContain('students.csv')
+    for (const part of ['Bo', language === 'en' ? '1,200' : '1.200', link]) {
+      expect(text).toContain(part)
+    }
+    expect((await make(false)).subject).not.toBe(subject)
+  },
+)
+
 test('a language without translations gets English', async () => {
   expect((await emails('fr-FR,fr;q=0.9').invitation(invited)).subject).toBe(
     'Bas invited you to Vocator',

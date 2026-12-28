@@ -120,7 +120,7 @@ export function MatchColumns({
     [about, text],
   )
 
-  async function check() {
+  async function check(background = false) {
     const isKnown = ['email', 'externalId', ...(mode === 'both' ? ['vocatorId'] : [])].some(
       (name) => columns.includes(name),
     )
@@ -132,7 +132,9 @@ export function MatchColumns({
           : ''
     setWrong(mistake)
     if (mistake) return
-    const json: ImportSettings = { titles, columns, dates, mode, tags }
+    const json: ImportSettings & { background: boolean } = {
+      ...{ titles, columns, dates, mode, tags, background },
+    }
     if (await run(() => api(`/imports/${one.id}/check`, { json }))) onChecked()
   }
 
@@ -225,10 +227,11 @@ export function MatchColumns({
               />
             </Stack>
           </Section>
+          {one.isLarge && <p className="text-text-muted">{text.backgroundHint}</p>}
           <Row className="justify-end">
             <Button
               type="button"
-              kind="second"
+              kind="quiet"
               onClick={async () => {
                 const work = () => api(`/imports/${one.id}`, { method: 'DELETE' })
                 if (await run(work)) navigate('/contacts/import')
@@ -236,6 +239,11 @@ export function MatchColumns({
             >
               {one.result ? text.leaveRest : text.forget}
             </Button>
+            {one.isLarge && (
+              <Button type="button" kind="second" busy={busy} onClick={() => check(true)}>
+                {text.background}
+              </Button>
+            )}
             <Button busy={busy}>{text.check}</Button>
           </Row>
         </Stack>

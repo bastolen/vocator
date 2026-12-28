@@ -11,13 +11,21 @@ const en = {
     'Add people from a CSV file, or update the ones that are there. Every spreadsheet can make one.',
   steps: ['Choose a file', 'Match the columns', 'Check', 'Import'],
   file: 'CSV file',
-  fileHint: 'At most 50 MB. Vocator does not keep the file.',
+  fileHint: 'Any number of rows, at most 10 GB. Vocator deletes the file when the import ends.',
+  keepOpen: 'Keep this page open until the whole file is there.',
   from: 'Or get them from',
   fromPlugin: (title: string, plugin: string) => `${title} (${plugin})`,
 
-  earlier: 'Imports',
+  earlier: 'Import history',
+  noneYet: 'No imports yet',
+  noneYetText: 'Every import shows up here, with a report of what happened.',
+  lines: 'Rows',
+  result: 'Result',
+  resultShort: (added: string, updated: string, skipped: string) =>
+    `${added} new, ${updated} updated, ${skipped} skipped`,
   by: (when: string, who: string) => `${when}, by ${who}`,
   status: {
+    uploading: 'Receiving the file',
     ready: 'Not started',
     checking: 'Checking',
     checked: 'Ready to import',
@@ -56,21 +64,42 @@ const en = {
   tags: 'Tags for everyone',
   tagsHint: 'Press Enter after each one.',
   check: 'Check',
+  background: 'Run in background',
+  backgroundHint:
+    'This is a large file, so the command import:run does it on the server. Run in background imports everything without a check. You can close Vocator, and you get a message and an email when it is done.',
   forget: 'Cancel import',
   noPerson:
     'Choose the column with the email address, external ID or Vocator ID. New people need one of the first two.',
   noColumns: 'Choose where at least one column goes.',
 
   checking: 'Checking the file',
-  checkingText: 'Nothing changes yet.',
+  checkingText: 'Nothing changes yet. You can close this page and come back later.',
   running: 'Importing',
-  runningText: 'You can leave this page. The import goes on.',
+  runningText:
+    'You can close this page. The import goes on, and you get a message when it is done.',
+  receiving: 'Getting the rows',
+  receivingText: (rows: string) => `${rows} rows so far.`,
+  notWhole: 'The file did not arrive completely',
+  notWholeText: 'Cancel this import and choose the file again.',
   rows: 'rows',
   stop: 'Stop',
 
   checkTitle: 'This will happen',
   checkText: 'Nothing changed yet.',
   resultTitle: 'This happened',
+  report: 'About this import',
+  startedBy: 'Started by',
+  startedAt: 'Started',
+  took: 'Time it took',
+  speed: 'Speed',
+  underSecond: 'Less than a second',
+  perSecond: (rows: string) => `${rows} rows per second`,
+  remove: 'Delete from history',
+  removeTitle: 'Delete this import from the history?',
+  removeText: 'The report goes away. The contacts stay as they are.',
+  news: (file: string, isDone: boolean) =>
+    isDone ? `The import of ${file} is done` : `The import of ${file} stopped`,
+  seeReport: 'See the report',
   added: 'New',
   updated: 'Updated',
   same: 'Already up to date',
@@ -100,6 +129,7 @@ const en = {
   row: 'Row',
   person: 'Who',
   reason: 'Why',
+  seeContact: 'See the contact',
   showMore: 'Show more',
   see: 'See all imported contacts',
   seeAdded: 'See only the new ones',
@@ -146,7 +176,7 @@ const en = {
   filter: 'Import',
   filterAdded: (name: string) => `${name}, new`,
   gone: 'This import does not exist any more',
-  goneText: 'Someone cancelled it, or nobody finished it in time.',
+  goneText: 'Someone cancelled or deleted it, or nobody finished it in time.',
 }
 
 const nl: typeof en = {
@@ -156,13 +186,22 @@ const nl: typeof en = {
     'Voeg mensen toe uit een CSV-bestand, of werk bestaande contacten bij. Elk spreadsheetprogramma kan zo’n bestand maken.',
   steps: ['Bestand kiezen', 'Kolommen koppelen', 'Controleren', 'Importeren'],
   file: 'CSV-bestand',
-  fileHint: 'Maximaal 50 MB. Vocator bewaart het bestand niet.',
+  fileHint:
+    'Zoveel rijen als je wilt, maximaal 10 GB. Vocator verwijdert het bestand als de import klaar is.',
+  keepOpen: 'Houd deze pagina open tot het hele bestand er is.',
   from: 'Of haal ze uit',
   fromPlugin: (title, plugin) => `${title} (${plugin})`,
 
-  earlier: 'Imports',
+  earlier: 'Importgeschiedenis',
+  noneYet: 'Nog geen imports',
+  noneYetText: 'Elke import komt hier te staan, met een rapport van wat er gebeurde.',
+  lines: 'Rijen',
+  result: 'Resultaat',
+  resultShort: (added, updated, skipped) =>
+    `${added} nieuw, ${updated} bijgewerkt, ${skipped} overgeslagen`,
   by: (when, who) => `${when}, door ${who}`,
   status: {
+    uploading: 'Bestand wordt ontvangen',
     ready: 'Niet gestart',
     checking: 'Wordt gecontroleerd',
     checked: 'Klaar om te importeren',
@@ -201,21 +240,42 @@ const nl: typeof en = {
   tags: 'Tags voor iedereen',
   tagsHint: 'Druk na elke tag op Enter.',
   check: 'Controleren',
+  background: 'Op de achtergrond uitvoeren',
+  backgroundHint:
+    'Dit is een groot bestand, dus het commando import:run doet dit op de server. Op de achtergrond uitvoeren importeert alles zonder controle. Je kunt Vocator sluiten, en je krijgt een melding en een e-mail als het klaar is.',
   forget: 'Import annuleren',
   noPerson:
     'Kies de kolom met het e-mailadres, externe ID of Vocator-ID. Nieuwe mensen hebben een van de eerste twee nodig.',
   noColumns: 'Kies waar minstens één kolom heen gaat.',
 
   checking: 'Het bestand wordt gecontroleerd',
-  checkingText: 'Er verandert nog niets.',
+  checkingText: 'Er verandert nog niets. Je kunt deze pagina sluiten en later terugkomen.',
   running: 'Bezig met importeren',
-  runningText: 'Je kunt deze pagina verlaten. De import gaat door.',
+  runningText:
+    'Je kunt deze pagina sluiten. De import gaat door, en je krijgt een melding als die klaar is.',
+  receiving: 'Rijen worden opgehaald',
+  receivingText: (rows) => `${rows} rijen tot nu toe.`,
+  notWhole: 'Het bestand is niet helemaal aangekomen',
+  notWholeText: 'Annuleer deze import en kies het bestand opnieuw.',
   rows: 'rijen',
   stop: 'Stoppen',
 
   checkTitle: 'Dit gaat er gebeuren',
   checkText: 'Er is nog niets veranderd.',
   resultTitle: 'Dit is er gebeurd',
+  report: 'Over deze import',
+  startedBy: 'Gestart door',
+  startedAt: 'Gestart',
+  took: 'Duur',
+  speed: 'Snelheid',
+  underSecond: 'Minder dan een seconde',
+  perSecond: (rows) => `${rows} rijen per seconde`,
+  remove: 'Uit geschiedenis verwijderen',
+  removeTitle: 'Deze import uit de geschiedenis verwijderen?',
+  removeText: 'Het rapport verdwijnt. De contacten blijven zoals ze zijn.',
+  news: (file, isDone) =>
+    isDone ? `De import van ${file} is klaar` : `De import van ${file} is gestopt`,
+  seeReport: 'Rapport bekijken',
   added: 'Nieuw',
   updated: 'Bijgewerkt',
   same: 'Niets veranderd',
@@ -244,6 +304,7 @@ const nl: typeof en = {
   row: 'Rij',
   person: 'Wie',
   reason: 'Waarom',
+  seeContact: 'Contact bekijken',
   showMore: 'Meer tonen',
   see: 'Alle geïmporteerde contacten bekijken',
   seeAdded: 'Alleen de nieuwe bekijken',
@@ -286,7 +347,8 @@ const nl: typeof en = {
   filter: 'Import',
   filterAdded: (name) => `${name}, nieuw`,
   gone: 'Deze import bestaat niet meer',
-  goneText: 'Iemand heeft de import geannuleerd, of niemand heeft hem op tijd afgemaakt.',
+  goneText:
+    'Iemand heeft de import geannuleerd of verwijderd, of niemand heeft hem op tijd afgemaakt.',
 }
 
 export const importWords = { en, nl }
