@@ -86,6 +86,8 @@ export const kinds = [
   'mail.limit',
   'mail.following',
   'mail.reports',
+  'mail.mailbox.changed',
+  'mail.mailbox.deleted',
   'mail.dkim',
   'mail.warning',
   'mail.service.added',

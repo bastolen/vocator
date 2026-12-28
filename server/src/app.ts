@@ -449,7 +449,7 @@ export async function createApp({
   api.use(
     '/mail',
     mailRouter({
-      ...{ db, auth, allow, settings: mailSettings, pace, following, limit, reportAddress, domains },
+      ...{ db, auth, allow, settings: mailSettings, pace, following, limit, reportAddress, domains, mailboxes },
     }),
   )
   api.use(

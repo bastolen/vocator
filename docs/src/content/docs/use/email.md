@@ -207,15 +207,39 @@ matters: inboxes and mail services block senders who go on.
 
 | Service | Refused right away | Comes back later, or marked as spam |
 | --- | --- | --- |
-| SMTP | Yes | No |
+| SMTP | Yes | Comes back later: yes, with [a mailbox](#with-smtp-a-mailbox-for-bounces). Marked as spam: no |
 | Amazon SES | Yes | Yes, after the steps below |
 | Mailjet | Yes | Yes, with one button |
 | A [plugin](../plugins/email.md#tell-what-came-back) | Yes | When the plugin supports it |
 
-Each mail service has its own address for reports, which you find when you open it. The service has to reach Vocator from
+Amazon SES, Mailjet and plugins have their own address for reports, which you find when you open it. The service has to reach Vocator from
 the internet, at an address with `https://`. Reports come in under `/webhooks`.
 When your own web server or firewall limits who can reach Vocator, leave that part open. The
 [list of IP addresses](../install/ip-addresses.md) in Vocator itself does not stop them.
+
+### With SMTP: a mailbox for bounces
+
+A mail server sends an email back when it cannot arrive. Vocator can read the mailbox where those emails come in:
+
+1. Make a mailbox at your email provider that is only for this, such as `bounces@example.com`.
+2. In Vocator, open the mail service and choose **Set up mailbox**.
+3. Fill in the address, and the IMAP server, username and password of the mailbox. Vocator tries them before it saves them.
+4. Put the command [`bounce:read`](../install/commands.md#read-the-mailbox-for-bounces) on a schedule.
+
+From then on, every email from this service has that address as its return address. People do not notice: they still see the
+sender, and their replies go there. The mail server has to allow the address, so send a test to yourself. For SPF, choose an
+address at the domain of the sender.
+
+Vocator reads the emails that came in since the last time, and the first time those of the last 7 days. It only opens
+messages of mail servers, and never changes or deletes anything. Empty the mailbox yourself now and then.
+
+| Provider | What to know |
+| --- | --- |
+| Google | Needs 2-step verification and an app password. An administrator can have turned those off |
+| Microsoft 365 | Does not work, because Microsoft does not allow IMAP with a password any more. Use a mailbox at another provider |
+
+A mail server never tells who marked an email as spam. Bounces that do not follow the standard for these messages
+(RFC 3464) are left out.
 
 ### With Mailjet
 

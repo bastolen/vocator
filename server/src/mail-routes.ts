@@ -7,6 +7,7 @@ import { sql, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { record } from './activity.ts'
 import type { Auth } from './auth.ts'
+import { imapUrl, isAddress, type Mailboxes } from './bounce-mailbox.ts'
 import { lastReports, remember, type ReportAddress } from './mail-reports.ts'
 import type { DomainCheck } from './domain-check.ts'
 import { mayEmail } from './email-limits.ts'
@@ -51,6 +52,15 @@ const ChangeSender = SenderFields.partial().extend({
   version: z.int().optional(),
 })
 
+const ChangeMailbox = z.object({
+  /** Where emails come back to. */
+  address: z.string().trim(),
+  /** What someone typed about the server. */
+  typed: z.unknown(),
+  /** Of the settings that they saw. */
+  version: z.int(),
+})
+
 const ChangeDefaults = z.object({
   marketing: z.string(),
   service: z.string(),
@@ -88,11 +98,12 @@ interface Options {
   limit: EmailLimit
   reportAddress: ReportAddress
   domains: Pick<DomainCheck, 'forget' | 'router' | 'states'>
+  mailboxes: Mailboxes
 }
 
 /** The routes for how Vocator sends email, at `/auth/api/mail`. */
 export function mailRouter(options: Options) {
-  const { db, auth, allow, settings, pace, following, limit, reportAddress, domains } = options
+  const { db, auth, allow, settings, pace, following, limit, reportAddress, domains, mailboxes } = options
   const router = Router()
   router.use('/domain', domains.router)
 
@@ -124,6 +135,12 @@ export function mailRouter(options: Options) {
                 canTurnOn: Boolean(service.reports.turnOn),
                 address: mayEdit ? await reportAddress.of(db, id) : null,
                 turnedOnAt: heard.get(id)?.turnedOnAt ?? null,
+                heardAt: heard.get(id)?.heardAt ?? null,
+              },
+            }),
+            ...(service?.hasMailbox && {
+              mailbox: {
+                ...(await mailboxes.describe(id)),
                 heardAt: heard.get(id)?.heardAt ?? null,
               },
             }),
@@ -358,6 +375,7 @@ export function mailRouter(options: Options) {
       await transaction.deleteFrom('mailServices').where('id', '=', id).execute()
       await transaction.deleteFrom('settings').where('name', '=', `mail.${id}`).execute()
       await transaction.deleteFrom('mailReports').where('service', '=', id).execute()
+      await mailboxes.forget(transaction, id)
       await transaction.deleteFrom('domainChecks').where('service', '=', id).execute()
       await record(transaction, {
         ...{ kind: 'mail.service.deleted', ...about(request), subject: { name: nameOf(now) } },
@@ -365,6 +383,66 @@ export function mailRouter(options: Options) {
     })
     response.json({})
   })
+
+  /** The mailbox where emails come back. The mail service itself can be the one in .env. */
+  router.put('/services/:id/mailbox', allow('mail.edit'), auth.confirmChanges, async (request, response) => {
+    const { address, typed, version } = ChangeMailbox.parse(request.body)
+    const { account, store, now } = await findMailbox(request)
+    if (version !== now.version) throw changedMeanwhile()
+    if (!isAddress(address)) throw fail(400, 'This is not an email address.', 'bad-bounce-address')
+    const texts = { address, url: imapUrl.complete(typed, now.values?.url) }
+    const server = imapUrl.rule.parse(texts.url)
+    if (!server.user) throw fail(400, 'A mailbox needs a username.', 'mailbox-user')
+    const isSameServer = isDeepStrictEqual(server, now.values?.url)
+    if (isSameServer && address === now.values?.address) return void response.json({})
+    if (!isSameServer) await tryMailbox(request, server)
+    const isSameBox =
+      server.host === now.values?.url.host && server.user === now.values.url.user
+    await db.transaction().execute(async (transaction) => {
+      await store.save(transaction, texts, version)
+      if (!isSameBox) await mailboxes.startAgain(transaction, account.id)
+      await record(transaction, {
+        ...{ kind: 'mail.mailbox.changed', ...about(request), subject: { name: nameOf(account) } },
+        details: { address },
+      })
+    })
+    response.json({})
+  })
+
+  router.delete('/services/:id/mailbox', allow('mail.edit'), auth.confirmChanges, async (request, response) => {
+    const { account } = await findMailbox(request)
+    await db.transaction().execute(async (transaction) => {
+      await mailboxes.forget(transaction, account.id)
+      await record(transaction, {
+        ...{ kind: 'mail.mailbox.deleted', ...about(request), subject: { name: nameOf(account) } },
+      })
+    })
+    response.json({})
+  })
+
+  /** Only a mailbox that Vocator can read is saved. */
+  async function tryMailbox(request: Request, server: Parameters<Mailboxes['tryOut']>[0]) {
+    if (!(await mayEmail(db, request.user.id, 'test'))) {
+      throw fail(429, 'Too many tests. Wait an hour.', 'too-many-tests')
+    }
+    try {
+      await mailboxes.tryOut(server)
+    } catch (error) {
+      const problem = mailboxes.problemOf(error)
+      console.warn(`A mailbox could not be read: ${problem}.`)
+      throw fail(400, 'The mailbox could not be read.', `mailbox-${problem}`)
+    }
+  }
+
+  async function findMailbox(request: Request) {
+    const account = await settings.account(String(request.params.id))
+    if (!account?.service?.hasMailbox) {
+      throw fail(404, 'This mail service has no mailbox.', 'no-service')
+    }
+    const store = settings.mailbox(account.id)
+    if (store.env) throw fromEnv()
+    return { account, store, now: await store.read() }
+  }
 
   router.post('/senders', allow('mail.edit'), auth.confirmChanges, async (request, response) => {
     const { name = '', address = '', service } = ChangeSender.parse(request.body)

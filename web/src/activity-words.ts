@@ -384,6 +384,15 @@ const en = {
       sentence: (who, what) =>
         `${who} turned on the reports of ${what || 'the mail service'}`,
     },
+    'mail.mailbox.changed': {
+      label: 'Mailbox for bounces changed',
+      sentence: (who, what, { address }) =>
+        `${who} set the mailbox for bounces of ${what} to ${address}`,
+    },
+    'mail.mailbox.deleted': {
+      label: 'Mailbox for bounces removed',
+      sentence: (who, what) => `${who} removed the mailbox for bounces of ${what}`,
+    },
     'mail.dkim': {
       label: 'Name of the DKIM record changed',
       sentence: (who, _, { to }) =>
@@ -1125,6 +1134,15 @@ const nl: typeof en = {
       label: 'Rapporten van e-mails aangezet',
       sentence: (who, what) =>
         `${who} heeft de rapporten van ${what || 'de maildienst'} aangezet`,
+    },
+    'mail.mailbox.changed': {
+      label: 'Mailbox voor bounces gewijzigd',
+      sentence: (who, what, { address }) =>
+        `${who} stelde de mailbox voor bounces van ${what} in op ${address}`,
+    },
+    'mail.mailbox.deleted': {
+      label: 'Mailbox voor bounces verwijderd',
+      sentence: (who, what) => `${who} verwijderde de mailbox voor bounces van ${what}`,
     },
     'mail.dkim': {
       label: 'Naam van DKIM-record gewijzigd',
