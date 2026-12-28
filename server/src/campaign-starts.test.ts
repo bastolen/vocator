@@ -83,6 +83,7 @@ async function start(segment: string, options: object = {}, steps?: CampaignStep
 }
 const act = (id: string, what: string, json: object = {}) =>
   answer(admin(`${path}/${id}/${what}`, { json }))
+const add = async (id: string, contact: string) => (await act(id, 'people', { contact })).result
 const run = () =>
   vocator.app.campaigns.run(new AbortController().signal, { log: () => {}, error: () => {} })
 const runs = async (campaign: string) =>
@@ -191,6 +192,8 @@ test('leaving the segment ends the run only when the campaign says so', async ()
   })
   const [goesOn, ends] = [await start(segment), await start(segment, { endOnLeave: true })]
   const contact = await addContact({ fields: { city: 'Utrecht' } })
+  const byHand = await addContact()
+  await add(ends, byHand)
   await update()
   await run()
   await answer(
@@ -201,13 +204,20 @@ test('leaving the segment ends the run only when the campaign says so', async ()
   )
   await update()
   expect(await runs(goesOn)).toMatchObject([{ reason: null }])
-  expect(await runs(ends)).toMatchObject([{ contactId: contact, reason: 'left-segment' }])
+  // Someone who was added by hand never was in the segment.
+  expect(await runs(ends)).toMatchObject([
+    { contactId: byHand, reason: null },
+    { contactId: contact, reason: 'left-segment' },
+  ])
   // Who leaves before the command comes by does not even start.
   const quick = await addContact()
   await choose(segment, quick, 'in')
   await choose(segment, quick, 'out')
   await run()
-  expect([await who(goesOn), await who(ends)]).toEqual([[contact, quick], [contact]])
+  expect([await who(goesOn), await who(ends)]).toEqual([
+    [contact, quick],
+    [byHand, contact],
+  ])
 })
 
 test('who joins during a pause is kept, and who joined before it always starts', async () => {
@@ -233,6 +243,50 @@ test('two contacts that become one start once', async () => {
   await db.updateTable('campaignKeptStarts').set({ contactId: stays }).execute()
   await run()
   expect(await who(id)).toEqual([stays])
+})
+
+test('someone can add a contact by hand, and hears why nothing started', async () => {
+  const id = await start(await addSegment('Newsletter'), { single: true })
+  const contact = await addContact()
+  expect(await add(id, contact)).toBe('started')
+  expect(await add(id, contact)).toBe('busy')
+  expect(await started(contact)).toMatchObject([
+    { userName: expect.any(String), details: { campaign: { id } } },
+  ])
+  expect((await started(contact))[0]!.details).not.toHaveProperty('joined')
+  await goLive(id, await save(id, { once: true, segment: await addSegment('Other') }))
+  expect(await add(id, contact)).toBe('busy')
+  await db
+    .updateTable('campaignRuns')
+    .set({ endedAt: new Date(), reason: 'end', dueAt: null })
+    .execute()
+  expect(await add(id, contact)).toBe('before')
+  await act(id, 'pause')
+  const other = await addContact()
+  expect(await add(id, other)).toBe('kept')
+  await act(id, 'continue', { waitLonger: false, startKept: true })
+  await run()
+  expect(await who(id)).toEqual([contact, other])
+  expect(await started(other)).toMatchObject([{ userName: expect.any(String) }])
+  await act(id, 'stop', { endRuns: false })
+  await expectRefused(
+    admin(`${path}/${id}/people`, { json: { contact } }),
+    409,
+    'campaign-not-live',
+  )
+})
+
+test('someone can add many contacts at once', async () => {
+  const id = await start(await addSegment('Newsletter'), { once: true })
+  const ids = [await addContact(), await addContact(), await addContact()]
+  await add(id, ids[0]!)
+  const json = { target: { ids }, change: { kind: 'campaign', campaign: id } }
+  expect(await answer(admin('/auth/api/contacts/bulk', { json }))).toMatchObject({
+    ...{ total: 3, changed: 2, ended: true, problem: null },
+  })
+  expect((await who(id)).toSorted()).toEqual(ids.toSorted())
+  await act(id, 'stop', { endRuns: false })
+  await expectRefused(admin('/auth/api/contacts/bulk', { json }), 409, 'campaign-not-live')
 })
 
 test('a step can wait for the day that someone joined, and others see what is missing', async () => {
@@ -266,6 +320,23 @@ test('a step can wait for the day that someone joined, and others see what is mi
   const content = { format: 1, start: { type: 'form' }, steps: [] }
   const json = { content, from: [revision], to: newRevision() }
   await expectRefused(admin(`${path}/${id}`, { method: 'PUT', json }), 400, 'other-start')
+})
+
+test('only who may run campaigns adds people, and only contacts that they see', async () => {
+  const id = await start(await addSegment('Newsletter'))
+  const contact = await addContact()
+  const all = { 'contacts.view': 'all', 'campaigns.view': 'all' } as const
+  const viewer = await vocator.logInWithRole(all)
+  expect((await viewer(`${path}/${id}/people`, { json: { contact } })).status).toBe(403)
+  const json = { target: { ids: [contact] }, change: { kind: 'campaign', campaign: id } }
+  expect((await viewer('/auth/api/contacts/bulk', { json })).status).toBe(403)
+  const own = await vocator.logInWithRole({
+    ...all,
+    'contacts.view': 'own',
+    'campaigns.run': 'all',
+  })
+  await expectRefused(own(`${path}/${id}/people`, { json: { contact } }), 404, 'no-contact')
+  expect(await runs(id)).toEqual([])
 })
 
 test('the timeline does not give away that someone is in a sensitive segment', async () => {

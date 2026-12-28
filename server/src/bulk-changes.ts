@@ -28,6 +28,13 @@ declare module '@vocator/plugin-kit/server' {
   }
 }
 
+/** Lets contacts start a campaign, and gives how many did. */
+type AddToCampaign = (
+  db: Kysely<Database>,
+  campaign: string,
+  who: { contactIds: string[]; userId: string },
+) => Promise<number>
+
 /** Something that a plugin does with many contacts, by `hello:greet`. */
 export type ContactActions = Map<string, { permission?: string; run: ContactAction }>
 
@@ -37,6 +44,7 @@ const Change = z.discriminatedUnion('kind', [
     .refine(({ add, remove }) => add.length + remove.length > 0, 'Choose at least one tag.'),
   z.object({ kind: z.literal('owner'), ownerId: z.uuid().nullable() }),
   z.object({ kind: z.literal('plugin'), action: z.string().max(200) }),
+  z.object({ kind: z.literal('campaign'), campaign: z.uuid() }),
   z.object({ kind: z.literal('delete') }),
 ])
 type Change = z.infer<typeof Change>
@@ -44,7 +52,7 @@ type Change = z.infer<typeof Change>
 /** Who it is about: the ticked contacts, or everyone in the list. */
 export const Target = z.union([z.object({ ids: z.array(z.uuid()).min(1).max(1000) }), Matching])
 /** An export changes nothing, but people also want to know how many contacts it is for. */
-const kinds = ['tags', 'owner', 'plugin', 'delete', 'export'] as const
+const kinds = ['tags', 'owner', 'plugin', 'campaign', 'delete', 'export'] as const
 const Count = z.object({ target: Target, kind: z.enum(kinds) })
 const Start = z.object({ target: Target, change: Change })
 const Delete = z.object({
@@ -67,14 +75,17 @@ interface Options {
   rules: PluginRules
   timeZone: () => Promise<string>
   actions: ContactActions
+  addToCampaign: AddToCampaign
   /** Looks for duplicates right away, when that is little work. */
   checkFew: () => Promise<void>
 }
 
+type Tools = Pick<Options, 'actions' | 'addToCampaign'>
+
 const permissionFor = (kind: (typeof kinds)[number]) =>
   ({
     ...{ tags: 'contacts.edit', owner: 'contacts.edit' },
-    ...{ plugin: 'contacts.view', delete: 'contacts.delete' },
+    ...{ plugin: 'contacts.view', campaign: 'contacts.view', delete: 'contacts.delete' },
     export: 'contacts.export',
   })[kind]
 
@@ -99,12 +110,12 @@ export async function chosen(
 
 /** Changes many contacts at once, at `/auth/api/contacts/bulk`. */
 export function createBulkChanges(options: Options) {
-  const { db, allow, confirmChanges, actions, checkFew } = options
+  const { db, allow, confirmChanges, checkFew, addToCampaign } = options
   const router = Router()
   /** Does the next part. Gives whether there is more to do. */
   async function work(id: string) {
     try {
-      return await nextBatch(db, id, actions)
+      return await nextBatch(db, id, options)
     } catch (error) {
       console.error('A change of many contacts stopped.', error)
       await db.transaction().execute((transaction) => end(transaction, id, 'failed'))
@@ -165,9 +176,14 @@ export function createBulkChanges(options: Options) {
     if (change.kind === 'delete' || !user.may(permissionFor(change.kind))) throw notAllowed()
     if (change.kind === 'owner') await checkOwner(db, change.ownerId)
     if (change.kind === 'plugin') {
-      const action = actions.get(change.action)
+      const action = options.actions.get(change.action)
       if (!action) throw fail(404, 'This action does not exist.', 'no-action')
       if (action.permission && !user.may(action.permission)) throw notAllowed()
+    }
+    if (change.kind === 'campaign') {
+      if (!user.may('campaigns.run')) throw notAllowed()
+      // Says right away that this campaign is not live.
+      await addToCampaign(db, change.campaign, { contactIds: [], userId: user.id })
     }
     response.json(await start(user, { target, change }, ip))
   })
@@ -303,7 +319,7 @@ async function end(db: Kysely<Database>, id: string, problem: 'stopped' | 'faile
 async function nextBatch(
   db: Kysely<Database>,
   id: string,
-  actions: ContactActions,
+  tools: Tools,
   tries = 5,
 ): Promise<boolean> {
   try {
@@ -329,7 +345,7 @@ async function nextBatch(
         ) returning contact_id`.execute(transaction)
       const ids = rows.map(({ contactId }) => contactId)
       if (ids.length) {
-        const changed = await apply(transaction, { ids, user, ...change }, actions)
+        const changed = await apply(transaction, { ids, user, ...change }, tools)
         await transaction
           .updateTable('bulkChanges')
           .set((row) => ({ changed: row('changed', '+', changed) }))
@@ -343,7 +359,7 @@ async function nextBatch(
   } catch (error) {
     // Two transactions waited for each other, and PostgreSQL ended this one.
     if ((error as { code?: string }).code !== '40P01' || !tries) throw error
-    return nextBatch(db, id, actions, tries - 1)
+    return nextBatch(db, id, tools, tries - 1)
   }
 }
 
@@ -358,7 +374,7 @@ interface Work {
 async function apply(
   db: Kysely<Database>,
   { ids, user, change, total }: Work,
-  actions: ContactActions,
+  { actions, addToCampaign }: Tools,
 ) {
   const { kind } = change
   const mayChange = db
@@ -385,6 +401,12 @@ async function apply(
     if (action.permission && !user.may(action.permission)) return 0
     await action.run(db, { contactIds, userId: user.id })
     return contactIds.length
+  }
+
+  if (kind === 'campaign') {
+    // Their role can be another one by now.
+    if (!user.may('campaigns.run')) return 0
+    return addToCampaign(db, change.campaign, { contactIds, userId: user.id })
   }
 
   const changed = new Map<string, ContactChanges>()

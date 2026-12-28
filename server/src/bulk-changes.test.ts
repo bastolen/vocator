@@ -207,7 +207,7 @@ function another(actions: ContactActions = new Map()) {
   const timeZone = async () => 'UTC'
   return createBulkChanges({
     ...{ db, allow: allow as never, confirmChanges, rules: new Map(), timeZone, actions },
-    checkFew: async () => {},
+    ...{ checkFew: async () => {}, addToCampaign: async () => 0 },
   })
 }
 const statusOf = (id: string) =>

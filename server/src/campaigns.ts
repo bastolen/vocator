@@ -19,6 +19,7 @@ import {
   type CampaignState,
 } from './campaign-live.ts'
 import type { PauseReason } from './campaign-pauses.ts'
+import type { CampaignRuns } from './campaign-runs.ts'
 import { allSteps, shapeOf, type Shape } from './campaign-paths.ts'
 import { usesOf, type CampaignSteps } from './campaign-steps.ts'
 import { readFields } from './contact-fields.ts'
@@ -121,6 +122,7 @@ interface Options {
   questions: PluginQuestions
   rules: PluginRules
   timeZone: () => Promise<string>
+  startByHand: CampaignRuns['startByHand']
 }
 
 /** The routes of campaigns, at `/auth/api/campaigns`. */
@@ -131,6 +133,7 @@ export function campaignsRouter({
   questions,
   rules,
   timeZone,
+  startByHand,
 }: Options) {
   const router = Router()
 
@@ -330,7 +333,7 @@ export function campaignsRouter({
   })
 
   addLiveRoutes(router, {
-    ...{ db, allow, problemsOf, write, timeZone },
+    ...{ db, allow, problemsOf, write, timeZone, startByHand },
     usesOf: (content) => usesOf(steps, content),
   })
 

@@ -335,6 +335,10 @@ export async function createApp({
     )
   const bulk = createBulkChanges({
     ...{ db, allow, confirmChanges, rules, timeZone: zone, actions, checkFew: checkNow },
+    addToCampaign: async (db, campaign, who) =>
+      (await campaigns.startByHand(db, campaign, who)).filter((result) =>
+        ['started', 'kept'].includes(result),
+      ).length,
   })
   api.use('/contacts/bulk', bulk.router)
   const formats: ExportFormats = new Map()
@@ -394,6 +398,7 @@ export async function createApp({
   api.use('/pages', pagesRouter({ db, allow, maker, timeZone: zone }))
   api.use('/campaigns', campaignsRouter({
     ...{ db, allow, steps, questions, rules, timeZone: zone },
+    startByHand: campaigns.startByHand,
   }))
   api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources, (id) => startSources(db, questions, id)))
   api.use('/pictures', picturesRouter({ db, allow }))

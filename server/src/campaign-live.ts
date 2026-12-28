@@ -7,9 +7,10 @@ import { addFailureRoutes } from './campaign-failures.ts'
 import type { CampaignContent, CampaignProblem } from './campaign-content.ts'
 import { allSteps } from './campaign-paths.ts'
 import { noPause, noPlan, type PauseReason } from './campaign-pauses.ts'
-import { endRuns } from './campaign-runs.ts'
+import { endRuns, type CampaignRuns } from './campaign-runs.ts'
 import { countPresent, holdSegment, startPresent } from './campaign-segments.ts'
 import { momentOf } from './campaign-time.ts'
+import { noContact } from './contacts.ts'
 import { fail } from './errors.ts'
 import { notAllowed } from './permissions.ts'
 
@@ -33,6 +34,7 @@ const Continue = z.object({
   /** Whether what was kept during the pause still starts a run. */
   startKept: z.boolean(),
 })
+const Person = z.object({ contact: z.uuid() })
 const Stop = z.object({ endRuns: z.boolean() })
 
 /** How many runs went through it, how many are in it now, and how many people those are. */
@@ -99,11 +101,12 @@ interface Options {
   usesOf: (content: CampaignContent) => CampaignUse[]
   write: WriteCampaign
   timeZone: () => Promise<string>
+  startByHand: CampaignRuns['startByHand']
 }
 
 /** The routes to put a campaign live and to stop it, next to those in campaigns.ts. */
 export function addLiveRoutes(router: Router, options: Options) {
-  const { db, allow, problemsOf, usesOf, write, timeZone } = options
+  const { db, allow, problemsOf, usesOf, write, timeZone, startByHand } = options
   addFailureRoutes(router, options)
 
   router.post('/:id/live', allow('campaigns.run'), async (request, response) => {
@@ -273,6 +276,25 @@ export function addLiveRoutes(router: Router, options: Options) {
     const { id } = Id.parse(request.params)
     const { draft } = await find(db, id)
     response.json({ people: await countPresent(db, id, draft.start) })
+  })
+
+  /** Adds one contact by hand. Many at once go through the changes of contacts. */
+  router.post('/:id/people', allow('campaigns.run'), async ({ user, params, body }, response) => {
+    const { id } = Id.parse(params)
+    const { contact } = Person.parse(body)
+    const result = await db.transaction().execute(async (transaction) => {
+      const found = await transaction
+        .selectFrom('contacts')
+        .select('id')
+        .where('id', '=', contact)
+        .where(user.reach('contacts.view', 'contacts.ownerId'))
+        .forKeyShare()
+        .executeTakeFirst()
+      if (!found) throw noContact()
+      const results = await startByHand(transaction, id, { contactIds: [contact], userId: user.id })
+      return results[0]!
+    })
+    response.json({ result })
   })
 
   router.get('/:id/versions', allow('campaigns.view'), async (request, response) => {

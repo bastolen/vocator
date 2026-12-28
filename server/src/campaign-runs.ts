@@ -18,6 +18,7 @@ import {
   tellAboutPauses,
 } from './campaign-pauses.ts'
 import { addEvent } from './contact-events.ts'
+import { fail } from './errors.ts'
 import type { FieldType, FieldValue } from './field-types.ts'
 import type { Mail } from './mail.ts'
 import type { Kind } from './rules.ts'
@@ -205,6 +206,27 @@ export function createCampaignRuns({ db, steps, timeZone, mail, publicUrl }: Opt
       if (pausedAt) await keep(db, campaign.id, start)
       else await startOne(db, campaign, start)
     }
+  }
+
+  /**
+   * Starts a campaign for contacts that a colleague chose, in the order of the contacts. They have no
+   * context, so an email shows its default text and a split takes the path for everyone else.
+   */
+  async function startByHand(
+    db: Kysely<Database>,
+    campaignId: string,
+    { contactIds, userId }: { contactIds: string[]; userId: string },
+  ): Promise<HandResult[]> {
+    const campaign = await liveNow(db).where('campaigns.id', '=', campaignId).executeTakeFirst()
+    if (!campaign) throw fail(409, 'This campaign is not live.', 'campaign-not-live')
+    const { pausedAt, ...live } = campaign
+    const results: HandResult[] = []
+    for (const contactId of contactIds) {
+      const start = { contactId, context: {}, once: `hand:${crypto.randomUUID()}`, userId }
+      if (pausedAt) await keep(db, campaignId, start)
+      results.push(pausedAt ? 'kept' : ((await startOne(db, live, start)) ?? 'before'))
+    }
+    return results
   }
 
   const keep = (db: Kysely<Database>, campaignId: string, start: Start) =>
@@ -414,6 +436,7 @@ export function createCampaignRuns({ db, steps, timeZone, mail, publicUrl }: Opt
 
   return {
     startWithForm,
+    startByHand,
 
     /** Does everything whose time has come, for the command `campaign:run`. */
     async run(signal: AbortSignal, log: Pick<Console, 'log' | 'error'>) {
