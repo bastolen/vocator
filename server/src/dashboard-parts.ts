@@ -236,6 +236,10 @@ const consequences: Partial<Record<CommandName, { text: string; nl: string }>> =
     text: 'Old entries and suspected spam of forms are not deleted.',
     nl: 'Oude inzendingen en vermoedelijke spam van formulieren worden niet verwijderd.',
   },
+  'bounce:read': {
+    text: 'Vocator does not hear which emails came back.',
+    nl: 'Vocator hoort niet welke e-mails terugkwamen.',
+  },
   'domain:check': {
     text: 'Nobody hears when something changes in the domain of a sender.',
     nl: 'Niemand hoort het als er iets verandert in het domein van een afzender.',
@@ -284,6 +288,9 @@ async function brokenCommands({ db }: LoadTools): Promise<AttentionRow[]> {
       ('form:entry:retry', exists (
         select from form_entry_actions where ${isOpen} and added_at < now() - interval '10 minutes'
           and added_at > now() - ${retryDays} * interval '1 day'
+      )),
+      ('bounce:read', exists (
+        select from bounce_mailboxes where checked_at is null and since < now() - interval '1 day'
       )),
       ('form:entry:clean-up', exists (
         select from form_entries join forms on forms.id = form_id

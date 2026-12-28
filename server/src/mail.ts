@@ -9,6 +9,7 @@ import type {
 } from '@vocator/plugin-kit/server'
 import type { Generated, Kysely, Selectable } from 'kysely'
 import { z } from 'zod'
+import { openMailboxSettings } from './bounce-mailbox.ts'
 import { providerService } from './mail-providers.ts'
 import { mailjet } from './mailjet.ts'
 import { ses } from './ses.ts'
@@ -227,6 +228,7 @@ export function openMailSettings(open: Settings, db: Kysely<Database>) {
     kinds.push(kind)
   }
   services.forEach(add)
+  const mailbox = openMailboxSettings(open, inEnv()?.service.hasMailbox)
 
   const kindOf = (id: string) => kinds.find(({ service }) => service.id === id)?.service
 
@@ -308,6 +310,7 @@ export function openMailSettings(open: Settings, db: Kysely<Database>) {
     kindOf,
     add,
     storeOf,
+    mailbox,
     accounts,
     account,
     senders,
@@ -329,7 +332,11 @@ export function openMailSettings(open: Settings, db: Kysely<Database>) {
       if (!found || !found.service || !found.values) return
       const { service, values } = found
       const { name, address } = sender
-      return { account: found.id, service, values, from: { name, address } }
+      const { values: returns } = service.hasMailbox ? await mailbox(found.id).read() : {}
+      return {
+        ...{ account: found.id, service, values, from: { name, address } },
+        returnTo: returns?.address,
+      }
     },
   }
 }
@@ -373,8 +380,8 @@ export function createMail(
     async send({ sender, kind, ...mail }) {
       const found = await settings.find({ sender, kind })
       if (found) {
-        const { service, values, from } = found
-        return service.send(values, { from, ...mail })
+        const { service, values, from, returnTo } = found
+        return service.send(values, { from, returnTo, ...mail })
       }
       if (!otherwise) throw new Error('Vocator has no mail server to send this with.')
       return otherwise(mail)
@@ -392,8 +399,8 @@ export function createMail(
       }
       try {
         if (!found) return nameIn(await otherwise!(mail))
-        const { service, values, from } = found
-        return nameIn(await service.send(values, { from, ...mail }))
+        const { service, values, from, returnTo } = found
+        return nameIn(await service.send(values, { from, returnTo, ...mail }))
       } catch (error) {
         const { maybeSent = false, bounce, ...rest } = (error ?? {}) as Partial<Failure>
         // A wrong address says something about one person, and nothing about the service.

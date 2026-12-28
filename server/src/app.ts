@@ -42,6 +42,7 @@ import { openCountry } from './default-country.ts'
 import { findTxt as askDns, type FindTxt } from './dns.ts'
 import { createDomainCheck } from './domain-check.ts'
 import { createBounces } from './bounces.ts'
+import { createMailboxes } from './bounce-mailbox.ts'
 import { createBroadcasts } from './broadcasts.ts'
 import { createBulkChanges, type ContactActions } from './bulk-changes.ts'
 import { checkFew, checkSomeContacts, type PluginWays, type Way } from './duplicates.ts'
@@ -234,6 +235,9 @@ export async function createApp({
   app.use('/unsubscribe', unsubscribeRouter(db))
   // Where mail services tell what happened to an email. The address has a secret in it.
   const bounces = createBounces(db)
+  const mailboxes = createMailboxes({
+    ...{ db, settings: mailSettings, bounces, patience: clickPatience },
+  })
   const reportAddress = openReportAddress(settings, publicUrl)
   app.use(
     '/webhooks/mail',
@@ -843,6 +847,8 @@ export async function createApp({
     /** Emails to contacts that wait, for the command `email:send`. */
     broadcasts,
     domains,
+    /** Finds out which emails came back, for the command `bounce:read`. */
+    mailboxes,
     /** Tries again what failed after people sent a form, for the command `form:entry:retry`. */
     retryEntries: entries.retryAll,
     /** Emails about apps that stop soon, for the command `api:app:notify`. */

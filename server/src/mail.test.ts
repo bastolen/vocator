@@ -142,6 +142,28 @@ test('an email that the server got without an answer can have been sent', async 
   expect(failure).toMatchObject({ maybeSent: true })
 })
 
+test('an email comes back to the mailbox for bounces, with an id to find it by', async () => {
+  const { got, port } = await startMailServer()
+  const mailbox = {
+    MAIL_BOUNCE_ADDRESS: 'bounces@example.com',
+    MAIL_BOUNCE_MAILBOX: 'imaps://bounces:secret@imap.example.com',
+  }
+  const env = { SMTP_URL: `smtp://127.0.0.1:${port}`, MAIL_FROM, ...mailbox }
+  const { serviceId } = (await openMail(env).attempt(mail)) as { serviceId: string }
+  const sent = got.join('\n')
+  expect(sent).toContain('MAIL FROM:<bounces@example.com>')
+  expect(sent).toContain('From: vocator@example.com')
+  const [, id] = sent.match(/X-Vocator-ID: (\S+)/i)!
+  expect(sent).toContain(`Message-ID: <${id}@example.com>`)
+  expect(serviceId).toBe(`env:${id}`)
+
+  expect(() => openMail({ ...mailbox, ...amazon, MAIL_FROM })).toThrow('only work together')
+  const half = { ...env, MAIL_BOUNCE_ADDRESS: '' }
+  expect(() => openMail(half)).toThrow('Set MAIL_BOUNCE_ADDRESS too')
+  const wrong = { ...env, MAIL_BOUNCE_MAILBOX: 'pop3://bounces:secret@example.com' }
+  expect(() => openMail(wrong)).toThrow('imap:// or imaps://')
+})
+
 test('an email comes from its own sender, or else from the default for its kind', async () => {
   const { got, port } = await startMailServer()
   const env = { SMTP_URL: `smtp://127.0.0.1:${port}`, MAIL_FROM }

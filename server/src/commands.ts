@@ -72,6 +72,11 @@ export const commands = [
     },
   },
   {
+    ...{ name: 'bounce:read', scheduled: true },
+    description: 'Reads the mailboxes where emails come back, for mail servers with SMTP.',
+    descriptions: { nl: 'Leest de mailboxen waar e-mails terugkomen, voor mailservers met SMTP.' },
+  },
+  {
     ...{ name: 'domain:check', scheduled: true },
     description: 'Checks whether SPF, DKIM and DMARC are right for the domain that you send emails from.',
     descriptions: {
