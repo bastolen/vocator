@@ -52,10 +52,17 @@ const en = {
 
   changing: (count: number, shown: string) => `Changing ${contactsEn(count, shown)}`,
   deleting: (count: number, shown: string) => `Deleting ${contactsEn(count, shown)}`,
+  adding: (count: number, shown: string) => `Adding ${contactsEn(count, shown)} to a campaign`,
   goesOn: 'This also goes on when you leave this page.',
   stop: 'Stop',
   changed: (count: number, shown: string) => `${contactsEn(count, shown)} changed`,
   deleted: (count: number, shown: string) => `${contactsEn(count, shown)} deleted`,
+  started: (count: number, shown: string) =>
+    plural('en', count, {
+      one: '1 contact starts the campaign',
+      other: `${shown} contacts start the campaign`,
+    }),
+  nobodyAdded: 'Nobody starts, because they are in this campaign or went through it before',
   nothingChanged: 'Nothing changed, because it was like this already',
   stopped: (done: string) => `Stopped: ${done}`,
   failed: (done: string) => `Something went wrong, so it stopped: ${done}`,
@@ -112,10 +119,17 @@ const nl: typeof en = {
 
   changing: (count, shown) => `Bezig met ${contactsNl(count, shown)} wijzigen`,
   deleting: (count, shown) => `Bezig met ${contactsNl(count, shown)} verwijderen`,
+  adding: (count, shown) => `Bezig met ${contactsNl(count, shown)} aan een campagne toevoegen`,
   goesOn: 'Dit gaat ook door als je deze pagina verlaat.',
   stop: 'Stoppen',
   changed: (count, shown) => `${contactsNl(count, shown)} gewijzigd`,
   deleted: (count, shown) => `${contactsNl(count, shown)} verwijderd`,
+  started: (count, shown) =>
+    plural('nl', count, {
+      one: '1 contact begint aan de campagne',
+      other: `${shown} contacten beginnen aan de campagne`,
+    }),
+  nobodyAdded: 'Niemand begint, want ze zitten in deze campagne of hebben die al doorlopen',
   nothingChanged: 'Niets gewijzigd, want het was al zo',
   stopped: (done) => `Gestopt: ${done}`,
   failed: (done) => `Er ging iets mis, dus het is gestopt: ${done}`,
