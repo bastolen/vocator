@@ -4,6 +4,7 @@ import { Router, type Request } from 'express'
 import { sql, type Kysely, type Selectable } from 'kysely'
 import { z } from 'zod'
 import { changes, record } from './activity.ts'
+import { appsOf } from './apps.ts'
 import { Email, hasNoPassword, Name, type Auth } from './auth.ts'
 import { emailTaken, fail, isLinked, isTaken } from './errors.ts'
 import type { Mail } from './mail.ts'
@@ -159,6 +160,11 @@ export function usersRouter({ db, auth, allow, mail }: Options) {
     if (user.email !== before.email)
       auth.tellAboutEmail(request, user.name, before.email, user.email)
     response.json({ id })
+  })
+
+  // For the question before someone deletes a user, because their apps go on.
+  router.get('/:id/apps', allow('users.delete'), async (request, response) => {
+    response.json(await appsOf(db, Id.parse(request.params).id))
   })
 
   router.delete('/:id', allow('users.delete'), auth.confirmChanges, async (request, response) => {

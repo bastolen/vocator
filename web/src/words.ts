@@ -49,6 +49,10 @@ const en = {
     'no-field': 'This field does not exist any more.',
     'no-field-group': 'This group does not exist any more.',
     'field-group-taken': 'There is already a group with this name.',
+    'app-name-taken': 'There is already an app with this name.',
+    'app-too-high': 'This app can do more than you.',
+    'no-app': 'This app does not exist any more.',
+    'day-past': 'This day is in the past.',
     'last-field-group': 'There has to be at least one group.',
     'field-name-taken': 'There is already a field with this name.',
     'field-in-use':
@@ -693,6 +697,10 @@ const nl: typeof en = {
     'no-field': 'Dit veld bestaat niet meer.',
     'no-field-group': 'Deze groep bestaat niet meer.',
     'field-group-taken': 'Er is al een groep met deze naam.',
+    'app-name-taken': 'Er is al een app met deze naam.',
+    'app-too-high': 'Deze app mag meer dan jij.',
+    'no-app': 'Deze app bestaat niet meer.',
+    'day-past': 'Deze dag is al geweest.',
     'last-field-group': 'Er moet minstens één groep zijn.',
     'field-in-use':
       'Een e-mail, patroon, segment of regel voor dubbele contacten gebruikt dit veld, dus je kunt het niet verwijderen.',

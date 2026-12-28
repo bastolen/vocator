@@ -1,0 +1,69 @@
+---
+title: Start with the API
+description: Let another system work with the data in Vocator.
+sidebar:
+  order: 1
+---
+
+With the API, your webshop, bookkeeping or own script can work with Vocator. Everything that connects
+is an **app**, with its own key and its own permissions.
+
+:::note
+The API is new. An app can ask for its own details now, and plugins can add requests. Contacts, tags,
+segments and the rest come in the next versions. You can already give an app the permissions for them.
+:::
+
+## 1. Make an app
+
+In Vocator, go to **Settings → API** and choose **New app**. Give it a name and only the permissions it
+needs. [More about apps](../use/apps.md).
+
+You see the key once. It starts with `voc_`. Keep it where the other system keeps its passwords, and
+never in the code of a website or an app on a phone, because everyone can read it there.
+
+## 2. Send a request
+
+The address is the one of your Vocator with `/api/v1` behind it. Send the key in the header
+`Authorization`:
+
+```bash
+curl https://vocator.example.com/api/v1/app \
+  --header "Authorization: Bearer $VOCATOR_KEY"
+```
+
+```js
+const response = await fetch('https://vocator.example.com/api/v1/app', {
+  headers: { Authorization: `Bearer ${process.env.VOCATOR_KEY}` },
+})
+const app = await response.json()
+```
+
+The answer is the app that the key belongs to, and what it may do:
+
+```json
+{
+  "id": "0199f1c2-7a30-7c1e-9d5b-3f2a6c8e4b10",
+  "name": "Webshop",
+  "permissions": ["contacts.view", "contacts.edit"],
+  "perMinute": 6000,
+  "expiresAt": null
+}
+```
+
+When something is not right, the answer says what. See [errors](errors.mdx).
+
+## Good to know
+
+- Every request and answer is JSON, and times are in UTC, such as `2027-01-14T09:30:00.000Z`.
+- The API only works with https. Only a Vocator with an `http` address, such as during development,
+  also takes requests without it from the same computer or a private network.
+- An app is not a person. It sees the contacts of every owner, when it may see contacts.
+- The API does not work from the code of a website, because browsers do not let that code read the
+  answers. Send requests from a server.
+- Answers can get more fields later, so ignore the ones you do not know. A field that is there does not
+  change or go away within `v1`.
+
+## Description for tools
+
+`GET /api/v1/openapi.json` gives every request as OpenAPI 3.1, also those of the plugins in your
+Vocator. Tools such as Postman can read it, and others make code from it. It needs a key too.

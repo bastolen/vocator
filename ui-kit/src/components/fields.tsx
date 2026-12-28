@@ -785,13 +785,17 @@ export function DateField({
             {...opens(field)}
             popoverTarget={id}
             aria-haspopup="dialog"
-            className={cx(box, edge(error), 'flex max-w-64 items-center gap-2 text-start')}
+            className={cx(
+              box,
+              edge(error),
+              'grid max-w-64 grid-cols-[auto_1fr] content-center items-center gap-2 text-start',
+            )}
           >
             <Glyph icon={CalendarBlankIcon} size={17} className="text-text-muted" />
             {/* Next to other fields, it is on the line of the text and not of the icon. */}
             <span
               id={`${field.id}-value`}
-              className={cx('grow self-baseline', !value && 'text-text-muted')}
+              className={cx('self-baseline', !value && 'text-text-muted')}
             >
               {value
                 ? date(

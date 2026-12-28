@@ -55,6 +55,8 @@ interface Permission {
   owned: boolean
   /** Another permission that a role gets with this one. */
   needs?: string
+  /** For an app: whether this person may give it. */
+  mayGive?: boolean
   /** The plugin that added it to a category of Vocator. */
   plugin?: { title: string; titles: Record<string, string> }
 }
@@ -347,10 +349,12 @@ interface PermissionsProps {
   groups: Group[]
   permissions: Permissions
   onChange: (key: string, reach: Reach | undefined) => void
+  /** Says why someone cannot give a permission, when there are some like that. */
+  lockedText?: string
 }
 
 /** A part of the screen for each category, with a choice for each permission. */
-function PermissionParts({ groups, permissions, onChange }: PermissionsProps) {
+export function PermissionParts({ groups, permissions, onChange, lockedText }: PermissionsProps) {
   const text = useWords(words)
   const { language, locale } = useLanguage()
 
@@ -388,11 +392,14 @@ function PermissionParts({ groups, permissions, onChange }: PermissionsProps) {
                 const { key, owned, needs } = permission
                 const reach = permissions[key]
                 const name = nameOf(permission)
+                const locked = permission.mayGive === false
+                const about = permission.descriptions[language] ?? permission.description
                 return (
                   <div key={key} className="flex flex-wrap items-start justify-between gap-x-4">
                     <Checkbox
                       label={name}
-                      hint={permission.descriptions[language] ?? permission.description}
+                      hint={locked ? `${about} ${lockedText}` : about}
+                      disabled={locked}
                       checked={Boolean(reach)}
                       onChange={({ target }) => {
                         // Starts with the same people as someone already views.

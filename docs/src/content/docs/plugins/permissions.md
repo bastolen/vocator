@@ -32,6 +32,7 @@ Vocator has one list of permissions, with its own and those of plugins. Add your
 | `description` and `descriptions` | One short line on what someone can do with it |
 | `category` | The part of the screen it is in. Without it, the part with the title of your plugin |
 | `owned` | For [items that belong to someone](#items-that-belong-to-someone) |
+| `api` | `true` when [apps for the API](api.md) can have it too |
 
 In the code, the id of your plugin comes first:
 
@@ -40,7 +41,7 @@ router.post('/greetings', allow('hello.greet'), async (request, response) => { â
 ```
 
 So a plugin cannot replace a permission of Vocator or of another plugin. The id of a plugin cannot be
-`contacts`, `emails`, `patterns`, `themes`, `users`, `mail`, `plugins` or `activity`, because Vocator uses those itself.
+`contacts`, `emails`, `patterns`, `themes`, `users`, `mail`, `plugins`, `apps` or `activity`, because Vocator uses those itself.
 
 Every route starts with `allow`. For one that is for everyone who is signed in, use
 `allow('signed-in')`.

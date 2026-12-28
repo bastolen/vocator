@@ -2,6 +2,7 @@
 import './development-database.ts'
 import type { Permissions } from '@vocator/plugin-kit/server'
 import { sql } from 'kysely'
+import { giveKey } from './app-keys.ts'
 import { addEvent } from './contact-events.ts'
 import { hashPassword } from './passwords.ts'
 import { openDatabase } from './start.ts'
@@ -122,6 +123,14 @@ contacts.push(
   })),
 )
 
+/** Apps for the API. Their keys are nowhere, so make a new one to use an app. */
+const apps = [
+  { name: 'Webshop', may: ['contacts.view', 'contacts.edit'], by: 0, usedHoursAgo: 0.05, requests: 120 },
+  { name: 'Course planning', may: ['contacts.view', 'segments.view'], by: 2, usedHoursAgo: 5, endsInDays: 9 },
+  { name: 'Year report', may: ['contacts.view', 'emails.view'], by: 0, endsInDays: -3, usedHoursAgo: 100 },
+  { name: 'Old website', may: ['contacts.edit'], by: 1, usedHoursAgo: 24 * 120 },
+]
+
 const db = await openDatabase()
 if (await db.selectFrom('users').select('id').limit(1).executeTakeFirst()) {
   console.log(
@@ -193,6 +202,33 @@ if (await db.selectFrom('users').select('id').limit(1).executeTakeFirst()) {
       await addEvent(db, { ...event, kind: 'contact.changed', at: ago(daysAgo * 0.5), details })
       const note = notes[daysAgo % notes.length]!
       await addEvent(db, { ...event, kind: 'note', at: ago(daysAgo * 0.3), note })
+    }
+  }
+  for (const { name, may, by, usedHoursAgo, endsInDays, requests = 0 } of apps) {
+    const maker = owners[by]!
+    const { id: appId } = await db
+      .insertInto('apps')
+      .values({
+        ...{ name, madeBy: maker.id, makerName: maker.name, createdAt: ago(150) },
+        permissions: Object.fromEntries(may.map((permission) => [permission, 'all' as const])),
+        lastUsedAt: ago(usedHoursAgo / 24),
+        ...(endsInDays && { expiresAt: ago(-endsInDays) }),
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow()
+    await giveKey(db, appId)
+    for (let n = requests; n > 0; n--) {
+      const [request, status, code] =
+        n % 17 === 5
+          ? (['openapi.read', 429, 'too-many-requests'] as const)
+          : n % 29 === 3
+            ? ([null, 404, 'not-found'] as const)
+            : (['app.read', 200, null] as const)
+      const line = { appId, request, status, code, milliseconds: 4 + ((n * 7) % 23) }
+      await db
+        .insertInto('appRequests')
+        .values({ ...line, at: ago((usedHoursAgo + n / 9) / 24), address: '192.0.2.44' })
+        .execute()
     }
   }
   console.log(`Sign in as noor@ateliernoord.example with the password: ${examplePassword}`)

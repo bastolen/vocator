@@ -316,7 +316,7 @@ function iconOf(kind: string) {
 function useLines(about: About) {
   const text = useWords(words)
   const own = useWords(activityWords)
-  const { language, number } = useLanguage()
+  const { language, number, date } = useLanguage()
   const roleName = useRoleName()
   const permissions = new Map(
     about.groups.flatMap(({ title, titles, permissions }) =>
@@ -338,6 +338,7 @@ function useLines(about: About) {
     }
     if (value === null || value === '') return own.nothing
     if (key === 'source' && value === 'connection') return text.sources.connection
+    if (key === 'lastDay') return date(String(value), { dateStyle: 'long', timeZone: 'UTC' })
     if (key === 'step') return own.steps[String(value)] ?? String(value)
     if (typeof value === 'boolean') return value ? own.yes : own.no
     if (typeof value === 'number') return number(value)

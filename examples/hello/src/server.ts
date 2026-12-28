@@ -12,6 +12,9 @@ declare module '@vocator/plugin-kit/server' {
 }
 
 const Greeting = z.object({ name: z.string().min(1) })
+const Greetings = z.object({
+  data: z.array(z.object({ id: z.uuid(), name: z.string().describe('Who was greeted.') })),
+})
 const Contact = z.object({ id: z.uuid() })
 const Contacts = z.object({ ids: z.array(z.uuid()).max(100) })
 
@@ -32,6 +35,7 @@ const plugin: ServerPlugin = async ({
   addContactRule,
   addContactAction,
   addExportFormat,
+  addApiRequest,
 }) => {
   addEmailBlock('greeting', greetingBlock)
   addEmailPattern('welcome', welcomePattern)
@@ -115,6 +119,26 @@ const plugin: ServerPlugin = async ({
       before = ',\n'
     }
     yield before === '[' ? '[]' : ']'
+  })
+
+  // GET /api/v1/plugins/hello/greetings, for apps with a key. An app sees the greetings of everyone, so
+  // this does not ask `reach`. The schemas are also the documentation of it.
+  addApiRequest('greetings.list', {
+    method: 'GET',
+    path: '/greetings',
+    permission: 'hello.view',
+    title: 'List greetings',
+    description: 'Gives the last greetings, with the newest one first.',
+    query: z.object({ size: z.coerce.number().int().min(1).max(100).default(10) }),
+    answer: Greetings,
+    run: async ({ db, query }) => ({
+      data: await db
+        .selectFrom('helloGreetings')
+        .select(['id', 'name'])
+        .orderBy('id', 'desc')
+        .limit(query.size)
+        .execute(),
+    }),
   })
 
   // GET /auth/api/plugins/hello/greetings

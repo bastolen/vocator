@@ -24,6 +24,10 @@ PUBLIC_URL=https://vocator.example.com
 
 Links in emails start with this address.
 
+The [API](../api/start.md) refuses requests that did not come over https. It sees that in the header
+`X-Forwarded-Proto`, which Caddy sends by itself. In nginx, add
+`proxy_set_header X-Forwarded-Proto $scheme;`.
+
 ## The address of a visitor
 
 Vocator limits how often one IP address can try to sign in. The web server in front of it passes that
@@ -46,6 +50,7 @@ On the same page you can let only [some IP addresses](ip-addresses.md) open Voca
 | `/setup` | The first account | Everyone, until there is a user. After that the address is free |
 | `/assets` | The logo, fonts, styles and scripts | Everyone |
 | `/media` | The pictures and icons in emails | Everyone who has the address of a picture. There is no list of them |
+| `/api/v1` | The [API](../api/start.md) for other systems | Apps with a key |
 | `/api/health` | Tells a monitor whether Vocator works | Everyone |
 
 All other addresses are free for later, such as landing pages.

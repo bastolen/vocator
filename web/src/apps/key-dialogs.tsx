@@ -1,0 +1,113 @@
+import { KeyIcon } from '@phosphor-icons/react'
+import { api } from '@vocator/plugin-kit/screen'
+import { Button, Code, DeleteDialog, Dialog, Notice, Radios, useWords } from '@vocator/ui-kit'
+import { useState } from 'react'
+import { useTask } from '../use-task.ts'
+import type { App } from './apps.ts'
+import { appWords } from './words.ts'
+
+/** The only time that anyone sees the key. It is never in the address or in the history. */
+export function KeyDialog({
+  name,
+  value,
+  onClose,
+}: {
+  name: string
+  value: string
+  onClose: () => void
+}) {
+  const text = useWords(appWords)
+  return (
+    <Dialog
+      open
+      width="medium"
+      icon={KeyIcon}
+      title={text.keyTitle(name)}
+      intro={text.keyText}
+      onClose={onClose}
+      actions={<Button onClick={onClose}>{text.keyDone}</Button>}
+    >
+      <Code label={text.copyKey}>{value}</Code>
+      <p className="text-text-muted">{text.keySafe}</p>
+    </Dialog>
+  )
+}
+
+export function NewKeyDialog({
+  app,
+  onClose,
+  onMade,
+}: {
+  app: App
+  onClose: () => void
+  onMade: (key: string) => void
+}) {
+  const text = useWords(appWords)
+  const [oldKey, setOldKey] = useState<'stop' | 'day'>('stop')
+  const { busy, run, problem } = useTask()
+
+  const submit = () =>
+    run(async () => {
+      const reason = { text: text.reasonKey(app.name), action: text.makeKey }
+      const { key } = await api<{ key: string }>(`/apps/${app.id}/key`, { json: { oldKey }, reason })
+      onMade(key)
+    })
+
+  return (
+    <Dialog
+      open
+      large
+      title={text.newKeyTitle(app.name)}
+      intro={text.newKeyText}
+      onClose={onClose}
+      onSubmit={submit}
+      actions={
+        <>
+          <Button type="button" kind="second" onClick={onClose}>
+            {text.cancel}
+          </Button>
+          <Button busy={busy}>{text.makeKey}</Button>
+        </>
+      }
+    >
+      {problem && <Notice tone="bad" title={problem} />}
+      <Radios
+        label={text.oldKeyLabel}
+        value={oldKey}
+        onChange={setOldKey}
+        options={[
+          { value: 'stop', label: text.oldKeyStop, detail: text.oldKeyStopDetail },
+          { value: 'day', label: text.oldKeyDay, detail: text.oldKeyDayDetail },
+        ]}
+      />
+    </Dialog>
+  )
+}
+
+export function DeleteAppDialog({
+  app,
+  onClose,
+  onDeleted,
+}: {
+  app: App
+  onClose: () => void
+  onDeleted: () => void
+}) {
+  const text = useWords(appWords)
+  const { busy, run, problem } = useTask()
+  return (
+    <DeleteDialog
+      open
+      busy={busy}
+      onClose={onClose}
+      onDelete={async () => {
+        const reason = { text: text.reasonDelete(app.name), action: text.delete }
+        if (await run(() => api(`/apps/${app.id}`, { method: 'DELETE', reason }))) onDeleted()
+      }}
+      title={text.deleteTitle(app.name)}
+      deleteLabel={text.deleteApp}
+    >
+      {problem ?? text.deleteText}
+    </DeleteDialog>
+  )
+}

@@ -19,6 +19,8 @@ The site is now at http://localhost:4110. **Edit page** under a page leads to it
 - Link to another page as a file, such as `../use/roles.md#make-a-role`. That works on GitHub and on
   the site. A link to a page or heading that does not exist stops the build.
 - Use the words that people see on the screen, in **bold**.
+- The pages about the requests and the errors of the [API](../api/errors.mdx) are made from the code, so change them
+  there.
 - Say something in one place, and link to it from the others.
 
 `pnpm docs:build` builds the site with Storybook in it, in `docs/dist`.

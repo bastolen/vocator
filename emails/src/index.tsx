@@ -105,6 +105,19 @@ export function emails(acceptLanguage?: string | null) {
       })
     },
 
+    /** An app that uses the API stops soon. `lastMoment` is on its last day. */
+    appEnds(about: { name: string; app: string; lastMoment: Date; timeZone: string; link: string }) {
+      const { name, app, lastMoment, timeZone, link } = about
+      const day = lastMoment.toLocaleDateString(language, { dateStyle: 'long', timeZone })
+      const { subject, text: body, next, button, surprise } = text.appEnds
+      const title = subject(app)
+      const what = body(app, day)
+      return make(title, {
+        ...{ title, button, surprise, preview: what, link },
+        paragraphs: [text.hello(name), what, next],
+      })
+    },
+
     /** Something about signing in changed. `link` goes to the page where people can look at it. */
     security(about: { name: string; event: SecurityEvent; address?: string; link: string }) {
       const { name, event, address, link } = about

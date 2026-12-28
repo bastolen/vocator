@@ -29,8 +29,8 @@ sidebar:
   rule for both. See `smtp.ts` for an example. A new name also goes in `compose.yaml`.
 - **Email.** `mail.ts` has the interface for a way to send, and `smtp.ts` is one with its own form. One with only
   a few fields, such as `ses.ts`, looks just like [that of a plugin](../plugins/email.md).
-- **Addresses.** Everything for users is under `/auth`, with its data under `/auth/api`. `/api` is for
-  the public API that comes later. `redirects.ts` decides what a visitor sees first.
+- **Addresses.** Everything for users is under `/auth`, with its data under `/auth/api`. `/api/v1` is
+  the [API](../api/start.md) for other systems. `redirects.ts` decides what a visitor sees first.
 - **Contacts.** `contacts.ts` has the routes, and the rules for a shared email address are in the database
   itself, in the migration, so an import cannot go around them. Searching is a `POST`, because names and email
   addresses do not belong in an address or a log.
@@ -49,6 +49,10 @@ sidebar:
   `background-commands.ts`, and people choose when it runs. `runOnce` in `run-once.ts` makes sure that it runs once at a
   time. Do such work in small parts, each in its own transaction, so an interrupted command can go on.
   `commands.ts` has the name and description of every command, for `--help` and for the page in the settings.
+- **API.** `public-api.ts` checks the key, the limit and the permission of an app, and sends the answer.
+  `api-requests.ts` has the requests of Vocator, made in the same way as [those of a plugin](../plugins/api.md), and
+  `api-document.ts` describes them all. Every error is in `api-errors.ts`. The pages about them on this site are made
+  from these files. `apps.ts` has the routes for the screens about apps.
 - **Duplicates.** `duplicates.ts` compares contacts, with `fuzzy.ts` for what does not matter, such as accents,
   and `duplicates-routes.ts` has the routes. `merge-contacts.ts` makes one contact of two. A new table with something
   about a contact also needs a place there, or merging loses it. Details from another system come in through

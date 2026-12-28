@@ -36,6 +36,13 @@ export const commands = [
     },
   },
   {
+    ...{ name: 'api:app:notify', scheduled: true },
+    description: 'Emails people about their apps that stop soon, 14 days and 1 day before the end date.',
+    descriptions: {
+      nl: 'Mailt mensen over hun apps die binnenkort stoppen, 14 dagen en 1 dag voor de einddatum.',
+    },
+  },
+  {
     ...{ name: 'cleanup:run', scheduled: true },
     description: 'Deletes what Vocator does not keep, such as old sign-ins and old activity.',
     descriptions: { nl: 'Verwijdert wat Vocator niet bewaart, zoals oude aanmeldingen en oude activiteit.' },

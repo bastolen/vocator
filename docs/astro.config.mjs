@@ -3,6 +3,8 @@ import { satteri } from '@astrojs/markdown-satteri'
 import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'astro/config'
 import linksValidator from 'starlight-links-validator'
+import starlightOpenAPI, { openAPISidebarGroups } from 'starlight-openapi'
+import { writeOpenApi } from './src/openapi.mjs'
 import { pageLinks } from './src/page-links.mjs'
 
 /** Where the site will be. Nothing else has to change for another address. */
@@ -29,11 +31,23 @@ export default defineConfig({
         { label: 'Welcome', link: '/' },
         { label: 'Install', items: [{ autogenerate: { directory: 'install' } }] },
         { label: 'Use', items: [{ autogenerate: { directory: 'use' } }] },
+        {
+          label: 'API',
+          items: [{ autogenerate: { directory: 'api' } }, ...openAPISidebarGroups],
+        },
         { label: 'Plugins', items: [{ autogenerate: { directory: 'plugins' } }] },
         { label: 'Develop', items: [{ autogenerate: { directory: 'develop' } }] },
       ],
       // Links to localhost are for the reader's own Vocator.
-      plugins: [linksValidator({ exclude: ['/storybook/'], errorOnLocalLinks: false })],
+      plugins: [
+        starlightOpenAPI([
+          {
+            ...{ base: 'api/requests', schema: await writeOpenApi() },
+            sidebar: { label: 'Requests', collapsed: false },
+          },
+        ]),
+        linksValidator({ exclude: ['/storybook/'], errorOnLocalLinks: false }),
+      ],
     }),
   ],
   vite: { plugins: [tailwindcss()] },

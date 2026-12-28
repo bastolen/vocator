@@ -8,6 +8,7 @@ import { describe } from './commands.ts'
 import { config } from './config.ts'
 import { eraseOldFields } from './contact-fields.ts'
 import { forgetOldImports } from './import-work.ts'
+import { forgetRequests } from './public-api.ts'
 import { runOnce } from './run-once.ts'
 import { openDatabase } from './start.ts'
 
@@ -52,10 +53,19 @@ const commands = {
       return true
     },
   },
+  'api:app:notify': {
+    more: 'When the person who made the app is gone, the administrators get the email.',
+    async work({ openApp, signal, log }) {
+      const { told, failed } = await (await openApp()).tellAboutApps(signal)
+      if (failed) log.error(`Could not send emails about ${failed} apps. The next time tries again.`)
+      else log.log(told ? `Sent emails about ${told} apps.` : 'No app stops soon.')
+      return !failed
+    },
+  },
   'cleanup:run': {
     more: `These are sign-ins that ended, entries of the activity log that are too old, the values of contact
-fields that were deleted 30 days ago, changes of many contacts that ended a day ago, and the rows of
-old imports.`,
+fields that were deleted 30 days ago, changes of many contacts that ended a day ago, the rows of old
+imports, and requests of apps that are older than 7 days.`,
     async work({ db, signal, log, activityDays }) {
       checkActivityDays(activityDays)
       const steps = {
@@ -65,6 +75,7 @@ old imports.`,
         'values of deleted contact fields': () => eraseOldFields(db),
         'old changes of many contacts': () => forgetBulkChanges(db),
         'rows of old imports': () => forgetOldImports(db),
+        'old requests and keys of apps': () => forgetRequests(db),
       }
       let good = true
       for (const [what, step] of Object.entries(steps)) {

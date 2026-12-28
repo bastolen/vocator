@@ -6,6 +6,7 @@ import {
   KeyIcon,
   NetworkIcon,
   PaletteIcon,
+  WebhooksLogoIcon,
   PuzzlePieceIcon,
   ShieldCheckIcon,
   TerminalWindowIcon,
@@ -14,6 +15,7 @@ import {
 } from '@phosphor-icons/react'
 import { useUser } from '@vocator/plugin-kit/screen'
 import { Avatar, SideMenu, useWords } from '@vocator/ui-kit'
+import { appWords } from '../apps/words.ts'
 import { duplicateWords } from '../duplicates/words.ts'
 import { fieldWords } from '../fields/words.ts'
 import { words } from '../words.ts'
@@ -29,6 +31,7 @@ export function useSettings() {
   const text = useWords(words)
   const fields = useWords(fieldWords)
   const duplicates = useWords(duplicateWords)
+  const apps = useWords(appWords)
   const { admin, may } = useUser()
   return [
     {
@@ -58,6 +61,12 @@ export function useSettings() {
           to: '/settings/plugins',
           title: text.plugins,
           icon: PuzzlePieceIcon,
+        },
+        may('apps.view') && {
+          to: '/settings/api',
+          title: apps.title,
+          icon: WebhooksLogoIcon,
+          withBelow: true,
         },
         admin && { to: '/settings/ip-addresses', title: text.addresses, icon: NetworkIcon },
         may('general.view') && {

@@ -112,6 +112,18 @@ test.each(['en', 'nl'])(
   },
 )
 
+test.each(['en', 'nl'])(
+  'the warning about an app says when it stops, in %s',
+  async (language) => {
+    const link = 'https://vocator.example.com/auth/settings/api/1'
+    const lastMoment = new Date('2027-01-14T22:59:59Z')
+    const about = { name: 'Bo', app: 'Webshop', lastMoment, timeZone: 'Europe/Amsterdam', link }
+    const { subject, text } = await emails(language).appEnds(about)
+    expect(subject).toContain('Webshop')
+    for (const part of ['Bo', '14', '2027', link]) expect(text).toContain(part)
+  },
+)
+
 test('a language without translations gets English', async () => {
   expect((await emails('fr-FR,fr;q=0.9').invitation(invited)).subject).toBe(
     'Bas invited you to Vocator',

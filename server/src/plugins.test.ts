@@ -81,6 +81,30 @@ test('a plugin is only for people who are logged in and have its permission', as
   expect(list).toEqual([{ id: expect.any(String), name: 'Mine' }])
 })
 
+test('a plugin adds a request to the API, with its own permission', async () => {
+  const vocator = await startVocator({ db, pluginsDir })
+  onTestFinished(vocator.stop)
+  const admin = await vocator.logInAsAdmin()
+  await admin('/auth/api/plugins/hello/greetings', { json: { name: 'Grace' } })
+  const makeKey = async (permissions: string[]) => {
+    const app = { name: crypto.randomUUID(), permissions, perMinute: 100, lastDay: null }
+    return (await (await admin('/auth/api/apps', { json: app })).json()).key as string
+  }
+  const ask = (key: string, path: string) =>
+    fetch(`${vocator.publicUrl}/api/v1${path}`, { headers: { Authorization: `Bearer ${key}` } })
+
+  const key = await makeKey(['hello.view'])
+  const answer = await ask(key, '/plugins/hello/greetings?size=1')
+  expect(await answer.json()).toEqual({ data: [{ id: expect.any(String), name: 'Grace' }] })
+  expect((await ask(await makeKey([]), '/plugins/hello/greetings')).status).toBe(403)
+  const { paths } = await (await ask(key, '/openapi.json')).json()
+  expect(paths['/plugins/hello/greetings'].get.tags).toEqual(['Hello'])
+
+  // Only what the plugin opens for apps.
+  const app = { name: 'Greeter', permissions: ['hello.greet'], perMinute: 100, lastDay: null }
+  expect((await admin('/auth/api/apps', { json: app })).status).toBe(400)
+})
+
 test('a plugin writes in the activity log, together with its own change', async () => {
   const send = await startApp()
   const greet = (name: string) => send('/auth/api/plugins/hello/greetings', { json: { name } })

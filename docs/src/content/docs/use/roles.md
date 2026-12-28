@@ -42,6 +42,7 @@ Whoever may edit or delete can also view.
 | **General settings** | See the [time zone](segments.md#time-zone), the [default country](duplicates.md#exact-or-fuzzy) and when [commands](../install/commands.md) ran | Choose the time zone and the country | |
 | **Email** | See which [service and sender](email.md) Vocator uses for email | Change them. Whoever manages that service can read the links to sign in | |
 | **Plugins** | See which plugins there are, and what went wrong with one | | |
+| **API** | See which [apps](apps.md) can use the API, what they may do and their requests | Make and change apps, and make new keys. An app never gets more than whoever makes it | Delete any app |
 | **Activity** | See what everyone did, and from which IP address | | |
 
 **Themes** has one choice of its own, **Manage**: upload, replace and delete [themes](themes.md), choose the
