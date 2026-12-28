@@ -12,6 +12,9 @@ export interface Saved {
   id: string
   name: string
   theme: string | null
+  /** The id of its theme, or `null` for the look of Vocator itself. */
+  usedTheme: string | null
+  themeIsDeleted: boolean
   maker: string | null
   mayDelete: boolean
 }
