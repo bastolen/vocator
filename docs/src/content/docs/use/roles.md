@@ -80,7 +80,8 @@ without an owner.
 
 ## Export
 
-For contacts there is also **Export**, to [download them as a file](export.md). A new role does not have it, because
+For [contacts](export.md) and for [form entries](form-entries.md#export-entries) there is also **Export**, to download
+them as a file. A new role does not have it, because
 someone can take a whole file of personal details along.
 
 ## Sensitive fields

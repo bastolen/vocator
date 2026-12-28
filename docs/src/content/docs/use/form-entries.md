@@ -13,7 +13,8 @@ The newest entries of all forms are also on the [dashboard](dashboard.md).
 ## Find an entry
 
 - **Search** looks in all answers.
-- **Filter** has the period, and every question with options, a single checkbox or consent.
+- **Filter** has the period, entries where something went wrong, and every question with options, a single checkbox or
+  consent.
 - **Columns** decides which answers you see in the list.
 
 All of this is in the address of the page, so you can share or bookmark what you see. When a question is not in the form
@@ -48,6 +49,15 @@ changed. The IP address is not there.
 When you merge contacts, the entries go to the contact that stays. When you delete a contact, their entries are deleted
 too.
 
+## What happened with an entry
+
+When the form has [actions](forms.md#actions), the entry shows each of them under **What happened after sending**. When
+one failed, you see why. The [dashboard](dashboard.md) also shows it under **Needs attention**.
+
+Choose **Try again** when the problem is solved, such as when there is a mail server now. What went well does not happen
+again. The command [`form:entry:retry`](../install/commands.md#try-form-actions-again) does the same by itself, for 7
+days.
+
 ## Spam
 
 Vocator looks at each entry before it goes to a contact:
@@ -62,12 +72,34 @@ Vocator looks at each entry before it goes to a contact:
 
 An entry that looks like spam goes to the tab **Spam**, and changes no contact. The visitor sees the same message as
 everyone else. Open the entry to see why it is there. Choose **Not spam** when it is real, and Vocator handles it as
-every other entry.
+every other entry, with the actions of the form. For spam, no action runs.
 
 :::note
 When many people in one building use your form at the same time, such as at an open day, they can have the same IP
 address. Look at the tab **Spam** afterwards.
 :::
+
+## Export entries
+
+Choose **Export** above the list to download the entries as a CSV file. It has the entries that you see in the list, with
+your search and filters, also those on other pages. Under **Columns** you choose what goes along, such as the page and the
+IP address.
+
+Your [role](roles.md) needs **Export** for form entries, and Vocator asks for your password when you did not give it in the
+last 15 minutes. Answers for sensitive contact fields are only there when you may see those.
+
+The file looks the same as an [export of contacts](export.md#what-the-file-looks-like). The timeline of each contact says
+who exported their answers, and the [activity log](activity.md) says how many entries it was.
+
+## How long entries stay
+
+Vocator keeps entries until you delete them. With **How long entries stay** above the list, you choose after how many days
+the entries of this form are deleted. That also counts for the entries that you have now.
+
+Suspected spam goes away after 30 days, or sooner when you chose fewer days.
+
+The command [`form:entry:clean-up`](../install/commands.md#clean-up-form-entries) deletes them, so put it on a schedule.
+The contacts stay, with everything that the entries changed.
 
 ## Delete an entry
 

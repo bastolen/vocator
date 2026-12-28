@@ -19,6 +19,8 @@ the examples below.
 | [`vocator bulk-change:run`](#change-many-contacts) | Changes many contacts at once | On a schedule |
 | [`vocator import:run`](#import-large-files) | Checks and imports large files | On a schedule |
 | [`vocator duplicate:find`](#find-duplicates) | Looks for possible duplicates | On a schedule |
+| [`vocator form:entry:retry`](#try-form-actions-again) | Tries again what failed after people sent a form | On a schedule |
+| [`vocator form:entry:clean-up`](#clean-up-form-entries) | Deletes old form entries and suspected spam | On a schedule |
 | [`vocator api:app:notify`](#warn-about-apps) | Emails people about apps that stop soon | On a schedule |
 | [`vocator cleanup:run`](#clean-up) | Deletes what is too old | On a schedule |
 | [`vocator plugin:add`, `plugin:list` and `plugin:remove`](#plugins) | Installs, shows and removes plugins | When you want another plugin |
@@ -38,6 +40,8 @@ with cron. Run `crontab -e` on the server and add a line for each command:
 * * * * * cd /path/to/vocator && docker compose exec -T vocator vocator bulk-change:run > /dev/null
 * * * * * cd /path/to/vocator && docker compose exec -T vocator vocator import:run > /dev/null
 */5 * * * * cd /path/to/vocator && docker compose exec -T vocator vocator duplicate:find > /dev/null
+*/5 * * * * cd /path/to/vocator && docker compose exec -T vocator vocator form:entry:retry > /dev/null
+30 3 * * * cd /path/to/vocator && docker compose exec -T vocator vocator form:entry:clean-up > /dev/null
 0 8 * * * cd /path/to/vocator && docker compose exec -T vocator vocator api:app:notify > /dev/null
 0 3 * * * cd /path/to/vocator && docker compose exec -T vocator vocator cleanup:run > /dev/null
 ```
@@ -51,7 +55,8 @@ Without Docker, the lines look like this:
 Cron looks for programs in only a few folders. If it cannot find `docker` or `node`, write the whole path, which
 `which docker` or `which node` shows.
 
-These times are examples: every minute, every 15 minutes, every 5 minutes, every morning at 8, and every night at 3. `> /dev/null` leaves
+These times are examples: every minute, every 15 minutes, every 5 minutes, every morning at 8, and every night at 3 and
+at half past 3. `> /dev/null` leaves
 out what a command says when all is well, so cron only sends an email about an error. A command that could not do
 everything ends with exit code 1.
 
@@ -72,11 +77,13 @@ general settings for this page, and nobody can start a command there.
 | `bulk-change:run` | A change of more than 500 contacts waits. The list of contacts says so |
 | `import:run` | A file with more than 500 rows waits. The page of the import says so |
 | `duplicate:find` | With more than 500 contacts, a new rule finds nothing in the contacts that you have |
+| `form:entry:retry` | When an action of a form fails, such as an email to a colleague, only **Try again** at the entry runs it again |
+| `form:entry:clean-up` | Form entries and suspected spam stay in the database, also after the days that you chose |
 | `api:app:notify` | Nobody hears that an app for the API stops soon |
 | `cleanup:run` | Old sign-ins, old entries of the activity log, old requests of apps and values of deleted fields stay in the database |
 
 :::caution
-Always put `cleanup:run` on a schedule. It deletes names, email addresses and IP addresses that you do not want to keep
+Always put `cleanup:run` and `form:entry:clean-up` on a schedule. They delete names, email addresses and IP addresses that you do not want to keep
 longer than needed.
 :::
 
@@ -189,6 +196,31 @@ docker compose exec vocator vocator duplicate:find
 It compares contacts for [possible duplicates](../use/duplicates.md): with a rule that is new or different, after
 another default country, and when a plugin changed contacts. Vocator does this right away with at most 500 contacts. When
 someone adds or changes one contact, Vocator always looks for duplicates of that contact right away.
+
+## Try form actions again
+
+```bash
+docker compose exec vocator vocator form:entry:retry
+```
+
+Vocator runs the [actions of a form](../use/forms.md#actions) right after someone sent it. This command tries again what
+failed, or what was interrupted because the server stopped, for entries of the last 7 days. What went well does not
+happen again.
+
+It ends with exit code 1 when something still fails. The entry says why.
+
+## Clean up form entries
+
+```bash
+docker compose exec vocator vocator form:entry:clean-up
+```
+
+It deletes for good:
+
+- the entries that are older than the form [keeps them](../use/form-entries.md#how-long-entries-stay)
+- suspected spam of more than 30 days ago
+
+The contacts stay as they are.
 
 ## Warn about apps
 
