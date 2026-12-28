@@ -55,6 +55,12 @@ const en = {
   discarded: 'The changes are discarded',
 
   // The builder
+  parts: 'Parts of the form page',
+  editor: 'Editor',
+  preview: 'Preview',
+  exampleTitle: 'An example of your page',
+  exampleText: 'This page is only here to show the form in its place. You put the form on your own website.',
+  previewHidden: (titles: string) => `Visitors do not see the hidden fields: ${titles}.`,
   form: 'Form',
   formSettings: 'Form settings',
   questions: 'Questions of the form',
@@ -283,6 +289,13 @@ const nl: typeof en = {
   discardText: 'Het concept wordt weer hetzelfde als de gepubliceerde versie.',
   discarded: 'De wijzigingen zijn weggegooid',
 
+  parts: 'Onderdelen van de formulierpagina',
+  editor: 'Editor',
+  preview: 'Voorbeeld',
+  exampleTitle: 'Een voorbeeld van je pagina',
+  exampleText:
+    'Deze pagina laat alleen zien hoe het formulier op zijn plek staat. Je zet het formulier op je eigen website.',
+  previewHidden: (titles) => `Bezoekers zien de verborgen velden niet: ${titles}.`,
   form: 'Formulier',
   formSettings: 'Instellingen van het formulier',
   questions: 'Vragen van het formulier',

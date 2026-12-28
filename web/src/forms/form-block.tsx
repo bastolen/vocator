@@ -311,7 +311,7 @@ export const columnStyle = ({ columns }: FormColumns, index: number) => {
     '--share': `calc((100% - ${gaps}px) * ${columns[index]!.width / all})`,
   } as CSSProperties
 }
-export const columnLook = '@container/form min-w-0 sm:ms-(--gap) sm:w-(--share) sm:flex-none'
+const columnLook = '@container/form min-w-0 sm:ms-(--gap) sm:w-(--share) sm:flex-none'
 
 function ColumnsBlock({ block, label, tools }: Props<FormColumns>) {
   const text = useWords(emailWords)

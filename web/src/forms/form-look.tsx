@@ -7,7 +7,7 @@ import {
 } from '../../../server/src/form-content.ts'
 import { EmailPicture } from '../emails/media.tsx'
 import { isColumns, wordsIn } from './blocks.ts'
-import { columnLook, columnStyle } from './form-block.tsx'
+import { columnStyle } from './form-block.tsx'
 import { headingLook, headingSizes, LinesLook, QuestionLook, submitLook } from './question-look.tsx'
 import { formWords } from './words.ts'
 
@@ -26,6 +26,7 @@ export const paperLook =
 
 export function FormPaper({
   direction,
+  className,
   children,
   ref,
   ...props
@@ -35,23 +36,18 @@ export function FormPaper({
   ref?: Ref<HTMLDivElement>
 } & React.ComponentProps<'div'>) {
   return (
-    <div {...props} ref={ref} dir={direction} className={cx('v-email', paperLook)}>
+    <div {...props} ref={ref} dir={direction} className={cx('v-email', paperLook, className)}>
       {children}
     </div>
   )
 }
 
-/** The form to look at, for who may not change it and for the published version. */
-export function FormLook({ content }: { content: FormContent }) {
+/** The form as visitors see it, to look at. Hidden fields are not there. */
+export function FormLook({ content: { blocks, texts } }: { content: FormContent }) {
   const text = useWords(formWords)
-  const { blocks, texts } = content
   return (
-    <section
-      aria-label={text.form}
-      className="rounded-float px-4 py-8 max-sm:-mx-4 max-sm:rounded-none"
-      style={{ background: deskColor }}
-    >
-      <FormPaper direction={directionOf(blocks)}>
+    <section aria-label={text.form}>
+      <FormPaper direction={directionOf(blocks)} className="@max-md/page:p-2.5">
         <Blocks blocks={blocks} />
         <div className="p-2.5">
           <div className={submitLook}>{texts.submit}</div>
@@ -61,8 +57,10 @@ export function FormLook({ content }: { content: FormContent }) {
   )
 }
 
+const isSeen = ({ type }: FormBlock) => type !== 'hidden'
+
 const Blocks = ({ blocks }: { blocks: FormBlock[] }) =>
-  blocks.map((block) => (
+  blocks.filter(isSeen).map((block) => (
     <div key={block.id} className={isColumns(block) ? undefined : 'p-2.5'}>
       <BlockLook block={block} />
     </div>
@@ -71,9 +69,14 @@ const Blocks = ({ blocks }: { blocks: FormBlock[] }) =>
 function BlockLook({ block }: { block: FormBlock }) {
   if (isColumns(block)) {
     return (
-      <div className="flex flex-col sm:flex-row">
+      // Next to each other when the form is wide enough, whatever the width of the window is.
+      <div className="flex flex-col @md/form:flex-row">
         {block.columns.map(({ blocks }, index) => (
-          <div key={index} className={columnLook} style={columnStyle(block, index)}>
+          <div
+            key={index}
+            className="@container/form min-w-0 @md/form:ms-(--gap) @md/form:w-(--share) @md/form:flex-none"
+            style={columnStyle(block, index)}
+          >
             <Blocks blocks={blocks} />
           </div>
         ))}
