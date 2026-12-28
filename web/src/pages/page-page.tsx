@@ -1,5 +1,16 @@
 import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
-import { Button, Content, Dialog, FormErrors, goTo, Page, Tabs, toast, useWords } from '@vocator/ui-kit'
+import {
+  Button,
+  Content,
+  Dialog,
+  FormErrors,
+  goTo,
+  Page,
+  Stack,
+  Tabs,
+  toast,
+  useWords,
+} from '@vocator/ui-kit'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import { leavesOf } from '../../../server/src/email-content.ts'
@@ -22,6 +33,7 @@ import { PageMenu } from './page-menu.tsx'
 import { PagePreview } from './page-preview.tsx'
 import { PageSettings } from './page-settings.tsx'
 import { PageStatus } from './pages-page.tsx'
+import { PageViews } from './page-views.tsx'
 import { pageWords, type PageWords } from './words.ts'
 
 interface LandingPage {
@@ -87,7 +99,7 @@ function useWithForm() {
     leavesOf(blocks).some(({ type }) => type === 'form') ? `${text} ${tryForm}` : text
 }
 
-const tabs = ['editor', 'settings', 'preview'] as const
+const tabs = ['details', 'editor', 'preview'] as const
 type Tab = (typeof tabs)[number]
 
 /** The tab and the version are in the address, so Back and a reload keep them. */
@@ -95,7 +107,7 @@ function useView(first: Version) {
   const [search, setSearch] = useSearchParams()
   const version = search.get('version')
   return {
-    tab: tabs.find((tab) => tab === search.get('tab')) ?? 'editor',
+    tab: tabs.find((tab) => tab === search.get('tab')) ?? 'details',
     which: version === 'live' || version === 'draft' ? version : first,
     go: (tab: Tab, version?: Version) =>
       setSearch({ tab, ...(version && { version }) }, { replace: true }),
@@ -109,7 +121,7 @@ function ReadPage({ page, reload }: Props) {
   const withForm = useWithForm()
   const { id, name, address, isHome, publicUrl, revision, publishedRevision } = page
   const published = page.published !== null
-  const { which, go } = useView(published ? 'live' : 'draft')
+  const { tab, which, go } = useView(published ? 'live' : 'draft')
   const changed = revision !== publishedRevision
   const isLive = which === 'live' && published
   return (
@@ -130,18 +142,29 @@ function ReadPage({ page, reload }: Props) {
         />
       }
     >
-      <PagePreview
-        {...{ id, name }}
-        revision={isLive ? publishedRevision! : revision}
-        published={published && changed}
-        which={isLive ? 'live' : 'draft'}
-        onWhich={(version) => go('preview', version)}
+      <Tabs
+        label={text.parts}
+        value={tab === 'preview' ? 'preview' : 'details'}
+        onChange={(tab) => go(tab)}
+        tabs={(['details', 'preview'] as const).map((id) => ({ id, title: text[id] }))}
       >
-        {withForm(
-          explain(text, { published, changed, live: isLive }),
-          (isLive ? page.published! : page.draft).blocks,
+        {tab !== 'preview' ? (
+          <PageViews {...{ id, published }} />
+        ) : (
+          <PagePreview
+            {...{ id, name }}
+            revision={isLive ? publishedRevision! : revision}
+            published={published && changed}
+            which={isLive ? 'live' : 'draft'}
+            onWhich={(version) => go('preview', version)}
+          >
+            {withForm(
+              explain(text, { published, changed, live: isLive }),
+              (isLive ? page.published! : page.draft).blocks,
+            )}
+          </PagePreview>
         )}
-      </PagePreview>
+      </Tabs>
     </Page>
   )
 }
@@ -260,7 +283,7 @@ function EditPage({ page, reload }: Props) {
             text: say(problem),
           }))}
           onGo={(field) => {
-            show(['title', 'picture'].includes(field) ? 'settings' : 'editor')
+            show(['title', 'picture'].includes(field) ? 'details' : 'editor')
             setAim(field)
           }}
         />
@@ -271,6 +294,17 @@ function EditPage({ page, reload }: Props) {
         onChange={(tab) => show(tab)}
         tabs={tabs.map((id) => ({ id, title: text[id] }))}
       >
+        {tab === 'details' && (
+          <Stack gap="large">
+            <PageViews {...{ id, published }} />
+            <hr className="border-line" />
+            <PageSettings
+              {...{ page, published, content, errorOf }}
+              onChange={change}
+              onMoved={reload}
+            />
+          </Stack>
+        )}
         {tab === 'editor' && (
           <Editor
             content={asEmail}
@@ -280,13 +314,6 @@ function EditPage({ page, reload }: Props) {
             problems={shown}
             say={say}
             direction={directionOf(content.language)}
-          />
-        )}
-        {tab === 'settings' && (
-          <PageSettings
-            {...{ page, published, content, errorOf }}
-            onChange={change}
-            onMoved={reload}
           />
         )}
         {tab === 'preview' && (

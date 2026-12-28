@@ -67,7 +67,9 @@ you choose one of those.
 You can change the address later with **Change address**. That happens right away, also when the page is published. The
 old address redirects to the new one, until another page takes it.
 
-## Settings
+## Details
+
+The tab **Details** comes first. At the top it shows the [views](#views) of the page. Below them are the settings:
 
 | Setting | What it does |
 | --- | --- |
@@ -98,6 +100,20 @@ version, and no older ones.
 Everyone on the internet can open a published page, also when you limit Vocator to certain
 [IP addresses](../install/ip-addresses.md). That limit is only for the people who work in Vocator.
 :::
+
+## Views
+
+The tab **Details** shows how often someone opened the page on each day, for the last 7, 30 or 90 days. The list of landing
+pages shows the views of the last 30 days, and you can sort by them.
+
+Vocator only keeps a number for every day. It does not use cookies, and does not keep who opened the page. So these are
+views, and not people:
+
+- Someone who opens the page three times counts three times. You and your colleagues count too.
+- Search engines and other programs that say what they are do not count. The preview does not count either.
+- A day starts at midnight in the [time zone](segments.md#time-zone) of Vocator.
+
+A copy of a page starts at zero. When you delete a page, its views go away too.
 
 ## Duplicate, rename or delete a page
 

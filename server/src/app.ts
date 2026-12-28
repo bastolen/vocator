@@ -318,7 +318,7 @@ export async function createApp({
       ...{ db, visits, questions, spamChecks, websites: formWebsites.current, publicUrl },
       work: entries,
     }))
-  api.use('/pages', pagesRouter({ db, allow, maker }))
+  api.use('/pages', pagesRouter({ db, allow, maker, timeZone: zone }))
   api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources))
   api.use('/pictures', picturesRouter({ db, allow }))
   api.use('/themes', themesRouter({ db, allow }))
@@ -668,7 +668,7 @@ export async function createApp({
   app.use(express.static(webDir, { index: false }))
   // The landing pages. Everyone may see them, from any IP address.
   app.use(forSearchEngines(db, publicUrl))
-  app.use(publicPages(db, maker))
+  app.use(publicPages(db, maker, zone))
   // What is left after this is a screen, and the browser decides which one to show.
   app.use(createRedirects(auth, notFoundPage(db, publicUrl)))
 

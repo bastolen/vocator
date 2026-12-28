@@ -13,11 +13,16 @@ const redirects: Plugin = {
   configureServer({ middlewares }) {
     middlewares.use(async (request, response, next) => {
       const { accept, cookie = '', 'accept-language': language = '' } = request.headers
+      // Who asks decides whether it counts as a view of a landing page.
+      const { 'user-agent': browser = '', 'sec-purpose': purpose = '' } = request.headers
       if (request.method !== 'GET' || !accept?.includes('text/html')) return next()
       const ask = (method: string) =>
         fetch(server + request.url, {
           method,
-          headers: { accept, cookie, 'accept-language': language },
+          headers: {
+            ...{ accept, cookie, 'accept-language': language },
+            ...{ 'user-agent': browser, 'sec-purpose': String(purpose) },
+          },
           redirect: 'manual',
         })
       const answer = await ask('HEAD').catch(() => undefined)

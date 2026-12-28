@@ -1,3 +1,4 @@
+import { sql } from 'kysely'
 import { addressFrom, PageContent } from '../../page-content.ts'
 import { makePage } from '../../pages.ts'
 import { newRevision, past, pick, since, unique, type Tool } from '../tool.ts'
@@ -43,6 +44,20 @@ export default {
         }
       }),
     )
-    await db.insertInto('pages').values(pages).execute()
+    const made = await db
+      .insertInto('pages')
+      .values(pages)
+      .returning(['id', 'published'])
+      .execute()
+    const views = made.flatMap(({ id, published }) => {
+      const most = 5 + Math.floor(Math.random() * 200)
+      return published
+        ? Array.from({ length: 60 }, (_, ago) => ({
+            ...{ pageId: id, views: 1 + Math.floor(Math.random() * most) },
+            day: sql<string>`current_date - ${ago}::int`,
+          }))
+        : []
+    })
+    if (views.length) await db.insertInto('pageViews').values(views).execute()
   },
 } satisfies Tool

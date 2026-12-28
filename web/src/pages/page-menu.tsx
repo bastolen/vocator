@@ -80,7 +80,7 @@ export function PageMenu({ page, beforeCopy, onChanged, onDeleted }: Props) {
       const copy = await api<{ id: string }>(`/pages/${id}/copy`, { json: { name } })
       toast({ title: text.copied(isolate(name.trim())) })
       onClose()
-      navigate(`/pages/${copy.id}`)
+      navigate(`/pages/${copy.id}?tab=editor`)
     })
   const setHome = () =>
     run(async () => {

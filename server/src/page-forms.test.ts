@@ -2,6 +2,7 @@ import type { Permissions } from '@vocator/plugin-kit/server'
 import { afterAll, beforeAll, expect, test } from 'vitest'
 import type { Block, Leaf } from './email-content.ts'
 import type { PageContent } from './page-content.ts'
+import { isPerson } from './page-views.ts'
 import { createTestDatabase, startVocator, type Send } from './testing.ts'
 
 const { db, drop } = await createTestDatabase()
@@ -176,4 +177,46 @@ test('says where a form is, also when it is in a pattern', async () => {
   ])
   const only = await vocator.logInWithRole({ 'forms.view': 'all' })
   expect(await answer(only(`/auth/api/forms/${form}/uses`))).toEqual({ uses: [], hidden: 3 })
+})
+
+test('counts people who open a page, and keeps nothing about them', async () => {
+  const text = [{ type: 'text' as const, text: 'Hello' }]
+  const id = await live('counted', { id: 'h', type: 'heading', level: 1, text })
+  const views = async () => (await answer(send(`/auth/api/pages/${id}/views?days=7`))).total
+  await visit('/counted')
+  await expect.poll(views).toBe(1)
+  await visit('/counted', {}, 'HEAD')
+  await visit('/counted', { 'User-Agent': 'Mozilla/5.0 (compatible; Googlebot/2.1)' })
+  await visit('/counted', { 'Sec-Purpose': 'prefetch;prerender' })
+  await send(`/auth/api/pages/${id}/preview`)
+  // The same person again.
+  await visit('/counted')
+  await expect.poll(views).toBe(2)
+
+  const { days } = await answer(send(`/auth/api/pages/${id}/views?days=7`))
+  expect(days).toHaveLength(7)
+  expect(days.at(-1).views).toBe(2)
+  expect(days[0].views).toBe(0)
+  const { pages } = await answer(send('/auth/api/pages'))
+  expect(pages.find((page: { id: string }) => page.id === id).views).toBe(2)
+  const [row] = await db.selectFrom('pageViews').selectAll().where('pageId', '=', id).execute()
+  expect(Object.keys(row!).sort()).toEqual(['day', 'pageId', 'views'])
+
+  await answer(send(`/auth/api/pages/${id}`, { method: 'DELETE' }))
+  expect(await db.selectFrom('pageViews').where('pageId', '=', id).execute()).toEqual([])
+})
+
+test('knows robots from people', () => {
+  const by = (agent?: string) =>
+    isPerson({
+      method: 'GET',
+      get: ((name: string) => (name === 'User-Agent' ? agent : undefined)) as never,
+    })
+  expect(by(browser)).toBe(true)
+  expect(by('Mozilla/5.0 (iPhone; CPU iPhone OS 27_0 like Mac OS X) Safari/604.1')).toBe(true)
+  // A phone with this in its name is not a robot.
+  expect(by('Mozilla/5.0 (Linux; Android 14; CUBOT X70) Chrome/143.0.0.0 Mobile')).toBe(true)
+  for (const robot of [undefined, 'curl/8.7.1', 'bingbot/2.0', 'WhatsApp/2.23', 'Slackbot 1.0']) {
+    expect(by(robot)).toBe(false)
+  }
 })
