@@ -200,7 +200,9 @@ export function createBroadcasts({ db, allow, rules, mail, sending, pace }: Opti
         .selectFrom('broadcasts')
         .selectAll()
         .where('id', '=', id)
-        .forUpdate()
+        // An email that goes out now refers to this row, and stopping waits for that email. With a
+        // stronger lock, they would wait for each other.
+        .forNoKeyUpdate()
         .executeTakeFirst()
       if (!row) throw noBroadcast()
       // Someone else did the same, or it is done by now. The answer shows how it is.

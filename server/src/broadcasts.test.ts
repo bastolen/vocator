@@ -281,10 +281,15 @@ test('two contacts that became one on the way get one email', async () => {
 test('pause, continue and stop', async () => {
   const email = await makeEmail()
   const made = await start(email, [await segment('Pauses', await persons(60))])
-  let count = 0
-  whileSending = async () => {
-    if (++count === 3) await ask(`/${made.id}/pause`, {})
+  /** Asks for it at the third email. All after that one wait for the answer, also on a slow computer. */
+  const during = (what: 'pause' | 'stop') => {
+    let count = 0
+    let asked: Promise<unknown> | undefined
+    whileSending = async () => {
+      if (++count >= 3) await (asked ??= ask(`/${made.id}/${what}`, {}))
+    }
   }
+  during('pause')
   await run()
   const paused = await ask(`/${made.id}`)
   expect(paused).toMatchObject({ status: 'paused', problem: null, total: 60 })
@@ -293,9 +298,7 @@ test('pause, continue and stop', async () => {
   await run()
   expect(got).toHaveLength(before)
 
-  whileSending = async () => {
-    if (++count === 25) await ask(`/${made.id}/stop`, {})
-  }
+  during('stop')
   const goOn = () => ask(`/${made.id}/continue`, { way: 'background' })
   expect(await goOn()).toMatchObject({ status: 'sending' })
   await run()
