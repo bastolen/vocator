@@ -15,6 +15,7 @@ import {
 } from '@vocator/ui-kit'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import { CampaignUses } from '../campaigns/uses.tsx'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { SegmentFields } from './new-segment.tsx'
@@ -172,6 +173,7 @@ function Delete({
       }}
     >
       {problem ? <span className="text-danger">{problem}</span> : text.deleteText}
+      <CampaignUses type="segment" id={segment.id} />
     </DeleteDialog>
   )
 }
