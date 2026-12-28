@@ -27,6 +27,10 @@ const Version = z.object({
   publishedAt: Time,
   publishedBy: z.string(),
 })
+const Data = z.object({
+  name: z.string(),
+  example: z.string().describe('What people filled in, to show what they expect.'),
+})
 const EmailContent = z.object({
   version: z.int().nullable().describe('Empty for the draft.'),
   subject: z.string(),
@@ -82,6 +86,18 @@ const example = {
   },
 }
 
+/** The extra data of the last version, which is the one that goes out. */
+export async function readData(db: Kysely<Database>, emailId: string) {
+  const version = await db
+    .selectFrom('emailVersions')
+    .select('content')
+    .where('emailId', '=', emailId)
+    .orderBy('number', 'desc')
+    .limit(1)
+    .executeTakeFirst()
+  return version?.content.data ?? []
+}
+
 /** What other systems can read of emails, patterns and themes. */
 export const emailRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
   'emails.list': apiRequest({
@@ -103,10 +119,21 @@ export const emailRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
   'emails.read': apiRequest({
     ...{ method: 'GET', path: '/emails/{id}', permission: 'emails.view' },
     title: 'Get an email',
-    description: 'Gives one email with its published versions, the newest first.',
+    description:
+      'Gives one email with its published versions, the newest first, and the extra data that you can send with it.',
     params: EmailId,
-    answer: Email.extend({ versions: z.array(Version) }),
-    example: { answer: { ...example.email, versions: [example.version] } },
+    answer: Email.extend({
+      versions: z.array(Version),
+      data: z
+        .array(Data)
+        .describe('The names for `data` when you send the last version to someone.'),
+    }),
+    example: {
+      answer: {
+        ...{ ...example.email, versions: [example.version] },
+        data: [{ name: 'order_number', example: '1042' }],
+      },
+    },
     async run({ db, params: { id } }) {
       const email = await readEmails(db).where('emails.id', '=', id).executeTakeFirst()
       if (!email) throw noEmail()
@@ -117,7 +144,7 @@ export const emailRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
         .orderBy('number', 'desc')
         .execute()
       return {
-        ...withTime(email),
+        ...{ ...withTime(email), data: await readData(db, id) },
         versions: versions.map(({ createdAt, ...version }) => ({
           ...version,
           publishedAt: createdAt.toISOString(),

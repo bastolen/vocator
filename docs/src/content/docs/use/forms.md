@@ -186,7 +186,7 @@ The entry is always saved first, and visitors never wait for an email. When an a
 Tags and segments need a contact. Without an email address or an external ID in the form, Vocator skips those actions.
 
 You can only choose a segment that you may change yourself, and a colleague who may see entries. To email the person, you
-need the permission **Send** for emails.
+need the permission **Send to one person** for emails.
 
 ### Email the person
 

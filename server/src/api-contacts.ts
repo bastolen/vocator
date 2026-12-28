@@ -19,10 +19,12 @@ import {
 } from './contacts.ts'
 import { hiddenReasons } from './duplicates-routes.ts'
 import { checkChanged, findDuplicates, lockDuplicates, readRules } from './duplicates.ts'
+import { exactly } from './exactly.ts'
 import type { FieldValue } from './field-types.ts'
 import { findIn, saveContact } from './save-contact.ts'
 import type { SegmentMove } from './segment-uses.ts'
 import { Note, visibleKinds, withoutHidden } from './timeline.ts'
+import { setContactable } from './unsubscribing.ts'
 
 /** How many contacts an app can send at once. */
 const mostAtOnce = 100
@@ -57,6 +59,12 @@ export const Contact = z.object({
   createdAt: Time,
   changedAt: Time.describe('When the details, tags or owner last changed.'),
   activeAt: Time.nullable().describe('When the contact last did something, such as opening an email.'),
+  unsubscribedAt: Time.nullable().describe('Since when this person gets no marketing emails.'),
+  unsubscribedReason: z.string().nullable().describe('Why, if someone said so.'),
+  blockedAt: Time.nullable().describe(
+    'Since when this person is on do not contact, and gets no emails at all.',
+  ),
+  bouncedAt: Time.nullable().describe('Since when emails do not arrive at the address.'),
 })
 
 const optional = (most: number) => z.string().max(most).nullable().optional()
@@ -77,7 +85,19 @@ const Details = z.strictObject({
     .meta(contactFields)
     .describe('The contact fields by name.'),
 })
+const reason = z
+  .string()
+  .max(500)
+  .optional()
+  .describe('Why, for in the timeline. Needed for `false`.')
 const Sent = Details.extend({
+  unsubscribed: z
+    .literal(true)
+    .optional()
+    .describe(
+      'Someone who unsubscribed gets no marketing emails. This cannot be `false` here, so a list from another system never subscribes someone again.',
+    ),
+  unsubscribedReason: z.string().max(500).optional().describe('Why, for in the timeline.'),
   id: z
     .uuid()
     .optional()
@@ -140,7 +160,7 @@ const Event = z.object({
   kind: z
     .string()
     .describe(
-      'What happened: `contact.added`, `contact.changed`, `contact.merged`, `contact.different`, `contact.exported`, `form.sent`, `segment.joined`, `segment.left`, `note`, or one of a plugin, such as `hello:greeted`.',
+      'What happened: `contact.added`, `contact.changed`, `contact.merged`, `contact.different`, `contact.exported`, `contact.unsubscribed`, `email.sent`, `form.sent`, `segment.joined`, `segment.left`, `note`, or one of a plugin, such as `hello:greeted`.',
     ),
   by: By,
   changes: z.array(
@@ -310,14 +330,25 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     params: Id,
     body: Details.extend({
       ownerId: z.uuid().nullable().optional().describe('The user who looks after this contact.'),
+      unsubscribed: z
+        .boolean()
+        .optional()
+        .describe(
+          'With `true`, this person gets no marketing emails any more. Only send `false` when they asked for it.',
+        ),
+      unsubscribedReason: reason,
     }),
     answer: z.object({ id: z.uuid(), possibleDuplicates }),
     example: {
       body: { phone: null, addTags: ['Customer'] },
       answer: { id: example.contact.id, possibleDuplicates: [] },
     },
-    async run({ app, db, params, body }) {
+    async run({ app, db, params, body: { unsubscribed, unsubscribedReason, ...body } }) {
       const id = await currentId(db, params.id)
+      if (unsubscribed === false && !unsubscribedReason?.trim()) {
+        const errors = [{ field: 'unsubscribedReason', message: 'Fill in a reason.' }]
+        throw refuse('reason-needed', { errors })
+      }
       const wrong = checkNames(body.fields, await readFields(db))
       if (wrong) throw refuse('no-field', { errors: [{ field: wrong, message: 'Unknown' }] })
       try {
@@ -326,6 +357,12 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
         const { code, field, message } = error as { code?: string; field?: string; message: string }
         if (field) Object.assign(error as object, { errors: [{ field: nameOf(code, field), message }] })
         throw error
+      }
+      if (unsubscribed !== undefined) {
+        await setContactable(
+          ...[db, id, unsubscribed ? 'unsubscribed' : 'subscribed'] as const,
+          because(app, unsubscribedReason),
+        )
       }
       return { id, possibleDuplicates: await visibleDuplicates(db, id, app, await hiddenFor(db, app)) }
     },
@@ -501,18 +538,13 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
   }),
 })
 
-/** A time with all its digits. A `Date` has fewer, and would skip contacts between two pages. */
-const exactly = (column: string) =>
-  sql<string>`to_char(${sql.ref(column)} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
-    'exactly',
-  )
-
 /** Those that the app may see. */
 export const readContacts = (db: Kysely<Database>, app: ApiApp) =>
   db
     .selectFrom('contacts')
     .leftJoin('users', 'users.id', 'contacts.ownerId')
     .select(contactColumns)
+    .select(['unsubscribedAt', 'unsubscribedReason', 'blockedAt', 'bouncedAt'])
     .select(['contacts.changedAt', tagsOf, exactly('contacts.changedAt')])
     .where(app.reach('contacts.view', 'contacts.ownerId'))
 
@@ -530,6 +562,10 @@ function toContact(row: Row, fields: ContactField[], app: ApiApp): z.infer<typeo
     createdAt: row.createdAt.toISOString(),
     changedAt: row.changedAt.toISOString(),
     activeAt: row.activeAt?.toISOString() ?? null,
+    unsubscribedAt: row.unsubscribedAt?.toISOString() ?? null,
+    unsubscribedReason: row.unsubscribedReason,
+    blockedAt: row.blockedAt?.toISOString() ?? null,
+    bouncedAt: row.bouncedAt?.toISOString() ?? null,
   }
 }
 
@@ -684,6 +720,10 @@ function checkNames(given: Record<string, unknown> = {}, fields: ContactField[])
 const nameOf = (code: string | undefined, field: string) =>
   code?.startsWith('field-') ? `fields.${field}` : field
 
+const because = ({ id, name, user }: ApiApp, reason?: string) => ({
+  ...{ reason, userId: user?.id, details: { app: { id, name } } },
+})
+
 /** Saves each contact on its own, in one transaction. */
 async function saveAll(
   db: Kysely<Database>,
@@ -709,7 +749,7 @@ async function saveAll(
       results.push(refused('check-input', field || undefined))
       continue
     }
-    const { id: contactId, ...details } = parsed.data
+    const { id: contactId, unsubscribed, unsubscribedReason, ...details } = parsed.data
     const unknown = checkNames(details.fields, known.fields)
     if (unknown) {
       results.push(refused('no-field', unknown))
@@ -717,8 +757,12 @@ async function saveAll(
     }
     const saved = await saveContact(db, details, { fieldTypes, ways, app, contactId, known })
     const { status, id, problem, field, possibleDuplicates } = saved
-    if (status !== 'refused') results.push({ status, id })
-    else if (problem === 'import-id-unknown') results.push(refused('no-contact', 'id'))
+    if (status !== 'refused') {
+      if (unsubscribed) {
+        await setContactable(db, id!, 'unsubscribed', because(app, unsubscribedReason))
+      }
+      results.push({ status, id })
+    } else if (problem === 'import-id-unknown') results.push(refused('no-contact', 'id'))
     else if (problem === 'import-not-yours') results.push(refused('contact-not-yours'))
     else {
       const code = problem as ApiErrorCode

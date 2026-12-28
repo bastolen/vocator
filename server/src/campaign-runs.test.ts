@@ -409,11 +409,7 @@ test('only a finished campaign goes live, by who may do that', async () => {
   const editor = await vocator.logInWithRole({ ...views, 'campaigns.edit': 'all' })
   expect((await goLive(id, revision, {}, editor)).status).toBe(403)
   const runner = await vocator.logInWithRole({ ...views, 'campaigns.run': 'all' })
-  expect((await goLive(id, revision, {}, runner)).status).toBe(403)
-  const sender = await vocator.logInWithRole({
-    ...{ ...views, 'campaigns.run': 'all', 'emails.send': 'all' },
-  })
-  expect((await goLive(id, revision, {}, sender)).status).toBe(200)
+  expect((await goLive(id, revision, {}, runner)).status).toBe(200)
 })
 
 test('nobody can delete what a live campaign needs, or the campaign itself', async () => {

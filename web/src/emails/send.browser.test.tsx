@@ -21,6 +21,7 @@ const segments = [
 const base: Broadcast = {
   ...{ id: 'b1', emailId: 'e1', again: false, way: 'background', status: 'planned', problem: null },
   ...{ segments: [{ id: 'readers', name: 'Readers' }], without: [], userName: 'Robin' },
+  ...{ name: 'News', exactly: now },
   ...{ startAt: now, startedAt: null, endedAt: null, createdAt: now, total: null, limited: 0, count: {} },
   ...{ nextTry: null, isWaiting: false, reports: null },
 }

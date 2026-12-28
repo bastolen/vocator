@@ -4,6 +4,7 @@ import { Avatar, Card, MergeTag, Segmented, SelectField, useWords } from '@vocat
 import { useState, type ReactNode } from 'react'
 import { ContactChoice } from '../contacts/contact-choice.tsx'
 import { sentWords } from '../contacts/sent-words.ts'
+import { dataFields } from '../../../server/src/email-content.ts'
 import { fillIn, nameOf, type Content, type Email, type Part, type Person } from './draft.ts'
 import { inboxAddress, type Shown, type Width } from './preview.tsx'
 import { senderOf } from './sender.tsx'
@@ -55,7 +56,11 @@ export function InboxCard({
           ) : (
             <Row
               {...{ width, from }}
-              {...lines(person === 'tags' || person === 'contact' ? 'tags' : email.people[person])}
+              {...lines(
+                person === 'tags' || person === 'contact'
+                  ? 'tags'
+                  : { ...email.people[person], ...(person === 'sample' && dataFields(content)) },
+              )}
             />
           )}
           <Other width={width} sizes={['w-2/5', 'w-4/5', 'w-3/5']} />

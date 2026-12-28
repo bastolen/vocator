@@ -171,9 +171,9 @@ export const corePermissions: PermissionGroup[] = [
       {
         ...{ key: 'campaigns.run', title: 'Run', titles: { nl: 'Uitvoeren' } },
         ...{ owned: false, needs: 'campaigns.view' },
-        description: 'Put campaigns live, pause and stop them. With emails in it, this also needs Send for emails.',
+        description: 'Put campaigns live, pause and stop them.',
         descriptions: {
-          nl: 'Campagnes live zetten, pauzeren en stoppen. Met e-mails erin is ook Versturen voor e-mails nodig.',
+          nl: 'Campagnes live zetten, pauzeren en stoppen.',
         },
       },
       {
@@ -199,10 +199,19 @@ export const corePermissions: PermissionGroup[] = [
         },
       },
       {
-        ...{ key: 'emails.send', title: 'Send', titles: { nl: 'Versturen' } },
-        ...{ owned: false, needs: 'emails.view' },
-        description: 'Send published emails to the contacts that someone can see.',
-        descriptions: { nl: 'Gepubliceerde e-mails versturen naar de contacten die iemand kan zien.' },
+        ...{ key: 'emails.send', api: true, title: 'Send to one person' },
+        ...{ titles: { nl: 'Naar één persoon versturen' }, owned: false, needs: 'emails.view' },
+        description: 'Send a published email to one contact.',
+        descriptions: { nl: 'Een gepubliceerde e-mail versturen naar één contact.' },
+      },
+      {
+        ...{ key: 'emails.broadcast', api: true, title: 'Send broadcasts' },
+        ...{ titles: { nl: 'Broadcasts versturen' }, owned: false, needs: 'emails.view' },
+        description:
+          'Send, plan, pause and stop emails to everyone in a segment. This also needs View for segments and for contacts.',
+        descriptions: {
+          nl: 'E-mails naar iedereen in een segment versturen, plannen, pauzeren en stoppen. Hiervoor is ook Bekijken voor segmenten en contacten nodig.',
+        },
       },
       {
         ...{ key: 'emails.delete', ...usualTitles.delete!, owned: false, needs: 'emails.view' },

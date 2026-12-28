@@ -6,13 +6,14 @@ import {
   type Expression,
   type Generated,
   type Kysely,
+  type Selectable,
   type SqlBool,
 } from 'kysely'
 import type { Bounces } from './bounces.ts'
-import { addEvent, type ContactChanges } from './contact-events.ts'
+import { addEvent, type AppName, type ContactChanges } from './contact-events.ts'
 import { currentId } from './contacts.ts'
 import { isTheirAddress, readEntryValues } from './entry-values.ts'
-import type { Part, Person } from './email-content.ts'
+import { dataPrefix, type Part, type Person } from './email-content.ts'
 import { fail } from './errors.ts'
 import { fieldsIn, fill, fillHtml, fillSubject } from './email-render.ts'
 import { followedLink, newOpenCode, storedOpens, withPixel } from './email-clicks.ts'
@@ -38,8 +39,10 @@ export type EmailSource =
   | { type: 'plugin'; id: string; name: string; why?: string }
   /** The reply to an entry of a form. */
   | { type: 'form'; id: string; name: string; entry: string }
-  /** The user is who sent it. */
-  | { type: 'broadcast'; id: string; userId: string | null }
+  /** An app of the API, with the user that it acts for. */
+  | { type: 'app'; id: string; name: string; userId?: string }
+  /** The user is who sent it, or the app. */
+  | { type: 'broadcast'; id: string; userId: string | null; app?: AppName }
   | { type: 'campaign'; id: string; name: string; run: string }
 
 const statuses = ['waiting', 'sending', 'sent', 'failed', 'held', 'unclear'] as const
@@ -61,6 +64,8 @@ declare module '@vocator/plugin-kit/server' {
       /** What was filled in, also of sensitive fields. Use `hideSensitive` for a colleague. */
       filled: Json<Person>
       address: string | null
+      /** What an app sent along, for the merge tags with `data:`. */
+      data: Json<Record<string, string>>
       code: string
       /** Behind the links to landing pages in it, for the merge tags on those. */
       pageCode: string | null
@@ -153,6 +158,8 @@ interface NewEmail {
   once?: string
   /** The address that someone filled in, for the reply to an entry. Others go to the one of the contact. */
   address?: string
+  /** What an app sent along, by the name in the merge tag. */
+  data?: Record<string, string>
 }
 
 /**
@@ -174,37 +181,82 @@ export function createSending(options: Options) {
   const { publicUrl, plugins } = maker
 
   /** Adds an email and sends it right away. When that does not work now, `email:send` tries again. */
-  async function send({ contactId, emailId, source, once, address }: NewEmail): Promise<SendResult> {
-    const email = await db
-      .selectFrom('emails')
-      .select('name')
-      .where('id', '=', emailId)
-      .executeTakeFirst()
-    const values = {
-      ...{ contactId: await currentId(db, contactId), name: email?.name ?? '' },
-      ...{ emailId: email ? emailId : null, source: JSON.stringify(source), once, address },
-      code: randomBytes(24).toString('base64url'),
-      tryAt: sql<Date>`now() + ${headStart} * interval '1 minute'`,
-    }
+  async function send(email: NewEmail): Promise<SendResult> {
+    const { source, once, address } = email
     const added = await db.transaction().execute(async (transaction) => {
       if (source.type === 'form') await checkReplies(transaction, address!, once)
-      return transaction
-        .insertInto('sentEmails')
-        .values(values)
-        .onConflict((conflict) => conflict.column('once').doNothing())
-        .returning('id')
-        .executeTakeFirst()
+      return insert(transaction, email)
     })
     if (added) {
       await pacer.skip()
       await attempt(added.id)
     }
-    return db
+    return resultOf(db, added ?? { once: once! })
+  }
+
+  async function insert(transaction: Kysely<Database>, { contactId, emailId, ...more }: NewEmail) {
+    const { source, once, address, data = {} } = more
+    const email = await transaction
+      .selectFrom('emails')
+      .select('name')
+      .where('id', '=', emailId)
+      .executeTakeFirst()
+    return transaction
+      .insertInto('sentEmails')
+      .values({
+        ...{ contactId: await currentId(transaction, contactId), name: email?.name ?? '' },
+        ...{ emailId: email ? emailId : null, source: JSON.stringify(source), once, address },
+        data: JSON.stringify(data),
+        code: randomBytes(24).toString('base64url'),
+        tryAt: sql<Date>`now() + ${headStart} * interval '1 minute'`,
+      })
+      .onConflict((conflict) => conflict.column('once').doNothing())
+      .returning('id')
+      .executeTakeFirst()
+  }
+
+  const resultOf = (from: Kysely<Database>, which: { id: string } | { once: string }) =>
+    from
       .selectFrom('sentEmails')
       .select(['id', 'status'])
       .select((row) => row.ref('problem').$castTo<SendProblem | null>().as('problem'))
-      .where(added ? 'id' : 'once', '=', added?.id ?? once!)
+      .where('id' in which ? 'id' : 'once', '=', 'id' in which ? which.id : which.once)
       .executeTakeFirstOrThrow()
+
+  /**
+   * Adds an email in the transaction of someone else. It says right away when this person does not get
+   * it. If they do, call `soon` after the transaction.
+   */
+  async function add(transaction: Kysely<Database>, email: NewEmail): Promise<SendResult> {
+    const { id } = (await insert(transaction, email))!
+    const row = await transaction
+      .selectFrom('sentEmails')
+      .selectAll()
+      .where('id', '=', id)
+      .executeTakeFirstOrThrow()
+    await findReader(transaction, row)
+    return resultOf(transaction, { id })
+  }
+
+  /** Sends these in the background, a few at the same time. After a restart, `email:send` does it. */
+  const line: string[] = []
+  let busy = 0
+  function soon(id: string) {
+    line.push(id)
+    if (busy < atOnce) void work()
+  }
+  async function work() {
+    busy++
+    try {
+      for (let id = line.shift(); id; id = line.shift()) {
+        await pacer.skip()
+        await attempt(id)
+      }
+    } catch (error) {
+      console.error('Could not send an email now.', error)
+    } finally {
+      busy--
+    }
   }
 
   /** Refuses one more reply to an address that got enough of them. The same one again is no problem. */
@@ -296,7 +348,7 @@ export function createSending(options: Options) {
       .skipLocked()
       .executeTakeFirst()
     if (!row) return
-    const { contactId, emailId, code, source, broadcastId } = row
+    const { contactId, code, source, broadcastId } = row
     if (broadcastId) {
       // Without a lock, or a fast broadcast would keep someone who pauses it waiting.
       const broadcast = await transaction
@@ -321,36 +373,10 @@ export function createSending(options: Options) {
         return
       }
     }
-    const stop = async (problem: SendProblem) => {
-      await end(id, 'failed', { problem }, transaction)
-      return { problem }
-    }
-    const newest =
-      emailId &&
-      (await transaction
-        .selectFrom('emailVersions')
-        .innerJoin('emails', 'emails.id', 'emailId')
-        .select(['emailVersions.id', 'name', 'number', 'content', 'kind'])
-        .where('emailId', '=', emailId)
-        .orderBy('number', 'desc')
-        .limit(1)
-        .executeTakeFirst())
-    if (!newest) return stop('no-email')
+    const reader = await findReader(transaction, row)
+    if ('problem' in reader) return reader
+    const { newest, language, address } = reader
     const { kind } = newest
-    const { email: own, language, ...state } = await transaction
-      .selectFrom('contacts')
-      .select(['email', 'unsubscribedAt', 'blockedAt', 'bouncedAt'])
-      .select(sql<string | null>`fields ->> 'language'`.as('language'))
-      .where('id', '=', contactId)
-      .executeTakeFirstOrThrow()
-    const address = source.type === 'form' ? row.address : own
-    if (!address) return stop('no-address')
-    // Right before it goes out, because someone can unsubscribe while it waits.
-    const refusal = refusalFor(state, kind)
-    if (refusal) {
-      await end(id, 'held', { problem: refusal }, transaction)
-      return { problem: refusal }
-    }
     // Another broadcast can have sent them something while this one waited. Two at the same moment
     // take turns, so together they never send too many.
     const most = broadcastId && kind === 'marketing' ? await limit() : undefined
@@ -368,10 +394,14 @@ export function createSending(options: Options) {
     const zone = await timeZone()
     const answers =
       source.type === 'form' ? await readEntryValues(transaction, source.entry, zone) : {}
-    if (!answers) return stop('no-entry')
+    if (!answers) {
+      await end(id, 'failed', { problem: 'no-entry' }, transaction)
+      return { problem: 'no-entry' as const }
+    }
 
     const email: SentEmail = {
-      ...{ id, contactId, emailId, name: newest.name, kind, version: newest.number },
+      ...{ id, contactId, emailId: newest.emailId },
+      ...{ name: newest.name, kind, version: newest.number },
       source: source.type === 'plugin' ? `plugin:${source.id}` : source.type,
       ...(broadcastId && { broadcastId }),
     }
@@ -397,6 +427,11 @@ export function createSending(options: Options) {
           timeZone,
         }))),
       ...Object.fromEntries(Object.entries(answers).filter(([id]) => used.includes(id))),
+      ...Object.fromEntries(
+        Object.entries(row.data)
+          .map(([name, value]) => [`${dataPrefix}${name}`, value] as const)
+          .filter(([id]) => used.includes(id)),
+      ),
       ...Object.fromEntries(
         Object.entries(linksFor(publicUrl, code)).filter(([link]) => used.includes(link)),
       ),
@@ -437,6 +472,45 @@ export function createSending(options: Options) {
     }
   }
 
+  /**
+   * The version that goes out and who gets it. When it cannot or may not go to them, it ends the email
+   * and gives the problem.
+   */
+  async function findReader(transaction: Kysely<Database>, row: Selectable<Database['sentEmails']>) {
+    const { id, contactId, emailId, source } = row
+    const stop = async (problem: SendProblem) => {
+      await end(id, 'failed', { problem }, transaction)
+      return { problem }
+    }
+    const newest =
+      emailId &&
+      (await transaction
+        .selectFrom('emailVersions')
+        .innerJoin('emails', 'emails.id', 'emailId')
+        .select(['emailVersions.id', 'name', 'number', 'content', 'kind'])
+        .where('emailId', '=', emailId)
+        .orderBy('number', 'desc')
+        .limit(1)
+        .executeTakeFirst())
+    if (!newest) return stop('no-email')
+    const { kind } = newest
+    const { email: own, language, ...state } = await transaction
+      .selectFrom('contacts')
+      .select(['email', 'unsubscribedAt', 'blockedAt', 'bouncedAt'])
+      .select(sql<string | null>`fields ->> 'language'`.as('language'))
+      .where('id', '=', contactId)
+      .executeTakeFirstOrThrow()
+    const address = source.type === 'form' ? row.address : own
+    if (!address) return stop('no-address')
+    // Right before it goes out, because someone can unsubscribe while it waits.
+    const refusal = refusalFor(state, kind)
+    if (refusal) {
+      await end(id, 'held', { problem: refusal }, transaction)
+      return { problem: refusal }
+    }
+    return { newest: { ...newest, emailId }, language, address }
+  }
+
   /** Lets an email wait for a next try, or gives up after a day. */
   async function later(id: string, problem: SendProblem) {
     const row = await db
@@ -475,7 +549,9 @@ export function createSending(options: Options) {
       const row = await transaction
         .updateTable('sentEmails')
         .set({ status, problem: problem ?? null, serviceId })
-        .set(status === 'waiting' ? { tries, tryAt } : { endedAt: sql`clock_timestamp()` })
+        .set(
+          status === 'waiting' ? { tries, tryAt } : { endedAt: sql`clock_timestamp()`, data: '{}' },
+        )
         // Nobody got it, so there is nothing to show again.
         .set(went ? {} : { htmlId: null, subject: null, filled: '{}' })
         .where('id', '=', id)
@@ -510,9 +586,11 @@ export function createSending(options: Options) {
         ...(source.type === 'campaign' && {
           campaign: { id: source.id, name: source.name, run: source.run },
         }),
+        ...(source.type === 'broadcast' && source.app && { app: source.app }),
+        ...(source.type === 'app' && { app: { id: source.id, name: source.name } }),
       }
       const sender =
-        source.type === 'user' ? source.id : source.type === 'broadcast' ? source.userId : null
+        source.type === 'user' ? source.id : 'userId' in source ? source.userId : null
       const userId =
         sender && !hold?.plugin ? await stillThere(transaction, sender) : undefined
       await addEvent(transaction, { contactId, kind: `email.${status}`, userId, details })
@@ -522,6 +600,8 @@ export function createSending(options: Options) {
 
   return {
     send,
+    add,
+    soon,
     /** Adds a reason to hold back emails. An error in it means that the email waits. */
     holdBack: (check: Check) => void checks.push(check),
     /** Runs after an email went out. */

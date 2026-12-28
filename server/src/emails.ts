@@ -8,6 +8,7 @@ import { record } from './activity.ts'
 import { Email } from './auth.ts'
 import {
   Content,
+  dataFields,
   findProblems,
   isGoodAddress,
   leavesOf,
@@ -381,7 +382,7 @@ export function emailsRouter(options: Options) {
   router.get('/:id/preview', allow('emails.view'), async (request, response) => {
     const { id } = Id.parse(request.params)
     const { version, person, contact } = Preview.parse(request.query)
-    const { html } = await withLineIfNeeded(
+    const { html, data } = await withLineIfNeeded(
       await findEmail(db, maker, id, version),
       lineFor,
     )
@@ -389,7 +390,7 @@ export function emailsRouter(options: Options) {
       ? await findPerson(request.user, contact, fieldsIn(html))
       : person === 'tags'
         ? asTag
-        : (await findPeople())[person]
+        : { ...(await findPeople())[person], ...(person === 'sample' && dataFields({ data })) }
     response.set(previewHeaders).type('html').send(fillHtml(html, shown))
   })
 
@@ -451,14 +452,14 @@ export function emailsRouter(options: Options) {
     if (entry && !request.user.may('entries.view')) throw notAllowed()
     if (!(await mail.canSend()))
       throw fail(409, 'This Vocator cannot send email yet.', 'cannot-email')
-    const { name, kind, sender, subject, replyTo, html, plain, number } = await withLineIfNeeded(
+    const { name, kind, sender, subject, replyTo, data, html, plain, number } = await withLineIfNeeded(
       await findEmail(db, maker, id, version),
       lineFor,
     )
     if (!(await mayEmail(db, request.user.id, 'test'))) {
       throw fail(429, 'You can send 20 tests in an hour.', 'too-many-tests')
     }
-    const { sample } = await findPeople()
+    const sample = { ...(await findPeople()).sample, ...dataFields({ data }) }
     const person = entry
       ? await withAnswers(request.user, entry, sample, [
           html,
@@ -546,8 +547,8 @@ export async function findEmail(
       .where('emailId', '=', id)
       .executeTakeFirst()
     if (!found) throw noVersion()
-    const { subject, preview, replyTo, sender } = withSources(found.content)
-    return { ...found, subject, preview, replyTo, sender, ...(await findHtml(db, version)) }
+    const { subject, preview, replyTo, sender, data } = withSources(found.content)
+    return { ...found, subject, preview, replyTo, sender, data, ...(await findHtml(db, version)) }
   }
   const email = await db
     .selectFrom('emails')
@@ -557,9 +558,10 @@ export async function findEmail(
   if (!email) throw noEmail()
   const { name, kind } = email
   const draft = await readContent(db, email.draft)
-  const { subject, preview, replyTo, sender } = draft
+  const { subject, preview, replyTo, sender, data } = draft
   const { html, plain } = await finish(db, draft, await themeOf(db, draft), maker)
-  return { name, kind, number: undefined, subject, preview, replyTo, sender, html, plain }
+  const about = { name, kind, number: undefined, subject, preview, replyTo, sender, data }
+  return { ...about, html, plain }
 }
 
 /** Also what MJML says about code that someone wrote. */

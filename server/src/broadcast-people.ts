@@ -1,7 +1,12 @@
 import type { Database, User } from '@vocator/plugin-kit/server'
 import { sql, type Kysely, type SqlBool } from 'kysely'
+import type { AppName } from './contact-events.ts'
 import { reachedLimit, type ReachedAt } from './email-limit.ts'
+import type { EmailSource } from './sending.ts'
 import type { EmailKind } from './unsubscribing.ts'
+
+/** Who sends it, because not everyone may reach every contact. */
+type Reader = Pick<User, 'reach'>
 
 /** Who a broadcast is for. */
 export interface Audience {
@@ -38,7 +43,7 @@ const sampleSize = 20_000
 /** The reason that someone does not get it, or null when they do. It goes with `contacts`. */
 const reasonFor = (
   { emailId, kind, without, again, limit }: Audience,
-  user: User,
+  user: Reader,
 ) => sql<SkipReason | null>`
   case
     when exists (
@@ -70,7 +75,7 @@ type Row = { reason: SkipReason | null; count: string }
 export async function countAudience(
   db: Kysely<Database>,
   audience: Audience,
-  user: User,
+  user: Reader,
 ): Promise<AudienceCount> {
   try {
     const rows = await db.transaction().execute(async (transaction) => {
@@ -91,7 +96,7 @@ export async function countAudience(
 }
 
 /** Looks at a part of all contacts, always the same one, and assumes that the rest is alike. */
-export async function estimate(db: Kysely<Database>, audience: Audience, user: User) {
+export async function estimate(db: Kysely<Database>, audience: Audience, user: Reader) {
   const { rows: sizes } = await sql<{ size: number }>`
     select greatest(reltuples, 1)::float8 as size from pg_class
     where oid = 'contacts'::regclass`.execute(db)
@@ -120,10 +125,10 @@ const roundOff = (number: number) => Number(number.toPrecision(2))
 export async function addPeople(
   db: Kysely<Database>,
   audience: Audience,
-  user: User,
-  { id, name }: { id: string; name: string },
+  user: Reader,
+  { id, name, userId, app }: { id: string; name: string; userId: string | null; app: AppName | null },
 ) {
-  const source = JSON.stringify({ type: 'broadcast', id, userId: user.id })
+  const source: EmailSource = { type: 'broadcast', id, userId, ...(app && { app }) }
   // The code is as long as the others, and just as impossible to guess.
   const { rows } = await sql<{ total: number; limited: number }>`
     with found as materialized (
@@ -134,7 +139,7 @@ export async function addPeople(
       select found.id, ${audience.emailId}, ${name},
         left(translate(encode(sha256(uuid_send(gen_random_uuid()) || uuid_send(gen_random_uuid())),
           'base64'), '+/=', '-_'), 32),
-        ${source}::jsonb, ${id}
+        ${JSON.stringify(source)}::jsonb, ${id}
       from found where reason is null
       returning 1
     )

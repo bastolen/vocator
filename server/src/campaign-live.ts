@@ -5,14 +5,12 @@ import { z } from 'zod'
 import type { Kind } from './activity.ts'
 import { addFailureRoutes } from './campaign-failures.ts'
 import type { CampaignContent, CampaignProblem } from './campaign-content.ts'
-import { allSteps } from './campaign-paths.ts'
 import { noPause, noPlan, type PauseReason } from './campaign-pauses.ts'
 import { endRuns, type CampaignRuns } from './campaign-runs.ts'
 import { countPresent, holdSegment, startPresent } from './campaign-segments.ts'
 import { momentOf } from './campaign-time.ts'
 import { noContact } from './contacts.ts'
 import { fail } from './errors.ts'
-import { notAllowed } from './permissions.ts'
 
 const Id = z.object({ id: z.uuid() })
 const OneVersion = Id.extend({ number: z.coerce.number().int().min(1) })
@@ -114,9 +112,6 @@ export function addLiveRoutes(router: Router, options: Options) {
     const { revision, endOlder, at, until } = Live.parse(request.body)
     const { user } = request
     const { draft: checked } = await find(db, id)
-    if (allSteps(checked.steps).some(({ type }) => type === 'email') && !user.may('emails.send')) {
-      throw notAllowed()
-    }
     if ((await problemsOf(checked)).length) {
       throw fail(409, 'Something is still missing in this campaign.', 'campaign-problems')
     }
