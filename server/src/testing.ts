@@ -176,9 +176,10 @@ export async function freePort() {
 
 /** A code of an authenticator app. `later` is for the one of 30 seconds after this one. */
 export const codeOf = async (secret: string, later = 0) => {
-  // An older code can expire on the way to Vocator, so it is made in the next 30 seconds then.
+  // An older code can expire on the way to Vocator, so it is made in the next 30 seconds then. A
+  // timer can fire a moment early, so it waits a bit longer.
   const left = 30_000 - (Date.now() % 30_000)
-  if (later < 0 && left < 3000) await setTimeout(left)
+  if (later < 0 && left < 3000) await setTimeout(left + 50)
   return createOTP(base32.decode(secret)).hotp(Math.floor(Date.now() / 30_000) + later)
 }
 
