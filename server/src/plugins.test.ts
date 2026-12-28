@@ -671,6 +671,7 @@ test('a plugin adds a card and a column to contacts', async () => {
   expect(plugin.parts).toEqual([
     { place: 'contact.card', key: 'greet', ...words },
     { place: 'contacts.column', key: 'greetings', ...words },
+    expect.objectContaining({ place: 'dashboard.part', key: 'latest' }),
   ])
   const json = { email: 'ada@example.com' }
   const { id } = await (await send('/auth/api/contacts', { json })).json()
@@ -1102,4 +1103,32 @@ test.each([
 ])('an import source with %s is not installed', (_name, source) => {
   const vocator = { id: 'typo', title: 'Typo', importSources: [source] }
   expect(() => addPlugin(pluginsDir, makePackage('typo', { vocator }))).toThrow('Not installed')
+})
+
+test('a plugin adds a part to the dashboard and something that needs attention', async () => {
+  const vocator = await startVocator({ db, pluginsDir })
+  onTestFinished(vocator.stop)
+  await db.deleteFrom('helloGreetings' as never).execute()
+  const admin = await vocator.logInAsAdmin()
+  const count = async (send: typeof vocator.visitor, id: string) => {
+    const path = `/auth/api/dashboard/parts/${encodeURIComponent(id)}/count`
+    const response = await send(path, { json: { force: true } })
+    return { status: response.status, ...(await response.json()) }
+  }
+  const { parts } = await (await admin('/auth/api/dashboard')).json()
+  expect(parts.at(-1)).toBe('hello:latest')
+  expect((await count(admin, 'hello:latest')).data).toEqual([])
+  const greeter = await vocator.logInWithRole({ 'hello.greet': 'all', 'hello.view': 'own' })
+  const { rows } = (await count(greeter, 'attention')).data
+  expect(rows).toMatchObject([{ text: 'Nobody is greeted yet', to: '/plugins/hello' }])
+
+  await admin('/auth/api/plugins/hello/greetings', { json: { name: 'Ada' } })
+  await greeter('/auth/api/plugins/hello/greetings', { json: { name: 'Bob' } })
+  const names = async (send: typeof vocator.visitor) =>
+    (await count(send, 'hello:latest')).data.map(({ name }: { name: string }) => name)
+  expect(await names(admin)).toEqual(['Bob', 'Ada'])
+  // Someone who only sees their own greetings has numbers of their own.
+  expect(await names(greeter)).toEqual(['Bob'])
+  expect((await count(greeter, 'attention')).data.rows).toEqual([])
+  expect((await count(await vocator.logInWithRole({}), 'hello:latest')).status).toBe(403)
 })

@@ -1,5 +1,5 @@
 import { useApi } from '@vocator/plugin-kit/screen'
-import { useWords } from '@vocator/ui-kit'
+import { useLanguage, useWords } from '@vocator/ui-kit'
 import { useEffect } from 'react'
 import type { ImportCounts, ImportSettings, ImportStatus } from '../../../server/src/imports.ts'
 import { contactWords } from '../contacts/words.ts'
@@ -46,6 +46,23 @@ export interface OneImport extends ImportInList {
 
 export const isWorking = ({ status, problem }: { status: ImportStatus; problem: string | null }) =>
   status === 'checking' || status === 'running' || (status === 'uploading' && !problem)
+
+/** What came of an import, or how far it is, for in a list. */
+export function useImportResult() {
+  const text = useWords(importWords)
+  const own = useWords(words)
+  const { number, locale } = useLanguage()
+  return ({ status, result, total, done, waiting }: Omit<ImportInList, 'createdAt' | 'finishedAt'>) => {
+    if (waiting) return own.waiting
+    if (status === 'done') {
+      const { added, updated, skipped } = result!
+      return text.resultShort(number(added), number(updated), number(skipped))
+    }
+    const part = total ? done / total : 0
+    const shown = new Intl.NumberFormat(locale, { style: 'percent' }).format(part)
+    return status === 'running' ? `${text.status.running}, ${shown}` : text.status[status]
+  }
+}
 
 /** One import. While Vocator works on it, this looks every second how far it is. */
 export function useImport(id: string) {

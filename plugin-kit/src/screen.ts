@@ -95,6 +95,11 @@ export interface PartPlaces {
     load?(ids: string[]): Promise<Record<string, unknown>>
     Cell: ComponentType<{ contact: Contact; value: any }>
   }
+  /**
+   * A part of the dashboard. It gets what `addDashboardPart` in `server.ts` counted. Vocator shows the
+   * title, how old it is and the button to count again.
+   */
+  'dashboard.part': { Part: ComponentType<{ data: any }> }
 }
 
 export type Parts = Record<string, PartPlaces[keyof PartPlaces]>

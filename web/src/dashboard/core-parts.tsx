@@ -1,0 +1,283 @@
+import {
+  CalendarBlankIcon,
+  CoinsIcon,
+  EnvelopeSimpleIcon,
+  FileCsvIcon,
+  FileTextIcon,
+  KeyIcon,
+  PlugsIcon,
+  TerminalWindowIcon,
+  UsersIcon,
+  WarningIcon,
+} from '@phosphor-icons/react'
+import type { AttentionIcon, AttentionRow } from '@vocator/plugin-kit/server'
+import {
+  Avatar,
+  Button,
+  IconTile,
+  List,
+  ListItem,
+  TextLink,
+  Trend,
+  useLanguage,
+  useWords,
+  type Icon,
+} from '@vocator/ui-kit'
+import { useId, type ReactNode } from 'react'
+import type {
+  DashboardActivity,
+  DashboardImport,
+  DashboardSegment,
+} from '../../../server/src/dashboard-parts.ts'
+import type { Attention } from '../../../server/src/dashboard.ts'
+import { appOf, isolate, useSentence } from '../activity-sentence.ts'
+import { useImportResult } from '../imports/use-imports.ts'
+import { importWords } from '../imports/words.ts'
+import { usePhone } from '../use-phone.ts'
+import { useWhen } from '../when.ts'
+import { Part } from './part.tsx'
+import { dashboardWords } from './words.ts'
+
+/** What Vocator itself has on the dashboard, by the name that the server gives it. */
+export const coreParts: Record<string, () => ReactNode> = {
+  attention: AttentionPart,
+  segments: SegmentsPart,
+  imports: ImportsPart,
+  activity: ActivityPart,
+}
+
+const Nothing = ({ children }: { children: ReactNode }) => (
+  <p className="text-text-muted">{children}</p>
+)
+
+const icons: Record<AttentionIcon, Icon> = {
+  ...{ command: TerminalWindowIcon, import: FileCsvIcon, file: FileTextIcon, people: UsersIcon },
+  ...{ email: EnvelopeSimpleIcon, key: KeyIcon, money: CoinsIcon, calendar: CalendarBlankIcon },
+  ...{ connection: PlugsIcon, warning: WarningIcon },
+}
+const tones = { bad: 'bad', warning: 'wait', info: 'quiet' } as const
+
+/** A text with something filled in at each `{place}`. */
+function Filled({ text, values = {} }: { text: string; values?: AttentionRow['values'] }) {
+  const { number } = useLanguage()
+  const when = useWhen()
+  return text.split(/(\{\w+\})/).map((part, index) => {
+    const value = /^\{\w+\}$/.test(part) ? values[part.slice(1, -1)] : undefined
+    if (value === undefined) return part
+    if (typeof value === 'number') return number(value)
+    if (typeof value === 'string') return <bdi key={index}>{value}</bdi>
+    if ('code' in value) {
+      return (
+        <code key={index} dir="ltr" className="font-mono">
+          {value.code}
+        </code>
+      )
+    }
+    return when.moment(String(value.at))
+  })
+}
+
+function AttentionPart() {
+  const id = useId()
+  const text = useWords(dashboardWords)
+  const { language, number } = useLanguage()
+  const phone = usePhone()
+  return (
+    <Part<Attention> id="attention" title={text.attention}>
+      {({ rows, more }) =>
+        rows.length ? (
+          <>
+            <List>
+              {rows.map(({ level, icon, values, to, ...row }, index) => {
+                // A phone has no room for it, and the page behind the row says it too.
+                const detail = phone ? undefined : (row.details?.[language] ?? row.detail)
+                const action = row.actions?.[language] ?? row.action
+                return (
+                  <ListItem
+                    key={index}
+                    before={<IconTile icon={icons[icon] ?? WarningIcon} tone={tones[level]} />}
+                    title={
+                      <span id={`${id}-${index}`}>
+                        <Filled text={row.texts?.[language] ?? row.text} values={values} />
+                      </span>
+                    }
+                    detail={detail && <Filled text={detail} values={values} />}
+                    {...(phone
+                      ? { to }
+                      : {
+                          after: (
+                            <Button
+                              kind="second"
+                              size="small"
+                              to={to}
+                              aria-describedby={`${id}-${index}`}
+                            >
+                              {action}
+                            </Button>
+                          ),
+                        })}
+                  />
+                )
+              })}
+            </List>
+            {more > 0 && <Nothing>{text.more(number(more))}</Nothing>}
+          </>
+        ) : (
+          <Nothing>{text.nothingNeeded}</Nothing>
+        )
+      }
+    </Part>
+  )
+}
+
+function SegmentsPart() {
+  const text = useWords(dashboardWords)
+  const { number, date } = useLanguage()
+
+  /** How many more or fewer people than 30 days ago, or than on the first day of a newer segment. */
+  function changeOf({ people, points }: DashboardSegment) {
+    const first = points.find((point) => point.people !== null)
+    if (!first) return
+    const change = number(people - first.people!, { signDisplay: 'exceptZero' })
+    if (first === points[0]) return text.inDays(change)
+    return text.since(change, date(first.day, { day: 'numeric', month: 'short' }))
+  }
+
+  return (
+    <Part<DashboardSegment[]>
+      id="segments"
+      title={text.segments}
+      link={{ to: '/segments', title: text.allSegments }}
+    >
+      {(segments) =>
+        segments.length ? (
+          <List>
+            {segments.map((segment) => (
+              <ListItem
+                key={segment.id}
+                title={
+                  <TextLink alone to={`/segments/${segment.id}`} className="text-text">
+                    {segment.name}
+                  </TextLink>
+                }
+                detail={
+                  segment.updatedAt
+                    ? text.people(segment.people, number(segment.people))
+                    : text.notUpdatedYet
+                }
+                after={
+                  segment.updatedAt && (
+                    <span className="flex items-center gap-4">
+                      <span className="max-sm:sr-only">{changeOf(segment)}</span>
+                      <Trend values={segment.points.flatMap(({ people }) => people ?? [])} />
+                    </span>
+                  )
+                }
+              />
+            ))}
+          </List>
+        ) : (
+          <Nothing>{text.noSegments}</Nothing>
+        )
+      }
+    </Part>
+  )
+}
+
+function ImportsPart() {
+  const text = useWords(dashboardWords)
+  const own = useWords(importWords)
+  const when = useWhen()
+  const resultOf = useImportResult()
+  return (
+    <Part<DashboardImport[]>
+      id="imports"
+      title={text.imports}
+      link={{ to: '/contacts/import', title: text.allImports }}
+    >
+      {(imports) =>
+        imports.length ? (
+          <List>
+            {imports.map((one) => (
+              <ListItem
+                key={one.id}
+                title={
+                  <TextLink
+                    alone
+                    to={`/contacts/import/${one.id}`}
+                    className="text-text wrap-anywhere"
+                  >
+                    {one.name}
+                  </TextLink>
+                }
+                detail={
+                  <>
+                    {own.by(when.moment(String(one.createdAt)), isolate(one.userName))}
+                    <br className="sm:hidden" />
+                    <span className="sm:hidden">{resultOf(one)}</span>
+                  </>
+                }
+                after={<span className="max-sm:hidden">{resultOf(one)}</span>}
+              />
+            ))}
+          </List>
+        ) : (
+          <Nothing>{text.noImports}</Nothing>
+        )
+      }
+    </Part>
+  )
+}
+
+function ActivityPart() {
+  const text = useWords(dashboardWords)
+  const when = useWhen()
+  const sentenceOf = useSentence()
+
+  /** The name stands out in the sentence, wherever the language puts it. */
+  function lineOf(entry: DashboardActivity) {
+    const sentence = sentenceOf(entry, entry.words)
+    const by = entry.userName ?? appOf(entry)
+    const name = by && isolate(by)
+    const at = name ? sentence.indexOf(name) : -1
+    if (!name || at < 0) return sentence
+    return (
+      <>
+        {sentence.slice(0, at)}
+        <b className="font-semibold">{name}</b>
+        {sentence.slice(at + name.length)}
+      </>
+    )
+  }
+
+  return (
+    <Part<DashboardActivity[]>
+      id="activity"
+      title={text.activity}
+      link={{ to: '/settings/activity', title: text.allActivity }}
+    >
+      {(entries) =>
+        entries.length ? (
+          <List>
+            {entries.map((entry) => (
+              <ListItem
+                key={entry.id}
+                before={
+                  entry.userName ? (
+                    <Avatar name={entry.userName} size={38} />
+                  ) : (
+                    <IconTile icon={appOf(entry) ? PlugsIcon : TerminalWindowIcon} />
+                  )
+                }
+                title={<span className="font-normal wrap-anywhere">{lineOf(entry)}</span>}
+                detail={when.moment(entry.at)}
+              />
+            ))}
+          </List>
+        ) : (
+          <Nothing>{text.noActivity}</Nothing>
+        )
+      }
+    </Part>
+  )
+}

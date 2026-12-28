@@ -44,6 +44,7 @@ export const partPlaces = [
   'contact.tab',
   'contact.action',
   'contacts.column',
+  'dashboard.part',
 ] as const
 export type PartPlace = (typeof partPlaces)[number]
 
@@ -316,6 +317,9 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
   const serverFile = join(dir, 'dist/server.js')
   const screenDir = join(dir, 'dist/screen')
   const hasBoth = existsSync(serverFile) && existsSync(join(screenDir, 'index.js'))
+  const dashboardParts = ((vocator as Manifest).parts ?? []).filter(
+    ({ place }) => place === 'dashboard.part',
+  )
   const problem =
     findMistake(vocator) ??
     (vocator.blocks?.length && !hasBoth
@@ -324,7 +328,9 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
       ? 'A plugin with questions needs both server.ts and screen.tsx.'
       : vocator.parts?.length && !existsSync(join(screenDir, 'index.js'))
         ? 'A plugin with parts needs screen.tsx.'
-        : vocator.fieldTypes?.length && !existsSync(join(screenDir, 'index.js'))
+        : dashboardParts.length && !existsSync(serverFile)
+          ? 'A plugin with a part of the dashboard needs server.ts.'
+          : vocator.fieldTypes?.length && !existsSync(join(screenDir, 'index.js'))
           ? 'A plugin with types of fields needs screen.tsx.'
           : vocator.comparisons?.length && !existsSync(serverFile)
             ? 'A plugin with comparisons needs server.ts.'

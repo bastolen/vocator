@@ -34,6 +34,7 @@ import { ConfirmPassword } from './confirm-password.tsx'
 import { ContactPage } from './contacts/contact-page.tsx'
 import { ContactsPage } from './contacts/contacts-page.tsx'
 import { NewContact } from './contacts/new-contact.tsx'
+import { DashboardPage } from './dashboard/dashboard-page.tsx'
 import { DuplicatesPage } from './duplicates/duplicates-page.tsx'
 import { MergePage } from './duplicates/merge-page.tsx'
 import { DuplicateRulesPage } from './duplicates/rules-page.tsx'
@@ -190,7 +191,7 @@ function Workspace({
                 <PluginQuestionsProvider plugins={plugins}>
                   <Covered value={isOver}>
                     <Routes location={page}>
-                      <Route index element={<Navigate to={settings} replace />} />
+                      <Route index element={<DashboardPage account={<AccountMenu />} />} />
                       <Route path="/settings" element={<Navigate to={settings} replace />} />
                       <Route path="/settings/account" element={<AccountPage reload={reload} />} />
                       <Route path="/settings/security" element={<SecurityPage />} />

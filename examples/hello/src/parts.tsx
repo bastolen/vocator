@@ -1,10 +1,11 @@
 import { api, type ContactPartProps, type Parts } from '@vocator/plugin-kit/screen'
-import { Button, plural, Stack, useWords } from '@vocator/ui-kit'
+import { Button, List, ListItem, plural, Stack, useWords } from '@vocator/ui-kit'
 import { useEffect, useState } from 'react'
 
 const words = {
   en: {
     say: 'Say hello',
+    none: 'Nobody is greeted yet.',
     greeted: (count: number) =>
       count
         ? plural('en', count, { one: 'Greeted once', other: `Greeted ${count} times` })
@@ -12,6 +13,7 @@ const words = {
   },
   nl: {
     say: 'Zeg hallo',
+    none: 'Er is nog niemand gegroet.',
     greeted: (count: number) =>
       count
         ? plural('nl', count, { one: 'Eén keer begroet', other: `${count} keer begroet` })
@@ -48,9 +50,23 @@ function GreetCard({ contact, reload }: ContactPartProps) {
   )
 }
 
+/** A part of the dashboard. `data` is what `addDashboardPart` in server.ts gives. */
+function LatestGreetings({ data }: { data: { id: string; name: string }[] }) {
+  const text = useWords(words)
+  if (!data.length) return <p>{text.none}</p>
+  return (
+    <List>
+      {data.map(({ id, name }) => (
+        <ListItem key={id} title={name} />
+      ))}
+    </List>
+  )
+}
+
 /** Has the parts of this plugin, by their key in the package.json. */
 export const parts: Parts = {
   greet: { Part: GreetCard },
   // `load` gets all contacts on the page at once, so the list asks the server only once.
   greetings: { load, Cell: ({ value = 0 }: { value: number }) => value },
+  latest: { Part: LatestGreetings },
 }

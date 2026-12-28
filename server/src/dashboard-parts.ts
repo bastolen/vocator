@@ -1,0 +1,319 @@
+import type { AttentionRow } from '@vocator/plugin-kit/server'
+import { sql, type SqlBool } from 'kysely'
+import { readCommands } from './commands-routes.ts'
+import type { CommandName } from './commands.ts'
+import { readFields } from './contact-fields.ts'
+import { mostRows, type LoadTools, type Source } from './dashboard.ts'
+import { hiddenReasons } from './duplicates-routes.ts'
+import { fewRows } from './import-work.ts'
+import { listImports } from './imports.ts'
+import type { ActivityKind, Plugin } from './plugins.ts'
+import { dayIn, startOfDay } from './time-zone.ts'
+
+/** How many days the graph and the change of a segment go back, with today. */
+const days = 30
+
+export interface NewContacts {
+  /** From old to new, such as 2027-01-14. */
+  days: { day: string; contacts: number }[]
+  /** Imports are not in the numbers, because one can be larger than everything else together. */
+  imports: { day: string; contacts: number }[]
+  timeZone: string
+  /** Whether there is a contact at all, also an older one or one of an import. */
+  some: boolean
+}
+
+export interface DashboardSegment {
+  id: string
+  name: string
+  people: number
+  /** Empty until the command `segment:update` counted it. */
+  updatedAt: string | null
+  /** How many people were in it at the end of each day. The first days are empty for a new one. */
+  points: { day: string; people: number | null }[]
+}
+
+export type DashboardImport = Awaited<ReturnType<typeof listImports>>[number]
+
+export interface DashboardActivity {
+  id: string
+  at: string
+  kind: string
+  userName: string | null
+  subjectName: string | null
+  details: Record<string, unknown>
+  /** What a plugin says about its own kind. */
+  words: Pick<ActivityKind, 'sentence' | 'sentences'> | null
+}
+
+/** The days that the dashboard is about. */
+function lastDays(timeZone: string) {
+  const today = Temporal.PlainDate.from(dayIn(timeZone, new Date()))
+  return Array.from({ length: days }, (_, index) =>
+    today.subtract({ days: days - 1 - index }).toString(),
+  )
+}
+
+async function newContacts({ db, reach, timeZone }: LoadTools): Promise<NewContacts> {
+  const all = lastDays(timeZone)
+  const from = startOfDay(timeZone, all[0]!)
+  const day = (column: string) =>
+    sql<string>`to_char(${sql.ref(column)} at time zone ${timeZone}, 'YYYY-MM-DD')`
+  const counts = await db
+    .selectFrom('contacts')
+    .select(day('createdAt').as('day'))
+    .select(sql<number>`count(*)::int`.as('contacts'))
+    // The index `contacts_new` has these three, so older contacts and imports cost nothing.
+    .where('known', '=', true)
+    .where('importId', 'is', null)
+    .where('createdAt', '>=', from)
+    .where(reach('contacts.view', 'contacts.ownerId'))
+    .groupBy(sql`1`)
+    .execute()
+  // Someone who only sees their own contacts, also owns the ones that they import.
+  const imports = await db
+    .selectFrom('contactImports')
+    .select(day('startedAt').as('day'))
+    .select(sql<number>`sum((result ->> 'added')::int)::int`.as('contacts'))
+    .where('startedAt', '>=', from)
+    .where(sql<SqlBool>`(result ->> 'added')::int > 0`)
+    .where(reach('contacts.view', 'contactImports.userId'))
+    .groupBy(sql`1`)
+    .orderBy(sql`1`)
+    .execute()
+  const some = await db
+    .selectFrom('contacts')
+    .select('id')
+    .where('known', '=', true)
+    .where(reach('contacts.view', 'contacts.ownerId'))
+    .limit(1)
+    .executeTakeFirst()
+  const byDay = new Map(counts.map(({ day, contacts }) => [day, contacts]))
+  return {
+    days: all.map((day) => ({ day, contacts: byDay.get(day) ?? 0 })),
+    imports: imports.filter(({ day }) => all.includes(day)),
+    ...{ timeZone, some: Boolean(some) },
+  }
+}
+
+/** Only from what `segment:update` counted, so it never looks for the people themselves. */
+async function segments({ db, timeZone }: LoadTools) {
+  // One day more, for how many there were when the 30 days began.
+  const { rows } = await sql<DashboardSegment>`
+    select id, name, people, updated_at, points
+    from (
+      select id, name, people, updated_at from segments
+      order by people desc, lower(name) limit ${mostRows}
+    ) largest
+    cross join lateral (
+      select jsonb_agg(
+        jsonb_build_object(
+          'day', to_char(day at time zone ${timeZone}, 'YYYY-MM-DD'),
+          'people', (
+            select segment_counts.people from segment_counts
+            where segment_id = largest.id and at < date_add(day, '1 day', ${timeZone})
+            order by at desc limit 1
+          )
+        ) order by day
+      ) as points
+      from generate_series(
+        date_trunc('day', date_add(now(), ${`-${days} days`}::interval, ${timeZone}), ${timeZone}),
+        now(), '1 day', ${timeZone}
+      ) day
+    ) history
+    order by people desc, lower(name)`.execute(db)
+  return rows
+}
+
+const activity =
+  (keptDays: number, plugins: Plugin[]) =>
+  async ({ db }: LoadTools) => {
+    const entries = await db
+      .selectFrom('activity')
+      .select(['id', 'at', 'kind', 'userName', 'subjectName', 'details'])
+      .where('at', '>=', sql<Date>`now() - ${keptDays} * interval '1 day'`)
+      .orderBy('at', 'desc')
+      .orderBy('id', 'desc')
+      .limit(mostRows)
+      .execute()
+    const words = plugins.flatMap(({ activity }) => activity)
+    return entries.map((entry) => ({
+      ...entry,
+      // IP addresses are only on the page Activity. A plugin can have written anything here.
+      // The page only knows the words of Vocator itself.
+      words: words.find(({ kind }) => kind === entry.kind) ?? null,
+      details: /^access\.|:/.test(entry.kind) ? {} : entry.details,
+    }))
+  }
+
+/** What stays undone while a command does not run. */
+const consequences: Partial<Record<CommandName, { text: string; nl: string }>> = {
+  'segment:update': {
+    text: 'Segments may be out of date.',
+    nl: 'Segmenten kunnen verouderd zijn.',
+  },
+  'bulk-change:run': {
+    text: 'Changes of many contacts are waiting.',
+    nl: 'Wijzigingen van veel contacten wachten.',
+  },
+  'import:run': { text: 'Large imports are waiting.', nl: 'Grote imports wachten.' },
+  'duplicate:find': {
+    text: 'Some possible duplicates are not found yet.',
+    nl: 'Sommige mogelijke dubbele contacten zijn nog niet gevonden.',
+  },
+  'api:app:notify': {
+    text: 'People do not hear that their app stops soon.',
+    nl: 'Mensen horen niet dat hun app binnenkort stopt.',
+  },
+  'cleanup:run': {
+    text: 'Old data stays longer than it should.',
+    nl: 'Oude gegevens blijven langer staan dan zou moeten.',
+  },
+}
+
+/** Commands that failed, and the ones that never ran while there is work for them. */
+async function brokenCommands({ db }: LoadTools): Promise<AttentionRow[]> {
+  const { rows } = await sql<{ command: CommandName }>`
+    select command from (values
+      ('segment:update', exists (
+        select from segments where updated_at is null or rules_changed_at > updated_at
+      )),
+      ('bulk-change:run', exists (
+        select from bulk_changes where ended_at is null and total > 500
+      )),
+      ('import:run', exists (
+        select from contact_imports where status in ('checking', 'running') and total > ${fewRows}
+      )),
+      -- Small changes are looked at right away, so only what waits for a while counts.
+      ('duplicate:find', exists (
+        select from contacts_to_check where since < now() - interval '10 minutes'
+      ) or (exists (select from duplicate_rules where not checked) and exists (select from contacts))),
+      ('api:app:notify', exists (
+        select from apps
+        where expires_at between now() and now() + interval '14 days' and warned_days is null
+      ))
+    ) work(command, waits) where waits`.execute(db)
+  const waiting = rows.map(({ command }) => command)
+  const page: Pick<AttentionRow, 'icon' | 'to' | 'action' | 'actions'> = {
+    ...{ icon: 'command', to: '/settings/commands' },
+    ...{ action: 'Open commands', actions: { nl: "Commando's openen" } },
+  }
+  const commands = await readCommands(db)
+  return commands.flatMap(({ name, scheduled, last }): AttentionRow[] => {
+    if (!scheduled) return []
+    const { text, nl } = consequences[name] ?? { text: '', nl: '' }
+    const values = { command: { code: name } }
+    if (last?.failed) {
+      return [
+        {
+          ...{ ...page, level: 'bad' },
+          ...{ text: '{command} failed', texts: { nl: '{command} is mislukt' } },
+          ...{ detail: `{when}. ${text}`, details: { nl: `{when}. ${nl}` } },
+          values: { ...values, when: { at: last.startedAt } },
+        },
+      ]
+    }
+    if (last || !waiting.includes(name)) return []
+    return [
+      {
+        ...{ ...page, level: 'warning', values },
+        ...{ text: '{command} has never run', texts: { nl: '{command} is nog nooit uitgevoerd' } },
+        ...{ detail: text, details: { nl } },
+      },
+    ]
+  })
+}
+
+/** Imports that stopped by themselves. After a week, nobody goes on with one any more. */
+async function failedImports({ db }: LoadTools): Promise<AttentionRow[]> {
+  const imports = await db
+    .selectFrom('contactImports')
+    .select(['id', 'name', 'workedAt'])
+    .where('problem', 'is not', null)
+    .where('status', 'in', ['stopped', 'uploading'])
+    .where('workedAt', '>', sql<Date>`now() - interval '7 days'`)
+    .orderBy('id', 'desc')
+    .limit(100)
+    .execute()
+  return imports.map(({ id, name, workedAt }) => ({
+    ...{ level: 'warning', icon: 'import', to: `/contacts/import/${id}` },
+    ...{ text: '{name} could not be imported', texts: { nl: '{name} kon niet worden geïmporteerd' } },
+    detail: '{when}. It stopped before the end.',
+    details: { nl: '{when}. De import stopte voor het einde.' },
+    values: { name, when: { at: workedAt } },
+    ...{ action: 'Open import', actions: { nl: 'Import openen' } },
+  }))
+}
+
+/** Counting on would take long, and more than this says enough. */
+const mostDuplicates = 10_000
+
+async function possibleDuplicates({ db, reach, may }: LoadTools): Promise<AttentionRow[]> {
+  const custom = await readFields(db)
+  const rules = await db.selectFrom('duplicateRules').select(['id', 'fields']).execute()
+  const hidden = hiddenReasons(custom, rules, { may })
+  // As on the page: only who may see both contacts, knows that they look the same.
+  const mine = (id: 'contactId' | 'otherId') =>
+    sql<SqlBool>`exists (
+      select from contacts where contacts.id = ${sql.ref(`possibleDuplicates.${id}`)}
+        and ${reach('contacts.view', 'contacts.ownerId')}
+    )`
+  const { count } = await db
+    .selectFrom((from) =>
+      from
+        .selectFrom('possibleDuplicates')
+        .select('contactId')
+        .where('different', '=', false)
+        .where(sql<SqlBool>`not (reasons <@ ${hidden}::text[])`)
+        .where(mine('contactId'))
+        .where(mine('otherId'))
+        .limit(mostDuplicates + 1)
+        .as('found'),
+    )
+    .select(sql<number>`count(*)::int`.as('count'))
+    .executeTakeFirstOrThrow()
+  if (!count) return []
+  const [text, nl] =
+    count > mostDuplicates
+      ? ['More than {count} possible duplicates', 'Meer dan {count} mogelijke dubbele contacten']
+      : count === 1
+        ? ['{count} possible duplicate', '{count} mogelijk dubbel contact']
+        : ['{count} possible duplicates', '{count} mogelijke dubbele contacten']
+  return [
+    {
+      ...{ level: 'info', icon: 'people', to: '/contacts/duplicates' },
+      ...{ text, texts: { nl }, values: { count: Math.min(count, mostDuplicates) } },
+      detail: 'Found by your duplicate rules.',
+      details: { nl: 'Gevonden door je regels voor dubbele contacten.' },
+      ...{ action: 'Compare them', actions: { nl: 'Vergelijken' } },
+    },
+  ]
+}
+
+/**
+ * The numbers above the page come first, and then the parts in their order. Plugins add theirs in the same way. The
+ * permission is the one of the page that the part links to.
+ */
+export const coreParts = (activityDays: number, plugins: Plugin[]): Source[] => [
+  { id: 'new-contacts', version: '1', permission: 'contacts.view', load: newContacts },
+  { id: 'segments', version: '1', permission: 'segments.view', load: segments },
+  {
+    // What is in it is the same for everyone who can import, as on the page.
+    ...{ id: 'imports', version: '1', permission: 'contacts.edit', reach: false },
+    load: ({ db }) => listImports(db, mostRows),
+  },
+  { id: 'activity', version: '1', permission: 'activity.view', load: activity(activityDays, plugins) },
+]
+
+/** What is under "Needs attention". */
+export const coreAttention = (): Source<AttentionRow[]>[] => [
+  { id: 'attention/commands', version: '1', permission: 'general.view', load: brokenCommands },
+  {
+    ...{ id: 'attention/imports', version: '1', permission: 'contacts.edit', reach: false },
+    load: failedImports,
+  },
+  {
+    ...{ id: 'attention/duplicates', version: '1', permission: 'contacts.view' },
+    ...{ dependsOn: ['contacts.sensitive'], load: possibleDuplicates },
+  },
+]

@@ -23,8 +23,8 @@ import {
 } from '@vocator/ui-kit'
 import { useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
+import { isolate, useSentence } from '../activity-sentence.ts'
 import { activityWords } from '../activity-words.ts'
-import { isStandard, useGroupTitle, useStandardTitle } from '../fields/groups.ts'
 import { useRoleName } from '../use-role-name.ts'
 import { useTask } from '../use-task.ts'
 import { useWhen } from '../when.ts'
@@ -259,46 +259,17 @@ function Entries({ path, newest, about }: { path: string; newest: Answer; about:
   )
 }
 
-/** Keeps a name from mixing up the direction of the sentence around it, as `<bdi>` does. */
-const isolate = (name: string) => `\u2068${name}\u2069`
-
 /** Turns an entry into a sentence in the language of the reader. */
 function useEvent(about: About) {
-  const own = useWords(activityWords)
-  const common = useWords(words)
-  const { date, language } = useLanguage()
+  const { date } = useLanguage()
   const lines = useLines(about)
-  const standardTitle = useStandardTitle()
-  const groupTitle = useGroupTitle()
+  const sentenceOf = useSentence()
   const plugins = about.plugins.flatMap(({ kinds }) => kinds)
-
-  function sentenceOf({ kind, userName, subjectName, details }: Entry) {
-    const { app } = details
-    const byApp = !userName && typeof app === 'string'
-    const who = byApp ? common.theApp(isolate(app)) : isolate(userName ?? own.onServer)
-    const isBuiltIn = kind === 'field.moved' && subjectName !== null && isStandard(subjectName)
-    // The first group has no name of its own until someone gives it one.
-    const isFirstGroup = kind === 'field-group.deleted' && subjectName === ''
-    const name = isBuiltIn
-      ? standardTitle(subjectName)
-      : isFirstGroup
-        ? groupTitle({ title: '' })
-        : subjectName
-    const what = name === null ? '' : isolate(name)
-    const known = own.kinds[kind]
-    if (known) return known.sentence(who, what, details)
-    const plugin = plugins.find((plugin) => plugin.kind === kind)
-    // A plugin that was removed took its words along.
-    if (!plugin) return [userName, kind, subjectName].filter(Boolean).join(', ')
-    const places: Record<string, string> = { who: userName ? who : 'Vocator', what }
-    const sentence = plugin.sentences[language] ?? plugin.sentence
-    return sentence.replace(/\{(who|what)\}/g, (_, place: string) => places[place]!)
-  }
 
   return (entry: Entry): TimelineEvent => ({
     id: entry.id,
     // In its own direction, because words that are not translated are English.
-    title: <bdi>{sentenceOf(entry)}</bdi>,
+    title: <bdi>{sentenceOf(entry, plugins.find(({ kind }) => kind === entry.kind))}</bdi>,
     detail: lines(entry).map((line) => (
       <span key={line} className="block">
         <bdi>{line}</bdi>

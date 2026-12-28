@@ -200,26 +200,12 @@ export function importsRouter({ db, allow, sources, work, rules }: Options) {
   /** All imports, also the ones of colleagues. */
   router.get('/', importer, async ({ query }, response) => {
     const { page } = Page.parse(query)
-    const imports = await db
-      .selectFrom('contactImports')
-      .select(['id', 'name', 'userName', 'status', 'problem', 'result', 'lines', 'total', 'done'])
-      .select(['createdAt', 'finishedAt', 'settings', 'workedAt'])
-      .orderBy('id', 'desc')
-      .limit(importsOnPage)
-      .offset((page - 1) * importsOnPage)
-      .execute()
+    const imports = await listImports(db, importsOnPage, (page - 1) * importsOnPage)
     const { total } = await db
       .selectFrom('contactImports')
       .select((row) => row.fn.countAll<string>().as('total'))
       .executeTakeFirstOrThrow()
-    const isBusy = await isRunning(db, 'import:run')
-    response.json({
-      imports: imports.map(({ settings, workedAt, ...one }) => ({
-        ...{ ...one, lines: linesOf(one, settings) },
-        waiting: !isBusy && isUnfinished({ ...one, workedAt }),
-      })),
-      ...{ total: Number(total), pageSize: importsOnPage },
-    })
+    response.json({ imports, total: Number(total), pageSize: importsOnPage })
   })
 
   /** The imports of this person that ended since they looked, each only once. */
@@ -631,6 +617,23 @@ export function importsRouter({ db, allow, sources, work, rules }: Options) {
     })
 
   return router
+}
+
+/** The newest imports, for in a list. */
+export async function listImports(db: Kysely<Database>, limit: number, offset = 0) {
+  const imports = await db
+    .selectFrom('contactImports')
+    .select(['id', 'name', 'userName', 'status', 'problem', 'result', 'lines', 'total', 'done'])
+    .select(['createdAt', 'finishedAt', 'settings', 'workedAt'])
+    .orderBy('id', 'desc')
+    .limit(limit)
+    .offset(offset)
+    .execute()
+  const isBusy = await isRunning(db, 'import:run')
+  return imports.map(({ settings, workedAt, ...one }) => ({
+    ...{ ...one, lines: linesOf(one, settings) },
+    waiting: !isBusy && isUnfinished({ ...one, workedAt }),
+  }))
 }
 
 const isOwn = (user: User, { userId }: { userId: string | null }) =>

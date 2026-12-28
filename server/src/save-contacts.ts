@@ -323,10 +323,11 @@ export async function saveContacts(
     const rows = [...added.values()].map(({ fields, ...contact }) => ({ ...contact, fields }))
     await sql`
       insert into contacts (
-        id, email, external_id, first_name, last_name, phone, fields, shares_email, owner_id, created_by
+        id, email, external_id, first_name, last_name, phone, fields, shares_email, owner_id,
+        created_by, import_id
       )
       select id, email, "externalId", "firstName", "lastName", phone, fields, "sharesEmail",
-        ${ownerFor(user)}::uuid, ${user.id}::uuid
+        ${ownerFor(user)}::uuid, ${user.id}::uuid, ${from.id}::uuid
       from jsonb_to_recordset(${JSON.stringify(rows)}::jsonb) given(
         id uuid, email text, "externalId" text, "firstName" text, "lastName" text, phone text,
         fields jsonb, "sharesEmail" boolean

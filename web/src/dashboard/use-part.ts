@@ -1,0 +1,94 @@
+import { api, ApiError } from '@vocator/plugin-kit/screen'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import type { DashboardAnswer } from '../../../server/src/dashboard.ts'
+
+/** After this many seconds, coming back to the page counts again. The server has the same number. */
+const staysNew = 5 * 60
+
+/**
+ * The numbers of one part. First it shows what was counted last, however old that is, and then it asks for
+ * new numbers when it is time. A page that stays open asks nothing, until someone comes back to it.
+ */
+export function usePart<Data>(id: string) {
+  const [answer, setAnswer] = useState<DashboardAnswer<Data> & { at: number }>()
+  const [error, setError] = useState<unknown>()
+  const [busy, setBusy] = useState(false)
+  const latest = useRef(answer)
+  latest.current = answer
+  const isOpen = useRef(false)
+  const isBusy = useRef(false)
+  const path = `/dashboard/parts/${encodeURIComponent(id)}`
+
+  const ask = useCallback(
+    async (work: () => Promise<void>) => {
+      if (isBusy.current) return
+      isBusy.current = true
+      setBusy(true)
+      try {
+        await work()
+        if (isOpen.current) setError(undefined)
+      } catch (error) {
+        if (isOpen.current) setError(error)
+      } finally {
+        isBusy.current = false
+        if (isOpen.current) setBusy(false)
+      }
+    },
+    [],
+  )
+  const get = useCallback(
+    async (count?: { force: boolean }) => {
+      const answer = await api<DashboardAnswer<Data>>(
+        count ? `${path}/count` : path,
+        count && { json: count },
+      )
+      if (isOpen.current) setAnswer({ ...answer, at: Date.now() })
+      return answer
+    },
+    [path],
+  )
+
+  useEffect(() => {
+    isOpen.current = true
+    void ask(async () => {
+      if ((await get()).old) await get({ force: false })
+    })
+    function comeBack() {
+      const { current: now } = latest
+      if (document.visibilityState !== 'visible' || !now) return
+      if (ageOf(now) >= staysNew) void ask(async () => void (await get({ force: false })))
+    }
+    document.addEventListener('visibilitychange', comeBack)
+    return () => {
+      isOpen.current = false
+      document.removeEventListener('visibilitychange', comeBack)
+    }
+  }, [ask, get])
+
+  const refresh = useCallback(
+    () => ask(async () => void (await get({ force: true }))),
+    [ask, get],
+  )
+
+  const data = answer?.data ?? undefined
+  const failed = Boolean(error) || Boolean(answer?.failed)
+  const noAccess = error instanceof ApiError && error.status === 403
+  return {
+    ...{ data, busy, refresh },
+    /** While it counts for the first time, there is nothing to show yet. */
+    state: noAccess
+      ? ('no-access' as const)
+      : data !== undefined
+        ? ('ready' as const)
+        : failed && !busy
+          ? ('failed' as const)
+          : ('loading' as const),
+    /** The numbers are there, but newer ones are not. */
+    failed: failed && !busy && data !== undefined,
+    /** When it was counted, by the clock of this device. */
+    countedAt: answer?.age == null ? undefined : answer.at - answer.age * 1000,
+  }
+}
+
+const ageOf = ({ age, at }: { age: number | null; at: number }) =>
+  (age ?? Infinity) + (Date.now() - at) / 1000

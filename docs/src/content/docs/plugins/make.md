@@ -12,7 +12,7 @@ A plugin is an npm package. Copy
 | --- | --- |
 | `package.json` | `"vocator"` holds the id of the plugin, its title, its place in [the menu](#the-menu), its [permissions](permissions.md) and its [activity](activity.md) |
 | `src/server.ts` | Exports a function that adds routes to an [Express](https://expressjs.com) router, at `/auth/api/plugins/<id>` |
-| `src/screen.tsx` | Exports a React component, shown at `/auth/plugins/<id>`, and [parts and types of fields for contacts](contacts.md) |
+| `src/screen.tsx` | Exports a React component, shown at `/auth/plugins/<id>`, and [parts and types of fields for contacts](contacts.md), and [parts of the dashboard](dashboard.md) |
 
 Leave out the file you do not need. `vite build` turns them into the `dist` folder that Vocator loads.
 
@@ -38,6 +38,8 @@ Your function in `server.ts` gets:
 | `addContactRule('orders', …)` | Adds [a rule for segments](contacts.md#add-a-rule-for-segments) |
 | `addImportSource('customers', { … })` | Adds [a source to import contacts from](contacts.md#add-an-import-source) |
 | `addExportFormat('json', …)` | Adds [a kind of file to export contacts to](contacts.md#add-an-export-format) |
+| `addDashboardPart('latest', { … })` | Adds [a part to the dashboard](dashboard.md) |
+| `addAttention('unpaid', { … })` | Adds [something to Needs attention](dashboard.md#add-to-needs-attention) on the dashboard |
 | `migrate({ … })` | Creates and changes [your own tables](tables.md) |
 
 Check input with [Zod](https://zod.dev). Vocator answers with status 400 when it does not match.

@@ -38,6 +38,8 @@ const plugin: ServerPlugin = async ({
   addContactAction,
   addExportFormat,
   addApiRequest,
+  addDashboardPart,
+  addAttention,
 }) => {
   addEmailBlock('greeting', greetingBlock)
   addEmailPattern('welcome', welcomePattern)
@@ -142,6 +144,35 @@ const plugin: ServerPlugin = async ({
         .limit(query.size)
         .execute(),
     }),
+  })
+
+  // For the dashboard. Vocator keeps the answer for everyone with the same rights. So there is no user here,
+  // and `reach` selects the greetings that all of them may see.
+  addDashboardPart('latest', {
+    load: ({ db, reach }) =>
+      db
+        .selectFrom('helloGreetings')
+        .select(['id', 'name'])
+        .where(reach('hello.view', 'userId'))
+        .orderBy('id', 'desc')
+        .limit(5)
+        .execute(),
+  })
+
+  // A line under "Needs attention" on the dashboard, only while there is something to do.
+  addAttention('nobody', {
+    permission: 'hello.greet',
+    async load({ db }) {
+      const greeting = await db.selectFrom('helloGreetings').select('id').limit(1).executeTakeFirst()
+      if (greeting) return []
+      return [
+        {
+          ...{ level: 'info', icon: 'people' },
+          ...{ text: 'Nobody is greeted yet', texts: { nl: 'Er is nog niemand gegroet' } },
+          ...{ action: 'Say hello', actions: { nl: 'Zeg hallo' }, to: '/plugins/hello' },
+        },
+      ]
+    },
   })
 
   // GET /auth/api/plugins/hello/greetings

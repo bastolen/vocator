@@ -23,6 +23,9 @@ export function markReached(user: object, permission: string) {
   reached.set(user, (reached.get(user) ?? new Set()).add(permission))
 }
 
+export const hasReached = (user: object, permission: string) =>
+  Boolean(reached.get(user)?.has(permission))
+
 /** The parts of an Express router that say which routes it has. */
 interface Layer {
   handle: object & { stack?: Layer[] }
