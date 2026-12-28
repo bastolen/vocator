@@ -5,6 +5,7 @@ import { base32 } from '@better-auth/utils/base32'
 import { createOTP } from '@better-auth/utils/otp'
 import type { Database, Permissions } from '@vocator/plugin-kit/server'
 import { sql, type Kysely } from 'kysely'
+import { giveKey } from './app-keys.ts'
 import { createApp } from './app.ts'
 import { createAuth } from './auth.ts'
 import { connect, migrate } from './database.ts'
@@ -172,4 +173,39 @@ export const codeOf = async (secret: string, later = 0) => {
   const left = 30_000 - (Date.now() % 30_000)
   if (later < 0 && left < 3000) await setTimeout(left)
   return createOTP(base32.decode(secret)).hotp(Math.floor(Date.now() / 30_000) + later)
+}
+
+export type TestApp = Awaited<ReturnType<typeof makeTestApp>>
+
+/** Makes an app with these permissions, and gives what sends its requests to the API. */
+export async function makeTestApp(
+  { db, publicUrl }: { db: Kysely<Database>; publicUrl: string },
+  name: string,
+  permissions: string[],
+) {
+  const all = Object.fromEntries(permissions.map((permission) => [permission, 'all' as const]))
+  const { id } = await db
+    .insertInto('apps')
+    .values({ name, permissions: all, makerName: 'Ada' })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  const key = await giveKey(db, id)
+  /** As a server does it: without cookies, and with a key. */
+  return async (method: string, path: string, body?: unknown, headers = {}) => {
+    const url = path.startsWith('http') ? path : `${publicUrl}/api/v1${path}`
+    const response = await fetch(url, {
+      method,
+      headers: {
+        Authorization: `Bearer ${key}`,
+        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        ...headers,
+      },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
+    })
+    const text = await response.text()
+    return {
+      status: response.status,
+      json: (text ? JSON.parse(text) : undefined) as Record<string, any>,
+    }
+  }
 }

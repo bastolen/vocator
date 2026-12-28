@@ -1,9 +1,9 @@
 import type { Database, PluginContext, User } from '@vocator/plugin-kit/server'
-import { Router, type Request } from 'express'
+import { Router } from 'express'
 import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
-import { record, type Kind } from './activity.ts'
-import { addEvent } from './contact-events.ts'
+import { byPerson, recordBy, type By } from './by.ts'
+import { addEvent, type AppName } from './contact-events.ts'
 import { lockFields } from './contacts.ts'
 import { Words } from './email-content.ts'
 import { fail, isTaken } from './errors.ts'
@@ -49,6 +49,8 @@ declare module '@vocator/plugin-kit/server' {
       contactId: string
       included: boolean
       chosenBy: string | null
+      /** The app that chose it with the API. */
+      chosenApp: ColumnType<AppName | null, string | null | undefined, string | null>
       chosenAt: Generated<Date>
     }
   }
@@ -66,12 +68,12 @@ interface Point {
 
 const Name = Words(100).pipe(z.string().trim().min(1))
 const Description = Words(500).pipe(z.string().trim())
-const NewSegment = z.object({
+export const NewSegment = z.object({
   name: Name,
   description: Description.default(''),
   rules: Rules.optional(),
 })
-const Changed = z.object({ name: Name, description: Description, rules: Rules }).partial()
+export const ChangedSegment = z.object({ name: Name, description: Description, rules: Rules }).partial()
 const Copy = z.object({ name: Name, description: Description.optional() })
 const Id = z.object({ id: z.uuid() })
 const People = z.object({
@@ -118,22 +120,10 @@ export function segmentsRouter({ db, allow, rules: pluginRules, timeZone }: Opti
   })
 
   router.post('/', allow('segments.edit'), async (request, response) => {
-    const { name, description, rules } = NewSegment.parse(request.body)
-    const id = await explain(() =>
-      db.transaction().execute(async (transaction) => {
-        if (rules) await checkRules(transaction, rules, request.user, pluginRules)
-        const { id } = await transaction
-          .insertInto('segments')
-          .values({
-            ...{ name, description, createdBy: request.user.id },
-            ...(rules && { rules: JSON.stringify(rules) }),
-          })
-          .returning('id')
-          .executeTakeFirstOrThrow()
-        await write(transaction, request, 'segment.made', { id, name })
-        return id
-      }),
-    )
+    const segment = NewSegment.parse(request.body)
+    const id = await db
+      .transaction()
+      .execute((transaction) => addSegment(transaction, segment, byPerson(request), pluginRules))
     response.status(201).json({ id })
   })
 
@@ -154,6 +144,7 @@ export function segmentsRouter({ db, allow, rules: pluginRules, timeZone }: Opti
       .leftJoin('users', 'users.id', 'choice.chosenBy')
       .select(['segments.id', 'segments.name', 'member.joinedAt', 'choice.included'])
       .select(['choice.chosenAt', 'users.name as chosenBy'])
+      .select(sql<string | null>`choice.chosen_app ->> 'name'`.as('chosenByApp'))
       .where((row) =>
         row.or([row('member.contactId', 'is not', null), row('choice.contactId', 'is not', null)]),
       )
@@ -220,28 +211,12 @@ export function segmentsRouter({ db, allow, rules: pluginRules, timeZone }: Opti
 
   router.patch('/:id', allow('segments.edit'), async (request, response) => {
     const { id } = Id.parse(request.params)
-    const { rules, ...values } = Changed.parse(request.body)
-    await explain(() =>
-      db.transaction().execute(async (transaction) => {
-        if (rules) await checkRules(transaction, rules, request.user, pluginRules, id)
-        const old = await transaction
-          .selectFrom('segments')
-          .select(['name', 'rules'])
-          .where('id', '=', id)
-          .forUpdate()
-          .executeTakeFirst()
-        if (!old) throw noSegment()
-        await checkOpen(transaction, request.user, pluginRules, id)
-        const isNew = rules && !areSame(rules, old.rules)
-        const change = {
-          ...values,
-          ...(isNew && { rules: JSON.stringify(rules), rulesChangedAt: sql<Date>`clock_timestamp()` }),
-        }
-        if (!Object.keys(change).length) return
-        await transaction.updateTable('segments').set(change).where('id', '=', id).execute()
-        await write(transaction, request, 'segment.changed', { id, name: values.name ?? old.name })
-      }),
-    )
+    const change = ChangedSegment.parse(request.body)
+    await db
+      .transaction()
+      .execute((transaction) =>
+        changeSegment(transaction, id, change, byPerson(request), pluginRules),
+      )
     response.json({ id })
   })
 
@@ -270,16 +245,17 @@ export function segmentsRouter({ db, allow, rules: pluginRules, timeZone }: Opti
           .executeTakeFirstOrThrow()
         await transaction
           .insertInto('segmentChoices')
-          .columns(['segmentId', 'contactId', 'included', 'chosenBy', 'chosenAt'])
+          .columns(['segmentId', 'contactId', 'included', 'chosenBy', 'chosenApp', 'chosenAt'])
           .expression((row) =>
             row
               .selectFrom('segmentChoices')
               .select([sql<string>`${id}::uuid`.as('segmentId'), 'contactId', 'included'])
-              .select(['chosenBy', 'chosenAt'])
+              .select(['chosenBy', 'chosenApp', 'chosenAt'])
               .where('segmentId', '=', from),
           )
           .execute()
-        await write(transaction, request, 'segment.copied', { id, name }, { copyOf: old.name })
+        const by = byPerson(request)
+        await recordBy(transaction, by, 'segment.copied', { id, name }, { copyOf: old.name })
         return id
       }),
     )
@@ -294,22 +270,9 @@ export function segmentsRouter({ db, allow, rules: pluginRules, timeZone }: Opti
 
   router.delete('/:id', allow('segments.delete'), async (request, response) => {
     const { id } = Id.parse(request.params)
-    await db.transaction().execute(async (transaction) => {
-      await lockRules(transaction)
-      // Without it, "not in this segment" would suddenly be everyone.
-      if ((await usersOf(transaction, id)).length) {
-        throw fail(409, 'Another segment uses this one.', 'segment-in-use')
-      }
-      const sensitive = await sensitiveSegments(transaction, pluginRules)
-      const deleted = await transaction
-        .deleteFrom('segments')
-        .where('id', '=', id)
-        .returning('name')
-        .executeTakeFirst()
-      if (!deleted) throw noSegment()
-      if (sensitive.has(id)) await hideMoves(transaction, id)
-      await write(transaction, request, 'segment.deleted', { id, name: deleted.name })
-    })
+    await db
+      .transaction()
+      .execute((transaction) => deleteSegment(transaction, id, byPerson(request), pluginRules))
     response.json({ id })
   })
 
@@ -344,63 +307,157 @@ export function segmentsRouter({ db, allow, rules: pluginRules, timeZone }: Opti
   })
 
   /** This works right away, also before the next update. */
-  router.post('/:id/by-hand', allow('contacts.view'), async ({ user, params, body }, response) => {
-    const { id: segmentId } = Id.parse(params)
-    const { contactId, choice } = ByHand.parse(body)
-    if (!user.may('segments.edit')) throw notAllowed()
+  router.post('/:id/by-hand', allow('contacts.view'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { contactId, choice } = ByHand.parse(request.body)
+    if (!request.user.may('segments.edit')) throw notAllowed()
+    const by = byPerson(request)
     await db.transaction().execute(async (transaction) => {
-      // An update that runs now would otherwise not see this choice, and turn it back.
-      const segment = await transaction
-        .selectFrom('segments')
-        .select(['id', 'name'])
-        .where('id', '=', segmentId)
-        .forUpdate()
-        .executeTakeFirst()
-      if (!segment) throw noSegment()
-      await checkOpen(transaction, user, pluginRules, segmentId)
-      await checkContact(transaction, user, contactId)
-      if (!choice) {
-        await transaction
-          .deleteFrom('segmentChoices')
-          .where('segmentId', '=', segmentId)
-          .where('contactId', '=', contactId)
-          .execute()
-        return
-      }
-      const included = choice === 'in'
-      const chosen = { included, chosenBy: user.id, chosenAt: sql<Date>`clock_timestamp()` }
-      await transaction
-        .insertInto('segmentChoices')
-        .values({ segmentId, contactId, ...chosen })
-        .onConflict((conflict) =>
-          conflict.columns(['segmentId', 'contactId']).doUpdateSet(chosen),
-        )
-        .execute()
-      const moved = included
-        ? await transaction
-            .insertInto('segmentMembers')
-            .values({ segmentId, contactId })
-            .onConflict((conflict) => conflict.doNothing())
-            .returning('contactId')
-            .execute()
-        : await transaction
-            .deleteFrom('segmentMembers')
-            .where('segmentId', '=', segmentId)
-            .where('contactId', '=', contactId)
-            .returning('contactId')
-            .execute()
-      if (!moved.length) return
-      const sensitive = await sensitiveSegments(transaction, pluginRules)
-      await addEvent(transaction, {
-        ...{ contactId, kind: included ? 'segment.joined' : 'segment.left', userId: user.id },
-        details: movedDetails(segment, sensitive, 'user'),
-      })
-      await recount(transaction, contactId, included ? 1 : -1, segmentId)
+      const segment = await openByHand(transaction, id, by, pluginRules)
+      await checkContact(transaction, by.user, contactId)
+      await chooseByHand(transaction, segment, contactId, choice, by)
     })
     response.json({ choice })
   })
 
   return router
+}
+
+/** Makes a segment, and gives its ID. Give it a transaction. */
+export const addSegment = (
+  db: Kysely<Database>,
+  { name, description, rules }: z.infer<typeof NewSegment>,
+  by: By,
+  plugins: PluginRules,
+) =>
+  explain(async () => {
+    if (rules) await checkRules(db, rules, by.user, plugins)
+    const { id } = await db
+      .insertInto('segments')
+      .values({
+        ...{ name, description, createdBy: by.userId ?? null },
+        ...(rules && { rules: JSON.stringify(rules) }),
+      })
+      .returning('id')
+      .executeTakeFirstOrThrow()
+    await recordBy(db, by, 'segment.made', { id, name })
+    return id
+  })
+
+/** Changes what is given, and leaves the rest. Give it a transaction. */
+export const changeSegment = (
+  db: Kysely<Database>,
+  id: string,
+  { rules, ...values }: z.infer<typeof ChangedSegment>,
+  by: By,
+  plugins: PluginRules,
+) =>
+  explain(async () => {
+    if (rules) await checkRules(db, rules, by.user, plugins, id)
+    const old = await db
+      .selectFrom('segments')
+      .select(['name', 'rules'])
+      .where('id', '=', id)
+      .forUpdate()
+      .executeTakeFirst()
+    if (!old) throw noSegment()
+    await checkOpen(db, by.user, plugins, id)
+    const isNew = rules && !areSame(rules, old.rules)
+    const change = {
+      ...values,
+      ...(isNew && { rules: JSON.stringify(rules), rulesChangedAt: sql<Date>`clock_timestamp()` }),
+    }
+    if (!Object.keys(change).length) return
+    await db.updateTable('segments').set(change).where('id', '=', id).execute()
+    await recordBy(db, by, 'segment.changed', { id, name: values.name ?? old.name })
+  })
+
+/** Give it a transaction. */
+export async function deleteSegment(
+  db: Kysely<Database>,
+  id: string,
+  by: By,
+  plugins: PluginRules,
+) {
+  await lockRules(db)
+  // Without it, "not in this segment" would suddenly be everyone.
+  if ((await usersOf(db, id)).length) {
+    throw fail(409, 'Another segment uses this one.', 'segment-in-use')
+  }
+  const sensitive = await sensitiveSegments(db, plugins)
+  const deleted = await db
+    .deleteFrom('segments')
+    .where('id', '=', id)
+    .returning('name')
+    .executeTakeFirst()
+  if (!deleted) throw noSegment()
+  if (sensitive.has(id)) await hideMoves(db, id)
+  await recordBy(db, by, 'segment.deleted', { id, name: deleted.name })
+}
+
+/** The segment that `chooseByHand` needs, if this person or app may look into it. */
+export async function openByHand(db: Kysely<Database>, id: string, by: By, plugins: PluginRules) {
+  // An update that runs now would otherwise not see the choice, and turn it back.
+  const segment = await db
+    .selectFrom('segments')
+    .select(['id', 'name'])
+    .where('id', '=', id)
+    .forUpdate()
+    .executeTakeFirst()
+  if (!segment) throw noSegment()
+  await checkOpen(db, by.user, plugins, id)
+  return { ...segment, sensitive: await sensitiveSegments(db, plugins) }
+}
+
+/**
+ * Adds a contact to a segment or removes them, whatever the rules say. Nothing leaves it to the rules
+ * again. Give it a transaction, and first look if the contact is there.
+ */
+export async function chooseByHand(
+  db: Kysely<Database>,
+  segment: Awaited<ReturnType<typeof openByHand>>,
+  contactId: string,
+  choice: 'in' | 'out' | null,
+  { userId, app }: By,
+) {
+  const segmentId = segment.id
+  if (!choice) {
+    await db
+      .deleteFrom('segmentChoices')
+      .where('segmentId', '=', segmentId)
+      .where('contactId', '=', contactId)
+      .execute()
+    return
+  }
+  const included = choice === 'in'
+  const chosen = {
+    ...{ included, chosenBy: userId ?? null, chosenApp: app ? JSON.stringify(app) : null },
+    chosenAt: sql<Date>`clock_timestamp()`,
+  }
+  await db
+    .insertInto('segmentChoices')
+    .values({ segmentId, contactId, ...chosen })
+    .onConflict((conflict) => conflict.columns(['segmentId', 'contactId']).doUpdateSet(chosen))
+    .execute()
+  const moved = included
+    ? await db
+        .insertInto('segmentMembers')
+        .values({ segmentId, contactId })
+        .onConflict((conflict) => conflict.doNothing())
+        .returning('contactId')
+        .execute()
+    : await db
+        .deleteFrom('segmentMembers')
+        .where('segmentId', '=', segmentId)
+        .where('contactId', '=', contactId)
+        .returning('contactId')
+        .execute()
+  if (!moved.length) return
+  await addEvent(db, {
+    ...{ contactId, kind: included ? 'segment.joined' : 'segment.left', userId },
+    details: { ...movedDetails(segment, segment.sensitive, 'user'), ...(app && { app }) },
+  })
+  await recount(db, contactId, included ? 1 : -1, segmentId)
 }
 
 const who = [
@@ -418,7 +475,12 @@ const who = [
 const lockRules = (db: Kysely<Database>) =>
   sql`select pg_advisory_xact_lock(hashtext('segments.rules'))`.execute(db)
 
-async function checkOpen(db: Kysely<Database>, user: User, plugins: PluginRules, id: string) {
+async function checkOpen(
+  db: Kysely<Database>,
+  user: Pick<User, 'may'>,
+  plugins: PluginRules,
+  id: string,
+) {
   if ((await findClosed(db, user, plugins)).has(id)) throw notAllowed()
 }
 
@@ -435,7 +497,7 @@ async function checkReader(db: Kysely<Database>, user: User, plugins: PluginRule
 }
 
 /** An anonymous visitor is no contact yet, so they cannot be in a segment. */
-async function checkContact(db: Kysely<Database>, user: User, id: string) {
+async function checkContact(db: Kysely<Database>, user: By['user'], id: string) {
   const contact = await db
     .selectFrom('contacts')
     .select('id')
@@ -450,7 +512,7 @@ async function checkContact(db: Kysely<Database>, user: User, id: string) {
 async function checkRules(
   db: Kysely<Database>,
   rules: RuleGroup,
-  user: User,
+  user: Pick<User, 'may'>,
   plugins: PluginRules,
   id?: string,
 ) {
@@ -479,14 +541,6 @@ function reaches(others: Map<string, string[]>, from: string[], id: string) {
   }
   return false
 }
-
-const write = (
-  db: Kysely<Database>,
-  { user, ip }: Request,
-  kind: Kind,
-  subject: { id: string; name: string },
-  details?: Record<string, unknown>,
-) => record(db, { kind, userId: user.id, subject, address: ip, details })
 
 async function explain<Result>(work: () => Promise<Result>) {
   try {

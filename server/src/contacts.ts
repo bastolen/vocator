@@ -2,7 +2,8 @@ import type { Database, PluginContext, User } from '@vocator/plugin-kit/server'
 import { Router } from 'express'
 import { sql, type Kysely, type SelectQueryBuilder, type SqlBool } from 'kysely'
 import { z } from 'zod'
-import { changes, record } from './activity.ts'
+import { changes } from './activity.ts'
+import { byPerson, recordBy, type By } from './by.ts'
 import { Email } from './auth.ts'
 import { addEvent, type AppName, type Change as Changed, type ContactChanges } from './contact-events.ts'
 import { readGroups } from './contact-field-groups.ts'
@@ -329,19 +330,12 @@ export function contactsRouter(options: Options) {
     await db
       .transaction()
       .execute((transaction) =>
-        deleteContact(transaction, id, { user, userId: user.id }, request.ip),
+        deleteContact(transaction, id, byPerson(request)),
       )
     response.json({ id })
   })
 
   return router
-}
-
-/** Who changes a contact: a colleague, or an app of the API. */
-export interface By {
-  user: Pick<User, 'may' | 'reach'>
-  userId?: string
-  app?: AppName
 }
 
 /** Changes what is given, and leaves the rest. Give it a transaction. */
@@ -407,21 +401,17 @@ export const changeContact = (
 export async function deleteContact(
   db: Kysely<Database>,
   id: string,
-  { user, userId, app }: By,
-  address?: string,
+  by: By,
 ) {
   await recountGone(db, [id])
   const deleted = await db
     .deleteFrom('contacts')
     .where('id', '=', id)
-    .where(user.reach('contacts.delete', 'contacts.ownerId'))
+    .where(by.user.reach('contacts.delete', 'contacts.ownerId'))
     .returning('id')
     .executeTakeFirst()
   if (!deleted) throw noContact()
-  await record(db, {
-    ...{ kind: 'contact.deleted', userId, address },
-    details: { contacts: 1, ...(app && { app: app.name }) },
-  })
+  await recordBy(db, by, 'contact.deleted', undefined, { contacts: 1 })
 }
 
 /**

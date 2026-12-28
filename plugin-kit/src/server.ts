@@ -410,8 +410,11 @@ export interface ApiRequest<Params = any, Query = any, Body = any, Answer = any>
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   /** Such as `/greetings/{id}`. */
   path: string
-  /** One with `"api": true` in the package.json, or `null` when every app may send it. */
-  permission: string | null
+  /**
+   * One with `"api": true` in the package.json, or `null` when every app may send it. With a list, the
+   * app needs all of them.
+   */
+  permission: string | string[] | null
   title: string
   description: string
   /** Leaves this request out of the limit per minute of the app. It is still in its log. */
@@ -443,6 +446,11 @@ export interface ApiRequest<Params = any, Query = any, Body = any, Answer = any>
     db: Kysely<Database>
     /** The address that the request came from. */
     address?: string
+    /**
+     * Does something once the change is saved, such as sending an email. It does not run after an error.
+     * The app waits for it, so keep it short. When it fails, that is only in the log of the server.
+     */
+    afterwards(work: () => Promise<unknown>): void
   }): Promise<Answer>
 }
 

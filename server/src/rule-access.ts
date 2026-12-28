@@ -9,6 +9,8 @@ import {
   isComplete,
   isGroup,
   mostRules,
+  operatorsOf,
+  type Rule,
   type RuleGroup,
   type Subject,
 } from './rules.ts'
@@ -76,15 +78,21 @@ export const findClosed = async (
 export async function checkUse(
   db: Kysely<Database>,
   rules: RuleGroup,
-  user: User,
+  user: Pick<User, 'may'>,
   plugins: PluginRules,
 ) {
   const subjects = await readSubjects(db, plugins)
   if (allRules(rules).length > mostRules || !isWellMade(rules)) throw wrongRules()
-  for (const rule of allRules(rules)) {
+  for (const { rule, path } of withPaths(rules)) {
     const subject = subjects.find(({ on }) => on === rule.on)
-    if (!isComplete(rule, subject) || !hasOptions(subject!, rule.value)) throw wrongRules()
-    if (subject!.sensitive && !maySeeSensitive(user)) throw notAllowed()
+    if (!subject) throw wrongRules(`${path}.on`, 'A rule cannot be about this.')
+    if (!isComplete(rule, subject) || !hasOptions(subject, rule.value)) {
+      const known = operatorsOf(subject)
+      throw known.includes(rule.is)
+        ? wrongRules(`${path}.value`, `This value does not fit "${rule.is}".`)
+        : wrongRules(`${path}.is`, `This can be: ${known.join(', ')}.`)
+    }
+    if (subject.sensitive && !maySeeSensitive(user)) throw notAllowed()
   }
   const wanted = allRules(rules).filter(({ on }) => on === 'segment')
   if (!wanted.length) return subjects
@@ -112,4 +120,15 @@ const hasOptions = ({ kind, options }: Subject, value: unknown) =>
   value.every((wanted) => options.some((option) => option.value === wanted))
 
 export const noSegment = () => fail(404, 'This segment does not exist.', 'no-segment')
-const wrongRules = () => fail(400, 'A rule is not finished.', 'segment-rules')
+/** With where it is, for other systems. The screens show it at the rule itself. */
+const wrongRules = (field = 'rules', message = 'The groups do not fit together.') =>
+  Object.assign(fail(400, 'A rule is not finished.', 'segment-rules'), {
+    errors: [{ field, message }],
+  })
+
+/** Every rule with its place, such as `rules.rules.0`. */
+const withPaths = ({ rules }: RuleGroup, start = 'rules'): { rule: Rule; path: string }[] =>
+  rules.flatMap((item, index) => {
+    const path = `${start}.rules.${index}`
+    return isGroup(item) ? withPaths(item, path) : [{ rule: item, path }]
+  })

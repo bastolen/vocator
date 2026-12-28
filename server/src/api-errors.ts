@@ -11,7 +11,8 @@ export const apiErrors = {
   },
   'key-unknown': {
     ...{ status: 401, title: 'The key does not work' },
-    detail: 'There is no app with this key. It can be replaced by a new one, or the app is deleted.',
+    detail:
+      'There is no app with this key. It can be replaced by a new one, or the app is deleted.',
   },
   'app-expired': {
     ...{ status: 401, title: 'The app has expired' },
@@ -33,7 +34,8 @@ export const apiErrors = {
   'not-found': { status: 404, title: 'Not found', detail: 'There is nothing at this address.' },
   'method-not-allowed': {
     ...{ status: 405, title: 'This method does not work here' },
-    detail: 'The address exists, but not with this method. The header "Allow" has the ones that do.',
+    detail:
+      'The address exists, but not with this method. The header "Allow" has the ones that do.',
   },
   'not-json': {
     ...{ status: 415, title: 'The request is not JSON' },
@@ -81,7 +83,8 @@ export const apiErrors = {
   },
   'external-id-shared': {
     ...{ status: 409, title: 'Several contacts have this external ID' },
-    detail: 'It is not clear who is meant until someone merges them in Vocator. Or send the ID in Vocator.',
+    detail:
+      'It is not clear who is meant until someone merges them in Vocator. Or send the ID in Vocator.',
   },
   'no-field': {
     ...{ status: 400, title: 'There is no such contact field' },
@@ -99,9 +102,98 @@ export const apiErrors = {
     ...{ status: 400, title: 'This user cannot be an owner' },
     detail: 'An owner is a user who can sign in and may see contacts.',
   },
+  'no-field-type': {
+    ...{ status: 400, title: 'There is no such type of field' },
+    detail:
+      'This Vocator does not have the plugin with this type, or the plugin has another `type` for it.',
+  },
+  'field-name-taken': {
+    ...{ status: 409, title: 'There is already a field with this name' },
+    detail:
+      'Every contact has this field, or someone made it before. A deleted field keeps its name until its values are erased.',
+  },
+  'field-range': {
+    ...{ status: 400, title: 'The lowest number is higher than the highest' },
+    detail: 'Look at `minimum` and `maximum`, also at the one that was there already.',
+  },
+  'field-options': {
+    ...{ status: 400, title: 'The options do not fit the type' },
+    detail: 'A `choice` or `choices` field needs at least one option, and other types have none.',
+  },
+  'field-sensitive-search': {
+    ...{ status: 400, title: 'A sensitive field cannot be searched' },
+    detail: 'Send `searchable` or `sensitive` as `false`.',
+  },
+  'field-in-use': {
+    ...{ status: 409, title: 'Something uses this field' },
+    detail: 'An email, pattern, segment or duplicate rule uses the field. Take it out there first.',
+  },
+  'option-in-use': {
+    ...{ status: 409, title: 'Contacts have this option' },
+    detail: 'Say in `replace` what comes in its place, or `null` for nothing.',
+  },
+  'option-in-segment': {
+    ...{ status: 409, title: 'A segment uses this option' },
+    detail: 'Change the rules of the segment first.',
+  },
+  'no-option': {
+    ...{ status: 400, title: 'There is no such option' },
+    detail: 'What comes in the place of an option has to be in `options` too.',
+  },
+  'no-field-group': {
+    ...{ status: 404, title: 'There is no such group' },
+    detail: 'No group of contact fields has this ID.',
+  },
+  'field-group-taken': {
+    ...{ status: 409, title: 'There is already a group with this name' },
+    detail: 'Choose another name for the group.',
+  },
+  'last-field-group': {
+    ...{ status: 409, title: 'There has to be one group' },
+    detail: 'The fields need a group to be in, so the only one stays.',
+  },
+  'no-segment': {
+    ...{ status: 404, title: 'There is no such segment' },
+    detail: 'No segment has this ID. A rule can also be about a segment that is not there.',
+  },
+  'segment-name-taken': {
+    ...{ status: 409, title: 'There is already a segment with this name' },
+    detail: 'Choose another name for the segment.',
+  },
+  'segment-in-use': {
+    ...{ status: 409, title: 'Another segment uses this one' },
+    detail: 'Another segment has a rule about it. Change that one first.',
+  },
+  'segment-circle': {
+    ...{ status: 400, title: 'A segment cannot be about itself' },
+    detail: 'A rule leads back to this segment, maybe through another one.',
+  },
+  'segment-rules': {
+    ...{ status: 400, title: 'A rule of the segment is not right' },
+    detail: 'The list "errors" says which one. The list of what rules can be about says what fits.',
+  },
+  'no-duplicate-rule': {
+    ...{ status: 404, title: 'There is no such duplicate rule' },
+    detail: 'No duplicate rule has this ID.',
+  },
+  'duplicate-field': {
+    ...{ status: 400, title: 'A field cannot be compared in this way' },
+    detail:
+      'The field does not exist, or `match` does not fit its type. Only a text, email address, link or phone number can have something else than `exact`, or a way of a plugin.',
+  },
+  'duplicate-all-empty': {
+    ...{ status: 400, title: 'At least one field has to be filled in' },
+    detail:
+      'Otherwise two contacts without any details are the same. Send `emptyIsSame` as `false` for one of the fields.',
+  },
+  'duplicate-fuzzy-update': {
+    ...{ status: 400, title: 'This rule can only show duplicates' },
+    detail: 'Two different people can look alike. Use `show`, or compare every field with `exact`.',
+  },
   'too-many-requests': {
     ...{ status: 429, title: 'Too many requests' },
-    detail: 'The app is over its limit for this minute. The header "Retry-After" says how long to wait.',
+    detail:
+      'The app is over its limit for this minute. The header "Retry-After" says how long to wait.',
   },
   'too-many-wrong-keys': {
     ...{ status: 429, title: 'Too many wrong keys' },
@@ -148,7 +240,9 @@ export function sendProblem(response: Response, error: any): { status: number; c
     : refuse('server-error')
   if (!isRefusal) console.error(error)
   const shownCode: string = code ?? 'refused'
-  const known = Object.hasOwn(apiErrors, shownCode) ? apiErrors[shownCode as ApiErrorCode] : undefined
+  const known = Object.hasOwn(apiErrors, shownCode)
+    ? apiErrors[shownCode as ApiErrorCode]
+    : undefined
   if (wait) response.set('Retry-After', String(wait))
   if (allow) response.set('Allow', allow)
   if (status === 401) response.set('WWW-Authenticate', 'Bearer realm="Vocator"')
@@ -158,7 +252,12 @@ export function sendProblem(response: Response, error: any): { status: number; c
     .send(
       JSON.stringify({
         type: known ? `${errorPage}#${shownCode}` : 'about:blank',
-        ...{ title: title ?? known?.title ?? 'The request is refused', status, code: shownCode, detail: message },
+        ...{
+          title: title ?? known?.title ?? 'The request is refused',
+          status,
+          code: shownCode,
+          detail: message,
+        },
         ...(errors && { errors }),
       }),
     )

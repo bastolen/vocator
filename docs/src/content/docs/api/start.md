@@ -9,8 +9,9 @@ With the API, your webshop, bookkeeping or own script can work with Vocator. Eve
 is an **app**, with its own key and its own permissions.
 
 :::note
-The API is new. An app can work with [contacts](contacts.md), tags and notes now, and plugins can add requests.
-Contact fields, segments and the rest come in the next versions. You can already give an app the permissions for them.
+The API is new. An app can work with [contacts](contacts.md), [contact fields](fields.md), [segments](segments.md) and
+[duplicate rules](duplicate-rules.md) now, and plugins can add requests. The rest comes in the next versions. You can
+already give an app the permissions for it.
 :::
 
 ## 1. Make an app

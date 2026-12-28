@@ -3,7 +3,7 @@ import { apiErrors, type ApiErrorCode } from './api-errors.ts'
 import type { PermissionGroup } from './permissions.ts'
 import type { ContactField } from './contact-fields.ts'
 import type { FieldType } from './field-types.ts'
-import { changes, statusOf, type KnownRequest } from './public-api.ts'
+import { changes, permissionsOf, statusOf, type KnownRequest } from './public-api.ts'
 
 type Json = Record<string, any>
 
@@ -78,7 +78,9 @@ function withFields(part: unknown, known: boolean): unknown {
   if (isHere && known) {
     return { $ref: '#/components/schemas/ContactFields', description: rest.description }
   }
-  return Object.fromEntries(Object.entries(rest).map(([key, value]) => [key, withFields(value, known)]))
+  return Object.fromEntries(
+    Object.entries(rest).map(([key, value]) => [key, withFields(value, known)]),
+  )
 }
 
 const jsonTypes: Record<FieldType, Json> = {
@@ -97,7 +99,10 @@ const describeFields = (fields: ContactField[]) => ({
     fields.map(({ name, title, description, type, options, sensitive, least, most, maxLength }) => {
       const { type: json, ...rest } = jsonTypes[type]!
       const values = options.map(({ value }) => value)
-      const about = [description, sensitive && 'Sensitive: only for apps that may see these fields.']
+      const about = [
+        description,
+        sensitive && 'Sensitive: only for apps that may see these fields.',
+      ]
       return [
         name,
         {
@@ -121,10 +126,16 @@ const tagOf = ({ path, plugin }: KnownRequest) => {
   const [, first = ''] = path.split('/')
   return titles[first] ?? 'General'
 }
-const titles: Record<string, string> = { contacts: 'Contacts', tags: 'Contacts' }
+const titles: Record<string, string> = {
+  ...{ contacts: 'Contacts', tags: 'Contacts' },
+  ...{ 'contact-fields': 'Contact fields', 'contact-field-groups': 'Contact fields' },
+  ...{ segments: 'Segments', 'segment-subjects': 'Segments' },
+  'duplicate-rules': 'Duplicate rules',
+}
 
 function describeRequest(request: KnownRequest, groups: PermissionGroup[]) {
-  const { key, title, description, permission, params, query, body, answer } = request
+  const { key, title, description, params, query, body, answer } = request
+  const permissions = permissionsOf(request)
   const status = statusOf(request)
   const isChange = changes(request)
   const problem = (codes: ApiErrorCode[]) => ({
@@ -133,7 +144,7 @@ function describeRequest(request: KnownRequest, groups: PermissionGroup[]) {
   })
   const errors: ApiErrorCode[] = [
     ...(['key-missing', 'key-unknown', 'app-expired', 'https-needed', 'address-refused'] as const),
-    ...(permission ? (['not-allowed'] as const) : []),
+    ...(permissions.length ? (['not-allowed'] as const) : []),
     ...(params ? (['not-found'] as const) : []),
     ...(body ? (['bad-json', 'too-large', 'not-json'] as const) : []),
     ...(query || body ? (['check-input'] as const) : []),
@@ -144,16 +155,22 @@ function describeRequest(request: KnownRequest, groups: PermissionGroup[]) {
   return {
     operationId: key,
     summary: title,
-    description: [description, permissionLine(permission, groups)].filter(Boolean).join('\n\n'),
+    description: [description, permissionLine(permissions, groups)].filter(Boolean).join('\n\n'),
     tags: [tagOf(request)],
-    ...(permission && { 'x-permission': permission }),
+    ...(permissions.length > 0 && {
+      'x-permission': permissions.length > 1 ? permissions : permissions[0],
+    }),
     parameters: [
       ...parametersOf('path', params),
       ...parametersOf('query', query),
       ...(isChange
         ? [
             {
-              ...{ name: 'Idempotency-Key', in: 'header', schema: { type: 'string', maxLength: 200 } },
+              ...{
+                name: 'Idempotency-Key',
+                in: 'header',
+                schema: { type: 'string', maxLength: 200 },
+              },
               description:
                 'A code that you make up for this change. Send the same one again when you are not sure that it arrived. Within 24 hours, Vocator then gives the first answer again and does nothing twice.',
             },
@@ -163,7 +180,12 @@ function describeRequest(request: KnownRequest, groups: PermissionGroup[]) {
     ...(body && {
       requestBody: {
         required: true,
-        content: { 'application/json': { schema: schemaOf(body, 'input'), ...exampleOf(request.example?.body) } },
+        content: {
+          'application/json': {
+            schema: schemaOf(body, 'input'),
+            ...exampleOf(request.example?.body),
+          },
+        },
       },
     }),
     responses: {
@@ -171,7 +193,10 @@ function describeRequest(request: KnownRequest, groups: PermissionGroup[]) {
         ? {
             description: 'It worked.',
             content: {
-              'application/json': { schema: schemaOf(answer, 'output'), ...exampleOf(request.example?.answer) },
+              'application/json': {
+                schema: schemaOf(answer, 'output'),
+                ...exampleOf(request.example?.answer),
+              },
             },
           }
         : { description: 'It worked. There is no answer.' },
@@ -182,11 +207,16 @@ function describeRequest(request: KnownRequest, groups: PermissionGroup[]) {
 
 const exampleOf = (example: unknown) => (example === undefined ? {} : { example })
 
-function permissionLine(permission: string | null, groups: PermissionGroup[]) {
-  if (!permission) return 'Every app may do this.'
-  const group = groups.find(({ permissions }) => permissions.some(({ key }) => key === permission))!
-  const { title } = group.permissions.find(({ key }) => key === permission)!
-  return `The app needs **${title}** for **${group.title}** (\`${permission}\`).`
+function permissionLine(wanted: string[], groups: PermissionGroup[]) {
+  if (!wanted.length) return 'Every app may do this.'
+  const names = wanted.map((permission) => {
+    const group = groups.find(({ permissions }) =>
+      permissions.some(({ key }) => key === permission),
+    )!
+    const { title } = group.permissions.find(({ key }) => key === permission)!
+    return `**${title}** for **${group.title}** (\`${permission}\`)`
+  })
+  return `The app needs ${names.join(' and ')}.`
 }
 
 /** OpenAPI wants each value in an address on its own. */

@@ -3,13 +3,13 @@ interface Move {
   at: string | Date
   kind: string
   userName: string | null
-  details: { segmentId?: string; cause?: string; import?: { name: string } }
+  details: { segmentId?: string; cause?: string; import?: { name: string }; app?: { id: string } }
 }
 
 const minute = 60_000
 const isMove = ({ kind }: Move) => kind.startsWith('segment.')
 const reasonOf = ({ userName, details }: Move) =>
-  JSON.stringify([details.cause, details.import?.name, userName])
+  JSON.stringify([details.cause, details.import?.name, details.app?.id, userName])
 
 /**
  * Puts what belongs together in one list: the segments that someone joined or left right after each

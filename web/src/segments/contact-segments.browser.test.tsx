@@ -12,9 +12,12 @@ const at = new Date().toISOString()
 const its = Array.from({ length: 30 }, (_, n) => ({
   ...{ id: `s${n}`, name: `Segment ${n}`, joinedAt: at },
   ...{ included: null, chosenAt: null, chosenBy: null as string | null },
+  chosenByApp: null as string | null,
 }))
 its.push({ ...its[0]!, id: 'gone', name: 'Pottery', joinedAt: null!, included: false as never })
 Object.assign(its.at(-1)!, { chosenAt: at, chosenBy: 'Lotte' })
+its.push({ ...its[0]!, id: 'app', name: 'Open day', included: true as never })
+Object.assign(its.at(-1)!, { chosenAt: at, chosenByApp: 'Website' })
 let sent: unknown[]
 let stop = () => {}
 afterEach(() => stop())
@@ -48,10 +51,11 @@ test('many segments start short, and each one says when and why', async () => {
   open()
   await expect.element(tag('Segment 11')).toBeVisible()
   await expect.element(tag('Segment 12')).not.toBeInTheDocument()
-  await page.getByRole('button', { name: 'Show all 30' }).click()
+  await page.getByRole('button', { name: 'Show all 31' }).click()
   await expect.element(tag('Segment 29')).toBeVisible()
   await expect.element(tag('Segment 3')).toHaveAccessibleDescription(/^Added by the rules/)
   await expect.element(tag('Pottery')).toHaveAccessibleDescription(/^Removed by Lotte/)
+  await expect.element(tag('Open day')).toHaveAccessibleDescription(/^Added by the app Website/)
 })
 
 test('with the keyboard, someone goes out of a segment', async () => {

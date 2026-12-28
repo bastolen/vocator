@@ -91,7 +91,7 @@ export function createPublicApi({ db, groups, publicUrl, ...parts }: Options) {
 
   /** Throws when a request is not right, so whoever wrote it notices when Vocator starts. */
   function add(key: string, request: ApiRequest, plugin?: { id: string; title: string }) {
-    const { method, permission, params } = request
+    const { method, params } = request
     if (!/^[a-z][a-z0-9.-]{0,99}$/.test(key)) throw new Error(`"${key}" cannot be the key of a request.`)
     if (!/^(\/([a-z0-9][a-z0-9.-]*|\{[a-z]\w*\}))+$/i.test(request.path)) {
       throw new Error(`"${request.path}" cannot be the path of a request.`)
@@ -106,13 +106,13 @@ export function createPublicApi({ db, groups, publicUrl, ...parts }: Options) {
     if (request.path.includes('{') && !params) {
       throw new Error(`The request "${key}" has no "params" for its path.`)
     }
-    if (permission !== null) {
+    for (const wanted of permissionsOf(request)) {
       const known = groups
         .flatMap(({ permissions }) => permissions)
-        .find((one) => one.key === permission)
-      if (!known) throw new Error(`The permission "${permission}" does not exist.`)
+        .find((one) => one.key === wanted)
+      if (!known) throw new Error(`The permission "${wanted}" does not exist.`)
       if (!known.api) {
-        throw new Error(`Apps cannot have the permission "${permission}". Give it "api": true.`)
+        throw new Error(`Apps cannot have the permission "${wanted}". Give it "api": true.`)
       }
     }
     const added: KnownRequest = {
@@ -145,9 +145,11 @@ export function createPublicApi({ db, groups, publicUrl, ...parts }: Options) {
       ]
       routes[lower(request.method)](expressPath(request.path), (call, response, next) => {
         response.locals.request = request.key
-        if (request.permission !== null && !(response.locals.app as ApiApp).may(request.permission)) {
+        const { may } = response.locals.app as ApiApp
+        const missing = permissionsOf(request).find((permission) => !may(permission))
+        if (missing) {
           throw refuse('not-allowed', {
-            detail: `The app needs the permission "${request.permission}" for this request.`,
+            detail: `The app needs the permission "${missing}" for this request.`,
           })
         }
         if (request.body && !isJson(call)) throw refuse('not-json')
@@ -169,9 +171,17 @@ export function createPublicApi({ db, groups, publicUrl, ...parts }: Options) {
       query: await validate(request.query, { ...call.query }),
       body: await validate(request.body, call.body),
     }
+    const later: (() => Promise<unknown>)[] = []
+    const afterwards = (work: () => Promise<unknown>) => void later.push(work)
+    const finish = async (done: Parameters<typeof send>[1]) => {
+      for (const work of later) {
+        await work().catch((error) => console.error(`After ${request.key}:`, error))
+      }
+      send(response, done)
+    }
     /** What is not in the schema of the answer never leaves Vocator. */
     const run = async (from: Kysely<Database>) => {
-      const result = await request.run({ app, ...input, db: from, address: call.ip })
+      const result = await request.run({ app, ...input, db: from, address: call.ip, afterwards })
       if (!request.answer) return { status: 204 }
       const checked = await readWith(request.answer, result)
       if (checked.issues) {
@@ -181,7 +191,7 @@ export function createPublicApi({ db, groups, publicUrl, ...parts }: Options) {
       }
       return { status: statusOf(request), answer: checked.value }
     }
-    if (!changes(request)) return send(response, await run(db))
+    if (!changes(request)) return finish(await run(db))
     const code = call.get('Idempotency-Key')
     if (code !== undefined && !/^[\x20-\x7e]{1,200}$/.test(code)) throw refuse('idempotency-key')
     const done = await db.transaction().execute(async (transaction) => {
@@ -227,7 +237,7 @@ export function createPublicApi({ db, groups, publicUrl, ...parts }: Options) {
       return { ...result, again: false }
     })
     if (done.again) response.set('Idempotency-Replayed', 'true')
-    send(response, done)
+    await finish(done)
   }
 
   const handleError: ErrorRequestHandler = (error, _call, response, next) => {
@@ -388,6 +398,10 @@ export const requestDays = 7
 
 /** Whether it can change something, so it needs a transaction and can have an Idempotency-Key. */
 export const changes = ({ method, onlyReads }: ApiRequest) => method !== 'GET' && !onlyReads
+
+/** All the permissions that an app needs for it. */
+export const permissionsOf = ({ permission }: Pick<ApiRequest, 'permission'>) =>
+  permission === null ? [] : [permission].flat()
 
 export const statusOf = (request: ApiRequest) =>
   request.answer

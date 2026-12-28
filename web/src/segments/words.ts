@@ -184,6 +184,8 @@ const en = {
   // On the page of a contact
   noSegments: 'Not in a segment',
   rulesAdded: (when: string) => `Added by the rules. ${when}`,
+  /** In the place of a name in the next two. */
+  byApp: (app: string) => `the app ${app}`,
   handAdded: (who: string | null, when: string) =>
     `Added by ${who ?? 'someone who is not here any more'}. ${when}`,
   handRemoved: (who: string | null, when: string) =>
@@ -363,6 +365,7 @@ const nl: typeof en = {
 
   noSegments: 'Zit niet in een segment',
   rulesAdded: (when) => `Toegevoegd door de regels. ${when}`,
+  byApp: (app) => `de app ${app}`,
   handAdded: (who, when) => `Toegevoegd door ${who ?? 'iemand die er niet meer is'}. ${when}`,
   handRemoved: (who, when) => `Verwijderd door ${who ?? 'iemand die er niet meer is'}. ${when}`,
   toSegment: 'Naar dit segment',

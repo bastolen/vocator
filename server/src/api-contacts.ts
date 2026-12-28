@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { refuse, type ApiErrorCode } from './api-errors.ts'
 import { apiRequest, pageOf, Page, readCursor, type ApiTools } from './api-request.ts'
 import { Email } from './auth.ts'
+import { byApp } from './by.ts'
 import { addEvent, type ContactChanges } from './contact-events.ts'
 import { maySeeSensitive, readFields, visibleValues, type ContactField } from './contact-fields.ts'
 import {
@@ -15,7 +16,6 @@ import {
   lockFields,
   noContact,
   tagsOf,
-  type By,
 } from './contacts.ts'
 import { hiddenReasons } from './duplicates-routes.ts'
 import { checkChanged, findDuplicates, lockDuplicates, readRules } from './duplicates.ts'
@@ -35,7 +35,7 @@ const Value = z.union([z.string(), z.number(), z.boolean(), z.array(z.string())]
 /** In the description of an installation, this becomes the list of its own fields. */
 const contactFields = { 'x-contact-fields': true }
 
-const Contact = z.object({
+export const Contact = z.object({
   id: z.uuid().describe('The ID in Vocator.'),
   email: z.string().nullable(),
   externalId: z.string().nullable().describe('The number or code in another system.'),
@@ -189,11 +189,7 @@ const example = {
   },
 }
 
-/** An app sees the contacts of every owner. */
-const asBy = ({ id, name, may }: ApiApp): By => ({
-  user: { may, reach: () => sql`true` },
-  app: { id, name },
-})
+export const contactExample = example.contact
 
 /** What other systems can do with contacts. */
 export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
@@ -322,7 +318,7 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
       const wrong = checkNames(body.fields, await readFields(db))
       if (wrong) throw refuse('no-field', { errors: [{ field: wrong, message: 'Unknown' }] })
       try {
-        await changeContact(db, id, Change.parse(body), asBy(app), tools)
+        await changeContact(db, id, Change.parse(body), byApp(app), tools)
       } catch (error) {
         const { code, field, message } = error as { code?: string; field?: string; message: string }
         if (field) Object.assign(error as object, { errors: [{ field: nameOf(code, field), message }] })
@@ -338,7 +334,7 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     description:
       'Deletes one contact for good, with the timeline and the notes. This cannot be undone. The ID of a contact that was merged into another one does not work here, so you never delete someone else by accident.',
     params: Id,
-    run: ({ app, db, params, address }) => deleteContact(db, params.id, asBy(app), address),
+    run: ({ app, db, params, address }) => deleteContact(db, params.id, byApp(app, address)),
   }),
 
   'contacts.duplicates': apiRequest({
@@ -474,13 +470,20 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     description:
       'Gives the tags that contacts have, in the order of the alphabet. To give a contact a tag or take it away, change the contact.',
     query: Page,
-    answer: pageOf(z.object({ name: z.string() })),
-    example: { answer: { data: [{ name: 'Customer' }, { name: 'Newsletter' }], next: null } },
+    answer: pageOf(
+      z.object({ id: z.uuid().describe('For the rules of a segment.'), name: z.string() }),
+    ),
+    example: {
+      answer: {
+        data: [{ id: '0199f1c6-0d2b-7e4f-a7c1-8b6d5e4f3a21', name: 'Newsletter' }],
+        next: null,
+      },
+    },
     async run({ db, query: { after } }) {
       const [from] = readCursor(after, z.tuple([z.string()])) ?? []
       const rows = await db
         .selectFrom('tags')
-        .select('name')
+        .select(['id', 'name'])
         .where((row) =>
           row.exists(row.selectFrom('contactTags').whereRef('tagId', '=', 'tags.id').select('tagId')),
         )
@@ -499,7 +502,7 @@ const exactly = (column: string) =>
     'exactly',
   )
 
-const readContacts = (db: Kysely<Database>) =>
+export const readContacts = (db: Kysely<Database>) =>
   db
     .selectFrom('contacts')
     .leftJoin('users', 'users.id', 'contacts.ownerId')
@@ -521,6 +524,11 @@ function toContact(row: Row, fields: ContactField[], app: ApiApp): z.infer<typeo
     changedAt: row.changedAt.toISOString(),
     activeAt: row.activeAt?.toISOString() ?? null,
   }
+}
+
+export async function contactMaker(db: Kysely<Database>, app: ApiApp) {
+  const fields = await readFields(db)
+  return (row: Row) => toContact(row, fields, app)
 }
 
 /** The ID of the contact now. Refuses when there is none. `keep` holds it until the change is done. */
