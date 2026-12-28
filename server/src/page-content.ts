@@ -94,7 +94,7 @@ export function addressFrom(name: string) {
 }
 
 /** Nothing about a contact can be on a page yet, so every merge tag is a mistake. */
-export const noFields = { ids: new Set<string>(), sources: new Set<string>() }
+export const noFields = { ids: new Set<string>() }
 
 /** What has to change before this can be published. A draft may be unfinished. */
 export const findPageProblems = ({ title, blocks }: PageContent): Problem[] => [

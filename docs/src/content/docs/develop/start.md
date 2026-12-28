@@ -67,7 +67,7 @@ also after you hide it. There you can:
 
 - see the branch, the database and the address, and open the inbox
 - sign in as any user with one click, without a password or a second step
-- add as many example contacts, anonymous visitors, emails, patterns, forms and landing pages as you want
+- add as many example contacts, anonymous visitors, emails, patterns, forms, landing pages and campaigns as you want
 - add example emails that contacts got, when there is a published email. This sends nothing
 - add example contact fields in three groups, and fill them in for the example contacts
 

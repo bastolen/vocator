@@ -36,8 +36,17 @@ interface Templates {
 
 const empty = 'empty'
 
-/** Asks for a name, the theme, and what to start with when that theme has templates. */
-export function NewEmail({ onClose }: { onClose: () => void }) {
+/**
+ * Asks for a name, the theme, and what to start with when that theme has templates. Then it opens the
+ * email, or leaves that to `onMade`.
+ */
+export function NewEmail({
+  onClose,
+  onMade,
+}: {
+  onClose: () => void
+  onMade?: (id: string) => void
+}) {
   const text = useWords(emailWords)
   const themeText = useWords(themeWords)
   const own = useWords(words)
@@ -94,7 +103,8 @@ export function NewEmail({ onClose }: { onClose: () => void }) {
       const json = { name, ...(chosen === empty ? { theme: theme?.id } : { template: chosen }) }
       try {
         const { id } = await api<{ id: string }>('/emails', { json })
-        navigate(`/emails/${id}`)
+        if (onMade) onMade(id)
+        else navigate(`/emails/${id}`)
       } catch (error) {
         // Someone deleted it while this was open.
         if (['no-template', 'no-theme'].includes((error as ApiError).code ?? '')) found.reload()

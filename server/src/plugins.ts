@@ -199,6 +199,10 @@ export interface ActivityKind {
  *
  *   "questions": [{ "key": "mood", "title": "Mood", "base": "text" }]
  *
+ * It can add steps to campaigns, in the same way as blocks:
+ *
+ *   "campaignSteps": [{ "key": "call", "title": "Call", "titles": { "nl": "Bellen" } }]
+ *
  * It can look for spam in the entries of forms. The title says why something is spam:
  *
  *   "spamChecks": [{ "key": "words", "title": "Words of spammers" }]
@@ -259,6 +263,8 @@ export interface Plugin extends PluginPermissions {
   menu: PluginMenu
   blocks: PluginEditorBlock[]
   questions: PluginQuestionInfo[]
+  /** The steps that it adds to campaigns. */
+  campaignSteps: PluginBlockInfo[]
   spamChecks: PluginSpamCheck[]
   parts: PluginPart[]
   fieldTypes: PluginFieldType[]
@@ -357,6 +363,8 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
       ? 'A plugin with blocks needs both server.ts and screen.tsx.'
       : (vocator as Manifest).blocks?.some(({ script }) => script) && !hasPage
       ? 'A plugin with a script for landing pages needs page.ts.'
+      : vocator.campaignSteps?.length && !hasBoth
+      ? 'A plugin with campaign steps needs both server.ts and screen.tsx.'
       : vocator.questions?.length && !hasBoth
       ? 'A plugin with questions needs both server.ts and screen.tsx.'
       : vocator.parts?.length && !existsSync(join(screenDir, 'index.js'))
@@ -400,6 +408,12 @@ function readPlugin(pluginsDir: string, packageName: string): Plugin | undefined
       ({ key, title, titles = {}, permission, on = ['email'], script = false, websites = {} }) => ({
         ...{ key, title, titles, on, script },
         websites: { data: websites.data ?? [], frames: websites.frames ?? [] },
+        ...(permission && { permission: `${vocator.id}.${permission}` }),
+      }),
+    ),
+    campaignSteps: (problem ? [] : ((vocator as Manifest).campaignSteps ?? [])).map(
+      ({ key, title, titles = {}, permission }) => ({
+        ...{ key, title, titles },
         ...(permission && { permission: `${vocator.id}.${permission}` }),
       }),
     ),
@@ -475,6 +489,12 @@ interface Manifest {
     category?: string | { title: string; titles?: Record<string, string> }
     items?: { path?: string; title: string; titles?: Record<string, string>; permission?: string }[]
   }
+  campaignSteps?: {
+    key: string
+    title: string
+    titles?: Record<string, string>
+    permission?: string
+  }[]
   blocks?: {
     key: string
     title: string
@@ -609,17 +629,10 @@ function findMenuMistake({ menu = {}, permissions = [] }: Manifest) {
 const blockPlaces = ['email', 'page']
 const isWebsite = /^https:\/\/(\*\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d{1,5})?$/
 
-function findBlockMistake({ blocks = [], permissions = [] }: Manifest) {
-  const keys = new Set<string>()
-  for (const { key, title, permission, on = ['email'], script, websites = {} } of blocks) {
-    if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
-      return `"${key}" cannot be the key of a block.`
-    }
-    if (keys.has(key)) return `The block "${key}" is there twice.`
-    if (!title) return `The block "${key}" has no title.`
-    if (permission && !permissions.some((known) => known.key === permission)) {
-      return `There is no permission "${permission}" for the block "${key}".`
-    }
+function findBlockMistake({ blocks = [], permissions }: Manifest) {
+  const mistake = findKeyMistake('block', blocks, permissions)
+  if (mistake) return mistake
+  for (const { key, on = ['email'], script, websites = {} } of blocks) {
     if (!Array.isArray(on) || !on.length || on.some((place) => !blockPlaces.includes(place))) {
       return `The block "${key}" has to be on "email", "page" or both.`
     }
@@ -630,6 +643,27 @@ function findBlockMistake({ blocks = [], permissions = [] }: Manifest) {
     for (const website of [websites.data ?? [], websites.frames ?? []].flat()) {
       if (typeof website === 'string' && isWebsite.test(website)) continue
       return `"${website}" is not a website for the block "${key}". Write it as "https://example.com".`
+    }
+  }
+}
+
+const findStepMistake = ({ campaignSteps, permissions }: Manifest) =>
+  findKeyMistake('step', campaignSteps, permissions)
+
+function findKeyMistake(
+  what: 'block' | 'step',
+  parts: NonNullable<Manifest['campaignSteps']> = [],
+  permissions: Manifest['permissions'] = [],
+) {
+  const keys = new Set<string>()
+  for (const { key, title, permission } of parts) {
+    if (typeof key !== 'string' || !/^[a-z][\w-]{0,99}$/i.test(key)) {
+      return `"${key}" cannot be the key of a ${what}.`
+    }
+    if (keys.has(key)) return `The ${what} "${key}" is there twice.`
+    if (!title) return `The ${what} "${key}" has no title.`
+    if (permission && !permissions.some((known) => known.key === permission)) {
+      return `There is no permission "${permission}" for the ${what} "${key}".`
     }
     keys.add(key)
   }
@@ -846,6 +880,7 @@ function findMistake(manifest: Manifest) {
   return (
     findMenuMistake(manifest) ??
     findBlockMistake(manifest) ??
+    findStepMistake(manifest) ??
     findQuestionMistake(manifest) ??
     findSpamCheckMistake(manifest) ??
     findPartMistake(manifest) ??

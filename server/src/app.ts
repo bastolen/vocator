@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import type {
   AttentionRow,
+  CampaignStep,
   Comparison,
   ContactAction,
   ContactsMerged,
@@ -31,6 +32,8 @@ import { commandsRouter } from './commands-routes.ts'
 import { contactsRouter, contactWasActive, currentId } from './contacts.ts'
 import { createDashboard, type Source } from './dashboard.ts'
 import { coreAttention, coreParts } from './dashboard-parts.ts'
+import { campaignsRouter, startSources } from './campaigns.ts'
+import { createCampaignSteps } from './campaign-steps.ts'
 import { openCountry } from './default-country.ts'
 import { createBulkChanges, type ContactActions } from './bulk-changes.ts'
 import { checkFew, checkSomeContacts, type PluginWays, type Way } from './duplicates.ts'
@@ -69,6 +72,7 @@ import { createPluginBlocks } from './plugin-blocks.ts'
 import {
   importServerPart,
   listPlugins,
+  type PluginBlockInfo,
   type PluginEditorBlock,
   type PluginComparison,
   type PluginContactAction,
@@ -132,6 +136,7 @@ interface PluginInfo {
   menu: PluginMenu
   blocks: PluginEditorBlock[]
   questions: PluginQuestionInfo[]
+  campaignSteps: PluginBlockInfo[]
   spamChecks: PluginSpamCheck[]
   parts: PluginPart[]
   fieldTypes: PluginFieldType[]
@@ -214,7 +219,9 @@ export async function createApp({
   app.get('/auth/api/auth/passkey/generate-authenticate-options', auth.handler)
   app.post('/auth/api/auth/change-password', auth.requireLogin, auth.changePassword)
   // These can be long. This comes first, because the other one refuses it.
-  const long = ['emails', 'patterns', 'forms', 'pages'].map((name) => `/auth/api/${name}`)
+  const long = ['emails', 'patterns', 'forms', 'pages', 'campaigns'].map(
+    (name) => `/auth/api/${name}`,
+  )
   app.use(long, express.json({ limit: '2mb' }))
   app.use('/auth/api', express.json())
 
@@ -322,7 +329,10 @@ export async function createApp({
       work: entries,
     }))
   api.use('/pages', pagesRouter({ db, allow, maker, timeZone: zone }))
-  api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources))
+  // Plugins start later, and add their steps then.
+  const steps = createCampaignSteps()
+  api.use('/campaigns', campaignsRouter({ db, allow, steps, questions, timeZone: zone }))
+  api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources, (id) => startSources(db, questions, id)))
   api.use('/pictures', picturesRouter({ db, allow }))
   api.use('/themes', themesRouter({ db, allow }))
   api.use('/templates', templatesRouter({ db, allow, maker }))
@@ -375,6 +385,7 @@ export async function createApp({
     menu,
     blocks,
     questions: ownQuestions,
+    campaignSteps,
     spamChecks: ownSpamChecks,
     parts,
     fieldTypes: ownTypes,
@@ -414,6 +425,7 @@ export async function createApp({
         const patterns = new Map<string, ReadyPattern>()
         const asked = new Map<string, FormQuestion<any>>()
         const guards = new Map<string, SpamCheck>()
+        const ownSteps = new Map<string, CampaignStep<any>>()
         await start({
           router,
           db,
@@ -538,6 +550,12 @@ export async function createApp({
             }
             asked.set(key, question)
           },
+          addCampaignStep(key, step) {
+            if (!campaignSteps.some((known) => known.key === key)) {
+              throw new Error(`"${key}" is not under "campaignSteps" in the package.json.`)
+            }
+            ownSteps.set(key, step)
+          },
           addSpamCheck(key, check) {
             if (!ownSpamChecks.some((known) => known.key === key)) {
               throw new Error(`"${key}" is not under "spamChecks" in the package.json.`)
@@ -564,6 +582,8 @@ export async function createApp({
         if (missing) throw new Error(`server.ts does not add the block "${missing.key}".`)
         const noQuestion = ownQuestions.find(({ key }) => !asked.has(key))
         if (noQuestion) throw new Error(`server.ts does not add the question "${noQuestion.key}".`)
+        const noStep = campaignSteps.find(({ key }) => !ownSteps.has(key))
+        if (noStep) throw new Error(`server.ts does not add the campaign step "${noStep.key}".`)
         const noCheck = ownSpamChecks.find(({ key }) => !guards.has(key))
         if (noCheck) throw new Error(`server.ts does not add the spam check "${noCheck.key}".`)
         const noRule = ownRules.find(({ on }) => !values.has(on))
@@ -582,6 +602,7 @@ export async function createApp({
         for (const { key, base } of ownQuestions) {
           questions.add(id, key, { ...asked.get(key)!, base })
         }
+        for (const [key, step] of ownSteps) steps.add(`${id}:${key}`, step)
         for (const [key, check] of guards) spamChecks.add(`${id}:${key}`, check)
         maker.plugins.patterns.push(...patterns.values())
         for (const source of dashboardParts.values()) dashboard.addPart(source)
@@ -641,6 +662,7 @@ export async function createApp({
       menu,
       blocks,
       questions: ownQuestions,
+      campaignSteps,
       spamChecks: ownSpamChecks,
       parts,
       fieldTypes: ownTypes,

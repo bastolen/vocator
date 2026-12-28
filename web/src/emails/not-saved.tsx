@@ -39,7 +39,7 @@ export function useSay(blocks: Block[]) {
     const name = block && text.blockAt(nameOfKind(block), number(index + 1))
     const holds = block && (isColumns(block) || isBox(block))
     if (name && holds && problem.problem === 'empty') return text.nothingInside(name)
-    if (inPage && name && ['tag', 'source'].includes(problem.problem)) {
+    if (inPage && name && problem.problem === 'tag') {
       return `${name}: ${text.unknownTag(problem.detail ?? '{{ }}')}`
     }
     const detail = problem.details?.[language] ?? problem.detail
