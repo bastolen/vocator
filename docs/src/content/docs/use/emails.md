@@ -167,7 +167,7 @@ Below the settings of a block you choose how it looks. The options are in groups
 **Typography**, **Spacing** and **Border**. You see the ones that people use most. The button with three dots next to a group has the
 other ones, and **Reset** to go back. What is rare is under **Advanced**.
 
-What you do not choose comes from what is around the block: first its column, then its row and its group, then
+What you do not choose comes from what is around the block: first its column, then its row and its cover or group, then
 the email, and at last the theme. A hint tells where a value comes from, such as **From the group**. So for one
 font in the whole email, choose it once in the settings of the email.
 
@@ -265,7 +265,7 @@ pictures are there. Vocator says it when a file does not fit, and does not add t
 | ----------- | --------------------------------------------------------------------------- |
 | **Image**   | One picture                                                                 |
 | **Gallery** | Two, three or four pictures next to each other, in as many rows as you need |
-| **Cover**   | A heading, a text and a button on a picture                                 |
+| **Cover**   | A picture with other blocks on it, such as a title, a button or columns     |
 | **Video**   | A picture with a play button, which opens a video                           |
 
 ### Alt text
@@ -297,7 +297,18 @@ two when people have to see details.
 
 ### Cover
 
-The text of a cover is on top of the picture. To keep it readable, there is a color between them:
+A cover is a picture with blocks on it. A new one starts with a heading. Add what you like to it, such as a
+text, a button, a table or columns, or delete the heading. It can hold every block, except a group, a synced
+pattern and another cover.
+
+- Press Enter in the heading to go on with a text, or drag blocks into the cover.
+- With the keyboard, choose **Move into the cover** under **Move** in the toolbar of a block that is right
+  above or below it. **Move out of the cover** does the opposite.
+
+What is on the cover takes its text color, font and text align, unless you choose something else for a block.
+A button has the two colors of the cover the other way around.
+
+To keep the text readable, there is a color between the blocks and the picture:
 
 - **Overlay color** is over the picture, and also behind it. Outlook on Windows does not show a picture
   behind text, so people see only this color there. The same goes for people who do not load pictures.
@@ -305,11 +316,10 @@ The text of a cover is on top of the picture. To keep it readable, there is a co
   100% only the color.
 
 Vocator warns when the contrast between the text and the overlay color is less than 4.5 to 1. It cannot
-judge the picture itself, so look at the preview too. The button has the same two colors, the other way
-around.
+judge the picture itself, so look at the preview too.
 
-A part that you leave empty is not in the email. The picture of a cover has no alt text, because it is only
-a background. Write everything that matters in the text.
+The picture of a cover has no alt text, because it is only a background. Write everything that matters in the
+blocks on it. You can only publish a cover with a picture and at least one block.
 
 ### Video
 
@@ -381,7 +391,7 @@ In a list and a table, Tab does something else while you write. Press Escape fir
 | Shift+Enter                           | Starts a new line in the same heading or paragraph                                                                                                                              |
 | Backspace or Delete in an empty block | Deletes the block. Backspace goes to the end of the text before it, Delete to the start of the text after it. Also with the keys for a word or a line, such as Option+Backspace |
 
-**Move** in the toolbar also moves a block into the group above or below it, and out of a group or columns.
+**Move** in the toolbar also moves a block into the group or the cover above or below it, and out of a group, a cover or columns.
 
 ## Personal fields
 
@@ -426,6 +436,9 @@ tags come after it as usual. In the **Preview** you see the address filled in.
 work in every inbox. You then write the code yourself, and Vocator says on which line something is
 wrong. A personal field is `{{contact:first_name|there}}`, with the word for when it is empty. In code you always
 write the part before the `:` too. Vocator does not read other files, so `mj-include` does nothing.
+
+A cover becomes `<mj-cover>`, which is not in MJML itself. It goes in an `<mj-column>` and has one or more
+`<mj-section>` in it, for what is on the picture.
 
 **Back to blocks** brings the email back as it was before the code. What you changed in the code is then
 lost, because code cannot become blocks. To keep it, publish a version first.

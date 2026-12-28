@@ -265,3 +265,42 @@ test('leaving the editor stops the upload', async () => {
   expect(request!.aborted).toBe(true)
   expect(types()).toEqual(['text'])
 })
+
+test('someone builds a cover with the keyboard, from only a title to more', async () => {
+  const cover: Leaf = {
+    ...{ id: 'k', type: 'cover', style: { background: '#112233' } },
+    blocks: [{ ...heading('h', 'Only a title'), level: 1 } as Extract<Leaf, { type: 'heading' }>],
+  }
+  await open(cover, text('t', 'Below it'))
+  const at = (id: string) => document.querySelector<HTMLElement>(`[data-block="${id}"]`)!
+  const inside = () => (blocks[0] as Extract<Leaf, { type: 'cover' }>).blocks
+  // The words have the colour of the cover, and nothing of it is an empty field for something else.
+  expect(getComputedStyle(at('h').querySelector('.tiptap')!).color).toBe('rgb(255, 255, 255)')
+  expect(at('k').querySelectorAll('.tiptap')).toHaveLength(1)
+
+  at('k').focus()
+  await userEvent.keyboard('{Enter}')
+  expect(document.activeElement).toBe(at('h'))
+  await userEvent.keyboard('{Enter}')
+  await vi.waitFor(() => expect(document.activeElement).toBe(at('h').querySelector('.tiptap')))
+  await userEvent.keyboard('{End}{Enter}A text')
+  await vi.waitFor(() => expect(inside().map(({ type }) => type)).toEqual(['heading', 'text']))
+
+  // The title can go, and the rest stays.
+  await userEvent.keyboard('{Escape}')
+  at('h').focus()
+  await userEvent.keyboard('{Delete}')
+  await vi.waitFor(() => expect(inside().map(({ type }) => type)).toEqual(['text']))
+  at(inside()[0]!.id).focus()
+  await userEvent.keyboard('{Delete}')
+  // An empty cover has a button to add something, but not another cover.
+  await vi.waitFor(() => expect(inside()).toEqual([]))
+  const add = at('k').querySelector<HTMLElement>('[data-row] button')!
+  add.click()
+  await vi.waitFor(() => expect(document.querySelector('[role=menu]:popover-open')).toBeTruthy())
+  const names = [...document.querySelectorAll('[role=menu]:popover-open [role=menuitem]')].map(
+    ({ textContent }) => textContent,
+  )
+  expect(names).toEqual(expect.arrayContaining(['Heading', 'Columns', 'Image']))
+  for (const name of ['Cover', 'Group']) expect(names).not.toContain(name)
+})

@@ -11,6 +11,7 @@ import {
   emailWidth,
   utmTags,
   type Content,
+  type Cover,
   type EmailStyle,
   type FieldPart,
   type Leaf,
@@ -25,9 +26,9 @@ import {
   type Quote,
   type Line,
 } from './email-content.ts'
-import { boxGroups, withGroup } from './email-blocks/section.ts'
+import { boxGroups, withGroup, type Row } from './email-blocks/section.ts'
 import { drawSpacer, hideSpacers } from './email-blocks/spacer.ts'
-import { drawCover, plainCover } from './email-blocks/cover.ts'
+import { drawCover, MjCover } from './email-blocks/cover.ts'
 import { drawGallery, plainGallery } from './email-blocks/gallery.ts'
 import { drawImage, plainImage, withHeights } from './email-blocks/image.ts'
 import { drawDetails, plainDetails } from './email-blocks/details.ts'
@@ -37,6 +38,7 @@ import { drawSocial, plainSocial } from './email-blocks/social.ts'
 import { drawTable, plainTable } from './email-blocks/table.ts'
 import { scopeCss, type Home, type ScopeOptions } from './email-css.ts'
 import {
+  backgroundIn,
   colourOf,
   originOf,
   ownLook,
@@ -93,7 +95,16 @@ export type PutLink = (link: string) => string
 const baseOptions = {
   // A wrapper in a wrapper gives good HTML, but MJML only allows it when that is asked for. It is
   // there for a group in the box around everything.
-  presets: [preset, { components: [], dependencies: { 'mj-wrapper': ['mj-wrapper'] } }],
+  presets: [
+    preset,
+    {
+      components: [MjCover],
+      dependencies: {
+        ...{ 'mj-wrapper': ['mj-wrapper'], 'mj-column': ['mj-cover'] },
+        'mj-cover': ['mj-section'],
+      },
+    },
+  ],
   // So a file on the server never ends up in an email.
   ignoreIncludes: true,
   // Without this, MJML can load fonts from another company.
@@ -205,7 +216,8 @@ export async function render(content: Content, theme: Look = ownLook, media = no
       if (block.type === 'quote') return plainQuote(block, put, sameLink)
       if (block.type === 'image' || block.type === 'video') return plainImage(block, sameLink)
       if (block.type === 'gallery') return plainGallery(block, sameLink)
-      if (block.type === 'cover') return plainCover(block, put, sameLink)
+      // What is in it comes after it.
+      if (block.type === 'cover') return ''
       const rich = (parts: Part[]) => plainRich(parts, put, sameLink)
       if (block.type === 'table') return plainTable(block, rich)
       if (block.type === 'details') return plainDetails(block, rich)
@@ -252,6 +264,7 @@ async function tryPlugin(block: PluginBlock, plugins: PluginBlocks) {
   const tools: Tools = {
     ...{ put: () => 'x', safe: escape, rightToLeft: false, theme: ownLook },
     ...{ css: collectCss(ownLook, []), media: { ...noMedia, plugins } },
+    rows: () => [],
   }
   try {
     const children = [{ tagName: 'mj-column', children: [draw(block, [], tools)].flat() }]
@@ -540,7 +553,18 @@ function toTree(
   // What puts styles into the elements reads braces as code, and would skip what is in between.
   const inlines = css.used || leaves.some(isWide)
   const text = inlines ? inCode : safe
-  const tools: Tools = { put, safe: text, rightToLeft, theme, email: style, css, media }
+  const tools: Tools = {
+    ...{ put, safe: text, rightToLeft, theme, email: style, css, media },
+    rows: (blocks, groups) =>
+      rowsOf(
+        blocks.map((block) => ({ block })),
+        groups,
+      ).map(({ children, attributes }) => ({
+        tagName: 'mj-section',
+        attributes: { direction, padding: '0', ...attributes },
+        children,
+      })),
+  }
 
   /** The look of a group, and of that only what someone chose. */
   const lookOf = (groups: Group[], kind: 'section' | 'columns' | 'column', own?: Style) => {
@@ -556,65 +580,69 @@ function toTree(
     children: blocks.flatMap((block) => (leftOut.has(block.id) ? [] : draw(block, groups, tools))),
   })
 
+  /** Blocks under each other share a row, and columns have a row of their own. */
+  function rowsOf(blocks: ReturnType<typeof withGroup>, outside: Group[] = []) {
+    const rows: Row[] = []
+    let last: Section | undefined
+    let open: Node | undefined
+    for (const { block, group } of blocks) {
+      // What is in a synced pattern takes its place before this, unless the pattern is gone.
+      if (block.type === 'pattern') continue
+      const around: Group[] = group ? [{ kind: 'section', style: group.style }] : outside
+      if (group !== last) open = undefined
+      last = group
+      if (block.type !== 'columns') {
+        if (leftOut.has(block.id)) continue
+        if (open) open.children!.push(...[draw(block, around, tools)].flat())
+        else rows.push({ group, children: [(open = column([block], undefined, {}, around))] })
+        continue
+      }
+      open = undefined
+      const { final, box, class: name } = lookOf(around, 'columns', block.style)
+      const whole = block.columns.reduce((sum, { width }) => sum + width, 0)
+      const equal = block.columns.every(({ width }) => width === block.columns[0]!.width)
+      const row: Group = { kind: 'columns', style: block.style }
+      rows.push({
+        group,
+        attributes: {
+          ...box,
+          ...name,
+          ...(final.gap && { gutter: px(final.gap) }),
+          ...(final.reverse && { direction: rightToLeft ? 'ltr' : 'rtl' }),
+        },
+        children: block.columns.map(({ width, style: own, blocks }) => {
+          const { final: look, box, class: name } = lookOf([...around, row], 'column', own)
+          const { inner } = look
+          const more = {
+            ...box,
+            // MJML only has a second box in a column with padding. CSS counts on that box too.
+            ...((inner || name['css-class']) && { padding: box.padding ?? '0px' }),
+            ...(inner &&
+              Object.fromEntries(
+                Object.entries(writeBox(inner, rightToLeft)).map(([name, value]) => [
+                  `inner-${name}`,
+                  value,
+                ]),
+              )),
+            ...(final.verticalAlign && { 'vertical-align': final.verticalAlign }),
+            ...name,
+          }
+          return column(blocks, equal ? undefined : `${(width / whole) * 100}%`, more, [
+            ...around,
+            row,
+            { kind: 'column', style: own, share: width / whole },
+          ])
+        }),
+      })
+    }
+    return rows
+  }
+
   const email = resolveEmail(theme, style)
   const { background, contentBackground, width, padding, border, borderRadius } = email
   const body = css.add('email', style, style?.background && `&{background-color:${background}}`)
 
-  // Blocks under each other share a section, and every row with columns has its own.
-  const rows: { children: Node[]; attributes?: Record<string, string>; group?: Section }[] = []
-  let last: Section | undefined
-  let open: Node | undefined
-  for (const { block, group } of withGroup(blocks)) {
-    // What is in a synced pattern takes its place before this, unless the pattern is gone.
-    if (block.type === 'pattern') continue
-    const around: Group[] = group ? [{ kind: 'section', style: group.style }] : []
-    if (group !== last) open = undefined
-    last = group
-    if (block.type !== 'columns') {
-      if (leftOut.has(block.id)) continue
-      if (open) open.children!.push(...[draw(block, around, tools)].flat())
-      else rows.push({ group, children: [(open = column([block], undefined, {}, around))] })
-      continue
-    }
-    open = undefined
-    const { final, box, class: name } = lookOf(around, 'columns', block.style)
-    const whole = block.columns.reduce((sum, { width }) => sum + width, 0)
-    const equal = block.columns.every(({ width }) => width === block.columns[0]!.width)
-    const row: Group = { kind: 'columns', style: block.style }
-    rows.push({
-      group,
-      attributes: {
-        ...box,
-        ...name,
-        ...(final.gap && { gutter: px(final.gap) }),
-        ...(final.reverse && { direction: rightToLeft ? 'ltr' : 'rtl' }),
-      },
-      children: block.columns.map(({ width, style: own, blocks }) => {
-        const { final: look, box, class: name } = lookOf([...around, row], 'column', own)
-        const { inner } = look
-        const more = {
-          ...box,
-          // MJML only has a second box in a column with padding. CSS counts on that box too.
-          ...((inner || name['css-class']) && { padding: box.padding ?? '0px' }),
-          ...(inner &&
-            Object.fromEntries(
-              Object.entries(writeBox(inner, rightToLeft)).map(([name, value]) => [
-                `inner-${name}`,
-                value,
-              ]),
-            )),
-          ...(final.verticalAlign && { 'vertical-align': final.verticalAlign }),
-          ...name,
-        }
-        return column(blocks, equal ? undefined : `${(width / whole) * 100}%`, more, [
-          ...around,
-          row,
-          { kind: 'column', style: own, share: width / whole },
-        ])
-      }),
-    })
-  }
-  const sections = boxGroups(rows, direction, ({ style }) => {
+  const sections = boxGroups(rowsOf(withGroup(blocks)), direction, ({ style }) => {
     const { box, class: name } = lookOf([], 'section', style)
     return { ...box, ...name }
   })
@@ -800,6 +828,8 @@ export interface Tools {
   email?: EmailStyle
   css: Css
   media: Media
+  /** What is in a cover, as sections of MJML. */
+  rows: (blocks: Cover['blocks'], groups: Group[]) => Node[]
 }
 
 /** What a block in `email-blocks/` needs to draw itself. */
@@ -874,7 +904,7 @@ function draw(block: Leaf, groups: Group[], tools: Tools): Node | Node[] {
     side: { start: start!, end: end!, center: 'center' },
     surface:
       final.background ??
-      groups.map(({ style }) => colourOf(theme, style?.background)).findLast(Boolean) ??
+      backgroundIn(theme, email, groups) ??
       resolveEmail(theme, email).contentBackground,
     html: (parts) => writeRich(parts, tools, linkColor),
     plain: (parts) => breaks(write(parts, put, safe)),

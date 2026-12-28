@@ -4,6 +4,7 @@ import {
   duplicate,
   textOf,
   type Block,
+  type Cover,
   type Leaf,
   type Part,
   type Section,
@@ -53,7 +54,11 @@ const group = (id: string, ...blocks: Block[]): Block => ({
   ...{ id, type: 'section' },
   blocks: blocks as Section['blocks'],
 })
-/** Short to compare: `a [b|c d] (e f)`. */
+const cover = (id: string, ...blocks: Block[]): Leaf => ({
+  ...{ id, type: 'cover' },
+  blocks: blocks as Cover['blocks'],
+})
+/** Short to compare: `a [b|c d] (e f) {g}`. */
 const show = (blocks: Block[]) => {
   // Whatever someone does, the server has to accept it.
   Content.parse({ format: 3, subject: [], preview: [], blocks })
@@ -64,7 +69,9 @@ const show = (blocks: Block[]) => {
           ? `[${block.columns.map(({ blocks }) => write(blocks)).join('|')}]`
           : isGroup(block)
             ? `(${write(block.blocks)})`
-            : block.id,
+            : block.type === 'cover'
+              ? `{${write(block.blocks)}}`
+              : block.id,
       )
       .join(' ')
   return write(blocks)
@@ -359,14 +366,64 @@ test('a heading, a text and a list turn into each other with all their words', (
   expect(tell([turnInto(heading as never, 'list', [])])).toEqual(['list(Hi contact:first_name,Bye)'])
 })
 
+const covered = [
+  line('a'),
+  cover('k', line('b'), row('r', ['c'], ['d'])),
+  { ...row('s', [], ['f']), columns: [{ width: 1, blocks: [cover('l', line('e'))] }, { width: 1, blocks: [line('f')] }] } as Block,
+]
+
+test('everything goes into a cover, except a group, a pattern and another cover', () => {
+  expect(show(covered)).toBe('a {b [c|d]} [{e}|f]')
+  expect(show(moveTo(covered, 'a', { row: 'k', index: 1 }))).toBe('{b a [c|d]} [{e}|f]')
+  expect(show(moveTo(covered, 'r', { row: 'l', index: 0 }))).toBe('a {b} [{[c|d] e}|f]')
+  // Not in another cover, a column of one, or together with the row around it.
+  for (const to of [{ row: 'k' }, { row: 'r', column: 0 }]) {
+    for (const id of ['l', 's']) expect(moveTo(covered, id, { ...to, index: 0 })).toBe(covered)
+  }
+  expect(moveTo(covered, 'k', { row: 'k', index: 0 })).toBe(covered)
+  const place = { row: 'r', column: 1, index: 0 }
+  expect(closestPlace(covered, 'cover', place)).toEqual({ index: 2 })
+  expect(closestPlace(covered, 'section', place)).toEqual({ index: 2 })
+  expect(closestPlace(covered, 'columns', place)).toEqual({ row: 'k', index: 2 })
+  // In a group and in a column it does fit.
+  expect(show(moveTo([cover('k'), group('g')], 'k', { row: 'g', index: 0 }))).toBe('({})')
+  expect(show(putBeside(covered, line('a'), { beside: 'k', at: 0 }, 'n'))).toBe(
+    '[a|{b [c|d]}] [{e}|f]',
+  )
+  expect(show(putBeside(covered, line('a'), { beside: 'b', at: 1 }, 'n'))).toBe(
+    '{[b|a] [c|d]} [{e}|f]',
+  )
+})
+
+test('the keyboard gets into and out of a cover, also in a group or a column', () => {
+  const go = (blocks: Block[], id: string, way: Parameters<typeof step>[2]) => {
+    const to = step(blocks, id, way)
+    return to && show(moveTo(blocks, id, to))
+  }
+  expect(go(covered, 'a', 'in')).toBe('{a b [c|d]} [{e}|f]')
+  expect(go(covered, 's', 'in')).toBeUndefined()
+  expect(go(covered, 'b', 'out')).toBe('a {[c|d]} b [{e}|f]')
+  expect(go([group('g', line('a'), cover('k'))], 'a', 'in')).toBe('({a})')
+  const column = { ...row('r', [], ['b']), columns: [{ width: 1, blocks: [cover('k'), line('a')] }, { width: 1, blocks: [line('b')] }] } as Block
+  expect(go([column], 'a', 'in')).toBe('[{a}|b]')
+})
+
+test('a cover in another place has blocks of its own', () => {
+  let count = 0
+  const copy = duplicate(covered[1]!, () => `n${count++}`)
+  const ids = inOrder([copy]).map(({ id }) => id)
+  expect(new Set(ids).size).toBe(5)
+  expect(ids.every((id) => id.startsWith('n'))).toBe(true)
+})
+
 test('new blocks with pictures are empty, and the server accepts them', () => {
   const heading: Leaf = { id: 'h', type: 'heading', text: [] }
   const made = (['image', 'gallery', 'cover', 'video'] as const).map((type) =>
     newBlock(type, type, [heading]),
   )
-  expect(show(made)).toBe('image gallery cover video')
-  expect(made[2]).toMatchObject({ level: 2 })
-  expect(newBlock('cover', 'c')).toMatchObject({ level: 1 })
+  expect(show(made)).toBe('image gallery {cover-1} video')
+  expect(made[2]).toMatchObject({ blocks: [{ type: 'heading', level: 2 }] })
+  expect(newBlock('cover', 'c')).toMatchObject({ blocks: [{ level: 1 }] })
   // A cover has the title of the email too.
   expect(newBlock('heading', 'h', made)).toMatchObject({ level: 2 })
 })

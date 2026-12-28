@@ -1,7 +1,7 @@
 import type { Block, Section } from '../email-content.ts'
 import type { Node } from '../email-render.ts'
 
-interface Row {
+export interface Row {
   children: Node[]
   attributes?: Record<string, string>
   group?: Section

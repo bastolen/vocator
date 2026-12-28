@@ -363,6 +363,8 @@ test('a template can have every block with a picture', async () => {
   const blocks = [
     { type: 'image', picture, alt: '' },
     { type: 'gallery', perRow: 2, pictures: [{ picture, alt: 'A cup' }] },
+    { type: 'cover', picture, blocks: [{ type: 'image', picture, alt: '' }] },
+    // How it was before a cover had blocks.
     { type: 'cover', picture, level: 1, heading: [], text: [], button: [], link: '' },
     { type: 'video', picture, alt: 'Watch the video', link: '' },
   ]
@@ -370,6 +372,10 @@ test('a template can have every block with a picture', async () => {
   const bad = { type: 'gallery', perRow: 2, pictures: [{ picture, link: 'javascript:alert(1)' }] }
   expect(await withTemplate(email(bad), { [picture]: await dot() })).toMatchObject([
     { problem: 'bad-link', at: ['blocks', 0, 'pictures', 0, 'link'] },
+  ])
+  const half = { type: 'cover', picture, blocks: [], heading: [] }
+  expect(await withTemplate(email(half), { [picture]: await dot() })).toMatchObject([
+    { problem: 'unknown-key', at: ['blocks', 0, 'heading'] },
   ])
 })
 

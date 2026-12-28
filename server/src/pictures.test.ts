@@ -500,8 +500,8 @@ const withBlocks = (...[image, gallery, cover, video]: Picture[]): Content => {
       { id: 'i', type: 'image', picture: image!.id, alt: '' },
       { id: 'g', type: 'gallery', perRow: 2, pictures: [{ picture: gallery!.id, alt: 'A cup' }] },
       {
-        ...{ id: 'c', type: 'cover', picture: cover!.id, level: 1, link },
-        ...{ heading: words, text: [], button: words },
+        ...{ id: 'c', type: 'cover', picture: cover!.id },
+        blocks: [{ id: 'h', type: 'heading', text: words }],
       },
       { id: 'v', type: 'video', picture: video!.id, alt: 'Watch the video', link },
     ],

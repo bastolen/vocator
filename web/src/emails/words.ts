@@ -224,6 +224,9 @@ const en = {
   putInGroup: 'Put in a group',
   ungroup: 'Ungroup',
   inGroup: 'in the group',
+  intoCover: 'Move into the cover',
+  outOfCover: 'Move out of the cover',
+  inCover: 'in the cover',
   height: 'Height',
   badHeight: 'Choose a height from 4 to 200 px.',
   copyBlock: 'Duplicate',
@@ -322,19 +325,17 @@ const en = {
                           ? `${block}: ${place ? `picture ${place}` : 'the picture'} was deleted. Choose another one.`
                           : problem === 'alt'
                             ? `${block}: write an alt text${place ? ` for picture ${place}` : ''}. Without a link, you can also turn on Decorative.`
-                            : problem === 'button'
-                              ? `${block}: write a text for the button, or take its link away.`
-                              : problem === 'summary'
-                                ? `${block}: write both the summary and the text.`
-                                : problem === 'network'
-                                  ? `${block}: add a network, or delete the block.`
-                                  : problem === 'name'
-                                    ? `${block}: give every icon a name.`
-                                    : problem === 'link'
-                                      ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
-                                      : problem === 'link-field'
-                                        ? `${block}${place ? `, picture ${place}` : ''}: a personal field in a link can only come after the domain, as in https://example.com/?name=`
-                                        : `${block}: write something, or delete it.`,
+                            : problem === 'summary'
+                              ? `${block}: write both the summary and the text.`
+                              : problem === 'network'
+                                ? `${block}: add a network, or delete the block.`
+                                : problem === 'name'
+                                  ? `${block}: give every icon a name.`
+                                  : problem === 'link'
+                                    ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
+                                    : problem === 'link-field'
+                                      ? `${block}${place ? `, picture ${place}` : ''}: a personal field in a link can only come after the domain, as in https://example.com/?name=`
+                                      : `${block}: write something, or delete it.`,
 
   nothingInside: (block: string) => `${block}: add a block to it, or delete it.`,
 
@@ -600,6 +601,9 @@ const nl: typeof en = {
   putInGroup: 'In een groep zetten',
   ungroup: 'Groep opheffen',
   inGroup: 'in de groep',
+  intoCover: 'Naar de omslag',
+  outOfCover: 'Uit de omslag',
+  inCover: 'in de omslag',
   height: 'Hoogte',
   badHeight: 'Kies een hoogte van 4 tot en met 200 px.',
   copyBlock: 'Dupliceren',
@@ -695,19 +699,17 @@ const nl: typeof en = {
                           ? `${block}: ${place ? `afbeelding ${place}` : 'de afbeelding'} is verwijderd. Kies een andere.`
                           : problem === 'alt'
                             ? `${block}: schrijf een alt-tekst${place ? ` voor afbeelding ${place}` : ''}. Zonder link kun je ook Decoratief aanzetten.`
-                            : problem === 'button'
-                              ? `${block}: schrijf een tekst voor de knop, of haal de link weg.`
-                              : problem === 'summary'
-                                ? `${block}: schrijf de samenvatting en de tekst.`
-                                : problem === 'network'
-                                  ? `${block}: voeg een netwerk toe, of verwijder dit blok.`
-                                  : problem === 'name'
-                                    ? `${block}: geef elk icoon een naam.`
-                                    : problem === 'link'
-                                      ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
-                                      : problem === 'link-field'
-                                        ? `${block}${place ? `, afbeelding ${place}` : ''}: een persoonlijk veld in een link kan alleen na het domein komen, zoals in https://example.com/?naam=`
-                                        : `${block}: schrijf iets, of verwijder dit blok.`,
+                            : problem === 'summary'
+                              ? `${block}: schrijf de samenvatting en de tekst.`
+                              : problem === 'network'
+                                ? `${block}: voeg een netwerk toe, of verwijder dit blok.`
+                                : problem === 'name'
+                                  ? `${block}: geef elk icoon een naam.`
+                                  : problem === 'link'
+                                    ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
+                                    : problem === 'link-field'
+                                      ? `${block}${place ? `, afbeelding ${place}` : ''}: een persoonlijk veld in een link kan alleen na het domein komen, zoals in https://example.com/?naam=`
+                                      : `${block}: schrijf iets, of verwijder dit blok.`,
 
   nothingInside: (block) => `${block}: voeg er een blok aan toe, of verwijder dit blok.`,
 

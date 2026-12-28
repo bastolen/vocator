@@ -279,6 +279,8 @@ export function Frame({
   )
 
   const place = find(tools.blocks, id)?.place
+  const typeAt = (id?: string) => id && find(tools.blocks, id)?.block.type
+  const into = step(tools.blocks, id, 'in')
   const ways: [Way, string, typeof ArrowUpIcon][] = [
     ['up', text.up, ArrowUpIcon],
     ['down', text.down, ArrowDownIcon],
@@ -286,11 +288,18 @@ export function Frame({
     ['after', text.columnAfter, ArrowRightIcon],
     [
       'out',
-      place?.row !== undefined && place.column === undefined ? text.outOfGroup : text.outOfColumns,
+      place?.row === undefined || place.column !== undefined
+        ? text.outOfColumns
+        : typeAt(place.row) === 'cover'
+          ? text.outOfCover
+          : text.outOfGroup,
       ArrowLineDownIcon,
     ],
   ]
-  if (step(tools.blocks, id, 'in')) ways.push(['in', text.intoGroup, ArrowLineRightIcon])
+  if (into) {
+    const label = typeAt(into.row) === 'cover' ? text.intoCover : text.intoGroup
+    ways.push(['in', label, ArrowLineRightIcon])
+  }
   const moves: MenuItem[] = ways.map(([way, label, icon]) => ({
     label,
     icon,

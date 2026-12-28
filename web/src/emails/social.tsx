@@ -201,7 +201,7 @@ export function SocialBlock({
             dir={document.documentElement.dir}
             className="flex flex-col items-center gap-2 py-2 text-center"
           >
-            <p className="text-[#6b6b6b]">{text.noNetworks}</p>
+            <p className="text-(--hint,#6b6b6b)">{text.noNetworks}</p>
             <Menu
               items={choices}
               trigger={(open) => (

@@ -3,7 +3,7 @@ import { Button, Notice, toast, useLanguage, useWords } from '@vocator/ui-kit'
 import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router'
 import { useExplain, useTask } from '../use-task.ts'
-import { inOrder, isColumns, isGroup } from './blocks.ts'
+import { inOrder, isColumns, isBox } from './blocks.ts'
 import type { Block, Draft, Problem } from './draft.ts'
 import { useEditorWords, useInPage } from './in-page.ts'
 import { useNameOfKind } from './plugin-blocks.tsx'
@@ -37,7 +37,8 @@ export function useSay(blocks: Block[]) {
     const index = all.findIndex(({ id }) => problem.at === id || problem.at === `${id}-link`)
     const block = all[index]
     const name = block && text.blockAt(nameOfKind(block), number(index + 1))
-    if (name && (isColumns(block) || isGroup(block))) return text.nothingInside(name)
+    const holds = block && (isColumns(block) || isBox(block))
+    if (name && holds && problem.problem === 'empty') return text.nothingInside(name)
     if (inPage && name && ['tag', 'source'].includes(problem.problem)) {
       return `${name}: ${text.unknownTag(problem.detail ?? '{{ }}')}`
     }

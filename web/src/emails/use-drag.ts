@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { find, fits, type Beside, type Node, type Place } from '../editor/tree.ts'
+import { find, fits, fitsBeside, isBox, type Beside, type Node, type Place } from '../editor/tree.ts'
 import type { Added } from './blocks.ts'
 
 /** Moving a block with a mouse, a pen or a finger. The keyboard has its own way, see editor.tsx. */
@@ -28,7 +28,6 @@ interface Drag {
   moving: boolean
 }
 
-const isGroup = ({ type }: Node) => type === 'section'
 const isColumns = ({ type }: Node) => type === 'columns'
 
 const blocksIn = (list: Element) => [...list.querySelectorAll(':scope > li > [data-block]')]
@@ -53,10 +52,8 @@ export function look(
   const own = 'id' in what ? find(blocks, what.id) : undefined
   const kind = 'type' in what && (typeof what.type === 'string' ? what.type : 'plugin')
   const types = 'types' in what ? [...what.types] : kind ? [kind] : []
-  if (own) types.push(own.block.type)
-  const allFit = (spot: Parameters<typeof fits>[1]) => types.every((type) => fits(type, spot))
-  // Whether it can be in a column.
-  const isLeaf = allFit({ row: '', column: 0 })
+  const all = own ? [...types, own.block] : types
+  const allFit = (row: string) => all.every((what) => fits(blocks, what, { row }))
   const rtl = getComputedStyle(canvas).direction === 'rtl'
   // On a phone the columns are under each other, so there is nothing beside a block.
   const wide = matchMedia('(min-width: 640px)').matches
@@ -70,16 +67,31 @@ export function look(
   }
   let list: HTMLElement = canvas
   let { over, target } = overIn(list)
-  if (over && target && isGroup(target) && allFit({ row: target.id })) {
-    const { top, bottom } = over.getBoundingClientRect()
-    // Near its top and bottom is before and after the group.
-    if (y > top + 8 && y < bottom - 8) {
+  /** Goes into the group or the cover that is there. */
+  const enter = () => {
+    while (over && target && isBox(target) && target !== own?.block && allFit(target.id)) {
+      const { left, right, top, bottom } = over.getBoundingClientRect()
+      // Near its top and bottom is before and after it.
+      if (y <= top + 8 || y >= bottom - 8) return
+      // Something can come next to a cover, and that starts at its sides.
+      if (target.type === 'cover' && (x < left + 24 || x > right - 24)) return
       list = over.querySelector<HTMLElement>('[data-row]')!
       ;({ over, target } = overIn(list))
     }
   }
-  const isBox = target && !isColumns(target) && !fits(target.type, { row: '', column: 0 })
-  if (over && target && !isBox && target !== own?.block && isLeaf && wide) {
+  enter()
+  const isClosed = target && !isColumns(target) && !fitsBeside(blocks, target.type, target.id)
+  // Whether it can be in a column next to it.
+  const isLeaf = target && all.every((what) => fitsBeside(blocks, what, target!.id))
+  // In a column there is no place for more columns.
+  const inColumn = list.dataset.column !== undefined
+  // Not those of a cover in one of the columns.
+  const columnsIn = (element: HTMLElement) => [
+    ...element.querySelectorAll<HTMLElement>(
+      `[data-row="${element.dataset.block}"][data-column]`,
+    ),
+  ]
+  if (over && target && !isClosed && !inColumn && target !== own?.block && isLeaf && wide) {
     const box = over.getBoundingClientRect()
     const inside = y > box.top + box.height * 0.15 && y < box.bottom - box.height * 0.15
     const beside = (at: number, left: number): Drop => ({
@@ -93,8 +105,8 @@ export function look(
         if (x < box.left + edge) return beside(rtl ? 1 : 0, box.left)
         if (x > box.right - edge) return beside(rtl ? 0 : 1, box.right)
       }
-    } else if (isColumns(target) && over.querySelectorAll('[data-column]').length < 4) {
-      const columns = [...over.querySelectorAll('[data-column]')].map((element) =>
+    } else if (isColumns(target) && columnsIn(over).length < 4) {
+      const columns = columnsIn(over).map((element) =>
         element.getBoundingClientRect(),
       )
       if (rtl) columns.reverse()
@@ -109,11 +121,15 @@ export function look(
   }
 
   if (isLeaf && over && target && isColumns(target)) {
-    const column = [...over.querySelectorAll<HTMLElement>('[data-column]')].find((element) => {
+    const column = columnsIn(over).find((element) => {
       const { left, right, top, bottom } = element.getBoundingClientRect()
       return x >= left - 8 && x <= right + 8 && y >= top - 4 && y <= bottom + 4
     })
-    if (column) list = column
+    if (column) {
+      list = column
+      ;({ over, target } = overIn(list))
+      enter()
+    }
   }
   const boxes = blocksIn(list).map((element) => element.getBoundingClientRect())
   const before = boxes.findIndex(({ top, height }) => y < top + height / 2)

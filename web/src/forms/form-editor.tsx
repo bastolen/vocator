@@ -197,7 +197,7 @@ export function FormEditor({
 
   function add(type: FormAdded, place = placeAfter()) {
     const block = make(type)
-    show(insert(now.current, block, closestPlace(now.current, block.type, place)), block.id)
+    show(insert(now.current, block, closestPlace(now.current, block, place)), block.id)
     // Someone who adds a question wants to type. The menu gives the focus back to its button first.
     requestAnimationFrame(() => write(block.id, 'end') || focus(block.id))
   }
@@ -581,7 +581,7 @@ function Adder({
   const choices = useKindGroups().flatMap(({ kinds }) =>
     kinds
       .filter(
-        ({ type }) => !spot || typeof type !== 'string' || fits(type, spot),
+        ({ type }) => !spot || typeof type !== 'string' || fits([], type, spot),
       )
       .map(({ type, name, icon }) => ({
         ...{ key: typeof type === 'string' ? type : `${type.plugin}/${type.question}` },

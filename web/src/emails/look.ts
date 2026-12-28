@@ -48,6 +48,7 @@ export const groupsOf = (blocks: Block[], step: Step): Group[] =>
     .slice(0, -1)
     .map(({ id, column }) => {
       const block = find(blocks, id)!.block
+      if (block.type === 'cover') return { kind: 'cover', style: block.style, align: block.align }
       const kind = isGroup(block) ? 'section' : column === undefined ? 'columns' : 'column'
       const style =
         column !== undefined && isColumns(block) ? block.columns[column]?.style : block.style
@@ -193,6 +194,7 @@ export function replaceColors<Any extends Pick<Content, 'blocks' | 'style'>>(
   const inBlock = <Any extends Block>(block: Any): Any => {
     const next = { ...block, ...(block.style && { style: swap(block.style) }) }
     if (isGroup(next)) return { ...next, blocks: next.blocks.map(inBlock) }
+    if (next.type === 'cover') return { ...next, blocks: next.blocks.map(inBlock) }
     if (next.type === 'pattern') return next
     if (!isColumns(next)) return inText(next as Leaf) as typeof next
     const columns = next.columns.map((column) => ({

@@ -61,6 +61,7 @@ const en = {
     section: 'From the group',
     columns: 'From the columns',
     column: 'From the column',
+    cover: 'From the cover',
   },
   inPage: {
     from: {
@@ -68,6 +69,7 @@ const en = {
       section: 'From the group',
       columns: 'From the columns',
       column: 'From the column',
+      cover: 'From the cover',
     },
   },
   between: (least: string, most: string) => `Choose a number from ${least} to ${most}.`,
@@ -164,6 +166,7 @@ const nl: typeof en = {
     section: 'Van de groep',
     columns: 'Van de kolommen',
     column: 'Van de kolom',
+    cover: 'Van de omslag',
   },
   inPage: {
     from: {
@@ -171,6 +174,7 @@ const nl: typeof en = {
       section: 'Van de groep',
       columns: 'Van de kolommen',
       column: 'Van de kolom',
+      cover: 'Van de omslag',
     },
   },
   between: (least, most) => `Kies een getal van ${least} tot en met ${most}.`,

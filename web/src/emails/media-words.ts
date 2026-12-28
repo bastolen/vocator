@@ -35,9 +35,6 @@ const en = {
   overlay: 'Overlay opacity',
   overlayText: 'The higher it is, the easier it is to read the text on the picture.',
   badOverlay: 'Choose a number from 0 to 100.',
-  buttonLink: 'Button link',
-  parts: { heading: 'Heading', text: 'Text', button: 'Button' },
-  writeHere: { heading: 'Write a heading', text: 'Write your text', button: 'Button' },
 
   // Video
   videoLink: 'Video URL',
@@ -87,9 +84,6 @@ const nl: typeof en = {
   overlay: 'Dekking van de overlay',
   overlayText: 'Hoe hoger, hoe beter de tekst op de afbeelding te lezen is.',
   badOverlay: 'Kies een getal van 0 tot en met 100.',
-  buttonLink: 'Link van de knop',
-  parts: { heading: 'Kop', text: 'Tekst', button: 'Knop' },
-  writeHere: { heading: 'Schrijf een kop', text: 'Schrijf je tekst', button: 'Knop' },
 
   videoLink: 'URL van de video',
   videoLinkHint: 'De pagina waar iemand de video kan bekijken, zoals https://example.com/video',

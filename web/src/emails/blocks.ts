@@ -6,6 +6,7 @@ import {
   type Block,
   type Branch,
   type Columns,
+  type Cover,
   type Gallery,
   type Item,
   type Leaf,
@@ -36,7 +37,7 @@ export const isColumns = (block: Block): block is Columns => block.type === 'col
 export const isGroup = (block: Block): block is Section => block.type === 'section'
 
 const nextLevel = (blocks: Block[]) =>
-  leavesOf(blocks).some(({ type }) => type === 'heading' || type === 'cover') ? 2 : 1
+  leavesOf(blocks).some(({ type }) => type === 'heading') ? 2 : 1
 
 /** The first heading in an email is its title, and the ones after it are below that. */
 export function newBlock(type: Added, id: string, blocks: Block[] = []): Block {
@@ -68,8 +69,9 @@ export function newBlock(type: Added, id: string, blocks: Block[] = []): Block {
     case 'gallery':
       return { id, type, perRow: 3, pictures: [] }
     case 'cover': {
-      const level = nextLevel(blocks)
-      return { id, type, level, heading: [], text: [], button: [], link: '' }
+      // Most have a title. Whoever wants something else can take it away.
+      const heading = newBlock('heading', `${id}-1`, blocks) as Cover['blocks'][number]
+      return { id, type, blocks: [heading] }
     }
     case 'video':
       return { id, type, link: '' }
@@ -103,7 +105,7 @@ export function newBlock(type: Added, id: string, blocks: Block[] = []): Block {
 /** Puts one block in a new group. Others can go in after that. */
 export const putInGroup = (blocks: Block[], id: string, newId: string): Block[] =>
   blocks.map((block) =>
-    block.id === id && fits(block.type, { row: '' })
+    block.id === id && fits(blocks, block, { row: '' })
       ? { ...(newBlock('section', newId) as Section), blocks: [block as Section['blocks'][number]] }
       : block,
   )

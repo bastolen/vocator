@@ -1,3 +1,4 @@
+import { openCover } from './email-blocks/old-cover.ts'
 import { z } from 'zod'
 import { mostSelectors, scopeCss } from './email-css.ts'
 import { Colour, EmailStyle, Style } from './email-style.ts'
@@ -102,7 +103,8 @@ export const storable = (value: unknown): unknown => {
   )
 }
 
-const leaves = [
+/** Blocks that can be anywhere. */
+const simple = [
   z.object({
     id,
     type: z.literal('heading'),
@@ -152,14 +154,6 @@ const leaves = [
     ...{ id, type: z.literal('gallery'), style },
     perRow: z.literal(perRow),
     pictures: z.array(z.object({ picture, alt, link: Words(2000).optional() })).max(50),
-  }),
-  z.object({
-    ...{ id, type: z.literal('cover'), align, style },
-    /** Behind the text. It says nothing by itself, so it has no alt text. */
-    picture: picture.optional(),
-    overlay: z.int().min(0).max(100).optional(),
-    level: z.literal([1, 2, 3, 4, 5, 6]),
-    ...{ heading: PlainParts, text: PlainParts, button: PlainParts, link: Words(2000) },
   }),
   z.object({
     ...{ id, type: z.literal('video'), align, style },
@@ -219,7 +213,6 @@ const leaves = [
       .transform((settings) => storable(settings) as typeof settings),
   }),
 ] as const
-const Leaf = z.discriminatedUnion('type', leaves)
 
 /** The widths that a row can have: all the same, or in quarters. */
 export const layouts: Record<number, number[][]> = {
@@ -236,18 +229,48 @@ export const layouts: Record<number, number[][]> = {
   ],
   4: [[1, 1, 1, 1]],
 }
-const Columns = z.object({
-  id,
-  type: z.literal('columns'),
-  style,
-  columns: z
-    .array(z.object({ width: z.number(), style, blocks: z.array(Leaf).max(500) }))
-    .refine((columns) =>
-      layouts[columns.length]?.some((widths) =>
-        widths.every((width, index) => width === columns[index]!.width),
+const columnsOf = <Inside extends z.ZodType>(block: Inside) =>
+  z.object({
+    id,
+    type: z.literal('columns'),
+    style,
+    columns: z
+      .array(z.object({ width: z.number(), style, blocks: z.array(block).max(500) }))
+      .refine((columns) =>
+        layouts[columns.length]?.some((widths) =>
+          widths.every((width, index) => width === columns[index]!.width),
+        ),
       ),
-    ),
-})
+  })
+
+const InCover = z.discriminatedUnion('type', [
+  ...simple,
+  columnsOf(z.discriminatedUnion('type', simple)),
+])
+/** Blocks on a picture. Everything can be in it, except a group, a synced pattern or another cover. */
+const Cover = z
+  .object({
+    ...{ id, type: z.literal('cover'), align, style },
+    /** Behind the blocks. It says nothing by itself, so it has no alt text. */
+    picture: picture.optional(),
+    overlay: z.int().min(0).max(100).optional(),
+    blocks: z.array(InCover).max(500).optional(),
+    /** What a cover had before it had blocks. Theme files can still have these. */
+    level: z.literal([1, 2, 3, 4, 5, 6]).optional(),
+    ...{ heading: PlainParts.optional(), text: PlainParts.optional() },
+    ...{ button: PlainParts.optional(), link: Words(2000).optional() },
+  })
+  .refine(({ blocks, level }) => blocks ?? level, { path: ['blocks'], message: 'Needs blocks', abort: true })
+  .transform(({ level, heading, text, button, link, ...cover }) => {
+    const { blocks, ...rest } = cover
+    if (blocks) return { ...rest, blocks }
+    const opened = openCover({ ...rest, level, heading, text, button, link })
+    return opened as typeof rest & { blocks: z.infer<typeof InCover>[] }
+  })
+
+const leaves = [...simple, Cover] as const
+const Leaf = z.discriminatedUnion('type', leaves)
+const Columns = columnsOf(Leaf)
 /** A box around blocks. People see it as a group. */
 const Section = z.object({
   id,
@@ -394,7 +417,6 @@ export interface Problem {
     | 'gone'
     | 'pattern'
     | 'alt'
-    | 'button'
     | 'summary'
     | 'network'
     | 'name'
@@ -455,20 +477,23 @@ const isField = ({ type }: Part) => type === 'field'
 const isEmpty = (parts: Part[]) =>
   parts.every((part) => part.type === 'text' && part.text.trim() === '')
 
-/** The blocks with what is in the groups, but not what is in columns. */
-const outOfGroups = (blocks: Block[]): Block[] =>
-  blocks.flatMap((block): Block[] =>
-    block.type === 'section' ? [block, ...block.blocks] : [block],
-  )
+/** The lists of blocks that are in a block. */
+const listsIn = (block: Block): Block[][] =>
+  block.type === 'columns'
+    ? block.columns.map(({ blocks }) => blocks)
+    : block.type === 'section' || block.type === 'cover'
+      ? [block.blocks]
+      : []
 
-/** Every block with something to show, also those in columns and groups. */
+/** Every block from top to bottom, also those in columns, groups and covers. */
+export const everyBlock = (blocks: Block[]): Block[] =>
+  blocks.flatMap((block) => [block, ...listsIn(block).flatMap(everyBlock)])
+
+/** Every block with something to show. A cover is one too, for its picture. */
 export const leavesOf = (blocks: Block[]): Leaf[] =>
-  outOfGroups(blocks).flatMap((block) =>
-    block.type === 'columns'
-      ? block.columns.flatMap(({ blocks }) => blocks)
-      : block.type === 'section' || block.type === 'pattern'
-        ? []
-        : [block],
+  everyBlock(blocks).filter(
+    (block): block is Leaf =>
+      block.type !== 'columns' && block.type !== 'section' && block.type !== 'pattern',
   )
 
 /** The ids of the synced patterns, one for every place. */
@@ -481,6 +506,7 @@ export function duplicate(block: Block, newId: () => string): Block {
   const id = newId()
   const copy = <Any extends Block>(blocks: Any[]) => blocks.map((one) => duplicate(one, newId))
   if (block.type === 'section') return { ...block, id, blocks: copy(block.blocks) }
+  if (block.type === 'cover') return { ...block, id, blocks: copy(block.blocks) }
   if (block.type !== 'columns') return { ...block, id }
   return {
     ...block,
@@ -501,11 +527,7 @@ export const expand = (blocks: Block[], known: ReadonlyMap<string, Block[]>): Bl
     return inside.map((one) => duplicate<Block>(one, () => `${block.id.slice(0, 32)}-${++count}`))
   })
 
-/** Also what is in columns and groups. */
-const countBlocks = (blocks: Block[]) =>
-  outOfGroups(blocks).filter(({ type }) => type === 'columns' || type === 'section').length +
-  leavesOf(blocks).length +
-  patternsIn(blocks).length
+const countBlocks = (blocks: Block[]) => everyBlock(blocks).length
 
 /** The styles of the email, its groups and its blocks. */
 export const stylesOf = (
@@ -513,14 +535,11 @@ export const stylesOf = (
   email?: EmailStyle,
 ): (Omit<Style, 'width'> | undefined)[] => [
   email,
-  ...outOfGroups(blocks).flatMap((block) =>
+  ...everyBlock(blocks).flatMap((block) =>
     block.type === 'columns'
       ? [block.style, ...block.columns.map(({ style }) => style)]
-      : block.type === 'section'
-        ? [block.style]
-        : [],
+      : [block.style],
   ),
-  ...leavesOf(blocks).map(({ style }) => style),
 ]
 
 export type Image = Extract<Leaf, { type: 'image' }>
@@ -546,19 +565,18 @@ export const textOf = (block: Leaf): Part[] =>
   block.type === 'spacer' ||
   block.type === 'social' ||
   block.type === 'plugin' ||
+  block.type === 'cover' ||
   isPicture(block)
     ? []
-    : block.type === 'cover'
-      ? [...block.heading, ...block.text, ...block.button]
-      : block.type === 'text' || block.type === 'quote'
-        ? block.lines.flatMap(({ text }) => text)
-        : block.type === 'list'
-          ? block.items.flatMap(({ text }) => text)
-          : block.type === 'table'
-            ? [...(block.caption ?? []), ...block.rows.flat(2)]
-            : block.type === 'details'
-              ? [...block.summary, ...block.lines.flatMap(({ text }) => text)]
-              : block.text
+    : block.type === 'text' || block.type === 'quote'
+      ? block.lines.flatMap(({ text }) => text)
+      : block.type === 'list'
+        ? block.items.flatMap(({ text }) => text)
+        : block.type === 'table'
+          ? [...(block.caption ?? []), ...block.rows.flat(2)]
+          : block.type === 'details'
+            ? [...block.summary, ...block.lines.flatMap(({ text }) => text)]
+            : block.text
 
 export type List = Extract<Leaf, { type: 'list' }>
 export type Quote = Extract<Leaf, { type: 'quote' }>
@@ -590,18 +608,12 @@ export const startOf = ({ items, start, reversed }: List) =>
   start ?? (reversed ? nest(items).length : 1)
 
 function pictureProblems(
-  block: Image | Gallery | Cover | Video,
+  block: Image | Gallery | Video,
   knownFields?: KnownFields,
 ): Problem[] {
   const { id: at, type } = block
   const pictures = picturesIn(block)
   if (!pictures.length) return [{ at, problem: 'picture' }]
-  if (type === 'cover') {
-    const { button, link } = block
-    if (isEmpty(button)) return link.trim() ? [{ at, problem: 'button' }] : []
-    const problem = linkProblem(link.trim(), knownFields)
-    return problem ? [{ at: `${at}-link`, problem }] : []
-  }
   return pictures.flatMap(({ alt, link }, index): Problem[] => {
     const place = type === 'gallery' ? { place: index + 1 } : {}
     const isLink = type === 'video' || Boolean(link?.trim())
@@ -645,13 +657,13 @@ export function findProblems(
 export function findBlockProblems(blocks: Block[], known?: KnownFields): Problem[] {
   const problems: Problem[] = []
   if (!blocks.length) problems.push({ at: 'blocks', problem: 'empty' })
-  for (const block of outOfGroups(blocks)) {
-    if (block.type === 'columns' && block.columns.every(({ blocks }) => !blocks.length))
+  for (const block of everyBlock(blocks)) {
+    const lists = listsIn(block)
+    if (block.type === 'cover' && !block.picture)
+      problems.push({ at: block.id, problem: 'picture' })
+    else if (lists.length && lists.every((list) => !list.length))
       problems.push({ at: block.id, problem: 'empty' })
-    if (block.type === 'section') {
-      if (!block.blocks.length) problems.push({ at: block.id, problem: 'empty' })
-      continue
-    }
+    if (lists.length || block.type === 'pattern') continue
     for (const leaf of leavesOf([block])) {
       if (leaf.type === 'line' || leaf.type === 'spacer') continue
       if (leaf.type === 'plugin') {
@@ -660,8 +672,10 @@ export function findBlockProblems(blocks: Block[], known?: KnownFields): Problem
         if (wrong) problems.push({ at: leaf.id, ...wrong })
         continue
       }
-      if (isPicture(leaf) || leaf.type === 'cover') problems.push(...pictureProblems(leaf, known))
-      if (isPicture(leaf)) continue
+      if (isPicture(leaf)) {
+        problems.push(...pictureProblems(leaf, known))
+        continue
+      }
       if (leaf.type === 'social') {
         if (!leaf.links.length) problems.push({ at: leaf.id, problem: 'network' })
         if (leaf.links.some(({ name }) => !name.trim()))
