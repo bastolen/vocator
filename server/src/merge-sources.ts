@@ -1,6 +1,7 @@
 import type { Database } from '@vocator/plugin-kit/server'
 import { Router } from 'express'
 import type { Kysely } from 'kysely'
+import { z } from 'zod'
 import { readFields, type ContactField } from './contact-fields.ts'
 import type { KnownFields, Person } from './email-content.ts'
 import { guard } from './guards.ts'
@@ -101,10 +102,7 @@ export async function readKnown(
   ofPlugins: MergeSource[],
 ): Promise<KnownFields> {
   const sources = await readSources(db, ofPlugins)
-  return {
-    sources: new Set(sources.map(({ id }) => id)),
-    ids: new Set(sources.flatMap(({ fields }) => fields.map(({ id }) => id))),
-  }
+  return { ids: new Set(sources.flatMap(({ fields }) => fields.map(({ id }) => id))) }
 }
 
 /** The made-up person of previews and tests. */
@@ -124,11 +122,24 @@ const reader = guard(({ user }) => {
   if (!user.may('emails.view') && !user.may('patterns.view')) throw notAllowed()
 })
 
-/** What the editor offers, at `/auth/api/merge-sources`. */
-export function mergeSourcesRouter(db: Kysely<Database>, ofPlugins: MergeSource[]) {
+const For = z.object({ campaign: z.uuid().optional() })
+
+/**
+ * What the editor offers, at `/auth/api/merge-sources`. For an email in a campaign, that is also what
+ * comes with the start of it.
+ */
+export function mergeSourcesRouter(
+  db: Kysely<Database>,
+  ofPlugins: MergeSource[],
+  ofCampaign: (id: string) => Promise<MergeSource[]>,
+) {
   const router = Router()
-  router.get('/', reader, async (_request, response) => {
-    const sources = await readSources(db, ofPlugins)
+  router.get('/', reader, async ({ user, query }, response) => {
+    const { campaign } = For.parse(query)
+    const sources = [
+      ...(campaign && user.may('campaigns.view') ? await ofCampaign(campaign) : []),
+      ...(await readSources(db, ofPlugins)),
+    ]
     response.json(
       sources.map((source) => ({
         ...source,

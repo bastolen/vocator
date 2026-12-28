@@ -14,11 +14,18 @@ export const fieldId = '[a-z][a-z0-9-]*:[a-z][a-z0-9_]*(?:\\.value)?'
 /** What is known about someone who gets the email, such as their `contact:first_name`. */
 export type Person = Record<string, string | undefined>
 
-/** What a merge tag can be now. Fields can be deleted, and plugins with a source can be gone. */
+/** What a merge tag can be now. Without any, there is no place for merge tags at all. */
 export interface KnownFields {
   ids: ReadonlySet<string>
-  sources: ReadonlySet<string>
 }
+
+/**
+ * Whether nothing can fill in this field. The fields of a contact and of the email itself are always
+ * there. Another one can come with a campaign or from a plugin, and without that people read the
+ * words for an empty field.
+ */
+const isMissing = (id: string, { ids }: KnownFields) =>
+  !ids.has(id) && (/^(contact|email):/.test(id) || !ids.size)
 
 /** PostgreSQL cannot keep these in JSON: a zero, and half of a character that takes two. */
 export const Words = (most: number) =>
@@ -419,7 +426,7 @@ export function linkProblem(
   if (start !== link && !/^https?:\/\/[^\s/?#\\]+[/?#]/i.test(start!)) return 'link-field'
   const bare = withoutFields(link)
   if (bare.includes('{{')) return 'tag'
-  if (known && [...link.matchAll(fieldInText)].some(([, id]) => !known.ids.has(id!))) return 'tag'
+  if (known && [...link.matchAll(fieldInText)].some(([, id]) => isMissing(id!, known))) return 'tag'
   const isGood = /^(https?:\/\/[^\s/]\S*|mailto:[^\s@]+@\S+|tel:\+?\d[\d().-]*)$/i.test(bare)
   return isGood && URL.canParse(bare) ? undefined : 'link'
 }
@@ -439,8 +446,6 @@ export interface Problem {
     | 'link-field'
     /** Something such as {{nobody}}, which is not a merge tag. It is in `detail`. */
     | 'tag'
-    /** A field of a source that is not there, such as one of a plugin. It is in `detail`. */
-    | 'source'
     | 'address'
     | 'code'
     | 'picture'
@@ -481,12 +486,9 @@ const firstWrong = (parts: { link?: string }[], known?: KnownFields) =>
 
 type WrongTag = Pick<Problem, 'problem' | 'detail'>
 
-/** What is wrong with a field that nothing can fill in now. */
-function wrongField(id: string, known?: KnownFields): WrongTag | undefined {
-  if (!known || known.ids.has(id)) return
-  const hasSource = known.sources.has(id.slice(0, id.indexOf(':')))
-  return { problem: hasSource ? 'tag' : 'source', detail: `{{${id}}}` }
-}
+/** What is wrong with a field that nothing can fill in. */
+const wrongField = (id: string, known?: KnownFields): WrongTag | undefined =>
+  known && isMissing(id, known) ? { problem: 'tag', detail: `{{${id}}}` } : undefined
 
 /** The first tag in a text that is not a merge tag. The editor makes fields of the others. */
 const wrongTag = (parts: Part[], known?: KnownFields): WrongTag | undefined =>

@@ -33,6 +33,7 @@ Your function in `server.ts` gets:
 | `addEmailPattern('new-course', { … })` | Adds [a pattern to the email editor](email-blocks.md#patterns) |
 | `addFormQuestion('mood', { … })` | Adds [a question for forms](form-questions.md) |
 | `addFormAction('card', …)` | Adds [something that happens after someone sent a form](form-actions.md) |
+| `addCampaignStep('call', { … })` | Adds [a step for campaigns](campaign-steps.md) |
 | `addSpamCheck('links', …)` | Adds [a check for spam](form-questions.md#look-for-spam) in what people send with a form |
 | `addContactField({ … })` | Adds [a field to contacts](contacts.md#add-a-field) |
 | `addContactEvent(db, { … })` | Adds something to [the timeline of a contact](contacts.md#add-to-the-timeline) |

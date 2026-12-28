@@ -363,6 +363,7 @@ test('a plugin draws and reads a question in a form, and looks for spam', async 
 const card = { key: 'card', title: 'Card' }
 const question = { key: 'scale', title: 'Scale', base: 'number' }
 const greet = { key: 'greet', title: 'Greet', description: 'Greet someone.' }
+const step = { key: 'call', title: 'Call' }
 test.each([
   ['a key twice', { permissions: [greet, greet] }, '"greet" is there twice'],
   ['a strange key', { permissions: [{ ...greet, key: '../users' }] }, 'cannot be the key'],
@@ -400,6 +401,18 @@ test.each([
     'a question with a strange answer',
     { questions: [{ ...question, base: 'stars' }] },
     'There is no type "stars" for the question "scale"',
+  ],
+  [
+    'a step without a title',
+    { campaignSteps: [{ ...step, title: '' }] },
+    'The step "call" has no title',
+  ],
+  ['a step twice', { campaignSteps: [step, step] }, 'The step "call" is there twice'],
+  ['a strange step', { campaignSteps: [{ ...step, key: '../x' }] }, 'cannot be the key of a step'],
+  [
+    'a step for no permission',
+    { campaignSteps: [{ ...step, permission: 'view' }] },
+    'no permission "view" for the step "call"',
   ],
   ['a part without a title', { parts: [{ ...part, title: '' }] }, 'The part "orders" has no title'],
   ['a part twice', { parts: [part, part] }, 'The part "orders" is there twice'],
@@ -742,6 +755,41 @@ test('a plugin adds a question to forms', async () => {
   const form = await (await after(path)).json()
   expect(form.published.blocks[0].settings).toEqual({ low: 'Bad', high: 'Good' })
   expect((await publish(after)).status).toBe(400)
+})
+
+test('a plugin adds a step to campaigns', async () => {
+  const send = await startApp()
+  const [plugin] = await (await send('/auth/api/plugins')).json()
+  expect(plugin.campaignSteps).toMatchObject([{ key: 'greet', permission: 'hello.greet' }])
+  const json = { name: 'Greetings', start: { type: 'form' } }
+  const { id } = await (await send('/auth/api/campaigns', { json })).json()
+  const path = `/auth/api/campaigns/${id}`
+  const { revision } = await (await send(path)).json()
+  const from = [revision]
+  const save = async (words: string, send: Awaited<ReturnType<typeof startApp>>) => {
+    const greet = { id: 'greet', type: 'hello:greet', kind: 'Greet', pluginName: 'Hello' }
+    const steps = [{ ...greet, settings: { words } }]
+    const to = crypto.randomUUID().replaceAll('-', '')
+    const json = { content: { format: 1, start: { type: 'form' }, steps }, from, to }
+    const { problems } = await (await send(path, { method: 'PUT', json })).json()
+    from.push(to)
+    return problems.filter(({ at }: { at: string }) => at === 'greet')
+  }
+  expect(await save('', send)).toEqual([
+    {
+      ...{ at: 'greet', problem: 'own', detail: 'Write what to say.' },
+      details: { nl: 'Schrijf wat je wilt zeggen.' },
+    },
+  ])
+  expect(await save('Hi', send)).toEqual([])
+
+  // Without the plugin the step stays, with what someone wrote.
+  removePlugin(pluginsDir, 'vocator-plugin-hello')
+  onTestFinished(() => addPlugin(pluginsDir, `./${relative('.', helloDir)}`))
+  const after = await startApp()
+  expect(await save('Hi', after)).toEqual([{ at: 'greet', problem: 'plugin', detail: 'Hello' }])
+  const { draft } = await (await after(path)).json()
+  expect(draft.steps[0].settings).toEqual({ words: 'Hi' })
 })
 
 test('a plugin brings patterns, also with its own blocks', async () => {
@@ -1371,7 +1419,7 @@ test('a plugin sends emails, fills in its own fields, and can hold an email back
   })
 }, 30_000)
 
-test('a plugin adds a source of merge tags, and emails know when it is gone', async () => {
+test('a plugin adds a source of merge tags, and an email can keep it without the plugin', async () => {
   addPlugin(
     pluginsDir,
     makePackage('events', { vocator: { id: 'events', title: 'Events', mergeSources: [event] } }),
@@ -1399,11 +1447,8 @@ test('a plugin adds a source of merge tags, and emails know when it is gone', as
   expect(await page.text()).toContain('Wheel throwing')
 
   removePlugin(pluginsDir, 'events')
-  const detail = '{{event:title}}'
-  expect((await email(await startApp())).problems).toEqual([
-    { at: 'subject', problem: 'source', detail },
-    { at: 'a', problem: 'source', detail },
-  ])
+  // People then read the words for an empty field.
+  expect((await email(await startApp())).problems).toEqual([])
 })
 
 test.each([

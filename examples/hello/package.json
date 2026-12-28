@@ -81,6 +81,16 @@
         "base": "number"
       }
     ],
+    "campaignSteps": [
+      {
+        "key": "greet",
+        "title": "Say hello",
+        "titles": {
+          "nl": "Hallo zeggen"
+        },
+        "permission": "greet"
+      }
+    ],
     "spamChecks": [
       {
         "key": "links",

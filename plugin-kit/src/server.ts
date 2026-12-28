@@ -294,6 +294,45 @@ export interface FormTools {
   text(text: string): string
 }
 
+/** Something that a campaign needs. Vocator warns before someone deletes it. */
+export interface CampaignUse {
+  type: 'email' | 'form' | 'field'
+  /** The id of an email or a form. For a field, the name in a merge tag, such as `contact:birthdate`. */
+  id: string
+}
+
+/** What someone still has to do in a step, and the same in other languages. */
+export interface CampaignStepProblem {
+  text: string
+  texts?: Record<string, string>
+}
+
+/** What a step of a campaign gets to look at its settings. */
+export interface CampaignStepTools {
+  db: Kysely<Database>
+  /**
+   * What the step can use: what came with the start, such as `entry:course` for an answer in a form,
+   * and the fields of the contact, such as `contact:city`. The type is one of a contact field.
+   */
+  fields: { id: string; title: string; type?: string }[]
+}
+
+/**
+ * What a step of a plugin in campaigns does on the server. How it looks on the canvas is in
+ * `screen.tsx`. The steps of Vocator itself are made with this too.
+ */
+export interface CampaignStep<Settings = unknown> {
+  /** Checks what is stored, such as a Zod schema. It also has to take what is not finished yet. */
+  settings: { parse(value: unknown): Settings }
+  /** What someone still has to do in this step. */
+  findProblems?(
+    settings: Settings,
+    tools: CampaignStepTools,
+  ): CampaignStepProblem[] | Promise<CampaignStepProblem[]>
+  /** The emails, forms and fields that it needs. */
+  uses?(settings: Settings): CampaignUse[]
+}
+
 /** An entry that a spam check looks at. */
 export interface FormVisit {
   form: { id: string; name: string }
@@ -813,6 +852,8 @@ export interface PluginContext {
   addFormQuestion<Settings>(key: string, question: FormQuestion<Settings>): void
   /** Adds something that can happen after someone sent a form, by its key under `formActions`. */
   addFormAction(key: string, run: FormActionRun): void
+  /** Adds a step to campaigns. Its key is one under `campaignSteps` in the package.json. */
+  addCampaignStep<Settings>(key: string, step: CampaignStep<Settings>): void
   /** Looks for spam in the entries of forms, by its key under `spamChecks` in the package.json. */
   addSpamCheck(key: string, check: SpamCheck): void
 }

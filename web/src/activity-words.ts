@@ -400,6 +400,22 @@ const en = {
           ? `${who} chose that entries of the form ${what} are deleted after ${plural('en', Number(days), { one: '1 day', other: `${days} days` })}`
           : `${who} chose that entries of the form ${what} stay for good`,
     },
+    'campaign.made': {
+      label: 'Campaign made',
+      sentence: (who, what) => `${who} made the campaign ${what}`,
+    },
+    'campaign.copied': {
+      label: 'Campaign copied',
+      sentence: (who, what) => `${who} made the campaign ${what} as a copy`,
+    },
+    'campaign.renamed': {
+      label: 'Campaign renamed',
+      sentence: (who, what) => `${who} renamed the campaign ${what}`,
+    },
+    'campaign.deleted': {
+      label: 'Campaign deleted',
+      sentence: (who, what) => `${who} deleted the campaign ${what}`,
+    },
     'page.made': {
       label: 'Landing page made',
       sentence: (who, what) => `${who} made the landing page ${what}`,
@@ -969,6 +985,22 @@ const nl: typeof en = {
         days
           ? `${who} koos dat inzendingen van het formulier ${what} na ${plural('nl', Number(days), { one: '1 dag', other: `${days} dagen` })} worden verwijderd`
           : `${who} koos dat inzendingen van het formulier ${what} altijd blijven`,
+    },
+    'campaign.made': {
+      label: 'Campagne gemaakt',
+      sentence: (who, what) => `${who} heeft de campagne ${what} gemaakt`,
+    },
+    'campaign.copied': {
+      label: 'Campagne gekopieerd',
+      sentence: (who, what) => `${who} heeft de campagne ${what} als kopie gemaakt`,
+    },
+    'campaign.renamed': {
+      label: 'Campagne hernoemd',
+      sentence: (who, what) => `${who} heeft de campagne ${what} hernoemd`,
+    },
+    'campaign.deleted': {
+      label: 'Campagne verwijderd',
+      sentence: (who, what) => `${who} heeft de campagne ${what} verwijderd`,
     },
     'page.made': {
       label: 'Landingspagina gemaakt',

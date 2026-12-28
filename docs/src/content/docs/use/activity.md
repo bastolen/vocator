@@ -25,6 +25,7 @@ The newest entries are at the top, and you can filter on a person, a kind of ent
 - Contact fields and their groups that were made, changed, moved or deleted
 - Duplicate rules that were made, changed or deleted
 - Segments that were made, changed, copied or deleted, but not who was added or removed by hand
+- [Campaigns](campaigns.md) that were made, copied, renamed or deleted, but not every change to a draft
 - Emails that were made, copied, published, put back, tested, sent to a contact or deleted, but not every change to a
   draft, and not who got them
 - Patterns that were made, renamed, published or deleted

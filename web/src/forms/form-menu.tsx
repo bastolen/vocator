@@ -14,6 +14,7 @@ import {
 } from '@vocator/ui-kit'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import { CampaignUses } from '../campaigns/uses.tsx'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { formWords } from './words.ts'
@@ -104,6 +105,7 @@ export function FormMenu({ form, beforeCopy, onRenamed, onDeleted }: Props) {
               {text.deleteText} <Uses id={id} />
             </>
           )}
+          <CampaignUses type="form" id={id} />
         </DeleteDialog>
       )}
     </>

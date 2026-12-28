@@ -2,6 +2,7 @@ import {
   BrowserIcon,
   CopyIcon,
   EnvelopeSimpleIcon,
+  FlowArrowIcon,
   FunnelSimpleIcon,
   GaugeIcon,
   ListChecksIcon,
@@ -81,6 +82,12 @@ export function useMenu(plugins: Plugin[]): MenuCategory[] {
       title: text.segments,
       items: may('segments.view')
         ? [{ to: '/segments', title: text.segments, icon: FunnelSimpleIcon }]
+        : [],
+    },
+    {
+      title: text.campaigns,
+      items: may('campaigns.view')
+        ? [{ to: '/campaigns', title: text.campaigns, icon: FlowArrowIcon }]
         : [],
     },
     {

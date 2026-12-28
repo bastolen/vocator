@@ -156,6 +156,26 @@ export const corePermissions: PermissionGroup[] = [
     ],
   },
   {
+    ...{ id: 'campaigns', title: 'Campaigns', titles: { nl: 'Campagnes' }, plugin: false },
+    permissions: [
+      {
+        ...{ key: 'campaigns.view', ...usualTitles.view!, owned: false },
+        description: 'See every campaign and its steps.',
+        descriptions: { nl: 'Alle campagnes en hun stappen zien.' },
+      },
+      {
+        ...{ key: 'campaigns.edit', ...usualTitles.edit!, owned: false, needs: 'campaigns.view' },
+        description: 'Make, change and copy campaigns.',
+        descriptions: { nl: 'Campagnes maken, wijzigen en kopiëren.' },
+      },
+      {
+        ...{ key: 'campaigns.delete', ...usualTitles.delete!, owned: false, needs: 'campaigns.view' },
+        description: 'Delete campaigns for good.',
+        descriptions: { nl: 'Campagnes definitief verwijderen.' },
+      },
+    ],
+  },
+  {
     ...{ id: 'emails', title: 'Emails', titles: { nl: 'E-mails' }, plugin: false },
     permissions: [
       {

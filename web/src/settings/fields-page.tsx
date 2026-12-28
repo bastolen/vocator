@@ -30,6 +30,7 @@ import {
   type MenuItem,
 } from '@vocator/ui-kit'
 import { useId, useState, type ReactNode } from 'react'
+import { CampaignUses } from '../campaigns/uses.tsx'
 import type { FieldGroup } from '../../../server/src/contact-field-groups.ts'
 import { DragHandle, DragShown } from '../drag.tsx'
 import { FieldForm, GroupChoice } from '../fields/field-form.tsx'
@@ -687,6 +688,7 @@ function DeleteField({
       {problem ?? (
         <>
           {text.filled(contacts, number(contacts))} {text.deleteText(number(days))}
+          <CampaignUses type="field" id={`contact:${field.name}`} />
         </>
       )}
     </DeleteDialog>

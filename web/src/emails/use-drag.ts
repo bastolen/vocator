@@ -145,18 +145,24 @@ export function useDrag<Kind = Added>({
   canvas,
   scroller,
   blocks,
+  lookAt = look,
+  sideways,
   onDrop,
 }: {
   canvas: { current: HTMLElement | null }
   /** What is around the canvas. It scrolls, unless the whole page does. */
   scroller: { current: HTMLElement | null }
   blocks: Node[]
+  /** Finds where something lands, for blocks that are not under each other. */
+  lookAt?: typeof look
+  /** For a canvas that goes from left to right. It then scrolls at the sides. */
+  sideways?: boolean
   onDrop: (what: Dragged<Kind>, to: Target) => void
 }) {
   const drag = useRef<Drag>(undefined)
   const [shown, setShown] = useState<{ drag: Drag; x: number; y: number; drop?: Drop }>()
-  const now = useRef({ blocks, onDrop })
-  now.current = { blocks, onDrop }
+  const now = useRef({ blocks, onDrop, lookAt })
+  now.current = { blocks, onDrop, lookAt }
 
   useEffect(() => {
     const at = { x: 0, y: 0 }
@@ -164,13 +170,23 @@ export function useDrag<Kind = Added>({
 
     function update() {
       const { x, y } = at
-      const drop = look(canvas.current!, now.current.blocks, drag.current!, x, y)
+      const drop = now.current.lookAt(canvas.current!, now.current.blocks, drag.current!, x, y)
       setShown({ drag: drag.current!, x, y, drop })
     }
     /** Scrolls while someone holds a block near the top or the bottom. */
     function scroll() {
       if (!drag.current?.moving) return
       const own = scroller.current!
+      if (sideways) {
+        const { left, right } = own.getBoundingClientRect()
+        const by = at.x > right - 40 ? 10 : at.x < left + 40 ? -10 : 0
+        if (by) {
+          own.scrollBy(by, 0)
+          update()
+        }
+        frame = requestAnimationFrame(scroll)
+        return
+      }
       const scrolls = getComputedStyle(own).overflowY === 'auto'
       const { left, right, top, bottom } = own.getBoundingClientRect()
       const [first, last] = scrolls ? [top + 40, bottom - 40] : [90, innerHeight - 70]
@@ -211,7 +227,8 @@ export function useDrag<Kind = Added>({
       addEventListener('click', ignore, { capture: true, once: true })
       setTimeout(() => removeEventListener('click', ignore, { capture: true }))
       if (event?.type !== 'pointerup') return
-      const drop = look(canvas.current!, now.current.blocks, last, event.clientX, event.clientY)
+      const { lookAt, blocks } = now.current
+      const drop = lookAt(canvas.current!, blocks, last, event.clientX, event.clientY)
       if (drop) now.current.onDrop(last.what as Dragged<Kind>, drop.to)
     }
     const escape = (event: KeyboardEvent) => {
@@ -230,7 +247,7 @@ export function useDrag<Kind = Added>({
       removeEventListener('pointercancel', stop)
       removeEventListener('keydown', escape, true)
     }
-  }, [canvas, scroller])
+  }, [canvas, scroller, sideways])
 
   const grab = (event: ReactPointerEvent, what: Dragged<Kind>, label: string) => {
     if (event.button) return
