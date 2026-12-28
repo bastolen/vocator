@@ -131,6 +131,11 @@ People find **Event title** in the list under **Event**, and the tag is `{{event
 preview and a test show for the made-up person. A key has small letters, numbers and `-`, and a name has small letters, numbers and `_`. Both
 start with a letter. You cannot use `contact`, `email`, `entry` or the key of another plugin.
 
+With `"pages": true` next to the key, [landing pages](../use/pages.md#personal-pages) can use the source too. Everyone who
+has the link from an email then sees the values, also when someone forwards it. So only do this for what is not
+sensitive. Vocator asks your server again at every visit. After an error or two seconds, visitors see the words for when
+it is empty.
+
 When someone removes your plugin, emails keep the tag, and people read the words for when it is empty.
 
 Your server says what they are for a contact:

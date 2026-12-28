@@ -20,11 +20,11 @@ import { fail } from './errors.ts'
 import { finish, keepHtml, lockHtml } from './finished-html.ts'
 import { guard } from './guards.ts'
 import { previewHeaders } from './headers.ts'
-import { readKnown } from './merge-sources.ts'
+import { readKnown, readPageKnown } from './merge-sources.ts'
 import { withSources } from './old-fields.ts'
 import { newPage } from './page-content.ts'
 import { findMissingForms } from './page-forms.ts'
-import { findPagePluginProblems, limitsOf } from './page-plugins.ts'
+import { findPagePluginProblems, isOnlyForPages, limitsOf } from './page-plugins.ts'
 import { makePage, renewPages } from './pages.ts'
 import { notAllowed } from './permissions.ts'
 import { findGone, keepPatternPictures, keepPictures } from './pictures.ts'
@@ -126,13 +126,14 @@ export function patternsRouter({ db, allow, maker }: Options) {
       .orderBy((row) => row.fn('lower', ['patterns.name']))
       .orderBy('patterns.id')
       .execute()
+    const onPages = await readPageKnown(db, maker.plugins.sources)
     const uses = await findUses(db)
     const count = (id: string, is: (use: Use) => boolean) =>
       new Set(uses.flatMap((use) => (use.pattern === id && is(use) ? [use.id] : []))).size
     response.json(
       patterns.map(({ blocks, ...pattern }) => ({
         ...pattern,
-        ...limitsOf(blocks ?? [], maker.plugins),
+        ...limitsOf(blocks ?? [], maker.plugins, onPages),
         emails: count(pattern.id, isEmail),
         pages: count(pattern.id, isPage),
       })),
@@ -167,6 +168,7 @@ export function patternsRouter({ db, allow, maker }: Options) {
   // Before the routes with an id. These came with a theme or a plugin, and nobody can change them.
   router.get('/ready', allow('patterns.view'), async ({ user }, response) => {
     const patterns = await listReady(db, maker.plugins.patterns)
+    const onPages = await readPageKnown(db, maker.plugins.sources)
     response.json(
       patterns
         .filter(({ needs }) => needs.every((permission) => user.may(permission)))
@@ -176,7 +178,7 @@ export function patternsRouter({ db, allow, maker }: Options) {
             ...blocks.map(({ type }) => type),
             ...(leavesOf(blocks).some(({ type }) => type === 'cover') ? ['cover'] : []),
           ],
-          ...limitsOf(blocks, maker.plugins),
+          ...limitsOf(blocks, maker.plugins, onPages),
         })),
     )
   })
@@ -205,7 +207,7 @@ export function patternsRouter({ db, allow, maker }: Options) {
   async function sendPreview(response: Response, content: Content) {
     // In an email, a menu would not show.
     const { theme, style, blocks } = content
-    const { html } = limitsOf(blocks, maker.plugins).onlyPages
+    const { html } = isOnlyForPages(blocks, maker.plugins)
       ? await makePage(db, { ...newPage('', 'en'), theme, style, blocks }, maker.plugins)
       : await finish(db, content, await themeOf(db, content), maker)
     response.set(previewHeaders).type('html').send(fillHtml(html, {}))
@@ -368,7 +370,7 @@ export function patternsRouter({ db, allow, maker }: Options) {
           throw notAllowed()
         }
         const inEmail = uses.some((use) => isEmail(use) || use.kind === 'template')
-        if (inEmail && limitsOf(content.blocks, maker.plugins).onlyPages) throw onlyForPages()
+        if (inEmail && isOnlyForPages(content.blocks, maker.plugins)) throw onlyForPages()
       }
       // Someone can fill in the rest of a normal one in each email.
       else if (!content.blocks.length) throw notFinished()
@@ -593,7 +595,7 @@ export async function findPatternProblems(
     if (block.type !== 'pattern') continue
     const inside = patterns.get(block.pattern)
     if (!inside) problems.push({ at: block.id, problem: 'pattern' })
-    else if (limitsOf(inside, plugins).onlyPages) {
+    else if (isOnlyForPages(inside, plugins)) {
       problems.push({ at: block.id, problem: 'only-pages' })
     }
     else {
@@ -622,7 +624,11 @@ async function checkSynced(db: Kysely<Database>, content: PatternContent, { plug
   const known = await readKnown(db, plugins.sources)
   if (findBlockProblems(content.blocks, known).length) throw notFinished()
   if ((await pluginProblemsOf(content.blocks, plugins)).length) throw notFinished()
-  const { onlyPages, onlyEmails } = limitsOf(content.blocks, plugins)
+  const { onlyPages, onlyEmails } = limitsOf(
+    content.blocks,
+    plugins,
+    await readPageKnown(db, plugins.sources),
+  )
   if (onlyPages && onlyEmails) throw nowhere()
 }
 

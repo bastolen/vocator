@@ -88,6 +88,16 @@ export const pageHeaders = (styles: string, plugins: PageNeeds) => ({
 })
 
 /**
+ * For a landing page with a code in its address, on top of `pageHeaders`. It can have the details of
+ * one person in it, and the address is secret, so nothing may keep it or pass it on.
+ */
+export const personalHeaders = {
+  'Referrer-Policy': 'same-origin',
+  'Cache-Control': 'private, no-store',
+  'X-Robots-Tag': 'noindex, nofollow, noarchive',
+}
+
+/**
  * For an email in the browser of who got it. Its links work and open next to it, and its pictures can
  * come from another website, as in an email program. The address is secret, so it goes nowhere.
  */

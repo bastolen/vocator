@@ -17,6 +17,8 @@ export type Person = Record<string, string | undefined>
 /** What a merge tag can be now. Without any, there is no place for merge tags at all. */
 export interface KnownFields {
   ids: ReadonlySet<string>
+  /** Whether nothing else can come with a campaign or a plugin, as on a landing page. */
+  complete?: true
 }
 
 /**
@@ -24,8 +26,8 @@ export interface KnownFields {
  * there. Another one can come with a campaign or from a plugin, and without that people read the
  * words for an empty field.
  */
-const isMissing = (id: string, { ids }: KnownFields) =>
-  !ids.has(id) && (/^(contact|email):/.test(id) || !ids.size)
+const isMissing = (id: string, { ids, complete }: KnownFields) =>
+  !ids.has(id) && (complete || /^(contact|email):/.test(id) || !ids.size)
 
 /** PostgreSQL cannot keep these in JSON: a zero, and half of a character that takes two. */
 export const Words = (most: number) =>
@@ -549,11 +551,19 @@ export const isPageKind = (kind: string) => (pageKinds as readonly string[]).inc
 export const hasPageBlocks = (blocks: Block[]) =>
   leavesOf(blocks).some(({ type }) => isPageKind(type))
 
-/** Whether there is a merge tag in the text, which only an email can fill in. */
-export const hasFields = (blocks: Block[]) =>
-  leavesOf(blocks).some((leaf) =>
-    leaf.type === 'plugin' ? fieldsInside(leaf.settings).length : textOf(leaf).some(isField),
-  )
+/** Whether there is a merge tag in the text or in a link that is not in `known`. */
+export const hasOtherFields = (blocks: Block[], known: KnownFields) =>
+  tagsInside(blocks).some((id) => isMissing(id, known))
+
+function tagsInside(value: unknown): string[] {
+  if (typeof value !== 'object' || value === null) return []
+  const { type, field, link } = value as Record<string, unknown>
+  return [
+    ...(type === 'field' && typeof field === 'string' ? [field] : []),
+    ...(typeof link === 'string' ? [...link.matchAll(fieldInText)].map(([, id]) => id!) : []),
+    ...Object.values(value).flatMap(tagsInside),
+  ]
+}
 
 /** The ids of the synced patterns, one for every place. */
 export const patternsIn = (blocks: Block[]) =>

@@ -1520,10 +1520,23 @@ test.each([
   ['a key of another plugin', { ...event, key: 'greeting' }, 'already has the source'],
   ['a wrong key', { ...event, key: 'My event' }, 'cannot be the key'],
   ['no fields', { ...event, fields: [] }, 'has no fields'],
+  ['a wrong answer about pages', { ...event, pages: 'yes' }, 'has to be true or false'],
   ['a wrong field', { ...event, fields: [{ name: 'a.value', title: 'A' }] }, 'cannot be the name'],
 ])('a source of merge tags with %s is not installed', (_name, source, message) => {
   const vocator = { id: 'typo', title: 'Typo', mergeSources: [source] }
   expect(() => addPlugin(pluginsDir, makePackage('typo', { vocator }))).toThrow(message)
+})
+
+test('a landing page only gets the merge tags of a plugin that says so', async () => {
+  const open = { ...event, key: 'open', pages: true }
+  const vocator = { id: 'both', title: 'Both', mergeSources: [event, open] }
+  addPlugin(pluginsDir, makePackage('both', { vocator }))
+  onTestFinished(() => removePlugin(pluginsDir, 'both'))
+  const send = await startApp()
+  const sources = await (await send('/auth/api/merge-sources?for=page')).json()
+  const ids = sources.map(({ id }: { id: string }) => id)
+  expect(ids).toEqual(expect.arrayContaining(['contact', 'open']))
+  expect(ids).not.toContain('event')
 })
 
 test('a plugin adds a source to import contacts from', async () => {

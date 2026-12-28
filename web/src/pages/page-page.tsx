@@ -1,4 +1,4 @@
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+import { api, MergeFieldsContext, useApi, useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
   Content,
@@ -13,7 +13,7 @@ import {
 } from '@vocator/ui-kit'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { leavesOf } from '../../../server/src/email-content.ts'
+import { hasOtherFields, leavesOf } from '../../../server/src/email-content.ts'
 import { directionOf, type PageContent } from '../../../server/src/page-content.ts'
 import { Discard, type Version } from '../editor/versions.tsx'
 import {
@@ -24,6 +24,7 @@ import {
 } from '../emails/draft.ts'
 import { Editor } from '../emails/editor.tsx'
 import { InPageContext } from '../emails/in-page.ts'
+import { useMergeSources } from '../emails/merge-fields.ts'
 import { NotSaved, useLeave, useSay } from '../emails/not-saved.tsx'
 import { lastAddress } from '../list-address.ts'
 import { useTask } from '../use-task.ts'
@@ -60,10 +61,11 @@ export function PagePage() {
   const { may } = useUser()
   const { id } = useParams()
   const page = useApi<LandingPage>(`/pages/${id}`)
-  if (!page.data) {
+  const { isLoading, fields } = useMergeSources({ inPage: true })
+  if (!page.data || isLoading) {
     return (
       <Page title={own.pages} back={lastAddress('/pages')}>
-        <Content {...page} kind="form">
+        <Content {...page} {...(page.data && { state: 'loading' })} kind="form">
           {() => null}
         </Content>
       </Page>
@@ -72,7 +74,9 @@ export function PagePage() {
   const Shown = may('pages.edit') ? EditPage : ReadPage
   return (
     <InPageContext value={true}>
-      <Shown key={id} page={page.data} reload={page.reload} />
+      <MergeFieldsContext value={fields}>
+        <Shown key={id} page={page.data} reload={page.reload} />
+      </MergeFieldsContext>
     </InPageContext>
   )
 }
@@ -92,11 +96,15 @@ const explain = (text: PageWords, is: { published: boolean; changed: boolean; li
         ? text.newerText
         : text.liveText
 
-/** Someone who tries a form in the preview wants to know where the answers go. */
-function useWithForm() {
-  const { tryForm } = useWords(pageWords)
+/** What someone has to know about the merge tags and the forms on the page. */
+function useExplained() {
+  const { personalText, tryForm } = useWords(pageWords)
   return (text: string, blocks: PageContent['blocks']) =>
-    leavesOf(blocks).some(({ type }) => type === 'form') ? `${text} ${tryForm}` : text
+    [
+      text,
+      ...(hasOtherFields(blocks, { ids: new Set(), complete: true }) ? [personalText] : []),
+      ...(leavesOf(blocks).some(({ type }) => type === 'form') ? [tryForm] : []),
+    ].join(' ')
 }
 
 const tabs = ['details', 'editor', 'preview'] as const
@@ -118,7 +126,7 @@ function useView(first: Version) {
 function ReadPage({ page, reload }: Props) {
   const text = useWords(pageWords)
   const navigate = useNavigate()
-  const withForm = useWithForm()
+  const explained = useExplained()
   const { id, name, address, isHome, publicUrl, revision, publishedRevision } = page
   const published = page.published !== null
   const { tab, which, go } = useView(published ? 'live' : 'draft')
@@ -158,7 +166,7 @@ function ReadPage({ page, reload }: Props) {
             which={isLive ? 'live' : 'draft'}
             onWhich={(version) => go('preview', version)}
           >
-            {withForm(
+            {explained(
               explain(text, { published, changed, live: isLive }),
               (isLive ? page.published! : page.draft).blocks,
             )}
@@ -172,7 +180,7 @@ function ReadPage({ page, reload }: Props) {
 function EditPage({ page, reload }: Props) {
   const text = useWords(pageWords)
   const navigate = useNavigate()
-  const withForm = useWithForm()
+  const explained = useExplained()
   const { draft, state } = useDraft(page, home)
   const { id, name, address, isHome, publicUrl, publishedRevision } = page
   const { content, problems, status } = state
@@ -323,7 +331,7 @@ function EditPage({ page, reload }: Props) {
             which={isLive ? 'live' : 'draft'}
             onWhich={(version) => show('preview', version)}
           >
-            {withForm(
+            {explained(
               explain(text, { published, changed, live: isLive }),
               (isLive ? page.published! : content).blocks,
             )}

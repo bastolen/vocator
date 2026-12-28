@@ -229,7 +229,7 @@ test('a page has to be finished before it is published', async () => {
   const image: Leaf = { id: 'image', type: 'image', picture: crypto.randomUUID() }
   const field: Leaf = {
     ...{ id: 'field', type: 'text' },
-    lines: [{ text: [{ type: 'field', field: 'contact:first_name', fallback: 'you' }] }],
+    lines: [{ text: [{ type: 'field', field: 'email:unsubscribe_link', fallback: '' }] }],
   }
   const { problems } = await save(id, {
     ...content(image, field),
@@ -600,7 +600,7 @@ test('publishing a synced pattern changes the published pages with it', async ()
   expect(await shown()).not.toContain('Old')
 
   // What a page cannot have does not come on it through a pattern.
-  const field = { type: 'field', field: 'contact:first_name', fallback: '' } as const
+  const field = { type: 'field', field: 'email:view_online_link', fallback: '' } as const
   revision = await change({ format: 3, blocks: [{ ...heading('Hi'), text: [field] }] })
   const again = both(`${patterns}/${pattern}/publish`, { json: { revision } })
   await expectRefused(again, 409, 'pattern-on-pages')

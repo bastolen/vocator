@@ -95,6 +95,9 @@ sidebar:
   shadow root, where the styles of the website cannot come. `form-layout.css` says where everything is, `form-theme.css`
   how it looks, and `form-style.ts` makes the values for it from a theme. `form-place.ts` decides which websites may show
   forms, and `form-websites.ts` is the setting for that. Everyone can ask for a form, so nothing about a contact may ever be in the answer.
+- **Personal pages.** `personal-pages.ts` puts the code behind links in emails that go to a page with merge tags, and reads
+  who a visitor is from it. The code is `page_code` in `sent_emails`, apart from the code of the email itself. The finished
+  HTML of a page is the same for everyone, with places for the merge tags in it.
 - **Landing pages.** `page-content.ts` says what a page is made of, with the blocks of an email, and which addresses are
   free. A new address of Vocator itself, directly behind the domain, also has to be refused there. `page-render.ts` makes
   the HTML without MJML, and `pages.ts` has the routes and serves the pages. Publishing stores the HTML, so a visit only

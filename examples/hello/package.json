@@ -107,6 +107,7 @@
         "titles": {
           "nl": "Begroeting"
         },
+        "pages": true,
         "fields": [
           {
             "name": "from",

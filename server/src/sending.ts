@@ -22,6 +22,7 @@ import type { Failure, Mail } from './mail.ts'
 import { linksFor, unsubscribeAddress } from './merge-sources.ts'
 import { readPerson } from './merge-values.ts'
 import { withSources } from './old-fields.ts'
+import { linksToPages } from './personal-pages.ts'
 import type { Maker } from './plugin-blocks.ts'
 import { withRun } from './run-values.ts'
 import { needsLine, withLine, type LineFor } from './unsubscribe-line.ts'
@@ -59,6 +60,8 @@ declare module '@vocator/plugin-kit/server' {
       filled: Json<Person>
       address: string | null
       code: string
+      /** Behind the links to landing pages in it, for the merge tags on those. */
+      pageCode: string | null
       source: ColumnType<EmailSource, string, never>
       once: string | null
       status: Generated<SentStatus>
@@ -372,14 +375,17 @@ export function createSending({ db, maker, mail, timeZone, lineFor, pacer, follo
       opens === 'totals'
         ? await newOpenCode(transaction, { emailId: email.emailId, broadcastId })
         : undefined
-    const linkTo = clicks ? followedLink(publicUrl, code, openCode) : undefined
+    const pageCode = randomBytes(24).toString('base64url')
+    const linkTo = clicks
+      ? followedLink(publicUrl, code, openCode)
+      : await linksToPages(transaction, publicUrl, { html, plain }, { person, code: pageCode })
     const page = opens === 'off' ? html : withPixel(html, publicUrl, openCode ?? code)
     await transaction
       .updateTable('sentEmails')
       .set({
         ...{ followsClicks: clicks, opens: storedOpens(opens) },
         ...{ status: 'sending', startedAt: sql`now()`, tries: sql`tries + 1`, problem: null },
-        ...{ name: newest.name, version: newest.number, htmlId, address, kind },
+        ...{ name: newest.name, version: newest.number, htmlId, address, kind, pageCode },
         line: line && JSON.stringify(line),
         ...{ subject: JSON.stringify(subject), filled: JSON.stringify(person) },
       })
