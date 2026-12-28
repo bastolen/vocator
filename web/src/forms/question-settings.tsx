@@ -248,7 +248,9 @@ function Default({ block, tools }: Props) {
             onChange={(on) => tools.change({ ...block, checked: on || undefined }, '')}
           />
           {block.type === 'consent' && block.checked && (
-            <Notice tone="wait">{text.consentChecked}</Notice>
+            <Notice tone="wait">
+              {text.consentChecked} {block.marketing && text.marketingChecked}
+            </Notice>
           )}
         </>
       )
@@ -337,6 +339,9 @@ function Default({ block, tools }: Props) {
   }
 }
 
+/** In the list of contact fields. No field can have this name. */
+const marketing = '*marketing'
+
 /** Which contact field gets the answer. Only the fields that can hold it. */
 function FieldChoice({ block, tools }: Props) {
   const text = useWords(formWords)
@@ -361,14 +366,26 @@ function FieldChoice({ block, tools }: Props) {
     value: block.field!,
     label: chosen ? text.fieldOther(chosen.title) : text.fieldGone(block.field!),
   }
+  const isConsent = block.type === 'consent'
+  const isMarketing = isConsent && block.marketing
+  const choose = (value: string) => {
+    const field = value === marketing ? undefined : value || undefined
+    if (!isConsent) return tools.change({ ...block, field }, '')
+    tools.change({ ...block, field, marketing: value === marketing || undefined }, '')
+  }
   return (
     <>
       <ChoiceField
         label={text.field}
-        hint={text.fieldHint}
-        options={[{ value: '', label: text.noField }, ...(other ? [other] : []), ...options]}
-        value={block.field ?? ''}
-        onChange={(field) => tools.change({ ...block, field: field || undefined }, '')}
+        hint={isMarketing ? text.marketingHint : text.fieldHint}
+        options={[
+          { value: '', label: text.noField },
+          ...(isConsent ? [{ value: marketing, label: text.marketing }] : []),
+          ...(other ? [other] : []),
+          ...options,
+        ]}
+        value={isMarketing ? marketing : (block.field ?? '')}
+        onChange={choose}
       />
       {block.field === 'external_id' && (
         <Notice stacked tone="wait" title={text.externalId}>

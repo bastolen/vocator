@@ -38,9 +38,15 @@ const first: FormBlock[] = [
 let now: FormContent
 const user = { may: () => true } as unknown as CurrentUser
 
-function Screen({ published }: { published: ReadonlyMap<string, Question> }) {
+function Screen({
+  published,
+  blocks,
+}: {
+  published: ReadonlyMap<string, Question>
+  blocks: FormBlock[]
+}) {
   const [content, setContent] = useState<FormContent>({
-    ...{ format: 1, blocks: first, texts: formTexts.en, after: formAfter.en },
+    ...{ format: 1, blocks, texts: formTexts.en, after: formAfter.en },
   })
   now = content
   return (
@@ -63,7 +69,7 @@ let stop = () => {}
 beforeEach(() => page.viewport(1512, 900))
 afterEach(() => stop())
 
-async function open(published: ReadonlyMap<string, Question> = new Map()) {
+async function open(published: ReadonlyMap<string, Question> = new Map(), blocks = first) {
   vi.spyOn(window, 'fetch').mockImplementation(async () => Response.json([]))
   const place = document.body.appendChild(document.createElement('div'))
   const root = createRoot(place)
@@ -73,7 +79,7 @@ async function open(published: ReadonlyMap<string, Question> = new Map()) {
         <MemoryRouter>
           <UserContext value={user}>
             <FormFieldsContext value={fields}>
-              <Screen published={published} />
+              <Screen {...{ published, blocks }} />
             </FormFieldsContext>
           </UserContext>
         </MemoryRouter>
@@ -85,7 +91,9 @@ async function open(published: ReadonlyMap<string, Question> = new Map()) {
     place.remove()
     vi.restoreAllMocks()
   }
-  await vi.waitFor(() => expect(document.querySelectorAll('[data-block]')).toHaveLength(3))
+  await vi.waitFor(() =>
+    expect(document.querySelectorAll('[data-block]')).toHaveLength(blocks.length),
+  )
 }
 
 const find = (selector: string) => document.querySelector<HTMLElement>(selector)!
@@ -158,6 +166,25 @@ test('it warns when visitors fill in the external ID', async () => {
   await page.getByRole('option', { name: 'External ID' }).click()
   await vi.waitFor(() => expect(now.blocks[0]).toMatchObject({ field: 'external_id' }))
   await expect.element(page.getByText('Visitors can fill in the ID of someone else.')).toBeVisible()
+})
+
+test('only a consent question can be about marketing emails', async () => {
+  const consent = { id: 'news', type: 'consent', title: 'Send me news', name: 'news' } as const
+  await open(new Map(), [...first, consent])
+  find('[data-block="name"]').focus()
+  await page.getByRole('button', { name: /^Contact field/ }).click()
+  await expect.element(page.getByRole('option', { name: 'First name' })).toBeVisible()
+  const option = page.getByRole('option', { name: 'Consent for marketing emails' })
+  expect(option.elements()).toHaveLength(0)
+  await userEvent.keyboard('{Escape}')
+  find('[data-block="news"]').focus()
+  await page.getByRole('button', { name: /^Contact field/ }).click()
+  await option.click()
+  await vi.waitFor(() => expect(now.blocks[3]).toMatchObject({ marketing: true }))
+  await expect.element(page.getByText(/ticks this box gets marketing emails again/)).toBeVisible()
+  await page.getByRole('button', { name: /^Contact field/ }).click()
+  await page.getByRole('option', { name: 'None, only in the entry' }).click()
+  await vi.waitFor(() => expect(now.blocks[3]).not.toHaveProperty('marketing', true))
 })
 
 test('the texts of the form change next to it, and in a dialog on a phone', async () => {

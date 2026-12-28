@@ -27,6 +27,7 @@ import type { PluginQuestions } from './form-questions.ts'
 import { networkOf, type Visit } from './form-visits.ts'
 import { readFormFields } from './forms.ts'
 import { saveContact } from './save-contact.ts'
+import { setContactable } from './unsubscribing.ts'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -110,12 +111,15 @@ export function createEntryWork({ db, fieldTypes, ways, questions, checkFew }: W
       const entry = await transaction
         .selectFrom('formEntries')
         .innerJoin('forms', 'forms.id', 'formId')
-        .select(['answers', 'contactId', 'spam', 'forms.id as formId', 'name', 'published'])
+        .select(['answers', 'consents', 'contactId', 'spam'])
+        .select(['forms.id as formId', 'name', 'published'])
         .where('formEntries.id', '=', id)
         .forUpdate('formEntries')
         .executeTakeFirst()
       if (!entry?.published || entry.contactId || entry.spam) return false
-      const { answers, formId, name, published } = entry
+      const { answers, consents, formId, name, published } = entry
+      // A box that was ticked already says nothing about what someone wants.
+      const consent = Object.values(consents).find(({ marketing, checked }) => marketing && !checked)
       const fields = await readFormFields(transaction)
       const { details, notKept } = detailsFrom(published, answers, fields, questions.baseOf)
       const done = (set: { contactId?: string; problem: string | null }) =>
@@ -134,6 +138,11 @@ export function createEntryWork({ db, fieldTypes, ways, questions, checkFew }: W
         const saved = await saveContact(transaction, details, { fieldTypes, ways, form })
         if (saved.status !== 'refused') {
           await contactWasActive(transaction, saved.id!)
+          if (consent) {
+            await setContactable(transaction, saved.id!, 'subscribed', {
+              ...{ reason: consent.text, details: { form } },
+            })
+          }
           await done({ contactId: saved.id, problem: null })
           return true
         }
