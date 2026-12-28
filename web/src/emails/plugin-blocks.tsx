@@ -14,13 +14,14 @@ import {
 import type { Block, PluginBlock } from '../../../server/src/email-content.ts'
 import type { Plugin } from '../app.tsx'
 import { kindOf, type PluginKind } from './blocks.ts'
-import { useInPage } from './in-page.ts'
+import { useInPage, usePageBlocks } from './in-page.ts'
 import { emailWords } from './words.ts'
 
 /** A block of a plugin that is installed. */
 interface KnownBlock extends Omit<PluginKind, 'settings'> {
   state: 'loading' | 'failed' | 'ready'
   icon: Icon
+  on: ('email' | 'page')[]
   /** Whether this person can add it. */
   mayAdd: boolean
   screen?: EmailBlockScreen<any>
@@ -64,11 +65,11 @@ export function PluginBlocksProvider({
       load,
       blocks: plugins.flatMap(({ id, title: pluginName, blocks, error }) =>
         // The server does not know the blocks of a plugin that did not start.
-        (error ? [] : blocks).map(({ key, title, titles, permission }): KnownBlock => {
+        (error ? [] : blocks).map(({ key, title, titles, permission, on }): KnownBlock => {
           const loaded = screens[id]
           const screen = loaded === 'failed' ? undefined : loaded?.[key]
           return {
-            ...{ plugin: id, block: key, name: titles[language] ?? title, pluginName, screen },
+            ...{ plugin: id, block: key, name: titles[language] ?? title, pluginName, screen, on },
             state: screen ? 'ready' : loaded ? 'failed' : 'loading',
             icon: (screen?.icon as Icon | undefined) ?? PuzzlePieceIcon,
             mayAdd: !permission || may(permission),
@@ -93,18 +94,20 @@ const isSame = (one: KnownBlock, { plugin, block }: Pick<PluginBlock, 'plugin' |
   one.plugin === plugin && one.block === block
 
 export function usePluginBlocks() {
-  // They only know how to make themselves for an email.
   const inPage = useInPage()
+  // A pattern can be for emails and for pages.
+  const both = usePageBlocks() && !inPage
+  const isForHere = ({ on }: KnownBlock) => both || on.includes(inPage ? 'page' : 'email')
   const { blocks, load } = useContext(PluginBlocksContext)
   useEffect(load, [load, blocks])
   return {
     find: (block: PluginBlock) => blocks.find((known) => isSame(known, block)),
     /** What someone can add now. */
-    kinds: blocks.flatMap(({ mayAdd, screen, plugin, block, name, pluginName }): PluginKind[] =>
-      mayAdd && screen && !inPage
-        ? [{ plugin, block, name, pluginName, settings: structuredClone(screen.start) }]
-        : [],
-    ),
+    kinds: blocks.filter(isForHere).flatMap((known): PluginKind[] => {
+      const { mayAdd, screen, plugin, block, name, pluginName } = known
+      if (!mayAdd || !screen) return []
+      return [{ plugin, block, name, pluginName, settings: structuredClone(screen.start) }]
+    }),
     iconOf: (kind: Pick<PluginBlock, 'plugin' | 'block'>) =>
       blocks.find((known) => isSame(known, kind))?.icon ?? PuzzlePieceIcon,
   }

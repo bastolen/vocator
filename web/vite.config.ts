@@ -26,12 +26,13 @@ const redirects: Plugin = {
         response.writeHead(403, { 'content-type': 'text/html' })
         return response.end(await (await ask('GET')).text())
       }
-      if (answer?.status === 404) return response.writeHead(404).end('There is nothing here.')
       const policy = answer?.headers.get('content-security-policy')
-      // A landing page. The screens of Vocator have another policy, and those are here.
-      if (answer?.status === 200 && policy?.startsWith("default-src 'none'")) {
+      // A landing page, or the page for an address without one. The screens of Vocator have another
+      // policy, and those are here.
+      if ([200, 404].includes(answer?.status ?? 0) && policy?.startsWith("default-src 'none'")) {
         const page = await ask('GET')
-        return response.writeHead(200, Object.fromEntries(page.headers)).end(await page.text())
+        response.writeHead(page.status, Object.fromEntries(page.headers))
+        return response.end(await page.text())
       }
       if (answer?.status !== 302 && answer?.status !== 301) return next()
       const location = answer.headers.get('location')!
@@ -56,6 +57,7 @@ export default defineConfig(({ command }) => ({
     strictPort: true,
     proxy: {
       ...{ '/api': server, '/auth/api': server, '/auth/plugin-files': server, '/media': server },
+      ...{ '/assets/plugins': server, '/robots.txt': server, '/sitemap.xml': server },
       // The forms for websites. `/e` alone would also match `/emails`.
       '^/e/': server,
       '/.well-known': server,

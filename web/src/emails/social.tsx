@@ -113,6 +113,7 @@ export function SocialBlock({
                         />
                       </div>
                       <LinkField
+                        noPages
                         label={text.link}
                         hint={index ? undefined : text.linkHint}
                         error={wrong && text.wrongLink(wrong)}

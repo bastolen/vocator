@@ -3,8 +3,8 @@ import {
   Block,
   fewSelectors,
   findBlockProblems,
-  leavesOf,
   manySelectors,
+  patternLimits,
   patternsIn,
   Words,
   type Problem,
@@ -50,11 +50,10 @@ export const PageContent = z
     style: PageStyle.optional(),
     blocks: z.array(Block).max(1000),
   })
-  .refine(
-    ({ blocks }) =>
-      !patternsIn(blocks).length && !leavesOf(blocks).some(({ type }) => type === 'plugin'),
-    { path: ['blocks'], message: 'A page cannot have patterns or blocks of plugins' },
-  )
+  .refine(({ blocks }) => patternsIn(blocks).length <= patternLimits.inEmail, {
+    path: ['blocks'],
+    message: `More than ${patternLimits.inEmail} synced patterns`,
+  })
   .refine(fewSelectors, manySelectors)
 export type PageContent = z.infer<typeof PageContent>
 
@@ -105,7 +104,7 @@ export function addressFrom(name: string) {
 }
 
 /** Nothing about a contact can be on a page yet, so every personal field is a mistake. */
-const noFields = { ids: new Set<string>(), sources: new Set<string>() }
+export const noFields = { ids: new Set<string>(), sources: new Set<string>() }
 
 /** What has to change before this can be published. A draft may be unfinished. */
 export const findPageProblems = ({ title, blocks }: PageContent): Problem[] => [

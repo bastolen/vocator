@@ -70,8 +70,9 @@ export function PluginsPage({ plugins }: { plugins: Plugin[] }) {
 
 function PluginRow({ plugin }: { plugin: Plugin }) {
   const text = useWords(words)
-  const { number } = useLanguage()
-  const { id, title, version, description, permissions, error, screen } = plugin
+  const { number, locale } = useLanguage()
+  const { id, title, version, description, permissions, error, screen, blocks } = plugin
+  const websites = new Set(blocks.flatMap(({ websites: { data, frames } }) => [...data, ...frames]))
   const adds = [
     screen && text.oneMenuItem,
     permissions.length > 0 && text.permissions(permissions.length, number(permissions.length)),
@@ -93,6 +94,15 @@ function PluginRow({ plugin }: { plugin: Plugin }) {
         {description && (
           <p className="text-[15px] leading-[22px] text-text-muted">
             <bdi>{description}</bdi>
+          </p>
+        )}
+        {websites.size > 0 && (
+          <p className="mt-1 text-small text-text-muted wrap-anywhere">
+            {text.websitesOf(
+              new Intl.ListFormat(locale).format(
+                [...websites].map((website) => website.replace('https://', '')),
+              ),
+            )}
           </p>
         )}
       </div>

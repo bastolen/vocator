@@ -84,6 +84,8 @@ export function newBlock(type: Added, id: string, blocks: Block[] = []): Block {
       return { id, type, text: [] }
     case 'details':
       return { id, type, summary: [], lines: [{ text: [] }] }
+    case 'menu':
+      return { id, type, links: [], folds: true }
     case 'social':
       return { id, type, links: [] }
     case 'columns':

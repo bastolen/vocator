@@ -81,7 +81,7 @@ import {
   type Place,
   type Step,
 } from './blocks.ts'
-import { AddPanel, kindGroups, kinds } from './add-panel.tsx'
+import { AddPanel, useKinds } from './add-panel.tsx'
 import type { Around } from './bar-place.ts'
 import { newId, type Problem } from './draft.ts'
 import { EmailSettings } from './email-settings.tsx'
@@ -187,6 +187,7 @@ export function Editor({
   const { now } = history
   const nameOfKind = useNameOfKind()
   const pluginBlocks = usePluginBlocks()
+  const { groups: kindGroups, kinds } = useKinds()
   const all = inOrder(blocks)
   const path = pathTo(blocks, selected)
   const chosen = path.length ? all.find(({ id }) => id === path.at(-1)!.id) : undefined
@@ -576,7 +577,7 @@ export function Editor({
     },
     several: new Set(several?.map(({ id }) => id)),
     // The menu gives the focus back to its button first.
-    createPattern: may('patterns.edit') && !inPage
+    createPattern: may('patterns.edit')
       ? () => requestAnimationFrame(() => setCreating(several ?? (chosen && [chosen])))
       : undefined,
     remove(id) {
@@ -1040,7 +1041,7 @@ function Adder({
   onAdd,
   onPattern,
   place,
-  choices: types = kinds,
+  choices: some,
 }: {
   onAdd: (type: Added) => void
   onPattern?: () => void
@@ -1051,6 +1052,8 @@ function Adder({
   const text = useEditorWords(emailWords)
   const { insert } = useWords(patternWords)
   const pluginBlocks = usePluginBlocks()
+  const { kinds } = useKinds()
+  const types = some ?? kinds
   const choices = [
     ...types.map((type) => ({
       ...{ key: type as string, label: text.kinds[type], icon: blockIcons[type] as Icon },

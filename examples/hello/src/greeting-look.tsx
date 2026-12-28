@@ -1,6 +1,7 @@
 import { HandWavingIcon } from '@phosphor-icons/react'
 import { useMergeFields, type EmailBlockScreen } from '@vocator/plugin-kit/screen'
 import { MergeTextField, Switch, useWords, type TextPart } from '@vocator/ui-kit'
+import { countdown } from './countdown-look.tsx'
 
 const words = {
   en: { text: 'Greeting', emoji: 'Waving hand', empty: 'Hello there' },
@@ -48,4 +49,4 @@ const greeting: EmailBlockScreen<Settings> = {
   },
 }
 
-export const emailBlocks = { greeting }
+export const emailBlocks = { greeting, countdown }

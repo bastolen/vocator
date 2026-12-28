@@ -102,6 +102,7 @@ const en = {
     details: 'Details',
     preformatted: 'Preformatted',
     social: 'Social icons',
+    menu: 'Menu',
     columns: 'Columns',
     line: 'Divider',
     spacer: 'Spacer',
@@ -190,6 +191,16 @@ const en = {
   showNames: 'Show names',
   iconSize: 'Icon size',
   iconGap: 'Space between',
+  addMenuLink: 'Add a link',
+  menuEmpty: 'There are no links yet.',
+  menuLink: 'Link',
+  menuText: 'Text',
+  menuTextMissing: 'Write a text.',
+  menuStacked: 'Links below each other',
+  menuFolds: 'Fold on a phone',
+  menuFoldsHint: 'The links are then behind a button.',
+  menuTitle: 'Name of the menu',
+  menuTitleHint: 'It is on that button, and a screen reader says it.',
   badPixels: (least: string, most: string) => `Choose from ${least} to ${most} px.`,
   toolsOf: (block: string) => `Tools: ${block}`,
   settings: 'Settings',
@@ -208,6 +219,7 @@ const en = {
     picture: 'to choose a picture',
     height: 'to change the height',
     network: 'to add a network',
+    menu: 'to add a link',
   },
   toToolbar: 'for the toolbar',
   pressEnter: (what: string) => `Press Enter ${what}.`,
@@ -319,7 +331,11 @@ const en = {
                     ? `${block}: ${detail}`
                     : problem === 'pattern'
                       ? `${block}: this pattern was deleted. Delete the block too.`
-                      : problem === 'picture'
+                      : problem === 'only-pages'
+                        ? `${block}: only a landing page can have this. Delete the block.`
+                        : problem === 'only-emails'
+                          ? `${block}: only an email can have this, or a personal field in it. Delete the block.`
+                          : problem === 'picture'
                         ? `${block}: choose a picture, or delete it.`
                         : problem === 'gone'
                           ? `${block}: ${place ? `picture ${place}` : 'the picture'} was deleted. Choose another one.`
@@ -331,7 +347,11 @@ const en = {
                                 ? `${block}: add a network, or delete the block.`
                                 : problem === 'name'
                                   ? `${block}: give every icon a name.`
-                                  : problem === 'link'
+                                  : problem === 'menu'
+                                    ? `${block}: add a link, or delete the block.`
+                                    : problem === 'menu-text'
+                                      ? `${block}: give every link a text.`
+                                      : problem === 'link'
                                     ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
                                     : problem === 'link-field'
                                       ? `${block}${place ? `, picture ${place}` : ''}: a personal field in a link can only come after the domain, as in https://example.com/?name=`
@@ -390,6 +410,8 @@ const en = {
   /** Instead of the words above, for the editor of a landing page. */
   inPage: {
     email: 'Page',
+    howToMove:
+      'Drag a block to move it, also next to another block. With the keyboard, use Alt and the arrow keys.',
     emailSettings: 'Page style',
     blocksEmpty: 'There is nothing on this page yet.',
     detailsLimit: '',
@@ -497,6 +519,7 @@ const nl: typeof en = {
     details: 'Details',
     preformatted: 'Voorgeformatteerd',
     social: 'Socialmedia-iconen',
+    menu: 'Menu',
     columns: 'Kolommen',
     line: 'Scheidingslijn',
     spacer: 'Witruimte',
@@ -567,6 +590,16 @@ const nl: typeof en = {
   showNames: 'Namen tonen',
   iconSize: 'Grootte van de iconen',
   iconGap: 'Ruimte ertussen',
+  addMenuLink: 'Link toevoegen',
+  menuEmpty: 'Er zijn nog geen links.',
+  menuLink: 'Link',
+  menuText: 'Tekst',
+  menuTextMissing: 'Schrijf een tekst.',
+  menuStacked: 'Links onder elkaar',
+  menuFolds: 'Inklappen op een telefoon',
+  menuFoldsHint: 'De links staan dan achter een knop.',
+  menuTitle: 'Naam van het menu',
+  menuTitleHint: 'Die staat op die knop, en een schermlezer leest hem voor.',
   badPixels: (least, most) => `Kies van ${least} tot en met ${most} px.`,
   toolsOf: (block) => `Gereedschap: ${block}`,
   settings: 'Instellingen',
@@ -585,6 +618,7 @@ const nl: typeof en = {
     picture: 'om een afbeelding te kiezen',
     height: 'om de hoogte te veranderen',
     network: 'om een netwerk toe te voegen',
+    menu: 'om een link toe te voegen',
   },
   toToolbar: 'voor de werkbalk',
   pressEnter: (what) => `Druk op Enter ${what}.`,
@@ -693,7 +727,11 @@ const nl: typeof en = {
                     ? `${block}: ${detail}`
                     : problem === 'pattern'
                       ? `${block}: dit patroon is verwijderd. Verwijder het blok ook.`
-                      : problem === 'picture'
+                      : problem === 'only-pages'
+                        ? `${block}: dit kan alleen op een landingspagina. Verwijder het blok.`
+                        : problem === 'only-emails'
+                          ? `${block}: dit kan alleen in een e-mail, of er zit een persoonlijk veld in. Verwijder het blok.`
+                          : problem === 'picture'
                         ? `${block}: kies een afbeelding, of verwijder dit blok.`
                         : problem === 'gone'
                           ? `${block}: ${place ? `afbeelding ${place}` : 'de afbeelding'} is verwijderd. Kies een andere.`
@@ -705,7 +743,11 @@ const nl: typeof en = {
                                 ? `${block}: voeg een netwerk toe, of verwijder dit blok.`
                                 : problem === 'name'
                                   ? `${block}: geef elk icoon een naam.`
-                                  : problem === 'link'
+                                  : problem === 'menu'
+                                    ? `${block}: voeg een link toe, of verwijder dit blok.`
+                                    : problem === 'menu-text'
+                                      ? `${block}: geef elke link een tekst.`
+                                      : problem === 'link'
                                     ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
                                     : problem === 'link-field'
                                       ? `${block}${place ? `, afbeelding ${place}` : ''}: een persoonlijk veld in een link kan alleen na het domein komen, zoals in https://example.com/?naam=`
@@ -759,6 +801,8 @@ const nl: typeof en = {
     'Vocator kan nog geen e-mail versturen. Een beheerder stelt dat in onder Instellingen, E-mail.',
 
   inPage: {
+    howToMove:
+      'Sleep een blok om het te verplaatsen, ook naast een ander blok. Met het toetsenbord gebruik je Alt en de pijltjestoetsen.',
     email: 'Pagina',
     emailSettings: 'Stijl van de pagina',
     blocksEmpty: 'Er staat nog niets op deze pagina.',

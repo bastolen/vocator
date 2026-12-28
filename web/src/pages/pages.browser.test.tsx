@@ -89,17 +89,62 @@ test('a group on a page can have a background as wide as the screen', async () =
   expect(getComputedStyle(canvas()).paddingTop).toBe('0px')
 })
 
-test('an email does not have that option, and a page has no patterns', async () => {
+test('an email does not have that option, and gets no menu either', async () => {
   await open(<Screen inPage={false} />)
   await vi.waitFor(() => expect(group()).toBeTruthy())
   group().focus()
   await expect.element(page.getByText('Background', { exact: true }).first()).toBeVisible()
   expect(page.getByText('Full-width background').elements()).toHaveLength(0)
-  await expect.element(page.getByRole('tab', { name: 'Patterns' })).toBeVisible()
-  stop()
-  await open(<Screen inPage />)
-  await vi.waitFor(() => expect(group()).toBeTruthy())
-  expect(page.getByRole('tab', { name: 'Patterns' }).elements()).toHaveLength(0)
+  await expect.element(page.getByRole('button', { name: 'Divider', exact: true })).toBeVisible()
+  expect(page.getByRole('button', { name: 'Menu', exact: true }).elements()).toHaveLength(0)
+})
+
+test('a page has a menu, with links to other pages', async () => {
+  const pages = [
+    { id: '1', name: 'The studio', address: 'studio', isHome: true, published: true },
+    { id: '2', name: 'Pottery', address: 'courses/pottery', isHome: false, published: false },
+  ]
+  await open(<Screen inPage />, (path) =>
+    path.endsWith('/pages') ? { pages, publicUrl: 'https://example.com' } : [],
+  )
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await page.getByRole('button', { name: 'Add a link' }).first().click()
+  await page.getByRole('textbox', { name: 'Text', exact: true }).fill('Courses')
+  // Nobody can fill in a personal field on a page, so there is no button for it.
+  expect(page.getByRole('button', { name: /personal field/ }).elements()).toHaveLength(0)
+  const choice = page.getByLabelText('Landing page', { exact: true }).first()
+  await choice.click()
+  await page.getByRole('option', { name: /Pottery.*not published yet/ }).click()
+  const links = () =>
+    made.mock.lastCall![0].blocks!.flatMap((block) => (block.type === 'menu' ? block.links : []))
+  expect(links()).toEqual([{ text: 'Courses', link: 'https://example.com/courses/pottery' }])
+  // The home page is on the bare domain.
+  await choice.click()
+  await page.getByRole('option', { name: /The studio/ }).click()
+  expect(links()[0]!.link).toBe('https://example.com/')
+})
+
+test('people only see the patterns that fit', async () => {
+  const pattern = (id: string, limits: object) => ({
+    ...{ id, name: id, category: '', synced: true, published: true, changed: false },
+    ...{ hasSynced: false, types: ['text'], onlyPages: false, onlyEmails: false, ...limits },
+  })
+  const patterns = [
+    pattern('With a menu', { onlyPages: true }),
+    pattern('With a field', { onlyEmails: true }),
+    pattern('For both', {}),
+  ]
+  const shown = async (inPage: boolean) => {
+    await open(<Screen inPage={inPage} />, (path) => (path.endsWith('/patterns') ? patterns : []))
+    await page.getByRole('tab', { name: 'Patterns' }).click()
+    await expect.element(page.getByRole('button', { name: /For both/ })).toBeVisible()
+    const names = page.getByRole('button', { name: /^With/ }).elements()
+    const text = names.map((name) => name.textContent)
+    stop()
+    return text
+  }
+  expect(await shown(true)).toEqual([expect.stringContaining('With a menu')])
+  expect(await shown(false)).toEqual([expect.stringContaining('With a field')])
 })
 
 test('the address follows the name, until someone writes one', async () => {
