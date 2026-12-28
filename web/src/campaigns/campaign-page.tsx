@@ -3,6 +3,8 @@ import {
   ArrowCounterClockwiseIcon,
   FlowArrowIcon,
   ListIcon,
+  RocketLaunchIcon,
+  StopIcon,
 } from '@phosphor-icons/react'
 import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
 import {
@@ -13,12 +15,11 @@ import {
   IconButton,
   Page,
   Segmented,
-  Status,
   toast,
   useLanguage,
   useWords,
 } from '@vocator/ui-kit'
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import type {
   CampaignContent,
@@ -35,12 +36,26 @@ import { words } from '../words.ts'
 import { CampaignMenu } from './campaign-menu.tsx'
 import { CampaignContext } from './context.ts'
 import { CampaignEditor, type EditorHandle, type View } from './editor.tsx'
+import {
+  CampaignStatus,
+  GoLive,
+  LiveNumbers,
+  moment,
+  StopCampaign,
+  useVersions,
+  VersionsDialog,
+  type State,
+} from './live.tsx'
 import { describe, useStepKinds } from './steps.tsx'
 import { useChoices } from './use-choices.ts'
 import { useSay } from './use-say.ts'
 import { campaignWords } from './words.ts'
 
-type Campaign = Doc<CampaignContent, CampaignProblem>
+type Campaign = Doc<CampaignContent, CampaignProblem> & {
+  state: State
+  /** The revision of the draft that is live. */
+  liveRevision: string | null
+}
 
 const home: Home<CampaignContent, CampaignProblem> = {
   path: '/campaigns',
@@ -83,7 +98,7 @@ function OpenCampaign({
   reload: () => void
 }) {
   const text = useWords(campaignWords)
-  const { number, language, locale } = useLanguage()
+  const { number, date } = useLanguage()
   const { may } = useUser()
   const mayEdit = may('campaigns.edit')
   const navigate = useNavigate()
@@ -93,6 +108,15 @@ function OpenCampaign({
   const { draft, state } = useDraft(campaign, home)
   const { content, problems, status } = state
   const [search, setSearch] = useSearchParams()
+  const look = (change: Record<string, string>) =>
+    setSearch((now) => ({ ...Object.fromEntries(now), ...change }), { replace: true })
+  const live = campaign.state
+  const versions = useVersions(campaign.id)
+  const wantedVersion = search.get('version') ?? (live.status === 'live' ? live.version : 'draft')
+  /** The version that someone looks at. Without it, it is the draft. */
+  const version = Number(wantedVersion) || undefined
+  const counted = versions.data?.find(({ number }) => number === version)
+  const [asked, setAsked] = useState<'live' | 'stop' | 'versions'>()
   const wantedView = search.get('view')
   // On a phone there is little room for a canvas, so it starts with the list.
   const view: View =
@@ -103,16 +127,9 @@ function OpenCampaign({
   const editor = useRef<EditorHandle>(null)
   useLeave(draft)
 
-  const { emails, forms, contact, timeZone } = choices
+  const { emails, forms } = choices
   const { id, name } = campaign
-  const form = forms.find(({ id }) => id === content.start.form)
-  const open = useMemo(
-    () => ({
-      ...{ id, timeZone, answers: form?.subjects ?? [] },
-      tools: { language, locale, emails, fields: [...(form?.fields ?? []), ...contact] },
-    }),
-    [id, timeZone, language, locale, emails, form, contact],
-  )
+  const open = useOpen(id, content, choices)
 
   // A new step is never finished, so what is missing in it only shows after someone asks. But nobody
   // expects that what they chose does not work any more.
@@ -129,14 +146,26 @@ function OpenCampaign({
     return problem === 'own' && Boolean(isEmailGone || settings?.field || isSplitWrong)
   })
 
-  async function check() {
-    if (mayEdit && !(await draft.flush())) return
+  /** Says whether nothing is missing, and otherwise shows what. */
+  async function isComplete() {
+    if (mayEdit && !(await draft.flush())) return false
     const { problems } = draft.get()
-    if (!problems.length) {
-      setWanted(undefined)
-      return void toast({ title: text.complete })
+    setWanted((before) =>
+      problems.length ? { problems, round: (before?.round ?? 0) + 1 } : undefined,
+    )
+    return !problems.length
+  }
+  async function goLive() {
+    if (!(await isComplete())) return
+    if (live.status === 'live' && draft.get().revision === campaign.liveRevision) {
+      return void toast({ kind: 'info', title: text.sameAsLive })
     }
-    setWanted((before) => ({ problems, round: (before?.round ?? 0) + 1 }))
+    setAsked('live')
+  }
+  function loadAgain() {
+    setAsked(undefined)
+    reload()
+    versions.reload()
   }
   function sayAt(problem: CampaignProblem) {
     const all = allSteps(content.steps)
@@ -146,6 +175,9 @@ function OpenCampaign({
     const { title } = describe(step, kinds, open.tools, text.email)
     return text.atStep(number(place + 1), `\u2068${title}\u2069`, say(problem))
   }
+
+  const latest = live.version ? number(live.version) : ''
+  const isRunning = version !== undefined && version === live.version && live.status === 'live'
 
   return (
     <CampaignContext value={open}>
@@ -159,13 +191,35 @@ function OpenCampaign({
       >
         <Page
           compact
+          surface={isRunning ? 'wine' : 'white'}
           title={name}
           back={lastAddress('/campaigns')}
           intro={
-            <span className="flex flex-wrap items-center gap-x-4 text-small">
-              <Status tone="draft">{text.draft}</Status>
-              {mayEdit && status === 'saved' && text.saved}
-              {mayEdit && status === 'saving' && text.saving}
+            <span className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-small">
+              {live.version ? (
+                <>
+                  <Segmented
+                    label={text.whichVersion}
+                    options={[
+                      ...(version && version !== live.version
+                        ? [{ value: String(version), label: text.version(number(version)) }]
+                        : []),
+                      {
+                        value: String(live.version),
+                        label: text.versionIs(latest, text.statuses[live.status]),
+                      },
+                      { value: 'draft', label: text.draftTab },
+                    ]}
+                    value={String(version ?? 'draft')}
+                    onChange={(version) => look({ version })}
+                  />
+                  {counted && text.liveSince(date(counted.liveAt, moment))}
+                </>
+              ) : (
+                <CampaignStatus status="draft" />
+              )}
+              {!version && mayEdit && status === 'saved' && text.saved}
+              {!version && mayEdit && status === 'saving' && text.saving}
             </span>
           }
           actions={
@@ -177,11 +231,11 @@ function OpenCampaign({
                   { value: 'list', label: text.list, icon: phone ? undefined : ListIcon },
                 ]}
                 value={view}
-                onChange={(view) => setSearch({ view }, { replace: true })}
+                onChange={(view) => look({ view })}
               />
               {/* On a phone, everything has to fit next to each other. */}
               <span className="flex max-sm:-mx-1.5">
-                {mayEdit && (
+                {mayEdit && !version && (
                   <>
                     <IconButton
                       mirror
@@ -200,8 +254,9 @@ function OpenCampaign({
                   </>
                 )}
                 <CampaignMenu
-                  campaign={campaign}
+                  campaign={{ ...campaign, status: live.status }}
                   form={content.start.form}
+                  onVersions={live.version ? () => setAsked('versions') : undefined}
                   beforeCopy={() => draft.flush()}
                   onRenamed={reload}
                   onDeleted={() => {
@@ -210,33 +265,143 @@ function OpenCampaign({
                   }}
                 />
               </span>
-              <Button kind="second" onClick={check}>
-                {text.check}
-              </Button>
+              {!version && (
+                <Button
+                  kind="second"
+                  onClick={async () => (await isComplete()) && toast({ title: text.complete })}
+                >
+                  {text.check}
+                </Button>
+              )}
+              {!version && may('campaigns.run') && (
+                <Button icon={RocketLaunchIcon} onClick={goLive}>
+                  {text.goLive}
+                </Button>
+              )}
+              {version === live.version &&
+                may('campaigns.run') &&
+                (live.status === 'live' || live.counts.runsNow > 0) && (
+                  <Button kind="second" icon={StopIcon} onClick={() => setAsked('stop')}>
+                    {live.status === 'live' ? text.stop : text.endRuns}
+                  </Button>
+                )}
             </>
           }
         >
-          <NotSaved draft={draft} reload={reload} own={text} />
-          {wanted && problems.length > 0 && (
-            <FormErrors
-              compact
-              key={wanted.round}
-              // What is solved in the meantime goes away.
-              errors={problems
-                .filter(({ at }) => wanted.problems.some((other) => other.at === at))
-                .map((problem) => ({ field: problem.at, text: sayAt(problem) }))}
-              onGo={(at) => editor.current?.go(at)}
-            />
+          {version ? (
+            <VersionView key={version} {...{ id, version, view, choices }}>
+              {counted && <LiveNumbers counts={counted} />}
+            </VersionView>
+          ) : (
+            <>
+              <NotSaved draft={draft} reload={reload} own={text} />
+              {wanted && problems.length > 0 && (
+                <FormErrors
+                  compact
+                  key={wanted.round}
+                  // What is solved in the meantime goes away.
+                  errors={problems
+                    .filter(({ at }) => wanted.problems.some((other) => other.at === at))
+                    .map((problem) => ({ field: problem.at, text: sayAt(problem) }))}
+                  onGo={(at) => editor.current?.go(at)}
+                />
+              )}
+              <CampaignEditor
+                {...{ content, mayEdit, view, forms }}
+                problems={shown}
+                handle={editor}
+                onSteps={setCan}
+                onChange={(content) => draft.change({ content })}
+              />
+            </>
           )}
-          <CampaignEditor
-            {...{ content, mayEdit, view, forms }}
-            problems={shown}
-            handle={editor}
-            onSteps={setCan}
-            onChange={(content) => draft.change({ content })}
-          />
         </Page>
       </div>
+      {asked === 'live' && (
+        <GoLive
+          {...{ id, state: live, revision: state.revision }}
+          hasEmails={allSteps(content.steps).some(({ type }) => type === 'email')}
+          onClose={() => setAsked(undefined)}
+          onDone={() => {
+            look({ version: String((live.version ?? 0) + 1) })
+            loadAgain()
+          }}
+        />
+      )}
+      {asked === 'stop' && (
+        <StopCampaign
+          {...{ id, state: live }}
+          onClose={() => setAsked(undefined)}
+          onDone={loadAgain}
+        />
+      )}
+      {asked === 'versions' && (
+        <VersionsDialog
+          id={id}
+          onClose={() => setAsked(undefined)}
+          onOpen={({ number }) => {
+            setAsked(undefined)
+            look({ version: String(number) })
+          }}
+        />
+      )}
+    </CampaignContext>
+  )
+}
+
+/** What the steps need to know about the campaign that is open. */
+function useOpen(id: string, { start }: CampaignContent, choices: CampaignChoices) {
+  const { language, locale } = useLanguage()
+  const { emails, forms, contact, timeZone } = choices
+  const form = forms.find(({ id }) => id === start.form)
+  return useMemo(
+    () => ({
+      ...{ id, timeZone, answers: form?.subjects ?? [] },
+      tools: { language, locale, emails, fields: [...(form?.fields ?? []), ...contact] },
+    }),
+    [id, timeZone, language, locale, emails, form, contact],
+  )
+}
+
+/** A version as it was put live. Nobody can change it any more. */
+function VersionView(props: {
+  id: string
+  version: number
+  view: View
+  choices: CampaignChoices
+  children: ReactNode
+}) {
+  const answer = useApi<{ content: CampaignContent }>(
+    `/campaigns/${props.id}/versions/${props.version}`,
+  )
+  return (
+    <Content {...answer} kind="form">
+      {({ content }) => <OldSteps {...props} content={content} />}
+    </Content>
+  )
+}
+
+function OldSteps({
+  id,
+  content,
+  view,
+  choices,
+  children,
+}: Omit<Parameters<typeof VersionView>[0], 'version'> & { content: CampaignContent }) {
+  const open = useOpen(id, content, choices)
+  const editor = useRef<EditorHandle>(null)
+  return (
+    <CampaignContext value={open}>
+      <CampaignEditor
+        {...{ content, view }}
+        forms={choices.forms}
+        mayEdit={false}
+        problems={[]}
+        handle={editor}
+        onSteps={() => {}}
+        onChange={() => {}}
+        foot={children}
+      />
     </CampaignContext>
   )
 }

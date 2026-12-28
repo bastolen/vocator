@@ -71,7 +71,7 @@ import { campaignWords } from './words.ts'
 
 export type View = 'canvas' | 'list'
 /** What Undo can change. */
-type Made = { start: CampaignStart; blocks: CampaignStep[] }
+type Made = { start: CampaignStart; stay?: true; blocks: CampaignStep[] }
 
 export interface EditorHandle {
   /** Goes to the step with this id, to the start or to the place for a new step. */
@@ -92,6 +92,8 @@ interface Props {
   handle: RefObject<EditorHandle | null>
   /** Whether Undo and Redo can do something. */
   onSteps: (can: { undo: boolean; redo: boolean }) => void
+  /** Below the canvas, when there are no steps to add. */
+  foot?: ReactNode
 }
 
 /** One line in the canvas or the list: the start, or a step. */
@@ -119,6 +121,7 @@ export function CampaignEditor({
   forms,
   handle,
   onSteps,
+  foot,
 }: Props) {
   const text = useWords(campaignWords)
   const { number, language, locale } = useLanguage()
@@ -133,9 +136,10 @@ export function CampaignEditor({
   /** The path for which someone chooses where it goes on. */
   const [joining, setJoining] = useState<{ row: string; column: number }>()
   const scroller = useRef<HTMLDivElement>(null)
-  const { start, steps } = content
-  const history = useHistory<CampaignStep, Made>({ start, blocks: steps }, ({ start, blocks }) =>
-    onChange({ format: 1, start, steps: blocks }),
+  const { start, stay, steps } = content
+  const history = useHistory<CampaignStep, Made>(
+    { start, stay, blocks: steps },
+    ({ start, stay, blocks }) => onChange({ format: 1, start, stay, steps: blocks }),
   )
   const { canUndo, canRedo } = history
   useEffect(() => onSteps({ undo: canUndo, redo: canRedo }), [canUndo, canRedo])
@@ -184,9 +188,11 @@ export function CampaignEditor({
     })
     elementOf(id)?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
     if (inside) {
-      document
-        .querySelector<HTMLElement>('[data-fields] :is(input, button, select, textarea, a)')
-        ?.focus()
+      const fields = document.querySelector<HTMLElement>('[data-fields]')
+      const first = fields?.querySelector<HTMLElement>(
+        ':is(input, button, select, textarea, a):not(:disabled)',
+      )
+      ;(first ?? fields)?.focus()
     }
   }
   function close() {
@@ -490,8 +496,9 @@ export function CampaignEditor({
   const panel = (className: string) =>
     open === startId ? (
       <StartPanel
-        {...{ ...common, className, start, forms }}
+        {...{ ...common, className, start, stay, forms }}
         onChange={(start) => history.save({ start }, '')}
+        onStay={(stay) => history.save({ stay }, '')}
       />
     ) : (
       step && (
@@ -629,7 +636,10 @@ export function CampaignEditor({
       <div onKeyDown={keys} className="flex items-start gap-6">
         {help}
         {live}
-        <div className="flex max-w-[640px] min-w-0 grow flex-col">{rows(steps, {})}</div>
+        <div className="flex max-w-[640px] min-w-0 grow flex-col">
+          {foot && <div className="mb-6">{foot}</div>}
+          {rows(steps, {})}
+        </div>
         {panel('sticky top-20 max-h-[calc(100dvh-6rem)] shrink-0')}
         {joinDialog}
       </div>
@@ -761,6 +771,11 @@ export function CampaignEditor({
               }}
               onGrab={(event, kind) => grab(event, { type: kind }, kind.title)}
             />
+          )}
+          {foot && (
+            <div className={fills ? 'pointer-events-none absolute start-0 bottom-0' : 'mt-4'}>
+              {foot}
+            </div>
           )}
           {panel(fills ? 'absolute end-0 top-0 bottom-0 z-10' : 'mt-4')}
           {joinDialog}

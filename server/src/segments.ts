@@ -3,6 +3,7 @@ import { Router } from 'express'
 import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { isInBroadcast } from './broadcasts.ts'
+import { refuseWhileLive } from './campaign-live.ts'
 import { byPerson, recordBy, type By } from './by.ts'
 import { addEvent, type AppName, type ContactChanges } from './contact-events.ts'
 import { lockFields } from './contacts.ts'
@@ -389,6 +390,7 @@ export async function deleteSegment(
   if (await isInBroadcast(db, { segment: id })) {
     throw fail(409, 'A broadcast that did not start yet uses this segment.', 'segment-in-broadcast')
   }
+  await refuseWhileLive(db, { type: 'segment', id })
   const sensitive = await sensitiveSegments(db, plugins)
   const deleted = await db
     .deleteFrom('segments')

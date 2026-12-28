@@ -21,7 +21,6 @@ const en = {
     name: 'Name, A to Z',
     'name-desc': 'Name, Z to A',
   },
-  draft: 'Draft',
   shape: (count: number, shown: string) => (count === 1 ? '1 step' : `${shown} steps`),
   changedBy: (when: string, who: string) => `${when} by ${who}`,
 
@@ -212,12 +211,86 @@ const en = {
     hours: 'Fill in both hours, with the first one before the last.',
   },
 
+  // Live
+  statuses: { live: 'Live', stopped: 'Stopped', draft: 'Draft' },
+  goLive: 'Put live',
+  goLiveTitle: (version: string) => `Put version ${version} live?`,
+  goLiveText: 'From then on, everyone who sends the form gets this version.',
+  needsSend: 'This campaign has emails. To put it live, your role also needs Send for emails.',
+  isLive: (version: string) => `Version ${version} is live`,
+  sameAsLive: 'This is already live, nothing has changed',
+  whoIsIn: (count: number, shown: string) =>
+    count === 1 ? 'The run that is in progress now' : `The ${shown} runs that are in progress now`,
+  finish: 'Let them finish',
+  finishOld: 'They go on with the version that they started with.',
+  end: 'End them now',
+  endOld: 'They get nothing more from the older version, and do not start again.',
+  stop: 'Stop',
+  stopTitle: 'Stop this campaign?',
+  stopText: 'Nobody new starts. You can put it live again later.',
+  finishStop: 'Whoever is in it still gets the rest of the steps.',
+  endNow: 'They get nothing more from this campaign. This cannot be undone.',
+  isStopped: 'The campaign is stopped',
+  endRuns: 'End runs',
+  endTitle: (count: number, shown: string) =>
+    count === 1 ? 'End the run that is in progress?' : `End the ${shown} runs that are in progress?`,
+  runsEnded: 'Nobody is in this campaign any more',
+  versions: 'Versions',
+  versionsText: 'Whoever is in a campaign finishes the version that they started with.',
+  version: (version: string) => `Version ${version}`,
+  versionIs: (version: string, status: string) => `Version ${version}, ${status.toLowerCase()}`,
+  draftTab: 'Draft',
+  whichVersion: 'What you see',
+  openVersion: (version: string) => `Open ${version}`,
+  liveBy: (when: string, who: string) => `Put live on ${when} by ${who}`,
+  someone: 'someone who is gone',
+  runs: (count: number, shown: string) => (count === 1 ? '1 run' : `${shown} runs`),
+  byPeople: (count: number, shown: string) => (count === 1 ? 'by 1 person' : `by ${shown} people`),
+  inProgress: (shown: string) => `${shown} in progress`,
+  counts: (runs: string, now: string) => `${runs}, ${now}`,
+  runsBy: (count: number, people: string) => `${count === 1 ? 'run' : 'runs'}, ${people}`,
+  now: 'in progress',
+  failedNow: (count: number): string => (count === 1 ? 'does not work' : 'do not work'),
+  liveSince: (when: string) => `Since ${when}`,
+  peopleNow: (count: number, shown: string) =>
+    count === 1 ? '1 person in it now' : `${shown} people in it now`,
+
+  // Who can start, and what happens at the end
+  startAgain: 'Contacts can start this campaign again',
+  startAgainHint: 'Without this, each contact goes through it once, also when you make a new version.',
+  atOnce: 'Contacts can be in it several times at once',
+  atOnceHint: 'Without this, a new start does nothing while someone is still in it.',
+  leaveAtEnd: 'Leave at the end of a path',
+  leaveAtEndHint: 'Without this, people stay in the campaign after their last step.',
+  ownZone: 'In the time zone of the contact',
+  ownZoneHint: 'Vocator uses the field Time zone. Without one, its own time zone counts.',
+
+  // A run in the timeline of a contact
+  startedRun: (campaign: string) => `Started the campaign ${campaign}`,
+  showRun: 'Show steps',
+  hideRun: 'Hide steps',
+  runState: {
+    now: 'In progress',
+    failed: 'Stays at a step that does not work',
+    end: 'Went through the whole campaign',
+    leave: 'Left at a step',
+    stopped: 'Ended, because someone stopped the campaign',
+    'new-version': 'Ended, because a new version went live',
+  },
+  staysAtEnd: 'At the end, and still in it',
+  tookPath: (path: string) => `Took the path ${path}`,
+  tookPathWhy: (path: string, why: string) => `Took the path ${path}: ${why}`,
+  hiddenPath: 'You cannot see which path, because it depends on a sensitive field.',
+  noSteps: 'No step was done yet.',
+  goneStep: 'A step that is gone',
+
   // Before someone deletes something else
   usedIn: (names: string) => `These campaigns use it: ${names}.`,
   usedMore: (names: string, count: string) => `These campaigns use it: ${names} and ${count} more.`,
   usedCount: (count: number, shown: string) =>
     count === 1 ? 'One campaign uses it.' : `${shown} campaigns use it.`,
-  usedText: 'Those steps are not finished any more after this.',
+  usedText:
+    'Those steps are not finished any more after this. While such a campaign is live, you cannot delete it.',
 }
 export type CampaignWords = typeof en
 
@@ -244,7 +317,6 @@ const nl: CampaignWords = {
     name: 'Naam, A tot Z',
     'name-desc': 'Naam, Z tot A',
   },
-  draft: 'Concept',
   shape: (count, shown) => (count === 1 ? '1 stap' : `${shown} stappen`),
   changedBy: (when, who) => `${when} door ${who}`,
 
@@ -428,11 +500,86 @@ const nl: CampaignWords = {
     hours: 'Vul beide uren in, met het eerste voor het laatste.',
   },
 
+  statuses: { live: 'Live', stopped: 'Gestopt', draft: 'Concept' },
+  goLive: 'Live zetten',
+  goLiveTitle: (version) => `Versie ${version} live zetten?`,
+  goLiveText: 'Vanaf dan krijgt iedereen die het formulier verstuurt deze versie.',
+  needsSend:
+    'Deze campagne heeft e-mails. Om die live te zetten, heeft je rol ook Versturen voor e-mails nodig.',
+  isLive: (version) => `Versie ${version} is live`,
+  sameAsLive: 'Dit is al live, er is niets gewijzigd',
+  whoIsIn: (count, shown) =>
+    count === 1 ? 'De doorloop die nu bezig is' : `De ${shown} doorlopen die nu bezig zijn`,
+  finish: 'Laten afmaken',
+  finishOld: 'Ze gaan verder met de versie waarmee ze begonnen.',
+  end: 'Nu beëindigen',
+  endOld: 'Ze krijgen niets meer van de oudere versie, en beginnen niet opnieuw.',
+  stop: 'Stoppen',
+  stopTitle: 'Deze campagne stoppen?',
+  stopText: 'Er begint niemand meer. Je kunt de campagne later weer live zetten.',
+  finishStop: 'Wie erin zit, krijgt de rest van de stappen nog.',
+  endNow: 'Ze krijgen niets meer van deze campagne. Je kunt dit niet ongedaan maken.',
+  isStopped: 'De campagne is gestopt',
+  endRuns: 'Beëindigen',
+  endTitle: (count, shown) =>
+    count === 1
+      ? 'De doorloop die bezig is beëindigen?'
+      : `De ${shown} doorlopen die bezig zijn beëindigen?`,
+  runsEnded: 'Er zit niemand meer in deze campagne',
+  versions: 'Versies',
+  versionsText: 'Wie in een campagne zit, maakt de versie af waarmee diegene begon.',
+  version: (version) => `Versie ${version}`,
+  versionIs: (version, status) => `Versie ${version}, ${status.toLowerCase()}`,
+  draftTab: 'Concept',
+  whichVersion: 'Wat je ziet',
+  openVersion: (version) => `${version} openen`,
+  liveBy: (when, who) => `Live gezet op ${when} door ${who}`,
+  someone: 'iemand die weg is',
+  runs: (count, shown) => (count === 1 ? '1 doorloop' : `${shown} doorlopen`),
+  byPeople: (count, shown) => (count === 1 ? 'door 1 persoon' : `door ${shown} mensen`),
+  inProgress: (shown) => `${shown} bezig`,
+  counts: (runs, now) => `${runs}, ${now}`,
+  runsBy: (count, people) => `${count === 1 ? 'doorloop' : 'doorlopen'}, ${people}`,
+  now: 'bezig',
+  failedNow: (count) => (count === 1 ? 'werkt niet' : 'werken niet'),
+  liveSince: (when) => `Sinds ${when}`,
+  peopleNow: (count, shown) =>
+    count === 1 ? '1 persoon zit er nu in' : `${shown} mensen zitten er nu in`,
+
+  startAgain: 'Contacten kunnen deze campagne opnieuw beginnen',
+  startAgainHint:
+    'Zonder dit doorloopt elk contact de campagne één keer, ook als je een nieuwe versie maakt.',
+  atOnce: 'Contacten kunnen er meerdere keren tegelijk in zitten',
+  atOnceHint: 'Zonder dit doet een nieuwe start niets zolang iemand er nog in zit.',
+  leaveAtEnd: 'Verlaten aan het einde van een pad',
+  leaveAtEndHint: 'Zonder dit blijven mensen na hun laatste stap in de campagne.',
+  ownZone: 'In de tijdzone van het contact',
+  ownZoneHint: 'Vocator gebruikt het veld Tijdzone. Zonder waarde geldt de eigen tijdzone.',
+
+  startedRun: (campaign) => `Begon aan de campagne ${campaign}`,
+  showRun: 'Stappen tonen',
+  hideRun: 'Stappen verbergen',
+  runState: {
+    now: 'Bezig',
+    failed: 'Blijft bij een stap die niet werkt',
+    end: 'Doorliep de hele campagne',
+    leave: 'Verliet de campagne bij een stap',
+    stopped: 'Beëindigd, omdat iemand de campagne stopte',
+    'new-version': 'Beëindigd, omdat een nieuwe versie live ging',
+  },
+  staysAtEnd: 'Aan het einde, en zit er nog in',
+  tookPath: (path) => `Nam het pad ${path}`,
+  tookPathWhy: (path, why) => `Nam het pad ${path}: ${why}`,
+  hiddenPath: 'Je kunt niet zien welk pad, omdat dat van een gevoelig veld afhangt.',
+  noSteps: 'Er is nog geen stap gedaan.',
+  goneStep: 'Een stap die weg is',
+
   usedIn: (names) => `Deze campagnes gebruiken dit: ${names}.`,
   usedMore: (names, count) => `Deze campagnes gebruiken dit: ${names} en nog ${count}.`,
   usedCount: (count, shown) =>
     count === 1 ? 'Eén campagne gebruikt dit.' : `${shown} campagnes gebruiken dit.`,
-  usedText: 'Die stappen zijn hierna niet meer af.',
+  usedText:
+    'Die stappen zijn hierna niet meer af. Zolang zo’n campagne live is, kun je dit niet verwijderen.',
 }
 
 export const campaignWords = { en, nl }

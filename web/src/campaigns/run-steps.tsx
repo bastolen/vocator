@@ -1,0 +1,85 @@
+import { Glyph, useLanguage, useWords } from '@vocator/ui-kit'
+import type { ReactNode } from 'react'
+import type { CampaignStep, SplitSettings } from '../../../server/src/campaign-content.ts'
+import type { CampaignChoices } from '../../../server/src/campaigns.ts'
+import { sentWords } from '../contacts/sent-words.ts'
+import type { Run } from '../contacts/use-timeline.ts'
+import { useSayWho } from './path-fields.tsx'
+import { describe, pathTitles, useStepKinds } from './steps.tsx'
+import { useChoices } from './use-choices.ts'
+import { campaignWords, type CampaignWords } from './words.ts'
+
+/** How a run is doing, or why it ended. */
+export const runState = (
+  { reason, failed, isAtEnd }: Pick<Run, 'reason' | 'failed' | 'isAtEnd'>,
+  text: CampaignWords,
+) =>
+  reason
+    ? text.runState[reason]
+    : failed
+      ? text.runState.failed
+      : isAtEnd
+        ? text.staysAtEnd
+        : text.runState.now
+
+/** What a run of a campaign did for one contact, the first step first. */
+export function RunSteps({ run }: { run: Run }) {
+  const text = useWords(campaignWords)
+  const { data } = useChoices()
+  if (!run.steps.length) return <span className="text-text-muted">{text.noSteps}</span>
+  // The names of the steps come from what they are about.
+  return data ? <Steps run={run} choices={data} /> : <span className="block min-h-10" />
+}
+
+function Steps({ run, choices }: { run: Run; choices: CampaignChoices }) {
+  const text = useWords(campaignWords)
+  const sent = useWords(sentWords)
+  const { language, locale, date } = useLanguage()
+  const kinds = useStepKinds()
+  const form = choices.forms.find(({ id }) => id === run.form)
+  const { say } = useSayWho(form?.subjects ?? [])
+  const tools = {
+    ...{ language, locale, emails: choices.emails },
+    fields: [...(form?.fields ?? []), ...choices.contact],
+  }
+
+  function taken(step: CampaignStep, path: string): string {
+    const index = step.paths?.findIndex(({ id }) => id === path) ?? -1
+    const title = `\u2068${pathTitles(step, kinds, tools, text.pathAt)[index] ?? path}\u2069`
+    const { paths } = step.settings as unknown as SplitSettings
+    const rules = step.type === 'split' && paths.find(({ id }) => id === path)?.rules
+    return rules && say ? text.tookPathWhy(title, say(rules)) : text.tookPath(title)
+  }
+
+  return (
+    <span role="list" className="flex flex-col gap-3">
+      {run.steps.map(({ at, step, path, hidden, status, problem }, index) => {
+        const shown = step && describe(step as CampaignStep, kinds, tools, text.email)
+        const lines: ReactNode[] = [
+          status && sent.states[status as keyof typeof sent.states],
+          problem && sent.problems[problem as keyof typeof sent.problems],
+          path !== undefined && step && taken(step as CampaignStep, path),
+          hidden && text.hiddenPath,
+        ]
+        return (
+          <span role="listitem" key={step?.id ?? index} className="flex items-start gap-2.5">
+            {shown && <Glyph icon={shown.icon} size={18} className="mt-0.5 shrink-0 text-link" />}
+            <span className="min-w-0 grow wrap-anywhere">
+              <span className="font-semibold">
+                <bdi>{shown?.title ?? text.goneStep}</bdi>
+              </span>
+              {lines.filter(Boolean).map((line, index) => (
+                <span key={index} className="block text-text-muted">
+                  {line}
+                </span>
+              ))}
+            </span>
+            <span className="shrink-0 text-small text-text-muted">
+              {date(at, { dateStyle: 'medium', timeStyle: 'short' })}
+            </span>
+          </span>
+        )
+      })}
+    </span>
+  )
+}

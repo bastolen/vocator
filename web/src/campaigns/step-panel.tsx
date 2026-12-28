@@ -18,6 +18,7 @@ import {
   Menu,
   Notice,
   SidePanel,
+  Switch,
   useWords,
   type Icon,
 } from '@vocator/ui-kit'
@@ -51,6 +52,10 @@ function Panel({
   const inside = (
     <div
       data-fields
+      // Gets the focus when there is nothing to change, so the arrow keys scroll.
+      tabIndex={-1}
+      role="group"
+      aria-label={title}
       className={cx(
         'flex flex-col gap-5',
         // The buttons below it stay in view.
@@ -71,7 +76,11 @@ function Panel({
 
 /** For who may only look. The links in it still work. */
 const Fields = ({ mayEdit, children }: { mayEdit: boolean; children: ReactNode }) => (
-  <fieldset disabled={!mayEdit} className="contents">
+  // What someone can press to change something is not there at all.
+  <fieldset
+    disabled={!mayEdit}
+    className="contents [&:disabled_button:not([role],[aria-haspopup])]:hidden"
+  >
     {children}
   </fieldset>
 )
@@ -92,13 +101,18 @@ const Problems = ({ problems }: { problems: string[] }) =>
 
 export function StartPanel({
   start,
+  stay,
   forms,
   onChange,
+  onStay,
   problems,
   mayEdit,
   ...panel
 }: Common & {
   start: CampaignStart
+  /** Whether people stay in the campaign at the end of a path. */
+  stay?: true
+  onStay: (stay?: true) => void
   forms: CampaignChoices['forms']
   onChange: (start: CampaignStart) => void
 }) {
@@ -113,7 +127,27 @@ export function StartPanel({
           forms={forms}
           hint={text.formHint}
           value={form?.id ?? ''}
-          onChange={(form) => onChange({ type: 'form', form })}
+          onChange={(form) => onChange({ ...start, form })}
+        />
+        <Switch
+          label={text.startAgain}
+          hint={text.startAgainHint}
+          on={!start.once}
+          onChange={(on) => onChange({ ...start, once: on ? undefined : true, single: undefined })}
+        />
+        {!start.once && (
+          <Switch
+            label={text.atOnce}
+            hint={text.atOnceHint}
+            on={!start.single}
+            onChange={(on) => onChange({ ...start, single: on ? undefined : true })}
+          />
+        )}
+        <Switch
+          label={text.leaveAtEnd}
+          hint={text.leaveAtEndHint}
+          on={!stay}
+          onChange={(on) => onStay(on ? undefined : true)}
         />
       </Fields>
       {form && (

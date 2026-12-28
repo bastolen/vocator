@@ -109,6 +109,8 @@ export const kinds = [
   'campaign.copied',
   'campaign.renamed',
   'campaign.deleted',
+  'campaign.live',
+  'campaign.stopped',
   'page.made',
   'page.copied',
   'page.renamed',

@@ -13,10 +13,13 @@ import { CampaignsPage } from './campaigns-page.tsx'
 let stop = () => {}
 let saved: CampaignContent | undefined
 let copies: unknown[] = []
+/** What went to the server to put it live or to stop it. */
+let asked: unknown[] = []
 beforeEach(() => {
   localStorage.clear()
   saved = undefined
   copies = []
+  asked = []
 })
 afterEach(() => stop())
 
@@ -84,7 +87,22 @@ interface Options {
   direction?: 'rtl'
   size?: [number, number]
   problems?: object[]
+  /** For a campaign that was live. */
+  state?: object
+  sameAsLive?: true
 }
+
+const nobody = { runs: 0, people: 0, runsNow: 0, peopleNow: 0, failed: 0 }
+const draftOnly = {
+  ...{ status: 'draft', version: null, liveAt: null, stoppedAt: null, changed: true },
+  counts: nobody,
+}
+const counts = { runs: 1200, people: 1100, runsNow: 40, peopleNow: 39, failed: 0 }
+const isLive = { ...draftOnly, status: 'live', version: 2, counts }
+const versions = [
+  { number: 2, liveAt: '2026-12-03T10:00:00Z', liveBy: 'Noor', isLive: true, ...counts },
+  { number: 1, liveAt: '2026-12-01T10:00:00Z', liveBy: null, isLive: false, ...nobody },
+]
 
 async function open({ steps = usual, may = () => true, search = '', ...options }: Options = {}) {
   await page.viewport(...(options.size ?? [1512, 900]))
@@ -98,19 +116,33 @@ async function open({ steps = usual, may = () => true, search = '', ...options }
       copies.push(JSON.parse(String(request?.body)))
       return Response.json({ id: 'copy' })
     }
+    const [, action] = String(path).match(/\/(live|stop)$/) ?? []
+    if (action) {
+      asked.push({ action, ...JSON.parse(String(request?.body)) })
+      return Response.json({ version: 3 })
+    }
+    if (String(path).endsWith('/versions')) return Response.json(options.state ? versions : [])
+    if (String(path).includes('/versions/')) {
+      return Response.json({ content: { ...draft, steps: usual.slice(0, 2) } })
+    }
     if (request?.method === 'PUT') {
       saved = JSON.parse(String(request.body)).content
       return Response.json({ problems: options.problems ?? [] })
     }
     if (String(path).endsWith('/campaigns')) {
-      const row = { changedAt: '2026-12-01T10:00:00Z', changedBy: 'Noor', steps: 2, shape: {} }
+      const row = {
+        ...{ changedAt: '2026-12-01T10:00:00Z', changedBy: 'Noor', steps: 2, shape: {} },
+        ...{ status: 'draft', peopleNow: 0 },
+      }
       return Response.json([
         { ...row, id: 'a', name: 'Welcome' },
         { ...row, id: 'b', name: 'Open day', changedAt: '2026-12-02T10:00:00Z' },
       ])
     }
     const revision = 'a'.repeat(32)
-    return Response.json({ id, name: 'Welcome', draft, revision, problems: options.problems ?? [] })
+    const { problems = [], state = draftOnly } = options
+    const liveRevision = options.sameAsLive ? revision : null
+    return Response.json({ id, name: 'Welcome', draft, revision, problems, state, liveRevision })
   })
   const router = createMemoryRouter(
     [
@@ -484,4 +516,87 @@ test('a copy asks again what starts it', async () => {
       { name: 'Copy of Welcome', start: { type: 'form', form: 'brochure' } },
     ]),
   )
+})
+
+test('a live campaign shows the version that is live, and nobody can change it', async () => {
+  await open({ state: isLive })
+  expect(order()).toEqual(['one', 'two'])
+  expect(document.querySelector('[data-page]')?.getAttribute('data-page')).toBe('wine')
+  await expect.element(page.getByText('runs, by 1,100 people')).toBeVisible()
+  expect(page.getByRole('button', { name: 'Add a step at the end' }).elements()).toEqual([])
+  at('two').focus()
+  await userEvent.keyboard('{Delete}')
+  expect(order()).toEqual(['one', 'two'])
+  await userEvent.keyboard('{Enter}')
+  expect(document.activeElement?.closest('[data-fields]')).not.toBeNull()
+  await userEvent.keyboard('{Escape}')
+  expect(document.activeElement).toBe(at('two'))
+  await page.getByRole('button', { name: 'Draft' }).click()
+  await vi.waitFor(() => expect(order()).toEqual(['one', 'two', 'three']))
+  expect(document.querySelector('[data-page]')?.getAttribute('data-page')).toBe('white')
+})
+
+test('going live asks what happens to whoever is in it', async () => {
+  await open({ state: isLive, search: '?version=draft' })
+  await page.getByRole('button', { name: 'Put live' }).click()
+  const dialog = page.getByRole('dialog', { name: 'Put version 3 live?' })
+  await dialog.getByText('End them now').click()
+  await dialog.getByRole('button', { name: 'Put live' }).click()
+  await vi.waitFor(() =>
+    expect(asked).toEqual([{ action: 'live', revision: 'a'.repeat(32), endOlder: true }]),
+  )
+  await expect.element(page.getByText('Version 3 is live')).toBeVisible()
+})
+
+test('a campaign that is not finished does not go live', async () => {
+  await open({ problems: [{ at: 'three', problem: 'no-amount' }] })
+  await page.getByRole('button', { name: 'Put live' }).click()
+  await expect.element(page.getByText(/Step 3, .*Fill in how long/)).toBeVisible()
+  expect(page.getByRole('dialog').elements()).toEqual([])
+})
+
+test('with emails in it, only who may send them puts it live', async () => {
+  await open({ may: (key) => key !== 'emails.send' })
+  await page.getByRole('button', { name: 'Put live' }).click()
+  await expect.element(page.getByText(/your role also needs Send for emails/)).toBeVisible()
+  await expect
+    .element(page.getByRole('dialog').getByRole('button', { name: 'Put live' }))
+    .toBeDisabled()
+})
+
+test('someone stops a campaign and lets people finish', async () => {
+  await open({ state: isLive })
+  await page.getByRole('button', { name: 'Stop' }).click()
+  await page.getByRole('dialog').getByRole('button', { name: 'Stop' }).click()
+  await vi.waitFor(() => expect(asked).toEqual([{ action: 'stop', endRuns: false }]))
+})
+
+test('the versions say who put them live, and open on the canvas', async () => {
+  const router = await open({ state: isLive })
+  await page.getByRole('button', { name: 'More for Welcome' }).click()
+  await page.getByRole('menuitem', { name: 'Versions' }).click()
+  await expect.element(page.getByText('1,200 runs by 1,100 people, 40 in progress')).toBeVisible()
+  await page.getByRole('button', { name: 'Open Version 1' }).click()
+  expect(router.state.location.search).toContain('version=1')
+  await expect
+    .element(page.getByRole('button', { name: 'Version 1', exact: true }))
+    .toHaveAttribute('aria-pressed', 'true')
+})
+
+test('the start says who can start again, and what happens at the end', async () => {
+  await open()
+  at('start').click()
+  await page.getByRole('switch', { name: 'Contacts can be in it several times at once' }).click()
+  await vi.waitFor(() => expect(saved?.start).toMatchObject({ form: 'brochure', single: true }))
+  await page.getByRole('switch', { name: 'Contacts can start this campaign again' }).click()
+  await page.getByRole('switch', { name: 'Leave at the end of a path' }).click()
+  await vi.waitFor(() => expect(saved).toMatchObject({ start: { once: true }, stay: true }))
+  expect(saved?.start.single).toBeUndefined()
+})
+
+test('nothing goes live again when nothing changed', async () => {
+  await open({ state: isLive, sameAsLive: true, search: '?version=draft' })
+  await page.getByRole('button', { name: 'Put live' }).click()
+  await expect.element(page.getByText('This is already live, nothing has changed')).toBeVisible()
+  expect(page.getByRole('dialog').elements()).toEqual([])
 })
