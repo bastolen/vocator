@@ -117,6 +117,8 @@ sidebar:
   A run is one contact who goes through one version, and `campaign-runs.ts` moves it. Sending a form only stores the run, in
   the same transaction as the entry. The command `campaign:run` does the steps. A run knows its next step and when that
   is due, so the command only has to look for what is late. `campaign-work.ts` has what each step of Vocator does.
+  Joining a segment only leaves a line in `campaign_kept_starts`, in `campaign-segments.ts`, so an update of a large
+  segment never waits for a campaign. The command makes the runs from those lines, and from what was kept during a pause.
   A pause changes nothing in the runs: the command leaves them alone. `campaign-pauses.ts` pauses a campaign by itself
   and does what is planned, and `campaign-failures.ts` is for steps that do not work.
 - **Finished HTML.** `finished-html.ts` keeps the HTML of published versions, each only once. A version can

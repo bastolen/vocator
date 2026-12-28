@@ -1,12 +1,12 @@
 ---
 title: Campaigns
-description: Send the right emails after someone sends a form, with waits and different paths.
+description: Send the right emails after someone sends a form or joins a segment, with waits and different paths.
 sidebar:
   order: 5
 ---
 
 A campaign is a row of steps, with a path for each kind of person when you want. It starts with something a
-contact does, such as sending a form. You find campaigns in the
+contact does, such as sending a form or joining a segment. You find campaigns in the
 menu, when your [role](roles.md) may see them.
 
 :::caution
@@ -16,8 +16,9 @@ the server. Without it, people start a campaign and nothing more happens.
 
 ## Make a campaign
 
-Choose **New campaign**, write a name and choose the [form](forms.md) that starts it. You can also choose the form later.
-Only people who work in Vocator see the name.
+Choose **New campaign**, write a name and choose [what starts it](#what-starts-it): a [form](forms.md) or a
+[segment](segments.md). You can choose another form or segment later, but a form does not become a segment, because the
+steps can use what comes with the start. Duplicate the campaign for that. Only people who work in Vocator see the name.
 
 Everything you change is saved in the draft, and nobody gets it before you [put it live](#put-it-live). When someone else changed the same campaign, you choose which one to keep.
 
@@ -50,7 +51,8 @@ campaign too, with the menu of a plus.
 ### Email
 
 Choose an email, or make one with **New email**. When you open the email from the campaign, the list of
-[merge tags](emails.md#merge-tags) also has the answers of the form, such as `{{entry:course}}`.
+[merge tags](emails.md#merge-tags) also has what comes with the start, such as `{{entry:course}}` for an answer of the form
+or `{{segment:name}}`.
 
 ### Wait
 
@@ -115,13 +117,45 @@ All times are in the [time zone](segments.md#time-zone) of Vocator. With **Use t
 
 ## What starts it
 
-The first step on the canvas is the form. Select it to choose another form, and to see its answers. When the other form
-does not have an answer that a step waits for, that step gets a mark.
+The start is the first on the canvas. Select it to change it, and to see what the steps can use.
+
+### A form
+
+Everyone who sends the form starts. When you choose another form that does not have an answer that a step waits for, that
+step gets a mark.
 
 The answers stay as they were when this person sent the form, also when the contact changes after that. An entry that
 looks like [spam](form-entries.md) starts nothing.
 
-Each start is a run of its own, with its own answers. Next to the canvas you choose:
+### A segment
+
+Everyone who joins the segment starts, because of its rules or because someone adds them. The steps can use the name of the
+segment and the moment of joining, as they were then. Next to the canvas you also choose:
+
+- **Whoever is in the segment already starts too**: this happens when the campaign goes live. Before that, Vocator says how
+  many people it is for. It is on, unless you switch it off.
+- **End the run when someone leaves the segment**: without it, they still get the rest of the steps.
+
+For a segment, **Contacts can start this campaign again** is off at first, so someone who leaves the segment and joins it
+again does not start again.
+
+### Add people by hand
+
+Choose **Add to campaign** in the menu of a [contact](contacts.md), or select contacts in the list and choose it under
+**More**. They start right away at the first step of a campaign that is live, whatever starts it. You need the permission
+[**Run**](roles.md#parts-of-vocator) for campaigns.
+
+Nothing comes with such a start. An email shows the default text of a merge tag, and at a split on an answer, they take the
+last path. Someone who went through the campaign before, or who is still in it, does not start when the campaign does not
+allow that. Vocator says so.
+
+### Something in a plugin
+
+[Plugins](../plugins/campaign-starts.md) can add other ways to start, such as an order in a webshop.
+
+### More than once
+
+Each start is a run of its own, with what came with it. Next to the canvas you choose:
 
 - **Contacts can start this campaign again**: without it, each contact goes through the campaign once, also when you put a
   new version live.
@@ -136,7 +170,8 @@ Choose **Check** to see what is missing, such as an email that is not published 
 ## Put it live
 
 Choose **Put live**. When something is missing, Vocator shows what. Otherwise the draft becomes a version with a number, and
-everyone who sends the form from then on gets that version. Whoever sent the form before does not start. You need the
+everyone who starts from then on gets that version. Whoever sent the form before does not start. With a segment, you see how
+many people start right away. You need the
 permission [**Run**](roles.md#parts-of-vocator) for campaigns, and **Send** for emails when there is an email in it.
 
 You can go on with the draft after that. Nobody notices until you put it live again. At the top you choose between the
@@ -170,14 +205,14 @@ Dates and times are in the [time zone](../install/settings.md) of Vocator. The v
 ### Pause
 
 **Pause** holds everything: nobody goes on to a next step, and nobody new starts. An email that is already on its way still
-goes out. Vocator keeps who sends the form meanwhile. You can still change the draft, and put a new version live. The
+goes out. Vocator keeps who would start meanwhile. You can still change the draft, and put a new version live. The
 campaign stays paused until someone continues it.
 
 **Continue** asks two things:
 
 - **Waits that ended during the pause.** With **Keep the times as they are**, whoever waited long enough goes on right
   away. With **Wait longer**, every wait lasts longer by the time of the pause, also one until a date.
-- **Form entries that were kept.** They start now, and their waits count from now. Or you leave them out, and they
+- **New starts that were kept.** They start now, and their waits count from now. Or you leave them out, and they
   never start this campaign.
 
 ### Stop

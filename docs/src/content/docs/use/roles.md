@@ -49,7 +49,7 @@ Whoever may edit or delete can also view.
 | **API** | See which [apps](apps.md) can use the API, what they may do and their requests | Make and change apps, and make new keys. An app never gets more than whoever makes it | Delete any app |
 | **Activity** | See what everyone did, and from which IP address | | |
 
-**Campaigns** also has **Run**: put a campaign [live](campaigns.md#put-it-live), pause
+**Campaigns** also has **Run**: put a campaign [live](campaigns.md#put-it-live), add people to it, pause
 and stop it, and solve steps that do not work. When there is an email in it,
 someone also needs **Send** for emails.
 
