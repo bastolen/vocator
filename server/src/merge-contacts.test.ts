@@ -412,3 +412,17 @@ test('without a choice by hand, the contact is in the segments of both until the
   expect(await peopleOf(id)).toBe(1)
   expect(await movesOf(one)).toEqual([['segment.joined', 'Delft', true]])
 })
+
+test('someone who wants no email from one of the two gets none for both', async () => {
+  const one = await made({ email: 'quiet@example.com' })
+  const other = await made({ email: 'quiet2@example.com' })
+  const stop = (id: string, way: string, reason: string) =>
+    admin(`${contacts}/${id}/contactable`, { json: { way, reason } })
+  expect((await stop(one, 'blocked', 'Legal case')).status).toBe(200)
+  expect((await stop(other, 'unsubscribed', 'Too many')).status).toBe(200)
+  const id = await merged(one, other, { main: { email: other } })
+  expect(await read(id)).toMatchObject({
+    ...{ unsubscribedAt: expect.any(String), unsubscribedReason: 'Too many' },
+    ...{ blockedAt: expect.any(String), blockedReason: 'Legal case' },
+  })
+})

@@ -70,6 +70,7 @@ export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
           .selectFrom('contacts')
           .select([...mainFields, 'id', 'ownerId', 'fields', 'activeAt'])
           .select(['createdAt', 'createdBy', 'changedAt'])
+          .select(['unsubscribedAt', 'unsubscribedReason', 'blockedAt', 'blockedReason'])
           .where('id', 'in', [seen[0].id, seen[1].id])
           .where('known', '=', true)
           // One of the two goes away for good.
@@ -188,6 +189,9 @@ export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
             ...{ ...details, ownerId: owner.stays, fields: JSON.stringify(values) },
             ...{ createdAt: first.createdAt, createdBy: first.createdBy, changedAt: sql`now()` },
             sharedExternalId: sharing.length ? details.externalId : null,
+            // Someone who wants no email from one of the two gets none for both.
+            ...(!stays.unsubscribedAt && pick(goes, ['unsubscribedAt', 'unsubscribedReason'])),
+            ...(!stays.blockedAt && pick(goes, ['blockedAt', 'blockedReason'])),
             // The database keeps the newest of the two.
             ...(activeAt && { activeAt }),
           })
@@ -239,6 +243,9 @@ async function moveOwn(
     on conflict (contact_id, other_id) do update set different = true`.execute(db)
   return tags.map(({ name }) => name)
 }
+
+const pick = <Row extends object, Key extends keyof Row>(row: Row, keys: Key[]) =>
+  Object.fromEntries(keys.map((key) => [key, row[key]])) as Pick<Row, Key>
 
 const changed = () =>
   fail(409, 'Someone changed one of these contacts. Look at them again.', 'merge-changed')
