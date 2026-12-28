@@ -75,7 +75,7 @@ export interface InCampaign {
   /** What the rules about an entry or the start of a plugin look at, by the name of the field. */
   answers?: object
   /** This run, which does not count when a rule asks whether someone is in a campaign. */
-  run?: string
+  run?: string | Sql
 }
 
 /** The rules of one segment cannot be used, for example because the plugin of a rule is off. */
@@ -208,11 +208,11 @@ function compared(is: Rule['is'], kind: Kind, one: Sql, other: Sql): RawBuilder<
 }
 
 /** Who is in one of these campaigns now, or went through all of its steps before. */
-function ofCampaign({ on, is, value }: Rule, run?: string): RawBuilder<SqlBool> {
+function ofCampaign({ on, is, value }: Rule, run?: string | Sql): RawBuilder<SqlBool> {
   const state =
     on === 'campaign-done'
       ? sql`reason = 'end'`
-      : sql`ended_at is null and id is distinct from ${run ?? null}::uuid`
+      : sql`ended_at is null and id is distinct from (${run ?? null})::uuid`
   const found = sql<SqlBool>`exists (
     select from campaign_runs
     where contact_id = contacts.id and campaign_id = any(${value as string[]}::uuid[]) and ${state}

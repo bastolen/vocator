@@ -57,6 +57,7 @@ import { campaignPauses } from './0059-campaign-pauses.ts'
 import { pageCodes } from './0060-page-codes.ts'
 import { emailReports } from './0061-email-reports.ts'
 import { campaignStarts } from './0062-campaign-starts.ts'
+import { campaignExits } from './0063-campaign-exits.ts'
 
 /**
  * Every change to the database tables, in order. Vocator runs the new ones when it starts, so
@@ -121,4 +122,5 @@ export const migrations: Migrations = {
   '0060-page-codes': pageCodes,
   '0061-email-reports': emailReports,
   '0062-campaign-starts': campaignStarts,
+  '0063-campaign-exits': campaignExits,
 }

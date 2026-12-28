@@ -63,6 +63,10 @@ export default {
             n % 3 === 2 && segments.length
               ? { type: 'segment', segment: pick(segments).id, once: true }
               : { type: 'form', ...(forms.length && { form: pick(forms).id }) },
+          // Whoever unsubscribed leaves early.
+          ...(n % 3 === 0 && {
+            exits: { match: 'all', rules: [{ on: 'unsubscribed', is: 'filled' }] },
+          }),
           steps: Array.from({ length: 1 + (n % 4) }, () => [email(), wait()])
             .flat()
             .slice(0, -1)

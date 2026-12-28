@@ -380,7 +380,9 @@ export async function createApp({
   // Plugins start later, and add their steps then.
   const steps = createCampaignSteps(createStepRuns({ sending, rules, timeZone: zone }))
   const starts: PluginStarts = new Map()
-  const campaigns = createCampaignRuns({ db, steps, starts, timeZone: zone, mail, publicUrl })
+  const campaigns = createCampaignRuns({
+    ...{ db, steps, starts, rules, timeZone: zone, mail, publicUrl },
+  })
   const counts = createFormCounts(db, zone)
   const formActions = createFormActions({ db, mail, sending, publicUrl, rules, timeZone: zone })
   const entries = createEntryWork({

@@ -3,7 +3,9 @@ import type {
   CampaignStepProblem,
   CampaignStepTools,
   CampaignUse,
+  Database,
 } from '@vocator/plugin-kit/server'
+import type { Kysely } from 'kysely'
 import {
   EmailSettings,
   pathsOf,
@@ -200,25 +202,41 @@ const campaignsIn = (rules: RuleGroup) =>
     on.startsWith('campaign') && Array.isArray(value) ? (value as string[]) : [],
   )
 
+const usesOfRules = (rules: RuleGroup): CampaignUse[] => [
+  ...allRules(rules).flatMap((rule) =>
+    [rule.on, comparedWith(rule) ?? ''].flatMap((id) =>
+      id.startsWith('contact:') ? [{ type: 'field' as const, id }] : [],
+    ),
+  ),
+  ...campaignsIn(rules).map((id) => ({ type: 'campaign' as const, id })),
+  ...segmentsIn(rules).map((id) => ({ type: 'segment' as const, id })),
+]
+
+/** Which of these groups have a rule about something that is not there any more. */
+export async function findBroken(db: Kysely<Database>, groups: RuleGroup[], subjects: Subject[]) {
+  const wanted = groups.flatMap(segmentsIn)
+  const segments = wanted.length
+    ? await db.selectFrom('segments').select('id').where('id', 'in', wanted).execute()
+    : []
+  const known = new Set(segments.map(({ id }) => id))
+  return groups.filter(
+    (rules) =>
+      !isGoodCondition(rules, subjects) || segmentsIn(rules).some((id) => !known.has(id)),
+  )
+}
+
 /** Chooses a path by the answers of the form and by what Vocator knows about the contact. */
 const split = {
   settings: SplitSettings,
   paths: pathsOf.split,
   async findProblems({ paths }: SplitSettings, { db, subjects }: OwnTools) {
-    const wanted = paths.flatMap(({ rules }) => segmentsIn(rules))
-    const known = wanted.length
-      ? (await db.selectFrom('segments').select('id').where('id', 'in', wanted).execute()).map(
-          ({ id }) => id,
-        )
-      : []
+    const broken = await findBroken(db, paths.map(({ rules }) => rules), subjects)
     return paths.flatMap(({ name, rules }, index) => {
       const [path, pad] = pathName(name, index, paths.length).map((name) => `\u2068${name}\u2069`)
       if (!rules.rules.length) {
         return say(`Choose who takes the path ${path}.`, `Kies wie het pad ${pad} neemt.`)
       }
-      const isGood =
-        isGoodCondition(rules, subjects) && segmentsIn(rules).every((id) => known.includes(id))
-      if (isGood) return []
+      if (!broken.includes(rules)) return []
       return say(
         `Change the rules of the path ${path}. Something in them is not there any more.`,
         `Wijzig de regels van het pad ${pad}. Iets daarin is er niet meer.`,
@@ -226,15 +244,7 @@ const split = {
     })
   },
   uses: ({ paths }: SplitSettings): CampaignUse[] =>
-    paths.flatMap(({ rules }) => [
-      ...allRules(rules).flatMap((rule) =>
-        [rule.on, comparedWith(rule) ?? ''].flatMap((id) =>
-          id.startsWith('contact:') ? [{ type: 'field' as const, id }] : [],
-        ),
-      ),
-      ...campaignsIn(rules).map((id) => ({ type: 'campaign' as const, id })),
-      ...segmentsIn(rules).map((id) => ({ type: 'segment' as const, id })),
-    ]),
+    paths.flatMap(({ rules }) => usesOfRules(rules)),
 }
 
 /** Divides people over the paths by chance. */
@@ -273,9 +283,10 @@ const afterLeave = (steps: CampaignStep[]): { next: string }[] => {
 /** Everything that a campaign needs, so nobody deletes it without knowing. */
 export const usesOf = (
   steps: CampaignSteps,
-  { start, steps: all }: CampaignContent,
+  { start, exits, steps: all }: CampaignContent,
 ): CampaignUse[] => [
   ...(start.type === 'form' && start.form ? [{ type: start.type, id: start.form }] : []),
   ...(start.type === 'segment' && start.segment ? [{ type: start.type, id: start.segment }] : []),
+  ...(exits ? usesOfRules(exits) : []),
   ...steps.usesOf(all),
 ]
