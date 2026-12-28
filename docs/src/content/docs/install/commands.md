@@ -147,7 +147,7 @@ This command starts the planned [broadcasts](../use/emails.md#send-it-to-segment
 of all broadcasts in the background. It works until everything is sent, and starting it again in the meantime does
 nothing. It never sends faster than the [sending speed](../use/email.md#sending-speed).
 
-Vocator sends an email to one contact right away. When the mail service does not answer or takes no more emails for now,
+Vocator sends an email to one contact right away, also one through the [API](../api/emails.md). When the mail service does not answer or takes no more emails for now,
 the email waits. The command tries again after 1, 5, 15 and 30 minutes, and then less and less often, for a day. So run
 it every minute. It goes on until everything that has to go now is sent.
 

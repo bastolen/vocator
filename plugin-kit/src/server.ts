@@ -753,8 +753,8 @@ export interface SentEmail {
   /** The version that this person gets. */
   version: number
   /**
-   * What sends it: `user`, `broadcast`, `plugin:` with the id of a plugin, or `form` for the reply to
-   * an entry. More will follow.
+   * What sends it: `user`, `broadcast`, `app` for one of the API, `plugin:` with the id of a plugin, or
+   * `form` for the reply to an entry. More will follow.
    */
   source: string
   /** The broadcast that it is a part of, which has the same id for everyone who gets it. */

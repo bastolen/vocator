@@ -22,7 +22,7 @@ const roles: { name: string; description: string; permissions: Permissions }[] =
       ...{ 'segments.view': 'all', 'segments.edit': 'all', 'segments.delete': 'all' },
       ...{ 'campaigns.view': 'all', 'campaigns.edit': 'all', 'campaigns.delete': 'all' },
       ...{ 'emails.view': 'all', 'emails.edit': 'all', 'emails.delete': 'all' },
-      'emails.send': 'all',
+      ...{ 'emails.send': 'all', 'emails.broadcast': 'all' },
       ...{ 'patterns.view': 'all', 'patterns.edit': 'all', 'patterns.delete': 'all' },
       ...{ 'forms.view': 'all', 'forms.edit': 'all', 'forms.delete': 'all' },
       ...{ 'entries.view': 'all', 'entries.edit': 'all', 'entries.delete': 'all' },

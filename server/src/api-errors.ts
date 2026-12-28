@@ -202,6 +202,39 @@ export const apiErrors = {
     ...{ status: 404, title: 'There is no such email' },
     detail: 'No email has this ID.',
   },
+  'not-published': {
+    ...{ status: 409, title: 'The email is not published' },
+    detail: 'Publish this email in Vocator before you send it.',
+  },
+  'contact-no-email': {
+    ...{ status: 409, title: 'The contact has no email address' },
+    detail: 'Give the contact an email address before you send something.',
+  },
+  'no-sent-email': {
+    ...{ status: 404, title: 'There is no such sent email' },
+    detail: 'The app did not send an email with this ID, or the contact was deleted.',
+  },
+  'no-broadcast': {
+    ...{ status: 404, title: 'There is no such broadcast' },
+    detail: 'No broadcast has this ID.',
+  },
+  'broadcast-reports': {
+    ...{ status: 409, title: 'Someone has to look at this broadcast first' },
+    detail:
+      'Vocator paused it, because many emails came back or were marked as spam. Only a user can continue it, in Vocator.',
+  },
+  'moment-past': {
+    ...{ status: 400, title: 'This moment has passed' },
+    detail: 'Choose a moment that is still to come, or leave out `startAt` to start now.',
+  },
+  'moment-far': {
+    ...{ status: 400, title: 'This moment is too far away' },
+    detail: 'Choose a moment within a year.',
+  },
+  'reason-needed': {
+    ...{ status: 400, title: 'A reason is needed' },
+    detail: 'Say in `unsubscribedReason` why this person gets marketing emails again.',
+  },
   'no-version': {
     ...{ status: 404, title: 'There is no such version' },
     detail: 'This email has no published version with this ID.',
@@ -253,7 +286,7 @@ export const apiErrors = {
   },
   'cannot-email': {
     ...{ status: 409, title: 'Vocator cannot send email' },
-    detail: 'An invitation goes by email, so someone has to fill in the email settings first.',
+    detail: 'Someone has to choose a mail service in the settings of Vocator first.',
   },
   'too-many-requests': {
     ...{ status: 429, title: 'Too many requests' },

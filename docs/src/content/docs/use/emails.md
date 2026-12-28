@@ -213,6 +213,7 @@ show rules of a theme for all elements of one kind, such as `h1 { }`. The previe
   you publish. An administrator adds senders under [Email](email.md).
 - **Reply-to address:** when someone answers the email, the answer goes to the address of the sender. For another
   address, write it here.
+- **Extra data:** what [an app sends along](#extra-data) with this email.
 - **Advanced:** how [opens and clicks](#results) count for this email.
 
 After you sent the email, the page starts with its [results](#results).
@@ -471,6 +472,20 @@ for [when they are empty](#when-it-is-empty). They have those too when the form 
 ask the question, or not any more. An email that you open from a [campaign](campaigns.md#email) shows the answers of
 its form first.
 
+### Extra data
+
+An app can send an email [through the API](../api/emails.md), with details that Vocator does not know, such as an order number. Say
+first what the app sends:
+
+1. Open **Details** and choose **Add extra data**.
+2. Fill in a name, such as `order_number`, and an example.
+3. In the text, choose it under **Add a merge tag**. The tag is `{{data:order_number}}`.
+
+A preview with the made-up person and a test show the example. In an email that does not come from an app, the tag has the words for
+[when it is empty](#when-it-is-empty).
+
+After you change a name here, change it in the text and in the app too. The app can use the new name once you publish.
+
 ### Sensitive fields
 
 You can use a [sensitive field](contact-fields.md#required-unique-searchable-and-sensitive) in an email. The
@@ -556,7 +571,7 @@ You can send 20 tests in an hour. It only works when Vocator has a
 ## Send it to a contact
 
 Open the [contact](contacts.md) and choose **Send email**. Choose an email, look at what this person gets, and choose
-**Send now**. You need the permission **Send** for emails.
+**Send now**. You need the permission **Send to one person** for emails.
 
 - Only emails with a published version are in the list. The contact gets the newest version at the moment of sending.
 - When the mail service does not take it for now, Vocator tries again for a day, with longer pauses each time. For
@@ -578,7 +593,7 @@ After you delete the contact, the page is gone. In a preview and a test, the lin
 ## Send it to segments
 
 The tab **Send** of an email sends it to everyone in one or more [segments](segments.md). One such send is a
-**broadcast**. You need the permission **Send** for emails, and to see segments and contacts.
+**broadcast**. You need the permission **Send broadcasts** for emails, and to see segments and contacts.
 
 1. [Publish](#publish-a-version) the email.
 2. Choose the segments, and the segments to leave out. Below each one is when it was last updated.
@@ -625,7 +640,8 @@ After the first 500 emails, Vocator pauses a broadcast when 5% of them did not a
 spam. Mail services close the account of senders who go over such numbers. Emails that your mail service did not even
 try, because the address failed before, do not count.
 
-Who started the broadcast gets an email. Look at who is in the segments first. After that, you can still choose
+Who started the broadcast gets an email. For one that [an app](../api/emails.md#send-a-broadcast) started, that is
+whoever made the app. Look at who is in the segments first. After that, you can still choose
 **Continue**. Vocator then shows the numbers and the risk, and does not pause this broadcast for them again. The
 [activity log](activity.md) says who continued it.
 

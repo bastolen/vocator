@@ -9,6 +9,7 @@ import { createPluginQuestions, type PluginQuestions } from './form-questions.ts
 import type { Mail } from './mail.ts'
 import { createPluginBlocks, type PluginBlocks } from './plugin-blocks.ts'
 import type { PluginRules } from './rule-query.ts'
+import type { Sending } from './sending.ts'
 
 /** Only to let TypeScript find the types of a request in its schemas. */
 export const apiRequest = <Params, Query, Body, Answer>(
@@ -75,6 +76,7 @@ export const apiTools = ({
   activityDays = 31,
   auth,
   mail,
+  sending,
 }: {
   publicUrl?: string
   fieldTypes?: FieldTypes
@@ -95,8 +97,9 @@ export const apiTools = ({
   /** For the emails to users. */
   auth?: Auth
   mail?: Mail
+  sending?: Sending
 }) => ({
-  ...{ fieldTypes, ways, rules, country, checkFew, activityDays, pageSize, auth, mail },
+  ...{ fieldTypes, ways, rules, country, checkFew, activityDays, pageSize, auth, mail, sending },
   ...{ questions, entries },
   maker: { publicUrl, plugins },
   /** Makes an answer of rows, of which there is one more than fits when there is a next page. */

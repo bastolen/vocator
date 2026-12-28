@@ -13,11 +13,12 @@ import { rangesCover } from './addresses.ts'
 import { refuse, sendProblem, type FieldError } from './api-errors.ts'
 import { describeApi } from './api-document.ts'
 import { apiTools } from './api-request.ts'
+import { appAlone, appFor, type PersonOfApp } from './app-rights.ts'
 import { coreRequests } from './api-requests.ts'
 import { hashToken } from './app-keys.ts'
 import { readFields } from './contact-fields.ts'
 import { hasReached } from './guards.ts'
-import { createUser, type PermissionGroup } from './permissions.ts'
+import type { PermissionGroup } from './permissions.ts'
 import { isSafe, trustProxy } from './visitor.ts'
 
 declare module '@vocator/plugin-kit/server' {
@@ -364,11 +365,7 @@ async function letIn(
 
   response.locals.app = person
     ? appFor(person, { id, name, permissions })
-    : ({
-        ...{ id, name, permissions: Object.keys(permissions) },
-        may: (permission) => Object.hasOwn(permissions, permission),
-        reach: () => sql<SqlBool>`true`,
-      } satisfies ApiApp)
+    : appAlone({ id, name, permissions })
   const { requests, left } = counts ? await count(db, id) : { requests: 0, left: 0 }
   // After the limit, one line for each minute says enough. The rest would only fill up the log.
   if (requests <= perMinute + 1) {
@@ -403,24 +400,8 @@ async function letIn(
   if (addresses.length && !rangesCover(addresses, call.ip)) throw refuse('address-refused')
 }
 
-interface PersonOfToken extends Pick<User, 'id' | 'name' | 'email' | 'roleId' | 'role' | 'admin'> {
-  /** What their role may do. */
-  may: Permissions
+interface PersonOfToken extends PersonOfApp {
   unseen: boolean
-}
-
-/** An app that acts for a user may do what both of them may do now. */
-function appFor(
-  { may, admin, unseen, ...person }: PersonOfToken,
-  { id, name, permissions }: { id: string; name: string; permissions: Permissions },
-): ApiApp {
-  const both: Permissions = {}
-  for (const key of Object.keys(permissions)) {
-    const reach = admin ? 'all' : may[key]
-    if (reach) both[key] = reach
-  }
-  const user = createUser({ ...person, admin: false, permissions: both })
-  return { id, name, user, permissions: Object.keys(both), may: user.may, reach: user.reach }
 }
 
 /** Counts the request in this minute, also when several copies of Vocator run. */

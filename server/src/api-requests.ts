@@ -11,6 +11,7 @@ import { activityRequests } from './api-activity.ts'
 import { userRequests } from './api-users.ts'
 import { apiRequest, type ApiTools } from './api-request.ts'
 import { segmentRequests } from './api-segments.ts'
+import { sentEmailRequests } from './api-sent-emails.ts'
 
 const App = z.object({
   id: z.uuid(),
@@ -73,6 +74,7 @@ export const coreRequests = (
   ...segmentRequests(tools),
   ...duplicateRuleRequests(tools),
   ...emailRequests(tools),
+  ...sentEmailRequests(tools),
   ...pageRequests(tools),
   ...formRequests(tools),
   ...importRequests(tools),
