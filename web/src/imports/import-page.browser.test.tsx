@@ -63,6 +63,7 @@ async function open(first: object, ...answers: object[]) {
   await page.viewport(1280, 900)
   let shown = first
   let fields: object[] = []
+  let segments: object[] = [{ id: 's', name: 'Newsletter' }]
   const sent: { url: string; body?: unknown }[] = []
   vi.spyOn(window, 'fetch').mockImplementation(async (url, options) => {
     if (String(url).endsWith('/about')) {
@@ -74,6 +75,11 @@ async function open(first: object, ...answers: object[]) {
       return Response.json({ rows: [row], more: false })
     }
     if (String(url).includes('/duplicates')) return Response.json({ pairs, more: false })
+    if (String(url).endsWith('/segments')) {
+      if (!options?.body) return Response.json(segments)
+      segments = [...segments, { id: 'n', name: JSON.parse(options.body as string).name }]
+      return Response.json({ id: 'n' }, { status: 201 })
+    }
     if (String(url).endsWith('/contact-fields')) {
       const { name, title } = JSON.parse(options!.body as string)
       fields = [{ name, title, type: 'text', groupId: 'b', sensitive: false }]
@@ -219,4 +225,30 @@ test('says when a file did not arrive completely', async () => {
   await open({ ...ready, status: 'uploading', source: null, sample: [] })
   await expect.element(page.getByText('The file did not arrive completely')).toBeVisible()
   await expect.element(page.getByRole('button', { name: 'Cancel import' })).toBeVisible()
+})
+
+test('makes a segment for everyone in the file, and says how many joined it', async () => {
+  const segment = { id: 'n', name: 'Course' }
+  const checked = { ...counts, same: 2, skipped: 1 }
+  const sent = await open(
+    ready,
+    { ...ready, status: 'checked', checked, segment, settings: { segmentId: 'n' } },
+    { ...ready, status: 'done', result: { ...checked, joined: 2 }, segment, settings: {} },
+  )
+  await page.getByRole('button', { name: /Contact address.* goes to/ }).click()
+  await page.getByRole('option', { name: 'Email' }).click()
+  const choice = page.getByRole('button', { name: /Add everyone to a segment/ })
+  await choice.click()
+  await page.getByRole('option', { name: 'New segment…' }).click()
+  await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Course')
+  await page.getByRole('button', { name: 'Make segment' }).click()
+  await expect.element(choice).toHaveTextContent('Course')
+  await page.getByRole('button', { name: 'Check', exact: true }).click()
+  expect(sent[0]!.body).toMatchObject({ segmentId: 'n' })
+  // Nobody changes, and they can still join it.
+  await page.getByRole('button', { name: 'Import 2 contacts' }).click()
+  await expect.element(page.getByText('Added to segment')).toBeVisible()
+  await expect
+    .element(page.getByRole('link', { name: 'Course' }))
+    .toHaveAttribute('href', '/segments/n')
 })

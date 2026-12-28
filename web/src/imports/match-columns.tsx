@@ -28,9 +28,12 @@ import {
   useStandardTitle,
   type StandardName,
 } from '../fields/groups.ts'
+import { MakeSegment } from '../segments/new-segment.tsx'
+import { segmentWords } from '../segments/words.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { guessDates, looksLikeTitles, matchColumns } from './match.ts'
+import { SegmentChoice } from './segment-choice.tsx'
 import { useMainFields, type OneImport } from './use-imports.ts'
 import { importWords } from './words.ts'
 
@@ -51,6 +54,7 @@ export function MatchColumns({
 }) {
   const text = useWords(importWords)
   const own = useWords(words)
+  const segment = useWords(segmentWords)
   const { number, locale } = useLanguage()
   const { may } = useUser()
   const navigate = useNavigate()
@@ -76,6 +80,8 @@ export function MatchColumns({
   const [chosenDates, setDates] = useState(settings?.dates)
   const [mode, setMode] = useState<ImportSettings['mode']>(settings?.mode ?? 'both')
   const [tags, setTags] = useState(settings?.tags ?? [])
+  const [segmentId, setSegmentId] = useState(settings?.segmentId ?? null)
+  const [making, setMaking] = useState(false)
   /** The column that gets a new field, and the name of that field once it is saved. */
   const [adding, setAdding] = useState<{ index: number; name?: string }>()
   const [wrong, setWrong] = useState('')
@@ -134,6 +140,8 @@ export function MatchColumns({
     if (mistake) return
     const json: ImportSettings & { background: boolean } = {
       ...{ titles, columns, dates, mode, tags, background },
+      // Someone else can have chosen one.
+      ...{ segmentId: may('segments.edit') ? segmentId : null },
     }
     if (await run(() => api(`/imports/${one.id}/check`, { json }))) onChecked()
   }
@@ -225,6 +233,13 @@ export function MatchColumns({
                 suggestions={about.tags}
                 onChange={setTags}
               />
+              {may('segments.edit') && (
+                <SegmentChoice
+                  value={segmentId}
+                  onChange={setSegmentId}
+                  onNew={() => setMaking(true)}
+                />
+              )}
             </Stack>
           </Section>
           {one.isLarge && <p className="text-text-muted">{text.backgroundHint}</p>}
@@ -248,6 +263,16 @@ export function MatchColumns({
           </Row>
         </Stack>
       </form>
+      {making && (
+        <MakeSegment
+          title={segment.newSegment}
+          onClose={() => setMaking(false)}
+          onMade={(id) => {
+            setSegmentId(id)
+            setMaking(false)
+          }}
+        />
+      )}
       {adding && !adding.name && (
         <FieldForm
           title={titles ? sample[0]![adding.index]?.trim() : undefined}

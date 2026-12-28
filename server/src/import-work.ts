@@ -20,8 +20,10 @@ import { readCell, readForField } from './import-values.ts'
 import type { ImportCounts, ImportSettings } from './imports.ts'
 import type { Mail } from './mail.ts'
 import { createUser, notAllowed } from './permissions.ts'
+import type { PluginRules } from './rule-query.ts'
 import { decide, readDetails, saveContact, type Decision } from './save-contact.ts'
 import { findForAll, saveContacts, type Person } from './save-contacts.ts'
+import { addToSegment, segmentToFill } from './segment-import.ts'
 
 /** How long a file waits for someone, and how long the list of skipped rows stays. */
 export const hoursToFinish = 24
@@ -47,6 +49,7 @@ export type SavedImport = Selectable<Database['contactImports']>
 interface Tools {
   fieldTypes: FieldTypes
   ways: PluginWays
+  rules: PluginRules
   /** When this time of working began. The time before that does not count for the speed. */
   since?: number
 }
@@ -270,9 +273,12 @@ async function doPart(db: Kysely<Database>, one: SavedImport, tools: Tools) {
   }
   const known = await readRules(db, tools.ways)
   const { fields } = known
+  let segment
   try {
     if (!user?.may('contacts.edit')) throw notAllowed()
     checkColumns(settings!, fields, user)
+    const { segmentId } = settings!
+    if (segmentId) segment = await segmentToFill(db, user, tools.rules, segmentId, isReal)
   } catch (error) {
     const { code = 'import-failed' } = error as { code?: string }
     await set(stopped(one, code === 'not-allowed' ? 'import-no-access' : code))
@@ -308,6 +314,7 @@ async function doPart(db: Kysely<Database>, one: SavedImport, tools: Tools) {
   const skipped: Skipped[] = []
   /** The last row about each contact. */
   const rowOf = new Map<string, number>()
+  const imported = new Set<string>()
   for (const { number, cells } of rows) {
     const {
       status,
@@ -322,6 +329,7 @@ async function doPart(db: Kysely<Database>, one: SavedImport, tools: Tools) {
     if (duplicates && !isSame) counts.duplicates += duplicates
     if (status !== 'refused') {
       counts[isSame ? 'same' : status]++
+      if (about) imported.add(about)
       continue
     }
     counts.skipped++
@@ -349,6 +357,13 @@ async function doPart(db: Kysely<Database>, one: SavedImport, tools: Tools) {
     while (await checkChanged(db, tools.ways, rowsAtOnce));
     counts.duplicates += await keepDuplicates(db, id, rowOf)
     await keepSkipped(db, id, skipped)
+    if (segment) {
+      const joined = await addToSegment(db, [...imported], {
+        ...{ segment, plugins: tools.rules, userId: user!.id, import: { id, name } },
+        since: one.startedAt!,
+      })
+      counts.joined = (counts.joined ?? 0) + joined
+    }
   }
   const next = rows.at(-1)?.next ?? from
   const done = one.done + rows.length

@@ -201,16 +201,17 @@ function useEvent(
     const by = event.userName ?? details.plugin
     const who = by ? isolate(by) : ''
     const other = isolate(event.other || details.merged || text.anotherContact)
-    if (details.import) {
+    const { id, name } = details.import ?? {}
+    const file = <bdi className="wrap-anywhere">{name}</bdi>
+    const itsImport = id ? <TextLink to={`/contacts/import/${id}`}>{file}</TextLink> : file
+    if (details.import && kind.startsWith('contact.')) {
       const isNew = kind === 'contact.added'
-      const { id, name } = details.import
-      const file = <bdi className="wrap-anywhere">{name}</bdi>
       const lines = linesOf(event)
       return {
         title: (
           <>
             {isNew ? text.addedByImport : text.changedByImport}
-            {id ? <TextLink to={`/contacts/import/${id}`}>{file}</TextLink> : file}
+            {itsImport}
           </>
         ),
         ...(lines.length > 0 && { detail: <Long>{lines}</Long> }),
@@ -267,7 +268,15 @@ function useEvent(
       const move = kind === 'segment.joined' ? 'joined' : 'left'
       return {
         ...{ title: text[move](isolate(segment)), icon: FunnelSimpleIcon },
-        detail: cause && <bdi>{text.causes[cause][move](who)}</bdi>,
+        detail:
+          cause === 'import' ? (
+            <>
+              {text.addedByImport}
+              {itsImport}
+            </>
+          ) : (
+            cause && <bdi>{text.causes[cause][move](who)}</bdi>
+          ),
       }
     }
     const { what = '', detail } = details

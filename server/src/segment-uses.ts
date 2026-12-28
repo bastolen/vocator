@@ -90,10 +90,10 @@ export interface SegmentMove {
 }
 
 /**
- * What made someone join or leave: an update that looked at the rules, a colleague, or a colleague who
- * merged two contacts. Who that was is in the event. Something else that adds people gets a cause of its own here, and words in `timeline-words.ts`.
+ * What made someone join or leave: an update that looked at the rules, a colleague, a colleague who
+ * merged two contacts, or an import. Who that was is in the event. Something else that adds people gets a cause of its own here, and words in `timeline-words.ts`.
  */
-export type Cause = 'rules' | 'user' | 'merge'
+export type Cause = 'rules' | 'user' | 'merge' | 'import'
 
 export const movedDetails = (
   { id, name }: { id: string; name: string },

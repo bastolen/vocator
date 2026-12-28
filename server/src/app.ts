@@ -261,8 +261,8 @@ export async function createApp({
   const movers: Movers = new Map()
   api.use('/contacts', mergeRouter({ db, allow, ways, movers, rules }))
   const importSources: ImportSources = new Map()
-  const imports = createImportWork(db, { fieldTypes, ways, mail, publicUrl })
-  api.use('/imports', importsRouter({ db, allow, sources: importSources, work: imports }))
+  const imports = createImportWork(db, { fieldTypes, ways, rules, mail, publicUrl })
+  api.use('/imports', importsRouter({ db, allow, sources: importSources, work: imports, rules }))
   api.use('/contact-fields', contactFieldsRouter({ db, allow, fieldTypes, checkFew: checkNow }))
   api.use('/segments', segmentsRouter({ db, allow, rules, timeZone: timeZone.current }))
   // Plugins start later, and add their blocks then.

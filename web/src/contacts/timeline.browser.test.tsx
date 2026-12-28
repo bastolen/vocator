@@ -39,8 +39,12 @@ test.each<[string, Cause, string | null, string]>([
   ['joined', 'user', 'Lotte Vermeer', 'Added by Lotte Vermeer'],
   ['left', 'user', 'Lotte Vermeer', 'Removed by Lotte Vermeer'],
   ['left', 'merge', 'Lotte Vermeer', 'Merged by Lotte Vermeer'],
+  ['joined', 'import', null, 'Added with import students.csv'],
 ])('says in a few words why someone %s a segment (%s)', async (move, cause, userName, words) => {
-  const details = { segmentId: 's', segment: 'Course', cause }
+  const details = {
+    ...{ segmentId: 's', segment: 'Course', cause },
+    ...(cause === 'import' && { import: { id: 'i', name: 'students.csv' } }),
+  }
   const at = new Date().toISOString()
   const rest = { note: null, changedAt: null, mayEdit: false, mayDelete: false }
   open([{ id: 'one', at, kind: `segment.${move}`, userName, details, ...rest }])
