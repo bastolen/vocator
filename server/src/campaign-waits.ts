@@ -63,7 +63,8 @@ function didIt({ did, link }: Did): Condition {
       // Not every mail program shows the picture, but whoever clicks has it open.
       return sql`(opened_at is not null or ${clicked()})`
     case 'bounced':
-      return sql`(status = 'failed' and problem = 'recipient')`
+      // Refused right away, or it came back later.
+      return sql`(sent.bounced_at is not null or (status = 'failed' and problem = 'recipient'))`
   }
 }
 

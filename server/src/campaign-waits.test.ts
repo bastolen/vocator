@@ -216,6 +216,9 @@ test('a split on an email takes the first path that fits what someone did', asyn
   expect(await pathAfter(() => click(`${site}/all`))).toBe('split>all')
   // A program that checks links is nobody.
   expect(await pathAfter(() => click(site, { automatic: true }))).toBe('split>else')
+  // It came back after the mail server had taken it.
+  const comeBack = () => db.updateTable('sentEmails').set({ bouncedAt: new Date() }).execute()
+  expect(await pathAfter(comeBack)).toBe('split>bounce')
   // The mail server says that this address does not exist.
   failure = { problem: 'recipient', forNow: false }
   expect(await pathAfter(async () => {})).toBe('split>bounce')
@@ -236,6 +239,19 @@ test('a click of just now waits until it is clear that it was a person', async (
   await run()
   expect(await did(other.id)).toEqual(['email', 'wait'])
   expect((await dueAt(other.id))!.getTime()).toBeGreaterThan(Date.now())
+})
+
+test('waiting goes on when the email comes back later', async () => {
+  const { id } = await start([
+    step('email', 'email', { email: await addEmail() }),
+    until({ for: 'email', step: 'email', did: 'bounced' }),
+  ])
+  await run()
+  await run()
+  expect(await did(id)).toEqual(['email'])
+  await db.updateTable('sentEmails').set({ bouncedAt: new Date() }).execute()
+  await run()
+  expect((await did(id)).at(-1)).toMatch(/>happened$/)
 })
 
 test('waiting for a click goes on right after it, or when the time is over', async () => {

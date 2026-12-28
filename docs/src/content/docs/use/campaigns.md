@@ -119,7 +119,8 @@ Choose an email that this campaign sends before the split, and for each path wha
 - **Clicked any link** or **Clicked a certain link**. A click by a program that checks links does not count.
 - **Opened the email**. Some email programs hide this, and others open every email by themselves, so a click is more certain. It only
   works for emails where Vocator counts [opens](emails.md#opens) per person.
-- **The email did not arrive**, because the mail service refused the address.
+- **The email did not arrive**: the mail service refused the address, or the email [came back](email.md#bounces-and-spam-reports) later. That can take
+  a while, so put a **Wait** before the split.
 
 Someone takes the first path that fits, from the top. Whoever did none of it, or did not get the email, takes the last one. Vocator
 looks at the moment that this person comes at the split. Put a **Wait** before it, or use [**Wait until**](#wait-until) to go on as
