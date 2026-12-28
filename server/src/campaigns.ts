@@ -23,7 +23,7 @@ import type { PauseReason } from './campaign-pauses.ts'
 import { givenSubjects, type PluginStart, type PluginStarts } from './campaign-plugin-starts.ts'
 import type { CampaignRuns } from './campaign-runs.ts'
 import { allSteps, shapeOf, type Shape } from './campaign-paths.ts'
-import { usesOf, type CampaignSteps } from './campaign-steps.ts'
+import { findBroken, usesOf, type CampaignSteps } from './campaign-steps.ts'
 import { readFields } from './contact-fields.ts'
 import { Words } from './email-content.ts'
 import { fail } from './errors.ts'
@@ -349,7 +349,7 @@ export function campaignsRouter({
   })
 
   /** Everything that is missing, from the start to the last step. */
-  async function problemsOf({ start, steps: all }: CampaignContent): Promise<CampaignProblem[]> {
+  async function problemsOf({ start, exits, steps: all }: CampaignContent): Promise<CampaignProblem[]> {
     const form = await findForm(db, start)
     const given = start.type === 'plugin' ? starts.get(start.start) : undefined
     const problems: CampaignProblem[] = []
@@ -375,10 +375,15 @@ export function campaignsRouter({
     const entry = content ? entryFields(content, questions) : []
     const joined = start.type === 'segment' ? segmentFields : []
     const fields = [...entry, ...joined, ...(given?.fields ?? []), ...(await contactFields(db))]
-    const subjects = [...(content ? subjectsOf(content) : []),
-      ...(given ? givenSubjects(given) : []), ...(await readSubjects(db, rules)),
-      ...(await campaignSubjects(db)),
+    const everywhere = [...(await readSubjects(db, rules)), ...(await campaignSubjects(db))]
+    const subjects = [
+      ...(content ? subjectsOf(content) : []),
+      ...(given ? givenSubjects(given) : []),
+      ...everywhere,
     ]
+    if (exits && (await findBroken(db, [exits], everywhere)).length) {
+      problems.push({ at: 'start', problem: 'exits' })
+    }
     const tools = { db, fields, subjects, timeZone: await timeZone() }
     return [...problems, ...(await steps.findProblems(all, tools))]
   }

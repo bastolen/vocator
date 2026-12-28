@@ -1,6 +1,6 @@
 import type { Database, User } from '@vocator/plugin-kit/server'
 import type { Kysely } from 'kysely'
-import { formOf, type CampaignStep, type SplitSettings } from './campaign-content.ts'
+import { formOf, type CampaignContent, type CampaignStep, type SplitSettings } from './campaign-content.ts'
 import { allSteps } from './campaign-paths.ts'
 import type { Context, EndReason, StepDetails } from './campaign-runs.ts'
 import { maySeeSensitive, readFields } from './contact-fields.ts'
@@ -25,6 +25,10 @@ export interface RunShown {
   form?: string
   endedAt: Date | null
   reason: EndReason | null
+  /** The rules that ended it early. */
+  exit?: RuleGroup
+  /** Those rules would give the value of a sensitive field away. */
+  exitHidden?: true
   /** It stays at a step that does not work. */
   failed: boolean
   /** It is at the end of a path, and stays there. */
@@ -45,7 +49,7 @@ export async function readRuns(
     .selectFrom('campaignRuns')
     .innerJoin('campaignVersions', 'campaignVersions.id', 'versionId')
     .select(['campaignRuns.id', 'campaignRuns.campaignId', 'number', 'content', 'context'])
-    .select(['endedAt', 'reason', 'failed', 'step'])
+    .select(['endedAt', 'reason', 'exitRule', 'failed', 'step'])
     .where('campaignRuns.id', 'in', ids)
     .execute()
   if (!runs.length) return shown
@@ -64,6 +68,7 @@ export async function readRuns(
     shown.set(id, {
       ...{ campaign: campaignId, version: number, form: formOf(content.start) },
       ...{ endedAt: run.endedAt, reason: run.reason, failed: run.failed },
+      ...(run.reason === 'exit' && exitOf(content, run.exitRule, (rules) => isClosed(rules, context))),
       isAtEnd: !run.endedAt && !now,
       steps: (done.get(id) ?? []).flatMap(({ step: id, at, path, details }): StepDone[] => {
         const step = steps.get(id)
@@ -82,6 +87,18 @@ export async function readRuns(
     })
   }
   return shown
+}
+
+/** With one rule that was enough, only that one. */
+function exitOf(
+  { exits }: CampaignContent,
+  index: number | null,
+  isClosed: (rules: RuleGroup) => boolean,
+): Pick<RunShown, 'exit' | 'exitHidden'> {
+  if (!exits) return {}
+  const rule = index === null ? undefined : exits.rules[index]
+  const exit: RuleGroup = rule ? { match: 'all', rules: [rule] } : exits
+  return isClosed(exit) ? { exitHidden: true } : { exit }
 }
 
 /** The names of the paths are needed, and what comes after them is not. */

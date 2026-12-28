@@ -334,6 +334,9 @@ addContactRule(
 
 It runs for every contact, so put an index on the column that it looks in. No value (`null`) counts as not filled in.
 
+People can choose the same rules for [who leaves a campaign early](../use/campaigns.md#who-leaves-early), and for the paths of a
+campaign.
+
 While your plugin is off, nobody joins or leaves the segments that use its rules.
 
 ## Add an action for many contacts

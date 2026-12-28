@@ -30,13 +30,18 @@ const choices = {
   ...{ contact: [], timeZone: 'UTC' },
 }
 
+const city = {
+  ...{ on: 'contact:city', kind: 'text', title: 'City', titles: {}, options: [] },
+  sensitive: false,
+}
+
 function open(events: object[]) {
   vi.spyOn(window, 'fetch').mockImplementation(async (url) =>
     Response.json(
       String(url).endsWith('/campaigns/choices')
         ? choices
         : String(url).endsWith('/campaigns/about')
-          ? { subjects: [], tags: [], owners: [], segments: [] }
+          ? { subjects: [city], tags: [], owners: [], segments: [] }
           : String(url).includes('/events')
             ? { events, more: false, counts }
             : String(url).includes('/emails/')
@@ -312,4 +317,27 @@ test('an email that came back says why, with the answer of the other server', as
   expect(plain()).not.toContain('550')
   await userEvent.click(button('Show the answer').first())
   await expect.element(page.getByText('550 5.1.1 gone')).toBeVisible()
+})
+
+test('a run says which rule ended it early, unless that gives something away', async () => {
+  const at = '2026-12-02T10:00:00Z'
+  const exit = { match: 'all', rules: [{ on: 'contact:city', is: 'is', value: 'Utrecht' }] }
+  const run = (more: object) =>
+    event({
+      kind: 'campaign.started',
+      details: { campaign: { id: 'c', name: 'Follow-up', run: 'r' } },
+      run: {
+        ...{ campaign: 'c', version: 1, endedAt: at, reason: 'exit' },
+        ...{ failed: false, isAtEnd: false, steps: [], ...more },
+      },
+    })
+  open([run({ exit })])
+  await vi.waitFor(() => expect(plain()).toContain('Left early, by a rule of the campaign'))
+  await button(/Show steps/).click()
+  await vi.waitFor(() => expect(plain()).toMatch(/Left early: City is .?Utrecht/))
+  expect(plain()).not.toContain('No step was done yet')
+  stop()
+  open([run({ exitHidden: true })])
+  await button(/Show steps/).click()
+  await vi.waitFor(() => expect(plain()).toContain('You cannot see which rule'))
 })

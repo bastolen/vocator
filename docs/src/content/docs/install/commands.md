@@ -161,6 +161,7 @@ docker compose exec vocator vocator campaign:run
 ```
 
 Does every step of a [campaign](../use/campaigns.md) whose time has come, such as sending an email or choosing a path. It also
+ends the campaign for [who leaves early](../use/campaigns.md#who-leaves-early),
 puts planned versions live, ends campaigns after their end date, and tells people about a campaign that paused by itself. Run
 it every minute. It goes on until nothing is due any more, so after a pause it catches up. A step that fails is tried
 again after 1, 5, 15 and 30 minutes, and then less and less often, for a day.

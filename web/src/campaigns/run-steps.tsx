@@ -1,6 +1,7 @@
 import { Glyph, useLanguage, useWords } from '@vocator/ui-kit'
 import type { ReactNode } from 'react'
 import type { CampaignStep, SplitSettings } from '../../../server/src/campaign-content.ts'
+import type { RuleGroup } from '../../../server/src/rules.ts'
 import type { CampaignChoices } from '../../../server/src/campaigns.ts'
 import { sentWords } from '../contacts/sent-words.ts'
 import type { Run } from '../contacts/use-timeline.ts'
@@ -26,10 +27,38 @@ export const runState = (
 export function RunSteps({ run }: { run: Run }) {
   const text = useWords(campaignWords)
   const { data } = useChoices()
-  if (!run.steps.length) return <span className="text-text-muted">{text.noSteps}</span>
-  // The names of the steps come from what they are about.
-  return data ? <Steps run={run} choices={data} /> : <span className="block min-h-10" />
+  const isEarly = run.exit !== undefined || run.exitHidden
+  return (
+    <>
+      {!run.steps.length ? (
+        !isEarly && <span className="text-text-muted">{text.noSteps}</span>
+      ) : // The names of the steps come from what they are about.
+      data ? (
+        <Steps run={run} choices={data} />
+      ) : (
+        <span className="block min-h-10" />
+      )}
+      {run.exitHidden && (
+        <span className="block text-text-muted not-first:mt-3">{text.hiddenExit}</span>
+      )}
+      {run.exit && <Exit rules={run.exit} />}
+    </>
+  )
 }
+
+/** The rules that ended the run early. */
+function Exit({ rules }: { rules: RuleGroup }) {
+  const text = useWords(campaignWords)
+  const { say } = useSayWho(noAnswers)
+  return (
+    <span className="block min-h-5 wrap-anywhere text-text-muted not-first:mt-3">
+      {say && text.exitWhy(say(rules))}
+    </span>
+  )
+}
+
+/** Always the same list, so nothing is worked out again. */
+const noAnswers: [] = []
 
 function Steps({ run, choices }: { run: Run; choices: CampaignChoices }) {
   const text = useWords(campaignWords)

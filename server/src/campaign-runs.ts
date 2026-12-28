@@ -13,6 +13,7 @@ import {
   type CampaignStep,
   type WaitSettings,
 } from './campaign-content.ts'
+import { createExits } from './campaign-exits.ts'
 import { waysOf, type Way } from './campaign-paths.ts'
 import { readGiven, type Given, type PluginStarts } from './campaign-plugin-starts.ts'
 import type { CampaignSteps } from './campaign-steps.ts'
@@ -25,6 +26,7 @@ import {
 } from './campaign-pauses.ts'
 import { addEvent } from './contact-events.ts'
 import { fail } from './errors.ts'
+import type { PluginRules } from './rule-query.ts'
 import type { FieldType, FieldValue } from './field-types.ts'
 import type { Mail } from './mail.ts'
 import type { Kind } from './rules.ts'
@@ -50,7 +52,8 @@ export interface Context {
 
 /** Why a run ended: at the end of a path, at a step, or because someone stopped it. `failed` is for one
  * that someone ended because a step did not work. */
-export type EndReason = 'end' | 'leave' | 'left-segment' | 'stopped' | 'new-version' | 'failed'
+export type EndReason =
+  | 'end' | 'leave' | 'exit' | 'left-segment' | 'stopped' | 'new-version' | 'failed'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -94,6 +97,8 @@ declare module '@vocator/plugin-kit/server' {
       skip: Generated<boolean>
       endedAt: Date | null
       reason: EndReason | null
+      /** Which of the rules for who leaves early ended it, when one of them is enough. */
+      exitRule: number | null
     }
     campaignRunSteps: {
       runId: string
@@ -142,6 +147,7 @@ interface Options {
   db: Kysely<Database>
   steps: CampaignSteps
   starts: PluginStarts
+  rules: PluginRules
   timeZone: () => Promise<string>
   mail: Mail
   publicUrl: string
@@ -170,7 +176,9 @@ type Run = Pick<
 export type CampaignRuns = ReturnType<typeof createCampaignRuns>
 
 /** Lets contacts go through campaigns that are live. */
-export function createCampaignRuns({ db, steps, starts, timeZone, mail, publicUrl }: Options) {
+export function createCampaignRuns({ db, steps, starts, rules, timeZone, mail, publicUrl }: Options) {
+  const exits = createExits({ rules, timeZone })
+
   /** The time zone of someone, or that of Vocator when it is not known. */
   async function zoneOf(fields: Record<string, unknown>, isOwn: boolean | undefined) {
     const own = isOwn && TimeZone.safeParse(fields.time_zone)
@@ -351,6 +359,7 @@ export function createCampaignRuns({ db, steps, starts, timeZone, mail, publicUr
     const way = ways.get(at)
     try {
       if (!way) throw new CannotGoOn('This step is not in the campaign.')
+      if (await exits.endEarly(db, run.versionId, content, id)) return 'left'
       if (run.skip) {
         // Nobody chose a path, so it is the last one, which is for everyone else.
         const path = way.paths && Object.keys(way.paths).at(-1)
@@ -468,10 +477,12 @@ export function createCampaignRuns({ db, steps, starts, timeZone, mail, publicUr
     /** Does everything whose time has come, for the command `campaign:run`. */
     async run(signal: AbortSignal, log: Pick<Console, 'log' | 'error'>) {
       const known = new Map<string, { content: CampaignContent; ways: Map<string, Way> }>()
-      const counts = { done: 0, failed: 0, later: 0 }
+      const counts = { done: 0, failed: 0, later: 0, left: 0 }
       await changeWhatIsDue(db)
       await startKept(signal)
       if (!signal.aborted) await endWhatIsOver(db)
+      const { ended, unknown } = await exits.endAllEarly(db, signal)
+      counts.left += ended
       while (!signal.aborted) {
         const run = await db
           .selectFrom('campaignRuns')
@@ -502,13 +513,17 @@ export function createCampaignRuns({ db, steps, starts, timeZone, mail, publicUr
         }
         counts[await advance(run, version.ways, version.content)]++
       }
-      const { done, failed } = counts
+      const { done, failed, left } = counts
       const isTold = await tellAboutPauses(db, { mail, publicUrl })
       log.log(done || failed ? `Did ${done} steps of campaigns.` : 'No step of a campaign was due.')
+      if (left) log.log(`Left a campaign early: ${left}.`)
+      for (const { name, rule } of unknown) {
+        log.error(`Nobody leaves ${name} early, because nothing knows the rule "${rule}".`)
+      }
       if (failed) log.error(`Did not work: ${failed}. Those are tried again, or wait for someone.`)
       if (signal.aborted) log.log('Stopped. The next time goes on from here.')
       if (!isTold) log.error('Could not send an email about a campaign that paused. The next time tries again.')
-      return !failed && isTold
+      return !failed && !unknown.length && isTold
     },
   }
 }

@@ -237,6 +237,8 @@ export const CampaignContent = z.object({
   start: Start,
   /** Who comes at the end of a path stays there, and does not leave by themselves. */
   stay: z.literal(true).optional(),
+  /** Who fits these rules leaves early, wherever they are. */
+  exits: Rules.optional(),
   steps: z
     .array(CampaignStepSchema)
     .max(campaignLimits.steps)
@@ -269,6 +271,8 @@ export interface CampaignProblem {
     | 'segment-gone'
     /** The plugin of the start is not there. */
     | 'start-gone'
+    /** Something in the rules for who leaves early is gone. */
+    | 'exits'
     | 'no-steps'
     /** Everyone leaves the campaign at the step before it. */
     | 'after-leave'
