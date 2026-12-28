@@ -1,6 +1,7 @@
 import type { Email } from '@vocator/emails'
 import type {
   Bounce,
+  MailProvider,
   MailReports,
   MailSetting,
   ProviderProblem,
@@ -81,6 +82,8 @@ export interface MailService<S extends Record<string, Setting> = any> {
   problemOf(error: unknown): MailProblem
   /** How it tells later what happened to an email. */
   reports?: MailReports
+  /** How it finds out whether the domain of a sender is right. */
+  checkDomain?: MailProvider['checkDomain']
 }
 
 const services: MailService[] = [

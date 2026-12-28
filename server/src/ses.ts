@@ -1,7 +1,15 @@
 import { createHash, createHmac } from 'node:crypto'
-import type { Bounce, BounceReason, MailProvider, MailReport } from '@vocator/plugin-kit/server'
+import type {
+  Bounce,
+  BounceReason,
+  DnsRecord,
+  DomainPart,
+  MailProvider,
+  MailReport,
+} from '@vocator/plugin-kit/server'
 import { z } from 'zod'
-import { ascii, post, problem } from './mail-providers.ts'
+import { addToSpf } from './domain-records.ts'
+import { ascii, call, post, problem } from './mail-providers.ts'
 import { readSns } from './sns.ts'
 
 /** Amazon SES, through version 2 of its API. */
@@ -74,9 +82,7 @@ export const ses: MailProvider<'region' | 'keyId' | 'secret'> = {
     })
     const { status, headers: about, answer } = await post(`https://${host}${path}`, headers, body)
     if (status === 200) return { id: String(answer.MessageId ?? '') || undefined }
-    // Such as `AccessDeniedException:http://…` or `com.amazon.coral.service#AccessDeniedException`.
-    const name = String(about.get('x-amzn-errortype') ?? answer.__type ?? '')
-    const kind = name.match(/^(?:[\w.]+#)?(\w+)/)?.[1] ?? ''
+    const kind = kindOf(about, answer)
     const message = String(answer.message ?? answer.Message ?? '')
     throw problem(reasonOf(status, kind, message, sender, to), `Amazon SES: ${status} ${kind}`)
   },
@@ -99,7 +105,99 @@ export const ses: MailProvider<'region' | 'keyId' | 'secret'> = {
       return success ? reportOf(data) : []
     },
   },
+
+  async checkDomain({ region, keyId, secret }, { address, domain }, { findTxt }) {
+    async function find(identity: string) {
+      const host = `email.${region}.amazonaws.com`
+      const path = `/v2/email/identities/${encode(identity)}`
+      const { host: _, ...headers } = sign({
+        ...{ method: 'GET', path, body: '', region, keyId, secret, service: 'ses' },
+        ...{ date: new Date(), headers: { host } },
+      })
+      const { status, headers: about, answer } = await call('GET', `https://${host}${path}`, headers)
+      if (status === 404) return
+      if (status !== 200) {
+        const kind = kindOf(about, answer)
+        throw problem(reasonOf(status, kind, '', address, ''), `Amazon SES: ${status} ${kind}`)
+      }
+      return Identity.parse(answer)
+    }
+    // A domain also counts for everything below it.
+    const labels = domain.split('.')
+    for (let start = 0; start <= labels.length - 2; start++) {
+      const name = labels.slice(start).join('.')
+      const identity = await find(name)
+      if (!identity) continue
+      const { DkimAttributes: dkim, MailFromAttributes: from } = identity
+      return { dkim: dkimOf(name, dkim), spf: await spfOf(from, region, findTxt) }
+    }
+    const why = (await find(address)) ? 'only-address' : 'not-there'
+    return { dkim: { state: 'wrong', why }, spf: { state: 'good', why: 'own-domain' } }
+  },
 }
+
+const Identity = z.object({
+  DkimAttributes: z
+    .object({
+      SigningEnabled: z.boolean().default(false),
+      Status: z.string().default(''),
+      Tokens: z.array(z.string()).default([]),
+      SigningAttributesOrigin: z.string().default('AWS_SES'),
+      SigningHostedZone: z.string().nullish(),
+    })
+    .prefault({}),
+  MailFromAttributes: z
+    .object({
+      MailFromDomain: z.string().nullish(),
+      MailFromDomainStatus: z.string().nullish(),
+    })
+    .nullish(),
+})
+type Identity = z.infer<typeof Identity>
+
+function dkimOf(domain: string, dkim: Identity['DkimAttributes']): DomainPart {
+  const { SigningEnabled, Status, Tokens, SigningAttributesOrigin, SigningHostedZone } = dkim
+  if (Status === 'SUCCESS') return SigningEnabled ? { state: 'good' } : { state: 'wrong', why: 'off' }
+  if (Status === 'TEMPORARY_FAILURE') return { state: 'unknown', why: 'offline' }
+  // With a key of their own, only they know what is in the record.
+  if (SigningAttributesOrigin === 'EXTERNAL') return { state: 'wrong', why: 'at-service' }
+  if (!Tokens.length) return { state: 'wrong', why: 'off' }
+  const records = Tokens.map((token): DnsRecord => ({
+    ...{ type: 'CNAME', name: `${token}._domainkey.${domain}` },
+    value: `${token}.${SigningHostedZone || 'dkim.amazonses.com'}`,
+  }))
+  return { state: 'wrong', why: Status === 'PENDING' ? 'pending' : 'missing', records }
+}
+
+/** Amazon sends with its own domain, unless someone chose another one for this. */
+async function spfOf(
+  from: Identity['MailFromAttributes'],
+  region: string,
+  findTxt: (name: string) => Promise<string[]>,
+): Promise<DomainPart> {
+  const name = from?.MailFromDomain
+  if (!name) return { state: 'good', why: 'own-domain' }
+  if (from.MailFromDomainStatus === 'TEMPORARY_FAILURE') return { state: 'unknown', why: 'offline' }
+  const found = (await findTxt(name)).find((text) => /^v=spf1( |$)/i.test(text))
+  const hasSpf = found && /\binclude:amazonses\.com\b/i.test(found)
+  const records: DnsRecord[] = []
+  if (from.MailFromDomainStatus !== 'SUCCESS') {
+    records.push({ type: 'MX', name, value: `10 feedback-smtp.${region}.amazonses.com` })
+  }
+  if (!hasSpf) {
+    const value = addToSpf(found, 'v=spf1 include:amazonses.com ~all')
+    records.push({ type: 'TXT', name, value })
+  }
+  if (!records.length) return { state: 'good', name, found }
+  return { state: 'wrong', why: 'missing', records, ...(found && { name, found }) }
+}
+
+/** For a part of an address, as Amazon wants it in a signature. */
+const encode = (text: string) =>
+  encodeURIComponent(text).replace(
+    /[!'()*]/g,
+    (one) => `%${one.charCodeAt(0).toString(16).toUpperCase()}`,
+  )
 
 const Report = z.object({
   /** It depends on the settings at Amazon which one is there. */
@@ -159,6 +257,12 @@ function reportOf(report: z.infer<typeof Report>): MailReport[] {
   return [{ id, at, kind: 'bounced', ...said }]
 }
 
+/** Such as `AccessDeniedException:http://…` or `com.amazon.coral.service#AccessDeniedException`. */
+function kindOf(headers: Headers, answer: { __type?: unknown }) {
+  const name = String(headers.get('x-amzn-errortype') ?? answer.__type ?? '')
+  return name.match(/^(?:[\w.]+#)?(\w+)/)?.[1] ?? ''
+}
+
 function reasonOf(status: number, kind: string, message: string, sender: string, to: string) {
   if (kind === 'AccessDeniedException' || kind === 'NotAuthorized') return 'access'
   if (status === 401 || status === 403) return 'key'
@@ -186,6 +290,7 @@ function encodeName(name: string) {
 }
 
 interface ToSign {
+  method?: 'GET' | 'POST'
   path: string
   /** All of them, with small letters and also `host`. */
   headers: Record<string, string>
@@ -197,15 +302,17 @@ interface ToSign {
   secret: string
 }
 
-/** The headers of a POST request with a signature, by version 4 of how Amazon does this. */
-export function sign({ path, headers, body, date, service, region, keyId, secret }: ToSign) {
+/** The headers of a request with a signature, by version 4 of how Amazon does this. */
+export function sign(what: ToSign) {
+  const { method = 'POST', path, headers, body, date, service, region, keyId, secret } = what
   const time = date.toISOString().replace(/[-:]|\.\d+/g, '')
   const day = time.slice(0, 8)
   const all: Record<string, string> = { ...headers, 'x-amz-date': time }
   const names = Object.keys(all).sort()
   const signed = names.join(';')
   const request = [
-    ...['POST', path, ''],
+    // Amazon encodes the path once more for this.
+    ...[method, path.split('/').map(encode).join('/'), ''],
     ...names.map((name) => `${name}:${all[name]}`),
     ...['', signed, sha256(body)],
   ].join('\n')

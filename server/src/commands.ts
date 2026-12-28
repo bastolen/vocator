@@ -72,6 +72,13 @@ export const commands = [
     },
   },
   {
+    ...{ name: 'domain:check', scheduled: true },
+    description: 'Checks whether SPF, DKIM and DMARC are right for the domain that you send emails from.',
+    descriptions: {
+      nl: 'Controleert of SPF, DKIM en DMARC goed staan voor het domein waarvandaan je e-mails verstuurt.',
+    },
+  },
+  {
     ...{ name: 'cleanup:run', scheduled: true },
     description: 'Deletes what Vocator does not keep, such as old sign-ins and old activity.',
     descriptions: { nl: 'Verwijdert wat Vocator niet bewaart, zoals oude aanmeldingen en oude activiteit.' },

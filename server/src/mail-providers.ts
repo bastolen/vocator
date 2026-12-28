@@ -61,6 +61,7 @@ export function providerService(id: string, provider: MailProvider<any>): MailSe
       }),
 
     reports: provider.reports as MailService['reports'],
+    checkDomain: provider.checkDomain as MailService['checkDomain'],
 
     isForNow(error) {
       return ['offline', 'limit'].includes(this.problemOf(error))

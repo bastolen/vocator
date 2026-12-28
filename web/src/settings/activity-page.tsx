@@ -331,7 +331,7 @@ function useLines(about: About) {
       )
       // The sentence starts with the app that did it.
       .filter(([key]) => key !== 'app')
-      .filter(() => kind !== 'field.moved')
+      .filter(() => !['field.moved', 'mail.dkim', 'mail.warning'].includes(kind))
       .map(([key, value]) => {
         const field = own.fields[key] ?? permissions.get(key)?.name ?? key
         return Array.isArray(value) && value.length === 2

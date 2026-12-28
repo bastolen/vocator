@@ -39,6 +39,8 @@ import { toPluginStart, type PluginStarts } from './campaign-plugin-starts.ts'
 import { createCampaignSteps } from './campaign-steps.ts'
 import { createStepRuns } from './campaign-work.ts'
 import { openCountry } from './default-country.ts'
+import { findTxt as askDns, type FindTxt } from './dns.ts'
+import { createDomainCheck } from './domain-check.ts'
 import { createBounces } from './bounces.ts'
 import { createBroadcasts } from './broadcasts.ts'
 import { createBulkChanges, type ContactActions } from './bulk-changes.ts'
@@ -142,6 +144,8 @@ interface Options {
   rules?: PluginRules
   /** How long Vocator waits before it believes that a person clicked, in milliseconds. */
   clickPatience?: number
+  /** Looks in the DNS. */
+  findTxt?: FindTxt
 }
 
 /** What the browser gets to know about a plugin. */
@@ -187,6 +191,7 @@ export async function createApp({
   activityDays,
   rules = new Map(),
   clickPatience,
+  findTxt = askDns,
 }: Options) {
   const vault = createVault(secret)
   const settings = createSettings(db, vault, env)
@@ -413,10 +418,11 @@ export async function createApp({
   api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups))
   api.use('/addresses', adminOnly, auth.confirmChanges, addressesRouter(db, addresses))
   api.use('/commands', commandsRouter(db, allow))
+  const domains = createDomainCheck({ db, allow, settings, mail: mailSettings, findTxt })
   // Plugins start later, and add their parts then.
   const dashboard = createDashboard({
     ...{ db, allow, timeZone: zone },
-    ...{ parts: coreParts(activityDays, installed), attention: coreAttention() },
+    ...{ parts: coreParts(activityDays, installed), attention: coreAttention(domains) },
   })
   api.use('/dashboard', dashboard.router)
   // Plugins start later, and add their requests then.
@@ -434,7 +440,12 @@ export async function createApp({
       checkFew: checkNow,
     }),
   )
-  api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings, pace, following, reportAddress }))
+  api.use(
+    '/mail',
+    mailRouter({
+      ...{ db, auth, allow, settings: mailSettings, pace, following, reportAddress, domains },
+    }),
+  )
   api.use(
     '/activity',
     activityRouter({ db, allow, groups, plugins: installed, days: activityDays }),
@@ -829,6 +840,7 @@ export async function createApp({
     campaigns,
     /** Emails to contacts that wait, for the command `email:send`. */
     broadcasts,
+    domains,
     /** Tries again what failed after people sent a form, for the command `form:entry:retry`. */
     retryEntries: entries.retryAll,
     /** Emails about apps that stop soon, for the command `api:app:notify`. */

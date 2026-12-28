@@ -215,6 +215,51 @@ export interface MailReports<Key extends string = string> {
   read(settings: Record<Key, string>, request: ReportRequest): Promise<MailReport[]>
 }
 
+/** Something to add at the company that manages the domain. */
+export interface DnsRecord {
+  type: 'TXT' | 'CNAME' | 'MX'
+  /** The whole name, such as `mail._domainkey.example.com`. */
+  name: string
+  value: string
+}
+
+/**
+ * How one part of a domain is. The page about email has a text for each `why`:
+ *
+ * - `missing`, `several` and `invalid`: about the record itself.
+ * - `too-many`: the SPF record needs more than ten lookups. With `everyone`, it allows all servers.
+ * - `empty` and `short`: the key of DKIM is taken back, or too short.
+ * - `pending`: the provider did not see the records yet.
+ * - `not-there`: the provider does not know the domain. With `only-address`, it knows one address of it.
+ * - `off`: the provider does not sign emails from this domain yet.
+ * - `at-service`: something is not right, and only the provider says what.
+ * - `own-domain`: the provider uses its own domain for this part, which is good.
+ * - `no-name`: Vocator has to know the name of the record first.
+ * - `none`, `quarantine` and `testing`: DMARC works, and can be stronger.
+ * - `offline`, `key`, `access` and `dns`: Vocator could not find out.
+ */
+export type DomainWhy =
+  | ('missing' | 'several' | 'invalid' | 'too-many' | 'everyone' | 'empty' | 'short')
+  | ('pending' | 'not-there' | 'only-address' | 'off' | 'at-service' | 'own-domain' | 'no-name')
+  | ('none' | 'quarantine' | 'testing')
+  | ('offline' | 'key' | 'access' | 'dns')
+
+export interface DomainPart {
+  /** With `advice`, it works and can be better. With `unknown`, Vocator could not find out. */
+  state: 'good' | 'advice' | 'wrong' | 'unknown'
+  why?: DomainWhy
+  /** What to add, or what to put in the place of a record with the same name. */
+  records?: DnsRecord[]
+  /** The name of the record that is there, and what is in it. */
+  name?: string
+  found?: string
+}
+
+export interface DomainTools {
+  /** Finds the TXT records with a name. */
+  findTxt(name: string): Promise<string[]>
+}
+
 export interface OutgoingMail {
   /** What Vocator calls it. It is only there for an email to a contact. */
   id?: string
@@ -265,6 +310,16 @@ export interface MailProvider<Key extends string = string> {
   send(settings: Record<Key, string>, mail: OutgoingMail): Promise<{ id?: string } | unknown>
   /** How Vocator hears later what happened to an email. */
   reports?: MailReports<Key>
+  /**
+   * Finds out whether SPF and DKIM are right for the domain of a sender, without sending an email. Throw
+   * an error with a `problem` when the provider does not say it. Without this, Vocator looks in the DNS,
+   * and asks people for the name of the DKIM record. It always looks up DMARC itself.
+   */
+  checkDomain?(
+    settings: Record<Key, string>,
+    sender: { address: string; domain: string },
+    tools: DomainTools,
+  ): Promise<{ spf: DomainPart; dkim: DomainPart }>
 }
 
 export type { BlockLook }

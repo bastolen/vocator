@@ -25,6 +25,7 @@ docker compose up --detach
 | `SES_REGION`, `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY` | [Amazon SES](#amazon-ses), in the place of a mail server. Needs `MAIL_FROM` too | The one in **Settings**, **Email** |
 | `MAILJET_API_KEY` and `MAILJET_SECRET_KEY` | [Mailjet](#mailjet), in the place of a mail server. Needs `MAIL_FROM` too | The one in **Settings**, **Email** |
 | `MAIL_FROM` | The sender of the emails | The one in **Settings**, **Email** |
+| `MAIL_DKIM_RECORD` | With SMTP, the [name of the DKIM record](../use/email.md#with-smtp), such as `mail._domainkey.example.com` | The one in **Settings**, **Email** |
 | `MAIL_PER_SECOND` | The [most emails per second](../use/email.md#sending-speed) to contacts, from 1 to 1000 | The one in **Settings**, **Email**, or 10 |
 | `MAIL_OPENS` | How [opens](../use/email.md#opens-and-clicks) of emails to contacts count: `person`, `totals` or `off` | The one in **Settings**, **Email**, or `totals` |
 | `MAIL_CLICKS` | Whether new emails follow [clicks](../use/email.md#opens-and-clicks): `on` or `off` | The one in **Settings**, **Email**, or `on` |

@@ -85,6 +85,8 @@ export const kinds = [
   'mail.pace',
   'mail.following',
   'mail.reports',
+  'mail.dkim',
+  'mail.warning',
   'general.time-zone',
   'general.country',
   'general.form-websites',

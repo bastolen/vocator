@@ -56,6 +56,8 @@ interface Options {
   /** To get the rules that plugins add for segments. */
   rules?: PluginRules
   clickPatience?: number
+  /** The TXT records that there are, by name. Tests never ask a real DNS server. */
+  dns?: Record<string, string[]>
 }
 
 export type Send = (path: string, init?: RequestInit & { json?: unknown }) => Promise<Response>
@@ -76,6 +78,7 @@ export async function startVocator({
   port,
   rules,
   clickPatience,
+  dns = {},
 }: Options) {
   port ??= await freePort()
   const publicUrl = `http://127.0.0.1:${port}`
@@ -90,6 +93,7 @@ export async function startVocator({
     activityDays,
     rules,
     clickPatience,
+    findTxt: async (name) => dns[name] ?? [],
   })
   const server = app.listen(port, '127.0.0.1')
   await once(server, 'listening')

@@ -5,6 +5,7 @@ import { readCommands } from './commands-routes.ts'
 import type { CommandName } from './commands.ts'
 import { readFields } from './contact-fields.ts'
 import { titleOf } from './contacts.ts'
+import type { DomainCheck } from './domain-check.ts'
 import { mostRows, type LoadTools, type Source } from './dashboard.ts'
 import { hiddenReasons } from './duplicates-routes.ts'
 import { isOpen, retryDays } from './form-actions.ts'
@@ -234,6 +235,10 @@ const consequences: Partial<Record<CommandName, { text: string; nl: string }>> =
   'form:entry:clean-up': {
     text: 'Old entries and suspected spam of forms are not deleted.',
     nl: 'Oude inzendingen en vermoedelijke spam van formulieren worden niet verwijderd.',
+  },
+  'domain:check': {
+    text: 'Nobody hears when something changes in the domain of the sender.',
+    nl: 'Niemand hoort het als er iets verandert in het domein van de afzender.',
   },
   'cleanup:run': {
     text: 'Old data stays longer than it should.',
@@ -511,8 +516,33 @@ export const coreParts = (activityDays: number, plugins: Plugin[]): Source[] => 
   { id: 'activity', version: '1', permission: 'activity.view', load: activity(activityDays, plugins) },
 ]
 
+/** The domain of the sender, as the last check found it. */
+async function wrongDomain(domains: Pick<DomainCheck, 'wrong'>): Promise<AttentionRow[]> {
+  const found = await domains.wrong()
+  if (!found?.wrong.length) return []
+  const list = (language: string) =>
+    new Intl.ListFormat(language).format(found.wrong.map((part) => part.toUpperCase()))
+  return [
+    {
+      ...{ level: 'warning', icon: 'email', to: '/settings/email' },
+      text: 'Emails from {domain} can end up in spam',
+      texts: { nl: 'E-mails van {domain} kunnen in de spam komen' },
+      values: { domain: found.domain },
+      detail: `Not right yet: ${list('en-GB')}.`,
+      details: { nl: `Nog niet goed: ${list('nl')}.` },
+      ...{ action: 'Open email settings', actions: { nl: 'E-mailinstellingen openen' } },
+    },
+  ]
+}
+
 /** What is under "Needs attention". */
-export const coreAttention = (): Source<AttentionRow[]>[] => [
+export const coreAttention = (
+  domains: Pick<DomainCheck, 'wrong'>,
+): Source<AttentionRow[]>[] => [
+  {
+    ...{ id: 'attention/domain', version: '1', permission: 'mail.view' },
+    load: () => wrongDomain(domains),
+  },
   { id: 'attention/commands', version: '1', permission: 'general.view', load: brokenCommands },
   {
     ...{ id: 'attention/imports', version: '1', permission: 'contacts.edit', reach: false },
