@@ -362,11 +362,11 @@ export async function createApp({
             }
             readers.set(key, source)
           },
-          async addContactEvent(db, { contactId, kind, userId, at, what, detail }) {
+          async addContactEvent(db, { contactId, kind, userId, at, what, detail, why }) {
             if (!contactEvents.some(({ key }) => key === kind)) {
               throw new Error(`"${kind}" is not under "contactEvents" in the package.json.`)
             }
-            const details = { what, detail }
+            const details = { what, detail, why }
             const now = await currentId(db, contactId)
             await addEvent(db, { contactId: now, kind: `${id}:${kind}`, userId, at, details })
           },

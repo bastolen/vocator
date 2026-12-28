@@ -40,6 +40,8 @@ sidebar:
   notes. Everything that changes a contact, or happens to one, goes in it: what it was, and who did it or what caused
   it, in a few words. That also counts for what Vocator does by itself, and for many contacts at once. Add it in the same
   transaction, with `addEvent` or in the same query. The value of a sensitive field is never in it.
+  `timeline-runs.ts` finds the segments that belong in one item. On the screen, `web/src/contacts/timeline.tsx` says
+  for each kind of event what happened in `useItem`, and who did it or what caused it in `useReason`.
 - **Filters and segments.** Both use the same rules. `rules.ts` has their shape and is also for the screens, and
   `rule-query.ts` makes a query of them. `segments.ts` has the routes. `segment-updates.ts` finds out who is in a
   segment, and only runs from the command `segment:update`.

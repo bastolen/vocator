@@ -118,8 +118,8 @@ contacts were added and updated, and a list of the skipped rows with the reason.
 same as in your spreadsheet. Fix them in the file and import it again. Contacts that have everything already do not change.
 
 **See all imported contacts** opens the list with everyone that this import added or updated. The
-[timeline](contacts.md#timeline-and-notes) of each contact says "Added with import" or "Updated with import", with the
-name of the file and what changed. The name leads to the import, for everyone who may change contacts.
+[timeline](contacts.md#timeline-and-notes) of each contact says what changed, with the name of the
+file next to it. The name leads to the import, for everyone who may change contacts.
 
 ### Possible duplicates
 

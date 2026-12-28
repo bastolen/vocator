@@ -16,6 +16,8 @@ export interface ContactEvent {
   details: Omit<ContactChanges, 'import'> & Partial<SegmentMove> & {
     what?: string
     detail?: string
+    /** What caused it, in the words of a plugin. */
+    why?: string
     /** With the ID when this person can open it. */
     import?: { id?: string; name: string }
   }
@@ -25,12 +27,13 @@ export interface ContactEvent {
   mayDelete: boolean
 }
 
-export type Only = '' | 'notes' | 'changes' | 'segments' | 'plugins'
+export type Only = '' | 'people' | 'notes' | 'changes' | 'segments' | 'plugins'
 
 interface Answer {
   events: ContactEvent[]
   /** Whether there are older ones. */
   more: boolean
+  counts: Record<Exclude<Only, ''> | 'all', number>
 }
 
 const pageSize = 25

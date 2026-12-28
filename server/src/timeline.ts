@@ -9,21 +9,31 @@ import { Words } from './email-content.ts'
 import { fail } from './errors.ts'
 import { findClosed } from './rule-access.ts'
 import type { PluginRules } from './rule-query.ts'
+import { runsOf } from './timeline-runs.ts'
 
 /** How long a note can be. The screen has the same number. */
 const mostText = 10_000
 
 const Note = z.object({ text: Words(mostText).pipe(z.string().trim().min(1)) })
 const Filter = z.object({
-  only: z.enum(['notes', 'changes', 'segments', 'plugins']).optional(),
+  only: z.enum(['people', 'notes', 'changes', 'segments', 'plugins']).optional(),
   /** A longer list is always the whole list, so nothing is in it twice after a change. */
   limit: z.coerce.number().int().min(1).max(10_000).default(25),
 })
 const Contact = z.object({ id: z.uuid() })
 const OneNote = Contact.extend({ note: z.uuid() })
 
-/** The kinds of events for each choice in the filter, as a pattern of PostgreSQL. */
-const kinds = { notes: 'note', changes: 'contact.%', segments: 'segment.%', plugins: '%:%' }
+/** What each choice in the filter shows. An import has the name of who started it, but did it by itself. */
+const choices = {
+  people: sql<SqlBool>`(user_name is not null and not details ? 'import')`,
+  notes: sql<SqlBool>`kind = 'note'`,
+  changes: sql<SqlBool>`kind like 'contact.%'`,
+  segments: sql<SqlBool>`kind like 'segment.%'`,
+  plugins: sql<SqlBool>`kind like '%:%'`,
+}
+
+/** How many more to read, so segments that belong together are not cut in two at the end. */
+const mostTogether = 100
 
 interface Options {
   db: Kysely<Database>
@@ -46,46 +56,63 @@ export function timelineRouter({ db, allow, rules }: Options) {
       .where(user.reach('contacts.view', 'contacts.ownerId'))
       .executeTakeFirst()
     if (!contact) throw noContact()
-    const events = await db
+    const visible = await visibleKinds(db, user, rules)
+    const rows = await db
       .selectFrom('contactEvents')
       .leftJoin('users', 'users.id', 'contactEvents.userId')
       .select(['contactEvents.id', 'at', 'kind', 'details', 'note', 'changedAt', 'userId'])
       .select((row) => row.fn.coalesce('users.name', 'userName').as('userName'))
       .where('contactId', '=', id)
-      .where(await visibleKinds(db, user, rules))
-      .$if(only !== undefined, (query) => query.where('kind', 'like', kinds[only!]))
+      .where(visible)
+      .$if(only !== undefined, (query) => query.where(choices[only!]))
       .orderBy('at', 'desc')
       .orderBy('contactEvents.id', 'desc')
       // One more than fits, to know whether there are older ones.
-      .limit(limit + 1)
+      .limit(limit + mostTogether + 1)
       .execute()
     const fields = await readFields(db)
     const others = await namesOf(
       db,
       user,
-      events.flatMap(({ details }) => (details as ContactChanges).otherId ?? []),
+      rows.flatMap(({ details }) => (details as ContactChanges).otherId ?? []),
     )
     const imports = await importsToOpen(
       db,
       user,
-      events.flatMap(({ details }) => (details as ContactChanges).import?.id ?? []),
+      rows.flatMap(({ details }) => (details as ContactChanges).import?.id ?? []),
     )
+    const events = rows.map(({ details, userId, userName, ...event }) => ({
+      ...event,
+      // It was the import that did it. Who started that is on its own page.
+      userName: (details as ContactChanges).import ? null : userName,
+      details: event.kind.startsWith('contact.')
+        ? withImport(withoutHidden(details, fields), imports)
+        : event.kind === 'segment.joined'
+          ? withImport(details, imports)
+          : details,
+      /** The name of the other contact, for who may see it. */
+      other: others.get((details as ContactChanges).otherId ?? '') ?? null,
+      mayEdit: event.kind === 'note' && contact.mayEdit && userId === user.id,
+      mayDelete: event.kind === 'note' && contact.mayEdit && (userId === user.id || user.admin),
+    }))
+    let shown = 0
+    for (const run of runsOf(events)) if (shown < limit) shown += run.length
+    const counts = await db
+      .selectFrom('contactEvents')
+      .select((row) => row.fn.countAll<number>().as('all'))
+      .select((row) =>
+        (Object.keys(choices) as (keyof typeof choices)[]).map((choice) =>
+          row.fn.countAll<number>().filterWhere(choices[choice]).as(choice),
+        ),
+      )
+      .where('contactId', '=', id)
+      .where(visible)
+      .executeTakeFirstOrThrow()
     response.json({
-      events: events.slice(0, limit).map(({ details, userId, userName, ...event }) => ({
-        ...event,
-        // It was the import that did it. Who started that is on its own page.
-        userName: (details as ContactChanges).import ? null : userName,
-        details: event.kind.startsWith('contact.')
-          ? withImport(withoutHidden(details, fields), imports)
-          : event.kind === 'segment.joined'
-            ? withImport(details, imports)
-            : details,
-        /** The name of the other contact, for who may see it. */
-        other: others.get((details as ContactChanges).otherId ?? '') ?? null,
-        mayEdit: event.kind === 'note' && contact.mayEdit && userId === user.id,
-        mayDelete: event.kind === 'note' && contact.mayEdit && (userId === user.id || user.admin),
-      })),
-      more: events.length > limit,
+      events: events.slice(0, shown),
+      more: events.length > shown,
+      /** How many there are for each choice in the filter. */
+      counts: Object.fromEntries(Object.entries(counts).map(([name, count]) => [name, Number(count)])),
     })
   })
 

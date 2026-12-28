@@ -783,7 +783,7 @@ test('a plugin adds events to the timeline of a contact', async () => {
   expect(events).toMatchObject([{ kind: 'hello:greeted', userName: 'Admin', mayDelete: false }])
   const plugins = await (await send('/auth/api/plugins')).json()
   expect(plugins.find((plugin: { id: string }) => plugin.id === 'hello')).toMatchObject({
-    contactEvents: [{ key: 'greeted', title: '{who} said hello' }],
+    contactEvents: [{ key: 'greeted', title: 'Greeted' }],
   })
   await send(`/auth/api/contacts/${id}`, { method: 'DELETE' })
 })
@@ -834,6 +834,25 @@ test('two contacts stay as they are when a plugin cannot move what it has', asyn
     expect(await read(id)).toMatchObject({ id })
     await send(`/auth/api/contacts/${id}`, { method: 'DELETE' })
   }
+})
+
+test('a plugin says what caused an event', async () => {
+  const send = await startApp()
+  const { id } = await (
+    await send('/auth/api/contacts', { json: { email: 'why@example.com' } })
+  ).json()
+  const server = `export default ({ db, addContactEvent }) =>
+    addContactEvent(db, { contactId: '${id}', kind: 'ordered', what: '7', why: 'Campaign Spring' })`
+  const contactEvents = [{ key: 'ordered', title: 'Ordered {what}' }]
+  const vocator = { id: 'event-why', title: 'Why', contactEvents }
+  addPlugin(pluginsDir, makePackage('event-why', { vocator }, server))
+  onTestFinished(() => removePlugin(pluginsDir, 'event-why'))
+  const again = await startApp()
+  const { events } = await (await again(`/auth/api/contacts/${id}/events?only=plugins`)).json()
+  expect(events).toMatchObject([
+    { kind: 'event-why:ordered', details: { what: '7', why: 'Campaign Spring' } },
+  ])
+  await again(`/auth/api/contacts/${id}`, { method: 'DELETE' })
 })
 
 test('a plugin can only add the contact events in its package.json', async () => {

@@ -6,7 +6,7 @@ import {
   CheckIcon,
   CopyIcon,
 } from '@phosphor-icons/react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { Button, IconButton } from './actions.tsx'
 import { cx, Glyph, IconTile, type Icon } from './base.tsx'
@@ -249,54 +249,235 @@ export function Details({ items }: { items: { name: string; value: ReactNode }[]
 
 export interface TimelineEvent {
   id: string
+  /** What happened, without who did it when `why` says so. */
   title: ReactNode
+  /** Always visible under the title, such as tags or a line of text. */
   detail?: ReactNode
   /** Such as "09:42". */
   time: string
   icon?: Icon
-  /** Who did it. Shows their letters instead of an icon. */
+  /** Who did it, when the title says so. Shows their letters instead of an icon. */
   person?: string
+  /** Who did it or what caused it, in a place of its own. */
+  why?: TimelineReason
+  /** What someone wrote, such as a note. Only the start of a long one shows, with a button for the rest. */
+  text?: string
+  /** What people only see after they open it. The names of the buttons say what is in it. */
+  fold?: { show: string; hide: string; content: ReactNode }
   /** Next to the time, such as an `IconButton` with a menu. */
   actions?: ReactNode
 }
+
+/** A person with their letters, or something automatic with an icon. */
+export type TimelineReason = {
+  /** One more line, such as how many contacts changed at once. */
+  detail?: ReactNode
+} & ({ person: string } | { icon: Icon; title: ReactNode })
+
+/** So long that it never fits in the three lines that show. */
+const isLong = (text = '') => text.length > 280 || text.split('\n').length > 3
+
+/** Whether there is something to open. For a button that opens everything. */
+export const canOpen = ({ fold, text }: TimelineEvent) => Boolean(fold) || isLong(text)
 
 /** What happened, newest first, under a heading per day. */
 export function Timeline({
   days,
   heading: Heading = 'h3',
+  open,
+  onOpen,
 }: {
   days: { title: string; events: TimelineEvent[] }[]
   /** `h2` right under the title of a screen, so no level is left out. */
   heading?: 'h2' | 'h3'
+  /** The ids of what is open. Leave it out when nothing else opens or closes them. */
+  open?: string[]
+  onOpen?: (ids: string[]) => void
+}) {
+  const [own, setOwn] = useState<string[]>([])
+  const ids = open ?? own
+  const change = onOpen ?? setOwn
+  // The reason has a column in a wide timeline. All days share it, so everything stays in line.
+  const hasReasons = days.some(({ events }) => events.some(({ why }) => why))
+  const wide = (names: string) => hasReasons && names
+  return (
+    <div className="@container">
+      <div
+        className={cx(
+          'flex flex-col gap-6',
+          wide('@min-[640px]:grid @min-[640px]:grid-cols-[32px_minmax(0,1fr)_minmax(0,210px)_auto] @min-[640px]:gap-x-3'),
+        )}
+      >
+        {days.map((day) => (
+          <section
+            key={day.title}
+            className={cx(wide('@min-[640px]:col-span-full @min-[640px]:grid @min-[640px]:grid-cols-subgrid'))}
+          >
+            <Heading className="sticky top-0 z-10 col-span-full mb-1 border-b border-line bg-surface py-1.5 font-semibold text-text-muted">
+              {day.title}
+            </Heading>
+            <ol className={cx(wide('@min-[640px]:col-span-full @min-[640px]:grid @min-[640px]:grid-cols-subgrid'))}>
+              {day.events.map((event) => (
+                <TimelineItem
+                  key={event.id}
+                  event={event}
+                  wide={hasReasons}
+                  isOpen={ids.includes(event.id)}
+                  onOpen={(isOpen) =>
+                    change(isOpen ? [...ids, event.id] : ids.filter((id) => id !== event.id))
+                  }
+                />
+              ))}
+            </ol>
+          </section>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function TimelineItem({
+  event,
+  wide,
+  isOpen,
+  onOpen,
+}: {
+  event: TimelineEvent
+  wide: boolean
+  isOpen: boolean
+  onOpen: (isOpen: boolean) => void
+}) {
+  const words = useText()
+  const id = useId()
+  const { why, fold, text } = event
+  const [show, hide] = fold ? [fold.show, fold.hide] : [words.wholeText, words.lessText]
+  const under = 'col-start-2 -col-end-1 min-w-0'
+  const button = canOpen(event) && (
+    <Button
+      kind="quiet"
+      size="small"
+      type="button"
+      className="-ms-[11px] mt-0.5"
+      aria-expanded={isOpen}
+      aria-controls={!fold || isOpen ? `${id}-more` : undefined}
+      aria-describedby={`${id}-title`}
+      onClick={() => onOpen(!isOpen)}
+    >
+      {isOpen ? hide : show}
+      <Glyph icon={isOpen ? CaretUpIcon : CaretDownIcon} size={12} />
+    </Button>
+  )
+  return (
+    <li
+      className={cx(
+        'grid min-h-[50px] grid-cols-[32px_minmax(0,1fr)_auto] content-start gap-x-3 py-[9px]',
+        // The heading of the day stays in view, so it may not cover what the keyboard is at.
+        '[&_a]:scroll-mt-14 [&_button]:scroll-mt-14',
+        wide && '@min-[640px]:col-span-full @min-[640px]:grid-cols-subgrid',
+      )}
+    >
+      <span className="row-span-2 h-0">
+        {event.person ? (
+          <Avatar name={event.person} size={32} />
+        ) : (
+          event.icon && <IconTile icon={event.icon} size={32} />
+        )}
+      </span>
+      <p id={`${id}-title`} className="min-w-0 pt-1.5 font-semibold break-words">
+        {event.title}
+      </p>
+      {why && (
+        <div
+          className={cx(
+            'col-start-2 row-start-2 min-w-0 pt-0.5 text-small',
+            wide &&
+              '@min-[640px]:col-start-3 @min-[640px]:row-span-2 @min-[640px]:row-start-1 @min-[640px]:pt-1.5',
+          )}
+        >
+          <Reason why={why} />
+        </div>
+      )}
+      <div
+        className={cx(
+          'col-start-3 row-start-1 flex items-start justify-end gap-1 pt-1.5',
+          wide && '@min-[640px]:col-start-4',
+        )}
+      >
+        {/* As high as the first line, and before the time, so all times stay in one line. */}
+        {event.actions && <div className="-my-2">{event.actions}</div>}
+        <time className="text-small leading-5 whitespace-nowrap text-text-muted tabular-nums">
+          {event.time}
+        </time>
+      </div>
+      {(event.detail || (fold && !text)) && (
+        <div
+          className={cx(under, wide && '@min-[640px]:col-end-3 @min-[640px]:row-start-2')}
+        >
+          {event.detail && (
+            <div className="pt-1 text-small break-words text-text-muted">{event.detail}</div>
+          )}
+          {!text && button}
+        </div>
+      )}
+      {text && (
+        <div className={under}>
+          <p
+            id={fold ? undefined : `${id}-more`}
+            dir="auto"
+            className="mt-2 max-w-[68ch] rounded-card bg-surface-tint px-3.5 py-2.5 text-[15px] leading-[22px] break-words whitespace-pre-line"
+          >
+            <span className={cx(isLong(text) && !isOpen && 'line-clamp-3')}>{text}</span>
+          </p>
+          {button}
+        </div>
+      )}
+      {fold && isOpen && (
+        <div id={`${id}-more`} className={cx(under, 'mt-1')}>
+          {fold.content}
+        </div>
+      )}
+    </li>
+  )
+}
+
+function Reason({ why }: { why: TimelineReason }) {
+  const words = useText()
+  const isPerson = 'person' in why
+  return (
+    <div className="flex min-w-0 items-start gap-2">
+      <span className="grid h-5 w-5 shrink-0 place-items-center text-text-muted">
+        {isPerson ? <Avatar name={why.person} size={20} /> : <Glyph icon={why.icon} size={16} />}
+      </span>
+      <div className="min-w-0 leading-5 wrap-anywhere">
+        <span className="sr-only">{isPerson ? words.by : words.reason} </span>
+        <bdi>{isPerson ? why.person : why.title}</bdi>
+        {why.detail && (
+          <div className="leading-[18px] text-text-muted">{why.detail}</div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** What changed, in a box: the name, what it is now and what it was. For in the `fold` of a timeline. */
+export function Changes({
+  items,
+}: {
+  items: { name: ReactNode; now?: ReactNode; before?: ReactNode }[]
 }) {
   return (
-    <div className="flex flex-col gap-6">
-      {days.map((day) => (
-        <section key={day.title}>
-          <Heading className="mb-1 font-semibold text-text-muted">{day.title}</Heading>
-          <ol>
-            {day.events.map((event) => (
-              <li key={event.id} className="flex items-start gap-3.5 py-2.5">
-                {event.person ? (
-                  <Avatar name={event.person} size={38} />
-                ) : (
-                  event.icon && <IconTile icon={event.icon} />
-                )}
-                <div className="min-w-0 grow">
-                  <p className="font-semibold break-words">{event.title}</p>
-                  {event.detail && (
-                    <div className="text-small break-words text-text-muted">{event.detail}</div>
-                  )}
-                </div>
-                {/* As high as the first line, and before the time, so all times stay in one line. */}
-                {event.actions && <div className="-my-2 -me-2 shrink-0">{event.actions}</div>}
-                <time className="shrink-0 text-small text-text-muted">{event.time}</time>
-              </li>
-            ))}
-          </ol>
-        </section>
+    <dl className="@container rounded-card text-small shadow-[0_0_0_1px_var(--color-line)] forced-colors:border">
+      {items.map(({ name, now, before }, index) => (
+        <div
+          key={index}
+          className="grid gap-x-4 border-line px-3.5 py-2 not-first:border-t @min-[440px]:grid-cols-3"
+        >
+          <dt className="min-w-0 text-text-muted wrap-anywhere">{name}</dt>
+          <dd className="min-w-0 font-medium wrap-anywhere">{now}</dd>
+          {before && <dd className="min-w-0 text-text-muted wrap-anywhere">{before}</dd>}
+        </div>
       ))}
-    </div>
+    </dl>
   )
 }
 

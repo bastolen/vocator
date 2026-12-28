@@ -3,7 +3,7 @@ import { LanguageProvider } from '@vocator/ui-kit'
 import { createRoot } from 'react-dom/client'
 import { MemoryRouter } from 'react-router'
 import { afterEach, expect, test, vi } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import type { Cause } from '../../../server/src/segment-uses.ts'
 import '../style.css'
 import { ContactTimeline } from './timeline.tsx'
@@ -11,9 +11,11 @@ import { ContactTimeline } from './timeline.tsx'
 let stop = () => {}
 afterEach(() => stop())
 
+const counts = { all: 9, people: 1, notes: 2, changes: 3, segments: 4, plugins: 0 }
+
 function open(events: object[]) {
   vi.spyOn(window, 'fetch').mockImplementation(async (url) =>
-    Response.json(String(url).includes('/events') ? { events, more: false } : []),
+    Response.json(String(url).includes('/events') ? { events, more: false, counts } : []),
   )
   const place = document.body.appendChild(document.createElement('div'))
   const root = createRoot(place)
@@ -33,25 +35,92 @@ function open(events: object[]) {
   }
 }
 
+let last = 0
+const event = (more: object) => ({
+  ...{ id: `event-${++last}`, at: new Date().toISOString(), userName: null, details: {} },
+  ...{ note: null, changedAt: null, mayEdit: false, mayDelete: false },
+  ...more,
+})
+const button = (name: string | RegExp) => page.getByRole('button', { name })
+
+/** The names are isolated, for languages from right to left. */
+const plain = () => document.body.textContent!.replace(/[\u2068\u2069]/g, '')
+
 test.each<[string, Cause, string | null, string]>([
   ['joined', 'rules', null, 'Fits the rules'],
   ['left', 'rules', null, 'No longer fits the rules'],
-  ['joined', 'user', 'Lotte Vermeer', 'Added by Lotte Vermeer'],
-  ['left', 'user', 'Lotte Vermeer', 'Removed by Lotte Vermeer'],
-  ['left', 'merge', 'Lotte Vermeer', 'Merged by Lotte Vermeer'],
-  ['joined', 'import', null, 'Added with import students.csv'],
+  ['joined', 'user', 'Lotte Vermeer', 'By Lotte Vermeer'],
+  ['left', 'user', 'Lotte Vermeer', 'By Lotte Vermeer'],
+  ['left', 'merge', 'Lotte Vermeer', 'By Lotte VermeerBy merging contacts'],
+  ['joined', 'import', null, 'Import students.csv'],
 ])('says in a few words why someone %s a segment (%s)', async (move, cause, userName, words) => {
   const details = {
     ...{ segmentId: 's', segment: 'Course', cause },
     ...(cause === 'import' && { import: { id: 'i', name: 'students.csv' } }),
   }
-  const at = new Date().toISOString()
-  const rest = { note: null, changedAt: null, mayEdit: false, mayDelete: false }
-  open([{ id: 'one', at, kind: `segment.${move}`, userName, details, ...rest }])
+    open([event({ kind: `segment.${move}`, userName, details })])
   const title = move === 'joined' ? 'Joined the segment' : 'Left the segment'
   await expect.element(page.getByText(new RegExp(`^${title}`))).toBeVisible()
-  // The names are isolated, for languages from right to left.
-  const plain = document.body.textContent!.replace(/[\u2068\u2069]/g, '')
-  expect(plain).toContain(`${title} Course`)
-  expect(plain).toContain(words)
+  expect(plain()).toContain(`${title} Course`)
+  expect(plain()).toContain(words)
+})
+
+test('segments of the same moment are one item, with all their names', async () => {
+  const move = (segment: string, kind = 'segment.joined') =>
+    event({ kind, details: { segmentId: segment, segment, cause: 'rules' } })
+  open([move('Course'), move('Utrecht'), move('No course yet', 'segment.left'), move('Evening')])
+  await expect.element(page.getByText('Joined 3 segments')).toBeVisible()
+  for (const name of ['Course', 'Utrecht', 'Evening']) {
+    await expect.element(page.getByText(name, { exact: true })).toBeVisible()
+  }
+  expect(plain()).toContain('Left the segment No course yet')
+  expect(document.querySelectorAll('ol > li')).toHaveLength(2)
+})
+
+test('says which details changed, and shows the values after opening', async () => {
+  const main = { phone: ['1', '2'], email: [null, 'anna@example.com'] }
+  open([event({ kind: 'contact.changed', userName: 'Lotte Vermeer', details: { main } })])
+  await expect.element(page.getByText('2 details changed')).toBeVisible()
+  expect(plain()).toContain('Phone, Email')
+  expect(plain()).not.toContain('anna@example.com')
+  const show = button('Show changes')
+  await expect.element(show).toHaveAttribute('aria-expanded', 'false')
+  ;(show.element() as HTMLElement).focus()
+  await userEvent.keyboard('{Enter}')
+  await expect.element(button('Hide changes')).toHaveFocus()
+  await expect.element(page.getByText('anna@example.com')).toBeVisible()
+  expect(plain()).toContain('Was 1')
+  expect(plain()).toContain('Was empty')
+})
+
+test('opens and closes everything at once, also a long note', async () => {
+  open([
+    event({ kind: 'note', note: 'Long '.repeat(100), userName: 'Lotte Vermeer' }),
+    event({ kind: 'contact.changed', details: { main: { phone: ['1', '2'] } } }),
+  ])
+  await button('Open all').click()
+  await expect.element(button('Show less')).toBeVisible()
+  await expect.element(button('Hide changes')).toBeVisible()
+  await expect.element(page.getByText('Everything is open')).toBeInTheDocument()
+  await button('Close all').click()
+  await expect.element(button('Show the whole text')).toBeVisible()
+  await expect.element(button('Show changes')).toBeVisible()
+})
+
+test('says in words which tags were added and removed', async () => {
+  const details = { addedTags: ['Student'], removedTags: ['Newsletter'], bulk: 50_135 }
+  open([event({ kind: 'contact.changed', userName: 'Lotte Vermeer', details })])
+  await expect.element(page.getByText('Tags changed')).toBeVisible()
+  await expect.element(page.getByText('Student added')).toBeInTheDocument()
+  await expect.element(page.getByText('Newsletter removed')).toBeInTheDocument()
+  await expect.element(page.getByText('Changed 50,135 contacts at once')).toBeVisible()
+  expect(button('Open all').query()).toBeNull()
+})
+
+test('an old event without a cause says so, and the filter has counts', async () => {
+  open([event({ kind: 'contact.added' })])
+  await expect.element(page.getByText('Added to contacts')).toBeVisible()
+  await expect.element(page.getByText('Not recorded')).toBeVisible()
+  await button(/^Show:/).click()
+  await expect.element(page.getByRole('menuitemradio', { name: 'Done by people (1)' })).toBeVisible()
 })
