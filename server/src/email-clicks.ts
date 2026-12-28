@@ -1,0 +1,344 @@
+import { randomBytes } from 'node:crypto'
+import { setTimeout as wait } from 'node:timers/promises'
+import type { ClickedEmail, Database } from '@vocator/plugin-kit/server'
+import { Router, type Request, type Response } from 'express'
+import { sql, type Generated, type Kysely } from 'kysely'
+import { addEvent, type ContactChanges } from './contact-events.ts'
+import { contactWasActive } from './contacts.ts'
+import { addressOf, asTag, escape, fill, type Pieces, type WebLink } from './email-render.ts'
+import type { OpensWay } from './email-following.ts'
+import type { Finished } from './finished-html.ts'
+import { pixelHeaders, redirectHeaders } from './headers.ts'
+import { isPerson } from './page-views.ts'
+import { drawPage, languageOf } from './small-page.ts'
+import { beforeEnd } from './unsubscribe-line.ts'
+
+declare module '@vocator/plugin-kit/server' {
+  interface Database {
+    /** Every click on a link in an email to a contact. */
+    emailClicks: {
+      id: Generated<string>
+      sentId: string
+      number: number
+      link: string
+      at: Generated<Date>
+      automatic: Generated<boolean>
+    }
+    /** How many people opened an email for the first time, for every hour. */
+    emailOpens: { emailId: string; broadcastId: string | null; hour: Date; opens: number }
+    /** Emails that nobody opened yet, without who got them. */
+    emailOpenCodes: {
+      code: string
+      emailId: string
+      broadcastId: string | null
+      day: Generated<string>
+    }
+  }
+}
+
+/** So long after a click it is clear whether a person did it, in milliseconds. */
+const usualPatience = 10_000
+/** Clicks on other links in this time say that a program goes through all of them. */
+const together = 5
+const manyLinks = 3
+/** Someone reads an email before they click, but a scanner looks at it when it arrives. */
+const early = 30
+/** A click on the same link so soon after the last one is the same click. */
+const double = 3
+/** Whoever has the address of a link can open it as often as they like. */
+const mostClicks = 200
+/** After so many days, an open does not count any more. */
+const keepCodes = 90
+
+const site = (publicUrl: string) => publicUrl.replace(/\/+$/, '')
+const isCode = (text: unknown): text is string =>
+  typeof text === 'string' && /^[\w-]{32}$/.test(text)
+
+/** Gives the links in an email that goes through Vocator their address. */
+export const followedLink =
+  (publicUrl: string, code: string, openCode?: string) =>
+  ({ number }: Pick<WebLink, 'number'>) =>
+    `${site(publicUrl)}/r/${code}/${number}${openCode ? `?o=${openCode}` : ''}`
+
+/** Adds the picture that says that someone opened the email. */
+export const withPixel = (html: Pieces, publicUrl: string, code: string) =>
+  beforeEnd(html, [
+    `<img src="${escape(`${site(publicUrl)}/r/${code}.gif`)}" width="1" height="1" alt="" style="display:block;width:1px;height:1px;border:0">`,
+  ])
+
+/** Makes the code for an email whose opens only count in the totals. Nothing says who gets it. */
+export async function newOpenCode(
+  db: Kysely<Database>,
+  email: { emailId: string; broadcastId: string | null },
+) {
+  const code = randomBytes(24).toString('base64url')
+  await db.insertInto('emailOpenCodes').values({ ...email, code }).execute()
+  return code
+}
+
+export const forgetOpenCodes = (db: Kysely<Database>) =>
+  db
+    .deleteFrom('emailOpenCodes')
+    .where('day', '<', sql<string>`current_date - ${keepCodes}::int`)
+    .execute()
+
+interface Options {
+  db: Kysely<Database>
+  /** Whether a colleague asks for it. What they click does not count. */
+  isColleague: (request: Request, response: Response) => Promise<boolean>
+  patience?: number
+}
+
+type Told = (click: ClickedEmail) => Promise<unknown>
+
+/**
+ * Counts who clicks and opens. The links in an email go to `/r/<code>/<number>`, and the picture for
+ * opens is at `/r/<code>.gif`. It stores nothing about the device or the address of who does it.
+ */
+export function createEmailClicks({ db, isColleague, patience = usualPatience }: Options) {
+  const listeners: Told[] = []
+  const router = Router()
+
+  router.get('/:file', async (request, response, next) => {
+    const code = request.params.file.match(/^(.+)\.gif$/)?.[1]
+    if (!isCode(code)) return next()
+    // The same for every code, so nobody finds out which ones there are.
+    response.set(pixelHeaders).type('gif').send(emptyPicture)
+    if (!isPerson(request)) return
+    await quietly(() => opened(code))
+  })
+
+  router.get('/:code/:number', async (request, response) => {
+    const { code, number } = request.params
+    response.set(redirectHeaders)
+    const isComplete = isCode(code) && /^\d{1,5}$/.test(number)
+    const found = isComplete ? await find(code, Number(number)) : undefined
+    if (!found) {
+      return void response.status(404).type('html').send(drawPage(languageOf(request), 'no-link'))
+    }
+    const isOwn = await isColleague(request, response).catch(() => false)
+    response.redirect(302, found.address)
+    // After the answer, so nobody waits for it and a mistake does not keep them from the page.
+    if (isOwn || !found.followsClicks) return
+    await quietly(() => clicked(found, request))
+  })
+
+  /** The link in what this person got. Only an address that is in the email comes out. */
+  async function find(code: string, number: number) {
+    const row = await db
+      .selectFrom('sentEmails')
+      .innerJoin('emailHtml', 'emailHtml.id', 'htmlId')
+      .select(['sentEmails.id', 'followsClicks', 'filled', 'html', 'plain'])
+      .where('code', '=', code)
+      .executeTakeFirst()
+    const link = row && linksIn(row).find((link) => link.number === number)
+    if (!link) return
+    const address = addressOf(link, row.filled)
+    if (!URL.canParse(address)) return
+    return { id: row.id, followsClicks: row.followsClicks, number, address, link: nameOf(link) }
+  }
+
+  async function clicked(
+    { id: sentId, number, link }: { id: string; number: number; link: string },
+    request: Request,
+  ) {
+    const isProgram = !isPerson(request)
+    const click = await db.transaction().execute(async (transaction) => {
+      // Clicks on the same email wait for each other, so they always see the ones before.
+      const sent = await transaction
+        .selectFrom('sentEmails')
+        .select(sql<boolean>`started_at > now() - ${early} * interval '1 second'`.as('isEarly'))
+        .where('id', '=', sentId)
+        .forUpdate()
+        .executeTakeFirst()
+      if (!sent) return
+      const before = await transaction
+        .selectFrom('emailClicks')
+        .select(['id', 'number', 'automatic'])
+        .select(sql<number>`extract(epoch from clock_timestamp() - at)::float8`.as('ago'))
+        .where('sentId', '=', sentId)
+        .orderBy('at', 'desc')
+        .limit(mostClicks)
+        .execute()
+      if (before.length >= mostClicks) return
+      const recent = before.filter(({ ago }) => ago < together)
+      const links = new Set([number, ...recent.map(({ number }) => number)]).size
+      const automatic =
+        isProgram ||
+        recent.some((click) => click.automatic) ||
+        links >= manyLinks ||
+        // Each of these alone can be a person.
+        (links > 1 && sent.isEarly)
+      const isSame = recent.some(
+        (click) => click.number === number && click.automatic === automatic && click.ago < double,
+      )
+      if (isSame) return
+      const { id } = await transaction
+        .insertInto('emailClicks')
+        .values({ sentId, number, link, automatic, at: sql`clock_timestamp()` })
+        .returning('id')
+        .executeTakeFirstOrThrow()
+      if (!automatic) {
+        await tellTimeline(transaction, sentId, { click: { id, link } })
+        return id
+      }
+      // The ones just before it were the same program.
+      const wrong = recent.filter((click) => !click.automatic).map(({ id }) => id)
+      if (wrong.length) {
+        await transaction
+          .updateTable('emailClicks')
+          .set({ automatic: true })
+          .where('id', 'in', wrong)
+          .execute()
+        await eventsOf(transaction, sentId)
+          .where(sql<boolean>`details #>> '{click,id}' = any(${wrong}::text[])`)
+          .execute()
+      }
+      await tellAutomatic(transaction, sentId)
+    })
+    if (!click) return
+    // Later clicks can still show that it was a program.
+    await wait(patience, undefined, { ref: false })
+    await settle(click, request.query.o)
+  }
+
+  /** What follows from a click of a person: they opened the email, and they are active. */
+  async function settle(clickId: string, openCode: unknown) {
+    const click = await db
+      .selectFrom('emailClicks')
+      .innerJoin('sentEmails', 'sentEmails.id', 'sentId')
+      .select(['sentId', 'contactId', 'emailId', 'name', 'version', 'broadcastId', 'at', 'link'])
+      .where('emailClicks.id', '=', clickId)
+      .where('automatic', '=', false)
+      .executeTakeFirst()
+    if (!click) return
+    const { sentId, contactId, emailId, name, version, broadcastId, at, link } = click
+    if (isCode(openCode)) await openedInTotals(openCode)
+    else await openedByPerson({ id: sentId }, false)
+    await contactWasActive(db, contactId, at)
+    const told: ClickedEmail = {
+      ...{ id: sentId, contactId, emailId, name, version, link, at },
+      ...(broadcastId && { broadcastId }),
+    }
+    for (const tell of listeners) {
+      await tell(told).catch((error) => console.error('Something after a click failed.', error))
+    }
+  }
+
+  /** The two kinds of codes look the same, and only one of them exists. */
+  const opened = async (code: string) =>
+    (await openedInTotals(code)) || (await openedByPerson({ code }, true))
+
+  const openedInTotals = (code: string) =>
+    db.transaction().execute(async (transaction) => {
+      const open = await transaction
+        .deleteFrom('emailOpenCodes')
+        .where('code', '=', code)
+        .returning(['emailId', 'broadcastId'])
+        .executeTakeFirst()
+      if (open) await countOpen(transaction, open)
+      return Boolean(open)
+    })
+
+  /** Only the first time counts. A click says so in the timeline itself. */
+  const openedByPerson = (which: { id: string } | { code: string }, tells: boolean) =>
+    db.transaction().execute(async (transaction) => {
+      const open = await transaction
+        .updateTable('sentEmails')
+        .set({ openedAt: sql`now()` })
+        .where((is) => is.and(which))
+        .where('opens', '=', 'person')
+        .where('openedAt', 'is', null)
+        .returning(['id', 'emailId', 'broadcastId'])
+        .executeTakeFirst()
+      if (!open) return
+      if (open.emailId) await countOpen(transaction, { ...open, emailId: open.emailId })
+      if (tells) await tellTimeline(transaction, open.id, {}, 'email.opened')
+    })
+
+  return {
+    router,
+    /** Runs after a person clicked a link. */
+    whenClicked: (tell: Told) => void listeners.push(tell),
+  }
+}
+
+/** All links in it, each number once. */
+const linksIn = ({ html, plain }: Finished): WebLink[] =>
+  [...html, ...plain].filter((piece) => typeof piece === 'object' && 'address' in piece)
+
+/** The same for everyone who got it, so it never has the value of a field in it. */
+const nameOf = ({ address }: WebLink) => fill(address, asTag)
+
+const countOpen = (
+  db: Kysely<Database>,
+  { emailId, broadcastId }: { emailId: string; broadcastId: string | null },
+) =>
+  db
+    .insertInto('emailOpens')
+    .values({ emailId, broadcastId, hour: sql`date_trunc('hour', now())`, opens: 1 })
+    .onConflict((row) =>
+      row
+        .columns(['emailId', 'broadcastId', 'hour'])
+        .doUpdateSet({ opens: sql`email_opens.opens + 1` }),
+    )
+    .execute()
+
+async function tellTimeline(
+  db: Kysely<Database>,
+  sentId: string,
+  more: Pick<ContactChanges, 'click' | 'automatic'>,
+  kind: 'email.clicked' | 'email.opened' = 'email.clicked',
+) {
+  const { contactId, emailId, name, version, broadcastId } = await db
+    .selectFrom('sentEmails')
+    .select(['contactId', 'emailId', 'name', 'version', 'broadcastId'])
+    .where('id', '=', sentId)
+    .executeTakeFirstOrThrow()
+  const details: ContactChanges = {
+    email: {
+      ...{ name, sent: sentId },
+      ...(emailId && { id: emailId }),
+      ...(version !== null && { version }),
+    },
+    ...(broadcastId && { broadcast: { id: broadcastId } }),
+    ...more,
+  }
+  await addEvent(db, { contactId, kind, details })
+}
+
+const eventsOf = (db: Kysely<Database>, sentId: string) =>
+  db
+    .deleteFrom('contactEvents')
+    .where('kind', '=', 'email.clicked')
+    .where('contactId', '=', (row) =>
+      row.selectFrom('sentEmails').select('contactId').where('id', '=', sentId),
+    )
+    .where(sql<boolean>`details #>> '{email,sent}' = ${sentId}`)
+
+/** One line for all of them, because a scanner clicks every link. */
+async function tellAutomatic(db: Kysely<Database>, sentId: string) {
+  await eventsOf(db, sentId).where(sql<boolean>`details ? 'automatic'`).execute()
+  const { automatic } = await db
+    .selectFrom('emailClicks')
+    .select(sql<number>`count(*)::int`.as('automatic'))
+    .where('sentId', '=', sentId)
+    .where('automatic', '=', true)
+    .executeTakeFirstOrThrow()
+  await tellTimeline(db, sentId, { automatic })
+}
+
+/** The answer is already gone, so an error can only go in the log. */
+async function quietly(work: () => Promise<unknown>) {
+  try {
+    await work()
+  } catch (error) {
+    console.error('Vocator could not count a click or an open.', error)
+  }
+}
+
+/** One transparent dot. */
+const emptyPicture = Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7', 'base64')
+
+/** How the opens of one email count, for the row of what someone got. */
+export const storedOpens = (way: OpensWay) => (way === 'off' ? null : way)

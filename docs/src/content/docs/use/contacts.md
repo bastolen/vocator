@@ -72,7 +72,7 @@ not show them.
 **Last activity** is when a contact last did something themselves. When you or a colleague changes a contact, that
 does not count. Until there is something, it says **No activity yet**.
 
-Vocator does not record what contacts do yet. For now, only [plugins](../plugins/contacts.md) can report it.
+A click on a link in an [email](emails.md#clicks) counts, and [plugins](../plugins/contacts.md) can report other things.
 The page of a contact has the whole date and time.
 
 ### Share a list
@@ -179,6 +179,8 @@ The page of a contact has a timeline, with the newest first. It shows:
 - which [forms](form-entries.md) someone sent, with their answers and what changed
 - which [emails](emails.md#send-it-to-a-contact) were sent, and why one was not. **View email** shows what the contact
   got, if your role lets you see emails
+- which links in those emails someone [clicked](emails.md#clicks), and when they opened an email that counts
+  [opens](emails.md#opens) per person
 - when someone [unsubscribed](#unsubscribed), subscribed again or was put on do not contact, and why
 - what [plugins](../plugins/contacts.md#add-to-the-timeline) add
 

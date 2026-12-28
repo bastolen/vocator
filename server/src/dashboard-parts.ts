@@ -26,6 +26,11 @@ export interface NewContacts {
   some: boolean
 }
 
+/** What went out to segments, for every day that something did. */
+export interface DashboardSends {
+  days: { day: string; emails: number }[]
+}
+
 export interface DashboardSegment {
   id: string
   name: string
@@ -105,6 +110,24 @@ async function newContacts({ db, reach, timeZone }: LoadTools): Promise<NewConta
     imports: imports.filter(({ day }) => all.includes(day)),
     ...{ timeZone, some: Boolean(some) },
   }
+}
+
+/** For next to the new contacts, because an email can explain why people come. */
+async function sends({ db, timeZone }: LoadTools): Promise<DashboardSends> {
+  const all = lastDays(timeZone)
+  const days = await db
+    .selectFrom('sentEmails')
+    .innerJoin('broadcasts', 'broadcasts.id', 'broadcastId')
+    .select(
+      sql<string>`to_char(broadcasts.started_at at time zone ${timeZone}, 'YYYY-MM-DD')`.as('day'),
+    )
+    .select(sql<number>`count(*)::int`.as('emails'))
+    .where('broadcasts.startedAt', '>=', startOfDay(timeZone, all[0]!))
+    .where('sentEmails.status', 'in', ['sent', 'unclear'])
+    .groupBy(sql`1`)
+    .orderBy(sql`1`)
+    .execute()
+  return { days: days.filter(({ day }) => all.includes(day)) }
 }
 
 /** Only from what `segment:update` counted, so it never looks for the people themselves. */
@@ -412,6 +435,7 @@ async function possibleDuplicates({ db, reach, may }: LoadTools): Promise<Attent
  */
 export const coreParts = (activityDays: number, plugins: Plugin[]): Source[] => [
   { id: 'new-contacts', version: '1', permission: 'contacts.view', load: newContacts },
+  { id: 'sends', version: '1', permission: 'emails.view', load: sends },
   { id: 'segments', version: '1', permission: 'segments.view', load: segments },
   {
     // What is in it is the same for everyone who can import, as on the page.

@@ -1,13 +1,15 @@
 import { randomBytes } from 'node:crypto'
+import { sql } from 'kysely'
 import { readPerson } from '../../merge-values.ts'
 import type { SentStatus } from '../../sending.ts'
+import { asTag, fill } from '../../email-render.ts'
 import { pick, random, since, type Tool } from '../tool.ts'
 
 const problems = { failed: 'address', unclear: 'timeout' } as const
 
 export default {
   title: 'Sent emails',
-  description: 'Published emails that contacts got. It sends nothing.',
+  description: 'Published emails that contacts got, with opens and clicks. It sends nothing.',
   order: 7,
   count: 100,
   async add(db, count) {
@@ -16,7 +18,9 @@ export default {
       .innerJoin('emails', 'emails.id', 'emailId')
       .innerJoin('emailVersionHtml', 'versionId', 'emailVersions.id')
       .distinctOn('emailVersions.id')
+      .innerJoin('emailHtml', 'emailHtml.id', 'htmlId')
       .select(['emailId', 'name', 'number', 'content', 'htmlId', 'emailVersions.createdAt'])
+      .select('html')
       .orderBy('emailVersions.id')
       .orderBy('emailVersionHtml.id', 'desc')
       .execute()
@@ -48,6 +52,7 @@ export default {
           source: JSON.stringify({ type: 'user', ...user }),
           ...{ code: randomBytes(24).toString('base64url'), status, problem, tries: 1 + random(2) },
           ...{ createdAt: at, tryAt: at, startedAt: at, endedAt: at },
+          ...{ followsClicks: went, opens: went ? 'totals' : null },
         })
         .execute()
       const email = { id: emailId, name, version: number, sent: id }
@@ -56,6 +61,37 @@ export default {
         .values({
           ...{ contactId: contact.id, kind: `email.${status}`, at, userId: user.id },
           details: { email, ...(problem && { problem }) },
+        })
+        .execute()
+      if (!went || random(2)) continue
+      // Most people open an email soon, or never.
+      const later = new Date(
+        Math.min(Date.now(), at.getTime() + (random(90) * random(90) + 5) * 60_000),
+      )
+      const hour = new Date(Math.floor(later.getTime() / 3_600_000) * 3_600_000)
+      await db
+        .insertInto('emailOpens')
+        .values({ emailId, broadcastId: null, hour, opens: 1 })
+        .onConflict((row) =>
+          row
+            .columns(['emailId', 'broadcastId', 'hour'])
+            .doUpdateSet({ opens: sql`email_opens.opens + 1` }),
+        )
+        .execute()
+      const links = version.html.filter((piece) => typeof piece === 'object' && 'address' in piece)
+      if (!links.length || random(3)) continue
+      const { number: place, address } = pick(links)
+      const link = fill(address, asTag)
+      const click = await db
+        .insertInto('emailClicks')
+        .values({ sentId: id, number: place, link, at: later })
+        .returning('id')
+        .executeTakeFirstOrThrow()
+      await db
+        .insertInto('contactEvents')
+        .values({
+          ...{ contactId: contact.id, kind: 'email.clicked', at: later },
+          details: { email, click: { ...click, link } },
         })
         .execute()
     }

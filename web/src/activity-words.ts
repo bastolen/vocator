@@ -1,4 +1,5 @@
 import { plural } from '@vocator/ui-kit'
+import type { OpensWay } from '../../server/src/email-following.ts'
 import type { Kind } from '../../server/src/activity.ts'
 
 interface KindWords {
@@ -11,6 +12,13 @@ interface KindWords {
 /** The words of the activity log. Every kind of the server needs them. */
 const countryIn = (language: string, code: string) =>
   new Intl.DisplayNames(language, { type: 'region' }).of(code)
+
+const opens: Record<OpensWay, string> = {
+  person: 'per person',
+  totals: 'only totals',
+  off: 'off',
+}
+const opensNl: typeof opens = { person: 'per persoon', totals: 'alleen totalen', off: 'uit' }
 
 const en = {
   intro: (days: number) =>
@@ -356,6 +364,13 @@ const en = {
       label: 'Sending speed changed',
       sentence: (who, _, { from, to }) =>
         `${who} changed the most emails per second from ${from} to ${to}`,
+    },
+    'mail.following': {
+      label: 'Opens and clicks changed',
+      sentence: (who, _, { what, to }) =>
+        what === 'clicks'
+          ? `${who} turned following clicks in new emails ${to}`
+          : `${who} set opens to ${opens[to as OpensWay] ?? to}`,
     },
     'pattern.made': {
       label: 'Pattern made',
@@ -981,6 +996,13 @@ const nl: typeof en = {
       label: 'Verzendsnelheid gewijzigd',
       sentence: (who, _, { from, to }) =>
         `${who} heeft het maximale aantal e-mails per seconde gewijzigd van ${from} naar ${to}`,
+    },
+    'mail.following': {
+      label: 'Openingen en klikken gewijzigd',
+      sentence: (who, _, { what, to }) =>
+        what === 'clicks'
+          ? `${who} heeft klikken volgen in nieuwe e-mails ${to === 'on' ? 'aangezet' : 'uitgezet'}`
+          : `${who} heeft openingen ingesteld op ${opensNl[to as OpensWay] ?? to}`,
     },
     'pattern.made': {
       label: 'Patroon gemaakt',

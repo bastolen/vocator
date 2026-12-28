@@ -101,6 +101,21 @@ export interface LineProps {
   /** One to three lines on the same scale. The first is the one to look at. */
   lines: LineNumbers[]
   height?: number
+  /** Moments that explain a change, such as something that was sent. */
+  marks?: LineMark[]
+  /** Fills what is under the first line. */
+  area?: boolean
+  /** Leaves out what each line is. Then the page says it, with a `LineSample`. */
+  hideNames?: boolean
+  /** Also names a few periods between the first and the last one. */
+  ticks?: boolean
+}
+
+export interface LineMark {
+  /** Which period it is in. */
+  at: number
+  title: string
+  detail: string
 }
 
 /** A few round numbers from zero to this one. */
@@ -134,13 +149,25 @@ const Stroke = ({ look, path }: { look: Look; path: string }) => (
 )
 
 const Sample = ({ look }: { look: Look }) => (
-  <svg width="26" height="8" className="shrink-0">
+  <svg aria-hidden width="26" height="8" className="shrink-0">
     <Stroke look={look} path="M2 4H24" />
   </svg>
 )
 
+/** How a line of `Line` looks: 0 for the first one. */
+export const LineSample = ({ line }: { line: number }) => <Sample look={looks[line]!} />
+
 /** How a number changes, with up to two other numbers that explain why. */
-export function Line({ label, periods, lines, height = 240 }: LineProps) {
+export function Line({
+  label,
+  periods,
+  lines,
+  height = 240,
+  marks: moments = [],
+  area,
+  hideNames,
+  ticks,
+}: LineProps) {
   const text = useText()
   const { number } = useLanguage()
   const [here, setHere] = useState<number>()
@@ -151,6 +178,10 @@ export function Line({ label, periods, lines, height = 240 }: LineProps) {
   const high = marks.at(-1)!
   const y = (value: number) => 100 - (100 * value) / high
   const shown = here ?? last
+  const marksAt = (period: number) =>
+    moments.filter(({ at }) => at === period).map(({ title, detail }) => `${title}, ${detail}`)
+  const pathOf = (values: number[]) =>
+    values.map((one, at) => `${at ? 'L' : 'M'}${x(at)} ${y(one)}`).join('')
 
   function point(event: PointerEvent<HTMLElement>) {
     const { left, right, width } = event.currentTarget.getBoundingClientRect()
@@ -185,6 +216,7 @@ export function Line({ label, periods, lines, height = 240 }: LineProps) {
         aria-valuenow={shown}
         aria-valuetext={[
           periods[shown],
+          ...marksAt(shown),
           ...lines.map(({ title, values }) => `${title}: ${number(values[shown] ?? 0)}`),
         ].join(', ')}
         onKeyDown={onKeyDown}
@@ -192,14 +224,17 @@ export function Line({ label, periods, lines, height = 240 }: LineProps) {
         onBlur={() => setHere(undefined)}
         className="grid touch-pan-y grid-cols-[auto_minmax(0,1fr)] gap-x-2.5 rounded-control text-small text-text-muted"
       >
-        <div className="col-start-2 flex flex-wrap gap-x-5 pb-3">
-          {lines.map(({ title }, index) => (
-            <span key={title} className="flex items-center gap-2 text-text">
-              <Sample look={looks[index]!} />
-              {title}
-            </span>
-          ))}
-        </div>
+        {!hideNames && (
+          <div className="col-start-2 flex flex-wrap gap-x-5 pb-3">
+            {lines.map(({ title }, index) => (
+              <span key={title} className="flex items-center gap-2 text-text">
+                <Sample look={looks[index]!} />
+                {title}
+              </span>
+            ))}
+          </div>
+        )}
+        {moments.length > 0 && <LineMarks marks={moments} count={periods.length} place={x} />}
         <div className="relative col-start-1 text-end tabular-nums" style={{ height }}>
           {/* Makes room for the longest one. */}
           <span className="invisible">{number(high)}</span>
@@ -227,6 +262,13 @@ export function Line({ label, periods, lines, height = 240 }: LineProps) {
               style={{ top: `${y(mark)}%` }}
             />
           ))}
+          {moments.map(({ at }, index) => (
+            <span
+              key={index}
+              className="absolute inset-y-0 border-s border-dashed border-control-border"
+              style={{ insetInlineStart: `${x(at)}%` }}
+            />
+          ))}
           {here !== undefined && (
             <span
               className="absolute inset-y-0 border-s border-text-muted"
@@ -240,11 +282,17 @@ export function Line({ label, periods, lines, height = 240 }: LineProps) {
             preserveAspectRatio="none"
             className="absolute inset-0 overflow-visible rtl:-scale-x-100"
           >
+            {area && last > 0 && (
+              <path
+                d={`${pathOf(lines[0]!.values)}L100 100L0 100Z`}
+                className="fill-link/8 forced-colors:hidden"
+              />
+            )}
             {lines.map(({ values }, index) => (
               <Stroke
                 key={index}
                 look={looks[index]!}
-                path={values.map((one, at) => `${at ? 'L' : 'M'}${x(at)} ${y(one)}`).join('')}
+                path={pathOf(values)}
               />
             ))}
           </svg>
@@ -282,10 +330,14 @@ export function Line({ label, periods, lines, height = 240 }: LineProps) {
             </span>
           )}
         </div>
-        <div className="col-start-2 flex justify-between gap-4 pt-2">
-          <span>{last > 0 && periods[0]}</span>
-          <span className="text-end">{periods[last]}</span>
-        </div>
+        {ticks && last > 3 ? (
+          <Ticks periods={periods} place={x} />
+        ) : (
+          <div className="col-start-2 flex justify-between gap-4 pt-2">
+            <span>{last > 0 && periods[0]}</span>
+            <span className="text-end">{periods[last]}</span>
+          </div>
+        )}
       </div>
       <details className="mt-1 text-small">
         <summary className="w-max rounded-tag py-1 text-link">{text.showNumbers}</summary>
@@ -310,6 +362,11 @@ export function Line({ label, periods, lines, height = 240 }: LineProps) {
                   <tr key={at} className="border-t border-line">
                     <th scope="row" className="py-1 text-start font-normal">
                       {period}
+                      {marksAt(at).map((mark) => (
+                        <span key={mark} className="block text-text-muted">
+                          {mark}
+                        </span>
+                      ))}
                     </th>
                     {lines.map(({ title, values }, index) => (
                       <td
@@ -330,6 +387,68 @@ export function Line({ label, periods, lines, height = 240 }: LineProps) {
         </div>
       </details>
     </figure>
+  )
+}
+
+/** What happened, above the line of its moment. Where there is no room, the newest one stays. */
+function LineMarks({
+  marks,
+  count,
+  place,
+}: {
+  marks: LineMark[]
+  count: number
+  place: (at: number) => number
+}) {
+  const places = marks.map(({ at }) => at)
+  const [small, large] = [0.45, 0.22].map((part) => marksWithRoom(places, count, count * part))
+  return (
+    <div aria-hidden className="@container relative col-start-2 h-11">
+      {marks.map(({ at, title, detail }, index) => (
+        <span
+          key={index}
+          className={cx(
+            'absolute bottom-1 max-w-[39cqw] @min-[600px]:max-w-[21cqw]',
+            isAtEnd(at, count) && 'text-end',
+            small!.includes(at) ? 'block' : 'hidden',
+            large!.includes(at) ? '@min-[600px]:block' : '@min-[600px]:hidden',
+          )}
+          style={
+            isAtEnd(at, count)
+              ? { insetInlineEnd: `${100 - place(at)}%` }
+              : { insetInlineStart: `${place(at)}%` }
+          }
+        >
+          <span className="block truncate font-semibold text-text">{title}</span>
+          <span className="block truncate">{detail}</span>
+        </span>
+      ))}
+    </div>
+  )
+}
+
+/** About six periods, or three where it is narrow. */
+function Ticks({ periods, place }: { periods: string[]; place: (at: number) => number }) {
+  const last = periods.length - 1
+  const step = Math.ceil(last / 6)
+  const shown = periods.map((_, at) => at).filter((at) => at % step === 0)
+  return (
+    <div className="@container relative col-start-2 h-7">
+      {shown.map((at, index) => (
+        <span
+          key={at}
+          className={cx(
+            'absolute top-2 whitespace-nowrap',
+            // The first and the last one stay inside the chart.
+            index > 0 && place(at) < 97 && '-translate-x-1/2 rtl:translate-x-1/2',
+            index % 2 === 1 && '@max-[600px]:hidden',
+          )}
+          style={place(at) < 97 ? { insetInlineStart: `${place(at)}%` } : { insetInlineEnd: 0 }}
+        >
+          {periods[at]}
+        </span>
+      ))}
+    </div>
   )
 }
 

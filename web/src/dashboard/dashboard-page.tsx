@@ -14,7 +14,7 @@ import {
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { DashboardLayout } from '../../../server/src/dashboard-layout.ts'
-import type { NewContacts } from '../../../server/src/dashboard-parts.ts'
+import type { DashboardSends, NewContacts } from '../../../server/src/dashboard-parts.ts'
 import { contactWords } from '../contacts/words.ts'
 import { Mark } from '../mark.tsx'
 import { useOpenOver } from '../over.ts'
@@ -135,7 +135,7 @@ function useToday() {
 function Bar({ arrange, arranging }: { arrange: ReactNode; arranging: boolean }) {
   const text = useWords(dashboardWords)
   const own = useWords(contactWords)
-  const { number, date } = useLanguage()
+  const { number } = useLanguage()
   const { may } = useUser()
   const openOver = useOpenOver()
   const part = usePart<NewContacts>('new-contacts')
@@ -196,31 +196,58 @@ function Bar({ arrange, arranging }: { arrange: ReactNode; arranging: boolean })
           problem={text.notCounted}
           onRetry={() => void part.refresh()}
         >
-          {({ days, imports, timeZone }) => {
-            // As 2027-01-14, there and not on this device.
-            const today = new Date().toLocaleDateString('sv', { timeZone })
-            const placeOf = (day: string) => days.findIndex((one) => one.day === day)
-            return (
-              <DailyDots
-                label={text.graph}
-                title={text.graphTitle}
-                days={days.map(({ day, contacts }) => ({
-                  people: contacts,
-                  label:
-                    day === today ? text.today : date(day, { day: 'numeric', month: 'short' }),
-                }))}
-                perDot={perDot}
-                ticks={[0, 7, 14, 21]}
-                marks={imports.map(({ day, contacts }) => ({
-                  ...{ day: placeOf(day), title: text.import },
-                  detail: text.contacts(contacts, number(contacts)),
-                }))}
-                called
-              />
+          {(data) =>
+            may('emails.view') ? (
+              <GraphWithSends data={data} perDot={perDot} />
+            ) : (
+              <Graph data={data} perDot={perDot} />
             )
-          }}
+          }
         </Content>
       )}
     </Page>
+  )
+}
+
+interface GraphProps {
+  data: NewContacts
+  perDot: number
+  sends?: DashboardSends
+}
+
+/** Without the emails when they are not counted, because the graph is about the contacts. */
+const GraphWithSends = (props: GraphProps) => (
+  <Graph {...props} sends={usePart<DashboardSends>('sends').data} />
+)
+
+function Graph({ data: { days, imports, timeZone }, perDot, sends }: GraphProps) {
+  const text = useWords(dashboardWords)
+  const { number, date } = useLanguage()
+  // As 2027-01-14, there and not on this device.
+  const today = new Date().toLocaleDateString('sv', { timeZone })
+  const marks = days.flatMap(({ day }, place) => {
+    const contacts = imports.find((one) => one.day === day)?.contacts
+    const emails = sends?.days.find((one) => one.day === day)?.emails
+    const parts = [
+      contacts && { title: text.import, detail: text.contacts(contacts, number(contacts)) },
+      emails && { title: text.email, detail: text.emailsSent(number(emails)) },
+    ].filter((part) => typeof part === 'object')
+    if (!parts.length) return []
+    const both = (key: 'title' | 'detail') => parts.map((part) => part[key]).join(' · ')
+    return { day: place, title: both('title'), detail: both('detail') }
+  })
+  return (
+    <DailyDots
+      label={text.graph}
+      title={text.graphTitle}
+      days={days.map(({ day, contacts }) => ({
+        people: contacts,
+        label: day === today ? text.today : date(day, { day: 'numeric', month: 'short' }),
+      }))}
+      perDot={perDot}
+      ticks={[0, 7, 14, 21]}
+      marks={marks}
+      called
+    />
   )
 }

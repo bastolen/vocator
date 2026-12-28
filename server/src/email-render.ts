@@ -753,11 +753,13 @@ export const fill = (
   pieces: Pieces,
   person: Person | FillField,
   change = (text: string) => text,
+  /** Where a link to a website goes. */
+  linkTo: (link: WebLink) => string = (link) => addressOf(link, person),
 ): string =>
   pieces
     .map((piece) => {
       if (typeof piece === 'string') return piece
-      if ('address' in piece) return change(addressOf(piece, person))
+      if ('address' in piece) return change(linkTo(piece))
       if (typeof person === 'function') return change(person(piece))
       return change(person[nowCalled(piece.field)]?.trim() || piece.fallback)
     })
@@ -767,8 +769,11 @@ export const fill = (
 export const addressOf = ({ address, utm }: WebLink, person: Person | FillField) =>
   tagLink(fill(address, person, encodeURIComponent), utm)
 
-export const fillHtml = (pieces: Pieces, person: Person | FillField) =>
-  fill(pieces, person, escape)
+export const fillHtml = (
+  pieces: Pieces,
+  person: Person | FillField,
+  linkTo?: (link: WebLink) => string,
+) => fill(pieces, person, escape, linkTo)
 
 /** Leaves every field as its merge tag, for a preview that is not about anyone. */
 export const asTag: FillField = ({ field, fallback }) =>

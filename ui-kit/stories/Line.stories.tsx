@@ -10,6 +10,8 @@ import preview from '../.storybook/preview.tsx'
  * - Every line has a color and a pattern, so nobody has to tell the colors apart.
  * - All lines have the same scale, which starts at zero. Much smaller numbers run near the bottom, so
  *   the exact ones show when someone points at the chart.
+ * - `marks` say what explains a change, such as something that was sent. `area` fills what is under the first
+ *   line, and `ticks` names more periods. With `hideNames`, show a `LineSample` next to what each line is.
  * - To compare a few hours or days, use `Bars`.
  *
  * **With the keyboard and a screen reader**
@@ -49,6 +51,20 @@ export const Examples = meta.story(function Example() {
         lines={[
           { title: 'People', values: [118] },
           { title: 'Joined', values: [0] },
+        ]}
+      />
+      <Line
+        area
+        ticks
+        label="How many people opened an email"
+        periods={Array.from({ length: 14 }, (_, day) => `${day + 1} Jan`)}
+        lines={[
+          { title: 'Opened', values: [88, 40, 21, 13, 9, 6, 52, 26, 14, 8, 5, 4, 2, 1] },
+          { title: 'Clicked', values: [27, 10, 6, 4, 2, 1, 17, 7, 4, 2, 1, 1, 0, 0] },
+        ]}
+        marks={[
+          { at: 0, title: 'Ceramics', detail: '412 sent' },
+          { at: 6, title: 'Former students', detail: '296 sent' },
         ]}
       />
     </div>

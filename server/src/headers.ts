@@ -118,6 +118,16 @@ export const formPageHeaders = {
   ].join('; '),
 }
 
+/** For a link in an email, on its way to the website. The address in it is secret. */
+export const redirectHeaders = {
+  'Referrer-Policy': 'no-referrer',
+  'Cache-Control': 'private, no-store',
+  'X-Robots-Tag': 'noindex, nofollow, noarchive',
+}
+
+/** For the picture that counts opens. Email programs on the web show it on their own website. */
+export const pixelHeaders = { ...redirectHeaders, 'Cross-Origin-Resource-Policy': 'cross-origin' }
+
 /**
  * The same as `previewHeaders`, but the scripts of plugins work. The page is in a sandbox, so they
  * cannot get to Vocator or to the login of who looks.

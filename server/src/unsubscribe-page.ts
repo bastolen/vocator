@@ -39,7 +39,7 @@ export function unsubscribeRouter(db: Kysely<Database>) {
           .selectFrom('sentEmails')
           .innerJoin('contacts', 'contacts.id', 'contactId')
           .select(['contactId', 'emailId', 'sentEmails.id as sent', 'name', 'version'])
-          .select('unsubscribedAt')
+          .select('contacts.unsubscribedAt')
           .where('code', '=', code)
           .executeTakeFirst()
       : undefined
@@ -76,9 +76,14 @@ export function unsubscribeRouter(db: Kysely<Database>) {
       const way = what === 'undo' ? 'subscribed' : 'unsubscribed'
       await db
         .transaction()
-        .execute((transaction) =>
-          setContactable(transaction, contactId, way, { details: { email } }),
-        )
+        .execute(async (transaction) => {
+          await setContactable(transaction, contactId, way, { details: { email } })
+          await transaction
+            .updateTable('sentEmails')
+            .set({ unsubscribedAt: what === 'undo' ? null : sql`coalesce(unsubscribed_at, now())` })
+            .where('id', '=', sent)
+            .execute()
+        })
       await contactWasActive(db, contactId)
       response.send(await page(language, what === 'undo' ? 'back' : 'done'))
     },

@@ -1353,14 +1353,17 @@ const event = {
 }
 
 test('a plugin sends emails, fills in its own fields, and can hold an email back', async () => {
-  const server = `export default ({ router, allow, db, sendEmail, holdBackEmails, whenEmailSent, addMergeValues }) => {
+  const server = `export default ({ router, allow, db, sendEmail, holdBackEmails, whenEmailSent, whenEmailClicked, addMergeValues }) => {
     const told = []
+    const clicks = []
     addMergeValues('event', () => ({ title: 'Throwing <clay>' }))
     holdBackEmails(async (_db, { contactId }) => {
       const { lastName } = await db.selectFrom('contacts').select('lastName').where('id', '=', contactId).executeTakeFirst()
       return lastName === 'Away' ? { text: 'Is on holiday', texts: { nl: 'Is op vakantie' } } : undefined
     })
     whenEmailSent(async (email) => void told.push(email))
+    whenEmailClicked(async (click) => void clicks.push(click))
+    router.get('/clicks', allow('signed-in'), async (_request, response) => response.json(clicks))
     router.post('/send', allow('signed-in'), async (request, response) => {
       response.json({ ...(await sendEmail(request.body)), told })
     })
@@ -1370,7 +1373,7 @@ test('a plugin sends emails, fills in its own fields, and can hold an email back
   onTestFinished(() => removePlugin(pluginsDir, 'lessons'))
   const mails: { to: string; subject: string; html: string }[] = []
   const vocator = await startVocator({
-    ...{ db, pluginsDir },
+    ...{ db, pluginsDir, clickPatience: 100 },
     // Signing in again sends one too.
     sendMail: async (mail) => mail.to !== 'admin@example.com' && mails.push(mail),
   })
@@ -1385,7 +1388,12 @@ test('a plugin sends emails, fills in its own fields, and can hold an email back
   const { id: emailId } = await read('/emails', { json: { name: 'Reminder' } })
   const { draft, revision } = await read(`/emails/${emailId}`)
   const text = [{ type: 'field', field: 'event:title', fallback: '' }]
-  const content = { ...draft, subject: text, blocks: [{ id: 'a', type: 'heading', text }] }
+  const link = 'https://example.com/{{event:title}}'
+  const blocks = [
+    { id: 'a', type: 'heading', text },
+    { id: 'b', type: 'button', text, link },
+  ]
+  const content = { ...draft, subject: text, blocks }
   const to = 'b'.repeat(32)
   const json = { name: 'Reminder', content, from: [revision], to }
   await read(`/emails/${emailId}`, { method: 'PUT', json })
@@ -1411,6 +1419,18 @@ test('a plugin sends emails, fills in its own fields, and can hold an email back
   expect(await first(contactId)).toMatchObject({
     ...{ kind: 'email.sent', details: { plugin: 'Lessons', why: 'Course 12' } },
   })
+
+  const [followed] = mails[0]!.html.match(/http[^"]+\/r\/[^"]+/)!
+  const clicked = await fetch(followed.replaceAll('&#61;', '='), {
+    ...{ redirect: 'manual', headers: { 'User-Agent': 'Mozilla/5.0 Safari/605' } },
+  })
+  expect(clicked.headers.get('Location')).toMatch(/^https:\/\/example\.com\/Throwing/)
+  await expect.poll(() => read('/plugins/lessons/clicks')).toEqual([
+    {
+      ...{ id: sent.id, contactId, emailId, name: 'Reminder', version: 1 },
+      ...{ link, at: expect.any(String) },
+    },
+  ])
 
   const away = await person('away@example.com', 'Away')
   const held = await read('/plugins/lessons/send', { json: { contactId: away, emailId } })

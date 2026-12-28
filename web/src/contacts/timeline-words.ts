@@ -83,6 +83,8 @@ const en = {
   entry: 'Form entry',
   byApp: (app: string) => `App ${app}`,
   byPlugin: (plugin: string) => `Plugin ${plugin}`,
+  byThemselves: 'The contact',
+  byProgram: 'A program',
   unknown: 'Not recorded',
   /** Why details from elsewhere changed this contact, or why it is a possible duplicate. */
   matched: {
@@ -201,6 +203,8 @@ const nl: typeof en = {
   entry: 'Inzending',
   byApp: (app) => `App ${app}`,
   byPlugin: (plugin) => `Plugin ${plugin}`,
+  byThemselves: 'Het contact',
+  byProgram: 'Een programma',
   unknown: 'Niet vastgelegd',
   matched: {
     id: 'Herkend aan het Vocator-ID',

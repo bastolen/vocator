@@ -72,6 +72,16 @@ whenEmailSent(async ({ contactId, name, version }) => { … })
 
 It runs after the mail service took the email. An error in it goes to the log, and changes nothing for the email.
 
+## Do something after a click
+
+```ts title="src/server.ts"
+whenEmailClicked(async ({ contactId, emailId, link, at }) => { … })
+```
+
+It runs about ten seconds after a person clicked a link, when it is clear that it was not a program that
+[checks links](../use/emails.md#clicks). `link` still has the merge tags in it, so it is the same for everyone. When
+Vocator stops in those ten seconds, it does not run for that click.
+
 ## Add a service
 
 A plugin can add a service to the page [Email](../use/email.md), next to those of Vocator. Vocator

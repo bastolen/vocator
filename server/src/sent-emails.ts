@@ -10,10 +10,12 @@ import { noEmail } from './emails.ts'
 import { fail } from './errors.ts'
 import { previewHeaders, viewHeaders } from './headers.ts'
 import type { Mail } from './mail.ts'
+import { followedLink } from './email-clicks.ts'
 import { exampleCode, linksFor } from './merge-sources.ts'
 import { hidden, hideSensitive } from './merge-values.ts'
 import type { Finished } from './finished-html.ts'
 import type { Sending } from './sending.ts'
+import { drawPage, languageOf } from './small-page.ts'
 import { withLine } from './unsubscribe-line.ts'
 import type { Line } from './unsubscribe-text.ts'
 
@@ -126,24 +128,26 @@ export function sentEmailsRouter({ db, allow, mail, sending, publicUrl }: Option
  * Emails in a browser, for who got them, at `/v/<code>`. The code is the only thing that someone needs,
  * so nothing may pass it on or remember the page.
  */
-export function viewRouter(db: Kysely<Database>) {
+export function viewRouter(db: Kysely<Database>, publicUrl: string) {
   const router = Router()
 
   router.get('/:code', async (request, response) => {
     const { code } = request.params
     response.set(viewHeaders).type('html')
-    const language = request.acceptsLanguages('en', 'nl') === 'nl' ? 'nl' : 'en'
+    const language = languageOf(request)
     if (code === exampleCode) return void response.send(drawPage(language, 'example'))
     const found = /^[\w-]{32}$/.test(code) ? await find(code) : undefined
     if (!found) return void response.status(404).send(drawPage(language, 'gone'))
-    response.send(fillHtml(shown(found).html, found.filled))
+    // Clicks count here too, but looking at the email here is not an open.
+    const linkTo = found.followsClicks ? followedLink(publicUrl, code) : undefined
+    response.send(fillHtml(shown(found).html, found.filled, linkTo))
   })
 
   const find = (code: string) =>
     db
       .selectFrom('sentEmails')
       .innerJoin('emailHtml', 'emailHtml.id', 'htmlId')
-      .select(['html', 'plain', 'filled', 'line'])
+      .select(['html', 'plain', 'filled', 'line', 'followsClicks'])
       .where('code', '=', code)
       .executeTakeFirst()
 
@@ -153,36 +157,5 @@ export function viewRouter(db: Kysely<Database>) {
 /** With the line to unsubscribe, when Vocator added it to what this person got. */
 const shown = <Row extends Finished & { line: Line | null }>(row: Row) =>
   row.line ? withLine(row, row.line) : row
-
-const pages = {
-  en: {
-    gone: ['This email is not here', 'It may be deleted, or the link is not complete.'],
-    example: ['This is an example', 'In a real email, this link opens that email in the browser.'],
-  },
-  nl: {
-    gone: ['Deze e-mail is er niet', 'Misschien is hij verwijderd, of de link is niet compleet.'],
-    example: ['Dit is een voorbeeld', 'In een echte e-mail opent deze link die e-mail in de browser.'],
-  },
-}
-
-function drawPage(language: 'en' | 'nl', which: 'gone' | 'example') {
-  const [title, text] = pages[language][which]
-  return `<!doctype html>
-<html lang="${language}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title}</title>
-<style>
-:root { color-scheme: light dark }
-body { margin: 0; padding: 15vh 24px; font: 16px/1.5 system-ui, sans-serif; text-align: center }
-h1 { margin: 0 0 8px; font-size: 24px }
-p { margin: 0 }
-</style>
-</head>
-<body><main><h1>${title}</h1><p>${text}</p></main></body>
-</html>
-`
-}
 
 const noSent = () => fail(404, 'This email is not there any more.', 'no-sent-email')

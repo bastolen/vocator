@@ -207,3 +207,19 @@ test('says how it went with an email, and shows what someone got', async () => {
   const frame = page.getByTitle(/The email .*Welcome/).element()
   expect(frame.getAttribute('src')).toBe('/auth/api/contacts/anna/emails/s/html')
 })
+
+test('a click says which link, and a program that checks links is no person', async () => {
+  const email = { id: 'e', name: 'News', version: 1, sent: 's' }
+  const link = 'https://school.example/{{contact:first_name}}'
+  open([
+    event({ kind: 'email.clicked', details: { email, automatic: 3 } }),
+    event({ kind: 'email.clicked', details: { email, click: { id: 'c', link } } }),
+    event({ kind: 'email.opened', details: { email } }),
+  ])
+  await expect.element(page.getByText(link)).toBeVisible()
+  expect(plain()).toContain('Links in email News checked automatically')
+  expect(plain()).toContain('3 clicks of a program, such as a virus scanner. They do not count.')
+  expect(plain()).toContain('Email News opened')
+  expect(plain().match(/The contact/g)).toHaveLength(2)
+  expect(plain()).not.toContain('Not recorded')
+})

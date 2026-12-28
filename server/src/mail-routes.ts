@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { record } from './activity.ts'
 import type { Auth } from './auth.ts'
 import { mayEmail } from './email-limits.ts'
+import { Following, type EmailFollowing } from './email-following.ts'
 import { Pace, type openPace } from './email-pace.ts'
 import { fail } from './errors.ts'
 import { readSender, writeSender, type MailSettings } from './mail.ts'
@@ -21,6 +22,15 @@ const Change = z.object({
   version: z.int(),
 })
 
+const ChangeFollowing = z.object({
+  /** How opens count, unless an email says something else. */
+  opens: Following.opens,
+  /** Whether clicks count in new emails. */
+  clicks: Following.clicks,
+  /** Of the settings that they saw. */
+  versions: z.object({ opens: z.int(), clicks: z.int() }),
+})
+
 const ChangePace = z.object({
   perSecond: z.string(),
   /** Of the setting that they saw. */
@@ -33,10 +43,11 @@ interface Options {
   allow: PluginContext['allow']
   settings: MailSettings
   pace: ReturnType<typeof openPace>
+  following: EmailFollowing
 }
 
 /** The routes for how Vocator sends email, at `/auth/api/mail`. */
-export function mailRouter({ db, auth, allow, settings, pace }: Options) {
+export function mailRouter({ db, auth, allow, settings, pace, following }: Options) {
   const router = Router()
   const { sender, chosen, ways } = settings
 
@@ -74,6 +85,7 @@ export function mailRouter({ db, auth, allow, settings, pace }: Options) {
         version: (await pace.saved()).version,
         inEnv: Boolean(pace.env),
       },
+      following: await readFollowing(),
     })
   })
 
@@ -94,6 +106,36 @@ export function mailRouter({ db, auth, allow, settings, pace }: Options) {
         })
       })
     }
+    response.json({})
+  })
+
+  async function readFollowing() {
+    const { opens, clicks } = await following.current()
+    return {
+      ...{ opens, clicks: clicks ? ('on' as const) : ('off' as const) },
+      versions: {
+        opens: (await following.opens.saved()).version,
+        clicks: (await following.clicks.saved()).version,
+      },
+      inEnv: { opens: Boolean(following.opens.env), clicks: Boolean(following.clicks.env) },
+    }
+  }
+
+  /** What counts in emails. What is in .env stays as it is there. */
+  router.put('/following', allow('mail.edit'), async (request, response) => {
+    const { versions, ...wanted } = ChangeFollowing.parse(request.body)
+    const now = await readFollowing()
+    const keys = (['opens', 'clicks'] as const).filter((key) => wanted[key] !== now[key])
+    if (keys.some((key) => now.inEnv[key])) throw fromEnv()
+    await db.transaction().execute(async (transaction) => {
+      for (const key of keys) {
+        await following[key].save(transaction, { way: wanted[key] }, versions[key])
+        await record(transaction, {
+          ...{ kind: 'mail.following', userId: request.user.id, address: request.ip },
+          details: { what: key, from: now[key], to: wanted[key] },
+        })
+      }
+    })
     response.json({})
   })
 

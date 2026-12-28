@@ -96,7 +96,10 @@ import type { PluginRules } from './rule-query.ts'
 import { createVault, useNewestSecret } from './secrets.ts'
 import { securityRouter } from './security.ts'
 import { segmentsRouter } from './segments.ts'
+import { createEmailClicks } from './email-clicks.ts'
+import { openFollowing } from './email-following.ts'
 import { createPacer, openPace } from './email-pace.ts'
+import { emailResultsRouter } from './email-results.ts'
 import { createSending } from './sending.ts'
 import { openUnsubscribeLines } from './unsubscribe-line.ts'
 import { unsubscribeRouter } from './unsubscribe-page.ts'
@@ -131,6 +134,8 @@ interface Options {
   activityDays: number
   /** Gets the rules for segments of every plugin that starts. */
   rules?: PluginRules
+  /** How long Vocator waits before it believes that a person clicked, in milliseconds. */
+  clickPatience?: number
 }
 
 /** What the browser gets to know about a plugin. */
@@ -174,6 +179,7 @@ export async function createApp({
   webDir,
   activityDays,
   rules = new Map(),
+  clickPatience,
 }: Options) {
   const vault = createVault(secret)
   const settings = createSettings(db, vault, env)
@@ -182,6 +188,7 @@ export async function createApp({
   const timeZone = openTimeZone(settings)
   const formWebsites = openFormWebsites(settings)
   const pace = openPace(settings)
+  const following = openFollowing(settings)
   const { groups: unsubscribeLines, lineFor } = openUnsubscribeLines(settings, country)
   const mail = createMail(mailSettings, sendMail, sender)
   const auth = createAuth({ db, publicUrl, secret, mail, cookiePrefix })
@@ -201,7 +208,15 @@ export async function createApp({
   // The pictures in emails. Everyone who gets an email has to see them, from any address.
   app.use('/media', mediaRouter(db))
   // An email in the browser, for who got it. Only the link in that email leads there.
-  app.use('/v', viewRouter(db))
+  app.use('/v', viewRouter(db, publicUrl))
+  // Where the links in emails go, which count clicks. A colleague is someone who is logged in here.
+  const emailClicks = createEmailClicks({
+    db,
+    isColleague: async (request, response) =>
+      Boolean(request.headers.cookie && (await auth.findUser(request, response)).user),
+    patience: clickPatience,
+  })
+  app.use('/r', emailClicks.router)
   app.use('/unsubscribe', unsubscribeRouter(db))
 
   // Browsers say which site a change comes from. Refuse other sites, which could abuse a login.
@@ -325,9 +340,10 @@ export async function createApp({
   api.use('/segments', segmentsRouter({ db, allow, rules, timeZone: timeZone.current }))
   // Plugins start later, and add their blocks then.
   const maker = { publicUrl, plugins: createPluginBlocks() }
-  api.use('/emails', emailsRouter({ db, allow, maker, mail, timeZone: zone, lineFor }))
+  api.use('/emails', emailsRouter({ db, allow, maker, mail, timeZone: zone, lineFor, following: following.current }))
+  api.use('/emails', emailResultsRouter({ db, allow, timeZone: zone }))
   const pacer = createPacer(db, pace.current)
-  const sending = createSending({ db, maker, mail, timeZone: zone, lineFor, pacer })
+  const sending = createSending({ db, maker, mail, timeZone: zone, lineFor, pacer, following: following.current })
   const broadcasts = createBroadcasts({ db, allow, rules, mail, sending, pace: pace.current })
   api.use('/broadcasts', broadcasts.router)
   api.use('/contacts', sentEmailsRouter({ db, allow, mail, sending, publicUrl }))
@@ -383,7 +399,7 @@ export async function createApp({
       checkFew: checkNow,
     }),
   )
-  api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings, pace }))
+  api.use('/mail', mailRouter({ db, auth, allow, settings: mailSettings, pace, following }))
   api.use(
     '/activity',
     activityRouter({ db, allow, groups, plugins: installed, days: activityDays }),
@@ -440,6 +456,7 @@ export async function createApp({
     const attention: Source<AttentionRow[]>[] = []
     const holds: Parameters<typeof sending.holdBack>[0][] = []
     const tells: Parameters<typeof sending.whenSent>[0][] = []
+    const clickTells: Parameters<typeof emailClicks.whenClicked>[0][] = []
     const fillers = new Map<string, MergeValues>()
     if (problem) console.error(`Plugin ${packageName} did not start. ${problem}`)
     else if (serverFile) {
@@ -480,6 +497,7 @@ export async function createApp({
             })
           },
           whenEmailSent: (tell) => void tells.push(tell),
+          whenEmailClicked: (tell) => void clickTells.push(tell),
           addMergeValues(source, read) {
             if (!mergeSources.some((known) => known.id === source)) {
               throw new Error(`"${source}" is not under "mergeSources" in the package.json.`)
@@ -662,6 +680,7 @@ export async function createApp({
       for (const [source, read] of fillers) maker.plugins.values.set(source, read)
       holds.forEach(sending.holdBack)
       tells.forEach(sending.whenSent)
+      clickTells.forEach(emailClicks.whenClicked)
       for (const rule of ownRules) {
         const subject = { ...rule, sensitive: false, plugin: { title, titles } }
         rules.set(rule.on, { subject, value: values.get(rule.on)! })

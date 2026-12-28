@@ -15,7 +15,8 @@ contacts, and the text above the graph says how many. A day with at least one ne
 
 [Imports](import.md) are not in the dots, because one file can hold more people than everything else together. A dashed
 line shows the day of an import, with the number of contacts it added. When there is no room for the words of an
-import, only the line is there.
+import, only the line is there. If you may see emails, a line also shows the day of a
+[broadcast](emails.md#send-it-to-segments), with how many emails it sent.
 
 **Show the numbers** has the same in a table, with all imports.
 

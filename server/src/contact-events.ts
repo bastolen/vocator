@@ -62,6 +62,10 @@ export interface ContactChanges {
   form?: { id: string; name: string; entry: string }
   /** The email that Vocator sent to this person, or tried to. `sent` is the id of what they got. */
   email?: { id?: string; name: string; version?: number; sent?: string }
+  /** The link that this person clicked, with the merge tags still in it. */
+  click?: { id: string; link: string }
+  /** How many clicks came from a program that checks links, and not from this person. */
+  automatic?: number
   /** The broadcast that it was a part of. */
   broadcast?: { id: string }
   /** Why it did not go out, such as `recipient`. */
@@ -87,7 +91,7 @@ interface NewEvent {
     | `contact.${'unsubscribed' | 'subscribed' | 'blocked' | 'unblocked'}`
     | `segment.${'joined' | 'left'}`
     | 'form.sent'
-    | `email.${'sent' | 'waiting' | 'failed' | 'held' | 'unclear'}`
+    | `email.${'sent' | 'waiting' | 'failed' | 'held' | 'unclear' | 'opened' | 'clicked'}`
     | 'note'
     | `${string}:${string}`
   /** The colleague who did it. */

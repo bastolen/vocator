@@ -86,6 +86,20 @@ const en = {
   inboxFailed: 'The details of this contact could not be loaded.',
   replyTo: 'Reply-to address',
   replyToHint: 'Without it, answers go to the sender.',
+  advanced: 'Advanced',
+  advancedNow: (opens: string, clicks: boolean) =>
+    `Opens: ${opens.toLowerCase()} · Clicks: ${clicks ? 'followed' : 'not followed'}`,
+  usual: (way: string) => `${way} (default)`,
+  opens: 'Opens',
+  opensWays: { person: 'Per person', totals: 'Only totals', off: 'Off' },
+  opensHints: {
+    person: 'The timeline of a contact says when they opened this email.',
+    totals: 'You see how many people opened this email, but not who.',
+    off: 'This email has nothing in it that counts opens.',
+  },
+  followClicks: 'Follow clicks',
+  followClicksHint:
+    'Links go through this Vocator, so you see who clicked. Links to unsubscribe and to view the email online never count.',
   utm: 'UTM tags',
   utmIntro: 'The statistics of your website then show which email a visitor came from.',
   utmTags: {
@@ -551,6 +565,20 @@ const nl: typeof en = {
   inboxFailed: 'De gegevens van dit contact konden niet worden geladen.',
   replyTo: 'Antwoordadres',
   replyToHint: 'Zonder dit adres gaan antwoorden naar de afzender.',
+  advanced: 'Geavanceerd',
+  advancedNow: (opens, clicks) =>
+    `Openingen: ${opens.toLowerCase()} · Klikken: ${clicks ? 'gevolgd' : 'niet gevolgd'}`,
+  usual: (way) => `${way} (standaard)`,
+  opens: 'Openingen',
+  opensWays: { person: 'Per persoon', totals: 'Alleen totalen', off: 'Uit' },
+  opensHints: {
+    person: 'De tijdlijn van een contact zegt wanneer die deze e-mail opende.',
+    totals: 'Je ziet hoeveel mensen deze e-mail openden, maar niet wie.',
+    off: 'In deze e-mail zit niets dat openingen telt.',
+  },
+  followClicks: 'Klikken volgen',
+  followClicksHint:
+    'Links gaan via deze Vocator, zodat je ziet wie er klikte. Links om uit te schrijven en om de e-mail online te bekijken tellen nooit.',
   utm: 'UTM-tags',
   utmIntro: 'De statistieken van je website laten dan zien uit welke e-mail een bezoeker komt.',
   utmTags: {

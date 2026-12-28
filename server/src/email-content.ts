@@ -345,6 +345,10 @@ export const Content = z
     /** Where answers go. Without it, that is the sender. */
     replyTo: Words(254).optional(),
     utm: Utm.optional(),
+    /** Whether links go through Vocator, so it can count clicks. Without it, they do. */
+    clicks: z.boolean().optional(),
+    /** How opens count. Without it, the settings decide. */
+    opens: z.enum(['person', 'totals', 'off']).optional(),
     /** The id of a theme. Without it, an email has the look of Vocator itself. */
     theme: z.uuid().optional(),
     style: EmailStyle.optional(),

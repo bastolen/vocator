@@ -447,7 +447,7 @@ const tones: Record<Broadcast['status'], StatusProps['tone']> = {
 }
 
 /** Where it goes, with the segments that are left out. */
-function useTitle() {
+export function useTitle() {
   const text = useWords(sendWords)
   const { locale } = useLanguage()
   const names = (segments: Broadcast['segments']) =>
@@ -594,6 +594,7 @@ function Earlier({ broadcast }: { broadcast: Broadcast }) {
   const { status, startedAt, createdAt, userName } = broadcast
   return (
     <ListItem
+      to={broadcast.startedAt ? `?tab=results&broadcast=${broadcast.id}` : undefined}
       title={titleOf(broadcast)}
       detail={
         <>

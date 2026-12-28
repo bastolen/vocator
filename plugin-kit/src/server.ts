@@ -607,6 +607,21 @@ export interface SentEmail {
   broadcastId?: string
 }
 
+/** A click of a person on a link in an email that they got. */
+export interface ClickedEmail {
+  /** The email that this person got, with the same id as in `SentEmail`. */
+  id: string
+  contactId: string
+  /** Empty when someone deleted the email. */
+  emailId: string | null
+  name: string
+  version: number | null
+  broadcastId?: string
+  /** The address with the merge tags still in it, so it is the same for everyone. */
+  link: string
+  at: Date
+}
+
 /** Why an email does not go out, in a few words for the timeline, such as "Is on holiday". */
 export interface EmailHold {
   text: string
@@ -867,6 +882,12 @@ export interface PluginContext {
   ): void
   /** Runs after an email to a contact went out. An error in it changes nothing for the email. */
   whenEmailSent(run: (email: SentEmail) => Promise<unknown>): void
+  /**
+   * Runs about ten seconds after a person clicked a link in an email. Clicks of programs that check links,
+   * and of colleagues who are logged in, do not come here. When Vocator stops in those seconds, it does
+   * not run for that click.
+   */
+  whenEmailClicked(run: (click: ClickedEmail) => Promise<unknown>): void
   /**
    * Fills in the fields of a source of merge tags, by its key under `mergeSources` in the package.json.
    * It only runs for an email that has one of those. Everyone who may see emails can see the values.

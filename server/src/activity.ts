@@ -83,6 +83,7 @@ export const kinds = [
   'template.deleted',
   'mail.changed',
   'mail.pace',
+  'mail.following',
   'general.time-zone',
   'general.country',
   'general.form-websites',

@@ -1,3 +1,4 @@
+import { plural } from '@vocator/ui-kit'
 import type { SendProblem, SentStatus } from '../../../server/src/sending.ts'
 
 const en = {
@@ -35,6 +36,14 @@ const en = {
     held: (email) => `Email ${email} held back`,
     unclear: (email) => `Not clear whether email ${email} is sent`,
   } satisfies Events as Events,
+  opened: (email: string) => `Email ${email} opened`,
+  clicked: (email: string) => `Clicked a link in email ${email}`,
+  checked: (email: string) => `Links in email ${email} checked automatically`,
+  checkedText: (count: number, shown: string) =>
+    plural('en', count, {
+      one: '1 click of a program, such as a virus scanner. It does not count.',
+      other: `${shown} clicks of a program, such as a virus scanner. They do not count.`,
+    }),
   triesAgain: 'Vocator tries again.',
   notAgain: 'Vocator does not send it again by itself, so nobody gets it twice.',
   view: 'View email',
@@ -100,6 +109,14 @@ const nl: typeof en = {
     held: (email) => `E-mail ${email} tegengehouden`,
     unclear: (email) => `Niet duidelijk of e-mail ${email} is verstuurd`,
   },
+  opened: (email) => `E-mail ${email} geopend`,
+  clicked: (email) => `Op een link in e-mail ${email} geklikt`,
+  checked: (email) => `Links in e-mail ${email} automatisch gecontroleerd`,
+  checkedText: (count, shown) =>
+    plural('nl', count, {
+      one: '1 klik van een programma, zoals een virusscanner. Die telt niet mee.',
+      other: `${shown} klikken van een programma, zoals een virusscanner. Die tellen niet mee.`,
+    }),
   triesAgain: 'Vocator probeert het opnieuw.',
   notAgain: 'Vocator verstuurt hem niet vanzelf opnieuw, zodat niemand hem twee keer krijgt.',
   view: 'E-mail bekijken',

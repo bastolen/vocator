@@ -315,7 +315,8 @@ test('someone can read their email in the browser, without logging in', async ()
   const policy = page.headers.get('content-security-policy')
   expect(policy).toContain("default-src 'none'")
   expect(policy).toMatch(/sandbox (?!.*allow-(scripts|same-origin))/)
-  const { html } = mails[0]!
+  // Without what counts opens: the picture, and the code in links.
+  const html = mails[0]!.html!.replace(/<img [^>]*\.gif[^>]*>/, '').replace(/\?o(=|&#61;)[\w-]+/g, '')
   expect(await page.text()).toBe(html)
 
   // It stays as it was, also after a new version and other details.

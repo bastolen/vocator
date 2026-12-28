@@ -8,6 +8,7 @@ import { describe } from './commands.ts'
 import { config } from './config.ts'
 import { eraseOldFields } from './contact-fields.ts'
 import { forgetResults } from './dashboard.ts'
+import { forgetOpenCodes } from './email-clicks.ts'
 import { forgetOldImports } from './import-work.ts'
 import { forgetTokens } from './oauth.ts'
 import { forgetRequests } from './public-api.ts'
@@ -86,8 +87,8 @@ never happens twice.`,
   'cleanup:run': {
     more: `These are sign-ins that ended, entries of the activity log that are too old, the values of contact
 fields that were deleted 30 days ago, changes of many contacts that ended a day ago, the rows of old
-imports, requests of apps that are older than 7 days, old numbers of the dashboard, and tokens of OAuth
-that ended.`,
+imports, requests of apps that are older than 7 days, old numbers of the dashboard, tokens of OAuth that
+ended, and codes of emails that nobody opened in 90 days.`,
     async work({ db, signal, log, activityDays }) {
       checkActivityDays(activityDays)
       const steps = {
@@ -100,6 +101,7 @@ that ended.`,
         'old requests and keys of apps': () => forgetRequests(db),
         'old numbers of the dashboard': () => forgetResults(db),
         'tokens of OAuth that ended': () => forgetTokens(db),
+        'codes of emails that nobody opened': () => forgetOpenCodes(db),
       }
       let good = true
       for (const [what, step] of Object.entries(steps)) {
