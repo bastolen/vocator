@@ -1,6 +1,6 @@
 import type { Database, User } from '@vocator/plugin-kit/server'
 import type { Kysely } from 'kysely'
-import type { CampaignStep, SplitSettings } from './campaign-content.ts'
+import { formOf, type CampaignStep, type SplitSettings } from './campaign-content.ts'
 import { allSteps } from './campaign-paths.ts'
 import type { Context, EndReason, StepDetails } from './campaign-runs.ts'
 import { maySeeSensitive, readFields } from './contact-fields.ts'
@@ -62,7 +62,7 @@ export async function readRuns(
   for (const { id, campaignId, number, content, context, step: now, ...run } of runs) {
     const steps = new Map(allSteps(content.steps).map((step) => [step.id, step]))
     shown.set(id, {
-      ...{ campaign: campaignId, version: number, form: content.start.form },
+      ...{ campaign: campaignId, version: number, form: formOf(content.start) },
       ...{ endedAt: run.endedAt, reason: run.reason, failed: run.failed },
       isAtEnd: !run.endedAt && !now,
       steps: (done.get(id) ?? []).flatMap(({ step: id, at, path, details }): StepDone[] => {

@@ -3,6 +3,7 @@ import { emails } from '@vocator/emails'
 import { sql, type Kysely } from 'kysely'
 import { record } from './activity.ts'
 import { endRuns } from './campaign-runs.ts'
+import { holdSegment, startPresent } from './campaign-segments.ts'
 import type { Mail } from './mail.ts'
 import { findPeople } from './notice-people.ts'
 
@@ -115,15 +116,17 @@ export async function tellAboutPauses(db: Kysely<Database>, { mail, publicUrl }:
 export async function changeWhatIsDue(db: Kysely<Database>) {
   const due = await db
     .selectFrom('campaigns')
-    .select('id')
+    .innerJoin('campaignVersions', 'campaignVersions.id', 'plannedVersion')
+    .select(['campaigns.id', 'content'])
     .where('plannedFor', '<=', sql<Date>`now()`)
     .execute()
-  for (const { id } of due) {
+  for (const { id, content } of due) {
     await db.transaction().execute(async (transaction) => {
+      await holdSegment(transaction, content.start)
       const campaign = await transaction
         .selectFrom('campaigns')
         .innerJoin('campaignVersions', 'campaignVersions.id', 'plannedVersion')
-        .select(['campaigns.id', 'name', 'plannedVersion', 'plannedEndOlder', 'number'])
+        .select(['campaigns.id', 'name', 'plannedVersion', 'plannedEndOlder', 'number', 'content'])
         .where('campaigns.id', '=', id)
         // Someone can have chosen another moment meanwhile.
         .where('plannedFor', '<=', sql<Date>`now()`)
@@ -136,6 +139,7 @@ export async function changeWhatIsDue(db: Kysely<Database>) {
         .set({ liveVersion: plannedVersion, stoppedAt: null, ...noPlan })
         .where('id', '=', id)
         .execute()
+      await startPresent(transaction, id, campaign.content.start)
       if (plannedEndOlder) await endRuns(transaction, id, 'new-version', plannedVersion!)
       const subject = { id, name }
       await record(transaction, {

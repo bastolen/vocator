@@ -418,6 +418,22 @@ export interface CampaignStep<Settings = unknown> {
   run?(settings: Settings, run: CampaignRun): Promise<{ path?: string } | void>
 }
 
+/** Something that happened to a contact in a plugin, which starts campaigns. */
+export interface CampaignStart {
+  contactId: string
+  /**
+   * What it is about, such as the number of the order. The same `once` never starts a campaign twice,
+   * so you can call it again after an error.
+   */
+  once: string
+  /**
+   * What the steps can use, by the names of the `fields` in the package.json. A date is like
+   * `2027-03-31`, and a moment is a `Date`. Everyone who works on campaigns can use them, so leave out
+   * what is sensitive.
+   */
+  values?: Record<string, string | number | boolean | Date | null | undefined>
+}
+
 /** A contact who is at a step of a campaign. */
 export interface CampaignRun {
   db: Kysely<Database>
@@ -1005,6 +1021,12 @@ export interface PluginContext {
   addFormAction(key: string, run: FormActionRun): void
   /** Adds a step to campaigns. Its key is one under `campaignSteps` in the package.json. */
   addCampaignStep<Settings>(key: string, step: CampaignStep<Settings>): void
+  /**
+   * Starts the campaigns that are live and begin with this, by its key under `campaignStarts` in the
+   * package.json. Give it the transaction that saves what happened. No step happens here: the command
+   * `campaign:run` does those.
+   */
+  startCampaigns(db: Kysely<Database>, key: string, start: CampaignStart): Promise<void>
   /** Looks for spam in the entries of forms, by its key under `spamChecks` in the package.json. */
   addSpamCheck(key: string, check: SpamCheck): void
 }

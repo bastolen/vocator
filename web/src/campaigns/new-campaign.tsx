@@ -1,14 +1,14 @@
-import { TextboxIcon } from '@phosphor-icons/react'
 import { api, useUser } from '@vocator/plugin-kit/screen'
-import { Button, Field, Glyph, NoAccess, Page, Stack, toast, useWords } from '@vocator/ui-kit'
+import { Button, Field, NoAccess, Page, Stack, toast, useWords } from '@vocator/ui-kit'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import type { CampaignStart } from '../../../server/src/campaign-content.ts'
 import { FormScreen, useKeepTyped } from '../form-screen.tsx'
 import { lastAddress } from '../list-address.ts'
 import { useCloseOver } from '../over.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
-import { FormChoice } from './step-panel.tsx'
+import { newStart, StartChoice, startId } from './start-choice.tsx'
 import { useChoices } from './use-choices.ts'
 import { campaignWords } from './words.ts'
 
@@ -21,8 +21,8 @@ export function NewCampaign({ asPage }: { asPage?: boolean }) {
   const close = useCloseOver(back)
   const mayEdit = useUser().may('campaigns.edit')
   const [name, setName] = useState('')
-  const [form, setForm] = useState('')
-  const typed = useKeepTyped(Boolean(name.trim() || form))
+  const [start, setStart] = useState(newStart('form'))
+  const typed = useKeepTyped(Boolean(name.trim() || startId(start)))
   const { busy, run, problem } = useTask()
   if (!mayEdit) {
     return (
@@ -33,7 +33,7 @@ export function NewCampaign({ asPage }: { asPage?: boolean }) {
   }
   const make = () =>
     run(async () => {
-      const json = { name, start: { type: 'form', ...(form && { form }) } }
+      const json = { name, start }
       const { id } = await api<{ id: string }>('/campaigns', { json })
       typed.saved()
       toast({ title: text.made(`\u2068${name.trim()}\u2069`) })
@@ -56,7 +56,7 @@ export function NewCampaign({ asPage }: { asPage?: boolean }) {
         </>
       }
     >
-      <Fields {...{ name, setName, form, setForm, problem }} />
+      <Fields {...{ name, setName, start, setStart, problem }} />
     </FormScreen>
   )
 }
@@ -64,18 +64,18 @@ export function NewCampaign({ asPage }: { asPage?: boolean }) {
 function Fields({
   name,
   setName,
-  form,
-  setForm,
+  start,
+  setStart,
   problem,
 }: {
   name: string
   setName: (name: string) => void
-  form: string
-  setForm: (form: string) => void
+  start: CampaignStart
+  setStart: (start: CampaignStart) => void
   problem?: string
 }) {
   const text = useWords(campaignWords)
-  const forms = useChoices().data?.forms ?? []
+  const choices = useChoices().data
   return (
     <Stack className="gap-5!">
       <Field
@@ -91,18 +91,7 @@ function Fields({
         onChange={({ target }) => setName(target.value)}
       />
       <section className="flex flex-col gap-4 border-t border-line pt-5">
-        <h2 className="text-base font-semibold">{text.startsWith}</h2>
-        <p className="flex items-center gap-2.5 font-medium">
-          <Glyph icon={TextboxIcon} size={20} className="text-link" />
-          {text.formStart}
-        </p>
-        <FormChoice
-          forms={forms}
-          hint={text.startHint}
-          later={text.startLater}
-          value={form}
-          onChange={setForm}
-        />
+        <StartChoice {...{ start, choices }} onChange={setStart} />
       </section>
     </Stack>
   )

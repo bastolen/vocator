@@ -34,6 +34,7 @@ const plugin: ServerPlugin = async ({
   addMergeValues,
   addFormQuestion,
   addCampaignStep,
+  startCampaigns,
   addSpamCheck,
   checkFieldType,
   addComparison,
@@ -144,7 +145,18 @@ const plugin: ServerPlugin = async ({
   })
 
   // For the contacts that someone selects in the list.
-  addContactAction('greet', (db, { contactIds, userId }) => greet(db, contactIds, { userId }))
+  addContactAction('greet', async (db, { contactIds, userId }) => {
+    await greet(db, contactIds, { userId })
+    // This starts the campaigns that begin with it. The step above does not, or a campaign that
+    // greets would start itself again and again.
+    for (const contactId of contactIds) {
+      const { rows } = await sql<{ greetings: number }>`
+        select greetings from hello_contacts where contact_id = ${contactId}`.execute(db)
+      const { greetings } = rows[0]!
+      const values = { greetings, at: new Date() }
+      await startCampaigns(db, 'greeted', { contactId, once: `${contactId}:${greetings}`, values })
+    }
+  })
 
   // After someone sent a form. It only gets the forms where a colleague added this action.
   addFormAction('greet', async (db, { contactId, settings }) => {

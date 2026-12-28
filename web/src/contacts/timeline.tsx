@@ -28,6 +28,7 @@ import {
   UserPlusIcon,
   WarningIcon,
   WebhooksLogoIcon,
+  UsersThreeIcon,
 } from '@phosphor-icons/react'
 import { useUser } from '@vocator/plugin-kit/screen'
 import {
@@ -567,7 +568,7 @@ function useReason(fields: ContactField[]) {
   const sent = useWords(sentWords)
   const own = useWords(words)
   const contact = useWords(contactWords)
-  const { locale, number } = useLanguage()
+  const { locale, number, language } = useLanguage()
   const names = new Intl.ListFormat(locale)
   const plugins = useContactEventTypes()
 
@@ -623,6 +624,28 @@ function useReason(fields: ContactField[]) {
             {id ? <TextLink to={`/campaigns/${id}`}>{campaign}</TextLink> : campaign}
           </>
         ),
+        detail: stack(...more),
+      }
+    }
+    if (details.joined) {
+      const { id, name } = details.joined
+      const segment = <bdi>{name}</bdi>
+      return {
+        icon: UsersThreeIcon,
+        title: (
+          <>
+            {text.byJoining}{' '}
+            {id ? <TextLink to={`/segments/${id}`}>{segment}</TextLink> : segment}
+          </>
+        ),
+        detail: stack(...more),
+      }
+    }
+    if (details.began) {
+      const { title, titles } = details.began
+      return {
+        icon: PuzzlePieceIcon,
+        title: <bdi>{titles[language] ?? title}</bdi>,
         detail: stack(...more),
       }
     }

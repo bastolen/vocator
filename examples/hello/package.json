@@ -91,6 +91,33 @@
         "permission": "greet"
       }
     ],
+    "campaignStarts": [
+      {
+        "key": "greeted",
+        "title": "Someone was greeted",
+        "titles": {
+          "nl": "Iemand is begroet"
+        },
+        "fields": [
+          {
+            "name": "greetings",
+            "title": "Number of greetings",
+            "titles": {
+              "nl": "Aantal begroetingen"
+            },
+            "type": "number"
+          },
+          {
+            "name": "at",
+            "title": "Greeted on",
+            "titles": {
+              "nl": "Begroet op"
+            },
+            "type": "date-time"
+          }
+        ]
+      }
+    ],
     "spamChecks": [
       {
         "key": "links",

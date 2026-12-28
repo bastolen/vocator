@@ -1,4 +1,4 @@
-import { CampaignContent, type CampaignStep } from '../../campaign-content.ts'
+import { CampaignContent, formOf, segmentOf, type CampaignStep } from '../../campaign-content.ts'
 import { allSteps, waysOf, type Way } from '../../campaign-paths.ts'
 import { addEvent } from '../../contact-events.ts'
 import { newRevision, past, pick, since, type Tool } from '../tool.ts'
@@ -8,7 +8,7 @@ const office = { days: [1, 2, 3, 4, 5], from: '09:00', to: '17:00' }
 
 /** Nobody can delete these while the campaign is live. */
 const usesOf = ({ start, steps }: CampaignContent) => [
-  { type: 'form', id: start.form },
+  { type: start.type, id: formOf(start) ?? segmentOf(start) },
   ...allSteps(steps).flatMap(({ type, settings }) =>
     type === 'email' ? { type, id: settings.email } : [],
   ),
@@ -23,6 +23,7 @@ export default {
     const users = await db.selectFrom('users').select('id').where('active', '=', true).execute()
     const emails = await db.selectFrom('emails').select('id').limit(100).execute()
     const forms = await db.selectFrom('forms').select('id').limit(100).execute()
+    const segments = await db.selectFrom('segments').select('id').limit(100).execute()
     const id = () => crypto.randomUUID().replaceAll('-', '')
     const email = (): CampaignStep => ({
       ...{ id: id(), type: 'email', settings: emails.length ? { email: pick(emails).id } : {} },
@@ -58,7 +59,10 @@ export default {
         name: pick(subjects),
         draft: CampaignContent.parse({
           format: 1,
-          start: { type: 'form', ...(forms.length && { form: pick(forms).id }) },
+          start:
+            n % 3 === 2 && segments.length
+              ? { type: 'segment', segment: pick(segments).id, once: true }
+              : { type: 'form', ...(forms.length && { form: pick(forms).id }) },
           steps: Array.from({ length: 1 + (n % 4) }, () => [email(), wait()])
             .flat()
             .slice(0, -1)

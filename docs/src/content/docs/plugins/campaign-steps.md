@@ -60,7 +60,7 @@ export const campaignSteps = { enroll }
 
 | Part | What it is for |
 | --- | --- |
-| `fields` | What the step can use, with an `id`, a `title` and a `type`: the answers of the form, such as `entry:course`, and the fields of the contact, such as `contact:city` |
+| `fields` | What the step can use, with an `id`, a `title` and a `type`: what came with the start, such as `entry:course` for an answer of the form, and the fields of the contact, such as `contact:city` |
 | `emails` | Every email, with its `id`, its `name` and whether it is `published` |
 | `language`, `locale` | The language of the person, and how they write dates and numbers |
 
@@ -102,7 +102,7 @@ It gets the settings and:
 | `db` | The database |
 | `contactId` | Who it is |
 | `campaign` | The `id` and the `name` of the campaign |
-| `values` | The answers of the form as they were at the start, such as `entry:course` |
+| `values` | What came with the start, as it was then, such as `entry:course` or `segment:name`. It is empty for someone who was added by hand |
 | `key` | A text that is different for each step of each person |
 
 When `run` throws an error, Vocator tries again later, for a day at most. When a server stops halfway, `run` can happen

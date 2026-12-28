@@ -3,6 +3,7 @@ import { Router } from 'express'
 import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { isInBroadcast } from './broadcasts.ts'
+import { endLeft, startJoined } from './campaign-segments.ts'
 import { refuseWhileLive } from './campaign-live.ts'
 import { byPerson, recordBy, type By } from './by.ts'
 import { addEvent, type AppName, type ContactChanges } from './contact-events.ts'
@@ -466,6 +467,8 @@ export async function chooseByHand(
     details: { ...movedDetails(segment, segment.sensitive, form ? 'form' : 'user'), ...(app && { app }), ...(form && { form }) },
   })
   await recount(db, contactId, included ? 1 : -1, segmentId)
+  if (included) await startJoined(db, segmentId, { contactIds: [contactId] })
+  else await endLeft(db, segmentId)
 }
 
 const who = [

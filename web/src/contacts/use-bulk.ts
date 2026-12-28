@@ -7,7 +7,15 @@ import type { Search } from './use-contacts.ts'
 
 /** The ticked contacts, or everyone in the list. */
 export type Target = { ids: string[] } | Pick<Search, 'query' | 'anonymous' | 'rules' | 'import'>
-export type BulkKind = 'tags' | 'owner' | 'plugin' | 'delete'
+export type BulkKind = 'tags' | 'owner' | 'plugin' | 'campaign' | 'delete'
+
+const doneWords = {
+  tags: 'changed',
+  owner: 'changed',
+  plugin: 'changed',
+  campaign: 'started',
+  delete: 'deleted',
+} as const
 
 export interface BulkChange {
   id: string
@@ -101,10 +109,10 @@ export function useBulkChanges(onChanged: () => void) {
 
   /** Says how it ended. */
   function tell({ kind, changed, problem }: BulkChange) {
-    const done = text[kind === 'delete' ? 'deleted' : 'changed'](changed, number(changed))
+    const done = text[doneWords[kind]](changed, number(changed))
     if (problem === 'failed') toast({ kind: 'failed', title: text.failed(done) })
     else if (problem === 'stopped') toast({ title: text.stopped(done) })
-    else toast({ title: changed ? done : text.nothingChanged })
+    else toast({ title: changed ? done : kind === 'campaign' ? text.nobodyAdded : text.nothingChanged })
   }
 
   function take(change: BulkChange) {

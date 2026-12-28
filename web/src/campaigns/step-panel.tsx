@@ -2,7 +2,6 @@ import {
   CopyIcon,
   CopySimpleIcon,
   DotsThreeIcon,
-  TextboxIcon,
   TrashIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -10,7 +9,6 @@ import {
 import { useUser } from '@vocator/plugin-kit/screen'
 import {
   Button,
-  ChoiceField,
   cx,
   Dialog,
   Field,
@@ -19,6 +17,7 @@ import {
   Notice,
   SidePanel,
   Switch,
+  useLanguage,
   useWords,
   type Icon,
 } from '@vocator/ui-kit'
@@ -28,6 +27,7 @@ import type { CampaignChoices } from '../../../server/src/campaigns.ts'
 import { usePhone } from '../use-phone.ts'
 import { words } from '../words.ts'
 import { useCampaign } from './context.ts'
+import { startFields, startId, StartWith, useStartLook } from './start-choice.tsx'
 import { useStepKinds } from './steps.tsx'
 import { WhenFields } from './time-fields.tsx'
 import { campaignWords } from './words.ts'
@@ -102,7 +102,7 @@ const Problems = ({ problems }: { problems: string[] }) =>
 export function StartPanel({
   start,
   stay,
-  forms,
+  choices,
   onChange,
   onStay,
   problems,
@@ -113,25 +113,45 @@ export function StartPanel({
   /** Whether people stay in the campaign at the end of a path. */
   stay?: true
   onStay: (stay?: true) => void
-  forms: CampaignChoices['forms']
+  choices: CampaignChoices
   onChange: (start: CampaignStart) => void
 }) {
   const text = useWords(campaignWords)
   const { may } = useUser()
-  const form = forms.find(({ id }) => id === start.form)
+  const isSegment = start.type === 'segment'
+  const { language } = useLanguage()
+  const { icon, title, name } = useStartLook(start, choices)
+  const [address, open, permission] = isSegment
+    ? [`/segments/${start.segment}`, text.openSegment, 'segments.view']
+    : [`/forms/${startId(start)}`, text.openForm, 'forms.view']
+  const fields = startFields(start, choices, text, language)
   return (
-    <Panel {...panel} title={text.formStart} icon={TextboxIcon}>
+    <Panel {...panel} title={title} icon={icon}>
       <Problems problems={problems} />
       <Fields mayEdit={mayEdit}>
-        <FormChoice
-          forms={forms}
-          hint={text.formHint}
-          value={form?.id ?? ''}
-          onChange={(form) => onChange({ ...start, form })}
+        <StartWith
+          {...{ start, choices, onChange }}
+          hint={isSegment ? text.segmentHint : text.formHint}
         />
+        {isSegment && (
+          <>
+            <Switch
+              label={text.startPresent}
+              hint={text.startPresentHint}
+              on={!start.skipPresent}
+              onChange={(on) => onChange({ ...start, skipPresent: on ? undefined : true })}
+            />
+            <Switch
+              label={text.endOnLeave}
+              hint={text.endOnLeaveHint}
+              on={Boolean(start.endOnLeave)}
+              onChange={(on) => onChange({ ...start, endOnLeave: on || undefined })}
+            />
+          </>
+        )}
         <Switch
           label={text.startAgain}
-          hint={text.startAgainHint}
+          hint={isSegment ? text.joinAgainHint : text.startAgainHint}
           on={!start.once}
           onChange={(on) => onChange({ ...start, once: on ? undefined : true, single: undefined })}
         />
@@ -150,20 +170,26 @@ export function StartPanel({
           onChange={(on) => onStay(on ? undefined : true)}
         />
       </Fields>
-      {form && (
+      {name !== undefined && (
         <>
-          {may('forms.view') && (
-            <Button kind="second" size="small" to={`/forms/${form.id}`} className="self-start">
-              {text.openForm}
+          {start.type !== 'plugin' && may(permission) && (
+            <Button kind="second" size="small" to={address} className="self-start">
+              {open}
             </Button>
           )}
           <section className="rounded-control bg-surface-tint p-4">
             <h3 className="font-semibold">{text.answers}</h3>
-            {form.fields.length ? (
+            {fields.length ? (
               <>
-                <p className="text-small text-text-muted">{text.answersText}</p>
+                <p className="text-small text-text-muted">
+                  {start.type === 'plugin'
+                    ? text.givenText
+                    : isSegment
+                      ? text.segmentText
+                      : text.answersText}
+                </p>
                 <ul className="mt-3 flex flex-col gap-2">
-                  {form.fields.map(({ id, title }) => (
+                  {fields.map(({ id, title }) => (
                     <li key={id} className="wrap-anywhere">
                       <bdi className="font-medium">{title}</bdi>
                       <span className="block text-small text-text-muted">
@@ -174,42 +200,12 @@ export function StartPanel({
                 </ul>
               </>
             ) : (
-              <p className="text-small text-text-muted">{text.noAnswers}</p>
+              <p className="text-small text-text-muted">{start.type === 'plugin' ? text.nothingGiven : text.noAnswers}</p>
             )}
           </section>
         </>
       )}
     </Panel>
-  )
-}
-
-export function FormChoice({
-  forms,
-  hint,
-  error,
-  value,
-  onChange,
-  later,
-}: {
-  forms: CampaignChoices['forms']
-  hint: string
-  error?: string
-  value: string
-  onChange: (form: string) => void
-  /** What the field says while nothing is chosen, when that is fine too. */
-  later?: string
-}) {
-  const text = useWords(campaignWords)
-  return (
-    <ChoiceField
-      label={text.form}
-      {...{ hint, error, value, onChange }}
-      placeholder={later ?? text.chooseForm}
-      options={forms.map(({ id, name, published }) => ({
-        ...{ value: id, label: name },
-        ...(!published && { detail: text.formNotPublished }),
-      }))}
-    />
   )
 }
 

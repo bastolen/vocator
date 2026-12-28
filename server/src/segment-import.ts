@@ -1,5 +1,6 @@
 import type { Database, User } from '@vocator/plugin-kit/server'
 import { sql, type Kysely } from 'kysely'
+import { startJoined } from './campaign-segments.ts'
 import { notAllowed } from './permissions.ts'
 import { findClosed, noSegment, sensitiveSegments } from './rule-access.ts'
 import type { PluginRules } from './rule-query.ts'
@@ -48,7 +49,12 @@ export async function addToSegment(
   if (!contactIds.length) return 0
   const sensitive = await sensitiveSegments(db, plugins)
   const details = JSON.stringify({ ...movedDetails(segment, sensitive, 'import'), import: from })
-  const { rows } = await sql<{ joined: number; withEmail: number; withPhone: number }>`
+  const { rows } = await sql<{
+    joined: number
+    withEmail: number
+    withPhone: number
+    contactIds: string[] | null
+  }>`
     with people as (
       select id, email, phone from contacts
       where id = any(${contactIds}::uuid[]) and known and not exists (
@@ -70,10 +76,11 @@ export async function addToSegment(
         (select name from users where id = ${userId}), ${details}::jsonb
       from added
     )
-    select count(*)::int as joined, count(email)::int as with_email, count(phone)::int as with_phone
+    select count(*)::int as joined, count(email)::int as with_email, count(phone)::int as with_phone,
+      array_agg(contact_id) as contact_ids
     from added join people on people.id = contact_id`.execute(db)
-  const { joined, withEmail, withPhone } = rows[0]!
-  if (!joined) return 0
+  const { joined, withEmail, withPhone, contactIds: added } = rows[0]!
+  if (!added) return 0
   await sql`
     with changed as (
       update segments set people = people + ${joined}::int,
@@ -91,5 +98,6 @@ export async function addToSegment(
     insert into segment_counts (segment_id, people, joined, "left")
     select ${segment.id}, people, ${joined}::int, 0 from changed
     where not exists (select from same)`.execute(db)
+  await startJoined(db, segment.id, { contactIds: added })
   return joined
 }

@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
-import type { CampaignContent, CampaignStep } from '../../../server/src/campaign-content.ts'
+import type { CampaignContent, CampaignStart, CampaignStep } from '../../../server/src/campaign-content.ts'
 import type { CampaignChoices } from '../../../server/src/campaigns.ts'
 import '../style.css'
 import { CampaignPage } from './campaign-page.tsx'
@@ -39,6 +39,15 @@ const choices: CampaignChoices = {
           ...{ sensitive: false, comparable: true },
         },
       ],
+    },
+  ],
+  segments: [{ id: 'newsletter', name: 'Newsletter', people: 3 }],
+  starts: [
+    {
+      ...{ id: 'shop:ordered', title: 'Someone orders', titles: { nl: 'Iemand bestelt' } },
+      plugin: { title: 'Shop', titles: {} },
+      fields: [{ id: 'start:delivery', title: 'Delivery', titles: {}, type: 'date' }],
+      subjects: [],
     },
   ],
   contact: [{ id: 'contact:birthdate', title: 'Birthdate', type: 'date' }],
@@ -90,6 +99,7 @@ const paths: CampaignStep[] = [
 let round = 0
 
 interface Options {
+  start?: CampaignStart
   steps?: CampaignStep[]
   may?: (key: string) => boolean
   search?: string
@@ -127,14 +137,17 @@ const failedSteps = [
   },
 ]
 
-async function open({ steps = usual, may = () => true, search = '', ...options }: Options = {}) {
+async function open({
+  start = { type: 'form', form: 'brochure' },
+  steps = usual, may = () => true, search = '', ...options }: Options = {}) {
   await page.viewport(...(options.size ?? [1512, 900]))
   // A draft lives on after the page, so every test has a campaign of its own.
   const id = `campaign-${round++}`
-  const draft = { format: 1, start: { type: 'form', form: 'brochure' }, steps }
+  const draft = { format: 1, start, steps }
   vi.spyOn(window, 'fetch').mockImplementation(async (path, request) => {
     if (String(path).endsWith('/choices')) return Response.json(choices)
     if (String(path).endsWith('/campaigns/about')) return Response.json(about)
+    if (String(path).endsWith('/present')) return Response.json({ people: 3 })
     if (String(path).endsWith('/copy')) {
       copies.push(JSON.parse(String(request?.body)))
       return Response.json({ id: 'copy' })
@@ -616,6 +629,49 @@ test('the start says who can start again, and what happens at the end', async ()
   await page.getByRole('switch', { name: 'Leave at the end of a path' }).click()
   await vi.waitFor(() => expect(saved).toMatchObject({ start: { once: true }, stay: true }))
   expect(saved?.start.single).toBeUndefined()
+})
+
+test('a copy can start with a segment or a plugin, and then goes once', async () => {
+  await open()
+  await page.getByRole('button', { name: 'More for Welcome' }).click()
+  await page.getByRole('menuitem', { name: 'Duplicate' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByText('Someone orders').click()
+  await dialog.getByText('Someone joins a segment').click()
+  await dialog.getByLabelText('Segment', { exact: true }).first().click()
+  await page.getByRole('option', { name: /Newsletter/ }).click()
+  await dialog.getByRole('button', { name: 'Duplicate' }).click()
+  await vi.waitFor(() =>
+    expect(copies).toEqual([
+      { name: 'Copy of Welcome', start: { type: 'segment', segment: 'newsletter', once: true } },
+    ]),
+  )
+})
+
+test('a segment has its own choices, and says how many people start right away', async () => {
+  await open({ start: { type: 'segment', segment: 'newsletter', once: true } })
+  expect(at('start').textContent).toContain('Newsletter')
+  at('start').click()
+  await page.getByRole('switch', { name: /Whoever is in the segment already/ }).click()
+  await page.getByRole('switch', { name: /End the run when someone leaves/ }).click()
+  await vi.waitFor(() =>
+    expect(saved?.start).toMatchObject({ skipPresent: true, endOnLeave: true, once: true }),
+  )
+  await expect.element(page.getByText(/\{segment:joined\}/)).toBeVisible()
+  await page.getByRole('button', { name: 'Put live' }).click()
+  await expect
+    .element(page.getByText('3 contacts who are in the segment now start right away.'))
+    .toBeVisible()
+})
+
+test('a start of a plugin shows what comes with it, also when the plugin is gone', async () => {
+  await open({ start: { type: 'plugin', start: 'shop:ordered', pluginName: 'Shop' } })
+  expect(at('start').textContent).toContain('Someone orders')
+  at('start').click()
+  await expect.element(page.getByText(/\{start:delivery\}/)).toBeVisible()
+  stop()
+  await open({ start: { type: 'plugin', start: 'old:bought', pluginName: 'Old shop' } })
+  expect(at('start').textContent).toContain('Old shop')
 })
 
 test('nothing goes live again when nothing changed', async () => {

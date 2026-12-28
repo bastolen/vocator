@@ -275,6 +275,7 @@ export const usesOf = (
   steps: CampaignSteps,
   { start, steps: all }: CampaignContent,
 ): CampaignUse[] => [
-  ...(start.form ? [{ type: 'form' as const, id: start.form }] : []),
+  ...(start.type === 'form' && start.form ? [{ type: start.type, id: start.form }] : []),
+  ...(start.type === 'segment' && start.segment ? [{ type: start.type, id: start.segment }] : []),
   ...steps.usesOf(all),
 ]

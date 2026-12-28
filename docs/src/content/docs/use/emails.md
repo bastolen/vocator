@@ -446,8 +446,9 @@ Type `{{` in a text, the subject or the preview text to put something about the 
 
 The part before the `:` is where it comes from. `contact` is for everything about a contact, and a
 [plugin](../plugins/email-blocks.md#merge-tags) can add more, such as an event. `entry` is for the
-[answers of a form](#answers-of-a-form). With more than one, the list has a heading for each. If you type a tag
-without that part, such as `{{first_name}}`, Vocator adds it, unless two sources
+[answers of a form](#answers-of-a-form). In an email that you open from a [campaign](campaigns.md#email), `entry` is for
+the answers of its form, and `segment` for the segment that starts it. With more than one, the list has a heading for
+each. If you type a tag without that part, such as `{{first_name}}`, Vocator adds it, unless two sources
 have that name.
 
 ### The label or the value of a choice

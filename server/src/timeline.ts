@@ -78,6 +78,12 @@ export function timelineRouter({ db, allow, rules }: Options) {
       .limit(limit + mostTogether + 1)
       .execute()
     const fields = await readFields(db)
+    const closed = await findClosed(db, user, rules)
+    /** That someone is in a sensitive segment gives away what is in the field. */
+    const withoutSegment = ({ joined, ...details }: Links): Links =>
+      joined?.id && user.may('segments.view') && !closed.has(joined.id)
+        ? { ...details, joined }
+        : details
     const others = await namesOf(
       db,
       user,
@@ -113,7 +119,10 @@ export function timelineRouter({ db, allow, rules }: Options) {
       userName: (details as ContactChanges).import ? null : userName,
       details: event.kind.startsWith('contact.') || ['form.sent', 'campaign.started'].includes(event.kind)
         ? withCampaign(
-            withEmail(withForm(withImport(withoutHidden(details, fields), imports), entries), user),
+            withEmail(
+              withForm(withImport(withoutSegment(withoutHidden(details, fields)), imports), entries),
+              user,
+            ),
             user,
           )
         : event.kind.startsWith('segment.')
@@ -224,6 +233,7 @@ interface Links {
   email?: { id?: string; name: string; version?: number; sent?: string }
   broadcast?: { id: string }
   campaign?: { id?: string; name: string; run?: string }
+  joined?: { id?: string; name: string }
 }
 
 /** Leaves out the ID of an import that this person cannot open. */

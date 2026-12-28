@@ -242,7 +242,13 @@ function FieldFields({
         placeholder={text.chooseField}
         options={dates.map(({ id, title }) => ({
           ...{ value: id, label: title },
-          group: id.startsWith('contact:') ? text.ofContact : text.ofEntry,
+          group: id.startsWith('contact:')
+            ? text.ofContact
+            : id.startsWith('segment:')
+              ? text.segment
+              : id.startsWith('start:')
+                ? text.ofStart
+                : text.ofEntry,
         }))}
         value={dates.some(({ id }) => id === field) ? field : ''}
         onChange={(field) => onChange({ field })}

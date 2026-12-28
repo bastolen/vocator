@@ -21,7 +21,8 @@ export interface Subject {
   /**
    * `contact:city` for a field, `hello:greetings` for a rule of a plugin, and one word for what else
    * Vocator knows: `tags`, `owner`, `segment`, `added`, `activity`, and `unsubscribed` and
-   * `blocked` with their `-reason`. Only in a campaign, there is also `entry:course` for an answer, and
+   * `blocked` with their `-reason`. Only in a campaign, there is also `entry:course` for an answer,
+   * `start:total` for what the start of a plugin gave, and
    * `campaign` and `campaign-done` for other campaigns.
    */
   on: string

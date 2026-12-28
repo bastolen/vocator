@@ -1,4 +1,10 @@
-import { DotsThreeIcon, PaperPlaneTiltIcon, TrashIcon, UsersIcon } from '@phosphor-icons/react'
+import {
+  DotsThreeIcon,
+  FlowArrowIcon,
+  PaperPlaneTiltIcon,
+  TrashIcon,
+  UsersIcon,
+} from '@phosphor-icons/react'
 import {
   api,
   ApiError,
@@ -28,6 +34,7 @@ import {
 } from '@vocator/ui-kit'
 import { useState, type ComponentType } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router'
+import { campaignWords } from '../campaigns/words.ts'
 import { ContactDuplicates } from '../duplicates/contact-duplicates.tsx'
 import { ShownValue } from '../fields/field-value.tsx'
 import {
@@ -45,6 +52,7 @@ import { useWide } from '../use-phone.ts'
 import { ContactSegments } from '../segments/contact-segments.tsx'
 import { useQuickTask } from '../use-task.ts'
 import { words } from '../words.ts'
+import { AddToCampaign } from './add-to-campaign.tsx'
 import { Tags } from './columns.tsx'
 import { ContactForm } from './contact-form.tsx'
 import { Contactable, StoppedNotice } from './contactable.tsx'
@@ -133,6 +141,7 @@ function Person({
   const quickly = useQuickTask()
   const { may } = useUser()
   const name = useNameOf()(contact)
+  const campaign = useWords(campaignWords)
   const about = useAboutContacts()
   const cards = usePluginParts('contact.card')
   const tabs = usePluginParts('contact.tab')
@@ -156,12 +165,21 @@ function Person({
       navigate(lastAddress('/contacts'))
     })
 
+  const mayStart = may('campaigns.view') && may('campaigns.run')
   const items = [
+    ...(mayStart
+      ? [
+          {
+            ...{ label: campaign.addPerson, icon: FlowArrowIcon },
+            onSelect: () => setOpen('campaign'),
+          },
+        ]
+      : []),
     ...actions.map(({ id, title, code }) => ({
       ...{ label: title, icon: code?.icon as Icon | undefined, disabled: !code },
       onSelect: () => setOpen(id),
     })),
-    ...(actions.length && contact.mayDelete ? (['divider'] as const) : []),
+    ...((mayStart || actions.length) && contact.mayDelete ? (['divider'] as const) : []),
     ...(contact.mayDelete
       ? [
           {
@@ -281,6 +299,17 @@ function Person({
           canEmail={canEmail}
           onClose={close}
           onSent={() => {
+            close()
+            reload()
+          }}
+        />
+      )}
+      {open === 'campaign' && (
+        <AddToCampaign
+          contact={contact.id}
+          name={isolated}
+          onClose={close}
+          onAdded={() => {
             close()
             reload()
           }}

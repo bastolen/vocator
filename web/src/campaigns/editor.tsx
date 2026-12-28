@@ -1,4 +1,4 @@
-import { ArrowBendUpRightIcon, ClipboardIcon, TextboxIcon } from '@phosphor-icons/react'
+import { ArrowBendUpRightIcon, ClipboardIcon } from '@phosphor-icons/react'
 import {
   Button,
   cx,
@@ -64,6 +64,7 @@ import { JoinDialog } from './join-dialog.tsx'
 import { lookAlong, placeKey } from './look-along.ts'
 import { PathLines, type Way } from './path-lines.tsx'
 import { StartPanel, StepPanel } from './step-panel.tsx'
+import { useStartLook } from './start-choice.tsx'
 import { describe, pathTitles, useStepKinds, type StepKind } from './steps.tsx'
 import { sayWhen } from './timing.ts'
 import { useSay } from './use-say.ts'
@@ -88,7 +89,7 @@ interface Props {
   view: View
   /** What someone has to see now. */
   problems: CampaignProblem[]
-  forms: CampaignChoices['forms']
+  choices: CampaignChoices
   handle: RefObject<EditorHandle | null>
   /** Whether Undo and Redo can do something. */
   onSteps: (can: { undo: boolean; redo: boolean }) => void
@@ -118,7 +119,7 @@ export function CampaignEditor({
   mayEdit,
   view,
   problems,
-  forms,
+  choices,
   handle,
   onSteps,
   foot,
@@ -147,6 +148,7 @@ export function CampaignEditor({
   const describeStep = (step: CampaignStep) => describe(step, kinds, tools, text.chooseEmail)
   const nameOf = (step: CampaignStep) => isolate(describeStep(step).title)
   const problemsOf = (id: string) => problems.filter(({ at }) => at === id).map(say)
+  const look = useStartLook(start, choices)
   const every = allSteps(steps)
   const shownOf = (step: CampaignStep): Shown => {
     const { detail, ...shown } = describeStep(step)
@@ -157,8 +159,8 @@ export function CampaignEditor({
     }
   }
   const first: Shown = {
-    ...{ id: startId, icon: TextboxIcon, kind: text.formSent },
-    title: forms.find(({ id }) => id === start.form)?.name ?? text.chooseForm,
+    ...{ id: startId, icon: look.icon, kind: look.short },
+    title: look.name ?? look.choose,
     problem: problemsOf(startId).join(' ') || undefined,
   }
   /** In the order of the list. */
@@ -496,7 +498,7 @@ export function CampaignEditor({
   const panel = (className: string) =>
     open === startId ? (
       <StartPanel
-        {...{ ...common, className, start, stay, forms }}
+        {...{ ...common, className, start, stay, choices }}
         onChange={(start) => history.save({ start }, '')}
         onStay={(stay) => history.save({ stay }, '')}
       />

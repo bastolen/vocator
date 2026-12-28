@@ -52,6 +52,7 @@ import {
 } from './live.tsx'
 import { FailedRuns } from './failed-runs.tsx'
 import { CampaignNotices, ContinueCampaign } from './pauses.tsx'
+import { startFields, startSubjects } from './start-choice.tsx'
 import { describe, useStepKinds } from './steps.tsx'
 import { useChoices } from './use-choices.ts'
 import { useSay } from './use-say.ts'
@@ -273,7 +274,7 @@ function OpenCampaign({
                 )}
                 <CampaignMenu
                   campaign={{ ...campaign, status: live.status }}
-                  form={content.start.form}
+                  startNow={content.start}
                   onVersions={live.version ? () => setAsked('versions') : undefined}
                   beforeCopy={() => draft.flush()}
                   onRenamed={reload}
@@ -349,7 +350,7 @@ function OpenCampaign({
                 />
               )}
               <CampaignEditor
-                {...{ content, mayEdit, view, forms }}
+                {...{ content, mayEdit, view, choices }}
                 problems={shown}
                 handle={editor}
                 onSteps={setCan}
@@ -362,6 +363,7 @@ function OpenCampaign({
       {asked === 'live' && (
         <GoLive
           {...{ id, state: live, revision: state.revision }}
+          startsWith={content.start.type}
           hasEmails={allSteps(content.steps).some(({ type }) => type === 'email')}
           onClose={() => setAsked(undefined)}
           onDone={(version) => {
@@ -411,14 +413,14 @@ function OpenCampaign({
 /** What the steps need to know about the campaign that is open. */
 function useOpen(id: string, { start }: CampaignContent, choices: CampaignChoices) {
   const { language, locale } = useLanguage()
-  const { emails, forms, contact, timeZone } = choices
-  const form = forms.find(({ id }) => id === start.form)
+  const text = useWords(campaignWords)
+  const { emails, contact, timeZone } = choices
   return useMemo(
     () => ({
-      ...{ id, timeZone, answers: form?.subjects ?? [] },
-      tools: { language, locale, emails, fields: [...(form?.fields ?? []), ...contact] },
+      ...{ id, timeZone, answers: startSubjects(start, choices) },
+      tools: { language, locale, emails, fields: [...startFields(start, choices, text, language), ...contact] },
     }),
-    [id, timeZone, language, locale, emails, form, contact],
+    [id, timeZone, language, locale, emails, contact, start, choices, text],
   )
 }
 
@@ -452,8 +454,7 @@ function OldSteps({
   return (
     <CampaignContext value={open}>
       <CampaignEditor
-        {...{ content, view }}
-        forms={choices.forms}
+        {...{ content, view, choices }}
         mayEdit={false}
         problems={[]}
         handle={editor}

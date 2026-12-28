@@ -35,6 +35,7 @@ import { createDashboard, type Source } from './dashboard.ts'
 import { coreAttention, coreParts } from './dashboard-parts.ts'
 import { campaignsRouter, startSources } from './campaigns.ts'
 import { createCampaignRuns } from './campaign-runs.ts'
+import { toPluginStart, type PluginStarts } from './campaign-plugin-starts.ts'
 import { createCampaignSteps } from './campaign-steps.ts'
 import { createStepRuns } from './campaign-work.ts'
 import { openCountry } from './default-country.ts'
@@ -81,6 +82,7 @@ import {
   importServerPart,
   listPlugins,
   type PluginBlockInfo,
+  type PluginCampaignStart,
   type PluginEditorBlock,
   type PluginComparison,
   type PluginContactAction,
@@ -155,6 +157,7 @@ interface PluginInfo {
   blocks: PluginEditorBlock[]
   questions: PluginQuestionInfo[]
   campaignSteps: PluginBlockInfo[]
+  campaignStarts: PluginCampaignStart[]
   spamChecks: PluginSpamCheck[]
   parts: PluginPart[]
   fieldTypes: PluginFieldType[]
@@ -335,6 +338,10 @@ export async function createApp({
     )
   const bulk = createBulkChanges({
     ...{ db, allow, confirmChanges, rules, timeZone: zone, actions, checkFew: checkNow },
+    addToCampaign: async (db, campaign, who) =>
+      (await campaigns.startByHand(db, campaign, who)).filter((result) =>
+        ['started', 'kept'].includes(result),
+      ).length,
   })
   api.use('/contacts/bulk', bulk.router)
   const formats: ExportFormats = new Map()
@@ -372,7 +379,8 @@ export async function createApp({
   const spamChecks = createSpamChecks()
   // Plugins start later, and add their steps then.
   const steps = createCampaignSteps(createStepRuns({ sending, rules, timeZone: zone }))
-  const campaigns = createCampaignRuns({ db, steps, timeZone: zone, mail, publicUrl })
+  const starts: PluginStarts = new Map()
+  const campaigns = createCampaignRuns({ db, steps, starts, timeZone: zone, mail, publicUrl })
   const counts = createFormCounts(db, zone)
   const formActions = createFormActions({ db, mail, sending, publicUrl, rules, timeZone: zone })
   const entries = createEntryWork({
@@ -392,8 +400,11 @@ export async function createApp({
       work: entries,
     }))
   api.use('/pages', pagesRouter({ db, allow, maker, timeZone: zone }))
-  api.use('/campaigns', campaignsRouter({ db, allow, steps, questions, rules, timeZone: zone }))
-  api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources, (id) => startSources(db, questions, id)))
+  api.use('/campaigns', campaignsRouter({
+    ...{ db, allow, steps, starts, questions, rules, timeZone: zone },
+    startByHand: campaigns.startByHand,
+  }))
+  api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources, (id) => startSources(db, questions, starts, id)))
   api.use('/pictures', picturesRouter({ db, allow }))
   api.use('/themes', themesRouter({ db, allow }))
   api.use('/templates', templatesRouter({ db, allow, maker }))
@@ -450,6 +461,7 @@ export async function createApp({
     blocks,
     questions: ownQuestions,
     campaignSteps,
+    campaignStarts,
     spamChecks: ownSpamChecks,
     parts,
     fieldTypes: ownTypes,
@@ -634,6 +646,12 @@ export async function createApp({
             }
             ownSteps.set(key, step)
           },
+          async startCampaigns(db, key, start) {
+            if (!campaignStarts.some((known) => known.key === key)) {
+              throw new Error(`"${key}" is not under "campaignStarts" in the package.json.`)
+            }
+            await campaigns.startWithPlugin(db, `${id}:${key}`, start)
+          },
           addSpamCheck(key, check) {
             if (!ownSpamChecks.some((known) => known.key === key)) {
               throw new Error(`"${key}" is not under "spamChecks" in the package.json.`)
@@ -725,6 +743,10 @@ export async function createApp({
       for (const { key, title, permission } of ownSources) {
         importSources.set(`${id}:${key}`, { ...readers.get(key)!, title, permission })
       }
+      for (const start of campaignStarts) {
+        const added = toPluginStart({ id, title, titles }, start)
+        starts.set(added.id, added)
+      }
       for (const { key, types } of comparisons) {
         ways.set(`${id}:${key}`, { ...pluginWay(`${id}:${key}`, ownWays.get(key)!), types })
       }
@@ -750,6 +772,7 @@ export async function createApp({
       blocks,
       questions: ownQuestions,
       campaignSteps,
+      campaignStarts,
       spamChecks: ownSpamChecks,
       parts,
       fieldTypes: ownTypes,

@@ -105,7 +105,11 @@ export const movedDetails = (
 })
 
 /** For a sensitive segment that goes away. Nobody can look up what its rules were after that. */
-export const hideMoves = (db: Kysely<Database>, id: string) =>
-  sql`
+export async function hideMoves(db: Kysely<Database>, id: string) {
+  await sql`
     update contact_events set details = details || '{"sensitive": true}'
     where kind in ('segment.joined', 'segment.left') and details ->> 'segmentId' = ${id}`.execute(db)
+  await sql`
+    update contact_events set details = details - 'joined'
+    where kind = 'campaign.started' and details #>> '{joined,id}' = ${id}`.execute(db)
+}

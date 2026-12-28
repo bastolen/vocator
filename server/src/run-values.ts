@@ -14,16 +14,35 @@ export function withRun(
   return new Map([
     ...values,
     [
+      'segment',
+      async (db, contactId) => {
+        const segment = (await contextOf(db, source.run))?.segment
+        if (!segment) return {}
+        const to = { locale: await localeFor(db, contactId), timeZone: await timeZone() }
+        const joined = writeValue({ type: 'date-time', options: [] }, segment.joined, to)
+        return { name: segment.name, joined }
+      },
+    ],
+    [
+      'start',
+      async (db, contactId) => {
+        const given = (await contextOf(db, source.run))?.given
+        if (!given) return {}
+        const to = { locale: await localeFor(db, contactId), timeZone: await timeZone() }
+        return Object.fromEntries(
+          Object.entries(given.values).map(([name, value]) => [
+            name,
+            writeValue({ type: given.types[name] ?? 'text', options: [] }, value, to),
+          ]),
+        )
+      },
+    ],
+    [
       'entry',
       async (db, contactId) => {
         const entry = (await contextOf(db, source.run))?.entry
         if (!entry) return {}
-        const { fields } = await db
-          .selectFrom('contacts')
-          .select('fields')
-          .where('id', '=', contactId)
-          .executeTakeFirstOrThrow()
-        const to = { locale: localeOf(fields.language), timeZone: await timeZone() }
+        const to = { locale: await localeFor(db, contactId), timeZone: await timeZone() }
         return Object.fromEntries(
           Object.entries(entry.answers).map(([name, value]) => {
             const label = entry.labels[name] ?? value
@@ -35,6 +54,15 @@ export function withRun(
       },
     ],
   ])
+}
+
+async function localeFor(db: Kysely<Database>, contactId: string) {
+  const { fields } = await db
+    .selectFrom('contacts')
+    .select('fields')
+    .where('id', '=', contactId)
+    .executeTakeFirstOrThrow()
+  return localeOf(fields.language)
 }
 
 /** The contact fields that the answers went to, because one of them can be sensitive. */

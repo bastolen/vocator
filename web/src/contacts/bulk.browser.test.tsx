@@ -36,6 +36,12 @@ async function open({
     if (path === '/about') return Response.json(about)
     if (path === '/bulk' && !options?.body) return Response.json([])
     if (path === '/bulk/one') return Response.json(status)
+    if (path === '/auth/api/campaigns') {
+      return Response.json([
+        { id: 'welcome', name: 'Welcome', status: 'live' },
+        { id: 'spring', name: 'Spring', status: 'draft' },
+      ])
+    }
     const body = JSON.parse(options?.body as string)
     if (path === '/search') {
       return Response.json({ contacts, total: body.query ? 2 : 120, pageSize: 2 })
@@ -165,4 +171,31 @@ test('on a phone, the boxes come after a button', async () => {
   await expect.element(bar('1 contact selected')).toBeVisible()
   await button('Cancel').click()
   await expect.element(box(/Anna/)).not.toBeInTheDocument()
+})
+
+test('someone adds the selected contacts to a campaign that is live', async () => {
+  const may = [...everything, 'campaigns.view', 'campaigns.run']
+  const answer = { ...change, kind: 'campaign', total: 1, done: 1, changed: 1 }
+  const asked = await open({ may, answer })
+  await page.getByRole('checkbox', { name: /Anna/ }).click()
+  await page.getByRole('button', { name: 'More' }).last().click()
+  await page.getByRole('menuitem', { name: 'Add to campaign' }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: 'Add to campaign' }).click()
+  await expect.element(dialog.getByText('Choose a campaign.')).toBeVisible()
+  await dialog.getByLabelText('Campaign', { exact: true }).first().click()
+  expect(page.getByRole('option', { name: 'Spring' }).elements()).toEqual([])
+  await page.getByRole('option', { name: 'Welcome' }).click()
+  await dialog.getByRole('button', { name: 'Add to campaign' }).click()
+  await vi.waitFor(() =>
+    expect(asked.at(-1)?.body).toMatchObject({ change: { kind: 'campaign', campaign: 'welcome' } }),
+  )
+})
+
+test('without the permission to run campaigns, nobody can add contacts to one', async () => {
+  await open({ may: [...everything, 'campaigns.view'] })
+  await page.getByRole('checkbox', { name: /Anna/ }).click()
+  // Deleting is then the only one, so it needs no menu.
+  await expect.element(page.getByRole('button', { name: 'Delete' })).toBeVisible()
+  expect(page.getByRole('button', { name: 'More' }).elements()).toEqual([])
 })

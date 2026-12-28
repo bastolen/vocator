@@ -1,4 +1,4 @@
-import { DotsThreeIcon, FileArrowDownIcon, TagIcon, TrashIcon, UserCircleIcon } from '@phosphor-icons/react'
+import { DotsThreeIcon, FileArrowDownIcon, FlowArrowIcon, TagIcon, TrashIcon, UserCircleIcon } from '@phosphor-icons/react'
 import { api, ApiError, useUser } from '@vocator/plugin-kit/screen'
 import {
   Avatar,
@@ -17,10 +17,12 @@ import {
   type MenuItem,
 } from '@vocator/ui-kit'
 import { useRef, useState, type ReactNode } from 'react'
+import { campaignWords } from '../campaigns/words.ts'
 import { useContactActions } from '../plugin-parts.tsx'
 import { useTask } from '../use-task.ts'
 import { WaitsFor } from '../waits-for.tsx'
 import { words } from '../words.ts'
+import { CampaignChoice } from './add-to-campaign.tsx'
 import { bulkWords } from './bulk-words.ts'
 import { ExportDialog } from './export.tsx'
 import { exportWords } from './export-words.ts'
@@ -34,15 +36,19 @@ const aLot = 51
 const look = { kind: 'second', size: 'small' } as const
 
 type Open =
-  | { kind: 'tags' | 'owner' | 'delete' | 'export' }
+  | { kind: 'tags' | 'owner' | 'campaign' | 'delete' | 'export' }
   | { kind: 'plugin'; id: string; title: string }
+
+/** To choose a campaign, someone has to see which ones there are. */
+const mayStart = (may: (permission: string) => boolean) =>
+  may('campaigns.view') && may('campaigns.run')
 
 /** Whether someone can do anything with a selection. */
 export function useMaySelect() {
   const { may } = useUser()
   const actions = useContactActions()
   const known = ['contacts.edit', 'contacts.delete', 'contacts.export']
-  return known.some(may) || actions.length > 0
+  return known.some(may) || mayStart(may) || actions.length > 0
 }
 
 /** What someone can do with the contacts that they selected. */
@@ -70,12 +76,17 @@ export function BulkActions({
   const text = useWords(bulkWords)
   const own = useWords(words)
   const file = useWords(exportWords)
+  const campaign = useWords(campaignWords)
   const { may } = useUser()
   const [open, setOpen] = useState<Open>()
   const more: MenuItem[] = useContactActions().map(({ id, title, pluginName }) => ({
     label: own.fromPlugin(title, pluginName),
     onSelect: () => setOpen({ kind: 'plugin', id, title }),
   }))
+  if (mayStart(may)) {
+    const onSelect = () => setOpen({ kind: 'campaign' })
+    more.unshift({ label: campaign.addPerson, icon: FlowArrowIcon, onSelect })
+  }
   const mayEdit = may('contacts.edit')
   const mayDelete = may('contacts.delete')
   // One thing in a menu is a step too many.
@@ -130,6 +141,7 @@ export function BulkActions({
       {open?.kind === 'tags' && <TagsDialog {...dialog} tags={about?.tags} />}
       {open?.kind === 'owner' && <OwnerDialog {...dialog} owners={about?.owners} />}
       {open?.kind === 'plugin' && <PluginDialog {...dialog} action={open.id} title={open.title} />}
+      {open?.kind === 'campaign' && <CampaignDialog {...dialog} />}
       {open?.kind === 'delete' && <DeleteMany {...dialog} />}
       {open?.kind === 'export' && (
         <ExportDialog {...{ target, selected, order, shown }} name={own.contacts} onClose={dialog.onClose} />
@@ -222,6 +234,28 @@ function OwnerDialog({
           ]}
           onChange={setOwner}
         />
+      )}
+    </ChangeDialog>
+  )
+}
+
+function CampaignDialog(props: DialogProps) {
+  const text = useWords(campaignWords)
+  const [campaign, setCampaign] = useState('')
+  return (
+    <ChangeDialog
+      {...props}
+      kind="campaign"
+      title={text.addPerson}
+      change={campaign ? { kind: 'campaign', campaign } : undefined}
+      missing={text.campaignNeeded}
+      button={text.addPerson}
+    >
+      {(error) => (
+        <>
+          <p className="text-text-muted">{text.addPeopleText}</p>
+          <CampaignChoice value={campaign} onChange={setCampaign} error={error} />
+        </>
       )}
     </ChangeDialog>
   )
@@ -357,6 +391,14 @@ function DeleteMany(props: DialogProps) {
   )
 }
 
+const busyWords = {
+  tags: 'changing',
+  owner: 'changing',
+  plugin: 'changing',
+  campaign: 'adding',
+  delete: 'deleting',
+} as const
+
 /** How far the changes are that a command on the server does. */
 export function BulkProgress({
   changes,
@@ -368,7 +410,7 @@ export function BulkProgress({
   const text = useWords(bulkWords)
   const { number } = useLanguage()
   return changes.map(({ id, kind, total, done, waiting }) => {
-    const title = text[kind === 'delete' ? 'deleting' : 'changing'](total, number(total))
+    const title = text[busyWords[kind]](total, number(total))
     return (
       <Notice
         key={id}
