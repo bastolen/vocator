@@ -49,12 +49,9 @@ const en = {
   needed: 'Fill this in.',
   save: 'Save',
 
-  results: 'Last 30 days',
   seen: 'Saw the form',
   started: 'Started filling it in',
   sent: 'Sent it',
-  resultsHint: 'These are views and not people: someone who comes back counts again.',
-  resultsFailed: 'The results did not load.',
   resultsTitle: 'Results',
   resultsText:
     'How often people saw this form and sent it. Vocator does not know who they were, so someone who comes back counts again.',
@@ -142,12 +139,9 @@ const nl: typeof en = {
   needed: 'Vul dit in.',
   save: 'Opslaan',
 
-  results: 'Laatste 30 dagen',
   seen: 'Zag het formulier',
   started: 'Begon met invullen',
   sent: 'Verstuurde het',
-  resultsHint: 'Dit zijn weergaven en geen mensen: wie terugkomt, telt opnieuw mee.',
-  resultsFailed: 'De resultaten zijn niet geladen.',
   resultsTitle: 'Resultaten',
   resultsText:
     'Hoe vaak mensen dit formulier zagen en verstuurden. Vocator weet niet wie het waren, dus wie terugkomt, telt opnieuw mee.',

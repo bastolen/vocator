@@ -52,7 +52,7 @@ import { words } from '../words.ts'
 import { duplicate, followOptions, isColumns, newBlock, type FormAdded } from './blocks.ts'
 import { AnyBlock, formIcons, type FormTools } from './form-block.tsx'
 import { deskColor, FormPaper, useFormLook } from './form-look.tsx'
-import { FormSettings } from './form-settings.tsx'
+import { FormSettings, messages } from './form-settings.tsx'
 import { useNameOfKind, usePluginQuestions } from './plugin-questions.tsx'
 import { submitLook } from './question-look.tsx'
 import { QuestionPanel, useKindGroups } from './question-panel.tsx'
@@ -150,8 +150,9 @@ export function FormEditor({
   function openSettings(field: string) {
     flushSync(() => select())
     if (!side?.parentElement?.checkVisibility()) flushSync(() => setSheet(true))
-    // The actions are behind one button.
-    goTo(field.startsWith('action-') ? 'actions' : field)
+    // The actions and the messages are each behind one button.
+    const isMessage = messages.some((key) => field === `texts-${key}`)
+    goTo(field.startsWith('action-') ? 'actions' : isMessage ? 'messages' : field)
   }
   go.current = (at) => void (/^(texts|after|action)-/.test(at) ? openSettings(at) : goTo(at))
 
@@ -379,7 +380,7 @@ export function FormEditor({
 
   const settings = (
     <FormSettings
-      {...{ id, texts, after, actions, theme, look, problems, say }}
+      {...{ texts, after, actions, theme, look, problems, say }}
       onActions={(actions) => history.save({ actions }, '')}
       themeName={shownLook.name}
       isThemeDeleted={shownLook.deleted}

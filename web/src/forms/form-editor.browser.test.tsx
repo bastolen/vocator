@@ -77,9 +77,6 @@ afterEach(() => stop())
 async function open(published: ReadonlyMap<string, Question> = new Map(), blocks = first) {
   vi.spyOn(window, 'fetch').mockImplementation(async (url) => {
     const path = String(url)
-    if (path.endsWith('/results')) {
-      return Response.json({ seen: 3940, started: 1310, sent: 842, spam: 61 })
-    }
     return Response.json(path.endsWith('/action-choices') ? choices : [])
   })
   const place = document.body.appendChild(document.createElement('div'))
@@ -152,6 +149,7 @@ test('the name follows the title until the form is published', async () => {
   await vi.waitFor(() => expect(nameOf('email')).toBe('your_email'))
   expect(nameOf('name')).toBe('name')
   find('[data-block="name"]').focus()
+  await page.getByRole('button', { name: 'More settings' }).click()
   const name = page.getByRole('textbox', { name: 'Name', exact: true })
   await expect.element(name).toHaveAttribute('readonly')
 })
@@ -208,6 +206,25 @@ test('the texts of the form change next to it, and in a dialog on a phone', asyn
   await page.getByRole('button', { name: 'Submit button: Sign up' }).click()
   await expect.element(page.getByRole('dialog', { name: 'Form settings' })).toBeVisible()
   await vi.waitFor(() => expect(document.activeElement).toBe(find('dialog [name="texts-submit"]')))
+})
+
+test('the messages, and what is hardly ever changed about a question, are in dialogs', async () => {
+  await open()
+  await page.getByRole('button', { name: 'Edit messages' }).click()
+  const messages = page.getByRole('dialog', { name: 'Edit messages' })
+  await messages.getByRole('textbox').first().fill('Fill this in, please.')
+  expect(Object.values(now.texts)).toContain('Fill this in, please.')
+  // The keys in a dialog are not for the form behind it.
+  await userEvent.keyboard('{Delete}{Escape}')
+  await expect.element(messages).not.toBeInTheDocument()
+  expect(ids()).toEqual(['name', 'email', 'course'])
+
+  find('[data-block="name"]').focus()
+  await page.getByRole('button', { name: 'More settings' }).click()
+  await page.getByRole('textbox', { name: 'Error message' }).fill('Who are you?')
+  await page.getByRole('spinbutton', { name: 'Maximum length' }).fill('40')
+  await page.getByRole('button', { name: 'Done' }).click()
+  expect(now.blocks[0]).toMatchObject({ error: 'Who are you?', maxLength: 40 })
 })
 
 test('a group only shows for one answer, also when that option gets another value', async () => {
@@ -343,13 +360,4 @@ test('someone adds, changes and removes what happens after sending', async () =>
   await expect.element(page.getByText('1 action after sending')).toBeVisible()
   await page.getByRole('button', { name: 'Undo' }).click()
   expect(now.actions).toHaveLength(2)
-})
-
-test('next to the form is how many people saw and sent it', async () => {
-  await open()
-  const results = page.getByRole('list', { name: 'Last 30 days' })
-  await vi.waitFor(() =>
-    expect(results.element().textContent).toMatch(/Saw the form 3,940.*1,310.*Sent it 842/),
-  )
-  await expect.element(page.getByText(/61 spam entries stopped/)).toBeVisible()
 })

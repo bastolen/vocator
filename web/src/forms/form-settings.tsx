@@ -12,7 +12,7 @@ import type { Theme } from '../../../server/src/email-style.ts'
 import { styleWords } from '../emails/style-words.ts'
 import { actionWords } from './action-words.ts'
 import { ActionsButton } from './form-actions.tsx'
-import { FormResults } from './form-results.tsx'
+import { MoreDialog } from './more-dialog.tsx'
 import { formWords } from './words.ts'
 
 interface Look {
@@ -64,9 +64,13 @@ function LookChoice({
   )
 }
 
+/** What visitors read while they fill in the form. */
+export const messages = formTextKeys.filter(
+  (key) => key !== 'submit' && !(stepTextKeys as readonly string[]).includes(key),
+)
+
 /** The look, the text of the button, what happens after sending, and what visitors read in between. */
 export function FormSettings({
-  id,
   texts,
   after,
   actions = [],
@@ -78,7 +82,6 @@ export function FormSettings({
   onActions,
   ...look
 }: {
-  id: string
   texts: FormTexts
   after: FormAfter
   actions?: FormAction[]
@@ -93,9 +96,6 @@ export function FormSettings({
   const text = useWords(formWords)
   const own = useWords(actionWords)
   const buttons = ['submit', ...(hasSteps ? stepTextKeys : [])] as const
-  const messages = formTextKeys.filter(
-    (key) => key !== 'submit' && !(stepTextKeys as readonly string[]).includes(key),
-  )
   const errorAt = (place: string) => {
     const problem = problems.find(({ at }) => at === place)
     return problem && say(problem)
@@ -158,13 +158,19 @@ export function FormSettings({
         errorOf={(id) => errorAt(`action-${id}`)}
         onChange={onActions}
       />
-      <h3 className="mt-2 font-semibold">{own.results}</h3>
-      <FormResults id={id} />
-      <h3 className="mt-2 font-semibold">{text.messages}</h3>
-      <p className="-mt-2 text-small text-text-muted">{text.messagesHint}</p>
-      {messages.map((key) => (
-        <TextArea key={key} rows={2} {...fieldOf(key)} />
-      ))}
+      <MoreDialog
+        large
+        label={text.messages}
+        name="messages"
+        about={text.messagesHint}
+        error={messages.map((key) => errorAt(`texts-${key}`)).find(Boolean)}
+        button={text.editMessages}
+        intro={text.messagesHint}
+      >
+        {messages.map((key) => (
+          <TextArea key={key} rows={2} {...fieldOf(key)} />
+        ))}
+      </MoreDialog>
     </Stack>
   )
 }
