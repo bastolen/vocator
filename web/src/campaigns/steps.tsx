@@ -1,0 +1,163 @@
+import { ClockIcon, EnvelopeSimpleIcon, PuzzlePieceIcon } from '@phosphor-icons/react'
+import {
+  useUser,
+  type CampaignStepScreen,
+  type CampaignStepScreenTools,
+} from '@vocator/plugin-kit/screen'
+import { useLanguage, useWords, type Icon } from '@vocator/ui-kit'
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import type {
+  CampaignStep,
+  EmailSettings,
+  WaitSettings,
+} from '../../../server/src/campaign-content.ts'
+import type { Plugin } from '../app.tsx'
+import { EmailFields } from './email-fields.tsx'
+import { WaitFields } from './time-fields.tsx'
+import { sayWait } from './timing.ts'
+import { campaignWords } from './words.ts'
+
+/** A kind of step that someone can add. Those of Vocator work in the same way as those of plugins. */
+export interface StepKind {
+  /** As in the campaign, such as `email` or `hello:greet`. */
+  type: string
+  title: string
+  icon: Icon
+  pluginName?: string
+  state: 'loading' | 'failed' | 'ready'
+  /** Whether this person can add it. */
+  mayAdd: boolean
+  screen?: CampaignStepScreen<any>
+}
+
+const email: CampaignStepScreen<EmailSettings> = {
+  icon: EnvelopeSimpleIcon,
+  start: {},
+  title: ({ email: id }, { emails }) => emails.find((email) => email.id === id)?.name,
+  Settings: EmailFields,
+}
+
+const wait: CampaignStepScreen<WaitSettings> = {
+  icon: ClockIcon,
+  start: { for: 'period', amount: 1, unit: 'days' },
+  look: 'tile',
+  title: (settings, { fields, ...language }) => sayWait(language, settings, fields),
+  Settings: WaitFields,
+}
+
+type Screens = Record<string, CampaignStepScreen<any>>
+const StepsContext = createContext<{ added: StepKind[]; load: () => void }>({
+  added: [],
+  load: () => {},
+})
+
+/** Knows the steps of plugins. Their code only loads when someone opens a campaign. */
+export function CampaignStepsProvider({
+  plugins,
+  children,
+}: {
+  plugins: Plugin[]
+  children: ReactNode
+}) {
+  const { language } = useLanguage()
+  const { may } = useUser()
+  const [screens, setScreens] = useState<Record<string, Screens | 'failed'>>({})
+  const started = useRef(new Set<string>())
+  const now = useRef(plugins)
+  now.current = plugins
+
+  const load = useCallback(() => {
+    for (const { id, campaignSteps, error, screen } of now.current) {
+      if (!campaignSteps.length || error || !screen || started.current.has(id)) continue
+      started.current.add(id)
+      import(/* @vite-ignore */ screen).then(
+        ({ campaignSteps = {} }) => setScreens((all) => ({ ...all, [id]: campaignSteps })),
+        () => setScreens((all) => ({ ...all, [id]: 'failed' })),
+      )
+    }
+  }, [])
+
+  const known = useMemo(
+    () => ({
+      load,
+      added: plugins.flatMap(({ id, title: pluginName, campaignSteps, error }) =>
+        // The server does not know the steps of a plugin that did not start.
+        (error ? [] : campaignSteps).map(({ key, title, titles, permission }): StepKind => {
+          const loaded = screens[id]
+          const screen = loaded === 'failed' ? undefined : loaded?.[key]
+          return {
+            ...{ type: `${id}:${key}`, title: titles[language] ?? title, pluginName, screen },
+            state: screen ? 'ready' : loaded ? 'failed' : 'loading',
+            icon: (screen?.icon as Icon | undefined) ?? PuzzlePieceIcon,
+            mayAdd: !permission || may(permission),
+          }
+        }),
+      ),
+    }),
+    [plugins, screens, language, may, load],
+  )
+  const styles = plugins.filter(({ id, style }) => style && id in screens)
+  return (
+    <StepsContext value={known}>
+      {styles.map(({ id, style }) => (
+        <link key={id} rel="stylesheet" href={style!} precedence="default" />
+      ))}
+      {children}
+    </StepsContext>
+  )
+}
+
+export function useStepKinds() {
+  const text = useWords(campaignWords)
+  const { added, load } = useContext(StepsContext)
+  useEffect(load, [load, added])
+  return useMemo(() => {
+    const own = { state: 'ready', mayAdd: true } as const
+    const kinds: StepKind[] = [
+      { ...own, type: 'email', title: text.email, icon: EnvelopeSimpleIcon, screen: email },
+      { ...own, type: 'wait', title: text.wait, icon: ClockIcon, screen: wait },
+      ...added,
+    ]
+    return {
+      /** What someone can add now. */
+      choices: kinds.filter(({ mayAdd, screen }) => mayAdd && screen),
+      find: (step: CampaignStep) => kinds.find(({ type }) => type === step.type),
+    }
+  }, [added, text.email, text.wait])
+}
+export type StepKinds = ReturnType<typeof useStepKinds>
+
+/** What a step is called and what it looks like, also when its plugin is gone. */
+export function describe(
+  step: CampaignStep,
+  { find }: StepKinds,
+  tools: CampaignStepScreenTools,
+  chooseEmail: string,
+) {
+  const kind = find(step)
+  const kindTitle = kind?.title ?? (step.kind || step.type)
+  let own: string | undefined
+  try {
+    own = kind?.screen?.title?.(step.settings, tools)?.trim() || undefined
+  } catch (error) {
+    // A mistake in a plugin only costs its own title.
+    console.error(error)
+  }
+  return {
+    icon: kind?.icon ?? PuzzlePieceIcon,
+    kind: kindTitle,
+    title: step.name?.trim() || own || (step.type === 'email' ? chooseEmail : kindTitle),
+    /** What it does, when its name does not say so. */
+    detail: step.name?.trim() ? own : undefined,
+    tile: kind?.screen?.look === 'tile',
+  }
+}
