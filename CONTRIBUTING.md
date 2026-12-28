@@ -34,8 +34,9 @@ runs them on every pull request, along with the builds and a check for known sec
 packages Vocator uses.
 
 A pull request that only changes the documentation skips the tests, and one that can't affect the UI
-kit skips the tests of its stories. `main` always runs everything. The rules are in
-`.github/tests-to-run.sh`: add a new folder there if it can skip tests too.
+kit skips the tests of its stories. The rules are in `.github/tests-to-run.sh`: add a new folder there
+if it can skip tests too. After a merge, `main` skips the tests when the pull request already passed
+with exactly the same files, and runs all of them otherwise.
 
 ## Commit messages
 
