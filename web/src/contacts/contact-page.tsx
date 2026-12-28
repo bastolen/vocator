@@ -1,4 +1,4 @@
-import { DotsThreeIcon, TrashIcon, UsersIcon } from '@phosphor-icons/react'
+import { DotsThreeIcon, PaperPlaneTiltIcon, TrashIcon, UsersIcon } from '@phosphor-icons/react'
 import {
   api,
   ApiError,
@@ -47,6 +47,8 @@ import { useQuickTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { Tags } from './columns.tsx'
 import { ContactForm } from './contact-form.tsx'
+import { SendEmail } from './send-email.tsx'
+import { sentWords } from './sent-words.ts'
 import { ContactTimeline } from './timeline.tsx'
 import {
   forPlugins,
@@ -59,12 +61,12 @@ import {
 import { VocatorId } from './vocator-id.tsx'
 import { contactWords } from './words.ts'
 
-export function ContactPage() {
+export function ContactPage({ canEmail }: { canEmail: boolean }) {
   const { id } = useParams()
-  return <LoadedContact key={id} id={id!} />
+  return <LoadedContact key={id} id={id!} canEmail={canEmail} />
 }
 
-function LoadedContact({ id }: { id: string }) {
+function LoadedContact({ id, canEmail }: { id: string; canEmail: boolean }) {
   const text = useWords(contactWords)
   const own = useWords(words)
   const navigate = useNavigate()
@@ -73,7 +75,9 @@ function LoadedContact({ id }: { id: string }) {
   if (contact.data && contact.data.id !== id) {
     return <Navigate replace to={`/contacts/${contact.data.id}`} />
   }
-  if (contact.data) return <Person contact={contact.data} reload={contact.reload} />
+  if (contact.data) {
+    return <Person contact={contact.data} reload={contact.reload} canEmail={canEmail} />
+  }
   // An address that is not one of a contact is refused as wrong input.
   const isGone = error instanceof ApiError && [400, 404].includes(error.status)
   return (
@@ -110,8 +114,17 @@ const ownCards: { id: 'tags' | 'owner'; Part: ComponentType<CardProps> }[] = [
   { id: 'owner', Part: OwnerCard },
 ]
 
-function Person({ contact, reload }: { contact: OneContact; reload: () => void }) {
+function Person({
+  contact,
+  reload,
+  canEmail,
+}: {
+  contact: OneContact
+  reload: () => void
+  canEmail: boolean
+}) {
   const text = useWords(contactWords)
+  const sent = useWords(sentWords)
   const own = useWords(words)
   const navigate = useNavigate()
   const quickly = useQuickTask()
@@ -200,6 +213,11 @@ function Person({ contact, reload }: { contact: OneContact; reload: () => void }
       before={<Avatar name={name} size={64} />}
       actions={
         <>
+          {may('emails.send') && (
+            <Button kind="second" icon={PaperPlaneTiltIcon} onClick={() => setOpen('email')}>
+              {sent.sendEmail}
+            </Button>
+          )}
           {contact.mayEdit && (
             <Button kind="second" onClick={() => setOpen('edit')}>
               {text.edit}
@@ -246,6 +264,18 @@ function Person({ contact, reload }: { contact: OneContact; reload: () => void }
             close()
             reload()
             toast({ title: own.saved })
+          }}
+        />
+      )}
+      {open === 'email' && (
+        <SendEmail
+          contact={contact}
+          name={isolated}
+          canEmail={canEmail}
+          onClose={close}
+          onSent={() => {
+            close()
+            reload()
           }}
         />
       )}

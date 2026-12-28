@@ -36,6 +36,12 @@ interface BackgroundCommand {
 
 /** Work that Vocator never starts by itself. Each has a lock, so it can run as often as someone likes. */
 const commands = {
+  'email:send': {
+    more: `An email that the mail service does not take for now waits longer after each try, for a day at most.
+When a server stopped in the middle of sending one, nobody knows whether it went out. The timeline of the
+contact then says so, and Vocator never sends it twice.`,
+    work: async ({ openApp, signal, log }) => (await openApp()).sending.run(signal, log),
+  },
   'bulk-change:run': {
     work: async ({ openApp, signal, log }) => (await openApp()).bulk.run(signal, log),
   },

@@ -20,6 +20,17 @@ export interface Mail {
   /** Whether there is something to send with. Screens then offer it. */
   canSend(): Promise<boolean>
   send: SendMail
+  /** Sends an email that can be tried again. Gives what went wrong, or nothing. */
+  attempt(mail: Parameters<SendMail>[0]): Promise<Failure | undefined>
+}
+
+/** Why an email did not go out, and what to do now. */
+export interface Failure {
+  problem: MailProblem | 'no-service'
+  /** Whether it can work later without someone changing anything. */
+  forNow: boolean
+  /** The service got it and did not answer. Sending it again can mean that someone gets it twice. */
+  maybeSent: boolean
 }
 
 export interface Sender {
@@ -48,7 +59,9 @@ export interface MailService<S extends Record<string, Setting> = any> {
    * when everything that it belongs to is the same.
    */
   complete(typed: unknown, saved?: Values<S>): { [Key in keyof S]: string }
-  send(values: Values<S>, mail: Email & { to: string; from: Sender }): Promise<unknown>
+  send(values: Values<S>, mail: Email & { to: string; replyTo?: string; from: Sender }): Promise<unknown>
+  /** Whether the same email can work later, without a change of the settings. */
+  isForNow(error: unknown): boolean
   problemOf(error: unknown): MailProblem
 }
 
@@ -165,6 +178,21 @@ export function createMail(settings: MailSettings, otherwise?: SendMail): Mail {
       if (found) return found.service.send(found.values, { from: found.from, ...mail })
       if (!otherwise) throw new Error('Vocator has no mail server to send this with.')
       return otherwise(mail)
+    },
+    async attempt(mail) {
+      const found = await settings.find()
+      if (!found && !otherwise) return { problem: 'no-service', forNow: true, maybeSent: false }
+      try {
+        if (found) await found.service.send(found.values, { from: found.from, ...mail })
+        else await otherwise!(mail)
+      } catch (error) {
+        const { maybeSent = false, ...rest } = (error ?? {}) as Partial<Failure>
+        const problem = found?.service.problemOf(error) ?? rest.problem ?? 'refused'
+        const forNow = found?.service.isForNow(error) ?? rest.forNow ?? false
+        // Only the kind, because the answer of a server can have an email address in it.
+        console.warn(`An email could not be sent: ${problem}.`)
+        return { problem, forNow, maybeSent }
+      }
     },
   }
 }

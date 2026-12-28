@@ -259,6 +259,10 @@ const en = {
       label: 'Test sent',
       sentence: (who, what) => `${who} sent a test of the email ${what}`,
     },
+    'email.sent': {
+      label: 'Email sent to a contact',
+      sentence: (who, what) => `${who} sent the email ${what} to a contact`,
+    },
     'email.deleted': {
       label: 'Email deleted',
       sentence: (who, what) => `${who} deleted the email ${what}`,
@@ -783,6 +787,10 @@ const nl: typeof en = {
     'email.tested': {
       label: 'Test gestuurd',
       sentence: (who, what) => `${who} heeft een test van de e-mail ${what} gestuurd`,
+    },
+    'email.sent': {
+      label: 'E-mail verstuurd naar een contact',
+      sentence: (who, what) => `${who} heeft de e-mail ${what} naar een contact verstuurd`,
     },
     'email.deleted': {
       label: 'E-mail verwijderd',

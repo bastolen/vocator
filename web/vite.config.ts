@@ -26,13 +26,14 @@ const redirects: Plugin = {
         response.writeHead(403, { 'content-type': 'text/html' })
         return response.end(await (await ask('GET')).text())
       }
-      if (answer?.status === 404) return response.writeHead(404).end('There is nothing here.')
       const policy = answer?.headers.get('content-security-policy')
-      // A landing page. The screens of Vocator have another policy, and those are here.
-      if (answer?.status === 200 && policy?.startsWith("default-src 'none'")) {
+      // A landing page or an email, or the page that says that it is gone. The screens of Vocator have
+      // another policy, and those are here.
+      if ([200, 404].includes(answer?.status ?? 0) && policy?.startsWith("default-src 'none'")) {
         const page = await ask('GET')
-        return response.writeHead(200, Object.fromEntries(page.headers)).end(await page.text())
+        return response.writeHead(page.status, Object.fromEntries(page.headers)).end(await page.text())
       }
+      if (answer?.status === 404) return response.writeHead(404).end('There is nothing here.')
       if (answer?.status !== 302 && answer?.status !== 301) return next()
       const location = answer.headers.get('location')!
       response.writeHead(answer.status, { location, 'cache-control': 'no-store' }).end()

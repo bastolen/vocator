@@ -57,6 +57,14 @@ export interface ContactChanges {
   import?: { id: string; name: string }
   /** The form that this person sent. The entry has the answers. */
   form?: { id: string; name: string; entry: string }
+  /** The email that Vocator sent to this person, or tried to. `sent` is the id of what they got. */
+  email?: { id?: string; name: string; version?: number; sent?: string }
+  /** Why it did not go out, such as `recipient`. */
+  problem?: string
+  /** Why something of a plugin held the email back. */
+  held?: { text: string; texts?: Record<string, string> }
+  /** What caused it, in the words of a plugin. */
+  why?: string
   /** Who was merged into this contact. */
   merged?: string
   /** What that contact had, and what did not stay. */
@@ -73,6 +81,7 @@ interface NewEvent {
     | `contact.${'added' | 'changed' | 'merged' | 'different' | 'exported'}`
     | `segment.${'joined' | 'left'}`
     | 'form.sent'
+    | `email.${'sent' | 'waiting' | 'failed' | 'held' | 'unclear'}`
     | 'note'
     | `${string}:${string}`
   /** The colleague who did it. */

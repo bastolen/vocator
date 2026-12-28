@@ -28,6 +28,7 @@ const help = `Usage:
   vocator admin:create [--email <address>] [--name <name>] [--password | --link]
   vocator user:two-step:reset --email <address>
   vocator ip-list:disable
+  vocator email:send
   vocator segment:update [name or ID]
   vocator bulk-change:run
   vocator import:run

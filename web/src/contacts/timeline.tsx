@@ -5,11 +5,13 @@ import {
   ArrowsSplitIcon,
   CaretDownIcon,
   DotsThreeIcon,
+  EyeIcon,
   FileArrowDownIcon,
   FileArrowUpIcon,
   FunnelSimpleIcon,
   ListChecksIcon,
   NoteIcon,
+  PaperPlaneTiltIcon,
   PencilSimpleIcon,
   PuzzlePieceIcon,
   QuestionIcon,
@@ -49,6 +51,8 @@ import { useContactEventTypes } from '../plugin-parts.tsx'
 import { useWhen } from '../when.ts'
 import { words } from '../words.ts'
 import { DeleteNote, NoteForm } from './note-dialogs.tsx'
+import { SentEmailDialog } from './send-email.tsx'
+import { sentWords } from './sent-words.ts'
 import { timelineWords } from './timeline-words.ts'
 import type { OneContact } from './use-contacts.ts'
 import { useTimeline, type ContactEvent, type Only } from './use-timeline.ts'
@@ -69,7 +73,7 @@ export function ContactTimeline({
   const plugins = useContactEventTypes()
   const { may } = useUser()
   const [only, setOnly] = useState<Only>('')
-  const [open, setOpen] = useState<{ kind: 'write' | 'edit' | 'delete'; event?: ContactEvent }>()
+  const [open, setOpen] = useState<{ kind: 'write' | 'edit' | 'delete' | 'email'; event?: ContactEvent }>()
   const timeline = useTimeline(contact, only)
   const toItem = useItem(fields ?? [], (kind, event) => setOpen({ kind, event }))
   const list = useRef<HTMLDivElement>(null)
@@ -95,6 +99,7 @@ export function ContactTimeline({
   const choices: Only[] = [
     ...(['', 'people', 'notes', 'changes'] as const),
     ...(may('segments.view') ? ['segments' as const] : []),
+    ...(may('emails.view') ? ['emails' as const] : []),
     ...(may('forms.view') ? ['forms' as const] : []),
     ...(plugins.length ? ['plugins' as const] : []),
   ]
@@ -209,6 +214,13 @@ export function ContactTimeline({
           }}
         />
       )}
+      {open?.kind === 'email' && (
+        <SentEmailDialog
+          contactId={contact.id}
+          sent={open.event!.details.email!.sent!}
+          onClose={close}
+        />
+      )}
       {open?.kind === 'delete' && (
         <DeleteNote
           {...dialog}
@@ -238,15 +250,16 @@ const itemsOf = (events: ContactEvent[]) =>
  */
 function useItem(
   fields: ContactField[],
-  onOpen: (kind: 'edit' | 'delete', event: ContactEvent) => void,
+  onOpen: (kind: 'edit' | 'delete' | 'email', event: ContactEvent) => void,
 ) {
   const text = useWords(timelineWords)
   const own = useWords(words)
-  const { locale, date, number } = useLanguage()
+  const { locale, language, date, number } = useLanguage()
   const reasonOf = useReason(fields)
   const changesOf = useChanges(fields)
   const plugins = useContactEventTypes()
   const titleOf = useTitleOf()
+  const sent = useWords(sentWords)
   const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short' })
   const listOf = (names: string[]) =>
     new Intl.ListFormat(locale, { type: 'unit' }).format(names.map(isolate))
@@ -327,6 +340,33 @@ function useItem(
     if (kind === 'contact.exported') {
       const { exported = 1 } = details
       return { title: text.exported(exported, number(exported)), icon: FileArrowDownIcon }
+    }
+    if (kind.startsWith('email.')) {
+      const status = kind.slice('email.'.length) as keyof typeof sent.events
+      const { email, problem, held } = details
+      const name = isolate(email?.name ?? '')
+      return {
+        ...{ title: sent.events[status](name), icon: PaperPlaneTiltIcon },
+        detail: stack(
+          email?.version !== undefined && sent.version(number(email.version)),
+          held && <bdi>{held.texts?.[language] ?? held.text}</bdi>,
+          problem && sent.problems[problem as keyof typeof sent.problems],
+          status === 'waiting' && sent.triesAgain,
+          status === 'unclear' && sent.notAgain,
+          // Only what may have arrived can be shown again.
+          email?.sent && (status === 'sent' || status === 'unclear') && (
+            <Button
+              kind="second"
+              size="small"
+              icon={EyeIcon}
+              aria-label={sent.viewOf(name, moment(event.at))}
+              onClick={() => onOpen('email', event)}
+            >
+              {sent.view}
+            </Button>
+          ),
+        ),
+      }
     }
     if (kind === 'form.sent') {
       const { answers = [] } = event

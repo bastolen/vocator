@@ -1,4 +1,4 @@
-import type { EmailBlock } from '@vocator/plugin-kit/server'
+import type { EmailBlock, MergeValues } from '@vocator/plugin-kit/server'
 import type { Block, PluginBlock, Problem } from './email-content.ts'
 import { leavesOf } from './email-content.ts'
 import type { MergeSource } from './merge-sources.ts'
@@ -12,6 +12,8 @@ export interface PluginBlocks {
   components: () => unknown[]
   patterns: ReadyPattern[]
   sources: MergeSource[]
+  /** What fills in the fields of a source for a contact, by the id of the source. */
+  values: Map<string, MergeValues>
 }
 
 export function createPluginBlocks(): PluginBlocks {
@@ -22,6 +24,7 @@ export function createPluginBlocks(): PluginBlocks {
     components: () => [...known.values()].flatMap(({ components = [] }) => components),
     patterns: [],
     sources: [],
+    values: new Map(),
   }
 }
 

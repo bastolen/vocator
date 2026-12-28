@@ -10,6 +10,13 @@ interface Command {
 /** Every command except `start`, because that is Vocator itself. */
 export const commands = [
   {
+    ...{ name: 'email:send', scheduled: true },
+    description: 'Sends the emails to contacts that wait, such as after the mail service did not answer.',
+    descriptions: {
+      nl: 'Verstuurt de e-mails aan contacten die wachten, zoals wanneer de maildienst niet antwoordde.',
+    },
+  },
+  {
     ...{ name: 'segment:update', scheduled: true },
     description: 'Fills the segments: it finds out who fits the rules now, and who does not any more.',
     descriptions: { nl: 'Vult de segmenten: zoekt uit wie nu aan de regels voldoet, en wie niet meer.' },

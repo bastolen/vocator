@@ -154,6 +154,8 @@ export interface MailSetting {
 export interface OutgoingMail {
   from: { name: string; address: string }
   to: string
+  /** Where answers go. Without it, they go to the sender. */
+  replyTo?: string
   subject: string
   html: string
   text: string
@@ -174,7 +176,7 @@ export interface OutgoingMail {
 export type ProviderProblem =
   'offline' | 'key' | 'access' | 'sender' | 'recipient' | 'limit' | 'refused'
 
-/** A service that Vocator can send its own emails with. */
+/** A service that Vocator can send emails with, to colleagues and to contacts. */
 export interface MailProvider<Key extends string = string> {
   /** Its name, and one short line about it, both also in other languages. */
   title: string
@@ -184,7 +186,9 @@ export interface MailProvider<Key extends string = string> {
   settings: Record<Key, MailSetting>
   /**
    * Sends one email, and is done when the provider took it. Throw an error when it did not, with a
-   * `problem` if you know why: `Object.assign(new Error('No such key'), { problem: 'key' })`.
+   * `problem` if you know why: `Object.assign(new Error('No such key'), { problem: 'key' })`. After
+   * `offline` and `limit`, Vocator tries again later. When the provider may have taken the email, such as
+   * when no answer came, add `maybeSent: true`. Vocator then never sends it twice.
    * Turn off the tracking of clicks, because these emails have links to sign in with.
    */
   send(settings: Record<Key, string>, mail: OutgoingMail): Promise<unknown>
@@ -488,6 +492,45 @@ export interface AttentionSource extends DashboardSource<AttentionRow[]> {
   permission?: string
 }
 
+/** An email to a contact. */
+export interface SentEmail {
+  id: string
+  contactId: string
+  emailId: string
+  /** What colleagues call the email. */
+  name: string
+  /** The version that this person gets. */
+  version: number
+  /** What sends it: `user`, or `plugin:` with the id of a plugin. More will follow. */
+  source: string
+}
+
+/** Why an email does not go out, in a few words for the timeline, such as "Is on holiday". */
+export interface EmailHold {
+  text: string
+  texts?: Record<string, string>
+}
+
+export interface SendEmailResult {
+  id: string
+  /**
+   * - `sent`: the mail service took it.
+   * - `waiting`: it did not work now, and Vocator tries again for a day.
+   * - `failed`: it did not work, and `problem` says why.
+   * - `held`: a plugin held it back.
+   * - `unclear`: nobody knows whether it went out, so Vocator does not send it again.
+   * - `sending`: another request is busy with it.
+   */
+  status: 'waiting' | 'sending' | 'sent' | 'failed' | 'held' | 'unclear'
+  problem?: string
+}
+
+/** Gives the values of a source of merge tags for one contact, by the name of the field. */
+export type MergeValues = (
+  db: Kysely<Database>,
+  contactId: string,
+) => Promise<Record<string, string | null | undefined>> | Record<string, string | null | undefined>
+
 /** Moves what a plugin keeps about `oldId` to `contactId`. */
 export type ContactsMerged = (
   db: Kysely<Database>,
@@ -690,6 +733,32 @@ export interface PluginContext {
   addMailProvider(provider: MailProvider): void
   /** Adds a block to the email editor. Its key is one under `blocks` in the package.json. */
   addEmailBlock<Settings>(key: string, block: EmailBlock<Settings>): void
+  /**
+   * Sends a published email to a contact right away, with the details of that contact. Call it after your
+   * transaction. The timeline of the contact says how it went, with the name of the plugin.
+   */
+  sendEmail(email: {
+    contactId: string
+    emailId: string
+    /** What caused it, in a few words, such as "Order 1024". */
+    why?: string
+    /** Sends one email for the same text, however often you call this, such as `order-1024`. */
+    once?: string
+  }): Promise<SendEmailResult>
+  /**
+   * Looks at every email to a contact right before it goes out. Give a reason to hold it back, or nothing.
+   * With an error, or after ten seconds, the email waits and Vocator tries again.
+   */
+  holdBackEmails(
+    check: (db: Kysely<Database>, email: SentEmail) => Promise<EmailHold | undefined>,
+  ): void
+  /** Runs after an email to a contact went out. An error in it changes nothing for the email. */
+  whenEmailSent(run: (email: SentEmail) => Promise<unknown>): void
+  /**
+   * Fills in the fields of a source of merge tags, by its key under `mergeSources` in the package.json.
+   * It only runs for an email that has one of those. Everyone who may see emails can see the values.
+   */
+  addMergeValues(source: string, values: MergeValues): void
   /** Adds a pattern to the email editor. People insert it, and then change it as they like. */
   addEmailPattern(key: string, pattern: EmailPattern): void
   /** Says how a question for forms works, by its key under `questions` in the package.json. */

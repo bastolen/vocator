@@ -11,11 +11,17 @@ import { ContactTimeline } from './timeline.tsx'
 let stop = () => {}
 afterEach(() => stop())
 
-const counts = { all: 9, people: 1, notes: 2, changes: 3, segments: 4, forms: 1, plugins: 0 }
+const counts = { all: 9, people: 1, notes: 2, changes: 3, segments: 4, emails: 2, forms: 1, plugins: 0 }
 
 function open(events: object[]) {
   vi.spyOn(window, 'fetch').mockImplementation(async (url) =>
-    Response.json(String(url).includes('/events') ? { events, more: false, counts } : []),
+    Response.json(
+      String(url).includes('/events')
+        ? { events, more: false, counts }
+        : String(url).includes('/emails/')
+          ? { ...{ name: 'Welcome', version: 2, to: 'anna@example.com' }, ...sentBefore }
+          : [],
+    ),
   )
   const place = document.body.appendChild(document.createElement('div'))
   const root = createRoot(place)
@@ -34,6 +40,8 @@ function open(events: object[]) {
     vi.restoreAllMocks()
   }
 }
+
+const sentBefore = { at: '2026-05-17T12:00:00Z', subject: 'Hi Anna', hides: false }
 
 let last = 0
 const event = (more: object) => ({
@@ -160,4 +168,35 @@ test('a form shows the answers, what changed, and a link to the entry', async ()
   expect(plain()).toContain('HealthHidden')
   // What a visitor wrote is never a link.
   expect(document.querySelectorAll('a')).toHaveLength(1)
+})
+
+test('says how it went with an email, and shows what someone got', async () => {
+  const email = { id: 'e', name: 'Welcome', version: 2, sent: 's' }
+  open([
+    event({ kind: 'email.sent', userName: 'Lotte Vermeer', details: { email } }),
+    event({ kind: 'email.waiting', details: { email, problem: 'limit' } }),
+    event({ kind: 'email.unclear', details: { email: { name: 'Offer' }, problem: 'timeout' } }),
+    event({
+      kind: 'email.held',
+      details: { email, held: { text: 'Is on holiday' }, plugin: 'Holidays' },
+    }),
+    event({
+      kind: 'email.failed',
+      details: { email, problem: 'address', plugin: 'Webshop', why: 'Order 1024' },
+    }),
+  ])
+  await expect.element(page.getByText('By Lotte Vermeer')).toBeVisible()
+  for (const words of [
+    ...['Email Welcome sent', 'Email Welcome not sent yet', 'Vocator tries again.'],
+    ...['Not clear whether email Offer is sent', 'nobody gets it twice', 'Email Welcome held back'],
+    ...['Is on holiday', 'Holidays', 'Email Welcome not sent', 'Webshop', 'Order 1024'],
+  ]) {
+    expect(plain()).toContain(words)
+  }
+  // Without the ID, this person may not see it.
+  expect(button(/^View email/).elements()).toHaveLength(1)
+  await button(/^View email .Welcome/).click()
+  await expect.element(page.getByText('Hi Anna')).toBeVisible()
+  const frame = page.getByTitle(/The email .*Welcome/).element()
+  expect(frame.getAttribute('src')).toBe('/auth/api/contacts/anna/emails/s/html')
 })

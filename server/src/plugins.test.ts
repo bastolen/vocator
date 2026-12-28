@@ -1126,6 +1126,73 @@ const event = {
   fields: [{ name: 'title', title: 'Event title', sample: 'Wheel throwing' }],
 }
 
+test('a plugin sends emails, fills in its own fields, and can hold an email back', async () => {
+  const server = `export default ({ router, allow, db, sendEmail, holdBackEmails, whenEmailSent, addMergeValues }) => {
+    const told = []
+    addMergeValues('event', () => ({ title: 'Throwing <clay>' }))
+    holdBackEmails(async (_db, { contactId }) => {
+      const { lastName } = await db.selectFrom('contacts').select('lastName').where('id', '=', contactId).executeTakeFirst()
+      return lastName === 'Away' ? { text: 'Is on holiday', texts: { nl: 'Is op vakantie' } } : undefined
+    })
+    whenEmailSent(async (email) => void told.push(email))
+    router.post('/send', allow('signed-in'), async (request, response) => {
+      response.json({ ...(await sendEmail(request.body)), told })
+    })
+  }`
+  const manifest = { vocator: { id: 'lessons', title: 'Lessons', mergeSources: [event] } }
+  addPlugin(pluginsDir, makePackage('lessons', manifest, server))
+  onTestFinished(() => removePlugin(pluginsDir, 'lessons'))
+  const mails: { to: string; subject: string; html: string }[] = []
+  const vocator = await startVocator({
+    ...{ db, pluginsDir },
+    // Signing in again sends one too.
+    sendMail: async (mail) => mail.to !== 'admin@example.com' && mails.push(mail),
+  })
+  onTestFinished(vocator.stop)
+  const send = await vocator.logInAsAdmin()
+  const read = async (path: string, init?: Parameters<typeof send>[1]) => {
+    const response = await send(`/auth/api${path}`, init)
+    expect(response.ok, await response.clone().text()).toBe(true)
+    return response.json()
+  }
+
+  const { id: emailId } = await read('/emails', { json: { name: 'Reminder' } })
+  const { draft, revision } = await read(`/emails/${emailId}`)
+  const text = [{ type: 'field', field: 'event:title', fallback: '' }]
+  const content = { ...draft, subject: text, blocks: [{ id: 'a', type: 'heading', text }] }
+  const to = 'b'.repeat(32)
+  const json = { name: 'Reminder', content, from: [revision], to }
+  await read(`/emails/${emailId}`, { method: 'PUT', json })
+  await read(`/emails/${emailId}/publish`, { json: { revision: to, note: '' } })
+
+  const person = async (email: string, lastName: string) =>
+    (await read('/contacts', { json: { email, lastName } })).id
+  const contactId = await person('course@example.com', 'Here')
+  const order = { contactId, emailId, why: 'Course 12', once: 'course-12' }
+  const sent = await read('/plugins/lessons/send', { json: order })
+  expect(sent).toMatchObject({ status: 'sent' })
+  expect(sent.told).toEqual([
+    { id: sent.id, contactId, emailId, name: 'Reminder', version: 1, source: 'plugin:lessons' },
+  ])
+  expect((await read('/plugins/lessons/send', { json: order })).id).toBe(sent.id)
+  expect(mails).toHaveLength(1)
+  expect(mails[0]!.subject).toBe('Throwing <clay>')
+  expect(mails[0]!.html).toContain('Throwing &#60;clay&#62;')
+  const first = async (id: string) => (await read(`/contacts/${id}/events?only=emails`)).events[0]
+  expect(await first(contactId)).toMatchObject({
+    ...{ kind: 'email.sent', details: { plugin: 'Lessons', why: 'Course 12' } },
+  })
+
+  const away = await person('away@example.com', 'Away')
+  const held = await read('/plugins/lessons/send', { json: { contactId: away, emailId } })
+  expect(held.status).toBe('held')
+  expect(mails).toHaveLength(1)
+  expect(await first(away)).toMatchObject({
+    kind: 'email.held',
+    details: { plugin: 'Lessons', held: { text: 'Is on holiday', texts: { nl: 'Is op vakantie' } } },
+  })
+}, 30_000)
+
 test('a plugin adds a source of merge tags, and emails know when it is gone', async () => {
   addPlugin(
     pluginsDir,

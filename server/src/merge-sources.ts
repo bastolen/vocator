@@ -38,8 +38,8 @@ const readySamples: Record<string, string> = { city: 'Utrecht', country: 'NL', l
 const samples: Record<Exclude<ContactField['type'], 'choice' | 'choices' | 'number'>, string> = {
   text: 'Example',
   'long-text': 'An example of a longer text.',
-  date: '1990-05-17',
-  'date-time': '2026-05-17 14:30',
+  date: '17 May 1990',
+  'date-time': '17 May 2026, 14:30',
   'yes-no': 'Yes',
   email: 'noor@example.com',
   phone: '+31 20 794 0000',
@@ -60,16 +60,39 @@ function fromField({ name, title, type, options, least }: ContactField): MergeFi
   return [{ id, title, titles: {}, sample }]
 }
 
-/** All sources: contacts, and then those of plugins that run now. */
+/** What belongs to one email that someone gets. */
+export const viewLink = 'email:view_online_link'
+const email = (publicUrl: string): MergeSource => ({
+  ...{ id: 'email', title: 'This email', titles: { nl: 'Deze e-mail' } },
+  fields: [
+    {
+      ...{ id: viewLink, title: 'View online link', titles: { nl: 'Link naar de online versie' } },
+      sample: viewAddress(publicUrl, exampleCode),
+    },
+  ],
+})
+
+/** The page with an email as someone got it. */
+export const viewAddress = (publicUrl: string, code: string) =>
+  `${publicUrl.replace(/\/$/, '')}/v/${code}`
+/** For previews and tests, which nobody can open online. */
+export const exampleCode = 'example'
+
+/** All sources: contacts, the email itself, and then those of plugins that run now. */
 export async function readSources(
   db: Kysely<Database>,
   ofPlugins: MergeSource[],
+  publicUrl = '',
 ): Promise<MergeSource[]> {
   const own = standard.map(([name, title, nl, sample]) => ({
     ...{ id: `contact:${name}`, title, titles: { nl }, sample },
   }))
   const fields = [...own, ...(await readFields(db)).flatMap(fromField)]
-  return [{ id: 'contact', title: 'Contact', titles: { nl: 'Contact' }, fields }, ...ofPlugins]
+  return [
+    { id: 'contact', title: 'Contact', titles: { nl: 'Contact' }, fields },
+    email(publicUrl),
+    ...ofPlugins,
+  ]
 }
 
 /** What a merge tag can be, to find those that are not. */
@@ -85,8 +108,12 @@ export async function readKnown(
 }
 
 /** The made-up person of previews and tests. */
-export async function readSample(db: Kysely<Database>, ofPlugins: MergeSource[]): Promise<Person> {
-  const sources = await readSources(db, ofPlugins)
+export async function readSample(
+  db: Kysely<Database>,
+  ofPlugins: MergeSource[],
+  publicUrl: string,
+): Promise<Person> {
+  const sources = await readSources(db, ofPlugins, publicUrl)
   return Object.fromEntries(
     sources.flatMap(({ fields }) => fields.map(({ id, sample }) => [id, sample])),
   )

@@ -17,7 +17,7 @@ const mostText = 10_000
 
 export const Note = z.object({ text: Words(mostText).pipe(z.string().trim().min(1)) })
 const Filter = z.object({
-  only: z.enum(['people', 'notes', 'changes', 'segments', 'forms', 'plugins']).optional(),
+  only: z.enum(['people', 'notes', 'changes', 'segments', 'emails', 'forms', 'plugins']).optional(),
   /** A longer list is always the whole list, so nothing is in it twice after a change. */
   limit: z.coerce.number().int().min(1).max(10_000).default(25),
 })
@@ -30,6 +30,7 @@ const choices = {
   notes: sql<SqlBool>`kind = 'note'`,
   changes: sql<SqlBool>`kind like 'contact.%'`,
   segments: sql<SqlBool>`kind like 'segment.%'`,
+  emails: sql<SqlBool>`kind like 'email.%'`,
   forms: sql<SqlBool>`kind = 'form.sent'`,
   plugins: sql<SqlBool>`kind like '%:%'`,
 }
@@ -96,7 +97,9 @@ export function timelineRouter({ db, allow, rules }: Options) {
         ? withForm(withImport(withoutHidden(details, fields), imports), entries)
         : event.kind === 'segment.joined'
           ? withImport(details, imports)
-          : details,
+          : event.kind.startsWith('email.')
+            ? withEmail(details, user)
+            : details,
       /** What someone filled in, for who may see entries. */
       answers: event.kind === 'form.sent' ? entries.get((details as ContactChanges).form!.entry) : undefined,
       /** The name of the other contact, for who may see it. */
@@ -195,12 +198,19 @@ async function importsToOpen(db: Kysely<Database>, user: User, ids: string[]) {
 interface Links {
   import?: { id?: string; name: string }
   form?: { id?: string; name: string; entry?: string }
+  email?: { id?: string; name: string; version?: number; sent?: string }
 }
 
 /** Leaves out the ID of an import that this person cannot open. */
 const withImport = (details: Links, open: Set<string>) =>
   details.import?.id && !open.has(details.import.id)
     ? { ...details, import: { name: details.import.name } }
+    : details
+
+/** Leaves out the IDs for who cannot open the email and what this person got. */
+const withEmail = (details: Links, user: User) =>
+  details.email && !user.may('emails.view')
+    ? { ...details, email: { name: details.email.name } }
     : details
 
 /** The answers of the entries that are still there, for who may see those. */

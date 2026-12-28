@@ -21,6 +21,7 @@ const roles: { name: string; description: string; permissions: Permissions }[] =
       ...{ 'duplicates.view': 'all', 'duplicates.edit': 'all', 'duplicates.delete': 'all' },
       ...{ 'segments.view': 'all', 'segments.edit': 'all', 'segments.delete': 'all' },
       ...{ 'emails.view': 'all', 'emails.edit': 'all', 'emails.delete': 'all' },
+      'emails.send': 'all',
       ...{ 'patterns.view': 'all', 'patterns.edit': 'all', 'patterns.delete': 'all' },
       ...{ 'forms.view': 'all', 'forms.edit': 'all', 'forms.delete': 'all' },
       ...{ 'entries.view': 'all', 'entries.edit': 'all', 'entries.delete': 'all' },

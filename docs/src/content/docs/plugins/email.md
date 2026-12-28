@@ -1,9 +1,60 @@
 ---
 title: Email
-description: Add a service that Vocator can send its emails with.
+description: Send emails to contacts, hold them back, or add a service that sends them.
 sidebar:
   order: 6
 ---
+
+## Send an email to a contact
+
+`sendEmail` sends a published email right away, with the details of the contact:
+
+```ts title="src/server.ts"
+const { id, status } = await sendEmail({
+  contactId,
+  emailId,
+  why: 'Order 1024',
+  once: 'order-1024',
+})
+```
+
+- `why` is in the timeline of the contact, next to the name of your plugin.
+- With `once`, the same text never sends a second email. Use it when your code can run twice for one thing.
+- Call it after your own transaction, because an email cannot be taken back.
+
+| `status` | What it means |
+| --- | --- |
+| `sent` | The mail service took it |
+| `waiting` | It did not work now. Vocator [tries again](../install/commands.md#send-emails-that-wait) for a day |
+| `failed` | It did not work, and `problem` says why |
+| `held` | A plugin held it back |
+| `unclear` | Nobody knows whether it went out, so Vocator does not send it again |
+| `sending` | With the same `once`, another request is busy with it |
+
+## Hold an email back
+
+`holdBackEmails` looks at every email to a contact right before it goes out, whoever sends it. Give a reason to stop it:
+
+```ts title="src/server.ts"
+holdBackEmails(async (db, { contactId, emailId, name, version, source }) => {
+  if (await isOnHoliday(db, contactId)) {
+    return { text: 'Is on holiday', texts: { nl: 'Is op vakantie' } }
+  }
+})
+```
+
+The reason is in the timeline, with the name of your plugin. Vocator does not send that email later. After an error or
+ten seconds, the email waits and Vocator tries again, so nothing goes out that you wanted to stop.
+
+## Do something after an email
+
+```ts title="src/server.ts"
+whenEmailSent(async ({ contactId, name, version }) => { … })
+```
+
+It runs after the mail service took the email. An error in it goes to the log, and changes nothing for the email.
+
+## Add a service
 
 A plugin can add a service to the page [Email](../use/email.md), next to those of Vocator. Vocator
 makes the form, checks and encrypts the settings, and sends the test email. You only send:
@@ -22,11 +73,11 @@ const plugin: ServerPlugin = ({ addMailProvider }) => {
         secret: true,
       },
     },
-    async send({ key }, { from, to, subject, html, text, attachments }) {
+    async send({ key }, { from, to, replyTo, subject, html, text, attachments }) {
       const response = await fetch('https://api.example.com/send', {
         method: 'POST',
         headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
-        body: JSON.stringify({ from, to, subject, html, text, attachments }),
+        body: JSON.stringify({ from, to, replyTo, subject, html, text, attachments }),
       })
       if (response.status === 401) {
         throw Object.assign(new Error('Example Mail refuses the key'), { problem: 'key' })
@@ -45,10 +96,13 @@ const plugin: ServerPlugin = ({ addMailProvider }) => {
 | `hint` and `hints` | A line under the field |
 | `pattern` | What the text has to look like |
 | `secret` | Encrypts it, and never sends it to a browser |
-| `send` | Sends one email. When it throws an error, the email was not sent |
+| `send` | Sends one email. When it throws an error, the email was not sent. `replyTo` is where answers go, and can be empty |
 
 A `problem` on the error makes Vocator say what to do. It can be `offline`, `key`, `access`, `sender`,
 `recipient`, `limit` or `refused`. Vocator does not show the message of the error.
+
+After `offline` and `limit`, Vocator sends an email to a contact again later. When your service may have taken the email
+but did not answer, add `maybeSent: true` to the error too. Vocator then never sends it twice.
 
 :::caution
 These emails have links to sign in with. Turn off the tracking of clicks, only send over `https://`,

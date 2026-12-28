@@ -105,7 +105,7 @@ async function publish(address: string) {
 }
 
 const preview = (id: string, version?: string): Promise<string> =>
-  answer(send(`${emails}/${id}/preview${version ? `?version=${version}` : ''}`))
+  answer(send(`${emails}/${id}/preview?person=sample${version ? `&version=${version}` : ''}`))
 
 async function upload(): Promise<{ id: string; path: string }> {
   const picture = sharp({ create: { width: 60, height: 40, channels: 3, background: '#4a0d2b' } })

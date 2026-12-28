@@ -71,6 +71,25 @@ export const pageHeaders = (styles: string) => ({
 })
 
 /**
+ * For an email in the browser of who got it. Its links work and open next to it, and its pictures can
+ * come from another website, as in an email program. The address is secret, so it goes nowhere.
+ */
+export const viewHeaders = {
+  'Content-Security-Policy': [
+    "default-src 'none'",
+    "img-src 'self' https: data:",
+    "style-src 'unsafe-inline'",
+    "base-uri 'none'",
+    "form-action 'none'",
+    "frame-ancestors 'none'",
+    'sandbox allow-popups allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation',
+  ].join('; '),
+  'Referrer-Policy': 'no-referrer',
+  'Cache-Control': 'private, no-store',
+  'X-Robots-Tag': 'noindex, nofollow, noarchive',
+}
+
+/**
  * For a picture, which everyone may load from everywhere. Someone uploaded it, so a browser that
  * opens it on its own may do nothing else with it.
  */

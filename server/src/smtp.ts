@@ -1,3 +1,4 @@
+import { PassThrough } from 'node:stream'
 import nodemailer from 'nodemailer'
 import { z } from 'zod'
 import { fail } from './errors.ts'
@@ -118,7 +119,7 @@ export const smtp: MailService<{ url: { env: string; rule: typeof SmtpUrl; secre
     return { url: write(server) }
   },
 
-  send({ url: { host, port, security, user, password } }, mail) {
+  async send({ url: { host, port, security, user, password } }, mail) {
     // These emails have links to log in with, so nobody on the way may read them.
     const local = isThisComputer(host)
     const transport = nodemailer.createTransport({
@@ -132,7 +133,33 @@ export const smtp: MailService<{ url: { env: string; rule: typeof SmtpUrl; secre
       greetingTimeout: 10_000,
       socketTimeout: 40_000,
     })
-    return transport.sendMail(mail)
+    let handedOver = false
+    transport.use('stream', ({ message }, done) => {
+      message.transform(
+        () =>
+          new PassThrough({
+            flush(done) {
+              handedOver = true
+              done()
+            },
+          }),
+      )
+      done()
+    })
+    try {
+      return await transport.sendMail(mail)
+    } catch (error) {
+      const { responseCode } = error as { responseCode?: number }
+      // The server had the email and then said nothing, so nobody knows whether it goes on.
+      throw Object.assign(error as Error, { maybeSent: handedOver && !responseCode })
+    }
+  },
+
+  isForNow(error) {
+    const { responseCode } = error as { responseCode?: number }
+    // Many servers refuse the first email of a new sender with a 4xx, and take it a bit later.
+    if (responseCode) return responseCode < 500
+    return ['unreachable', 'timeout', 'tls'].includes(this.problemOf(error))
   },
 
   problemOf(error): MailProblem {

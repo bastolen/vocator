@@ -412,7 +412,8 @@ A field with one or more choices is in the list twice. `{{contact:country}}` sho
 ### Sensitive fields
 
 You can use a [sensitive field](contact-fields.md#required-unique-searchable-and-sensitive) in an email. The
-**Preview** and a test never show the value of a real contact, but an example.
+contact gets the real value. A colleague without **See sensitive fields** sees •••• in its place, in the
+**Preview** for a contact and in an email that was sent. A test has an example.
 
 ### When it is empty
 
@@ -470,8 +471,9 @@ Under **Versions** you can:
 
 ## Look at it first
 
-**Preview** shows the draft or a version, as wide as on a computer or a phone. The personal fields are
-filled in for a made-up person, or for someone you know nothing about. Links do not open in the preview.
+**Preview** shows the draft or a version, as wide as on a computer or a phone. It starts with the merge tags
+themselves. Under **Filled in for** you choose who to fill in: a contact that you search for, a made-up person, or
+someone you know nothing about. Links do not open in the preview.
 
 **Copy the HTML** copies the whole email. Each personal field then has the words for when it is empty.
 
@@ -483,7 +485,30 @@ with “[Test]”, and the personal fields are filled in for the made-up person.
 You can send 20 tests in an hour. It only works when Vocator has a
 [mail server](../install/settings.md).
 
+## Send it to a contact
+
+Open the [contact](contacts.md) and choose **Send email**. Choose an email, look at what this person gets, and choose
+**Send now**. You need the permission **Send** for emails.
+
+- Only emails with a published version are in the list. The contact gets the newest version at the moment of sending.
+- When the mail service does not take it for now, Vocator tries again for a day, with longer pauses each time. For
+  this, the command [`email:send`](../install/commands.md#send-emails-that-wait) has to run on the server.
+- When it is not clear whether an email was sent, such as when the mail service did not answer, Vocator does not send
+  it again by itself. So nobody gets it twice.
+
+The [timeline](contacts.md#timeline-and-notes) of the contact says how it went and which version it was. **View email**
+there shows what this person got, also after you change or delete the email.
+
+### A link to the email in the browser
+
+Some inboxes do not show an email well. Put `{{email:view_online_link}}` in the text, in the address of a button or
+link, or in your own code. It becomes the address of a page with exactly the email that this person got.
+
+Anyone with that address can see the email, so it is long and nobody can guess it. Search engines leave the page out.
+After you delete the contact, the page is gone. In a preview and a test, the link opens an example.
+
 ## Copy or delete
 
 The menu with the three dots has **Make a copy** and **Delete**. A copy starts with the draft and has no
-versions. When you delete an email, all its versions go too. You cannot undo that.
+versions. When you delete an email, all its versions go too. You cannot undo that. What contacts already got stays
+in their timeline.

@@ -27,7 +27,7 @@ export const mailjet: MailProvider<'key' | 'secret'> = {
     },
   },
 
-  async send({ key, secret }, { from, to, subject, html, text, attachments }) {
+  async send({ key, secret }, { from, to, replyTo, subject, html, text, attachments }) {
     const headers = {
       authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString('base64')}`,
       'content-type': 'application/json',
@@ -37,6 +37,7 @@ export const mailjet: MailProvider<'key' | 'secret'> = {
         {
           From: { Email: ascii(from.address), ...(from.name && { Name: from.name }) },
           To: [{ Email: ascii(to) }],
+          ...(replyTo && { ReplyTo: { Email: ascii(replyTo) } }),
           // Mailjet refuses a longer one.
           Subject: subject.slice(0, 255),
           HTMLPart: html,

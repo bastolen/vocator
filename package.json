@@ -10,6 +10,7 @@
   "scripts": {
     "dev": "node server/src/containers.ts && pnpm --filter @vocator/emails build && pnpm --parallel --filter @vocator/server --filter @vocator/web --filter @vocator/emails dev",
     "admin:create": "node --import ./server/src/development-database.ts server/src/cli.ts admin:create",
+    "email:send": "node --import ./server/src/development-database.ts server/src/cli.ts email:send",
     "segment:update": "node --import ./server/src/development-database.ts server/src/cli.ts segment:update",
     "bulk-change:run": "node --import ./server/src/development-database.ts server/src/cli.ts bulk-change:run",
     "duplicate:find": "node --import ./server/src/development-database.ts server/src/cli.ts duplicate:find",
