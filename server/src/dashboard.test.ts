@@ -440,3 +440,28 @@ test('form entries show the newest ones, and a contact only to who may see it', 
   expect(data[0]).toMatchObject({ form: { id: formId, name: 'Open day' } })
   expect(JSON.stringify(data)).not.toContain('wheelchair')
 })
+
+test('the graph also knows on which days a broadcast went out', async () => {
+  const day = await db
+    .insertInto('broadcasts')
+    .values({
+      ...{ id: crypto.randomUUID(), name: 'News', segments: '[]', without: '[]' },
+      ...{ way: 'background', status: 'sent' },
+      ...{ userName: 'Robin', startAt: new Date(), startedAt: new Date() },
+    } as never)
+    .returning(['id', 'startedAt'])
+    .executeTakeFirstOrThrow()
+  const { id: contactId } = await db
+    .insertInto('contacts')
+    .values({ firstName: 'Ada', fields: '{}' })
+    .returning('id')
+    .executeTakeFirstOrThrow()
+  const source = JSON.stringify({ type: 'user', id: crypto.randomUUID(), name: 'Robin' })
+  for (const status of ['sent', 'failed']) {
+    const code = crypto.randomUUID()
+    const row = { contactId, name: 'News', status, code, broadcastId: day.id, source }
+    await db.insertInto('sentEmails').values(row as never).execute()
+  }
+  const { data } = await count(admin, 'sends')
+  expect(data).toEqual({ days: [{ day: expect.stringMatching(/^\d{4}-\d\d-\d\d$/), emails: 1 }] })
+})

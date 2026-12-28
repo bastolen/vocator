@@ -4,6 +4,7 @@ import { useWide } from '../use-phone.ts'
 import { Advanced } from './advanced.tsx'
 import type { Content, Draft, Email } from './draft.ts'
 import { InboxCard } from './inbox-card.tsx'
+import { ResultsSummary } from './results.tsx'
 import { SenderOf } from './sender.tsx'
 import { UtmTags } from './utm-tags.tsx'
 import { emailWords } from './words.ts'
@@ -34,7 +35,7 @@ export function Details({
     draft.change({ content: { ...draft.get().content, ...change } })
   const { subject, preview, replyTo = '' } = content
   const inbox = <InboxCard {...{ email, revision, content }} />
-  return (
+  const form = (
     <div className="grid items-start gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,400px)]">
       {!wide && inbox}
       <Stack gap="large">
@@ -89,6 +90,14 @@ export function Details({
       </Stack>
       {wide && <div className="sticky top-6">{inbox}</div>}
     </div>
+  )
+  if (!email.wasSent) return form
+  return (
+    <Stack gap="large">
+      <ResultsSummary email={email} />
+      <hr className="border-line" />
+      {form}
+    </Stack>
   )
 }
 

@@ -212,6 +212,9 @@ show rules of a theme for all elements of one kind, such as `h1 { }`. The previe
   [Email](email.md).
 - **Reply-to address:** when someone answers the email, the answer goes to the address of the sender. For another
   address, write it here.
+- **Advanced:** how [opens and clicks](#results) count for this email.
+
+After you sent the email, the page starts with its [results](#results).
 
 ## Marketing or service
 
@@ -610,6 +613,41 @@ such as with a wrong key, and when who planned it may not send emails any more. 
 paused broadcast. When the mail service takes no more for now, the broadcast goes on by itself later.
 
 An email or segment cannot be deleted while a broadcast still needs it.
+
+## Results
+
+Once an email went out, the tab **Results** says what people did with it, for everything together or for one broadcast:
+how many people opened it, clicked and unsubscribed, which links they clicked, and who did. The graph has the first time
+that each person opened or clicked, for each hour, day or week. The numbers above it are always of the whole time.
+
+You need the permission **See** for emails. The list of people only has the contacts that your role lets you see.
+
+### Clicks
+
+A link to a website goes through your Vocator, which counts the click and sends the person on. With a merge tag in the
+address, the results show the tag and not what was filled in.
+
+These do not count:
+
+- the links to unsubscribe and to view the email in the browser
+- links in a test or a preview
+- clicks of someone who is signed in to this Vocator in the same browser
+- clicks of programs that check links, such as virus scanners. Vocator recognizes them when they say what they are, or
+  when they follow several links within seconds. The timeline and the results show them apart
+
+Untick **Follow clicks** under **Advanced** in the [details](#details-of-an-email) to have links go straight to the
+website.
+
+### Opens
+
+An email has a very small picture in it, and loading it counts as an open. A click also counts as one. To view the email
+in the browser does not. See it as an estimate: some inboxes load all pictures by themselves, and others load none.
+
+Under **Advanced**, choose whether opens count per person, only in the totals or not at all. With only totals, Vocator
+does not keep who opened the email, also not in the database. An open counts for 90 days.
+
+A change counts for emails that go out after you [publish](#publish-a-version) it. Vocator never keeps the IP address or
+the device of who opens or clicks.
 
 ## Copy or delete
 

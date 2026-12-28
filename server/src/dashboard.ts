@@ -185,11 +185,11 @@ export function createDashboard({ db, allow, timeZone, parts, attention, ...opti
     ({ permission }: Source) =>
       !permission || user.may(permission)
 
-  /** The parts that this person may see, in the default order. The first source is for the bar. */
+  /** The parts that this person may see, in the default order. The first two sources are for the bar. */
   const availableTo = (user: User) => [
     ...(attention.some(isFor(user)) ? [{ id: 'attention', isDefault: true }] : []),
     ...parts
-      .slice(1)
+      .slice(2)
       .filter(isFor(user))
       .map(({ id, isDefault = true }) => ({ id, isDefault })),
   ]

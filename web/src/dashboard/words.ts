@@ -12,6 +12,8 @@ const en = {
   graphTitle: 'New contacts',
   today: 'Today',
   import: 'Import',
+  email: 'Email',
+  emailsSent: (shown: string) => `${shown} sent`,
   contacts: (count: number, shown: string) =>
     plural('en', count, { one: `${shown} contact`, other: `${shown} contacts` }),
   noContacts: 'There are no contacts here yet. New ones will show up here.',
@@ -100,6 +102,8 @@ const nl: typeof en = {
   graphTitle: 'Nieuwe contacten',
   today: 'Vandaag',
   import: 'Import',
+  email: 'E-mail',
+  emailsSent: (shown) => `${shown} verstuurd`,
   contacts: (count, shown) =>
     plural('nl', count, { one: `${shown} contact`, other: `${shown} contacten` }),
   noContacts: 'Er zijn hier nog geen contacten. Nieuwe contacten verschijnen hier.',

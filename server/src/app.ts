@@ -99,6 +99,7 @@ import { segmentsRouter } from './segments.ts'
 import { createEmailClicks } from './email-clicks.ts'
 import { openFollowing } from './email-following.ts'
 import { createPacer, openPace } from './email-pace.ts'
+import { emailResultsRouter } from './email-results.ts'
 import { createSending } from './sending.ts'
 import { openUnsubscribeLines } from './unsubscribe-line.ts'
 import { unsubscribeRouter } from './unsubscribe-page.ts'
@@ -340,6 +341,7 @@ export async function createApp({
   // Plugins start later, and add their blocks then.
   const maker = { publicUrl, plugins: createPluginBlocks() }
   api.use('/emails', emailsRouter({ db, allow, maker, mail, timeZone: zone, lineFor, following: following.current }))
+  api.use('/emails', emailResultsRouter({ db, allow, timeZone: zone }))
   const pacer = createPacer(db, pace.current)
   const sending = createSending({ db, maker, mail, timeZone: zone, lineFor, pacer, following: following.current })
   const broadcasts = createBroadcasts({ db, allow, rules, mail, sending, pace: pace.current })

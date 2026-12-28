@@ -28,6 +28,8 @@ import { EmailMenu } from './email-menu.tsx'
 import { State } from './emails-page.tsx'
 import { KindOf } from './kind.tsx'
 import { useMergeSources } from './merge-fields.ts'
+import { Results } from './results.tsx'
+import { resultWords } from './results-words.ts'
 import { Send } from './send.tsx'
 import { sendWords } from './send-words.ts'
 import { NotSaved, useLeave, useSay } from './not-saved.tsx'
@@ -36,7 +38,7 @@ import { Versions } from './versions.tsx'
 import { emailWords } from './words.ts'
 import { Write } from './write.tsx'
 
-type Tab = 'details' | 'editor' | 'preview' | 'versions' | 'send'
+type Tab = 'details' | 'editor' | 'preview' | 'versions' | 'send' | 'results'
 
 interface Props {
   email: Email
@@ -96,6 +98,7 @@ function useTab(first: Tab) {
 function ReadEmail({ email, canEmail }: Props) {
   const text = useWords(emailWords)
   const send = useWords(sendWords)
+  const results = useWords(resultWords)
   const navigate = useNavigate()
   const { tab, which, go } = useTab('preview')
   const back = useBack()
@@ -115,15 +118,20 @@ function ReadEmail({ email, canEmail }: Props) {
       <Tabs
         label={text.parts}
         more
-        value={tab === 'versions' || tab === 'send' ? tab : 'preview'}
+        value={['versions', 'send', 'results'].includes(tab) ? tab : 'preview'}
         onChange={(tab) => go(tab)}
         tabs={[
           { id: 'preview', title: text.preview },
           { id: 'versions', title: text.versions, count: versions.length },
           { id: 'send', title: send.send },
+          ...(email.wasSent || tab === 'results'
+            ? [{ id: 'results' as const, title: results.results }]
+            : []),
         ]}
       >
-        {tab === 'send' ? (
+        {tab === 'results' ? (
+          <Results email={email} />
+        ) : tab === 'send' ? (
           <Send email={email} canEmail={canEmail} />
         ) : tab === 'versions' ? (
           <Versions
@@ -148,6 +156,7 @@ function ReadEmail({ email, canEmail }: Props) {
 function EditEmail({ email, reload, canEmail }: Props) {
   const text = useWords(emailWords)
   const send = useWords(sendWords)
+  const results = useWords(resultWords)
   const { number } = useLanguage()
   const navigate = useNavigate()
   const { tab, which, go } = useTab('details')
@@ -284,9 +293,13 @@ function EditEmail({ email, reload, canEmail }: Props) {
           { id: 'preview', title: text.preview },
           { id: 'versions', title: text.versions, count: versions.length },
           { id: 'send', title: send.send },
+          ...(email.wasSent || tab === 'results'
+            ? [{ id: 'results' as const, title: results.results }]
+            : []),
         ]}
       >
         {tab === 'send' && <Send email={email} canEmail={canEmail} />}
+        {tab === 'results' && <Results email={email} />}
         {tab === 'details' && (
           <Details {...{ email, draft, content, errorOf }} {...state} />
         )}

@@ -1,0 +1,81 @@
+import { plural } from '@vocator/ui-kit'
+
+const en = {
+  results: 'Results',
+  which: 'Which emails',
+  allSends: 'All emails',
+  period: 'Period of the graph',
+  periods: { '7': '7 days', '30': '30 days', all: 'All' },
+  seeAll: 'See all results',
+  sent: 'Sent',
+  opened: 'Opened',
+  clicked: 'Clicked',
+  notCounted: 'Not counted',
+  broadcasts: (count: number, shown: string) =>
+    plural('en', count, { one: '1 broadcast', other: `${shown} broadcasts` }),
+  single: (shown: string) => `${shown} to one person`,
+  ofSent: (part: string) => `${part} of sent`,
+  ofFollowed: (part: string, shown: string) => `${part} of the ${shown} that are counted`,
+  unsubscribed: 'Unsubscribed',
+  notSent: 'Not sent',
+  automatic: 'Automatic clicks',
+  automaticHint: 'Programs that check links, such as virus scanners. They are not in the results.',
+  graph: 'How many people opened and clicked for the first time',
+  sentMark: (shown: string) => `${shown} sent`,
+  nothing: 'Nothing was sent yet',
+  nothingText: 'You will see here what people did with this email.',
+
+  links: 'Links',
+  noLinks: 'Nobody clicked a link yet.',
+  link: 'Link',
+  people: 'People',
+  clicks: 'Clicks',
+
+  whoTitle: 'People',
+  show: 'Show',
+  everyone: 'Everyone',
+  contact: 'Contact',
+  noPeople: 'There is nobody here.',
+  more: 'Show more',
+}
+
+const nl: typeof en = {
+  results: 'Resultaten',
+  which: 'Welke e-mails',
+  allSends: 'Alle e-mails',
+  period: 'Periode van de grafiek',
+  periods: { '7': '7 dagen', '30': '30 dagen', all: 'Alles' },
+  seeAll: 'Alle resultaten bekijken',
+  sent: 'Verstuurd',
+  opened: 'Geopend',
+  clicked: 'Geklikt',
+  notCounted: 'Niet geteld',
+  broadcasts: (count, shown) =>
+    plural('nl', count, { one: '1 broadcast', other: `${shown} broadcasts` }),
+  single: (shown) => `${shown} naar één persoon`,
+  ofSent: (part) => `${part} van verstuurd`,
+  ofFollowed: (part, shown) => `${part} van de ${shown} die geteld worden`,
+  unsubscribed: 'Uitgeschreven',
+  notSent: 'Niet verstuurd',
+  automatic: 'Automatische klikken',
+  automaticHint: 'Programma’s die links controleren, zoals virusscanners. Ze tellen niet mee in de resultaten.',
+  graph: 'Hoeveel mensen voor het eerst openden en klikten',
+  sentMark: (shown) => `${shown} verstuurd`,
+  nothing: 'Er is nog niets verstuurd',
+  nothingText: 'Je ziet hier wat mensen met deze e-mail deden.',
+
+  links: 'Links',
+  noLinks: 'Nog niemand heeft op een link geklikt.',
+  link: 'Link',
+  people: 'Mensen',
+  clicks: 'Klikken',
+
+  whoTitle: 'Mensen',
+  show: 'Tonen',
+  everyone: 'Iedereen',
+  contact: 'Contact',
+  noPeople: 'Hier is niemand.',
+  more: 'Meer tonen',
+}
+
+export const resultWords = { en, nl }
