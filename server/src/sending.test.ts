@@ -263,7 +263,7 @@ test('two servers never send the same email', async () => {
   whileSending = () => new Promise((resolve) => setTimeout(resolve, 50))
   const quiet = { log() {}, error() {} }
   const { signal } = new AbortController()
-  await Promise.all([1, 2, 3].map(() => vocator.app.sending.run(signal, quiet)))
+  await Promise.all([1, 2, 3].map(() => vocator.app.broadcasts.run(signal, quiet)))
   expect(mails).toHaveLength(1)
 })
 

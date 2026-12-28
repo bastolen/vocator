@@ -28,7 +28,7 @@ export interface TabsProps<T extends string> {
   onChange: (id: T) => void
   /** The top edge of a panel, with tabs of the same width. `SidePanel` does this for its own tabs. */
   edge?: boolean
-  /** For tabs that people make themselves: the ones that do not fit go into a menu at the end. */
+  /** For more than a few tabs: the ones that do not fit go into a menu at the end. */
   more?: boolean
   /** What belongs to the chosen tab. */
   children?: ReactNode

@@ -6,7 +6,7 @@ import { record } from './activity.ts'
 import { addEvents, type ContactChanges } from './contact-events.ts'
 import { checkOwner, isOneOf, Matching, matching, noContact, TagNames } from './contacts.ts'
 import { fail } from './errors.ts'
-import { createUser, notAllowed } from './permissions.ts'
+import { findUser, notAllowed } from './permissions.ts'
 import type { PluginRules } from './rule-query.ts'
 import { isRunning } from './run-once.ts'
 import { recountGone } from './segment-uses.ts'
@@ -468,17 +468,4 @@ async function changeTags(
     ) one join tags on tags.id = tag_id
     order by contact_id, lower(tags.name)`.execute(db)
   return rows
-}
-
-/** Someone who can sign in, with what their role lets them do now. */
-export async function findUser(db: Kysely<Database>, id: string) {
-  const user = await db
-    .selectFrom('users')
-    .innerJoin('roles', 'roles.id', 'users.roleId')
-    .select(['users.id', 'users.name', 'users.email', 'users.roleId'])
-    .select(['roles.name as role', 'roles.admin', 'roles.permissions'])
-    .where('users.id', '=', id)
-    .where('users.active', '=', true)
-    .executeTakeFirst()
-  return user && createUser(user)
 }

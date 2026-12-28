@@ -109,6 +109,12 @@ const en = {
       'A segment has a rule about an option that you remove. Change that segment first.',
     'no-segment': 'This segment does not exist any more.',
     'segment-name-taken': 'There is already a segment with this name.',
+    'segment-in-broadcast':
+      'A broadcast that did not start yet uses this segment, so you cannot delete it.',
+    'email-in-broadcast': 'Stop the broadcast of this email before you delete it.',
+    'no-broadcast': 'This broadcast does not exist.',
+    'moment-past': 'Choose a moment that is still to come.',
+    'moment-far': 'Choose a moment within a year.',
     'bad-pace': 'Fill in a whole number from 1 to 1,000.',
     'segment-in-use': 'Another segment has a rule about this one, so you cannot delete it.',
     'segment-circle':
@@ -843,6 +849,12 @@ const nl: typeof en = {
       'Een segment heeft een regel over een optie die je verwijdert. Wijzig eerst dat segment.',
     'no-segment': 'Dit segment bestaat niet meer.',
     'segment-name-taken': 'Er is al een segment met deze naam.',
+    'segment-in-broadcast':
+      'Een broadcast die nog niet is begonnen gebruikt dit segment, dus je kunt het niet verwijderen.',
+    'email-in-broadcast': 'Stop de broadcast van deze e-mail voordat je hem verwijdert.',
+    'no-broadcast': 'Deze broadcast bestaat niet.',
+    'moment-past': 'Kies een moment dat nog moet komen.',
+    'moment-far': 'Kies een moment binnen een jaar.',
     'bad-pace': 'Vul een heel getal in van 1 tot 1.000.',
     'segment-in-use':
       'Een ander segment heeft een regel over dit segment, dus je kunt het niet verwijderen.',

@@ -36,6 +36,7 @@ import { coreAttention, coreParts } from './dashboard-parts.ts'
 import { campaignsRouter, startSources } from './campaigns.ts'
 import { createCampaignSteps } from './campaign-steps.ts'
 import { openCountry } from './default-country.ts'
+import { createBroadcasts } from './broadcasts.ts'
 import { createBulkChanges, type ContactActions } from './bulk-changes.ts'
 import { checkFew, checkSomeContacts, type PluginWays, type Way } from './duplicates.ts'
 import { duplicatesRouter } from './duplicates-routes.ts'
@@ -327,6 +328,8 @@ export async function createApp({
   api.use('/emails', emailsRouter({ db, allow, maker, mail, timeZone: zone, lineFor }))
   const pacer = createPacer(db, pace.current)
   const sending = createSending({ db, maker, mail, timeZone: zone, lineFor, pacer })
+  const broadcasts = createBroadcasts({ db, allow, rules, mail, sending, pace: pace.current })
+  api.use('/broadcasts', broadcasts.router)
   api.use('/contacts', sentEmailsRouter({ db, allow, mail, sending, publicUrl }))
   api.use('/patterns', patternsRouter({ db, allow, maker }))
   const questions = createPluginQuestions()
@@ -754,7 +757,7 @@ export async function createApp({
     /** The imports that wait, for the command `import:run`. */
     imports,
     /** Emails to contacts that wait, for the command `email:send`. */
-    sending,
+    broadcasts,
     /** Tries again what failed after people sent a form, for the command `form:entry:retry`. */
     retryEntries: entries.retryAll,
     /** Emails about apps that stop soon, for the command `api:app:notify`. */

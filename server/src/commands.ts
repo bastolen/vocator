@@ -11,9 +11,10 @@ interface Command {
 export const commands = [
   {
     ...{ name: 'email:send', scheduled: true },
-    description: 'Sends the emails to contacts that wait, such as after the mail service did not answer.',
+    description:
+      'Sends broadcasts, and emails to contacts that wait because the mail service did not answer.',
     descriptions: {
-      nl: 'Verstuurt de e-mails aan contacten die wachten, zoals wanneer de maildienst niet antwoordde.',
+      nl: 'Verstuurt broadcasts, en e-mails aan contacten die wachten omdat de maildienst niet antwoordde.',
     },
   },
   {

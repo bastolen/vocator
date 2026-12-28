@@ -1,6 +1,13 @@
 import { randomBytes } from 'node:crypto'
 import type { Database, EmailHold, SentEmail } from '@vocator/plugin-kit/server'
-import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
+import {
+  sql,
+  type ColumnType,
+  type Expression,
+  type Generated,
+  type Kysely,
+  type SqlBool,
+} from 'kysely'
 import { addEvent, type ContactChanges } from './contact-events.ts'
 import { currentId } from './contacts.ts'
 import { isTheirAddress, readEntryValues } from './entry-values.ts'
@@ -25,6 +32,8 @@ export type EmailSource =
   | { type: 'plugin'; id: string; name: string; why?: string }
   /** The reply to an entry of a form. */
   | { type: 'form'; id: string; name: string; entry: string }
+  /** The user is who sent it. */
+  | { type: 'broadcast'; id: string; userId: string | null }
 
 export type SentStatus = 'waiting' | 'sending' | 'sent' | 'failed' | 'held' | 'unclear'
 
@@ -56,6 +65,7 @@ declare module '@vocator/plugin-kit/server' {
       endedAt: Date | null
       kind: EmailKind | null
       line: ColumnType<Line | null, never, string | null>
+      broadcastId: string | null
     }
   }
 }
@@ -81,6 +91,10 @@ type Told = (email: SentEmail) => Promise<unknown>
 /** After how many minutes it tries again. The last one repeats, until a day has passed. */
 const pauses = [1, 5, 15, 30, 60, 120, 240, 480]
 const longest = 24 * 60 * 60_000
+/** Emails of a broadcast can wait long for their first try, so for those only the tries count. */
+const mostTries = 9
+/** How many go out at the same time. Each needs a connection to the database or two. */
+const atOnce = 4
 
 /** No service takes longer, so an email that is still being sent then belongs to a server that stopped. */
 const mostMinutes = 5
@@ -180,7 +194,7 @@ export function createSending({ db, maker, mail, timeZone, lineFor, pacer }: Opt
   }
 
   /** Tries to send one that waits. Says whether it went out, and the problem if there is one. */
-  async function attempt(id: string): Promise<{ went: boolean; problem?: SendProblem }> {
+  async function attempt(id: string): Promise<Attempt> {
     let ready: Awaited<ReturnType<typeof prepare>>
     try {
       ready = await db.transaction().execute((transaction) => prepare(transaction, id))
@@ -191,7 +205,7 @@ export function createSending({ db, maker, mail, timeZone, lineFor, pacer }: Opt
     }
     if (!ready) return { went: false }
     if ('problem' in ready) return { went: false, problem: ready.problem }
-    const { email, message } = ready
+    const { email, message, broadcastId } = ready
     // From here on it can have gone out, so it never goes back to waiting without an answer.
     const failure = await mail.attempt(message)
     if (!failure) {
@@ -202,10 +216,34 @@ export function createSending({ db, maker, mail, timeZone, lineFor, pacer }: Opt
       return { went: true }
     }
     if (failure.maybeSent) await end(id, 'unclear', failure)
-    else if (failure.forNow) await later(id, failure.problem)
+    // Everyone else would get the same answer, so the whole broadcast waits for someone.
+    else if (broadcastId && settingsProblems.includes(failure.problem)) {
+      await pauseBroadcast(broadcastId, id, failure.problem)
+    } else if (failure.forNow) await later(id, failure.problem)
     else await end(id, 'failed', failure)
-    return { went: false, problem: failure.problem }
+    return {
+      ...{ went: false, problem: failure.problem },
+      isServiceBusy: failure.forNow && serviceProblems.includes(failure.problem),
+    }
   }
+
+  /** Stops a broadcast for now. The email that it stopped at gets its turn again after that. */
+  const pauseBroadcast = (broadcastId: string, id: string, problem: SendProblem) =>
+    db.transaction().execute(async (transaction) => {
+      await transaction
+        .updateTable('broadcasts')
+        .set({ status: 'paused', problem })
+        .where('id', '=', broadcastId)
+        .where('status', '=', 'sending')
+        .execute()
+      await transaction
+        .updateTable('sentEmails')
+        .set({ status: 'waiting', tryAt: sql`now()`, tries: sql`greatest(tries - 1, 0)` })
+        .set({ htmlId: null, subject: null, filled: '{}' })
+        .where('id', '=', id)
+        .where('status', '=', 'sending')
+        .execute()
+    })
 
   /**
    * Makes an email with the newest version and the details of now, and says that it is being sent. The
@@ -223,7 +261,31 @@ export function createSending({ db, maker, mail, timeZone, lineFor, pacer }: Opt
       .skipLocked()
       .executeTakeFirst()
     if (!row) return
-    const { contactId, emailId, code, source } = row
+    const { contactId, emailId, code, source, broadcastId } = row
+    if (broadcastId) {
+      // Without a lock, or a fast broadcast would keep someone who pauses it waiting.
+      const broadcast = await transaction
+        .selectFrom('broadcasts')
+        .select('status')
+        .where('id', '=', broadcastId)
+        .executeTakeFirst()
+      if (broadcast?.status !== 'sending') return
+      // Two contacts became one since it started. Their emails can be here at the same time, so the
+      // second one waits until the first one is known.
+      const both = `${broadcastId} ${contactId}`
+      await sql`select pg_advisory_xact_lock(hashtextextended(${both}, 0))`.execute(transaction)
+      const other = await transaction
+        .selectFrom('sentEmails')
+        .select('id')
+        .where('contactId', '=', contactId)
+        .where('broadcastId', '=', broadcastId)
+        .where('status', 'in', ['sending', 'sent', 'unclear'])
+        .executeTakeFirst()
+      if (other) {
+        await transaction.deleteFrom('sentEmails').where('id', '=', id).execute()
+        return
+      }
+    }
     const stop = async (problem: SendProblem) => {
       await end(id, 'failed', { problem }, transaction)
       return { problem }
@@ -263,6 +325,7 @@ export function createSending({ db, maker, mail, timeZone, lineFor, pacer }: Opt
     const email: SentEmail = {
       ...{ id, contactId, emailId, name: newest.name, kind, version: newest.number },
       source: source.type === 'plugin' ? `plugin:${source.id}` : source.type,
+      ...(broadcastId && { broadcastId }),
     }
     for (const check of checks) {
       const hold = await within(10_000, check(transaction, email))
@@ -298,7 +361,7 @@ export function createSending({ db, maker, mail, timeZone, lineFor, pacer }: Opt
       .where('id', '=', id)
       .execute()
     return {
-      email,
+      ...{ email, broadcastId },
       message: {
         ...{ to: address, subject: fillSubject(subject, person), attachments: [] },
         ...{ html: fillHtml(html, person), text: fill(plain, person) },
@@ -314,14 +377,17 @@ export function createSending({ db, maker, mail, timeZone, lineFor, pacer }: Opt
   async function later(id: string, problem: SendProblem) {
     const row = await db
       .selectFrom('sentEmails')
-      .select(['tries', 'createdAt', 'status'])
+      .select(['tries', 'createdAt', 'status', 'broadcastId'])
       .where('id', '=', id)
       .executeTakeFirst()
     if (!row) return
     // One that could not be made ready did not count yet.
     const tries = row.status === 'waiting' ? row.tries + 1 : row.tries
     const next = new Date(Date.now() + pauses[Math.min(tries, pauses.length) - 1]! * 60_000)
-    if (next.getTime() > row.createdAt.getTime() + longest) return end(id, 'failed', { problem })
+    const isOver = row.broadcastId
+      ? tries > mostTries
+      : next.getTime() > row.createdAt.getTime() + longest
+    if (isOver) return end(id, 'failed', { problem })
     await end(id, 'waiting', { problem, tries, tryAt: next })
   }
 
@@ -375,11 +441,12 @@ export function createSending({ db, maker, mail, timeZone, lineFor, pacer }: Opt
         ...(source.type === 'form' && {
           form: { id: source.id, name: source.name, entry: source.entry },
         }),
+        ...(source.type === 'broadcast' && { broadcast: { id: source.id } }),
       }
+      const sender =
+        source.type === 'user' ? source.id : source.type === 'broadcast' ? source.userId : null
       const userId =
-        source.type === 'user' && !hold?.plugin
-          ? await stillThere(transaction, source.id)
-          : undefined
+        sender && !hold?.plugin ? await stillThere(transaction, sender) : undefined
       await addEvent(transaction, { contactId, kind: `email.${status}`, userId, details })
     }
     await (from ? save(from) : db.transaction().execute(save))
@@ -392,42 +459,60 @@ export function createSending({ db, maker, mail, timeZone, lineFor, pacer }: Opt
     /** Runs after an email went out. */
     whenSent: (tell: Told) => void listeners.push(tell),
 
-    /** Sends everything that waits, for the command `email:send`. Gives whether all went well. */
-    async run(signal: AbortSignal, log: Pick<Console, 'log' | 'error'>) {
+    /** Ends what a server that stopped was sending. Gives how many that were. */
+    async settleStuck() {
       const stuck = await db.selectFrom('sentEmails').select('id').where(isStuck).execute()
       for (const { id } of stuck) await end(id, 'unclear', { problem: 'timeout' })
-      let tried = 0
-      let sent = 0
-      const problems = new Map<SendProblem, number>()
-      while (!signal.aborted) {
-        const next = await db
-          .selectFrom('sentEmails')
-          .select('id')
-          .where('status', '=', 'waiting')
-          .where('tryAt', '<=', sql<Date>`now()`)
-          .orderBy('tryAt')
-          .limit(1)
-          // Another server is busy with those.
-          .forUpdate()
-          .skipLocked()
-          .executeTakeFirst()
-        if (!next) break
-        await pacer.turn(signal)
-        if (signal.aborted) break
-        tried++
-        const { went, problem } = await attempt(next.id)
-        if (went) sent++
-        if (problem) problems.set(problem, (problems.get(problem) ?? 0) + 1)
+      return stuck.length
+    },
+
+    /**
+     * Sends the next emails of those that `which` finds, a few at the same time. It gives nothing when
+     * none of them can go out now.
+     */
+    async sendSome(which: Which, { most = 20, signal }: { most?: number; signal?: AbortSignal } = {}) {
+      const found = await db
+        .selectFrom('sentEmails')
+        .select('sentEmails.id')
+        .where('sentEmails.status', '=', 'waiting')
+        .where('tryAt', '<=', sql<Date>`now()`)
+        .where(which)
+        // An email that someone sent by itself never waits for a broadcast.
+        .orderBy(sql`broadcast_id is not null`)
+        .orderBy('tryAt')
+        .orderBy('sentEmails.id')
+        .limit(most)
+        // Another server is busy with those.
+        .forUpdate()
+        .skipLocked()
+        .execute()
+      if (!found.length) return
+      const ids = found.map(({ id }) => id)
+      const results: Attempt[] = []
+      const work = async () => {
+        for (let id = ids.shift(); id; id = ids.shift()) {
+          await pacer.turn(signal)
+          if (signal?.aborted) return
+          const result = await attempt(id)
+          results.push(result)
+          // The others would only get the same answer.
+          if (result.isServiceBusy) ids.length = 0
+        }
       }
-      if (stuck.length) log.log(`Not clear whether they were sent: ${stuck.length}.`)
-      log.log(tried ? `Sent ${sent} of ${tried} emails.` : 'No emails were waiting.')
-      for (const [problem, count] of problems) log.error(`Not sent, ${problem}: ${count}.`)
-      if (signal.aborted) log.log('Stopped. The next time goes on from here.')
-      // What is wrong with one address is no problem of the command.
-      return !settingsProblems.some((problem) => problems.has(problem))
+      await Promise.all(Array.from({ length: atOnce }, work))
+      return results
     },
   }
 }
+
+interface Attempt {
+  went: boolean
+  problem?: SendProblem
+  /** The mail service takes nothing for now, whoever it is for. */
+  isServiceBusy?: boolean
+}
+
+type Which = Expression<SqlBool>
 
 /** Gives inboxes such as Gmail their own button to unsubscribe. With one click it needs https. */
 const inboxButton = (address: string): Record<string, string> => ({
@@ -436,7 +521,10 @@ const inboxButton = (address: string): Record<string, string> => ({
 })
 
 /** What someone has to change in the settings of Vocator or at the service. */
-const settingsProblems: SendProblem[] = ['no-service', 'key', 'access', 'sender', 'login', 'broken']
+export const settingsProblems: SendProblem[] = ['no-service', 'key', 'access', 'sender', 'login', 'broken']
+
+/** The service cannot be reached, or takes no more for now. */
+const serviceProblems: SendProblem[] = ['offline', 'limit', 'unreachable', 'timeout', 'tls']
 
 const stillThere = async (db: Kysely<Database>, id: string) =>
   (await db.selectFrom('users').select('id').where('id', '=', id).executeTakeFirst())?.id

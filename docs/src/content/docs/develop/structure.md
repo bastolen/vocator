@@ -33,6 +33,10 @@ sidebar:
   the [API](../api/start.md) for other systems. `redirects.ts` decides what a visitor sees first.
 - **Sending.** Every email to a contact goes through `send` in `sending.ts`, also those of plugins. It keeps each one
   in the table `sent_emails`, with what was filled in, and the finished HTML is there only once for everyone.
+- **Broadcasts.** `broadcasts.ts` has the steps from planned to sent. When one starts, `broadcast-people.ts` adds a
+  waiting row to `sent_emails` for everyone who gets it, in one query. From then on `sending.ts` does the work, so a
+  broadcast can stop at any moment and go on. `email-pace.ts` spreads emails over time, with the pace in the database
+  because several servers and commands share it.
 - **Unsubscribing.** `setContactable` in `unsubscribing.ts` is the only way to change who gets emails, so the timeline
   always says why. `unsubscribe-page.ts` is the page for people, and `unsubscribe-line.ts` adds the line to an email.
 - **Contacts.** `contacts.ts` has the routes, and the rules for a shared email address are in the database
