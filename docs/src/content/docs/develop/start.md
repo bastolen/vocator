@@ -123,7 +123,7 @@ Run these in the folder of the project.
 | `pnpm typecheck` | Checks the types |
 | `pnpm test` | Runs all tests |
 | `pnpm build` | Builds the screens and the emails |
-| `pnpm docs` | Shows [this site](documentation.md) at http://localhost:4110 |
+| `pnpm run docs` | Shows [this site](documentation.md) at http://localhost:4110 |
 | `pnpm docs:build` | Builds this site, in `docs/dist` |
 | `pnpm storybook` | Shows the [components](components.mdx) at http://localhost:6006 |
 | `pnpm storybook:build` | Builds Storybook, in `ui-kit/dist` |

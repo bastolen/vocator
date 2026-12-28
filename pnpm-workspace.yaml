@@ -27,3 +27,6 @@ overrides:
 # styles into the elements.
 patchedDependencies:
   domutils@4.1.2: patches/domutils@4.1.2.patch
+  # Storybook reserves 6 GB at once to read files faster. Linux refuses that when RAM and swap together
+  # are smaller, and the build then stops with "JS heap out of memory". This reads them the usual way.
+  storybook@11.0.7: patches/storybook@11.0.7.patch
