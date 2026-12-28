@@ -281,7 +281,7 @@ export function createEntryWork({
 }
 
 /** What each answer of a form is, for a campaign that goes on when the form has other questions. */
-function typesOf({ blocks }: FormContent, questions: PluginQuestions) {
+export function typesOf({ blocks }: FormContent, questions: PluginQuestions) {
   const baseOf: BaseOf = (question) => questions.baseOf(question)
   const kinds = new Map(entrySubjects(blocks, baseOf, []).map(({ on, kind }) => [on, kind]))
   return Object.fromEntries(

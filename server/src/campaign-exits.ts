@@ -1,5 +1,5 @@
 import type { Database } from '@vocator/plugin-kit/server'
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely, type RawBuilder } from 'kysely'
 import type { CampaignContent } from './campaign-content.ts'
 import {
   campaignSubjects,
@@ -15,8 +15,29 @@ interface Options {
   timeZone: () => Promise<string>
 }
 
+export type Exits = ReturnType<typeof createExits>
+
 /** Ends the runs of who no longer belongs in a campaign, by the rules in its settings. */
 export function createExits({ rules, timeZone }: Options) {
+  /** What is true for a contact who leaves, and the place of the rule when one of them is enough. */
+  async function conditionsFor(
+    db: Kysely<Database>,
+    exits: RuleGroup,
+    now: Date,
+    run?: RawBuilder<unknown>,
+  ) {
+    const subjects = [...(await readSubjects(db, rules)), ...(await campaignSubjects(db))]
+    const zone = await timeZone()
+    const conditionOf = (group: RuleGroup) =>
+      toCondition(group, subjects, rules, zone, now, { run })
+    const cases = exits.rules.map(
+      (rule, index) =>
+        sql`when ${conditionOf({ match: 'any', rules: [rule] })} then ${sql.lit(index)}`,
+    )
+    const which = exits.match === 'any' ? sql`case ${sql.join(cases, sql` `)} end` : sql`null`
+    return { leaves: conditionOf(exits), which }
+  }
+
   /** Looks at everyone in this version, or at one run. Gives how many ended. */
   async function endEarly(
     db: Kysely<Database>,
@@ -25,26 +46,14 @@ export function createExits({ rules, timeZone }: Options) {
     runId?: string,
   ) {
     if (!exits?.rules.length) return 0
-    const subjects = [...(await readSubjects(db, rules)), ...(await campaignSubjects(db))]
-    const [zone, now] = [await timeZone(), new Date()]
-    const conditionOf = (group: RuleGroup) =>
-      toCondition(group, subjects, rules, zone, now, { run: sql.ref('run.id') })
-    const which =
-      exits.match === 'any'
-        ? sql`case ${sql.join(
-            exits.rules.map(
-              (rule, index) =>
-                sql`when ${conditionOf({ match: 'any', rules: [rule] })} then ${sql.lit(index)}`,
-            ),
-            sql` `,
-          )} end`
-        : sql`null`
+    const run = sql.ref('run.id') as unknown as RawBuilder<unknown>
+    const { leaves, which } = await conditionsFor(db, exits, new Date(), run)
     const { numAffectedRows } = await sql`
       update campaign_runs run
       set ended_at = clock_timestamp(), reason = 'exit', due_at = null, exit_rule = ${which}
       from contacts
       where contacts.id = run.contact_id and run.version_id = ${versionId}
-        and run.ended_at is null and ${conditionOf(exits)}
+        and run.ended_at is null and ${leaves}
         ${runId ? sql`and run.id = ${runId}` : sql``}`.execute(db)
     return Number(numAffectedRows ?? 0)
   }
@@ -80,5 +89,21 @@ export function createExits({ rules, timeZone }: Options) {
     return { ended, unknown }
   }
 
-  return { endEarly, endAllEarly }
+  /** Whether a contact would leave at this moment, for a test. */
+  async function findExit(
+    db: Kysely<Database>,
+    contactId: string,
+    { exits }: Pick<CampaignContent, 'exits'>,
+    now: Date,
+  ) {
+    if (!exits?.rules.length) return
+    const { leaves, which } = await conditionsFor(db, exits, now)
+    const { rows } = await sql<{ rule: number | null }>`
+      select ${which} as rule from contacts where contacts.id = ${contactId} and ${leaves}`.execute(
+      db,
+    )
+    return rows[0]
+  }
+
+  return { endEarly, endAllEarly, findExit }
 }

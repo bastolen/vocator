@@ -53,20 +53,11 @@ export function createStepRuns({ sending, rules, timeZone }: Options): Record<st
       return { details: { sent: id, status, ...(problem && { problem }) } }
     },
 
-    async split({ paths }: SplitSettings, { db, contactId, context, run }) {
-      const subjects = [
-        ...(await readSubjects(db, rules)),
-        ...(await campaignSubjects(db)),
-        ...startSubjectsOf(context),
-      ]
-      const zone = await timeZone()
-      for (const { id, rules: group } of paths) {
-        if (await fits(db, contactId, group, { subjects, rules, zone, context, run })) {
-          return { path: id }
-        }
-      }
-      return { path: elsePath }
-    },
+    split: async (settings: SplitSettings, { db, contactId, context, run }) => ({
+      path: await takePath(db, contactId, settings, {
+        ...{ rules, zone: await timeZone(), context, run, now: new Date() },
+      }),
+    }),
 
     async random({ paths }: RandomSettings) {
       let left = randomInt(paths.reduce((sum, { percent }) => sum + percent, 0))
@@ -75,6 +66,33 @@ export function createStepRuns({ sending, rules, timeZone }: Options): Record<st
 
     leave: async () => ({ leave: true }),
   }
+}
+
+interface Around {
+  rules: PluginRules
+  zone: string
+  context: Context
+  /** Nothing in a test. */
+  run?: string
+  now: Date
+}
+
+/** The path of a split that this contact takes. */
+export async function takePath(
+  db: Kysely<Database>,
+  contactId: string,
+  { paths }: SplitSettings,
+  around: Around,
+) {
+  const subjects = [
+    ...(await readSubjects(db, around.rules)),
+    ...(await campaignSubjects(db)),
+    ...startSubjectsOf(around.context),
+  ]
+  for (const { id, rules } of paths) {
+    if (await fits(db, contactId, rules, subjects, around)) return id
+  }
+  return elsePath
 }
 
 /** What came with this run. The form can have other questions by now. */
@@ -102,17 +120,12 @@ async function fits(
   db: Kysely<Database>,
   contactId: string,
   group: RuleGroup,
-  {
-    subjects,
-    rules,
-    zone,
-    context,
-    run,
-  }: { subjects: Subject[]; rules: PluginRules; zone: string; context: Context; run: string },
+  subjects: Subject[],
+  { rules, zone, context, run, now }: Around,
 ) {
   try {
     const answers = context.entry?.answers ?? context.given?.values
-    const condition = toCondition(group, subjects, rules, zone, new Date(), { answers, run })
+    const condition = toCondition(group, subjects, rules, zone, now, { answers, run })
     const found = await db
       .selectFrom('contacts')
       .select('id')
