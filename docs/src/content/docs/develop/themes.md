@@ -51,6 +51,7 @@ Vocator skips the extra files that a Mac or Windows adds.
 | `sizes` | The font sizes S, M, L and XL, in pixels from 8 to 96 |
 | `style` | How an email looks when nobody changes anything |
 | `classes` | Classes from `theme.css` that people can choose for a block. You can leave it out |
+| `forms` | Where a [form](#forms) looks different from an email. You can leave it out |
 
 A `key` is the name that the rest of the theme uses. It has small letters, numbers and dashes, and
 starts with a letter.
@@ -99,6 +100,22 @@ is `s`, `m`, `l`, `xl` or a number of pixels.
 | `buttons` | `font`, `color` and `background` |
 
 `start` is left in English and right in Arabic, and `end` is the other side.
+
+### Forms
+
+A form uses the same colours, font, sizes and buttons. You do not have to add anything, so a theme for emails also works
+for forms. With `forms` you change only that part:
+
+```json
+"forms": {
+  "box": { "background": "content", "border": { "width": 1, "style": "solid", "color": "line" }, "borderRadius": 16 },
+  "fields": { "background": "#ffffff", "color": "text", "borderColor": "muted", "borderRadius": 8 },
+  "buttons": { "background": "main", "color": "on-main", "borderRadius": 99 }
+}
+```
+
+`box` is around the whole form. Vocator makes a colour a little stronger when people could not read a text or find a field
+with it. `theme.css` does not count for forms.
 
 ## theme.css
 

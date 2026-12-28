@@ -1,9 +1,12 @@
-// Runs on the page of a form. Without it, the form works too: the browser then sends it by itself.
-'use strict'
-{
-  const main = document.querySelector('main')
-  /** Not there in a frame that may not keep anything. Then the browser has to send the form itself. */
-  const canFetch = self.origin !== 'null'
+/**
+ * Makes a form work that is in the page: on its own page, and on a website with the script. Without it,
+ * the form on its own page works too: the browser then sends it by itself.
+ * `canFetch` is false in a frame that may not keep anything. Then the browser has to send the form.
+ * `read` makes the parts of a new page, `onNew` runs when they are there, `leave` goes to another page,
+ * and `goUp` shows the start of the form.
+ */
+function runForm(main, { canFetch, read, onNew, leave, goUp }) {
+  const find = (id) => main.querySelector(`#${CSS.escape(id)}`)
   let proof
   let busy = false
 
@@ -68,10 +71,10 @@
 
   /** Which step someone is at. The steps that are not there because of a condition count too. */
   let at = 0
-  const stepsIn = (form) => [...form.querySelectorAll('.step')]
+  const stepsIn = (form) => [...form.querySelectorAll('.vf-step')]
   /** A step that is there, with something in it to see. */
   const isThere = (step) =>
-    [...step.querySelectorAll('.block')].some((block) => !block.closest(':disabled'))
+    [...step.querySelectorAll('.vf-block')].some((block) => !block.closest(':disabled'))
 
   /** Shows what fits the answers, and only the step where someone is. */
   function update() {
@@ -83,7 +86,7 @@
       for (const [name, value] of new FormData(form)) (sent[name] ??= []).push(value)
       part.disabled = part.hidden = !isMatch(JSON.parse(part.dataset.if), sent)
     }
-    const progress = form.querySelector('.progress')
+    const progress = form.querySelector('.vf-progress')
     // Without fetch, nobody can check one step. Then all of them are below each other.
     if (!progress || !canFetch) return
     const all = stepsIn(form)
@@ -98,8 +101,8 @@
       (_, word) => numbers[word],
     )
     Object.assign(progress.querySelector('progress'), { max: there.length, value: place })
-    form.querySelector('.back').hidden = place < 2
-    const button = form.querySelector('.send')
+    form.querySelector('.vf-back').hidden = place < 2
+    const button = form.querySelector('.vf-send')
     button.dataset.send ??= button.textContent
     button.textContent = place < there.length ? button.dataset.next : button.dataset.send
   }
@@ -113,8 +116,8 @@
   function go(form, to) {
     at = to
     update()
-    form.querySelector('.progress').focus()
-    scrollTo({ top: 0 })
+    form.querySelector('.vf-progress').focus()
+    goUp()
   }
 
   /** For a new form, or one that came back with what is not right. */
@@ -122,14 +125,14 @@
     const form = main.querySelector('form')
     if (!form) return
     for (const field of form.querySelectorAll('[data-required]')) field.required = true
-    for (const star of form.querySelectorAll('.star')) star.hidden = false
-    const wrong = stepsIn(form).findIndex((step) => step.querySelector('.error'))
+    for (const star of form.querySelectorAll('.vf-star')) star.hidden = false
+    const wrong = stepsIn(form).findIndex((step) => step.querySelector('.vf-error'))
     if (wrong >= 0) at = wrong
     update()
   }
 
   function showValue({ target }) {
-    const output = target.type === 'range' && document.getElementById(`${target.id}-value`)
+    const output = target.type === 'range' && find(`${target.id}-value`)
     if (output) output.textContent = target.value
   }
 
@@ -141,15 +144,19 @@
   begin()
 
   main.addEventListener('input', update)
-  main.addEventListener('click', ({ target }) => {
+  main.addEventListener('click', (event) => {
+    const { target } = event
     const form = target.closest('form')
-    if (target.closest('.back') && !busy) return go(form, beside(form, -1) ?? 0)
+    if (target.closest('.vf-back') && !busy) return go(form, beside(form, -1) ?? 0)
     // From the list with what is not right, to a question that can be in another step.
-    const field = target.closest('.wrong a')?.hash.slice(1)
-    const step = field && document.getElementById(field)?.closest('.step')
-    if (!step) return
-    at = stepsIn(form).indexOf(step)
+    const link = target.closest('.vf-wrong a')
+    const field = link && find(link.hash.slice(1))
+    if (!field) return
+    event.preventDefault()
+    const step = field.closest('.vf-step')
+    if (step) at = stepsIn(form).indexOf(step)
     update()
+    field.focus()
   })
 
   for (const kind of ['focusin', 'pointerdown', 'input']) main.addEventListener(kind, prove)
@@ -160,10 +167,10 @@
     if (busy) return
     busy = true
     const form = event.target
-    const button = form.querySelector('.send')
+    const button = form.querySelector('.vf-send')
     button.setAttribute('aria-disabled', 'true')
     // Someone can still change an answer while it is on its way, so this is what they see now.
-    const next = canFetch && form.querySelector('.progress') ? beside(form, 1) : undefined
+    const next = canFetch && form.querySelector('.vf-progress') ? beside(form, 1) : undefined
     if (next === undefined) form.elements._proof.value = await prove()
     if (!canFetch) return form.submit()
     try {
@@ -175,7 +182,7 @@
       })
       const { html, page, isRight } = await response.json()
       if (isRight) {
-        for (const old of form.querySelectorAll('.error, .wrong:not([data-failed])')) old.remove()
+        for (const old of form.querySelectorAll('.vf-error, .vf-wrong:not([data-failed])')) old.remove()
         for (const field of form.querySelectorAll('[aria-invalid]')) {
           field.removeAttribute('aria-invalid')
         }
@@ -184,22 +191,14 @@
         busy = false
         return go(form, next)
       }
-      if (page) {
-        // The website itself goes there, and not only the frame with the form.
-        try {
-          top.location.href = page
-        } catch {
-          location.href = page
-        }
-        return
-      }
-      const other = new DOMParser().parseFromString(html, 'text/html').querySelector('main')
-      main.replaceChildren(...other.childNodes)
+      if (page) return leave(page)
+      main.replaceChildren(...read(html).childNodes)
+      onNew?.()
       proof = undefined
       showNumbers()
       begin()
       main.querySelector('[autofocus]')?.focus()
-      scrollTo({ top: 0 })
+      goUp()
     } catch {
       const failed = form.querySelector('[data-failed]')
       failed.textContent = form.dataset.failed

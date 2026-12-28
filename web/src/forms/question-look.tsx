@@ -13,13 +13,12 @@ import { useCountryName } from './use-country-name.ts'
 import { formWords } from './words.ts'
 
 /**
- * How a form looks. The colors are those of the form on a website, so they stay the same when Vocator
- * is dark. Nothing here can be filled in: it is a picture of the question.
+ * How a form looks. The colors are those of its theme, so they stay the same when Vocator is dark. Nothing here can be filled in: it is a picture of the question.
  */
 
 export const box =
-  'flex min-h-11 w-full items-center gap-2 rounded-[8px] border border-[#957886] bg-white px-3 py-2 text-[16px]'
-export const soft = 'text-[#6b6b6b]'
+  'flex min-h-11 w-full items-center gap-2 rounded-(--vf-field-corner) border border-(--vf-field-line) bg-(--vf-field-paper) px-3 py-2 text-(--vf-field-text)'
+export const soft = 'text-(--vf-muted)'
 
 /** What is in a field at the start, or else its placeholder. */
 function Filled({ value, placeholder }: { value?: string | number; placeholder?: string }) {
@@ -35,12 +34,12 @@ export const Tick = ({ round, on }: { round?: boolean; on?: boolean }) => (
   <span
     aria-hidden
     className={cx(
-      'mt-0.5 grid size-5 shrink-0 place-items-center border-[1.5px] bg-white',
+      'mt-0.5 grid size-5 shrink-0 place-items-center border-[1.5px] bg-(--vf-field-paper)',
       round ? 'rounded-full' : 'rounded-[5px]',
-      on ? 'border-[#7a1f45]' : 'border-[#957886]',
+      on ? 'border-(--vf-accent)' : 'border-(--vf-field-line)',
     )}
   >
-    {on && <span className={cx('size-2.5 bg-[#7a1f45]', round ? 'rounded-full' : 'rounded-[2px]')} />}
+    {on && <span className={cx('size-2.5 bg-(--vf-accent)', round ? 'rounded-full' : 'rounded-[2px]')} />}
   </span>
 )
 
@@ -70,9 +69,9 @@ const parts: {
   slider: ({ block: { least, most, default: value = least } }) => (
     <span className="flex items-center gap-3 text-[15px]">
       <bdi>{least}</bdi>
-      <span aria-hidden className="relative h-1.5 grow rounded-full bg-[#e6dade]">
+      <span aria-hidden className="relative h-1.5 grow rounded-full bg-(--vf-track)">
         <span
-          className="absolute top-1/2 size-5 -translate-y-1/2 rounded-full bg-[#7a1f45]"
+          className="absolute top-1/2 size-5 -translate-y-1/2 rounded-full bg-(--vf-accent)"
           style={{
             insetInlineStart: `calc((100% - 20px) * ${Math.min(1, Math.max(0, (value - least) / (most - least || 1)))})`,
           }}
@@ -143,7 +142,7 @@ function RatingLook({ block }: { block: Extract<Question, { type: 'rating' }> })
           aria-hidden
           size={28}
           weight={index < value ? 'fill' : 'regular'}
-          className="text-[#7a1f45]"
+          className="text-(--vf-accent)"
         />
       ))}
     </span>
@@ -181,7 +180,7 @@ export function QuestionLook({
   const isRequired = block.type !== 'hidden' && block.required
   const mark = isRequired && (
     <>
-      <span aria-hidden className="text-[#b3310f]">
+      <span aria-hidden className="text-(--vf-error)">
         *
       </span>
       <span className="sr-only">({text.isRequired})</span>
@@ -192,7 +191,7 @@ export function QuestionLook({
   )
   if (block.type === 'hidden') {
     return (
-      <div className="flex flex-col gap-1 rounded-[8px] border-[1.5px] border-dashed border-[#957886] p-3">
+      <div className="flex flex-col gap-1 rounded-[8px] border-[1.5px] border-dashed border-(--vf-field-line) p-3">
         <div className="font-semibold">{title}</div>
         <p className={cx('text-[14px]', soft)}>{text.isHidden}</p>
       </div>
@@ -204,9 +203,9 @@ export function QuestionLook({
       <div className="flex items-start gap-2.5">
         <Tick on={block.checked} />
         <div className="flex min-w-0 grow flex-col gap-1">
-          <div className="flex flex-wrap items-start gap-x-1.5 text-[16px] leading-6">
+          <div className="flex flex-wrap items-start gap-x-1.5">
             {title}
-            {linkText && <bdi className="text-[#7a1f45] underline">{linkText}</bdi>}
+            {linkText && <bdi className="text-(--vf-link) underline">{linkText}</bdi>}
             {mark}
           </div>
           {help}
@@ -237,7 +236,7 @@ export const headingSizes = [
   'text-[16px] leading-[24px]',
   'text-[14px] leading-[22px]',
 ]
-export const headingLook = 'font-display font-semibold wrap-anywhere'
-export const textLook = 'flex flex-col gap-3 text-[16px] leading-[25px] wrap-anywhere'
+export const headingLook = '[font-family:var(--vf-heading-font)] font-semibold text-(--vf-heading-color) wrap-anywhere'
+export const textLook = 'flex flex-col gap-3 wrap-anywhere'
 export const submitLook =
-  'min-h-12 rounded-[8px] bg-[#b3310f] px-5 py-3 text-center text-[16px] font-semibold text-white'
+  'min-h-12 rounded-(--vf-button-corner) bg-(--vf-button-paper) px-5 py-3 text-center [font-family:var(--vf-button-font)] font-semibold text-(--vf-button-text)'

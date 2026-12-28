@@ -288,8 +288,8 @@ const en = {
       sentence: (who, what) => `${who} replaced the theme ${what} with a newer file`,
     },
     'theme.default': {
-      label: 'Theme for new emails and pages chosen',
-      sentence: (who, what) => `${who} chose the theme ${what} for new emails and pages`,
+      label: 'Theme for everything new chosen',
+      sentence: (who, what) => `${who} chose the theme ${what} for everything new`,
     },
     'theme.deleted': {
       label: 'Theme deleted',
@@ -313,6 +313,13 @@ const en = {
         to
           ? `${who} changed the default country for phone numbers to ${countryIn('en', String(to))}`
           : `${who} removed the default country for phone numbers`,
+    },
+    'general.form-websites': {
+      label: 'Websites for forms changed',
+      sentence: (who, _, { to }) =>
+        to
+          ? `${who} changed the websites that may show forms to ${to}`
+          : `${who} let every website show forms`,
     },
     'mail.changed': {
       label: 'Email settings changed',
@@ -353,6 +360,13 @@ const en = {
     'form.published': {
       label: 'Form published',
       sentence: (who, what) => `${who} published the form ${what}`,
+    },
+    'form.own-html': {
+      label: 'Own HTML for a form changed',
+      sentence: (who, what, { ownHtml }) =>
+        ownHtml
+          ? `${who} turned on entries from own HTML for the form ${what}`
+          : `${who} turned off entries from own HTML for the form ${what}`,
     },
     'form.discarded': {
       label: 'Changes to a form discarded',
@@ -826,8 +840,8 @@ const nl: typeof en = {
       sentence: (who, what) => `${who} heeft het thema ${what} vervangen door een nieuwer bestand`,
     },
     'theme.default': {
-      label: 'Thema voor nieuwe e-mails en pagina’s gekozen',
-      sentence: (who, what) => `${who} heeft het thema ${what} gekozen voor nieuwe e-mails en pagina’s`,
+      label: 'Thema voor alles wat nieuw is gekozen',
+      sentence: (who, what) => `${who} heeft het thema ${what} gekozen voor alles wat nieuw is`,
     },
     'theme.deleted': {
       label: 'Thema verwijderd',
@@ -852,6 +866,13 @@ const nl: typeof en = {
         to
           ? `${who} heeft het standaardland voor telefoonnummers gewijzigd naar ${countryIn('nl', String(to))}`
           : `${who} heeft het standaardland voor telefoonnummers verwijderd`,
+    },
+    'general.form-websites': {
+      label: 'Websites voor formulieren gewijzigd',
+      sentence: (who, _, { to }) =>
+        to
+          ? `${who} heeft de websites die formulieren mogen tonen gewijzigd naar ${to}`
+          : `${who} heeft elke website toegestaan om formulieren te tonen`,
     },
     'mail.changed': {
       label: 'E-mailinstellingen gewijzigd',
@@ -892,6 +913,13 @@ const nl: typeof en = {
     'form.published': {
       label: 'Formulier gepubliceerd',
       sentence: (who, what) => `${who} heeft het formulier ${what} gepubliceerd`,
+    },
+    'form.own-html': {
+      label: 'Eigen HTML voor een formulier gewijzigd',
+      sentence: (who, what, { ownHtml }) =>
+        ownHtml
+          ? `${who} heeft inzendingen uit eigen HTML aangezet voor het formulier ${what}`
+          : `${who} heeft inzendingen uit eigen HTML uitgezet voor het formulier ${what}`,
     },
     'form.discarded': {
       label: 'Wijzigingen in een formulier weggegooid',

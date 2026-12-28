@@ -181,6 +181,10 @@ export const FormContent = z
     blocks: z.array(Block),
     texts: z.record(z.enum(formTextKeys), Words(500)),
     after: After,
+    /** The id of a theme. Without it, a form has the look of Vocator itself. */
+    theme: z.uuid().optional(),
+    /** Takes over the look of the website, where the script shows it. A frame always has the theme. */
+    look: z.literal('website').optional(),
   })
   .refine(({ blocks }) => allBlocks(blocks).length <= formLimits.blocks, {
     path: ['blocks'],

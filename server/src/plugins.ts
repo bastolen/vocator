@@ -52,6 +52,7 @@ export const partPlaces = [
   'contact.action',
   'contacts.column',
   'dashboard.part',
+  'form.place',
 ] as const
 export type PartPlace = (typeof partPlaces)[number]
 

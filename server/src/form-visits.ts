@@ -19,7 +19,9 @@ const Visit = z.object({
   page: z.string().optional(),
   utm: z.record(z.string(), z.string()),
 })
-export type Visit = z.infer<typeof Visit>
+type OpenVisit = z.infer<typeof Visit>
+/** Nobody knows when someone opened a form that is not from Vocator, so then there is no time. */
+export type Visit = Omit<OpenVisit, 'at'> & { at?: number }
 
 /** After a day, someone gets the form again with their answers still in it. */
 const longest = 24 * 60 * 60 * 1000
@@ -28,19 +30,32 @@ export function createVisits(secret: string) {
   const signer = createSigner(secret, 'form')
   return {
     open(form: string, referer?: string) {
-      const visit: Visit = {
+      const visit: OpenVisit = {
         ...{ form, at: Date.now(), id: randomBytes(12).toString('base64url') },
         ...pageOf(referer),
       }
       return { token: signer.sign(visit), puzzle: visit.id }
     },
     /** Nothing when it is too old, changed, or of another form. */
-    read(form: string, token = ''): Visit | undefined {
+    read(form: string, token = ''): OpenVisit | undefined {
       const { data } = Visit.safeParse(signer.read(token))
       const isGood = data?.form === form && Date.now() - data.at < longest
       return isGood ? data : undefined
     },
+    /**
+     * For a form that someone wrote, which has no token. Someone who sends the same twice in a few
+     * minutes pressed the button twice, so that is one visit.
+     */
+    ofOwnHtml(form: string, sent: object, { address = '', referer }: From): Visit {
+      const moment = Math.floor(Date.now() / (10 * 60 * 1000))
+      const id = createHash('sha256').update(JSON.stringify([form, address, moment, sent]))
+      return { form, id: id.digest('base64url'), ...pageOf(referer) }
+    },
   }
+}
+interface From {
+  address?: string
+  referer?: string
 }
 export type Visits = ReturnType<typeof createVisits>
 
@@ -98,7 +113,7 @@ export async function findSpam(db: Kysely<Database>, { visit, trap, proof, addre
   const { seconds, perHour } = proof ? limits.script : limits.plain
   const reasons: SpamReason[] = []
   if (trap?.trim()) reasons.push('trap')
-  if (secondsSince(visit) < seconds) reasons.push('fast')
+  if ((secondsSince(visit) ?? seconds) < seconds) reasons.push('fast')
   if (proof && !isSolved(visit.id, proof)) reasons.push('puzzle')
   const { count } = await db
     .selectFrom('formEntries')
@@ -110,7 +125,8 @@ export async function findSpam(db: Kysely<Database>, { visit, trap, proof, addre
   return { reasons, refuse: Number(count) >= mostPerHour }
 }
 
-export const secondsSince = ({ at }: Visit) => (Date.now() - at) / 1000
+export const secondsSince = ({ at }: Visit) =>
+  at === undefined ? undefined : (Date.now() - at) / 1000
 
 /** The spam checks that plugins add, such as one that asks another service. */
 export function createSpamChecks(patience = 5000) {

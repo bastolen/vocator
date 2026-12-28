@@ -157,7 +157,7 @@ export function OptionsOnForm({ block, tools, onAll }: Props & { onAll: () => vo
   if (isDropdown && !isSelected) return null
   const leave = () => document.querySelector<HTMLElement>(`[data-block="${block.id}"]`)?.focus()
   const button =
-    'flex items-center gap-2 rounded-[8px] border border-dashed border-[#957886] px-3 text-[14px] font-semibold text-[#7a1f45] outline-[#7a1f45] hover:bg-[#faf0f4] min-h-11'
+    'flex items-center gap-2 rounded-[8px] border border-dashed border-(--vf-field-line) px-3 text-[14px] font-semibold text-(--vf-accent) outline-(--vf-accent) hover:underline min-h-11'
   return (
     <div
       ref={list}
@@ -169,7 +169,7 @@ export function OptionsOnForm({ block, tools, onAll }: Props & { onAll: () => vo
       }}
       className={cx(
         'grid grid-cols-1 gap-2',
-        isDropdown ? 'rounded-[8px] bg-[#faf5f7] p-2' : '@md/form:grid-cols-2',
+        isDropdown ? 'rounded-(--vf-field-corner) border border-dashed border-(--vf-field-line) p-2' : '@md/form:grid-cols-2',
       )}
     >
       {(isFolded ? options.slice(0, few) : options).map((option, index) => (
@@ -177,7 +177,7 @@ export function OptionsOnForm({ block, tools, onAll }: Props & { onAll: () => vo
           key={index}
           className={cx(
             box,
-            'items-start! leading-6 focus-within:border-[#7a1f45] focus-within:shadow-[0_0_0_1px_#7a1f45]',
+            'items-start! leading-6 focus-within:border-(--vf-accent) focus-within:shadow-[0_0_0_1px_var(--vf-accent)]',
           )}
         >
           {!isDropdown && (
@@ -210,7 +210,7 @@ export function OptionsOnForm({ block, tools, onAll }: Props & { onAll: () => vo
                 keys(index, leave)(event)
               }}
               onPaste={paste(index)}
-              className="min-w-0 resize-none overflow-hidden bg-transparent outline-none [grid-area:1/1] placeholder:text-[#6b6b6b]"
+              className="min-w-0 resize-none overflow-hidden bg-transparent outline-none [grid-area:1/1] placeholder:text-(--vf-muted)"
             />
           </span>
           {isSelected && options.length > 1 && (
@@ -220,7 +220,7 @@ export function OptionsOnForm({ block, tools, onAll }: Props & { onAll: () => vo
               tabIndex={-1}
               aria-label={text.deleteOption(isolate(option.label || text.start.option(number(index + 1))))}
               onClick={() => remove(index)}
-              className="-me-1.5 grid size-6 shrink-0 place-items-center rounded-[6px] text-[#6b4a58] outline-[#7a1f45] hover:bg-[#f3e4ea] max-sm:-my-2 max-sm:-me-3 max-sm:size-11"
+              className="-me-1.5 grid size-6 shrink-0 place-items-center rounded-[6px] text-(--vf-muted) outline-(--vf-accent) hover:outline-1 max-sm:-my-2 max-sm:-me-3 max-sm:size-11"
             >
               <Glyph icon={XIcon} size={14} />
             </button>

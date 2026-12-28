@@ -7,11 +7,13 @@ import {
   Form,
   Notice,
   Page,
+  TextArea,
   toast,
   useLanguage,
   useWords,
 } from '@vocator/ui-kit'
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
+import { mostWebsites, readWebsite } from '../../../server/src/form-place.ts'
 import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 
@@ -25,9 +27,17 @@ interface General {
   timeZone: Setting
   /** Empty for none. */
   country: Setting
+  /** The names with a comma between them, or empty for every website. */
+  formWebsites: Setting
   /** The codes of the countries with phone numbers. */
   countries: string[]
 }
+
+const namesIn = (text: string) =>
+  text
+    .split(/[\n,]/)
+    .map((name) => name.trim())
+    .filter(Boolean)
 
 const zoneName = (timeZone: string) => timeZone.replaceAll('_', ' ')
 
@@ -48,8 +58,12 @@ export function GeneralPage() {
     <Page title={text.general}>
       <Content {...general} kind="form">
         {(data) => {
-          const { timeZone, country } = data
-          const inEnv = [timeZone.inEnv && 'TIME_ZONE', country.inEnv && 'DEFAULT_COUNTRY']
+          const { timeZone, country, formWebsites } = data
+          const inEnv = [
+            timeZone.inEnv && 'TIME_ZONE',
+            country.inEnv && 'DEFAULT_COUNTRY',
+            formWebsites.inEnv && 'FORM_WEBSITES',
+          ]
           const fixed = [
             ...(!mayEdit || timeZone.inEnv
               ? [{ name: text.timeZone, value: zoneName(timeZone.value) }]
@@ -57,14 +71,22 @@ export function GeneralPage() {
             ...(!mayEdit || country.inEnv
               ? [{ name: text.defaultCountry, value: countryName(country.value) }]
               : []),
+            ...(!mayEdit || formWebsites.inEnv
+              ? [
+                  {
+                    name: text.formWebsites,
+                    value: namesIn(formWebsites.value).join(', ') || text.everyWebsite,
+                  },
+                ]
+              : []),
           ]
           return (
             <div className="flex max-w-[560px] flex-col gap-8">
               {inEnv.map((name) => name && <Notice key={name}>{text.fromEnv(name)}</Notice>)}
               {fixed.length > 0 && <Details items={fixed} />}
-              {fixed.length < 2 && (
+              {fixed.length < 3 && (
                 <GeneralForm
-                  key={`${timeZone.version} ${country.version}`}
+                  key={`${timeZone.version} ${country.version} ${formWebsites.version}`}
                   data={data}
                   reload={general.reload}
                 />
@@ -80,10 +102,13 @@ export function GeneralPage() {
 /** Only what is not in .env. */
 function GeneralForm({ data, reload }: { data: General; reload: () => void }) {
   const text = useWords(words)
-  const { locale } = useLanguage()
+  const { locale, number } = useLanguage()
   const countryName = useCountryName()
   const [timeZone, setTimeZone] = useState(data.timeZone.value)
   const [country, setCountry] = useState(data.country.value)
+  const oldWebsites = namesIn(data.formWebsites.value).join('\n')
+  const [websites, setWebsites] = useState(oldWebsites)
+  const [websitesError, setWebsitesError] = useState<string>()
   const { busy, run, problem, clear } = useTask()
   // The list of a browser has no UTC. Another name for a zone can be saved too.
   const zones = new Set(['UTC', data.timeZone.value, ...Intl.supportedValuesOf('timeZone')])
@@ -92,11 +117,22 @@ function GeneralForm({ data, reload }: { data: General; reload: () => void }) {
     .toSorted((one, other) => one.label.localeCompare(other.label, locale))
   const newZone = timeZone !== data.timeZone.value
   const newCountry = country !== data.country.value
+  const newWebsites = websites !== oldWebsites
 
-  const save = async () => {
+  const save = async (event: FormEvent) => {
+    event.preventDefault()
+    const names = namesIn(websites)
+    const wrong = names.filter((name) => !readWebsite(name))
+    if (wrong.length) return setWebsitesError(text.notWebsites(wrong.join(', ')))
+    if (names.length > mostWebsites) {
+      return setWebsitesError(text.tooManyWebsites(number(mostWebsites)))
+    }
     const json = {
       ...(newZone && { timeZone: { value: timeZone, version: data.timeZone.version } }),
       ...(newCountry && { country: { value: country, version: data.country.version } }),
+      ...(newWebsites && {
+        formWebsites: { value: websites, version: data.formWebsites.version },
+      }),
     }
     if (!(await run(() => api('/general', { method: 'PUT', json })))) return
     toast({ title: text.saved })
@@ -127,8 +163,25 @@ function GeneralForm({ data, reload }: { data: General; reload: () => void }) {
           onChange={change(setCountry)}
         />
       )}
+      {!data.formWebsites.inEnv && (
+        <TextArea
+          rows={3}
+          dir="ltr"
+          name="websites"
+          autoComplete="off"
+          spellCheck={false}
+          label={text.formWebsites}
+          hint={text.formWebsitesHint}
+          error={websitesError}
+          value={websites}
+          onChange={({ target }) => {
+            setWebsitesError(undefined)
+            change(setWebsites)(target.value)
+          }}
+        />
+      )}
       <div>
-        <Button busy={busy} disabled={!newZone && !newCountry}>
+        <Button busy={busy} disabled={!newZone && !newCountry && !newWebsites}>
           {text.save}
         </Button>
       </div>

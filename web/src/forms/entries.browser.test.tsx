@@ -164,12 +164,66 @@ test('the code for a website has the heading, and never the name for colleagues'
     blocks: [{ id: 'h', type: 'heading' as const, level: 1 as const, text: 'Say "hi" & more' }],
   }
   const address = `${location.origin}/e/forms/f`
+  const form = {
+    ...{ id: 'f', name: 'Internal name', published, address, script: `${location.origin}/e/form.js` },
+    ...{ websites: [], ownHtml: false },
+  }
   root.render(
     <LanguageProvider>
-      <PlaceButton form={{ published, address }} />
+      <UserContext value={{ id: 'u', may: () => true } as unknown as CurrentUser}>
+        <MemoryRouter>
+          <PlaceButton form={form} reload={() => {}} />
+        </MemoryRouter>
+      </UserContext>
     </LanguageProvider>,
   )
   await userEvent.click(button('Place on a website'))
+  await expect.element(page.getByText(/^<script/)).toBeVisible()
+  await userEvent.click(page.getByRole('tab', { name: 'Iframe' }))
   await expect.element(page.getByText(/^<iframe/)).toBeVisible()
   expect(plain()).toContain(`<iframe src="${address}" title="Say &quot;hi&quot; &amp; more"`)
+})
+
+test('says which websites may show forms, and gives HTML to start from', async () => {
+  await page.viewport(1200, 1000)
+  const sent = vi.fn<(body: unknown) => void>()
+  vi.spyOn(window, 'fetch').mockImplementation(async (_url, init) => {
+    sent(JSON.parse(String(init?.body)))
+    return Response.json({})
+  })
+  const element = document.body.appendChild(document.createElement('div'))
+  const root = createRoot(element)
+  stop = () => {
+    root.unmount()
+    element.remove()
+  }
+  const published = {
+    ...{ format: 1 as const, texts: formTexts.en, after: formAfter.en },
+    blocks: [{ id: 'n', type: 'text' as const, title: 'Name', name: 'name' }],
+  }
+  const form = {
+    ...{ id: 'f', name: 'Internal name', published, address: `${location.origin}/e/forms/f` },
+    ...{ script: `${location.origin}/e/form.js`, websites: ['example.com'], ownHtml: true },
+  }
+  const user = { id: 'u', may: () => true } as unknown as CurrentUser
+  root.render(
+    <LanguageProvider>
+      <UserContext value={user}>
+        <MemoryRouter>
+          <PlaceButton form={form} reload={() => {}} />
+        </MemoryRouter>
+      </UserContext>
+    </LanguageProvider>,
+  )
+  await userEvent.click(button('Place on a website'))
+  const only = /Only these websites may show your forms: example\.com\./
+  await expect.element(page.getByText(only)).toBeVisible()
+  await expect.element(page.getByRole('link', { name: 'Change this in the settings' })).toBeVisible()
+
+  await userEvent.click(page.getByRole('tab', { name: 'Own HTML' }))
+  await expect.element(page.getByText(/<input type="text" name="name">/)).toBeVisible()
+  await userEvent.click(page.getByRole('switch', { name: 'Accept entries from own HTML' }))
+  await vi.waitFor(() =>
+    expect(sent).toHaveBeenLastCalledWith({ ownHtml: false }),
+  )
 })

@@ -72,6 +72,17 @@ export interface ContactPartProps {
   reload(): void
 }
 
+/** A form that people place on a website. */
+export interface PlacedForm {
+  id: string
+  /** Only for colleagues, so do not show it to visitors. */
+  name: string
+  /** The page with only the form, for in a frame. */
+  address: string
+  /** The script that shows it. The website says which form with `data-vocator-form`. */
+  script: string
+}
+
 /**
  * What a plugin adds to a page of Vocator, by its place. Export yours from `screen.tsx` as `parts`,
  * with the keys under `parts` in the package.json:
@@ -100,6 +111,8 @@ export interface PartPlaces {
    * title, how old it is and the button to count again.
    */
   'dashboard.part': { Part: ComponentType<{ data: any }> }
+  /** A way to place a form on a website: a tab after those of Vocator, for a published form. */
+  'form.place': { Part: ComponentType<{ form: PlacedForm }> }
 }
 
 export type Parts = Record<string, PartPlaces[keyof PartPlaces]>

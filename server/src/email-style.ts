@@ -181,6 +181,27 @@ export const Theme = z.strictObject({
     .max(20),
   sizes: z.object({ s: size, m: size, l: size, xl: size }),
   style: EmailStyle,
+  /** Where a form looks different from an email. */
+  forms: z
+    .strictObject({
+      box: z
+        .strictObject({
+          ...{ background: box.background, border: box.border, borderRadius: box.borderRadius },
+        })
+        .optional(),
+      fields: z
+        .strictObject({
+          ...{ background: box.background, color: look.color, borderColor: box.background },
+          borderRadius: box.borderRadius,
+        })
+        .optional(),
+      buttons: z
+        .strictObject({
+          ...{ background: box.background, color: look.color, borderRadius: box.borderRadius },
+        })
+        .optional(),
+    })
+    .optional(),
   classes: z
     .array(z.object({ key: ClassName, name: Name, names: Names }))
     .max(50)

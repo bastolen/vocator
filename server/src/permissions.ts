@@ -287,9 +287,9 @@ export const corePermissions: PermissionGroup[] = [
       {
         ...{ key: 'themes.manage', title: 'Manage', titles: { nl: 'Beheren' }, owned: false },
         description:
-          'Upload, replace and delete themes, choose the one for new emails and pages, and delete templates.',
+          'Upload, replace and delete themes, choose the one for everything new, and delete templates.',
         descriptions: {
-          nl: 'Thema’s uploaden, vervangen en verwijderen, het thema voor nieuwe e-mails en pagina’s kiezen, en templates verwijderen.',
+          nl: 'Thema’s uploaden, vervangen en verwijderen, het thema voor alles wat nieuw is kiezen, en templates verwijderen.',
         },
       },
     ],
@@ -323,15 +323,17 @@ export const corePermissions: PermissionGroup[] = [
     permissions: [
       {
         ...{ key: 'general.view', ...usualTitles.view!, owned: false },
-        description: 'See the time zone, the default country for phone numbers and when commands ran.',
+        description: 'See the time zone, the default country for phone numbers, the websites that may show forms and when commands ran.',
         descriptions: {
-          nl: 'De tijdzone, het standaardland voor telefoonnummers en wanneer commando’s draaiden zien.',
+          nl: 'De tijdzone, het standaardland voor telefoonnummers, de websites die formulieren mogen tonen en wanneer commando’s draaiden zien.',
         },
       },
       {
         ...{ key: 'general.edit', ...usualTitles.edit!, owned: false, needs: 'general.view' },
-        description: 'Choose the time zone and the default country for phone numbers.',
-        descriptions: { nl: 'De tijdzone en het standaardland voor telefoonnummers kiezen.' },
+        description: 'Choose the time zone, the default country for phone numbers and the websites that may show forms.',
+        descriptions: {
+          nl: 'De tijdzone, het standaardland voor telefoonnummers en de websites die formulieren mogen tonen kiezen.',
+        },
       },
     ],
   },

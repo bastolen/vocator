@@ -1,6 +1,6 @@
 import type { Database, PluginContext } from '@vocator/plugin-kit/server'
 import { Router, type Request } from 'express'
-import { sql, type Generated, type Kysely } from 'kysely'
+import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
 import { z } from 'zod'
 import { record, type Kind } from './activity.ts'
 import { readFields } from './contact-fields.ts'
@@ -16,8 +16,10 @@ import {
 } from './form-content.ts'
 import { findFormProblems, type FormProblem } from './form-problems.ts'
 import type { PluginQuestions } from './form-questions.ts'
+import type { FormLook } from './form-style.ts'
 import { countries } from './fuzzy.ts'
 import { keepFormPictures } from './pictures.ts'
+import { defaultTheme, formLookOf } from './themes.ts'
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -30,6 +32,10 @@ declare module '@vocator/plugin-kit/server' {
       published: FormContent | null
       publishedRevision: string | null
       publishedAt: Date | null
+      /** The look of the theme as it was then. Empty without a theme. */
+      publishedLook: ColumnType<FormLook | null, string | null | undefined, string | null>
+      /** Whether it takes entries from HTML that someone wrote. */
+      ownHtml: Generated<boolean>
       createdBy: string | null
       createdAt: Generated<Date>
       changedBy: string | null
@@ -50,15 +56,19 @@ const Draft = z.object({
   to: Revision,
 })
 
+const OwnHtml = z.object({ ownHtml: z.boolean() })
+
 interface Options {
   db: Kysely<Database>
   allow: PluginContext['allow']
   questions: PluginQuestions
+  /** Which ones may show the forms. Without any, that is every website. */
+  websites: () => Promise<string[]>
   publicUrl: string
 }
 
 /** The routes of forms, at `/auth/api/forms`. */
-export function formsRouter({ db, allow, questions, publicUrl }: Options) {
+export function formsRouter({ db, allow, questions, websites, publicUrl }: Options) {
   const router = Router()
 
   router.get('/', allow('forms.view'), async ({ user }, response) => {
@@ -87,7 +97,10 @@ export function formsRouter({ db, allow, questions, publicUrl }: Options) {
     const { name } = Named.parse(request.body)
     const language = request.acceptsLanguages('en', 'nl') === 'nl' ? 'nl' : 'en'
     const id = await db.transaction().execute(async (transaction) => {
-      const id = await add(transaction, request, name, newForm(language))
+      const id = await add(transaction, request, name, {
+        ...newForm(language),
+        ...(await defaultTheme(transaction)),
+      })
       await write(transaction, request, 'form.made', { id, name })
       return id
     })
@@ -105,7 +118,7 @@ export function formsRouter({ db, allow, questions, publicUrl }: Options) {
       .selectFrom('forms')
       .leftJoin('users', 'users.id', 'forms.changedBy')
       .select(['forms.id', 'forms.name', 'draft', 'revision'])
-      .select(['published', 'publishedRevision', 'publishedAt'])
+      .select(['published', 'publishedRevision', 'publishedAt', 'ownHtml'])
       .select(['changedAt', 'changedBy as changedById', 'users.name as changedBy'])
       .where('forms.id', '=', id)
       .executeTakeFirst()
@@ -114,6 +127,9 @@ export function formsRouter({ db, allow, questions, publicUrl }: Options) {
       ...{ ...form, problems: await problemsOf(db, form.draft) },
       /** Where visitors get it. */
       address: `${publicUrl}/e/forms/${id}`,
+      script: `${publicUrl}/e/form.js`,
+      /** Which websites may show all forms. Whoever places one has to know, also without the settings. */
+      websites: await websites(),
     })
   })
 
@@ -163,6 +179,25 @@ export function formsRouter({ db, allow, questions, publicUrl }: Options) {
     response.json({ id })
   })
 
+  /** Whether it takes entries from other HTML. That counts without publishing again. */
+  router.put('/:id/own-html', allow('forms.edit'), async (request, response) => {
+    const { id } = Id.parse(request.params)
+    const { ownHtml } = OwnHtml.parse(request.body)
+    await db.transaction().execute(async (transaction) => {
+      const old = await transaction
+        .selectFrom('forms')
+        .select(['name', 'ownHtml'])
+        .where('id', '=', id)
+        .forUpdate()
+        .executeTakeFirst()
+      if (!old) throw noForm()
+      if (old.ownHtml === ownHtml) return
+      await transaction.updateTable('forms').set({ ownHtml }).where('id', '=', id).execute()
+      await write(transaction, request, 'form.own-html', { id, name: old.name }, { ownHtml })
+    })
+    response.json({ ownHtml })
+  })
+
   /** The copy starts as a draft, with what is in the draft of this one. */
   router.post('/:id/copy', allow('forms.edit'), async (request, response) => {
     const { id: from } = Id.parse(request.params)
@@ -170,11 +205,11 @@ export function formsRouter({ db, allow, questions, publicUrl }: Options) {
     const id = await db.transaction().execute(async (transaction) => {
       const form = await transaction
         .selectFrom('forms')
-        .select(['name', 'draft'])
+        .select(['name', 'draft', 'ownHtml'])
         .where('id', '=', from)
         .executeTakeFirst()
       if (!form) throw noForm()
-      const id = await add(transaction, request, name, form.draft)
+      const id = await add(transaction, request, name, form.draft, form)
       await write(transaction, request, 'form.copied', { id, name }, { from: form.name })
       return id
     })
@@ -202,9 +237,11 @@ export function formsRouter({ db, allow, questions, publicUrl }: Options) {
       if ((await problemsOf(transaction, form.draft)).length) {
         throw fail(400, 'This form is not finished.', 'form-not-finished')
       }
+      const look = form.draft.theme ? await formLookOf(transaction, form.draft) : null
       await transaction
         .updateTable('forms')
         .set({ published: form.draft, publishedRevision: revision, publishedAt: new Date() })
+        .set({ publishedLook: look && JSON.stringify(look) })
         .where('id', '=', id)
         .execute()
       await keepFormPictures(transaction, id, form.draft)
@@ -275,10 +312,19 @@ export function formsRouter({ db, allow, questions, publicUrl }: Options) {
   return router
 }
 
-async function add(db: Kysely<Database>, { user }: Request, name: string, draft: FormContent) {
+async function add(
+  db: Kysely<Database>,
+  { user }: Request,
+  name: string,
+  draft: FormContent,
+  { ownHtml }: { ownHtml?: boolean } = {},
+) {
   const { id } = await db
     .insertInto('forms')
-    .values({ name, draft, revision: newRevision(), createdBy: user.id, changedBy: user.id })
+    .values({
+      ...{ name, draft, ownHtml, revision: newRevision() },
+      ...{ createdBy: user.id, changedBy: user.id },
+    })
     .returning('id')
     .executeTakeFirstOrThrow()
   return id

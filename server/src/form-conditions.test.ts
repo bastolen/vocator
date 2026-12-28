@@ -218,7 +218,7 @@ test('without the script, everything is on one page and only what counts is save
   const id = await add(content(blocks), content(blocks))
   const html = await (await fetch(`${vocator.publicUrl}/e/forms/${id}`)).text()
   const [page = ''] = html.split('<script>')
-  expect(page.match(/class="step"/g)).toHaveLength(3)
+  expect(page.match(/class="vf-step"/g)).toHaveLength(3)
   expect(page).not.toMatch(/<fieldset[^>]* (hidden|disabled)/)
   // Only the email address is required for everyone.
   expect(page.match(/ required>/g)).toHaveLength(1)

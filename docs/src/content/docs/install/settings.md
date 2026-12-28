@@ -28,6 +28,7 @@ docker compose up --detach
 | `ACTIVITY_DAYS` | After how many days an entry of the [activity log](../use/activity.md) is deleted. 1 or more | `31` |
 | `DEFAULT_COUNTRY` | The country of phone numbers without a country code, such as `NL`, for [duplicate rules](../use/duplicates.md#exact-or-fuzzy) | The one in **Settings**, **General** |
 | `TIME_ZONE` | The [time zone](../use/segments.md#time-zone), such as `Europe/Amsterdam` | The one in **Settings**, **General** |
+| `FORM_WEBSITES` | The [websites that may show your forms](../use/forms.md#allowed-websites), with a comma between them | The ones in **Settings**, **General** |
 
 Put single quotes around a value with a `$`, a `#` or a space in it.
 

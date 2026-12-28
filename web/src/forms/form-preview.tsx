@@ -54,7 +54,7 @@ export function FormPreview({
           </div>
         }
       >
-        {`${children} ${text.tryIt}`}
+        {[children, text.tryIt, content.look && text.lookPreview].filter(Boolean).join(' ')}
       </Which>
       {hidden.length > 0 && (
         <p className="text-text-muted">

@@ -381,6 +381,12 @@ const en = {
   defaultCountryHint:
     'For a number without a country code, when the contact has no country. Vocator uses it to find duplicates.',
   noCountry: 'No default country',
+  formWebsites: 'Websites that may show forms',
+  formWebsitesHint:
+    'One on each line, such as example.com. That includes www.example.com. Leave it empty to allow every website.',
+  everyWebsite: 'Every website',
+  notWebsites: (names: string) => `This is not a website: ${names}`,
+  tooManyWebsites: (most: string) => `Give at most ${most} websites`,
   accountMenu: (name: string) => `${name}, your account`,
 
   // Your account
@@ -1109,6 +1115,12 @@ const nl: typeof en = {
   defaultCountryHint:
     'Voor een nummer zonder landcode, als het contact geen land heeft. Vocator gebruikt het om dubbele contacten te vinden.',
   noCountry: 'Geen standaardland',
+  formWebsites: 'Websites die formulieren mogen tonen',
+  formWebsitesHint:
+    'Eén per regel, zoals voorbeeld.nl. Dan mag www.voorbeeld.nl ook. Laat het leeg om elke website toe te staan.',
+  everyWebsite: 'Elke website',
+  notWebsites: (names) => `Dit is geen website: ${names}`,
+  tooManyWebsites: (most) => `Geef hoogstens ${most} websites`,
   accountMenu: (name) => `${name}, je account`,
 
   yourAccount: 'Je account',

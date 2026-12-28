@@ -66,6 +66,32 @@ test('the default country can be chosen and removed, also when the time zone is 
   expect((await put(later, { country: { value: 'NL', version: 2 } })).status).toBe(409)
 })
 
+test('the websites that may show forms can be chosen and removed, and .env wins', async () => {
+  const admin = await (await start()).logInAsAdmin()
+  expect(await read(admin)).toMatchObject({ formWebsites: { value: '', version: 0, inEnv: false } })
+  const choose = (value: string, version: number) =>
+    put(admin, { formWebsites: { value, version } })
+  expect((await choose('example.com\nnot a website', 0)).status).toBe(400)
+  expect((await choose('https://www.example.com/a\nexample.com\nschool.test', 0)).status).toBe(200)
+  expect(await read(admin)).toMatchObject({ formWebsites: { value: 'example.com,school.test' } })
+  expect((await choose('', 1)).status).toBe(200)
+  expect(await read(admin)).toMatchObject({ formWebsites: { value: '' } })
+  const entries = await db
+    .selectFrom('activity')
+    .select('details')
+    .where('kind', '=', 'general.form-websites')
+    .orderBy('at')
+    .execute()
+  expect(entries.map(({ details }) => details)).toEqual([
+    { from: '', to: 'example.com, school.test' },
+    { from: 'example.com, school.test', to: '' },
+  ])
+
+  const later = await (await start({ FORM_WEBSITES: 'example.org' })).logInAsAdmin()
+  expect(await read(later)).toMatchObject({ formWebsites: { inEnv: true, value: 'example.org' } })
+  expect((await put(later, { formWebsites: { value: '', version: 2 } })).status).toBe(409)
+})
+
 test('only for people with the permission', async () => {
   const { logInWithRole } = await start()
   expect((await (await logInWithRole({ 'segments.view': 'all' }))(address)).status).toBe(403)
