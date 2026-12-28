@@ -123,9 +123,12 @@ export function useDrag<What, Layout>({
     /** Scrolls while someone holds something near the top or the bottom. */
     function scroll() {
       if (!drag.current?.moving) return
-      const by = y > innerHeight - 70 ? 10 : y < 90 ? -10 : 0
+      // In a dialog, that is what scrolls.
+      const dialog = list.current?.closest('dialog')
+      const { top, bottom } = dialog?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight }
+      const by = y > bottom - 70 ? 10 : y < top + 90 ? -10 : 0
       if (by) {
-        scrollBy(0, by)
+        ;(dialog ?? window).scrollBy(0, by)
         update()
       }
       frame = requestAnimationFrame(scroll)

@@ -171,7 +171,7 @@ export function BlockFrame({
       onPointerDown={(event) => {
         // With a mouse, anywhere that is not text. A finger scrolls the page there.
         const inside = (event.target as HTMLElement).closest(
-          '[contenteditable], button, input, [popover], [data-edge]',
+          '[contenteditable], button, input, textarea, [popover], [data-edge]',
         )
         if (event.pointerType === 'mouse' && !inside) tools.grab(event, id)
       }}

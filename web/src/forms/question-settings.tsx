@@ -41,6 +41,7 @@ import {
 import { ErrorBoundary } from '../error-boundary.tsx'
 import { changeOption, removeOption, setOptions } from './blocks.ts'
 import type { FormTools } from './form-block.tsx'
+import { OptionsSummary } from './options.tsx'
 import { usePluginQuestions } from './plugin-questions.tsx'
 import { useCountryName } from './use-country-name.ts'
 import { useFormFields, type ShownField } from './use-form-fields.ts'
@@ -68,7 +69,7 @@ export function QuestionSettings({ block, tools }: Props) {
           onChange={(on) => change({ required: on || undefined })}
         />
       )}
-      {hasOptions(block) && <Options block={block} tools={tools} />}
+      {hasOptions(block) && <OptionsSummary block={block} tools={tools} />}
       <Kind block={block} tools={tools} />
       <FieldChoice block={block} tools={tools} />
       {!isHidden && (
@@ -405,156 +406,6 @@ function Name({ block, tools }: Props) {
           }
         }}
       />
-    </div>
-  )
-}
-
-/** The answers to choose from, and whether the contact field knows each of them. */
-function Options({ block, tools }: Props<WithOptions>) {
-  const text = useWords(formWords)
-  const { number } = useLanguage()
-  const { fields } = useFormFields()
-  const { options } = block
-  const field = fields.find(({ name }) => name === block.field)
-  const limited: ShownField | undefined =
-    field && (field.type === 'choice' || field.type === 'choices') ? field : undefined
-  const unknown = new Set(limited ? unknownOptions(block, limited) : [])
-  const before = tools.published.get(block.id)
-  const live = before && hasOptions(before) ? before.options : []
-  /** Someone else already uses these, so another label does not change them. */
-  const isKept = (value: string) =>
-    [...live, ...(limited?.options ?? [])].some((option) => option.value === value)
-  const nameOf = (index: number, part: string) => `${block.id}-${part}-${index}`
-  // The field is only there after the next draw.
-  const focus = (index: number) =>
-    requestAnimationFrame(() =>
-      [...document.getElementsByName(nameOf(index, 'label'))]
-        .find((element) => element.checkVisibility())
-        ?.focus(),
-    )
-  function move(index: number, to: number) {
-    const next = options.toSpliced(index, 1).toSpliced(to, 0, options[index]!)
-    tools.change({ ...block, options: next }, '')
-    focus(to)
-  }
-  return (
-    <div role="group" aria-label={text.options} className="flex flex-col gap-2">
-      <span aria-hidden className="text-[13.5px] leading-[18px] font-semibold">
-        {text.options}
-      </span>
-      <p className="text-small text-text-muted">{text.optionsHint}</p>
-      <ul
-        className={cx(
-          'flex flex-col gap-3',
-          options.length > 8 && 'max-h-96 overflow-y-auto rounded-control border border-line p-2',
-        )}
-      >
-        {options.map((option, index) => {
-          const place = number(index + 1)
-          return (
-            <li key={index} className="flex items-start gap-1">
-              <div className="flex min-w-0 grow flex-col gap-1">
-                <Field
-                  hideLabel
-                  label={text.labelOf(place)}
-                  placeholder={text.label}
-                  name={nameOf(index, 'label')}
-                  autoComplete="off"
-                  maxLength={200}
-                  value={option.label}
-                  onChange={({ target }) =>
-                    tools.change(
-                      changeOption(block, index, { label: target.value }, isKept),
-                      nameOf(index, 'label'),
-                    )
-                  }
-                />
-                <Field
-                  hideLabel
-                  label={text.valueOf(place)}
-                  placeholder={text.value}
-                  name={nameOf(index, 'value')}
-                  autoComplete="off"
-                  maxLength={200}
-                  value={option.value}
-                  className="text-text-muted"
-                  onChange={({ target }) =>
-                    tools.change(
-                      changeOption(block, index, { value: target.value }, isKept),
-                      nameOf(index, 'value'),
-                    )
-                  }
-                />
-                {limited && option.value && (
-                  <span
-                    className={cx(
-                      'flex items-center gap-1.5 text-small',
-                      unknown.has(option) ? 'text-text' : 'text-text-muted',
-                    )}
-                  >
-                    <Glyph icon={unknown.has(option) ? WarningIcon : CheckIcon} size={14} />
-                    {unknown.has(option) ? text.noSuchOption : text.hasOption}
-                  </span>
-                )}
-              </div>
-              <Menu
-                align="end"
-                items={[
-                  {
-                    ...{ label: text.moveUp, icon: ArrowUpIcon, disabled: !index },
-                    onSelect: () => move(index, index - 1),
-                  },
-                  {
-                    ...{ label: text.moveDown, icon: ArrowDownIcon },
-                    disabled: index === options.length - 1,
-                    onSelect: () => move(index, index + 1),
-                  },
-                  'divider',
-                  {
-                    ...{ label: text.removeOption, icon: TrashIcon, danger: true },
-                    onSelect: () => {
-                      tools.change(removeOption(block, index), '')
-                      if (options.length > 1) focus(Math.min(index, options.length - 2))
-                    },
-                  },
-                ]}
-                trigger={(open) => (
-                  <IconButton {...open} icon={DotsThreeIcon} label={text.moreForOption(place)} />
-                )}
-              />
-            </li>
-          )
-        })}
-      </ul>
-      {options.length < formLimits.options && (
-        <Button
-          type="button"
-          kind="second"
-          size="small"
-          icon={PlusIcon}
-          className="self-start max-sm:h-11"
-          onClick={() => {
-            tools.change({ ...block, options: [...options, { label: '', value: '' }] }, '')
-            focus(options.length)
-          }}
-        >
-          {text.addOption}
-        </Button>
-      )}
-      {limited && unknown.size > 0 && (
-        <Notice tone="info">{text.onlyInEntry(`\u2068${limited.title}\u2069`)}</Notice>
-      )}
-      {limited && limited.options.length > 0 && unknown.size > 0 && (
-        <Button
-          type="button"
-          kind="quiet"
-          size="small"
-          className="self-start text-start max-sm:min-h-11"
-          onClick={() => tools.change(setOptions(block, structuredClone(limited.options)), '')}
-        >
-          {text.takeOptions}
-        </Button>
-      )}
     </div>
   )
 }
