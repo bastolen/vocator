@@ -426,7 +426,7 @@ const en = {
   noCountry: 'No default country',
   formWebsites: 'Websites that may show forms',
   formWebsitesHint:
-    'One on each line, such as example.com. That includes www.example.com. Leave it empty to allow every website.',
+    'Such as example.com, which includes www.example.com. Without any, every website may show them.',
   everyWebsite: 'Every website',
   allowedHosts: 'Allowed hosts',
   allowedHostsHint:
@@ -434,10 +434,10 @@ const en = {
   noHosts: 'None, so nothing goes to other systems',
   host: (number: string) => `Host ${number}`,
   addHost: 'Add a host',
-  removeHost: (name: string) => `Remove ${name}`,
   notHost: 'Fill in a domain, an IP address or a subnet, such as *.example.com or 10.0.0.0/24',
-  notWebsites: (names: string) => `This is not a website: ${names}`,
-  tooManyWebsites: (most: string) => `Give at most ${most} websites`,
+  website: (number: string) => `Website ${number}`,
+  addWebsite: 'Add a website',
+  notWebsite: 'Fill in a website, such as example.com',
   unsubscribeLine: { en: 'Line to unsubscribe in English', nl: 'Line to unsubscribe in Dutch' },
   unsubscribeLineHint:
     'At the bottom of marketing emails without a link of their own. The words between [ and ] are the link. Leave it empty for the line of Vocator.',
@@ -1256,7 +1256,7 @@ const nl: typeof en = {
   noCountry: 'Geen standaardland',
   formWebsites: 'Websites die formulieren mogen tonen',
   formWebsitesHint:
-    'Eén per regel, zoals voorbeeld.nl. Dan mag www.voorbeeld.nl ook. Laat het leeg om elke website toe te staan.',
+    'Zoals voorbeeld.nl, en dan mag www.voorbeeld.nl ook. Zonder websites in de lijst mag elke website ze tonen.',
   everyWebsite: 'Elke website',
   allowedHosts: 'Toegestane hosts',
   allowedHostsHint:
@@ -1264,10 +1264,10 @@ const nl: typeof en = {
   noHosts: 'Geen, dus er gaat niets naar andere systemen',
   host: (number) => `Host ${number}`,
   addHost: 'Host toevoegen',
-  removeHost: (name) => `${name} verwijderen`,
   notHost: 'Vul een domein, IP-adres of subnet in, zoals *.voorbeeld.nl of 10.0.0.0/24',
-  notWebsites: (names) => `Dit is geen website: ${names}`,
-  tooManyWebsites: (most) => `Geef hoogstens ${most} websites`,
+  website: (number) => `Website ${number}`,
+  addWebsite: 'Website toevoegen',
+  notWebsite: 'Vul een website in, zoals voorbeeld.nl',
   unsubscribeLine: {
     en: 'Regel om uit te schrijven in het Engels',
     nl: 'Regel om uit te schrijven in het Nederlands',
