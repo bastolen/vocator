@@ -116,8 +116,8 @@ test('everyone only sees the parts of pages that they may open', async () => {
   expect(await layoutOf(admin)).toEqual({
     ...{ bar: true, arranged: false, others: [] },
     columns: [
-      ['attention', 'imports', 'activity'],
-      ['segments', 'form-entries'],
+      ['attention', 'campaigns', 'form-entries'],
+      ['segments', 'imports', 'activity'],
     ],
   })
   const nobody = await vocator.logInWithRole({})
@@ -204,6 +204,35 @@ test('a new part is only new for who arranged the dashboard, until they saw it',
   expect(await isNew()).toEqual([old, { id: 'c', isNew: true }])
   await seeLayout(db, user, all('a', 'b', 'c'))
   expect(await isNew()).toEqual([old, { id: 'c', isNew: false }])
+})
+
+test('live campaigns show how many people are in them, without suspected spam', async () => {
+  const add = async (name: string, isLive: boolean) => {
+    const { rows } = await sql<{ id: string }>`
+      with campaign as (
+        insert into campaigns (name, draft, revision)
+        values (${name}, '{"format":1,"start":{"type":"form"},"steps":[]}', 'a') returning id
+      )
+      insert into campaign_versions (campaign_id, number, content)
+      select id, 1, '{"format":1,"start":{"type":"form"},"steps":[]}' from campaign
+      returning campaign_id as id`.execute(db)
+    const { id } = rows[0]!
+    if (isLive) {
+      await sql`update campaigns set live_version = (
+        select id from campaign_versions where campaign_id = ${id}
+      ) where id = ${id}`.execute(db)
+    }
+    return id
+  }
+  const id = await add('Welcome', true)
+  await add('Over', false)
+  await addContact()
+  await sql`insert into campaign_runs (campaign_id, version_id, contact_id)
+    select ${id}, live_version, (select id from contacts limit 1) from campaigns
+    where id = ${id}`.execute(db)
+  const { data } = await count(admin, 'campaigns')
+  expect(data).toEqual([{ id, name: 'Welcome', isPaused: false, runsNow: 1, started: 1 }])
+  await db.deleteFrom('campaigns').execute()
 })
 
 test('segments show the largest ones, and how many people they had each day', async () => {

@@ -32,6 +32,15 @@ export interface DashboardSends {
   days: { day: string; emails: number }[]
 }
 
+export interface DashboardCampaign {
+  id: string
+  name: string
+  isPaused: boolean
+  runsNow: number
+  /** How many started in the last 30 days. */
+  started: number
+}
+
 export interface DashboardSegment {
   id: string
   name: string
@@ -416,6 +425,21 @@ async function pausedBroadcasts({ db }: LoadTools): Promise<AttentionRow[]> {
   })
 }
 
+/** The campaigns that are live, with the most runs in progress first. */
+async function liveCampaigns({ db }: LoadTools) {
+  const { rows } = await sql<DashboardCampaign>`
+    select id, name, paused_at is not null as is_paused, runs_now, started
+    from campaigns cross join lateral (
+      select count(*) filter (where ended_at is null)::int as runs_now,
+        count(*) filter (where started_at > now() - ${days}::int * interval '1 day')::int as started
+      -- Suspected spam is not in the numbers.
+      from campaign_runs where campaign_id = campaigns.id and contact_id is not null
+    ) runs
+    where live_version is not null
+    order by runs_now desc, started desc, lower(name) limit ${mostRows}`.execute(db)
+  return rows
+}
+
 /** Campaigns that are paused, and the ones where people stay at a step that does not work. */
 async function stuckCampaigns({ db }: LoadTools): Promise<AttentionRow[]> {
   const { rows } = await sql<{
@@ -511,6 +535,7 @@ export const coreParts = (activityDays: number, plugins: Plugin[]): Source[] => 
   { id: 'new-contacts', version: '1', permission: 'contacts.view', load: newContacts },
   { id: 'sends', version: '1', permission: 'emails.view', load: sends },
   { id: 'segments', version: '1', permission: 'segments.view', load: segments },
+  { id: 'campaigns', version: '1', permission: 'campaigns.view', load: liveCampaigns },
   {
     // What is in it is the same for everyone who can import, as on the page.
     ...{ id: 'imports', version: '1', permission: 'contacts.edit', reach: false },
