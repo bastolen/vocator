@@ -1,5 +1,5 @@
 import { emails } from '@vocator/emails'
-import type { Database, PluginContext, User } from '@vocator/plugin-kit/server'
+import type { Database, PluginContext } from '@vocator/plugin-kit/server'
 import { Router, type Request } from 'express'
 import {
   sql,
@@ -10,13 +10,18 @@ import {
   type SqlBool,
 } from 'kysely'
 import { z } from 'zod'
-import { record, type Kind } from './activity.ts'
+import type { Kind } from './activity.ts'
+import { findApp } from './app-rights.ts'
 import { countReports, type Bounces } from './bounces.ts'
 import { addPeople, countAudience, type Audience } from './broadcast-people.ts'
+import { byPerson, recordBy, type By } from './by.ts'
+import type { AppName } from './contact-events.ts'
 import { noEmail } from './emails.ts'
 import { fail } from './errors.ts'
+import { exactly } from './exactly.ts'
 import type { EmailLimit } from './email-limit.ts'
 import type { Mail } from './mail.ts'
+import { findPeople } from './notice-people.ts'
 import { findUser, notAllowed } from './permissions.ts'
 import { findClosed, noSegment } from './rule-access.ts'
 import type { PluginRules } from './rule-query.ts'
@@ -57,6 +62,8 @@ declare module '@vocator/plugin-kit/server' {
       limited: Generated<number>
       userId: string | null
       userName: string
+      /** The app that started it. The user is then who it acts for, if there is one. */
+      app: ColumnType<AppName | null, string | null | undefined, string | null>
       createdAt: Generated<Date>
       /** Someone saw how many came back, and continued it. */
       ignoresReports: Generated<boolean>
@@ -75,7 +82,7 @@ const mostDays = 366
 
 const Id = z.object({ id: z.uuid() })
 const Segments = z.array(z.uuid()).max(100)
-const People = z.object({
+export const People = z.object({
   email: z.uuid(),
   segments: Segments.min(1),
   without: Segments.default([]),
@@ -110,7 +117,11 @@ export function createBroadcasts(options: Options) {
   const { db, allow, rules, mail, sending, pace, limit, bounces, publicUrl } = options
   const router = Router()
 
-  async function readAudience(user: User, { email: id, ...wanted }: z.output<typeof People>) {
+  async function readAudience(
+    db: Kysely<Database>,
+    user: By['user'],
+    { email: id, ...wanted }: z.output<typeof People>,
+  ) {
     if (!user.may('segments.view') || !user.may('contacts.view')) throw notAllowed()
     const email = await db
       .selectFrom('emails')
@@ -156,21 +167,34 @@ export function createBroadcasts(options: Options) {
     response.json(await readOne(user, id))
   })
 
-  async function readOne(user: User, id: string) {
-    const [broadcast] = await list(db, user, rules, { id })
+  async function readOne(user: By['user'], id: string, from = db) {
+    const [broadcast] = await list(from, user, rules, { id })
     if (!broadcast) throw noBroadcast()
     return broadcast
   }
 
-  router.post('/count', allow('emails.send'), async ({ user, body }, response) => {
-    const { audience } = await readAudience(user, People.parse(body))
+  router.post('/count', allow('emails.broadcast'), async ({ user, body }, response) => {
+    const { audience } = await readAudience(db, user, People.parse(body))
     response.json(await countAudience(db, audience, user))
   })
 
-  router.post('/', allow('emails.send'), async (request, response) => {
+  router.post('/', allow('emails.broadcast'), async (request, response) => {
     const { user } = request
-    const { id, startAt, way, ...people } = NewBroadcast.parse(request.body)
-    const { name, segments, without, audience } = await readAudience(user, people)
+    const wanted = NewBroadcast.parse(request.body)
+    const about = { name: user.name, language: request.headers['accept-language']?.slice(0, 100) }
+    await db.transaction().execute((transaction) => start(transaction, byPerson(request), wanted, about))
+    response.status(201).json(await readOne(user, wanted.id))
+  })
+
+  /** Starts or plans a broadcast. Give it a transaction. The same ID again does nothing. */
+  async function start(
+    db: Kysely<Database>,
+    by: By,
+    { id, startAt, way, ...people }: z.output<typeof NewBroadcast>,
+    /** Who starts it, and the language for an email about it. */
+    { name: userName, language }: { name: string; language?: string | null },
+  ) {
+    const { name, segments, without, audience } = await readAudience(db, by.user, people)
     if (!(await mail.canSend())) {
       throw fail(409, 'This Vocator cannot send email yet.', 'cannot-email')
     }
@@ -181,117 +205,123 @@ export function createBroadcasts(options: Options) {
     if (start && start.getTime() > Date.now() + mostDays * 24 * 60 * 60_000) {
       throw fail(400, 'Choose a moment within a year.', 'moment-far')
     }
-    await db.transaction().execute(async (transaction) => {
-      const added = await transaction
-        .insertInto('broadcasts')
-        .values({
-          ...{ id, emailId: audience.emailId, name, again: audience.again },
-          ...{ segments: JSON.stringify(segments), without: JSON.stringify(without) },
-          ...{ userId: user.id, userName: user.name, ...(start && { startAt: start }) },
-          language: request.headers['accept-language']?.slice(0, 100),
-          // Nobody keeps a page open for a moment that is still to come.
-          way: start ? 'background' : way,
-          ...(!start && way === 'browser' && { seenAt: sql<Date>`now()` }),
-        })
-        .onConflict((conflict) => conflict.column('id').doNothing())
-        .returning('id')
-        .executeTakeFirst()
-      if (!added) return
-      const kind = start ? 'broadcast.planned' : 'broadcast.sent'
-      await write(transaction, request, kind, { emailId: audience.emailId, name })
-    })
-    response.status(201).json(await readOne(user, id))
+    const added = await db
+      .insertInto('broadcasts')
+      .values({
+        ...{ id, emailId: audience.emailId, name, again: audience.again },
+        ...{ segments: JSON.stringify(segments), without: JSON.stringify(without) },
+        ...{ ...startedBy(by, userName), ...(start && { startAt: start }), language },
+        // Nobody keeps a page open for a moment that is still to come.
+        way: start ? 'background' : way,
+        ...(!start && way === 'browser' && { seenAt: sql<Date>`now()` }),
+      })
+      .onConflict((conflict) => conflict.column('id').doNothing())
+      .returning('id')
+      .executeTakeFirst()
+    if (!added) return
+    const kind = start ? 'broadcast.planned' : 'broadcast.sent'
+    await write(db, by, kind, { emailId: audience.emailId, name })
+  }
+
+  const startedBy = ({ userId, app }: By, userName: string) => ({
+    ...{ userId: userId ?? null, userName, app: app ? JSON.stringify(app) : null },
   })
 
-  /** Changes a broadcast that did not end, and writes down who did it. */
+  /** Changes a broadcast that did not end, and writes down who did it. Give it a transaction. */
   async function change(
-    request: Request,
+    transaction: Kysely<Database>,
+    by: By,
+    id: string,
     { kind, from }: { kind: Kind; from: BroadcastStatus[] },
-    apply: (transaction: Kysely<Database>, row: Row) => Promise<unknown>,
+    apply: (row: Row) => Promise<unknown>,
   ) {
+    const row = await transaction
+      .selectFrom('broadcasts')
+      .selectAll()
+      .where('id', '=', id)
+      // An email that goes out now refers to this row, and stopping waits for that email. With a
+      // stronger lock, they would wait for each other.
+      .forNoKeyUpdate()
+      .executeTakeFirst()
+    if (!row) throw noBroadcast()
+    // Someone else did the same, or it is done by now. The answer shows how it is.
+    if (!from.includes(row.status)) return
+    await apply(row)
+    await write(transaction, by, kind, row)
+  }
+
+  /** The same for a request of the screen, which gets the broadcast back. */
+  async function changeFor(request: Request, apply: (...given: Given) => Promise<unknown>) {
     const { id } = Id.parse(request.params)
-    await db.transaction().execute(async (transaction) => {
-      const row = await transaction
-        .selectFrom('broadcasts')
-        .selectAll()
-        .where('id', '=', id)
-        // An email that goes out now refers to this row, and stopping waits for that email. With a
-        // stronger lock, they would wait for each other.
-        .forNoKeyUpdate()
-        .executeTakeFirst()
-      if (!row) throw noBroadcast()
-      // Someone else did the same, or it is done by now. The answer shows how it is.
-      if (!from.includes(row.status)) return
-      await apply(transaction, row)
-      await write(transaction, request, kind, row)
-    })
+    await db.transaction().execute((transaction) => apply(transaction, byPerson(request), id))
     return readOne(request.user, id)
   }
 
-  router.post('/:id/pause', allow('emails.send'), async (request, response) => {
-    const paused = await change(
-      request,
-      { kind: 'broadcast.paused', from: ['sending'] },
-      (transaction, { id }) =>
-        transaction
-          .updateTable('broadcasts')
-          .set({ status: 'paused', problem: null })
-          .where('id', '=', id)
-          .execute(),
+  const pause = (...[db, by, id]: Given) =>
+    change(db, by, id, { kind: 'broadcast.paused', from: ['sending'] }, () =>
+      db.updateTable('broadcasts').set({ status: 'paused', problem: null }).where('id', '=', id).execute(),
     )
-    response.json(paused)
-  })
 
-  router.post('/:id/continue', allow('emails.send'), async (request, response) => {
-    const { way } = Way.parse(request.body)
-    const { user } = request
-    const going = await change(
-      request,
-      { kind: 'broadcast.continued', from: ['paused'] },
-      async (transaction, { id, startedAt, problem }) => {
-        const sawReports = problem === 'bounces' || problem === 'spam'
-        await transaction
-          .updateTable('broadcasts')
-          .set({ status: startedAt ? 'sending' : 'planned', problem: null, way })
-          .set({ seenAt: way === 'browser' ? sql`now()` : null })
-          .set(sawReports ? { ignoresReports: true } : {})
-          // Before the start, it goes to the people that this person may reach.
-          .set(startedAt ? {} : { userId: user.id, userName: user.name })
-          .where('id', '=', id)
-          .execute()
-      },
-    )
-    response.json(going)
-  })
+  async function resume(
+    db: Kysely<Database>,
+    by: By,
+    id: string,
+    { way, name }: { way: 'background' | 'browser'; name: string },
+  ) {
+    const from: BroadcastStatus[] = ['paused']
+    await change(db, by, id, { kind: 'broadcast.continued', from }, async (row) => {
+      const { startedAt, problem } = row
+      const sawReports = problem === 'bounces' || problem === 'spam'
+      // An app cannot look at the numbers and decide that it is fine.
+      if (sawReports && by.app) {
+        throw fail(409, 'Someone has to look at this broadcast in Vocator first.', 'broadcast-reports')
+      }
+      await db
+        .updateTable('broadcasts')
+        .set({ status: startedAt ? 'sending' : 'planned', problem: null, way })
+        .set({ seenAt: way === 'browser' ? sql`now()` : null })
+        .set(sawReports ? { ignoresReports: true } : {})
+        // Before the start, it goes to the people that whoever continues it may reach.
+        .set(startedAt ? {} : startedBy(by, name))
+        .where('id', '=', id)
+        .execute()
+    })
+  }
 
-  router.post('/:id/stop', allow('emails.send'), async (request, response) => {
-    const stopped = await change(
-      request,
-      { kind: 'broadcast.stopped', from: ['planned', 'sending', 'paused'] },
-      async (transaction, { id }) => {
-        await transaction
-          .updateTable('broadcasts')
-          .set({ status: 'stopped', problem: null, endedAt: sql`now()` })
-          .where('id', '=', id)
-          .execute()
-        // Nothing happened to these people. The ones that failed for now have that in their timeline.
-        await sql`
-          with gone as (
-            delete from sent_emails where broadcast_id = ${id} and status = 'waiting'
-            returning id, contact_id, tries
-          )
-          delete from contact_events using gone
-          where gone.tries > 0 and contact_events.contact_id = gone.contact_id
-            and kind = 'email.waiting' and details #>> '{email,sent}' = gone.id::text`.execute(
-          transaction,
+  async function stop(...[db, by, id]: Given) {
+    const from: BroadcastStatus[] = ['planned', 'sending', 'paused']
+    await change(db, by, id, { kind: 'broadcast.stopped', from }, async () => {
+      await db
+        .updateTable('broadcasts')
+        .set({ status: 'stopped', problem: null, endedAt: sql`now()` })
+        .where('id', '=', id)
+        .execute()
+      // Nothing happened to these people. The ones that failed for now have that in their timeline.
+      await sql`
+        with gone as (
+          delete from sent_emails where broadcast_id = ${id} and status = 'waiting'
+          returning id, contact_id, tries
         )
-      },
-    )
-    response.json(stopped)
+        delete from contact_events using gone
+        where gone.tries > 0 and contact_events.contact_id = gone.contact_id
+          and kind = 'email.waiting' and details #>> '{email,sent}' = gone.id::text`.execute(db)
+    })
+  }
+
+  router.post('/:id/pause', allow('emails.broadcast'), async (request, response) => {
+    response.json(await changeFor(request, pause))
+  })
+  router.post('/:id/continue', allow('emails.broadcast'), async (request, response) => {
+    const { way } = Way.parse(request.body)
+    const { name } = request.user
+    response.json(await changeFor(request, (...given) => resume(...given, { way, name })))
+  })
+  router.post('/:id/stop', allow('emails.broadcast'), async (request, response) => {
+    response.json(await changeFor(request, stop))
   })
 
   /** Sends the next few emails, for a page that stays open. It says how far it is. */
-  router.post('/:id/next', allow('emails.send'), async ({ user, params }, response) => {
+  router.post('/:id/next', allow('emails.broadcast'), async ({ user, params }, response) => {
     const { id } = Id.parse(params)
     const taken = await db
       .updateTable('broadcasts')
@@ -343,9 +373,13 @@ export function createBroadcasts(options: Options) {
           .where('id', '=', row.emailId)
           .executeTakeFirst())
       if (!email) return void (await pause('no-email'))
-      // Their role can be another one by now.
-      const user = row.userId ? await findUser(transaction, row.userId) : undefined
-      const needed = ['emails.send', 'segments.view', 'contacts.view']
+      // Their role can be another one by now, and so can what the app may do.
+      const user = row.app
+        ? await findApp(transaction, row.app.id, row.userId)
+        : row.userId
+          ? await findUser(transaction, row.userId)
+          : undefined
+      const needed = ['emails.broadcast', 'segments.view', 'contacts.view']
       if (!user || !needed.every((permission) => user.may(permission))) {
         return void (await pause('no-right'))
       }
@@ -394,28 +428,46 @@ export function createBroadcasts(options: Options) {
       )
       .execute()
 
+  /** Who started it, or whoever made the app that did. */
+  async function findStarters({ userId, app }: Pick<Row, 'userId' | 'app'>) {
+    if (!app) {
+      const user = userId && (await findUser(db, userId))
+      return user ? [user] : []
+    }
+    const made = await db
+      .selectFrom('apps')
+      .select('madeBy')
+      .where('id', '=', app.id)
+      .executeTakeFirst()
+    return findPeople(db, userId ?? made?.madeBy ?? null)
+  }
+
   bounces.whenPaused(async (id) => {
     const row = await db
       .selectFrom('broadcasts')
-      .innerJoin('users', 'users.id', 'userId')
-      .select(['broadcasts.name', 'emailId', 'problem', 'broadcasts.language'])
-      .select(['users.name as to', 'users.email as address'])
-      .where('broadcasts.id', '=', id)
-      .where('users.active', '=', true)
+      .select(['name', 'emailId', 'problem', 'language', 'userId', 'app'])
+      .where('id', '=', id)
       .executeTakeFirst()
     if (!row || !(await mail.canSend())) return
-    const { to, address, name, emailId, language } = row
+    const { name, emailId, language } = row
     const { sent, bounced, spam } = await countReports(db, id)
     const isSpam = row.problem === 'spam'
-    const message = await emails(language).broadcastPaused({
-      ...{ name: to, email: name, isSpam, sent, count: isSpam ? spam : bounced },
-      link: `${publicUrl}/auth/emails/${emailId}?tab=send`,
-    })
-    await mail.send({ to: address, ...message })
+    for (const { name: to, email: address } of await findStarters(row)) {
+      const message = await emails(language).broadcastPaused({
+        ...{ name: to, email: name, isSpam, sent, count: isSpam ? spam : bounced },
+        link: `${publicUrl}/auth/emails/${emailId}?tab=send`,
+      })
+      await mail.send({ to: address, ...message })
+    }
   })
 
   return {
     router,
+    ...{ start, pause, resume, stop },
+    read: async (user: By['user'], which: Which, from: Kysely<Database>) => {
+      await pauseClosed(from)
+      return list(from, user, rules, which)
+    },
 
     /** Sends everything that waits and starts what is planned, for the command `email:send`. */
     async run(signal: AbortSignal, log: Pick<Console, 'log' | 'error'>) {
@@ -454,6 +506,8 @@ export function createBroadcasts(options: Options) {
 }
 
 type Row = Selectable<Database['broadcasts']>
+type Given = [transaction: Kysely<Database>, by: By, id: string]
+export type Broadcasts = ReturnType<typeof createBroadcasts>
 
 /** Everything except what is paused, or what someone sends from a page. */
 const isForCommand = sql<SqlBool>`(broadcast_id is null or exists (
@@ -473,21 +527,34 @@ export const pauseClosed = (db: Kysely<Database>) =>
 
 export type Broadcast = Awaited<ReturnType<typeof list>>[number]
 
+interface Which {
+  email?: string
+  id?: string
+  /** Where the last page stopped. */
+  before?: [createdAt: string, id: string]
+  most?: number
+}
+
 /** Broadcasts with how far they are, the newest first. */
 async function list(
   db: Kysely<Database>,
-  user: User,
+  user: By['user'],
   rules: PluginRules,
-  { email, id }: { email?: string; id?: string },
+  { email, id, before, most = 100 }: Which,
 ) {
   const rows = await db
     .selectFrom('broadcasts')
-    .select(['id', 'emailId', 'segments', 'without', 'again', 'way', 'status', 'problem'])
+    .select(['id', 'emailId', 'name', 'segments', 'without', 'again', 'way', 'status', 'problem'])
     .select(['startAt', 'startedAt', 'endedAt', 'total', 'limited', 'userName', 'createdAt'])
+    .select(exactly('createdAt'))
     .$if(email !== undefined, (all) => all.where('emailId', '=', email!))
     .$if(id !== undefined, (all) => all.where('id', '=', id!))
     .orderBy('createdAt', 'desc')
-    .limit(100)
+    .$if(before !== undefined, (all) =>
+      all.where(sql<boolean>`(created_at, id) < (${before?.[0]}::timestamptz, ${before?.[1]}::uuid)`),
+    )
+    .orderBy('id', 'desc')
+    .limit(most)
     .execute()
   if (!rows.length) return []
   const counts = await db
@@ -551,13 +618,9 @@ export async function isInBroadcast(
 
 const write = (
   db: Kysely<Database>,
-  { user, ip }: Request,
+  by: By,
   kind: Kind,
   { emailId, name }: { emailId: string | null; name: string },
-) =>
-  record(db, {
-    ...{ kind, userId: user.id, address: ip },
-    ...(emailId && { subject: { id: emailId, name } }),
-  })
+) => recordBy(db, by, kind, emailId ? { id: emailId, name } : undefined)
 
 const noBroadcast = () => fail(404, 'This broadcast does not exist.', 'no-broadcast')

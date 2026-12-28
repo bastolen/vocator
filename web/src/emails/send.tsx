@@ -97,7 +97,7 @@ export function Send({ email, canEmail }: { email: Email; canEmail: boolean }) {
               .map((one) => (
                 <Current key={one.id} broadcast={one} {...about} />
               ))}
-            {may('emails.send') && start()}
+            {may('emails.broadcast') && start()}
             <Section title={text.broadcasts}>
               {over.length ? (
                 <List>
@@ -552,7 +552,7 @@ function Current({
         {way === 'browser' && !isHere && status === 'sending' && <p>{text.otherPage}</p>}
         {isWaiting && !nextTry && <WaitsFor command="email:send" />}
         {problem && <Notice tone="bad" title={problem} />}
-        {may('emails.send') && (
+        {may('emails.broadcast') && (
           <div className="flex flex-wrap gap-2">
             {status === 'sending' && (
               <Button

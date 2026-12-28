@@ -109,7 +109,7 @@ export function GoLive({
   const next = number(state.next)
   const isSegment = startsWith === 'segment'
   const { runsNow } = state.counts
-  const cannotSend = hasEmails && !may('emails.send')
+  const cannotSend = hasEmails && !may('emails.broadcast')
   async function save() {
     setAsked(true)
     if (missing(at) || missing(until)) return

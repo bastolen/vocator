@@ -593,9 +593,9 @@ test('a campaign that is not finished does not go live', async () => {
 })
 
 test('with emails in it, only who may send them puts it live', async () => {
-  await open({ may: (key) => key !== 'emails.send' })
+  await open({ may: (key) => key !== 'emails.broadcast' })
   await page.getByRole('button', { name: 'Put live' }).click()
-  await expect.element(page.getByText(/your role also needs Send for emails/)).toBeVisible()
+  await expect.element(page.getByText(/your role also needs Send broadcasts for emails/)).toBeVisible()
   await expect
     .element(page.getByRole('dialog').getByRole('button', { name: 'Put live' }))
     .toBeDisabled()

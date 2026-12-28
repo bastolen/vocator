@@ -355,7 +355,7 @@ const en = {
     count === 1
       ? 'Whoever is in the segment at that moment starts then. Now that is 1 contact.'
       : `Whoever is in the segment at that moment starts then. Now that are ${shown} contacts.`,
-  needsSend: 'This campaign has emails. To put it live, your role also needs Send for emails.',
+  needsSend: 'This campaign has emails. To put it live, your role also needs Send broadcasts for emails.',
   isLive: (version: string) => `Version ${version} is live`,
   sameAsLive: 'This is already live, nothing has changed',
   whoIsIn: (count: number, shown: string) =>
@@ -800,7 +800,7 @@ const nl: CampaignWords = {
       ? 'Wie op dat moment in het segment zit, begint dan. Nu is dat 1 contact.'
       : `Wie op dat moment in het segment zit, begint dan. Nu zijn dat ${shown} contacten.`,
   needsSend:
-    'Deze campagne heeft e-mails. Om die live te zetten, heeft je rol ook Versturen voor e-mails nodig.',
+    'Deze campagne heeft e-mails. Om die live te zetten, heeft je rol ook Broadcasts versturen voor e-mails nodig.',
   isLive: (version) => `Versie ${version} is live`,
   sameAsLive: 'Dit is al live, er is niets gewijzigd',
   whoIsIn: (count, shown) =>

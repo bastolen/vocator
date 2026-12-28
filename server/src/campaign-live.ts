@@ -114,9 +114,9 @@ export function addLiveRoutes(router: Router, options: Options) {
     const { revision, endOlder, at, until } = Live.parse(request.body)
     const { user } = request
     const { draft: checked } = await find(db, id)
-    if (allSteps(checked.steps).some(({ type }) => type === 'email') && !user.may('emails.send')) {
-      throw notAllowed()
-    }
+    const hasEmails = allSteps(checked.steps).some(({ type }) => type === 'email')
+    // Because a campaign can email a whole segment.
+    if (hasEmails && !user.may('emails.broadcast')) throw notAllowed()
     if ((await problemsOf(checked)).length) {
       throw fail(409, 'Something is still missing in this campaign.', 'campaign-problems')
     }

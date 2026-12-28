@@ -34,7 +34,7 @@ beforeAll(async () => {
     },
   })
   admin = await vocator.logInAsAdmin()
-  owner = await vocator.logInWithRole({ ...may, 'contacts.view': 'own', 'emails.send': 'all' })
+  owner = await vocator.logInWithRole({ ...may, 'contacts.view': 'own', 'emails.broadcast': 'all' })
   viewer = await vocator.logInWithRole({ 'emails.view': 'all' })
 })
 
@@ -441,7 +441,7 @@ async function restart(env: Record<string, string>) {
   })
   vocator = next
   admin = await next.logInAsAdmin()
-  owner = await next.logInWithRole({ ...may, 'contacts.view': 'own', 'emails.send': 'all' })
+  owner = await next.logInWithRole({ ...may, 'contacts.view': 'own', 'emails.broadcast': 'all' })
   viewer = await next.logInWithRole({ 'emails.view': 'all' })
   return next
 }

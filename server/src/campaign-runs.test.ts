@@ -410,9 +410,9 @@ test('only a finished campaign goes live, by who may do that', async () => {
   expect((await goLive(id, revision, {}, editor)).status).toBe(403)
   const runner = await vocator.logInWithRole({ ...views, 'campaigns.run': 'all' })
   expect((await goLive(id, revision, {}, runner)).status).toBe(403)
-  const sender = await vocator.logInWithRole({
-    ...{ ...views, 'campaigns.run': 'all', 'emails.send': 'all' },
-  })
+  const toOne = { ...views, 'campaigns.run': 'all', 'emails.send': 'all' } as const
+  expect((await goLive(id, revision, {}, await vocator.logInWithRole(toOne))).status).toBe(403)
+  const sender = await vocator.logInWithRole({ ...toOne, 'emails.broadcast': 'all' })
   expect((await goLive(id, revision, {}, sender)).status).toBe(200)
 })
 
