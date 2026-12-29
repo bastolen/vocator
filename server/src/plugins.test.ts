@@ -1759,8 +1759,8 @@ test('a plugin adds a part to the dashboard and something that needs attention',
   }
   const { columns } = await (await admin('/auth/api/dashboard')).json()
   expect(columns).toEqual([
-    ['attention', 'imports', 'activity'],
-    ['segments', 'form-entries', 'hello:latest'],
+    ['attention', 'campaigns', 'form-entries', 'hello:latest'],
+    ['segments', 'imports', 'activity'],
   ])
   expect((await count(admin, 'hello:latest')).data).toEqual([])
   const greeter = await vocator.logInWithRole({ 'hello.greet': 'all', 'hello.view': 'own' })

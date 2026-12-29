@@ -6,6 +6,7 @@ import type { Kind } from './activity.ts'
 import { addFailureRoutes } from './campaign-failures.ts'
 import { stepsOf, type CampaignContent, type CampaignProblem } from './campaign-content.ts'
 import { noPause, noPlan, type PauseReason } from './campaign-pauses.ts'
+import { addResultRoutes } from './campaign-results.ts'
 import { endRuns, type CampaignRuns } from './campaign-runs.ts'
 import { countPresent, holdSegment, startPresent } from './campaign-segments.ts'
 import { momentOf } from './campaign-time.ts'
@@ -114,6 +115,7 @@ interface Options {
 export function addLiveRoutes(router: Router, options: Options) {
   const { db, allow, rules, problemsOf, usesOf, write, timeZone, startByHand } = options
   addFailureRoutes(router, options)
+  addResultRoutes(router, options)
 
   router.post('/:id/live', allow('campaigns.run'), async (request, response) => {
     const { id } = Id.parse(request.params)

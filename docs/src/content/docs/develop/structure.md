@@ -133,6 +133,8 @@ sidebar:
   `campaign_run_events`, for the runs that have a step for it.
   A pause changes nothing in the runs: the command leaves them alone. `campaign-pauses.ts` pauses a campaign by itself
   and does what is planned, and `campaign-failures.ts` is for steps that do not work.
+  `campaign-results.ts` counts what came of a version from the runs and their steps, so there are no counters to keep up to
+  date. A step of a plugin gets the same numbers as one of Vocator.
   A run on the route for suspected spam has an entry and no contact, so it goes away with the entry. `campaign-spam.ts` checks
   that its steps work without a contact. On the canvas, that route and the normal one are the two paths of the start.
 - **Finished HTML.** `finished-html.ts` keeps the HTML of published versions, each only once. A version can

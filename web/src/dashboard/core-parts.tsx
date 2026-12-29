@@ -28,6 +28,7 @@ import {
 import { useId, type ReactNode } from 'react'
 import type {
   DashboardActivity,
+  DashboardCampaign,
   DashboardEntry,
   DashboardImport,
   DashboardSegment,
@@ -45,6 +46,7 @@ import { dashboardWords } from './words.ts'
 export const coreParts: Record<string, () => ReactNode> = {
   attention: AttentionPart,
   segments: SegmentsPart,
+  campaigns: CampaignsPart,
   imports: ImportsPart,
   'form-entries': EntriesPart,
   activity: ActivityPart,
@@ -183,6 +185,41 @@ function SegmentsPart() {
           </List>
         ) : (
           <Nothing>{text.noSegments}</Nothing>
+        )
+      }
+    </Part>
+  )
+}
+
+function CampaignsPart() {
+  const text = useWords(dashboardWords)
+  const { number } = useLanguage()
+  return (
+    <Part<DashboardCampaign[]>
+      id="campaigns"
+      title={text.campaigns}
+      link={{ to: '/campaigns', title: text.allCampaigns }}
+    >
+      {(campaigns) =>
+        campaigns.length ? (
+          <List>
+            {campaigns.map(({ id, name, isPaused, runsNow, started }) => (
+              <ListItem
+                key={id}
+                title={
+                  <TextLink alone to={`/campaigns/${id}`} className="text-text">
+                    <bdi>{name}</bdi>
+                  </TextLink>
+                }
+                detail={[text.startedIn(number(started)), isPaused && text.campaignPaused]
+                  .filter(Boolean)
+                  .join(', ')}
+                after={<span className="tabular-nums">{text.inProgress(number(runsNow))}</span>}
+              />
+            ))}
+          </List>
+        ) : (
+          <Nothing>{text.noCampaigns}</Nothing>
         )
       }
     </Part>

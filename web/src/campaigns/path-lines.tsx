@@ -6,11 +6,17 @@ export interface Way {
   to: string
   /** The path goes on at a step of another path. */
   joins?: boolean
+  /** How wide the line is, when it says how many people took it. */
+  width?: number
 }
 
 interface Drawn extends Way {
   path: string
 }
+
+/** The color of the stream of people in a live campaign, also on wine. */
+const flowStroke = 'stroke-[light-dark(#e3c3cf,#a83a6c)] in-data-[surface=wine]:stroke-[#a83a6c]'
+export const flowFill = 'bg-[light-dark(#e3c3cf,#a83a6c)] in-data-[surface=wine]:bg-[#a83a6c]'
 
 const findIn = (canvas: HTMLElement, name: string) =>
   canvas.querySelector<HTMLElement>(`[data-point="${name}"]`)
@@ -84,14 +90,14 @@ export function PathLines({ ways }: { ways: Way[] }) {
       aria-hidden
       className="pointer-events-none absolute inset-0 size-full overflow-visible"
     >
-      {drawn.map(({ from, to, joins, path }) => (
+      {drawn.map(({ from, to, joins, path, width = 2 }) => (
         <path
           key={`${from} ${to}`}
           d={path}
           fill="none"
-          strokeWidth="2"
+          strokeWidth={width}
           strokeDasharray={joins ? '5 4' : undefined}
-          className="stroke-control-border/60"
+          className={width > 2 ? flowStroke : 'stroke-control-border/60'}
         />
       ))}
     </svg>

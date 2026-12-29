@@ -36,6 +36,7 @@ import {
 } from '../../../server/src/campaign-content.ts'
 import type { RuleGroup } from '../../../server/src/rules.ts'
 import { allSteps, endsHere } from '../../../server/src/campaign-paths.ts'
+import type { CampaignResults } from '../../../server/src/campaign-results.ts'
 import type { CampaignChoices } from '../../../server/src/campaigns.ts'
 import { stepOf, useHistory } from '../editor/history.ts'
 import { DragShown } from '../editor/parts.tsx'
@@ -45,6 +46,8 @@ import { useDrag } from '../emails/use-drag.ts'
 import { usePhone } from '../use-phone.ts'
 import { useRoom } from '../use-room.ts'
 import { CampaignContext, useCampaign } from './context.ts'
+import { useSayResult } from './results.tsx'
+import { resultWords } from './results-words.ts'
 import { sayLimit } from './wait-steps.ts'
 import {
   again,
@@ -74,7 +77,7 @@ import {
 } from './editing.ts'
 import { JoinDialog } from './join-dialog.tsx'
 import { lookAlong, placeKey } from './look-along.ts'
-import { PathLines, type Way } from './path-lines.tsx'
+import { flowFill, PathLines, type Way } from './path-lines.tsx'
 import { StartPanel, StepPanel } from './step-panel.tsx'
 import { useStartLook } from './start-choice.tsx'
 import { describe, pathTitles, useStepKinds, type StepKind } from './steps.tsx'
@@ -107,6 +110,10 @@ interface Props {
   onSteps: (can: { undo: boolean; redo: boolean }) => void
   /** Below the canvas, when there are no steps to add. */
   foot?: ReactNode
+  /** What came of it, for a version that was live. */
+  results?: CampaignResults
+  /** What comes above the settings of a step then. */
+  about?: (step: CampaignStep) => ReactNode
 }
 
 /** One line in the canvas or the list: the start, or a step. */
@@ -118,6 +125,10 @@ interface Shown {
   when?: string
   tile?: boolean
   problem?: string
+  /** What came of it, such as "58% opened". */
+  result?: string
+  /** How many people wait there now. */
+  waiting?: number
 }
 
 const isolate = (name: string) => `\u2068${name}\u2069`
@@ -134,6 +145,8 @@ export function CampaignEditor({
   handle,
   onSteps,
   foot,
+  results,
+  about,
 }: Props) {
   const text = useWords(campaignWords)
   const { number, language, locale } = useLanguage()
@@ -142,6 +155,8 @@ export function CampaignEditor({
   const phone = usePhone()
   const kinds = useStepKinds()
   const say = useSay()
+  const sayResult = useSayResult(results)
+  const resultText = useWords(resultWords)
   const [selected, setSelected] = useState<string>()
   /** The step that Tab goes to. The arrow keys go to the others. */
   const [focused, setFocused] = useState(startId)
@@ -178,13 +193,30 @@ export function CampaignEditor({
             ? sayLimit(step.settings as unknown as UntilSettings, { language, locale })
             : sayWhen({ language, locale }, step.when),
       problem: problemsOf(step.id).join(' ') || undefined,
+      result: sayResult(step),
+      waiting: results && step.type === 'wait' ? (results.steps[step.id]?.waiting ?? 0) : undefined,
     }
   }
+  const started = results ? results.runs + results.spam : 0
   const first: Shown = {
     ...{ id: startId, icon: look.icon, kind: look.short },
     title: look.name ?? look.choose,
     problem: problemsOf(startId).join(' ') || undefined,
+    result: results && resultText.done(started, number(started)),
   }
+  /** How many runs came to a step, or took a path. */
+  const cameTo = (id?: string) => {
+    const { done = 0, waiting = 0, failed = 0 } = results?.steps[id ?? ''] ?? {}
+    return done + waiting + failed
+  }
+  const tookPath = (row: string, column: number) => {
+    if (row === startId) return (column ? results?.spam : results?.runs) ?? 0
+    const path = stepAt(row)?.paths?.[column]?.id
+    return results?.steps[row]?.paths[path ?? ''] ?? 0
+  }
+  /** The more people come along, the wider the line. */
+  const widthOf = (runs: number) =>
+    results && started && runs ? Math.round(3 + 27 * Math.min(1, runs / started)) : 2
   /** In the order of the list. */
   const all = [startId, ...every.map(({ id }) => id)]
   const stepAt = (id?: string) => stepsIn(history.now.current).find((step) => step.id === id)
@@ -195,6 +227,12 @@ export function CampaignEditor({
     if (row === startId) return isolate(text.routes[column]!)
     const split = stepAt(row)
     return split && isolate(titlesOf(split)[column]!)
+  }
+  /** The number is in the name, because the label on the line is only for the eye. */
+  const sayPath = (step: CampaignStep, column: number) => {
+    const name = titlesOf(step)[column]!
+    const runs = tookPath(step.id, column)
+    return results ? resultText.onPath(name, runs, number(runs)) : name
   }
   const isThere = (id?: string) => all.some((one) => one === id)
   const isWide = view === 'canvas'
@@ -599,6 +637,7 @@ export function CampaignEditor({
                   add(again(step, newId), { ...place, index: place.index + 1 })
                 }
           }
+          about={about?.(step)}
           before={emailsBefore(steps, step.id)}
           onCopy={() => copy(step)}
           onRemove={() => remove(step.id)}
@@ -690,8 +729,10 @@ export function CampaignEditor({
                     className="ms-7 flex flex-col gap-4 border-s-2 border-control-border/60 ps-4 pt-4 max-sm:ps-3"
                   >
                     {step.paths.map(({ id, steps, to }, column) => (
-                      <li key={id} aria-label={titlesOf(step)[column]} className="flex flex-col">
-                        <PathName>{titlesOf(step)[column]!}</PathName>
+                      <li key={id} aria-label={sayPath(step, column)} className="flex flex-col">
+                        <PathName count={results && number(tookPath(step.id, column))}>
+                          {titlesOf(step)[column]!}
+                        </PathName>
                         {rows(steps, { row: step.id, column }, to)}
                       </li>
                     ))}
@@ -730,7 +771,7 @@ export function CampaignEditor({
       const point = endKey(row, column)
       const joins = to && !steps.at(-1)?.paths
       return [
-        { from: row, to: `${point}-start` },
+        { from: row, to: `${point}-start`, width: widthOf(tookPath(row, column)) },
         ...(joins ? [{ from: `${point}-end`, to, joins }] : []),
       ]
     }),
@@ -740,15 +781,22 @@ export function CampaignEditor({
   /** The steps next to each other. After a split, its paths are below each other. */
   function row(list: CampaignStep[], at: Omit<Place, 'index'>, to?: string) {
     const last = list.at(-1)
-    const between = (index: number, before: string) => (
-      <span
-        data-place={mayEdit ? placeKey({ ...at, index }) : undefined}
-        className="group/line relative grid h-14 w-11 shrink-0 place-items-center"
-      >
-        <span aria-hidden className="absolute inset-x-0 h-0.5 bg-control-border/60" />
-        {mayEdit && plus({ ...at, index }, before, false)}
-      </span>
-    )
+    const between = (index: number, before: string) => {
+      const width = widthOf(cameTo(list[index]?.id))
+      return (
+        <span
+          data-place={mayEdit ? placeKey({ ...at, index }) : undefined}
+          className="group/line relative grid h-14 w-11 shrink-0 place-items-center"
+        >
+          <span
+            aria-hidden
+            className={cx('absolute inset-x-0', width > 2 ? flowFill : 'bg-control-border/60')}
+            style={{ height: width }}
+          />
+          {mayEdit && plus({ ...at, index }, before, false)}
+        </span>
+      )
+    }
     const hasEnd = !last?.paths && !(last && endsHere(last))
     const joins = to && at.row && hasEnd
     return (
@@ -767,9 +815,9 @@ export function CampaignEditor({
                 {!isStart && between(index, list[index - 1]?.id ?? at.row ?? startId)}
                 <span data-point={one.id} className="flex shrink-0">
                   {one.tile ? (
-                    <StepTile {...picked(one)} {...props(one)} />
+                    <StepTile {...picked(one)} {...props(one)} waiting={one.waiting} />
                   ) : (
-                    <StepCard {...picked(one)} {...props(one)} />
+                    <StepCard {...picked(one)} {...props(one)} result={one.result} />
                   )}
                 </span>
                 {step?.paths && (
@@ -780,14 +828,16 @@ export function CampaignEditor({
                     {step.paths.map(({ id, steps, to }, column) => (
                       <li
                         key={id}
-                        aria-label={titlesOf(step)[column]}
+                        aria-label={sayPath(step, column)}
                         className="flex min-h-20 items-center"
                       >
                         <span
                           data-point={`${endKey(step.id, column)}-start`}
                           className="flex shrink-0"
                         >
-                          <PathName>{titlesOf(step)[column]!}</PathName>
+                          <PathName count={results && number(tookPath(step.id, column))}>
+                            {titlesOf(step)[column]!}
+                          </PathName>
                         </span>
                         {row(steps, { row: step.id, column }, to)}
                       </li>
@@ -896,12 +946,14 @@ function closest(from: HTMLElement, by: number) {
 }
 
 /** On the line to a path: who goes there. */
-const PathName = ({ children }: { children: string }) => (
+const PathName = ({ count, children }: { count?: string; children: string }) => (
   <span
     aria-hidden
-    className="w-fit max-w-40 truncate rounded-tag bg-float px-2.5 py-1 text-small font-semibold shadow-[0_0_0_1px_var(--color-edge)] forced-colors:border"
+    className="flex w-fit max-w-48 rounded-tag bg-float px-2.5 py-1 text-small font-semibold shadow-[0_0_0_1px_var(--color-edge)] forced-colors:border"
+    data-surface="white"
   >
-    <bdi>{children}</bdi>
+    <bdi className="max-w-36 truncate">{children}</bdi>
+    {count && <span className="ms-1.5 font-normal text-text-muted tabular-nums">{count}</span>}
   </span>
 )
 
@@ -981,6 +1033,8 @@ function ListStep({
   place,
   id: _id,
   tile: _tile,
+  result,
+  waiting: _waiting,
   ...props
 }: Shown & { selected: boolean; place: string | number } & Omit<
     React.ComponentProps<'button'>,
@@ -1006,7 +1060,7 @@ function ListStep({
           <bdi>{title}</bdi>
         </span>
         <span className="block text-small text-text-muted">
-          {[kind !== title && kind, when].filter(Boolean).join(' · ')}
+          {[kind !== title && kind, when, result].filter(Boolean).join(' · ')}
         </span>
         {problem && <span className="block text-small text-danger">{problem}</span>}
       </span>
