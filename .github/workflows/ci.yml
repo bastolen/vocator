@@ -33,6 +33,7 @@ jobs:
       tree: ${{ steps.choose.outputs.tree }}
       tests: ${{ steps.choose.outputs.tests }}
       ui-kit: ${{ steps.choose.outputs.ui-kit }}
+      image: ${{ steps.choose.outputs.image }}
     steps:
       # A pull request is checked out as a merge into its base branch, so the commit before it is
       # that branch.
@@ -62,9 +63,9 @@ jobs:
             .github/tests-to-run.sh < "$RUNNER_TEMP/files" | tee -a "$GITHUB_OUTPUT"
           elif .github/already-tested.sh "$tree"; then
             echo 'A pull request already passed with exactly these files.'
-            printf 'tests=false\nui-kit=false\n' | tee -a "$GITHUB_OUTPUT"
+            printf 'tests=false\nui-kit=false\nimage=false\n' | tee -a "$GITHUB_OUTPUT"
           else
-            printf 'tests=true\nui-kit=true\n' | tee -a "$GITHUB_OUTPUT"
+            printf 'tests=true\nui-kit=true\nimage=true\n' | tee -a "$GITHUB_OUTPUT"
           fi
 
       # Also fails when the lockfile doesn't match the packages.
@@ -139,12 +140,30 @@ jobs:
           pnpm test --shard=${{ matrix.part }}/4
           ${{ needs.checks.outputs.ui-kit == 'false' && '--project server --project web' || '' }}
 
+  # Builds the Docker image and tries it like someone who installs Vocator, without publishing it.
+  image:
+    name: Docker image
+    needs: checks
+    if: ${{ needs.checks.outputs.image != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # For the example plugin.
+      - uses: ./.github/actions/setup
+
+      - name: Build and try the image
+        run: .github/check-image.sh
+
   # Runs whatever the other jobs did, because a required check that is skipped counts as passed.
-  # The tests may only be skipped when the static checks chose that.
+  # The tests and the image may only be skipped when the static checks chose that.
   passed:
     name: CI passed
     if: ${{ always() }}
-    needs: [checks, tests]
+    needs: [checks, tests, image]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -152,10 +171,14 @@ jobs:
         env:
           CHECKS: ${{ needs.checks.result }}
           TESTS: ${{ needs.tests.result }}
-          EXPECTED: ${{ needs.checks.outputs.tests == 'false' && 'skipped' || 'success' }}
+          EXPECTED_TESTS: ${{ needs.checks.outputs.tests == 'false' && 'skipped' || 'success' }}
+          IMAGE: ${{ needs.image.result }}
+          EXPECTED_IMAGE: ${{ needs.checks.outputs.image == 'false' && 'skipped' || 'success' }}
         run: |
-          echo "Static checks: $CHECKS, tests: $TESTS (expected: $EXPECTED)"
-          [[ "$CHECKS" == success && "$TESTS" == "$EXPECTED" ]]
+          echo "Static checks: $CHECKS"
+          echo "Tests: $TESTS (expected: $EXPECTED_TESTS)"
+          echo "Docker image: $IMAGE (expected: $EXPECTED_IMAGE)"
+          [[ "$CHECKS" == success && "$TESTS" == "$EXPECTED_TESTS" && "$IMAGE" == "$EXPECTED_IMAGE" ]]
 
       # For .github/already-tested.sh, after the merge.
       - name: Remember which files passed

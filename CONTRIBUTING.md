@@ -39,7 +39,8 @@ runs them on every pull request, along with the linters, the builds and a check 
 problems in the packages Vocator uses.
 
 A pull request that only changes the documentation or the linters skips the tests, and one that can't
-affect the UI kit skips the tests of its stories. The rules are in `.github/tests-to-run.sh`: add a new folder there
+affect the UI kit skips the tests of its stories. When a change can affect the Docker image, GitHub also builds
+it and tries it with `.github/check-image.sh`, which you can run yourself too. The rules are in `.github/tests-to-run.sh`: add a new folder there
 if it can skip tests too. After a merge, `main` skips the tests when the pull request already passed
 with exactly the same files, and runs all of them otherwise.
 
