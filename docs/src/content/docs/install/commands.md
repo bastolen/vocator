@@ -2,7 +2,7 @@
 title: Commands
 description: What you can do in the terminal of the server.
 sidebar:
-  order: 5
+  order: 6
 ---
 
 Run these in the folder of Vocator, while it runs. With Docker, put `docker compose exec app` in front of each
@@ -44,37 +44,56 @@ and how long that took. To work on Vocator itself, there are
 
 ## Run commands on a schedule
 
-Vocator never starts these commands by itself. You choose which ones you need and how often they run, for example
-with cron. Run `crontab -e` on the server and add a line for each command:
+Vocator never starts these commands by itself, so your server does, for example with cron. The
+[install script](quick-start.md) writes the lines in `crontab.txt`, with the folder of your Vocator in them. This adds
+them to your crontab:
 
 ```bash
-* * * * * cd /path/to/vocator && docker compose exec -T app vocator email:send > /dev/null
-* * * * * cd /path/to/vocator && docker compose exec -T app vocator campaign:run > /dev/null
-*/15 * * * * cd /path/to/vocator && docker compose exec -T app vocator segment:update > /dev/null
-* * * * * cd /path/to/vocator && docker compose exec -T app vocator bulk-change:run > /dev/null
-* * * * * cd /path/to/vocator && docker compose exec -T app vocator import:run > /dev/null
-*/5 * * * * cd /path/to/vocator && docker compose exec -T app vocator duplicate:find > /dev/null
-*/5 * * * * cd /path/to/vocator && docker compose exec -T app vocator form:entry:retry > /dev/null
-30 3 * * * cd /path/to/vocator && docker compose exec -T app vocator form:entry:clean-up > /dev/null
-45 3 * * * cd /path/to/vocator && docker compose exec -T app vocator visit:clean-up > /dev/null
-0 8 * * * cd /path/to/vocator && docker compose exec -T app vocator api:app:notify > /dev/null
-*/15 * * * * cd /path/to/vocator && docker compose exec -T app vocator bounce:read > /dev/null
-30 7 * * * cd /path/to/vocator && docker compose exec -T app vocator domain:check > /dev/null
-0 3 * * * cd /path/to/vocator && docker compose exec -T app vocator cleanup:run > /dev/null
+(crontab -l 2>/dev/null; cat crontab.txt) | crontab -
 ```
+
+With the usual 12 times per hour, they look like this:
+
+```bash
+*/5 * * * * cd '/path/to/vocator' && /usr/bin/docker compose exec -T app vocator import:run > /dev/null
+*/5 * * * * cd '/path/to/vocator' && /usr/bin/docker compose exec -T app vocator bulk-change:run > /dev/null
+1-59/5 * * * * cd '/path/to/vocator' && /usr/bin/docker compose exec -T app vocator bounce:read > /dev/null
+1-59/5 * * * * cd '/path/to/vocator' && /usr/bin/docker compose exec -T app vocator form:entry:retry > /dev/null
+2-59/5 * * * * cd '/path/to/vocator' && /usr/bin/docker compose exec -T app vocator segment:update > /dev/null
+3-59/5 * * * * cd '/path/to/vocator' && /usr/bin/docker compose exec -T app vocator campaign:run > /dev/null
+4-59/5 * * * * cd '/path/to/vocator' && /usr/bin/docker compose exec -T app vocator email:send > /dev/null
+4-59/5 * * * * cd '/path/to/vocator' && /usr/bin/docker compose exec -T app vocator duplicate:find > /dev/null
+0 3 * * * cd '/path/to/vocator' && /usr/bin/docker compose exec -T app vocator cleanup:run > /dev/null
+30 3 * * * cd '/path/to/vocator' && /usr/bin/docker compose exec -T app vocator form:entry:clean-up > /dev/null
+45 3 * * * cd '/path/to/vocator' && /usr/bin/docker compose exec -T app vocator visit:clean-up > /dev/null
+30 7 * * * cd '/path/to/vocator' && /usr/bin/docker compose exec -T app vocator domain:check > /dev/null
+0 8 * * * cd '/path/to/vocator' && /usr/bin/docker compose exec -T app vocator api:app:notify > /dev/null
+```
+
+They start one minute after each other, in the order that they need: first what changes contacts, then segments, then
+campaigns, and then emails. So an imported contact can get the first email of a campaign within one round. The last five run once a day,
+at 3:00, 3:30, 3:45, 7:30 and 8:00 in the time zone of the server.
+
+### Change the schedule
+
+Run `crontab -e`, and change the lines there. `crontab.txt` is only a copy.
+
+- **More or less often:** the number behind `/` is the number of minutes between two rounds. For every 10 minutes, change
+  each `/5` to `/10`, and keep the numbers in front, so the order stays the same.
+- **A command that you do not need:** put a `#` in front of its line. The table below says what then no longer happens.
+- **After you moved the folder:** change the folder in each line.
 
 Without Docker, the lines look like this:
 
 ```bash
-*/15 * * * * cd /path/to/vocator && pnpm segment:update > /dev/null
+2-59/5 * * * * cd /path/to/vocator && pnpm segment:update > /dev/null
 ```
 
 Cron looks for programs in only a few folders. If it cannot find `docker`, write the whole path, which
 `which docker` shows. For `pnpm` and `node`, add a line above the others with their folders, such as
 `PATH=/usr/local/bin:/usr/bin:/bin`.
 
-These times are examples: every minute, every 15 minutes, every 5 minutes, every morning at 8, and every night at 3,
-half past 3 and a quarter to 4. `> /dev/null` leaves
+`> /dev/null` leaves
 out what a command says when all is well, so cron only sends an email about an error. A command that could not do
 everything ends with exit code 1.
 

@@ -1,5 +1,5 @@
 import type { RequestHandler } from 'express';
-import type { Kysely } from 'kysely';
+import { sql, type Kysely } from 'kysely';
 
 import type { Database } from '@vocator/plugin-kit/server';
 
@@ -7,6 +7,7 @@ import { checkActivityDays } from './activity.ts';
 import { createApp } from './app.ts';
 import { config } from './config.ts';
 import { compareTables, connect, migrate } from './database.ts';
+import { checkFilesDir } from './files.ts';
 import { forgetReading } from './import-work.ts';
 import type { MailSender, SendMail } from './mail.ts';
 import { migrations } from './migrations/index.ts';
@@ -32,6 +33,14 @@ export function connectDatabase() {
 
 /** Brings the tables of Vocator itself up to date, and gives how many changes that took. */
 export async function updateTables(db: Kysely<Database>) {
+  const { rows } = await sql<{ version: number; name: string }>`
+    select current_setting('server_version_num')::int as version, current_setting('server_version') as name`.execute(
+    db,
+  );
+  const [server] = rows;
+  if (server && server.version < 180_000) {
+    throw new Error(`Vocator needs PostgreSQL 18 or newer, and this is ${server.name}.`);
+  }
   if ((await compareTables(db, 'migrations', migrations)) === 'newer') {
     throw new Error(problems.newer);
   }
@@ -74,6 +83,7 @@ export async function start(options: Options = {}) {
   const { env, sendMail, sender, log, webDir = config.webDir, cookiePrefix } = options;
   const { activityDays } = config;
   checkActivityDays(activityDays);
+  await checkFilesDir();
   const db = await openDatabase();
   await forgetReading(db);
 

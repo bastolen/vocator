@@ -14,9 +14,8 @@ import usersLight from '../assets/users-light.png';
 
 const repository = 'https://github.com/bastolen/vocator';
 
-const install = `git clone ${repository}.git
-cd vocator
-./setup.sh
+const install = `mkdir vocator && cd vocator
+curl -fsSL https://raw.githubusercontent.com/bastolen/vocator/production/install.sh | sh
 docker compose run --rm app vocator database:migrate
 docker compose up --detach --wait`;
 

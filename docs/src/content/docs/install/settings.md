@@ -9,7 +9,7 @@ Administrators set how Vocator [sends email](../use/email.md) in Vocator, under 
 also put it in `.env`. **What is in `.env` always wins.** Vocator then shows it, but nobody can change
 it there. What was saved in Vocator stays, and counts again after you take the line out of `.env`.
 
-The settings of the server are in the file `.env`, which `./setup.sh` makes. After a change, run:
+The settings of the server are in the file `.env`, which the [install script](quick-start.md) makes. After a change, run:
 
 ```bash
 docker compose up --detach
@@ -18,9 +18,12 @@ docker compose up --detach
 | Setting                                                       | What it is                                                                                                                                                                          | Without it                                                                 |
 | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
 | `SECRET`                                                      | Signs the login cookies. At least 32 random characters. See [a new secret](#a-new-secret) before you change it                                                                      | Vocator does not start                                                     |
-| `DATABASE_PASSWORD`                                           | The password of the database. Only letters and digits                                                                                                                               | Vocator does not start                                                     |
+| `DATABASE_PASSWORD`                                           | Only with the PostgreSQL in Docker: its password. Only letters and digits. See [how to change it](#change-the-database-password)                                                    | Vocator does not start                                                     |
+| `VOCATOR_VERSION`                                             | Only with Docker: the version that runs. See [upgrade](upgrade.md) before you change it                                                                                             | Docker does not start Vocator                                              |
 | `PUBLIC_URL`                                                  | The address people open Vocator at. Passkeys belong to its domain, so with another domain people add new ones                                                                       | `http://localhost` with the port                                           |
 | `PORT`                                                        | The port on the server                                                                                                                                                              | `4000`                                                                     |
+| `DATABASE_URL`                                                | Only with your own PostgreSQL: its address, such as `postgres://name:password@db.example.com:5432/vocator`                                                                          | Vocator does not start                                                     |
+| `FILES_DIR`                                                   | Only without Docker: the folder for pictures and imported files. Vocator has to be able to write there. Make copies of it together with the database                                | `files`, in the folder of Vocator                                          |
 | `SMTP_URL`                                                    | The mail server. Needs `MAIL_FROM` too                                                                                                                                              | The one in **Settings**, **Email**                                         |
 | `SES_REGION`, `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY` | [Amazon SES](#amazon-ses), in the place of a mail server. Needs `MAIL_FROM` too                                                                                                     | The one in **Settings**, **Email**                                         |
 | `MAILJET_API_KEY` and `MAILJET_SECRET_KEY`                    | [Mailjet](#mailjet), in the place of a mail server. Needs `MAIL_FROM` too                                                                                                           | The one in **Settings**, **Email**                                         |
@@ -132,14 +135,14 @@ themselves.
 
 ## The database
 
-Nothing outside Docker can reach the database. To look inside:
+Nothing outside Docker can reach the PostgreSQL in Docker. To look inside:
 
 ```bash
 docker compose exec db psql -U vocator
 ```
 
-When you run Vocator with your own Node.js, set `DATABASE_URL` in `.env` to the address of your own
-PostgreSQL. Then make it ready and start it:
+When you run Vocator with your own Node.js, copy `.env.example` to `.env`, and fill in
+`SECRET` and `DATABASE_URL`. Then make it ready and start it:
 
 ```bash
 pnpm install
@@ -150,7 +153,7 @@ pnpm start
 
 ## Change the database password
 
-PostgreSQL only reads `DATABASE_PASSWORD` when it starts for the first time. To change it later:
+The PostgreSQL in Docker only reads `DATABASE_PASSWORD` when it starts for the first time. To change it later:
 
 1. Type the new password here:
 

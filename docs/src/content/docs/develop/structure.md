@@ -84,10 +84,14 @@ sidebar:
   and `duplicates-routes.ts` has the routes. `merge-contacts.ts` makes one contact of two. A new table with something
   about a contact also needs a place there, or merging loses it. Details from another system come in through
   `save-contact.ts`.
-- **Import.** `imports.ts` has the routes, `import-files.ts` keeps the file in the database in pieces and reads it, and
+- **Import.** `imports.ts` has the routes, `import-files.ts` adds the pieces to a file and reads it, and
   `import-work.ts` checks and saves a few hundred rows at a time, each part in its own transaction. At most 500 rows are
   done right away, and the command `import:run` does more.
-- **Pictures.** `pictures.ts` keeps them in PostgreSQL, so one copy of the database has everything. A
+- **Files.** Pictures and imported files are in the folder of `FILES_DIR`, in `pictures` and `imports`. Only `pictures`
+  is public. `files.ts` writes and reads them. A picture gets its file before its row. When a row goes away, PostgreSQL
+  writes the name of its file in `deleted_files`, and `removeDeletedFiles` deletes it after that transaction. So never
+  delete a file in another way.
+- **Pictures.** `pictures.ts` has the routes, and visitors get a picture without a question to the database. A
   file from outside always goes through `picture-file.ts` first, which makes a new picture of it.
 - **Patterns.** An email points to a synced pattern, and `withPatterns` in `patterns.ts` puts its blocks in
   that place just before the HTML is made. A deleted pattern stays in the database until nothing points to

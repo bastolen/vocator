@@ -8,7 +8,21 @@ sidebar:
 After the installation, only the computer it runs on can open Vocator. Passwords need https, so put a
 web server in front of it that takes care of that.
 
-With [Caddy](https://caddyserver.com), this is the whole configuration:
+1. Let your domain go to the server, with an A or AAAA record in its DNS.
+
+2. Set the address in `.env`, if you did not give it to the [install script](quick-start.md):
+
+   ```bash title=".env"
+   PUBLIC_URL=https://vocator.example.com
+   ```
+
+   Then run `docker compose up --detach`. Links in emails start with this address.
+
+3. Set up the web server, with [Caddy](#caddy) or [nginx](#nginx). It runs on the same server as Vocator, outside Docker.
+
+## Caddy
+
+With [Caddy](https://caddyserver.com), this is the whole configuration. It gets the certificate for https by itself:
 
 ```txt title="Caddyfile"
 vocator.example.com {
@@ -16,22 +30,44 @@ vocator.example.com {
 }
 ```
 
-Then set the address in `.env`, and run `docker compose up --detach`:
+## nginx
 
-```bash title=".env"
-PUBLIC_URL=https://vocator.example.com
+Put this in `/etc/nginx/conf.d/vocator.conf`, with your own domain and port:
+
+```nginx title="/etc/nginx/conf.d/vocator.conf"
+server {
+  listen 80;
+  listen [::]:80;
+  server_name vocator.example.com;
+
+  # Themes can be up to 20 MB. Without this line, nginx refuses everything above 1 MB.
+  client_max_body_size 25m;
+
+  location / {
+    proxy_pass http://127.0.0.1:4000;
+    proxy_set_header Host $host;
+    # The address of the visitor, and whether they came over https.
+    proxy_set_header X-Forwarded-For $remote_addr;
+    proxy_set_header X-Forwarded-Proto $scheme;
+  }
+}
 ```
 
-Links in emails start with this address.
+Then load it, and let [certbot](https://certbot.eff.org) get a certificate. It adds https to this file, sends
+visitors from http to https, and renews the certificate in time:
 
-The [API](../api/start.md) refuses requests that did not come over https. It sees that in the header
-`X-Forwarded-Proto`, which Caddy sends by itself. In nginx, add
-`proxy_set_header X-Forwarded-Proto $scheme;`.
+```bash
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d vocator.example.com
+```
+
+The [API](../api/start.md) refuses requests that did not come over https. It sees that in `X-Forwarded-Proto`, which Caddy
+sends by itself.
 
 ## The address of a visitor
 
 Vocator limits how often one IP address can try to sign in. The web server in front of it passes that
-address on in `X-Forwarded-For`, as Caddy does by itself. Vocator uses the last address in it, and
+address on in `X-Forwarded-For`, as in the examples above. Vocator uses the last address in it, and
 only when the web server is on the same computer or in a private network. A visitor can make up the
 rest.
 

@@ -1,5 +1,5 @@
-# What Vocator needs while you work on it. `pnpm dev` starts it. It has nothing to do with the
-# Vocator that compose.yaml runs. The database is in docker/database, which Git ignores.
+# What Vocator needs while you work on it. `pnpm dev` starts it. It has nothing to do with a
+# Vocator that install.sh made. The database is in docker/database, which Git ignores.
 name: vocator
 
 services:

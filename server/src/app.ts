@@ -254,7 +254,7 @@ export async function createApp({
   app.use('/auth', addresses.keepOut);
 
   // The pictures in emails. Everyone who gets an email has to see them, from any address.
-  app.use('/media', mediaRouter(db));
+  app.use('/media', mediaRouter());
   // An email in the browser, for who got it. Only the link in that email leads there.
   app.use('/v', viewRouter(db, publicUrl));
   /** Whether someone is logged in here. */
