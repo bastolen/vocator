@@ -19,6 +19,8 @@ import {
   type CampaignState,
 } from './campaign-live.ts'
 import { refuseWhileLive } from './campaign-uses.ts'
+import { readFollowed, type FollowedEmail } from './campaign-responses.ts'
+import type { EmailFollowing } from './email-following.ts'
 import type { PauseReason } from './campaign-pauses.ts'
 import { possibleOwners } from './contacts.ts'
 import { givenSubjects, type PluginStart, type PluginStarts } from './campaign-plugin-starts.ts'
@@ -144,6 +146,7 @@ interface Options {
   maker: Maker
   mail: Mail
   lineFor: LineFor
+  following: EmailFollowing['current']
 }
 
 /** The routes of campaigns, at `/auth/api/campaigns`. */
@@ -156,6 +159,7 @@ export function campaignsRouter({
   rules,
   timeZone,
   runs,
+  following,
   ...tools
 }: Options) {
   const router = Router()
@@ -256,6 +260,13 @@ export function campaignsRouter({
     const about = await aboutRules(db, { ...user, may }, rules)
     const subjects = [...about.subjects, ...(await campaignSubjects(db))]
     response.json({ ...about, subjects })
+  })
+
+  /** The links in an email that is published, and what Vocator counts in it. */
+  router.get('/followed/:id', allow('campaigns.view'), async ({ params }, response) => {
+    const { id } = Id.parse(params)
+    const nothing: FollowedEmail = { links: [], clicks: false, opens: 'off' }
+    response.json((await readFollowed(db, id, await following())) ?? nothing)
   })
 
   /** Which campaigns need something that someone wants to delete. */
@@ -419,7 +430,11 @@ export function campaignsRouter({
     if (exits && (await findBroken(db, [exits], everywhere)).length) {
       problems.push({ at: 'start', problem: 'exits' })
     }
-    const tools = { db, fields, subjects, timeZone: await timeZone() }
+    const settings = await following()
+    const tools = {
+      ...{ db, fields, subjects, starts, timeZone: await timeZone() },
+      followed: (email: string) => readFollowed(db, email, settings),
+    }
     return [
       ...problems,
       ...(await steps.findProblems(all, tools)),

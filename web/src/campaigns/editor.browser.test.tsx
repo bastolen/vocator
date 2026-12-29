@@ -174,6 +174,10 @@ async function open({
     if (String(path).endsWith('/choices')) return Response.json(choices)
     if (String(path).endsWith('/contact-fields')) return Response.json(contactFields)
     if (String(path).includes('/merge-sources')) return Response.json(sources)
+    if (String(path).includes('/campaigns/followed/')) {
+      const links = ['https://school.example', 'https://school.example/pottery']
+      return Response.json({ links, clicks: true, opens: 'person' })
+    }
     if (String(path).endsWith('/campaigns/about')) return Response.json(about)
     if (String(path).endsWith('/contacts/search')) return Response.json(found)
     if (String(path).endsWith('/test')) {
@@ -1064,4 +1068,81 @@ test('in the list, both routes are there too', async () => {
   await open({ spam, size: [390, 844] })
   await expect.element(page.getByRole('listitem', { name: 'Suspected spam' })).toBeVisible()
   expect(order()).toEqual(['one', 'two', 'three', 'later', 'tell'])
+})
+
+const response: CampaignStep[] = [
+  email('one'),
+  { id: 'two', type: 'wait', settings: day },
+  {
+    ...{ id: 'three', type: 'response' },
+    settings: { paths: [{ id: 'first', did: 'clicked' }] },
+    paths: [
+      { id: 'first', steps: [] },
+      { id: 'else', steps: [] },
+    ],
+  },
+]
+
+test('a split on an email asks what someone did, and with which link', async () => {
+  await open({ steps: response })
+  at('three').click()
+  const panel = page.getByRole('group', { name: 'Split on an email' })
+  await panel.getByRole('combobox', { name: 'Which email' }).click()
+  await page.getByRole('option', { name: 'Your brochure' }).click()
+  await panel.getByRole('combobox', { name: 'What someone did' }).click()
+  await page.getByRole('option', { name: 'Clicked a certain link' }).click()
+  await panel.getByRole('button', { name: /^Link/ }).click()
+  await page.getByRole('option', { name: 'https://school.example/pottery' }).click()
+  await vi.waitFor(() =>
+    expect(saved?.steps[2]?.settings).toEqual({
+      step: 'one',
+      paths: [{ id: 'first', did: 'link', link: 'https://school.example/pottery' }],
+    }),
+  )
+  await expect.element(page.getByText('Clicked \u2068/pottery\u2069').first()).toBeVisible()
+})
+
+test('without an email before it, a split on an email says so', async () => {
+  await open({ steps: [response[1]!, response[2]!] })
+  at('three').click()
+  await expect.element(page.getByText(/^Add a step with an email before this one/)).toBeVisible()
+})
+
+test('someone chooses what to wait for, and what has to be the same', async () => {
+  const until: CampaignStep = {
+    ...{ id: 'until', type: 'until' },
+    settings: { for: 'email', did: 'clicked', amount: 3, unit: 'days' },
+    paths: [
+      { id: 'happened', steps: [] },
+      { id: 'else', steps: [email('late')] },
+    ],
+  }
+  await open({ steps: [until] })
+  at('until').click()
+  const panel = page.getByRole('group', { name: 'Wait until', exact: true })
+  const what = panel.getByRole('combobox', { name: 'Wait until' })
+  await what.click()
+  await page.getByRole('option', { name: 'Someone sends a form' }).click()
+  await panel.getByRole('button', { name: /^Form/ }).click()
+  await page.getByRole('option', { name: 'Request a brochure' }).click()
+  await panel.getByRole('button', { name: 'Add what is the same' }).click()
+  await panel.getByRole('combobox', { name: 'What they fill in' }).click()
+  await page.getByRole('option', { name: 'First lesson' }).click()
+  await panel.getByRole('combobox', { name: 'Is the same as' }).click()
+  await page.getByRole('option', { name: 'First lesson' }).click()
+  const limit = { amount: 3, unit: 'days' }
+  const same = [{ value: 'start', as: 'entry:start' }]
+  await vi.waitFor(() =>
+    expect(saved?.steps[0]).toMatchObject({
+      settings: { for: 'form', form: 'brochure', same, ...limit },
+      paths: [{ id: 'happened' }, { id: 'else', steps: [{ id: 'late' }] }],
+    }),
+  )
+  await what.click()
+  await page.getByRole('option', { name: 'Someone orders' }).click()
+  await vi.waitFor(() =>
+    expect(saved?.steps[0]?.settings).toEqual({
+      ...{ for: 'plugin', start: 'shop:ordered', pluginName: 'Shop', ...limit },
+    }),
+  )
 })

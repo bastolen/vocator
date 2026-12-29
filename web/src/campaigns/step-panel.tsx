@@ -23,11 +23,11 @@ import {
   More,
 } from '@vocator/ui-kit'
 import { Component, type ReactNode, useState } from 'react'
-import type { CampaignStart, CampaignStep } from '../../../server/src/campaign-content.ts'
+import { hasTime, type CampaignStart, type CampaignStep } from '../../../server/src/campaign-content.ts'
 import type { CampaignChoices } from '../../../server/src/campaigns.ts'
 import { usePhone } from '../use-phone.ts'
 import { words } from '../words.ts'
-import { useCampaign } from './context.ts'
+import { CampaignContext, useCampaign } from './context.ts'
 import type { RuleGroup } from '../../../server/src/rules.ts'
 import { ExitRules } from './exit-rules.tsx'
 import { startFields, startId, StartWith, useStartLook } from './start-choice.tsx'
@@ -242,9 +242,12 @@ export function StepPanel({
   onRemove,
   problems,
   mayEdit,
+  before,
   ...panel
 }: Common & {
   step: CampaignStep
+  /** The steps with an email that can come before it. */
+  before: CampaignStep[]
   title: string
   /** What the step is called without a name of its own. */
   usual: string
@@ -258,7 +261,8 @@ export function StepPanel({
 }) {
   const text = useWords(campaignWords)
   const own = useWords(words)
-  const { tools } = useCampaign()
+  const campaign = useCampaign()
+  const { tools } = campaign
   const kind = useStepKinds().find(step)
   const Settings = kind?.screen?.Settings
   const pluginName = step.pluginName || step.type.split(':')[0]!
@@ -320,6 +324,7 @@ export function StepPanel({
         ) : (
           Settings && (
             <Safe key={step.id} name={pluginName}>
+              <CampaignContext value={{ ...campaign, before }}>
               <Settings
                 settings={step.settings}
                 tools={tools}
@@ -329,7 +334,7 @@ export function StepPanel({
                     {
                       settings: JSON.parse(
                         JSON.stringify(
-                          step.type === 'wait' && 'for' in change
+                          ['wait', 'until'].includes(step.type) && 'for' in change
                             ? change
                             : { ...step.settings, ...change },
                         ),
@@ -339,10 +344,11 @@ export function StepPanel({
                   )
                 }
               />
+              </CampaignContext>
             </Safe>
           )
         )}
-        {step.type !== 'wait' && step.type !== 'leave' && (
+        {hasTime(step.type) && (
           <WhenFields when={step.when} onChange={(when) => onChange({ when }, 'when')} />
         )}
       </Fields>

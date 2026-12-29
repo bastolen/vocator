@@ -39,6 +39,7 @@ import { useTask } from '../use-task.ts'
 import { words } from '../words.ts'
 import { CampaignMenu } from './campaign-menu.tsx'
 import { isChosen } from './action-steps.ts'
+import { allSteps } from '../../../server/src/campaign-paths.ts'
 import { ownTools, CampaignContext } from './context.ts'
 import { CampaignEditor, type EditorHandle, type View } from './editor.tsx'
 import {
@@ -55,6 +56,7 @@ import { FailedRuns } from './failed-runs.tsx'
 import { CampaignNotices, ContinueCampaign } from './pauses.tsx'
 import { startFields, startSubjects } from './start-choice.tsx'
 import { describe, useStepKinds } from './steps.tsx'
+import { isWaitChosen } from './wait-steps.ts'
 import { useChoices } from './use-choices.ts'
 import { useSay } from './use-say.ts'
 import { TestDialog } from './test-dialog.tsx'
@@ -156,7 +158,7 @@ function OpenCampaign({
       (type === 'split' &&
         (settings as unknown as SplitSettings).paths.every(({ rules }) => rules.rules.length))
     return problem === 'own' && Boolean(
-      isEmailGone || settings?.field || isSplitWrong || (type && isChosen({ type, settings: settings! })),
+      isEmailGone || settings?.field || isSplitWrong || (type && (isChosen({ type, settings: settings! }) || isWaitChosen({ type, settings: settings! }))),
     )
   })
 
@@ -430,19 +432,19 @@ function OpenCampaign({
 }
 
 /** What the steps need to know about the campaign that is open. */
-function useOpen(id: string, { start }: CampaignContent, choices: CampaignChoices) {
+function useOpen(id: string, { start, steps }: CampaignContent, choices: CampaignChoices) {
   const { language, locale } = useLanguage()
   const text = useWords(campaignWords)
   const { contact, timeZone } = choices
   return useMemo(
     () => ({
-      ...{ id, timeZone, answers: startSubjects(start, choices) },
+      ...{ id, timeZone, choices, answers: startSubjects(start, choices) },
       tools: {
-        ...{ language, locale, ...ownTools(choices, language) },
+        ...{ language, locale, ...ownTools(choices, language, allSteps(steps)) },
         fields: [...startFields(start, choices, text, language), ...contact],
       },
     }),
-    [id, timeZone, language, locale, contact, start, choices, text],
+    [id, timeZone, language, locale, contact, start, steps, choices, text],
   )
 }
 

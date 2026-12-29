@@ -36,7 +36,9 @@ You never have to line up anything, because Vocator places the steps itself.
 | --- | --- |
 | **Email** | Sends an [email](emails.md) that is published |
 | **Wait** | Waits for a while, until a date, or until a number of days before or after a date |
+| **Wait until** | Waits until someone does something, such as clicking in an email, for as long as you choose |
 | **Split on data** | Chooses a path by the answers of the form or by what Vocator knows about the contact |
+| **Split on an email** | Chooses a path by what someone did with an email of this campaign |
 | **Split at random** | Divides people over paths by percentages |
 | **Tell a colleague** | Sends an email about the contact to a colleague, the owner or another address |
 | **Change fields** | Fills in, changes or empties [contact fields](contact-fields.md) |
@@ -69,6 +71,25 @@ or `{{segment:name}}`.
 - **Until a date of the form or contact**: a number of days before or after a date in the form or in a
   [contact field](contact-fields.md). With 0 days, it is the day itself. Switch on **Every year** for a birthday.
 
+### Wait until
+
+Someone goes on as soon as something happens. Choose what:
+
+- **Someone does something with an email**: clicks any link or a certain one, opens the email, or the email does not arrive. It is
+  an email that this campaign sent before this step. Whoever did not get that email does not wait.
+- **Someone sends a form**: an entry counts from the start of the campaign, also when it came in during an earlier step. The
+  entry that started the campaign does not count.
+- **Someone is in a segment**, or **The contact fits rules**: whoever already is or does goes on right away. A segment follows
+  [`segment:update`](../install/commands.md#update-segments), so that can take a little longer.
+- Something in a [plugin](../plugins/campaign-starts.md), such as an order. It also counts from the start of the campaign.
+
+For a form and for a plugin, **Add what is the same** compares what comes in with what this person started with or with a contact
+field. Someone who asked for a brochure about pottery then only goes on when they sign up for pottery, and not for drawing.
+
+**At most** is how long someone waits. Whoever does it takes the path **In time**, and the others take **Not in time** when the time
+is over. Vocator looks every time that [`campaign:run`](../install/commands.md#do-the-steps-of-campaigns) runs, so someone goes on
+within a minute or so. During a [pause](#pause), nobody goes on. What happens meanwhile still counts.
+
 ### Split on data
 
 Each path has rules that say who takes it, such as a course start date in the next 30 days. They work like the rules of a
@@ -90,6 +111,20 @@ Vocator looks at the contact at the moment that this person comes at the split, 
 split has a time under **When**, it looks at that later moment. The answers of the form do not change.
 
 Everyone who may edit campaigns can use a sensitive field in a rule. They do not see what is in it.
+
+### Split on an email
+
+Choose an email that this campaign sends before the split, and for each path what someone did with it:
+
+- **Clicked any link** or **Clicked a certain link**. A click by a program that checks links does not count.
+- **Opened the email**. Some email programs hide this, and others open every email by themselves, so a click is more certain. It only
+  works for emails where Vocator counts [opens](emails.md#opens) per person.
+- **The email did not arrive**: the mail service refused the address, or the email [came back](email.md#bounces-and-spam-reports) later. That can take
+  a while, so put a **Wait** before the split.
+
+Someone takes the first path that fits, from the top. Whoever did none of it, or did not get the email, takes the last one. Vocator
+looks at the moment that this person comes at the split. Put a **Wait** before it, or use [**Wait until**](#wait-until) to go on as
+soon as someone clicks.
 
 ### Split at random
 
@@ -255,6 +290,7 @@ the contact and press a button for each step. You never wait: Vocator shows when
 - **Emails** are not sent. Choose **Show the email** to see what this contact would get. With **Send the emails to me**, you
   get them at your own address. You can send 20 tests in an hour.
 - **Split on data** takes the path that fits this contact. For **Split at random**, you choose the path.
+- For **Split on an email** and **Wait until**, you say what this contact does.
 - **Who leaves early** counts too, with the date in the test.
 - Steps that change something, tell a colleague, or start or leave another campaign do nothing. So a split after them sees the
   contact as it is now.

@@ -21,7 +21,7 @@ const wordsOf = ({ language }: Language): CampaignWords =>
 export const weekday = (locale: string, day: number, weekday: 'short' | 'long' = 'short') =>
   new Intl.DateTimeFormat(locale, { weekday, timeZone: 'UTC' }).format(Date.UTC(2024, 0, day))
 
-const period = ({ locale }: Language, amount: number, unit: Unit) =>
+export const period = ({ locale }: Language, amount: number, unit: Unit) =>
   new Intl.NumberFormat(locale, {
     ...{ style: 'unit', unit: unit.slice(0, -1), unitDisplay: 'long' },
   }).format(amount)

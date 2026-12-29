@@ -104,6 +104,55 @@ export const RandomSettings = z.object({
 })
 export type RandomSettings = z.infer<typeof RandomSettings>
 
+/** What someone can do with an email. `link` is for one link in it, and `bounced` is that it did not arrive. */
+const Did = {
+  did: z.enum(['clicked', 'link', 'opened', 'bounced']),
+  /** The address as in the email, with the merge tags still in it. */
+  link: Words(5000).optional(),
+}
+export interface Did {
+  did: 'clicked' | 'link' | 'opened' | 'bounced'
+  link?: string
+}
+/** The step that sent the email, earlier in the same run. */
+const Sent = { step: Id.optional() }
+
+/** Someone takes the first path that fits what they did with an email. */
+export const ResponseSettings = z.object({
+  ...Sent,
+  paths: z
+    .array(z.object({ id: Id.refine((id) => id !== elsePath), name: PathName, ...Did }))
+    .min(1)
+    .max(campaignLimits.paths - 1)
+    .refine(areUnique),
+  elseName: PathName,
+})
+export type ResponseSettings = z.infer<typeof ResponseSettings>
+
+/** The answer to `value` has to be the same as `as`, such as `entry:course` or `contact:city`. */
+const Same = z.object({ value: Words(200), as: z.string().max(200).regex(/^(entry|start|contact):/) })
+export type Same = z.infer<typeof Same>
+const same = { same: z.array(Same).max(5).optional() }
+
+/** The path for when it happened in time. The other one is `elsePath`. */
+export const happenedPath = 'happened'
+
+/** What someone waits for, and how long at most. */
+const Limit = { amount: Amount, unit: z.enum(units) }
+export const UntilSettings = z.discriminatedUnion('for', [
+  z.object({ for: z.literal('email'), ...Sent, ...Did, ...Limit }),
+  z.object({ for: z.literal('form'), form: z.uuid().toLowerCase().optional(), ...same, ...Limit }),
+  z.object({ for: z.literal('segment'), segment: z.uuid().toLowerCase().optional(), ...Limit }),
+  /** Until the contact fits these rules. */
+  z.object({ for: z.literal('contact'), rules: Rules, ...Limit }),
+  /** Something in a plugin that can also start a campaign, such as `shop:ordered`. */
+  z.object({
+    ...{ for: z.literal('plugin'), start: z.string().max(200).regex(/^([\w.-]+:[\w-]+)?$/) },
+    ...{ pluginName: Words(200).optional(), ...same, ...Limit },
+  }),
+])
+export type UntilSettings = z.infer<typeof UntilSettings>
+
 /** One field of the contact that a step changes. Empty while someone did not choose it yet. */
 const field = { field: Words(60) }
 const FieldChange = z.discriminatedUnion('how', [
@@ -175,12 +224,14 @@ export type OtherSettings = z.infer<typeof OtherSettings>
 export const pathsOf = {
   split: ({ paths }: SplitSettings) => [...paths.map(({ id }) => id), elsePath],
   random: ({ paths }: RandomSettings) => paths.map(({ id }) => id),
+  response: ({ paths }: ResponseSettings) => [...paths.map(({ id }) => id), elsePath],
+  until: () => [happenedPath, elsePath],
 }
 
 /** One of Vocator, or one of a plugin, such as `hello:greet`. */
 const StepType = z.union([
   z.enum([
-    ...(['email', 'wait', 'split', 'random', 'leave'] as const),
+    ...(['email', 'wait', 'until', 'split', 'random', 'response', 'leave'] as const),
     ...(['fields', 'tags', 'owner', 'segment', 'subscription', 'note'] as const),
     ...(['colleague', 'start'] as const),
   ]),
@@ -189,6 +240,7 @@ const StepType = z.union([
 const ownSettings: Record<string, z.ZodType> = {
   ...{ email: EmailSettings, wait: WaitSettings, leave: OtherSettings },
   ...{ split: SplitSettings, random: RandomSettings },
+  ...{ response: ResponseSettings, until: UntilSettings },
   ...{ fields: FieldsSettings, tags: TagsSettings, owner: OwnerSettings },
   ...{ segment: SegmentSettings, subscription: SubscriptionSettings, note: NoteSettings },
   ...{ colleague: ColleagueSettings, start: OtherSettings },
@@ -227,10 +279,14 @@ function hasOwnSettings({ type, settings, paths }: CampaignStep) {
   const parsed = ownSettings[type]?.safeParse(settings)
   if (!parsed) return true
   if (!parsed.success) return false
-  const wanted =
-    type === 'split' || type === 'random' ? pathsOf[type](parsed.data as never) : undefined
+  const wanted = Object.hasOwn(pathsOf, type)
+    ? pathsOf[type as keyof typeof pathsOf](parsed.data as never)
+    : undefined
   return wanted?.join() === paths?.map(({ id }) => id).join()
 }
+
+/** The others have a time of their own, or need none. */
+export const hasTime = (type: string) => !['wait', 'until', 'leave'].includes(type)
 
 /** One schema for each level, so steps that go too deep do not fit in it. */
 function stepAt(level: number): z.ZodType<CampaignStep> {
@@ -254,7 +310,7 @@ function stepAt(level: number): z.ZodType<CampaignStep> {
       path: ['settings'],
       message: 'These are not the settings of this step',
     })
-    .refine(({ type, when }) => (type !== 'wait' && type !== 'leave') || !when, {
+    .refine(({ type, when }) => hasTime(type) || !when, {
       path: ['when'],
       message: 'This step has no time of its own',
     })

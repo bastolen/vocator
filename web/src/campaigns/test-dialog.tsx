@@ -23,6 +23,7 @@ import { useCampaign } from './context.ts'
 import { useSayWho } from './path-fields.tsx'
 import { describe, pathTitles, useStepKinds } from './steps.tsx'
 import { actionWords } from './action-words.ts'
+import { isAboutOther } from './wait-steps.ts'
 import { campaignWords } from './words.ts'
 
 /** As the browser gets it. */
@@ -103,6 +104,9 @@ export function TestDialog({
     const { icon, kind, title } = describe(step, kinds, tools, text.email)
     // Only "2 days" does not say what happens.
     const isWait = step.type === 'wait'
+    if (isAboutOther(step.type) && kind !== title) {
+      return { icon, isWait, title: `${kind}: \u2068${title}\u2069` }
+    }
     return { icon, isWait, title: isWait && !step.name?.trim() ? text.testWait(title) : title }
   }
   const titlesOf = (id: string) => {

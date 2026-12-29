@@ -27,7 +27,7 @@ const course = { on: 'entry:course', kind: 'text', title: 'Course', titles: {}, 
 const choices = {
   emails: [{ id: 'hello', name: 'Your brochure', published: true }],
   forms: [{ id: 'f', name: 'Brochure', published: true, fields: [], subjects: [course] }],
-  ...{ contact: [], timeZone: 'UTC' },
+  ...{ contact: [], starts: [], timeZone: 'UTC' },
 }
 
 const city = {

@@ -31,6 +31,7 @@ import {
   type CampaignProblem,
   type CampaignStart,
   type CampaignStep,
+  type UntilSettings,
   worksForSpam,
 } from '../../../server/src/campaign-content.ts'
 import type { RuleGroup } from '../../../server/src/rules.ts'
@@ -44,8 +45,10 @@ import { useDrag } from '../emails/use-drag.ts'
 import { usePhone } from '../use-phone.ts'
 import { useRoom } from '../use-room.ts'
 import { CampaignContext, useCampaign } from './context.ts'
+import { sayLimit } from './wait-steps.ts'
 import {
   again,
+  emailsBefore,
   changeStep,
   fits,
   hasRoutes,
@@ -168,7 +171,12 @@ export function CampaignEditor({
     const { detail, ...shown } = describeStep(step)
     return {
       ...{ id: step.id, ...shown },
-      when: step.type === 'wait' ? detail : sayWhen({ language, locale }, step.when),
+      when:
+        step.type === 'wait'
+          ? detail
+          : step.type === 'until'
+            ? sayLimit(step.settings as unknown as UntilSettings, { language, locale })
+            : sayWhen({ language, locale }, step.when),
       problem: problemsOf(step.id).join(' ') || undefined,
     }
   }
@@ -591,6 +599,7 @@ export function CampaignEditor({
                   add(again(step, newId), { ...place, index: place.index + 1 })
                 }
           }
+          before={emailsBefore(steps, step.id)}
           onCopy={() => copy(step)}
           onRemove={() => remove(step.id)}
         />

@@ -23,16 +23,22 @@ import {
   TagsSettings,
   pathsOf,
   RandomSettings,
+  ResponseSettings,
   SplitSettings,
+  UntilSettings,
   isDate,
   WaitSettings,
   type CampaignContent,
   type CampaignProblem,
   type CampaignStep,
   type Only,
+  type Same,
 } from './campaign-content.ts'
-import { allSteps, endsHere } from './campaign-paths.ts'
+import { allSteps, endsHere, followers, reachable } from './campaign-paths.ts'
+import { responseProblems, type FollowedEmail } from './campaign-responses.ts'
 import { isGoodCondition } from './form-conditions.ts'
+import { questionsIn } from './form-content.ts'
+import type { PluginStarts } from './campaign-plugin-starts.ts'
 import type { RunTools, StepResult } from './campaign-runs.ts'
 import type { StepRun } from './campaign-work.ts'
 import { reasonOf } from './plugin-blocks.ts'
@@ -44,6 +50,12 @@ import { dayIn } from './time-zone.ts'
 interface OwnTools extends CampaignStepTools {
   /** What the rules of a split can be about. */
   subjects: Subject[]
+  /** The steps with an email that can come before this one. */
+  before: CampaignStep[]
+  /** What Vocator counts in an email that is published. */
+  followed: (email: string) => Promise<FollowedEmail | undefined>
+  /** The starts that plugins add. */
+  starts: PluginStarts
 }
 
 /** The steps that a campaign can have. Those of Vocator are added in the same way as those of plugins. */
@@ -53,7 +65,7 @@ export interface CampaignSteps {
   /** Everything that is missing or wrong in the steps, from the first to the last. */
   findProblems(
     steps: CampaignStep[],
-    tools: OwnTools & { timeZone: string },
+    tools: Omit<OwnTools, 'before'> & { timeZone: string },
   ): Promise<CampaignProblem[]>
   /** The emails and the fields that the steps need. */
   usesOf(steps: CampaignStep[]): CampaignUse[]
@@ -70,6 +82,8 @@ export function createCampaignSteps(runs: Record<string, StepRun> = {}): Campaig
     ['wait', wait],
     ['split', split as StepWork<any>],
     ['random', random],
+    ['response', response as StepWork<any>],
+    ['until', until as StepWork<any>],
     ['leave', other],
     ['start', other],
     ['colleague', colleague],
@@ -118,11 +132,14 @@ export function createCampaignSteps(runs: Record<string, StepRun> = {}): Campaig
     async findProblems(steps, { timeZone, ...tools }) {
       const today = dayIn(timeZone, new Date())
       const problems: CampaignProblem[] = []
+      const ways = followers(steps)
+      const emails = allSteps(steps).filter(({ type }) => type === 'email')
       for (const { next } of afterLeave(steps)) problems.push({ at: next, problem: 'after-leave' })
       for (const step of allSteps(steps)) {
         const time = timeProblem(step, today)
         if (time) problems.push({ at: step.id, problem: time })
-        problems.push(...(await ownProblems(step, tools)))
+        const before = emails.filter(({ id }) => reachable(id, ways).has(step.id))
+        problems.push(...(await ownProblems(step, { ...tools, before } as CampaignStepTools)))
       }
       return problems
     },
@@ -145,6 +162,7 @@ function timeProblem(
   today: string,
 ): CampaignProblem['problem'] | undefined {
   const time = type === 'wait' ? (settings as WaitSettings) : when
+  if (type === 'until' && !settings.amount) return 'no-amount'
   if (!time) return
   if ('amount' in time && !time.amount) return 'no-amount'
   if ('date' in time) {
@@ -284,6 +302,102 @@ const random: StepWork<RandomSettings> = {
       ),
     ]
   },
+}
+
+/** Chooses a path by what someone did with an email of the same run. */
+const response = {
+  settings: ResponseSettings,
+  paths: pathsOf.response,
+  findProblems: ({ step, paths }: ResponseSettings, tools: OwnTools) =>
+    responseProblems({ step, wants: paths }, tools),
+}
+
+const gone = (what: string, nl: string) => say(`${what} Choose another one.`, `${nl} Kies een andere.`)
+
+/** Waits until someone does something, for as long as someone chose. */
+const until = {
+  settings: UntilSettings,
+  paths: pathsOf.until,
+  async findProblems(settings: UntilSettings, tools: OwnTools): Promise<CampaignStepProblem[]> {
+    const { db, subjects, fields, starts } = tools
+    switch (settings.for) {
+      case 'email':
+        return responseProblems({ step: settings.step, wants: [settings] }, tools)
+      case 'contact': {
+        const { rules } = settings
+        if (!rules.rules.length) {
+          return [say('Choose what has to be true.', 'Kies wat er waar moet zijn.')]
+        }
+        if (!(await findBroken(db, [rules], subjects)).length) return []
+        return [
+          say(
+            'Change the rules. Something in them is not there any more.',
+            'Wijzig de regels. Iets daarin is er niet meer.',
+          ),
+        ]
+      }
+      case 'segment': {
+        if (!settings.segment) return [say('Choose a segment.', 'Kies een segment.')]
+        const found = await db
+          .selectFrom('segments')
+          .select('id')
+          .where('id', '=', settings.segment)
+          .executeTakeFirst()
+        return found ? [] : [gone('This segment was deleted.', 'Dit segment is verwijderd.')]
+      }
+      case 'form': {
+        if (!settings.form) return [say('Choose a form.', 'Kies een formulier.')]
+        const form = await db
+          .selectFrom('forms')
+          .select('published')
+          .where('id', '=', settings.form)
+          .executeTakeFirst()
+        if (!form) return [gone('This form was deleted.', 'Dit formulier is verwijderd.')]
+        if (!form.published) return [say('Publish the form.', 'Publiceer het formulier.')]
+        const names = questionsIn(form.published.blocks).map(({ name }) => name)
+        return sameProblems(settings.same, names, fields)
+      }
+      case 'plugin': {
+        if (!settings.start) return [say('Choose what to wait for.', 'Kies waarop je wacht.')]
+        const start = starts.get(settings.start)
+        if (!start) {
+          const name = `\u2068${settings.pluginName || settings.start.split(':')[0]}\u2069`
+          return [
+            say(`The plugin ${name} is not there.`, `De plugin ${name} is er niet.`),
+          ]
+        }
+        const names = start.fields.map(({ id }) => id.slice('start:'.length))
+        return sameProblems(settings.same, names, fields)
+      }
+    }
+  },
+  uses(settings: UntilSettings): CampaignUse[] {
+    const same = 'same' in settings ? (settings.same ?? []) : []
+    return [
+      ...(settings.for === 'form' && settings.form ? [{ type: 'form' as const, id: settings.form }] : []),
+      ...(settings.for === 'segment' && settings.segment
+        ? [{ type: 'segment' as const, id: settings.segment }]
+        : []),
+      ...(settings.for === 'contact' ? usesOfRules(settings.rules) : []),
+      ...same.map(({ as }) => ({ type: 'field' as const, id: as })),
+    ]
+  },
+}
+
+/** Whether both sides of what has to be the same are still there. */
+function sameProblems(same: Same[] = [], names: string[], fields: CampaignStepTools['fields']) {
+  if (same.some(({ value, as }) => !value || !as.split(/:(.*)/s)[1])) {
+    return [say('Choose what has to be the same.', 'Kies wat hetzelfde moet zijn.')]
+  }
+  const isThere = ({ value, as }: Same) =>
+    names.includes(value) && fields.some(({ id }) => id === as)
+  if (same.every(isThere)) return []
+  return [
+    say(
+      'What has to be the same is not there any more. Choose something else.',
+      'Wat hetzelfde moet zijn is er niet meer. Kies iets anders.',
+    ),
+  ]
 }
 
 /** The steps that change a contact. What they do is in campaign-changes.ts. */

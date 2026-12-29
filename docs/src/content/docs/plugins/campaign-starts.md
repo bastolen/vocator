@@ -37,6 +37,9 @@ people can:
 - wait until a date, or a number of days before or after it
 - split on them
 
+The same happening can also end a wait: in the step [**Wait until**](../use/campaigns.md#wait-until), people choose it under
+**From plugins**. You do not have to do anything for that.
+
 ## When it happens
 
 ```ts title="src/server.ts"
@@ -60,7 +63,7 @@ const plugin: ServerPlugin = ({ db, startCampaigns }) => {
 | `once` | What it is about, such as the number of the order. The same one never starts a campaign twice, so you can call it again after an error |
 | `values` | The fields, by their name. A date is like `2027-03-31`, and a moment is a `Date`. Leave out what is not known |
 
-This starts every campaign that is live and begins with it. No step happens yet: the command
+This starts every campaign that is live and begins with it. Whoever is in a campaign that waits for it goes on. No step happens yet: the command
 [`campaign:run`](../install/commands.md#do-the-steps-of-campaigns) does those. While a campaign is paused, Vocator keeps the
 start. The values stay as they were, also when the order changes later.
 

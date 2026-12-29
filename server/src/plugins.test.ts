@@ -893,12 +893,18 @@ test('a plugin starts campaigns, and the steps use what comes with it', async ()
   // Who was greeted twice takes the first path.
   const often = { on: 'start:greetings', is: 'more', value: 1 }
   const greet = (id: string, words: string) => ({ id, type: 'hello:greet', settings: { words } })
+  // Until they are greeted again, for the second time.
+  const next = {
+    ...{ id: 'next', type: 'until' },
+    settings: { for: 'plugin', start: 'hello:greeted', amount: 1, unit: 'days' },
+    paths: ['happened', 'else'].map((id) => ({ id, steps: [] })),
+  }
   const split = {
     ...{ id: 'split', type: 'split' },
     settings: { paths: [{ id: 'often', rules: { match: 'all', rules: [often] } }] },
     paths: [
       { id: 'often', steps: [greet('again', 'Again!')] },
-      { id: 'else', steps: [greet('first', 'First!')] },
+      { id: 'else', steps: [greet('first', 'First!'), next] },
     ],
   }
   const to = crypto.randomUUID().replaceAll('-', '')
@@ -929,6 +935,13 @@ test('a plugin starts campaigns, and the steps use what comes with it', async ()
   expect(started.details.began).toEqual({
     ...{ title: 'Someone was greeted', titles: { nl: 'Iemand is begroet' } },
   })
+
+  const pathOfNext = () =>
+    db.selectFrom('campaignRunSteps').select('path').where('step', '=', 'next').execute()
+  expect(await pathOfNext()).toEqual([])
+  await send('/auth/api/contacts/bulk', { json: { target: { ids: [contactId] }, change } })
+  await vocator.app.campaigns.run(new AbortController().signal, log)
+  expect(await pathOfNext()).toEqual([{ path: 'happened' }])
   await db.deleteFrom('contacts').where('id', '=', contactId).execute()
 })
 

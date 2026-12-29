@@ -136,6 +136,36 @@ interface Period {
   time?: string
 }
 
+/** How long, such as 3 days. */
+export function AmountFields({
+  value: { amount, unit },
+  onChange,
+}: {
+  value: Pick<Period, 'amount' | 'unit'>
+  onChange: (change: { amount?: number; unit?: Unit }) => void
+}) {
+  const text = useWords(campaignWords)
+  return (
+    <div className="flex gap-3">
+      <div className="w-24 shrink-0">
+        <NumberField
+          label={text.amount}
+          min={1}
+          max={campaignLimits.amount}
+          value={amount || ''}
+          onChange={({ target }) => onChange({ amount: toAmount(target.value) })}
+        />
+      </div>
+      <SelectField
+        label={text.unit}
+        options={units.map((unit) => ({ value: unit, label: text.units[unit] }))}
+        value={unit}
+        onChange={(unit) => onChange({ unit: unit as Unit })}
+      />
+    </div>
+  )
+}
+
 function PeriodFields({
   value: { amount, unit, time },
   onChange,
@@ -146,26 +176,12 @@ function PeriodFields({
   const text = useWords(campaignWords)
   return (
     <>
-      <div className="flex gap-3">
-        <div className="w-24 shrink-0">
-          <NumberField
-            label={text.amount}
-            min={1}
-            max={campaignLimits.amount}
-            value={amount || ''}
-            onChange={({ target }) => onChange({ amount: toAmount(target.value) })}
-          />
-        </div>
-        <SelectField
-          label={text.unit}
-          options={units.map((unit) => ({ value: unit, label: text.units[unit] }))}
-          value={unit}
-          onChange={(value) => {
-            const unit = value as Unit
-            onChange({ unit, ...(!isLong(unit) && { time: undefined }) })
-          }}
-        />
-      </div>
+      <AmountFields
+        value={{ amount, unit }}
+        onChange={(part) =>
+          onChange({ ...part, ...(part.unit && !isLong(part.unit) && { time: undefined }) })
+        }
+      />
       {isLong(unit) && (
         <Switch
           label={text.atTime}

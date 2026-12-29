@@ -1,6 +1,8 @@
 import type { CampaignStepScreenTools } from '@vocator/plugin-kit/screen'
 import { createContext, useContext } from 'react'
 import { dutch } from '../fields/use-fields.ts'
+import type { CampaignStep } from '../../../server/src/campaign-content.ts'
+import { namesOfEmails } from './wait-steps.ts'
 import type { CampaignChoices } from '../../../server/src/campaigns.ts'
 import type { EntrySubject } from '../../../server/src/form-conditions.ts'
 
@@ -10,6 +12,11 @@ type Named = { id: string; name: string }[]
 export interface OwnTools extends CampaignStepScreenTools {
   segments: Named
   campaigns: Named
+  forms: Named
+  /** What happens in plugins, such as an order. */
+  happenings: Named
+  /** The steps of this campaign with an email. */
+  sent: Named
   users: Named
   tags: string[]
   /** The titles of the fields of a contact, by name. */
@@ -25,7 +32,9 @@ const fieldNames = (contact: { id: string; title: string }[], language: string) 
   ...Object.fromEntries(contact.map(({ id, title }) => [id.slice('contact:'.length), title])),
 })
 
-export const ownTools = (choices: CampaignChoices, language: string) => ({
+export const ownTools = (choices: CampaignChoices, language: string, steps: CampaignStep[]) => ({
+  ...{ forms: choices.forms, sent: namesOfEmails(steps, choices.emails) },
+  happenings: choices.starts.map(({ id, title, titles }) => ({ id, name: titles[language] ?? title })),
   ...{ segments: choices.segments, campaigns: choices.campaigns, users: choices.users },
   ...{ emails: choices.emails, tags: choices.tags, names: fieldNames(choices.contact, language) },
 })
@@ -35,6 +44,9 @@ interface Open {
   id: string
   tools: OwnTools
   timeZone: string
+  choices: CampaignChoices
+  /** The steps with an email that can come before the step that someone has open. */
+  before?: CampaignStep[]
   /** What a rule about the answers of the form can be about. */
   answers: EntrySubject[]
   /** On the route of suspected spam, which has no contact. */

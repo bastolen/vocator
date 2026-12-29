@@ -79,6 +79,8 @@ const en = {
     chance: 'Chance decides which path someone takes. Which one do you want to test?',
     plugin: 'The plugin decides which path someone takes. Which one do you want to test?',
     hidden: 'The path depends on a sensitive field. Which one do you want to test?',
+    email: 'Nobody gets the email of a test, so choose what this contact does with it.',
+    until: 'Does it happen in time for this contact?',
   },
   testEnds: {
     end: 'The campaign ends here for this contact',
@@ -584,6 +586,8 @@ const nl: CampaignWords = {
     chance: 'Het toeval bepaalt welk pad iemand neemt. Welk pad wil je testen?',
     plugin: 'De plugin bepaalt welk pad iemand neemt. Welk pad wil je testen?',
     hidden: 'Het pad hangt af van een gevoelig veld. Welk pad wil je testen?',
+    email: 'Niemand krijgt de e-mail van een test, dus kies wat dit contact ermee doet.',
+    until: 'Gebeurt het op tijd voor dit contact?',
   },
   testEnds: {
     end: 'De campagne eindigt hier voor dit contact',

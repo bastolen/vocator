@@ -1,7 +1,8 @@
 import type { Database, User } from '@vocator/plugin-kit/server'
 import type { Kysely } from 'kysely'
-import { formOf, type CampaignContent, type CampaignStep, type SplitSettings } from './campaign-content.ts'
+import { formOf, type CampaignContent, type CampaignStep } from './campaign-content.ts'
 import { allSteps } from './campaign-paths.ts'
+import { rulesOf } from './campaign-waits.ts'
 import type { Context, EndReason, StepDetails } from './campaign-runs.ts'
 import { maySeeSensitive, readFields } from './contact-fields.ts'
 import { findClosed } from './rule-access.ts'
@@ -74,8 +75,7 @@ export async function readRuns(
         const step = steps.get(id)
         if (step?.type === 'wait') return []
         const { status, problem, skipped, started, told } = details
-        const all = step?.type === 'split' ? (step.settings as unknown as SplitSettings).paths : []
-        const hidden = all.some(({ rules }) => isClosed(rules, context))
+        const hidden = Boolean(step && rulesOf(step).some((rules) => isClosed(rules, context)))
         return [
           {
             ...{ at, status, problem, skipped, started, told },

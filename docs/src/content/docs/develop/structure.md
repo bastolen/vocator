@@ -128,6 +128,9 @@ sidebar:
   happens once, also when the server stops halfway.
   Joining a segment only leaves a line in `campaign_kept_starts`, in `campaign-segments.ts`, so an update of a large
   segment never waits for a campaign. The command makes the runs from those lines, and from what was kept during a pause.
+  `campaign-waits.ts` has the conditions of **Wait until** and **Split on an email**. Nothing happens at the moment of a click or an
+  entry: each time, the command asks the database once per step who can go on. Only what happens in a plugin is stored, in
+  `campaign_run_events`, for the runs that have a step for it.
   A pause changes nothing in the runs: the command leaves them alone. `campaign-pauses.ts` pauses a campaign by itself
   and does what is planned, and `campaign-failures.ts` is for steps that do not work.
   A run on the route for suspected spam has an entry and no contact, so it goes away with the entry. `campaign-spam.ts` checks

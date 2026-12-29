@@ -15,6 +15,7 @@ import {
   type WebLink,
 } from './email-render.ts'
 import type { OpensWay } from './email-following.ts'
+import type { Finished } from './finished-html.ts'
 import { pixelHeaders, redirectHeaders } from './headers.ts'
 import { isPerson } from './page-views.ts'
 import { isCode, toPersonalPage } from './personal-pages.ts'
@@ -278,6 +279,9 @@ export function createEmailClicks({
 
 /** The same for everyone who got it, so it never has the value of a field in it. */
 const nameOf = ({ address }: WebLink) => fill(address, asTag)
+
+/** Every address in an email once, as clicks on it are stored. */
+export const linkNames = (made: Finished) => [...new Set(linksIn(made).map(nameOf))]
 
 const countOpen = (
   db: Kysely<Database>,
