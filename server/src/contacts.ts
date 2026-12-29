@@ -36,7 +36,7 @@ import { fail, isTaken } from './errors.ts';
 import type { FieldValue } from './field-types.ts';
 import { mostAlike } from './match-kinds.ts';
 import { aboutRules, checkUse } from './rule-access.ts';
-import { toCondition, type PluginRules } from './rule-query.ts';
+import { makeRoom, toCondition, type PluginRules } from './rule-query.ts';
 import { Rules } from './rules.ts';
 import { recountGone } from './segment-uses.ts';
 import { sure } from './sure.ts';
@@ -124,16 +124,18 @@ export function contactsRouter(options: Options) {
   // Also the number of the page is in here, so this is a POST that changes nothing.
   router.post('/search', allow('contacts.view'), async ({ user, body }, response) => {
     const { sort, down, page, ...wanted } = Search.parse(body);
-    const found = await matching(db, user, wanted, plugins, timeZone);
-    const listed = found
-      .leftJoin('users', 'users.id', 'contacts.ownerId')
-      .select(contactColumns)
-      .select(tagsOf);
-    const contacts = await inOrder(listed, { sort, down })
-      .limit(pageSize)
-      .offset((page - 1) * pageSize)
-      .execute();
-    const total = await count(found);
+    const { contacts, total } = await db.transaction().execute(async (transaction) => {
+      const found = await matching(transaction, user, wanted, plugins, timeZone);
+      const listed = found
+        .leftJoin('users', 'users.id', 'contacts.ownerId')
+        .select(contactColumns)
+        .select(tagsOf);
+      const contacts = await inOrder(listed, { sort, down })
+        .limit(pageSize)
+        .offset((page - 1) * pageSize)
+        .execute();
+      return { contacts, total: await count(found) };
+    });
     const custom = await readFields(db);
     response.json({
       contacts: contacts.map((contact) => withVisible(contact, custom, user)),
@@ -508,7 +510,7 @@ export async function contactWasActive(db: Kysely<Database>, id: string, at = ne
     .execute();
 }
 
-/** The contacts in the list that someone may see. */
+/** The contacts in the list that someone may see. Give it a transaction. */
 export async function matching(
   db: Kysely<Database>,
   user: User,
@@ -547,7 +549,10 @@ export async function matching(
     return found;
   }
   const subjects = await checkUse(db, rules, user, plugins);
-  return found.where(toCondition(rules, subjects, plugins, await timeZone()));
+  await makeRoom(db);
+  return found.where(
+    toCondition(rules, subjects, plugins, await timeZone(), new Date(), { everyone: true }),
+  );
 }
 
 /** Puts contacts in the order of the list. */

@@ -16,7 +16,14 @@ import { notAllowed } from './permissions.ts';
 import { aboutRules, checkUse, findClosed, noSegment, sensitiveSegments } from './rule-access.ts';
 import type { PluginRules } from './rule-query.ts';
 import { areSame, Rules, type RuleGroup } from './rules.ts';
-import { hideMoves, movedDetails, recount, segmentsIn, usersOf } from './segment-uses.ts';
+import {
+  hideMoves,
+  lockRules,
+  movedDetails,
+  recount,
+  segmentsIn,
+  usersOf,
+} from './segment-uses.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
@@ -515,13 +522,6 @@ const who = [
   'contacts.externalId',
 ] as const;
 
-/**
- * Rules point to other segments, so only one change of rules goes at a time. Two changes could
- * otherwise make a circle together, or point to a segment that someone deletes.
- */
-const lockRules = (db: Kysely<Database>) =>
-  sql`select pg_advisory_xact_lock(hashtext('segments.rules'))`.execute(db);
-
 async function checkOpen(
   db: Kysely<Database>,
   user: Pick<User, 'may'>,
@@ -574,7 +574,10 @@ async function checkRules(
   await lockRules(db);
   // Before anything else, so nobody deletes a field in the meantime.
   await lockFields(db);
-  await checkUse(db, rules, user, plugins);
+  const old = id
+    ? await db.selectFrom('segments').select('rules').where('id', '=', id).executeTakeFirst()
+    : undefined;
+  await checkUse(db, rules, user, plugins, old?.rules);
   const wanted = segmentsIn(rules);
   if (!id || !wanted.length) {
     return;

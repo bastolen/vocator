@@ -13,8 +13,24 @@ import { RuleEditor } from './rule-editor.tsx';
 const subject = (on: string, kind: Kind, title = ''): Subject => ({
   ...{ on, kind, title, titles: {}, options: [], sensitive: false },
 });
+/** What a rule about emails can choose. */
+const emails: Subject = {
+  ...subject('email:received', 'event'),
+  details: [
+    {
+      ...{ key: 'email', title: '', titles: {} },
+      options: [
+        { value: 'marketing', label: 'Any marketing email', whole: true },
+        { value: 'service', label: 'Any service email', whole: true },
+        { value: 'autumn', label: 'Autumn newsletter' },
+        { value: 'open-day', label: 'Open day' },
+      ],
+    },
+  ],
+};
 const about = {
   subjects: [
+    emails,
     ...[subject('tags', 'tags'), subject('contact:city', 'text', 'City')],
     subject('contact:balance', 'number', 'Balance'),
   ],
@@ -28,20 +44,21 @@ let rules: RuleGroup;
 let stop = () => {};
 afterEach(() => stop());
 
-function Screen({ tried }: { tried: boolean }) {
+function Screen({ tried, subjects }: { tried: boolean; subjects?: Subject[] }) {
   const [value, setValue] = useState(rules);
   rules = value;
-  return <RuleEditor about={about} tried={tried} value={value} onChange={setValue} />;
+  const known = subjects ? { ...about, subjects } : about;
+  return <RuleEditor about={known} tried={tried} value={value} onChange={setValue} />;
 }
 
-function open(start: RuleGroup, tried = false) {
+function open(start: RuleGroup, tried = false, subjects?: Subject[]) {
   rules = start;
   const place = document.body.appendChild(document.createElement('div'));
   const root = createRoot(place);
   root.render(
     <LanguageProvider>
       <MemoryRouter>
-        <Screen tried={tried} />
+        <Screen {...{ tried, subjects }} />
       </MemoryRouter>
     </LanguageProvider>,
   );
@@ -143,4 +160,74 @@ test('says what is not finished, and shows a rule that nothing knows', async () 
   await expect.element(page.getByText('Fill this in, or remove the rule.')).toBeVisible();
   await expect.element(page.getByText('Something that is not there now')).toBeVisible();
   expect(document.querySelectorAll('[data-rule-wrong]')).toHaveLength(2);
+});
+
+const received: Rule = { on: 'email:received', is: 'at-least', value: 1 };
+const select = async (label: string, option: string) => {
+  await page.getByRole('combobox', { name: label, exact: true }).click();
+  await page.getByRole('option', { name: option, exact: true }).click();
+};
+
+test('a rule about emails starts with any email, at least one, at any time', async () => {
+  open({ match: 'all', rules: [] });
+  await page.getByRole('button', { name: 'Add a rule' }).click();
+  await userEvent.keyboard('{Enter}');
+  await expect.element(page.getByRole('option', { name: 'Received an email' })).toBeVisible();
+  await userEvent.keyboard('received{Enter}');
+  expect(rules.rules).toEqual([received]);
+});
+
+test('chooses which emails, how many and when', async () => {
+  open({ match: 'all', rules: [{ ...received, not: true }] });
+  await select('Which ones: Emails', 'any service email');
+  const service = { where: { email: { is: 'any', value: ['service'] } } };
+  expect(rules.rules).toEqual([{ ...received, ...service, not: true }]);
+
+  await select('Which ones: Emails', 'one of');
+  await page.getByRole('button', { name: /^Emails/ }).click();
+  await page.getByRole('checkbox', { name: 'Open day' }).click();
+  await userEvent.keyboard('{Escape}');
+  const chosen = { where: { email: { is: 'any', value: ['open-day'] } } };
+  expect(rules.rules).toEqual([{ ...received, ...chosen, not: true }]);
+
+  await select('When', 'in the last');
+  await page.getByRole('spinbutton', { name: 'Number of days' }).fill('90');
+  await select('How many', 'never');
+  const when = { when: { is: 'last', value: 90 } };
+  const { value: _, ...never } = { ...received, ...chosen, ...when, is: 'never', not: true };
+  expect(rules.rules).toEqual([never]);
+  await expect
+    .element(page.getByRole('spinbutton', { name: 'Number', exact: true }))
+    .not.toBeInTheDocument();
+
+  await select('When', 'at any time');
+  await select('Which ones: Emails', 'any email');
+  await select('How many', 'at least');
+  expect(rules.rules).toEqual([{ ...received, not: true }]);
+});
+
+test('says which part of a rule about emails is not finished', async () => {
+  const rule: Rule = {
+    ...{ on: 'email:received', is: 'at-least' },
+    ...{ where: { email: { is: 'any', value: [] } }, when: { is: 'last' } },
+  };
+  open({ match: 'all', rules: [rule] }, true);
+  await expect.element(page.getByText('Fill this in, or remove the rule.').first()).toBeVisible();
+  expect(page.getByText('Fill this in, or remove the rule.').elements()).toHaveLength(3);
+});
+
+test('who may not see emails sees that there is a rule, and cannot make one', async () => {
+  const closed = { ...emails, closed: true as const, details: [] };
+  const chosen = { where: { email: { is: 'any' as const, value: ['autumn'] } } };
+  open({ match: 'all', rules: [{ ...received, ...chosen }] }, true, [
+    closed,
+    ...about.subjects.slice(1),
+  ]);
+  await expect.element(page.getByText(/Your role does not let you see emails/)).toBeVisible();
+  expect(document.body.textContent).not.toContain('Autumn');
+  expect(page.getByRole('combobox').elements()).toHaveLength(0);
+  await page.getByRole('button', { name: 'Add a rule' }).click();
+  await userEvent.keyboard('{Enter}');
+  await expect.element(page.getByRole('option', { name: 'City' })).toBeVisible();
+  expect(page.getByRole('option', { name: 'Received an email' }).elements()).toHaveLength(0);
 });

@@ -1116,8 +1116,8 @@ function findSourceMistake({ mergeSources = [] }: Manifest) {
 
 /** The first mistake in the rules for segments of a plugin, if there is one. */
 function findRuleMistake({ id, rules = [] }: Manifest) {
-  if (rules.length && id === 'contact') {
-    return 'A plugin with rules cannot have the id "contact".';
+  if (rules.length && ['contact', 'email'].includes(id)) {
+    return `A plugin with rules cannot have the id "${id}".`;
   }
   const keys = new Set<string>();
   for (const { key, title, type, options = [] } of rules) {

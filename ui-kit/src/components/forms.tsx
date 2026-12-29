@@ -392,18 +392,23 @@ export interface RuleProps {
   label: string;
   /** Words and fields that read as a sentence. Give the fields `hideLabel`. */
   children: ReactNode;
+  /** A second line, for a rule that says more, such as how many and when. */
+  more?: ReactNode;
   onRemove: () => void;
 }
 
 /** One rule in a filter or a segment, written as a sentence. */
-export function Rule({ icon, label, children, onRemove }: RuleProps) {
+export function Rule({ icon, label, children, more, onRemove }: RuleProps) {
   const text = useText();
   return (
     <div role="group" aria-label={label} className="flex items-start gap-2 py-1.5">
       <IconTile icon={icon} />
       {/* On one line of text, so a message under one of the fields does not move the others. */}
-      <div className="flex min-h-[38px] min-w-0 grow flex-wrap content-center items-baseline gap-2">
-        {children}
+      <div className="flex min-w-0 grow flex-col gap-2">
+        <div className="flex min-h-[38px] flex-wrap content-center items-baseline gap-2">
+          {children}
+        </div>
+        {more && <div className="flex flex-wrap items-baseline gap-2">{more}</div>}
       </div>
       <IconButton icon={XIcon} label={text.remove(label)} onClick={onRemove} />
     </div>

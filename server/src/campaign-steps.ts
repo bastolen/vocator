@@ -49,7 +49,7 @@ import { questionsIn } from './form-content.ts';
 import { findUser } from './permissions.ts';
 import { reasonOf } from './plugin-blocks.ts';
 import { allRules, comparedWith, type RuleGroup, type Subject } from './rules.ts';
-import { segmentsIn } from './segment-uses.ts';
+import { emailsIn, segmentsIn } from './segment-uses.ts';
 import { sure } from './sure.ts';
 import { dayIn } from './time-zone.ts';
 
@@ -296,6 +296,7 @@ const usesOfRules = (rules: RuleGroup): CampaignUse[] => [
   ),
   ...campaignsIn(rules).map((id) => ({ type: 'campaign' as const, id })),
   ...segmentsIn(rules).map((id) => ({ type: 'segment' as const, id })),
+  ...emailsIn(rules).map((id) => ({ type: 'email' as const, id })),
 ];
 
 /** Which of these groups have a rule about something that is not there any more. */

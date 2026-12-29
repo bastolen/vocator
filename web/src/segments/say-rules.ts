@@ -3,21 +3,63 @@ import { useLanguage, useWords } from '@vocator/ui-kit';
 import {
   inputOf,
   isGroup,
+  moment,
   type Rule,
   type RuleGroup,
   type Subject,
 } from '../../../server/src/rules.ts';
-import { segmentWords } from './words.ts';
+import { segmentWords, wordsOfDetail } from './words.ts';
 
 /** Says rules as one sentence, such as "Country is one of Belgium and Age is more than 18". */
 export function useSayRules(subjects: Subject[], gone: string) {
   const text = useWords(segmentWords);
   const { locale, number, day } = useSaid();
   const titleOf = (on: string) => subjects.find((subject) => subject.on === on)?.title ?? gone;
-  function ofRule({ on, is, value }: Rule) {
+  const list = (all: string[]) => new Intl.ListFormat(locale, { type: 'unit' }).format(all);
+  const isolate = (part: string) => `\u2068${part}\u2069`;
+
+  /** Such as "Received an email (Autumn newsletter, Open day): at least 2 emails in the last 90 days". */
+  function ofEvent({ on, is, value, where = {}, when }: Rule, subject: Subject): string {
+    if (subject.closed) {
+      return `${isolate(subject.title)} (${text.closedRule})`;
+    }
+    const which = (subject.details ?? []).flatMap(({ key, options }) =>
+      ((where[key]?.value ?? []) as string[]).map((chosen) => {
+        const option = options.find(({ value }) => value === chosen);
+        const own = option?.whole && wordsOfDetail(text, key)?.whole[chosen];
+        return isolate(own ?? option?.label ?? text.unknown);
+      }),
+    );
+    const about = which.length ? ` (${list(which)})` : '';
+    const times = value as number;
+    const unit = on.startsWith('email:') ? text.emails.unit : text.times;
+    const count = is === 'never' ? '' : `${number(times)} ${unit(times)}`;
+    const period = when && sayPeriod(when);
+    const said = [text.operators.usual[is], count, period].filter(Boolean).join(' ');
+    return `${isolate(subject.title)}${about}: ${said}`;
+  }
+  function sayPeriod({ is, value }: NonNullable<Rule['when']>) {
+    const input = inputOf(moment.kind, is);
+    const said =
+      input === 'nothing'
+        ? ''
+        : input === 'count'
+          ? `${number(value as number)} ${is === 'longer-ago' ? text.daysAgo : text.days}`
+          : [value]
+              .flat()
+              .map((one) => day(String(one)))
+              .join(` ${text.and} `);
+    return `${text.periods[is] ?? text.operators.usual[is]} ${said}`.trim();
+  }
+
+  function ofRule(rule: Rule) {
+    const { on, is, value } = rule;
     const subject = subjects.find((subject) => subject.on === on);
     if (!subject) {
       return gone;
+    }
+    if (subject.kind === 'event') {
+      return ofEvent(rule, subject);
     }
     const { kind, title, options } = subject;
     const operator = text.operators.of[kind]?.[is] ?? text.operators.usual[is];
@@ -43,7 +85,7 @@ export function useSayRules(subjects: Subject[], gone: string) {
           : input === 'field'
             ? text.ofContact(`\u2068${titleOf(String(value))}\u2069`)
             : input === 'list'
-              ? new Intl.ListFormat(locale, { type: 'unit' }).format((value as string[]).map(one))
+              ? list((value as string[]).map(one))
               : [value].flat().map(one).join(` ${text.and} `);
     return `\u2068${title}\u2069 ${operator} ${said}`.trim();
   }

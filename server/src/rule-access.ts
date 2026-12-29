@@ -8,7 +8,10 @@ import { notAllowed } from './permissions.ts';
 import { readSubjects, type PluginRules } from './rule-query.ts';
 import {
   allRules,
+  areSame,
+  goneFrom,
   isComplete,
+  isGoodWhen,
   isGroup,
   mostRules,
   operatorsOf,
@@ -38,10 +41,12 @@ export async function aboutRules(db: Kysely<Database>, user: User, plugins: Plug
     : [];
   const closed = await findClosed(db, user, plugins);
   return {
-    subjects: subjects.filter(
-      ({ sensitive, kind }) =>
-        (!sensitive || maySeeSensitive(user)) && (kind !== 'segment' || seesSegments),
-    ),
+    subjects: subjects
+      .filter(
+        ({ sensitive, kind }) =>
+          (!sensitive || maySeeSensitive(user)) && (kind !== 'segment' || seesSegments),
+      )
+      .map((subject) => (isOpen(subject, user) ? subject : withoutChoices(subject))),
     ...{ tags, owners },
     segments: segments.filter(({ id }) => !closed.has(id)),
   };
@@ -79,12 +84,25 @@ export const findClosed = async (
   plugins: PluginRules,
 ) => (maySeeSensitive(user) ? new Set<string>() : sensitiveSegments(db, plugins));
 
-/** Refuses rules that Vocator does not understand, or that this person may not use. */
+export const isOpen = ({ permission }: Subject, user: Pick<User, 'may'>) =>
+  !permission || user.may(permission);
+
+/** Someone still sees that there is a rule about it, but not what it chose. */
+const withoutChoices = ({ details = [], ...subject }: Subject): Subject => ({
+  ...{ ...subject, closed: true },
+  details: details.map((detail) => ({ ...detail, options: [] })),
+});
+
+/**
+ * Refuses rules that Vocator does not understand, or that this person may not use. A rule in `old` was
+ * there already, so it can stay when someone changes the others.
+ */
 export async function checkUse(
   db: Kysely<Database>,
   rules: RuleGroup,
   user: Pick<User, 'may'>,
   plugins: PluginRules,
+  old?: RuleGroup,
 ) {
   const subjects = await readSubjects(db, plugins);
   if (allRules(rules).length > mostRules || !isWellMade(rules)) {
@@ -97,12 +115,23 @@ export async function checkUse(
     }
     if (!isComplete(rule, subject) || !hasOptions(subject, rule.value)) {
       const known = operatorsOf(subject);
+      if (known.includes(rule.is) && !isGoodWhen(rule.when)) {
+        throw wrongRules(`${path}.when`, 'This period does not fit.');
+      }
       throw known.includes(rule.is)
         ? wrongRules(`${path}.value`, `This value does not fit "${rule.is}".`)
         : wrongRules(`${path}.is`, `This can be: ${known.join(', ')}.`);
     }
     if (subject.sensitive && !maySeeSensitive(user)) {
       throw notAllowed();
+    }
+    const wasThere = old && allRules(old).some((one) => areSame({ ...one, not: rule.not }, rule));
+    if (!wasThere && !isOpen(subject, user)) {
+      throw notAllowed();
+    }
+    const gone = goneFrom(rule, subject);
+    if (gone) {
+      throw wrongRules(`${path}.where.${gone}`, 'Something that you chose here is not there.');
     }
   }
   const wanted = allRules(rules).filter(({ on }) => on === 'segment');

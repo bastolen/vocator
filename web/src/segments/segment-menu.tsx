@@ -9,8 +9,6 @@ import {
   DeleteDialog,
   Dialog,
   IconButton,
-  List,
-  ListItem,
   Menu,
   toast,
   useWords,
@@ -20,6 +18,7 @@ import {
 import { CampaignUses } from '../campaigns/uses.tsx';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
+import { InUse } from './in-use.tsx';
 import { SegmentFields } from './new-segment.tsx';
 import type { SegmentRow } from './use-segments.ts';
 import { segmentWords } from './words.ts';
@@ -148,21 +147,7 @@ function Delete({
   }
   const { segments } = use.data;
   if (segments.length) {
-    return (
-      <Dialog
-        open
-        onClose={onClose}
-        title={text.inUseTitle(name)}
-        intro={text.inUse}
-        actions={close}
-      >
-        <List>
-          {segments.map(({ id, name }) => (
-            <ListItem key={id} title={name} to={`/segments/${id}`} />
-          ))}
-        </List>
-      </Dialog>
-    );
+    return <InUse {...{ name, segments, onClose }} />;
   }
   return (
     <DeleteDialog

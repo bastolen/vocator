@@ -83,8 +83,12 @@ export function exportRouter(options: Options) {
         throw notAllowed();
       }
       const columns = await readColumns(db, user, asked, plugin !== undefined);
-      const found = await chosen(db, user, target, 'contacts.export', { rules, timeZone });
-      const ids = (await inOrder(found.select('contacts.id'), order).execute()).map(({ id }) => id);
+      const found = await db.transaction().execute(async (transaction) => {
+        const tools = { rules, timeZone };
+        const query = await chosen(transaction, user, target, 'contacts.export', tools);
+        return inOrder(query.select('contacts.id'), order).execute();
+      });
+      const ids = found.map(({ id }) => id);
       if (!ids.length) {
         throw noContact();
       }

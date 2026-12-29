@@ -1,11 +1,22 @@
 import { CopyIcon, DotsThreeIcon, LayoutIcon, TrashIcon } from '@phosphor-icons/react';
 import { useState } from 'react';
 
-import { api, useUser } from '@vocator/plugin-kit/screen';
-import { DeleteDialog, IconButton, Menu, toast, useWords, type MenuItem } from '@vocator/ui-kit';
+import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
+import {
+  Button,
+  Content,
+  DeleteDialog,
+  Dialog,
+  IconButton,
+  Menu,
+  toast,
+  useWords,
+  type MenuItem,
+} from '@vocator/ui-kit';
 
 import type { EmailKind } from '../../../server/src/unsubscribing.ts';
 import { CampaignUses } from '../campaigns/uses.tsx';
+import { InUse } from '../segments/in-use.tsx';
 import { useTask } from '../use-task.ts';
 import { words } from '../words.ts';
 import type { Draft } from './draft.ts';
@@ -34,15 +45,6 @@ export function EmailMenu({
   const [copying, setCopying] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const { busy, run, problem } = useTask();
-
-  async function remove() {
-    if (!(await run(() => api(`/emails/${id}`, { method: 'DELETE' })))) {
-      return;
-    }
-    toast({ title: own.deleted(name) });
-    onDeleted();
-  }
 
   const items: MenuItem[] = [];
   if (me.may('emails.edit')) {
@@ -68,19 +70,60 @@ export function EmailMenu({
       />
       {copying && <CopyEmail {...{ id, name, kind, draft }} onClose={() => setCopying(false)} />}
       {saving && <SaveTemplate {...{ id, name, draft }} onClose={() => setSaving(false)} />}
-      {deleting && (
-        <DeleteDialog
-          open
-          busy={busy}
-          onClose={() => setDeleting(false)}
-          onDelete={remove}
-          title={own.deleteQuestion(name)}
-          deleteLabel={text.deleteEmail}
-        >
-          {problem ?? text.deleteText}
-          <CampaignUses type="email" id={id} />
-        </DeleteDialog>
-      )}
+      {deleting && <Delete {...{ id, name, onDeleted }} onClose={() => setDeleting(false)} />}
     </>
+  );
+}
+
+/** Shows which segments have a rule about it. While there is one, it cannot be deleted. */
+function Delete({
+  id,
+  name,
+  onClose,
+  onDeleted,
+}: {
+  id: string;
+  name: string;
+  onClose: () => void;
+  onDeleted: () => void;
+}) {
+  const text = useWords(emailWords);
+  const own = useWords(words);
+  const use = useApi<{ count: number; segments: { id: string; name: string }[] }>(
+    `/emails/${id}/segments`,
+  );
+  const { busy, run, problem } = useTask();
+  if (!use.data) {
+    const close = <Button onClick={onClose}>{own.cancel}</Button>;
+    return (
+      <Dialog open onClose={onClose} title={own.deleteQuestion(name)} actions={close}>
+        <Content {...use} kind="form">
+          {() => null}
+        </Content>
+      </Dialog>
+    );
+  }
+  if (use.data.count) {
+    return <InUse {...{ name, onClose }} segments={use.data.segments} />;
+  }
+  async function remove() {
+    if (!(await run(() => api(`/emails/${id}`, { method: 'DELETE' })))) {
+      return;
+    }
+    toast({ title: own.deleted(name) });
+    onDeleted();
+  }
+  return (
+    <DeleteDialog
+      open
+      busy={busy}
+      onClose={onClose}
+      onDelete={remove}
+      title={own.deleteQuestion(name)}
+      deleteLabel={text.deleteEmail}
+    >
+      {problem ?? text.deleteText}
+      <CampaignUses type="email" id={id} />
+    </DeleteDialog>
   );
 }

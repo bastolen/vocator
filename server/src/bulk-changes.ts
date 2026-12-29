@@ -91,7 +91,7 @@ const permissionFor = (kind: (typeof kinds)[number]) =>
     export: 'contacts.export',
   })[kind];
 
-/** The contacts that someone chose, and may do this with. */
+/** The contacts that someone chose, and may do this with. Give it a transaction. */
 export async function chosen(
   db: Kysely<Database>,
   user: User,
@@ -132,8 +132,8 @@ export function createBulkChanges(options: Options) {
     expected?: number,
   ) {
     const permission = permissionFor(change.kind);
-    const query = await chosen(db, user, target, permission, options);
     const { id, total } = await db.transaction().execute(async (transaction) => {
+      const query = await chosen(transaction, user, target, permission, options);
       const { id } = await transaction
         .insertInto('bulkChanges')
         .values({ userId: user.id, change: JSON.stringify(change) as never, address })
@@ -169,10 +169,10 @@ export function createBulkChanges(options: Options) {
   /** How many contacts someone may do this with. */
   router.post('/count', allow('contacts.view'), async ({ user, body }, response) => {
     const { target, kind } = Count.parse(body);
-    const query = await chosen(db, user, target, permissionFor(kind), options);
-    const { total } = await query
-      .select((row) => row.fn.countAll<string>().as('total'))
-      .executeTakeFirstOrThrow();
+    const { total } = await db.transaction().execute(async (transaction) => {
+      const query = await chosen(transaction, user, target, permissionFor(kind), options);
+      return query.select((row) => row.fn.countAll<string>().as('total')).executeTakeFirstOrThrow();
+    });
     response.json({ total: Number(total) });
   });
 
