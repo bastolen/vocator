@@ -1,68 +1,75 @@
-import { CheckIcon, PlugsConnectedIcon, WarningIcon, XIcon } from '@phosphor-icons/react'
-import { api, useUser } from '@vocator/plugin-kit/screen'
-import { Button, Glyph, Loading, Notice, TextLink, useLanguage, useWords } from '@vocator/ui-kit'
-import { useEffect, useRef, useState } from 'react'
-import { useLogOut } from '../use-log-out.ts'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { LoginLayout } from './layout.tsx'
+import { CheckIcon, PlugsConnectedIcon, WarningIcon, XIcon } from '@phosphor-icons/react';
+import { useEffect, useRef, useState } from 'react';
+
+import { api, useUser } from '@vocator/plugin-kit/screen';
+import { Button, Glyph, Loading, Notice, TextLink, useLanguage, useWords } from '@vocator/ui-kit';
+
+import { useLogOut } from '../use-log-out.ts';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { LoginLayout } from './layout.tsx';
 
 interface Permission {
-  key: string
-  title: string
-  titles: Record<string, string>
+  key: string;
+  title: string;
+  titles: Record<string, string>;
   /** Whether this person may do it. If not, the app cannot either. */
-  mayYou: boolean
+  mayYou: boolean;
 }
 
 interface Question {
-  app: { id: string; name: string }
+  app: { id: string; name: string };
   /** The site where someone goes after the answer. */
-  returnTo: string
+  returnTo: string;
   groups: {
-    id: string
-    title: string
-    titles: Record<string, string>
-    permissions: Permission[]
-  }[]
+    id: string;
+    title: string;
+    titles: Record<string, string>;
+    permissions: Permission[];
+  }[];
   /** What the app asked, signed by the server. */
-  query: string
+  query: string;
 }
 
-const leave = (url: string) => location.assign(url)
+const leave = (url: string) => location.assign(url);
 
 /** Another app sends someone here, to let it work in Vocator for them. */
 export function ConnectPage({ go = leave }: { go?: (url: string) => void }) {
-  const text = useWords(words)
-  const user = useUser()
-  const logOut = useLogOut()
-  const { run, busy, problem } = useTask()
-  const [question, setQuestion] = useState<Question>()
-  const [going, setGoing] = useState(false)
-  const asked = useRef(false)
+  const text = useWords(words);
+  const user = useUser();
+  const logOut = useLogOut();
+  const { run, busy, problem } = useTask();
+  const [question, setQuestion] = useState<Question>();
+  const [going, setGoing] = useState(false);
+  const asked = useRef(false);
 
   function goBack(url: string) {
-    setGoing(true)
-    go(url)
+    setGoing(true);
+    go(url);
   }
 
   useEffect(() => {
-    if (asked.current) return
-    asked.current = true
+    if (asked.current) {
+      return;
+    }
+    asked.current = true;
     void run(async () => {
-      const json = { query: location.search.slice(1) }
-      const answer = await api<Question | { url: string }>('/connect', { json })
+      const json = { query: location.search.slice(1) };
+      const answer = await api<Question | { url: string }>('/connect', { json });
       // Someone allowed this app before, or the app made a mistake that it has to hear about.
-      if ('url' in answer) goBack(answer.url)
-      else setQuestion(answer)
-    })
-  })
+      if ('url' in answer) {
+        goBack(answer.url);
+      } else {
+        setQuestion(answer);
+      }
+    });
+  });
 
   const answer = (allow: boolean) =>
     run(async () => {
-      const json = { query: question!.query, allow }
-      goBack((await api<{ url: string }>('/connect/answer', { json })).url)
-    })
+      const json = { query: question!.query, allow };
+      goBack((await api<{ url: string }>('/connect/answer', { json })).url);
+    });
 
   if (!question) {
     return problem ? (
@@ -76,10 +83,10 @@ export function ConnectPage({ go = leave }: { go?: (url: string) => void }) {
       <main className="p-14 max-sm:p-4">
         <Loading />
       </main>
-    )
+    );
   }
 
-  const { app, returnTo, groups } = question
+  const { app, returnTo, groups } = question;
   return (
     <LoginLayout
       icon={PlugsConnectedIcon}
@@ -121,22 +128,24 @@ export function ConnectPage({ go = leave }: { go?: (url: string) => void }) {
         </div>
       </div>
     </LoginLayout>
-  )
+  );
 }
 
 /** What the app may do, and what it cannot do because this person cannot. */
 function Wishes({ groups }: Pick<Question, 'groups'>) {
-  const text = useWords(words)
-  const { language, locale } = useLanguage()
-  const list = new Intl.ListFormat(locale, { type: 'unit' })
+  const text = useWords(words);
+  const { language, locale } = useLanguage();
+  const list = new Intl.ListFormat(locale, { type: 'unit' });
   const parts = (mayYou: boolean) =>
     groups.flatMap(({ id, title, titles, permissions }) => {
-      const those = permissions.filter((permission) => permission.mayYou === mayYou)
-      if (!those.length) return []
-      const names = those.map(({ title, titles }) => titles[language] ?? title)
-      return [{ id, title: titles[language] ?? title, names: list.format(names) }]
-    })
-  const [can, cannot] = [parts(true), parts(false)]
+      const those = permissions.filter((permission) => permission.mayYou === mayYou);
+      if (!those.length) {
+        return [];
+      }
+      const names = those.map(({ title, titles }) => titles[language] ?? title);
+      return [{ id, title: titles[language] ?? title, names: list.format(names) }];
+    });
+  const [can, cannot] = [parts(true), parts(false)];
   return (
     <>
       {[
@@ -162,5 +171,5 @@ function Wishes({ groups }: Pick<Question, 'groups'>) {
       )}
       {!can.length && <Notice title={text.connectNothing} />}
     </>
-  )
+  );
 }

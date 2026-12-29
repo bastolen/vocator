@@ -1,5 +1,8 @@
-import { GearSixIcon, SignOutIcon, UserIcon } from '@phosphor-icons/react'
-import { useApi, UserContext, useUser } from '@vocator/plugin-kit/screen'
+import { GearSixIcon, SignOutIcon, UserIcon } from '@phosphor-icons/react';
+import { useEffect, useRef } from 'react';
+import { Link, Navigate, Route, Routes, useNavigate } from 'react-router';
+
+import { useApi, UserContext, useUser } from '@vocator/plugin-kit/screen';
 import {
   Avatar,
   Content,
@@ -12,8 +15,8 @@ import {
   useModeRow,
   useWords,
   type Mode,
-} from '@vocator/ui-kit'
-import { useEffect, useRef } from 'react'
+} from '@vocator/ui-kit';
+
 import type {
   PluginBlockInfo,
   PluginEditorBlock,
@@ -28,97 +31,96 @@ import type {
   PluginImportSource,
   PluginMenu,
   PluginPart,
-} from '../../server/src/plugins.ts'
-import { Link, Navigate, Route, Routes, useNavigate } from 'react-router'
-import { AppPage } from './apps/app-page.tsx'
-import { AppsPage } from './apps/apps-page.tsx'
-import { NewAppPage } from './apps/new-app-page.tsx'
-import { CampaignPage } from './campaigns/campaign-page.tsx'
-import { CampaignsPage } from './campaigns/campaigns-page.tsx'
-import { NewCampaign } from './campaigns/new-campaign.tsx'
-import { CampaignStepsProvider } from './campaigns/steps.tsx'
-import { ConfirmPassword } from './confirm-password.tsx'
-import { ContactPage } from './contacts/contact-page.tsx'
-import { EntriesPage } from './forms/entries-page.tsx'
-import { EntryPage } from './forms/entry-page.tsx'
-import { ContactsPage } from './contacts/contacts-page.tsx'
-import { NewContact } from './contacts/new-contact.tsx'
-import { DashboardPage } from './dashboard/dashboard-page.tsx'
-import { DuplicatesPage } from './duplicates/duplicates-page.tsx'
-import { MergePage } from './duplicates/merge-page.tsx'
-import { DuplicateRulesPage } from './duplicates/rules-page.tsx'
-import { ComparePage } from './emails/compare-page.tsx'
-import { EmailPage } from './emails/email-page.tsx'
-import { EmailsPage } from './emails/emails-page.tsx'
-import { PluginBlocksProvider } from './emails/plugin-blocks.tsx'
-import { NewPage } from './pages/new-page.tsx'
-import { PagePage } from './pages/page-page.tsx'
-import { PagesPage } from './pages/pages-page.tsx'
-import { FormPage } from './forms/form-page.tsx'
-import { FormsPage } from './forms/forms-page.tsx'
-import { NewForm } from './forms/new-form.tsx'
-import { PluginQuestionsProvider } from './forms/plugin-questions.tsx'
-import { Mark } from './mark.tsx'
-import { Covered, useOver } from './over.ts'
-import { PatternPage } from './patterns/pattern-page.tsx'
-import { PatternsPage } from './patterns/patterns-page.tsx'
-import { PhoneMenu } from './phone-menu.tsx'
-import { PluginPartsProvider } from './plugin-parts.tsx'
-import { PluginScreen } from './plugin-screen.tsx'
-import { NewSegment } from './segments/new-segment.tsx'
-import { SegmentPage } from './segments/segment-page.tsx'
-import { SegmentsPage } from './segments/segments-page.tsx'
-import { ActivityPage } from './settings/activity-page.tsx'
-import { ConnectPage } from './login/connect.tsx'
-import { AccountPage } from './settings/account-page.tsx'
-import { AddressesPage } from './settings/addresses-page.tsx'
-import { Leave, loginAddress, WithSession } from './session.tsx'
-import { CommandsPage } from './settings/commands-page.tsx'
-import { FieldsPage } from './settings/fields-page.tsx'
-import { GeneralPage } from './settings/general-page.tsx'
-import { ImportPage } from './imports/import-page.tsx'
-import { ImportNews } from './imports/import-news.tsx'
-import { ImportsPage } from './imports/imports-page.tsx'
-import { MailPage } from './settings/mail-page.tsx'
-import { NewSenderPage, SenderPage } from './settings/mail-sender-page.tsx'
-import { NewServicePage, ServicePage } from './settings/mail-service-page.tsx'
-import { PluginsPage } from './settings/plugins-page.tsx'
-import { RolePage, RolesPage } from './settings/roles-page.tsx'
-import { SecurityPage } from './settings/security-page.tsx'
-import { SettingsMenu } from './settings/settings-menu.tsx'
-import { ThemesPage } from './settings/themes-page.tsx'
-import { UsersPage } from './settings/users-page.tsx'
-import { useLogOut } from './use-log-out.ts'
-import { isOneScreen, useMenu } from './use-menu.ts'
-import { usePhone } from './use-phone.ts'
-import { useRoleName } from './use-role-name.ts'
-import { useSavedMode } from './use-saved-mode.ts'
-import { words } from './words.ts'
+} from '../../server/src/plugins.ts';
+import { AppPage } from './apps/app-page.tsx';
+import { AppsPage } from './apps/apps-page.tsx';
+import { NewAppPage } from './apps/new-app-page.tsx';
+import { CampaignPage } from './campaigns/campaign-page.tsx';
+import { CampaignsPage } from './campaigns/campaigns-page.tsx';
+import { NewCampaign } from './campaigns/new-campaign.tsx';
+import { CampaignStepsProvider } from './campaigns/steps.tsx';
+import { ConfirmPassword } from './confirm-password.tsx';
+import { ContactPage } from './contacts/contact-page.tsx';
+import { ContactsPage } from './contacts/contacts-page.tsx';
+import { NewContact } from './contacts/new-contact.tsx';
+import { DashboardPage } from './dashboard/dashboard-page.tsx';
+import { DuplicatesPage } from './duplicates/duplicates-page.tsx';
+import { MergePage } from './duplicates/merge-page.tsx';
+import { DuplicateRulesPage } from './duplicates/rules-page.tsx';
+import { ComparePage } from './emails/compare-page.tsx';
+import { EmailPage } from './emails/email-page.tsx';
+import { EmailsPage } from './emails/emails-page.tsx';
+import { PluginBlocksProvider } from './emails/plugin-blocks.tsx';
+import { EntriesPage } from './forms/entries-page.tsx';
+import { EntryPage } from './forms/entry-page.tsx';
+import { FormPage } from './forms/form-page.tsx';
+import { FormsPage } from './forms/forms-page.tsx';
+import { NewForm } from './forms/new-form.tsx';
+import { PluginQuestionsProvider } from './forms/plugin-questions.tsx';
+import { ImportNews } from './imports/import-news.tsx';
+import { ImportPage } from './imports/import-page.tsx';
+import { ImportsPage } from './imports/imports-page.tsx';
+import { ConnectPage } from './login/connect.tsx';
+import { Mark } from './mark.tsx';
+import { Covered, useOver } from './over.ts';
+import { NewPage } from './pages/new-page.tsx';
+import { PagePage } from './pages/page-page.tsx';
+import { PagesPage } from './pages/pages-page.tsx';
+import { PatternPage } from './patterns/pattern-page.tsx';
+import { PatternsPage } from './patterns/patterns-page.tsx';
+import { PhoneMenu } from './phone-menu.tsx';
+import { PluginPartsProvider } from './plugin-parts.tsx';
+import { PluginScreen } from './plugin-screen.tsx';
+import { NewSegment } from './segments/new-segment.tsx';
+import { SegmentPage } from './segments/segment-page.tsx';
+import { SegmentsPage } from './segments/segments-page.tsx';
+import { Leave, loginAddress, WithSession } from './session.tsx';
+import { AccountPage } from './settings/account-page.tsx';
+import { ActivityPage } from './settings/activity-page.tsx';
+import { AddressesPage } from './settings/addresses-page.tsx';
+import { CommandsPage } from './settings/commands-page.tsx';
+import { FieldsPage } from './settings/fields-page.tsx';
+import { GeneralPage } from './settings/general-page.tsx';
+import { MailPage } from './settings/mail-page.tsx';
+import { NewSenderPage, SenderPage } from './settings/mail-sender-page.tsx';
+import { NewServicePage, ServicePage } from './settings/mail-service-page.tsx';
+import { PluginsPage } from './settings/plugins-page.tsx';
+import { RolePage, RolesPage } from './settings/roles-page.tsx';
+import { SecurityPage } from './settings/security-page.tsx';
+import { SettingsMenu } from './settings/settings-menu.tsx';
+import { ThemesPage } from './settings/themes-page.tsx';
+import { UsersPage } from './settings/users-page.tsx';
+import { useLogOut } from './use-log-out.ts';
+import { isOneScreen, useMenu } from './use-menu.ts';
+import { usePhone } from './use-phone.ts';
+import { useRoleName } from './use-role-name.ts';
+import { useSavedMode } from './use-saved-mode.ts';
+import { words } from './words.ts';
 
 export interface Plugin {
-  packageName: string
-  version: string
-  id: string
-  title: string
-  titles: Record<string, string>
-  description: string
-  permissions: string[]
-  menu: PluginMenu
-  blocks: PluginEditorBlock[]
-  questions: PluginQuestionInfo[]
-  campaignSteps: PluginBlockInfo[]
-  parts: PluginPart[]
-  fieldTypes: PluginFieldType[]
-  comparisons: PluginComparison[]
-  importSources: PluginImportSource[]
-  contactEvents: PluginContactEvent[]
-  spamChecks: PluginSpamCheck[]
-  contactActions: PluginContactAction[]
-  formActions: PluginFormAction[]
-  exportFormats: PluginExportFormat[]
-  error: string | null
-  screen: string | null
-  style: string | null
+  packageName: string;
+  version: string;
+  id: string;
+  title: string;
+  titles: Record<string, string>;
+  description: string;
+  permissions: string[];
+  menu: PluginMenu;
+  blocks: PluginEditorBlock[];
+  questions: PluginQuestionInfo[];
+  campaignSteps: PluginBlockInfo[];
+  parts: PluginPart[];
+  fieldTypes: PluginFieldType[];
+  comparisons: PluginComparison[];
+  importSources: PluginImportSource[];
+  contactEvents: PluginContactEvent[];
+  spamChecks: PluginSpamCheck[];
+  contactActions: PluginContactAction[];
+  formActions: PluginFormAction[];
+  exportFormats: PluginExportFormat[];
+  error: string | null;
+  screen: string | null;
+  style: string | null;
 }
 
 /** The screens after the login. They are all under /auth, which main.tsx leaves out of `path`. */
@@ -142,7 +144,7 @@ export function App() {
         )
       }
     </WithSession>
-  )
+  );
 }
 
 /** Everything someone sees once they are logged in. */
@@ -151,39 +153,41 @@ function Workspace({
   canEmail,
   reload,
 }: {
-  mode: Mode | null
-  canEmail: boolean
-  reload: () => void
+  mode: Mode | null;
+  canEmail: boolean;
+  reload: () => void;
 }) {
-  useSavedMode(mode)
-  const text = useWords(words)
-  const user = useUser()
-  const phone = usePhone()
-  const { language } = useLanguage()
-  const loaded = useApi<Plugin[]>('/plugins')
+  useSavedMode(mode);
+  const text = useWords(words);
+  const user = useUser();
+  const phone = usePhone();
+  const { language } = useLanguage();
+  const loaded = useApi<Plugin[]>('/plugins');
   const plugins = loaded.data?.map((plugin) => ({
     ...plugin,
     title: plugin.titles[language] ?? plugin.title,
-  }))
+  }));
   // A plugin with permissions only shows up for people who have at least one of them.
   const withScreen =
     plugins?.filter(
       ({ screen, error, permissions }) =>
         screen && !error && (permissions.length === 0 || permissions.some(user.may)),
-    ) ?? []
+    ) ?? [];
 
   // On a new screen, start reading at its top instead of at the link that is gone.
-  const content = useRef<HTMLElement>(null)
-  const { page, isOver } = useOver()
-  const { pathname } = page
-  const shown = useRef(pathname)
+  const content = useRef<HTMLElement>(null);
+  const { page, isOver } = useOver();
+  const { pathname } = page;
+  const shown = useRef(pathname);
   useEffect(() => {
-    if (shown.current !== pathname) content.current?.focus()
-    shown.current = pathname
-  }, [pathname])
+    if (shown.current !== pathname) {
+      content.current?.focus();
+    }
+    shown.current = pathname;
+  }, [pathname]);
 
-  const settings = user.may('users.view') ? '/settings/users' : '/settings/account'
-  const menu = useMenu(withScreen)
+  const settings = user.may('users.view') ? '/settings/users' : '/settings/account';
+  const menu = useMenu(withScreen);
   return (
     <div data-app className="flex min-h-screen flex-col">
       <SkipLink to="content" />
@@ -227,7 +231,10 @@ function Workspace({
                             <Route path="/contacts/new" element={<NewContact asPage />} />
                             <Route path="/contacts/duplicates" element={<DuplicatesPage />} />
                             <Route path="/contacts/merge/:one/:other" element={<MergePage />} />
-                            <Route path="/contacts/:id" element={<ContactPage canEmail={canEmail} />} />
+                            <Route
+                              path="/contacts/:id"
+                              element={<ContactPage canEmail={canEmail} />}
+                            />
                             {user.may('contacts.edit') && (
                               <>
                                 <Route path="/contacts/import" element={<ImportsPage />} />
@@ -303,7 +310,10 @@ function Workspace({
                           <Route path="/settings/contact-fields" element={<FieldsPage />} />
                         )}
                         {user.may('duplicates.view') && (
-                          <Route path="/settings/duplicate-rules" element={<DuplicateRulesPage />} />
+                          <Route
+                            path="/settings/duplicate-rules"
+                            element={<DuplicateRulesPage />}
+                          />
                         )}
                         {user.may('themes.manage') && (
                           <Route path="/settings/themes" element={<ThemesPage />} />
@@ -393,16 +403,16 @@ function Workspace({
       </div>
       {phone && <PhoneMenu categories={menu} />}
     </div>
-  )
+  );
 }
 
 function AccountMenu() {
-  const text = useWords(words)
-  const user = useUser()
-  const roleName = useRoleName()
-  const navigate = useNavigate()
-  const logOut = useLogOut()
-  const theme = useModeRow()
+  const text = useWords(words);
+  const user = useUser();
+  const roleName = useRoleName();
+  const navigate = useNavigate();
+  const logOut = useLogOut();
+  const theme = useModeRow();
   return (
     <Menu
       align="end"
@@ -438,5 +448,5 @@ function AccountMenu() {
         </button>
       )}
     />
-  )
+  );
 }

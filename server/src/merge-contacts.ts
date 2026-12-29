@@ -1,11 +1,13 @@
-import type { ContactsMerged, Database, PluginContext } from '@vocator/plugin-kit/server'
-import { startAddress } from './bounces.ts'
-import { Router } from 'express'
-import { sql, type Kysely } from 'kysely'
-import { z } from 'zod'
-import { record } from './activity.ts'
-import { addEvent, type ContactChanges } from './contact-events.ts'
-import { maySeeSensitive } from './contact-fields.ts'
+import { Router } from 'express';
+import { sql, type Kysely } from 'kysely';
+import { z } from 'zod';
+
+import type { ContactsMerged, Database, PluginContext } from '@vocator/plugin-kit/server';
+
+import { record } from './activity.ts';
+import { startAddress } from './bounces.ts';
+import { addEvent, type ContactChanges } from './contact-events.ts';
+import { maySeeSensitive } from './contact-fields.ts';
 import {
   explain,
   lockFields,
@@ -14,19 +16,19 @@ import {
   noContact,
   notKnown,
   titleOf,
-} from './contacts.ts'
-import { findDuplicates, lockDuplicates, type PluginWays } from './duplicates.ts'
-import { fail } from './errors.ts'
-import { notAllowed } from './permissions.ts'
-import type { PluginRules } from './rule-query.ts'
-import { lockSegmentsOf, mergeSegments } from './segment-merge.ts'
+} from './contacts.ts';
+import { findDuplicates, lockDuplicates, type PluginWays } from './duplicates.ts';
+import { fail } from './errors.ts';
+import { notAllowed } from './permissions.ts';
+import type { PluginRules } from './rule-query.ts';
+import { lockSegmentsOf, mergeSegments } from './segment-merge.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
     /** Where the id of a contact that was merged into another one leads to. */
-    mergedContacts: { oldId: string; contactId: string; mergedAt: Date }
+    mergedContacts: { oldId: string; contactId: string; mergedAt: Date };
     /** What another system may still send for a contact. */
-    oldExternalIds: { externalId: string; contactId: string }
+    oldExternalIds: { externalId: string; contactId: string };
   }
 }
 
@@ -34,7 +36,7 @@ const Seen = z.object({
   id: z.uuid(),
   /** As it was when someone chose, so nothing gets lost that they did not see. */
   changedAt: z.coerce.date(),
-})
+});
 const Merge = z.object({
   contacts: z
     .tuple([Seen, Seen])
@@ -43,30 +45,30 @@ const Merge = z.object({
   main: z.partialRecord(z.enum([...mainFields, 'ownerId']), z.uuid()).default({}),
   /** The same for custom fields, by name. */
   fields: z.record(z.string().max(100), z.uuid()).default({}),
-})
+});
 
 /** What plugins do when two contacts become one, by the id of the plugin. */
-export type Movers = Map<string, ContactsMerged>
+export type Movers = Map<string, ContactsMerged>;
 
 interface Options {
-  db: Kysely<Database>
-  allow: PluginContext['allow']
-  ways: PluginWays
-  movers: Movers
-  rules: PluginRules
+  db: Kysely<Database>;
+  allow: PluginContext['allow'];
+  ways: PluginWays;
+  movers: Movers;
+  rules: PluginRules;
 }
 
 /** Merges two contacts, at `/auth/api/contacts/merge`. Only a person does this. */
 export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
-  const router = Router()
+  const router = Router();
 
   router.post('/merge', allow('contacts.edit'), async ({ user, body, ip }, response) => {
-    const { contacts: seen, main, fields: chosenFields } = Merge.parse(body)
+    const { contacts: seen, main, fields: chosenFields } = Merge.parse(body);
     const id = await explain(() =>
       db.transaction().execute(async (transaction) => {
-        await lockDuplicates(transaction)
-        const custom = await lockFields(transaction)
-        await lockSegmentsOf(transaction, [seen[0].id, seen[1].id])
+        await lockDuplicates(transaction);
+        const custom = await lockFields(transaction);
+        await lockSegmentsOf(transaction, [seen[0].id, seen[1].id]);
         const [older, newer] = await transaction
           .selectFrom('contacts')
           .select([...mainFields, 'id', 'ownerId', 'fields', 'activeAt'])
@@ -79,100 +81,128 @@ export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
           .where(user.reach('contacts.delete', 'contacts.ownerId'))
           .orderBy('id')
           .forUpdate()
-          .execute()
-        if (!older || !newer) throw noContact()
-        const both = [older, newer] as const
+          .execute();
+        if (!older || !newer) {
+          throw noContact();
+        }
+        const both = [older, newer] as const;
         for (const { id, changedAt } of both) {
-          const before = seen.find((contact) => contact.id === id)!
-          if (before.changedAt.getTime() !== changedAt.getTime()) throw changed()
+          const before = seen.find((contact) => contact.id === id)!;
+          if (before.changedAt.getTime() !== changedAt.getTime()) {
+            throw changed();
+          }
         }
 
         /** The value that stays, and the one that does not, if there is one. */
         function choose<Value>([one, other]: readonly [Value, Value], chosen?: string) {
-          const isEmpty = (value: Value) => value === null || value === undefined
-          if (JSON.stringify(one) === JSON.stringify(other)) return { stays: one }
-          if (chosen !== undefined && chosen !== older!.id && chosen !== newer!.id)
-            throw noContact()
-          if (!chosen && !isEmpty(one) && !isEmpty(other)) throw noChoice()
-          const isOne = chosen ? chosen === older!.id : !isEmpty(one)
-          const [stays, goes] = isOne ? [one, other] : [other, one]
-          return isEmpty(goes) ? { stays } : { stays, goes }
+          const isEmpty = (value: Value) => value === null || value === undefined;
+          if (JSON.stringify(one) === JSON.stringify(other)) {
+            return { stays: one };
+          }
+          if (chosen !== undefined && chosen !== older!.id && chosen !== newer!.id) {
+            throw noContact();
+          }
+          if (!chosen && !isEmpty(one) && !isEmpty(other)) {
+            throw noChoice();
+          }
+          const isOne = chosen ? chosen === older!.id : !isEmpty(one);
+          const [stays, goes] = isOne ? [one, other] : [other, one];
+          return isEmpty(goes) ? { stays } : { stays, goes };
         }
 
-        const details = {} as Record<(typeof mainFields)[number], string | null>
+        const details = {} as Record<(typeof mainFields)[number], string | null>;
         for (const name of mainFields) {
-          details[name] = choose([older[name], newer[name]], main[name]).stays
+          details[name] = choose([older[name], newer[name]], main[name]).stays;
         }
-        if (!details.email && !details.externalId) throw notKnown()
-        const owner = choose([older.ownerId, newer.ownerId], main.ownerId)
+        if (!details.email && !details.externalId) {
+          throw notKnown();
+        }
+        const owner = choose([older.ownerId, newer.ownerId], main.ownerId);
 
         // Also the values of a deleted field, because that can still come back.
-        const values = { ...newer.fields, ...older.fields }
+        const values = { ...newer.fields, ...older.fields };
         for (const { name, sensitive } of custom) {
-          const chosen = Object.hasOwn(chosenFields, name) ? chosenFields[name] : undefined
+          const chosen = Object.hasOwn(chosenFields, name) ? chosenFields[name] : undefined;
           if (sensitive && !maySeeSensitive(user)) {
-            if (chosen) throw notAllowed()
-            const [one, other] = both.map(({ fields }) => fields[name])
-            const isSame = JSON.stringify(one) === JSON.stringify(other)
+            if (chosen) {
+              throw notAllowed();
+            }
+            const [one, other] = both.map(({ fields }) => fields[name]);
+            const isSame = JSON.stringify(one) === JSON.stringify(other);
             // They cannot choose, and one of the values would be lost without anyone knowing.
-            if (one !== undefined && other !== undefined && !isSame) throw hiddenChoice()
+            if (one !== undefined && other !== undefined && !isSame) {
+              throw hiddenChoice();
+            }
           }
-          const { stays } = choose([older.fields[name], newer.fields[name]], chosen)
-          if (stays === undefined) delete values[name]
-          else values[name] = stays
+          const { stays } = choose([older.fields[name], newer.fields[name]], chosen);
+          if (stays === undefined) {
+            delete values[name];
+          } else {
+            values[name] = stays;
+          }
         }
 
         // The email address decides which one stays, so who may share it does not change. Otherwise it is
         // the one that was there first.
-        const isNewer = older.email !== details.email && newer.email === details.email
-        const [stays, goes] = isNewer ? [newer, older] : [older, newer]
-        const ids = { oldId: goes.id, contactId: stays.id }
+        const isNewer = older.email !== details.email && newer.email === details.email;
+        const [stays, goes] = isNewer ? [newer, older] : [older, newer];
+        const ids = { oldId: goes.id, contactId: stays.id };
 
         // What happened, as the contact that stays saw it.
         const happened = {
           ...{ main: {}, fields: {}, merged: titleOf(goes) },
           notKept: { main: {}, fields: {} },
-        } as ContactChanges & Required<Pick<ContactChanges, 'main' | 'fields' | 'notKept'>>
-        const { notKept } = happened
+        } as ContactChanges & Required<Pick<ContactChanges, 'main' | 'fields' | 'notKept'>>;
+        const { notKept } = happened;
         for (const name of mainFields) {
-          const [before, after, other] = [stays[name], details[name], goes[name]]
-          if (before !== after) happened.main[name] = [before, after]
-          if (other !== null && other !== after) notKept.main![name] = other
+          const [before, after, other] = [stays[name], details[name], goes[name]];
+          if (before !== after) {
+            happened.main[name] = [before, after];
+          }
+          if (other !== null && other !== after) {
+            notKept.main![name] = other;
+          }
         }
         if (stays.ownerId !== owner.stays) {
           happened.owner = [
             await nameOf(transaction, stays.ownerId),
             await nameOf(transaction, owner.stays),
-          ]
+          ];
         }
         if (goes.ownerId && goes.ownerId !== owner.stays) {
-          notKept.owner = (await nameOf(transaction, goes.ownerId)) ?? undefined
+          notKept.owner = (await nameOf(transaction, goes.ownerId)) ?? undefined;
         }
         for (const { name, sensitive } of custom) {
           const [before = null, after = null, other = null] = [
             stays.fields,
             values,
             goes.fields,
-          ].map((fields) => (fields as Record<string, unknown>)[name])
-          const isSame = (value: unknown) => JSON.stringify(value) === JSON.stringify(after)
-          if (!isSame(before)) happened.fields[name] = sensitive ? null : [before, after]
-          if (other !== null && !isSame(other)) notKept.fields![name] = sensitive ? null : other
+          ].map((fields) => (fields as Record<string, unknown>)[name]);
+          const isSame = (value: unknown) => JSON.stringify(value) === JSON.stringify(after);
+          if (!isSame(before)) {
+            happened.fields[name] = sensitive ? null : [before, after];
+          }
+          if (other !== null && !isSame(other)) {
+            notKept.fields![name] = sensitive ? null : other;
+          }
         }
 
-        happened.addedTags = await moveOwn(transaction, ids)
-        await mergeSegments(transaction, { ...ids, userId: user.id }, rules)
-        for (const move of movers.values()) await move(transaction, ids)
-        await transaction.deleteFrom('contacts').where('id', '=', goes.id).execute()
+        happened.addedTags = await moveOwn(transaction, ids);
+        await mergeSegments(transaction, { ...ids, userId: user.id }, rules);
+        for (const move of movers.values()) {
+          await move(transaction, ids);
+        }
+        await transaction.deleteFrom('contacts').where('id', '=', goes.id).execute();
 
         const oldIds = both.flatMap(({ externalId }) =>
           externalId && externalId !== details.externalId ? [externalId] : [],
-        )
+        );
         if (oldIds.length) {
           await transaction
             .insertInto('oldExternalIds')
             .values(oldIds.map((externalId) => ({ externalId, contactId: stays.id })))
             .onConflict((conflict) => conflict.column('externalId').doNothing())
-            .execute()
+            .execute();
         }
         // A third contact can have the same external ID, because of an import.
         const { rows: sharing } = await sql`
@@ -181,11 +211,11 @@ export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
           select from old_external_ids
           where external_id = ${details.externalId} and contact_id <> ${stays.id}`.execute(
           transaction,
-        )
-        const first = newer.createdAt < older.createdAt ? newer : older
-        const { activeAt, bouncedAddress } = goes
+        );
+        const first = newer.createdAt < older.createdAt ? newer : older;
+        const { activeAt, bouncedAddress } = goes;
         const keepsBounce =
-          bouncedAddress !== null && bouncedAddress.toLowerCase() === details.email?.toLowerCase()
+          bouncedAddress !== null && bouncedAddress.toLowerCase() === details.email?.toLowerCase();
         await transaction
           .updateTable('contacts')
           .set({
@@ -203,49 +233,52 @@ export function mergeRouter({ db, allow, ways, movers, rules }: Options) {
             ...(activeAt && { activeAt }),
           })
           .where('id', '=', stays.id)
-          .execute()
+          .execute();
         await addEvent(transaction, {
           ...{ contactId: stays.id, kind: 'contact.merged', userId: user.id, details: happened },
-        })
-        await startAddress(transaction, stays.id)
-        await findDuplicates(transaction, [stays.id], ways)
+        });
+        await startAddress(transaction, stays.id);
+        await findDuplicates(transaction, [stays.id], ways);
         // Without who it was, because this log stays when someone deletes the contact.
-        await record(transaction, { kind: 'contact.merged', userId: user.id, address: ip })
-        return stays.id
+        await record(transaction, { kind: 'contact.merged', userId: user.id, address: ip });
+        return stays.id;
       }),
-    )
-    response.json({ id })
-  })
+    );
+    response.json({ id });
+  });
 
-  return router
+  return router;
 }
 
 const unsubscribed: ('unsubscribedAt' | 'unsubscribedReason' | 'unsubscribedCause')[] = [
   ...(['unsubscribedAt', 'unsubscribedReason', 'unsubscribedCause'] as const),
-]
+];
 const bounced: ('bouncedAddress' | 'bouncedAt' | 'bouncedReason')[] = [
   ...(['bouncedAddress', 'bouncedAt', 'bouncedReason'] as const),
-]
+];
 
-const wantsNothing = ({ unsubscribedAt, unsubscribedCause }: {
-  unsubscribedAt: Date | null
-  unsubscribedCause: 'bounce' | 'spam' | null
-}) => unsubscribedAt && unsubscribedCause !== 'bounce'
+const wantsNothing = ({
+  unsubscribedAt,
+  unsubscribedCause,
+}: {
+  unsubscribedAt: Date | null;
+  unsubscribedCause: 'bounce' | 'spam' | null;
+}) => unsubscribedAt && unsubscribedCause !== 'bounce';
 
 /** Gives everything that Vocator knows about the old contact to the one that stays, and tells the new tags. */
 async function moveOwn(
   db: Kysely<Database>,
   { oldId, contactId }: { oldId: string; contactId: string },
 ) {
-  await db.updateTable('contactEvents').set({ contactId }).where('contactId', '=', oldId).execute()
-  await db.updateTable('formEntries').set({ contactId }).where('contactId', '=', oldId).execute()
-  await db.updateTable('sentEmails').set({ contactId }).where('contactId', '=', oldId).execute()
-  await db.updateTable('campaignRuns').set({ contactId }).where('contactId', '=', oldId).execute()
+  await db.updateTable('contactEvents').set({ contactId }).where('contactId', '=', oldId).execute();
+  await db.updateTable('formEntries').set({ contactId }).where('contactId', '=', oldId).execute();
+  await db.updateTable('sentEmails').set({ contactId }).where('contactId', '=', oldId).execute();
+  await db.updateTable('campaignRuns').set({ contactId }).where('contactId', '=', oldId).execute();
   await db
     .updateTable('campaignKeptStarts')
     .set({ contactId })
     .where('contactId', '=', oldId)
-    .execute()
+    .execute();
   const { rows: tags } = await sql<{ name: string }>`
     with added as (
       insert into contact_tags (contact_id, tag_id)
@@ -253,10 +286,21 @@ async function moveOwn(
       on conflict do nothing
       returning tag_id
     )
-    select name from tags where id in (select tag_id from added) order by lower(name)`.execute(db)
-  await db.updateTable('mergedContacts').set({ contactId }).where('contactId', '=', oldId).execute()
-  await db.insertInto('mergedContacts').values({ oldId, contactId, mergedAt: new Date() }).execute()
-  await db.updateTable('oldExternalIds').set({ contactId }).where('contactId', '=', oldId).execute()
+    select name from tags where id in (select tag_id from added) order by lower(name)`.execute(db);
+  await db
+    .updateTable('mergedContacts')
+    .set({ contactId })
+    .where('contactId', '=', oldId)
+    .execute();
+  await db
+    .insertInto('mergedContacts')
+    .values({ oldId, contactId, mergedAt: new Date() })
+    .execute();
+  await db
+    .updateTable('oldExternalIds')
+    .set({ contactId })
+    .where('contactId', '=', oldId)
+    .execute();
   // Someone who is not the same person as one of the two is not the other one either.
   await sql`
     insert into possible_duplicates (contact_id, other_id, reasons, different)
@@ -266,20 +310,20 @@ async function moveOwn(
       where different and ${oldId} in (contact_id, other_id)
     ) others
     where other <> ${contactId}
-    on conflict (contact_id, other_id) do update set different = true`.execute(db)
-  return tags.map(({ name }) => name)
+    on conflict (contact_id, other_id) do update set different = true`.execute(db);
+  return tags.map(({ name }) => name);
 }
 
 const pick = <Row extends object, Key extends keyof Row>(row: Row, keys: Key[]) =>
-  Object.fromEntries(keys.map((key) => [key, row[key]])) as Pick<Row, Key>
+  Object.fromEntries(keys.map((key) => [key, row[key]])) as Pick<Row, Key>;
 
 const changed = () =>
-  fail(409, 'Someone changed one of these contacts. Look at them again.', 'merge-changed')
+  fail(409, 'Someone changed one of these contacts. Look at them again.', 'merge-changed');
 const noChoice = () =>
-  fail(400, 'Choose which value stays when both contacts have another one.', 'merge-choice')
+  fail(400, 'Choose which value stays when both contacts have another one.', 'merge-choice');
 const hiddenChoice = () =>
   fail(
     403,
     'Both contacts have another value in a sensitive field, which you cannot see.',
     'merge-sensitive',
-  )
+  );

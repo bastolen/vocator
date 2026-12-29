@@ -1,15 +1,18 @@
-import type { ReactNode } from 'react'
+import type { ReactNode } from 'react';
 
 /** Where the stars are: nine rows of six and five in turn. */
 const stars = Array.from({ length: 50 }, (_, star) => {
-  const pair = Math.floor(star / 11)
-  const place = star % 11
-  const odd = place > 5
-  return { x: (odd ? place - 6 : place) * 2 + (odd ? 2 : 1), y: (pair * 2 + (odd ? 2 : 1)) * 1.077 }
-})
+  const pair = Math.floor(star / 11);
+  const place = star % 11;
+  const odd = place > 5;
+  return {
+    x: (odd ? place - 6 : place) * 2 + (odd ? 2 : 1),
+    y: (pair * 2 + (odd ? 2 : 1)) * 1.077,
+  };
+});
 
 /** Simple drawings in a box of 30 by 20. Windows has no flags among its emoji. */
-const flags: { [language: string]: ReactNode } = {
+const flags: Record<string, ReactNode> = {
   en: (
     <>
       <path fill="#fff" d="M0 0h30v20H0z" />
@@ -31,7 +34,7 @@ const flags: { [language: string]: ReactNode } = {
       <path fill="#21468b" d="M0 13.33h30V20H0z" />
     </>
   ),
-}
+};
 
 /** The flag that goes with a language. It only helps to find it: the name next to it says which. */
 export function Flag({ language }: { language: string }) {
@@ -43,5 +46,5 @@ export function Flag({ language }: { language: string }) {
     >
       {flags[language]}
     </svg>
-  )
+  );
 }

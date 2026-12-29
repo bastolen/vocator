@@ -1,5 +1,6 @@
-import { CopyIcon } from '@phosphor-icons/react'
-import { useApi } from '@vocator/plugin-kit/screen'
+import { CopyIcon } from '@phosphor-icons/react';
+
+import { useApi } from '@vocator/plugin-kit/screen';
 import {
   Content,
   IconButton,
@@ -11,29 +12,30 @@ import {
   useLanguage,
   useWords,
   type Column,
-} from '@vocator/ui-kit'
-import { useWide } from '../use-phone.ts'
-import { useWhen } from '../when.ts'
-import { words } from '../words.ts'
+} from '@vocator/ui-kit';
+
+import { useWide } from '../use-phone.ts';
+import { useWhen } from '../when.ts';
+import { words } from '../words.ts';
 
 interface Command {
-  name: string
-  scheduled: boolean
-  description: string
-  descriptions: Record<string, string>
+  name: string;
+  scheduled: boolean;
+  description: string;
+  descriptions: Record<string, string>;
   last: {
-    startedAt: string
-    running: boolean
+    startedAt: string;
+    running: boolean;
     /** In milliseconds. Nothing while it runs, and after a crash. */
-    took: number | null
-    failed: boolean
-  } | null
+    took: number | null;
+    failed: boolean;
+  } | null;
 }
 
 /** What people can run on the server, and when that happened last. Nobody can start one here. */
 export function CommandsPage() {
-  const text = useWords(words)
-  const commands = useApi<Command[]>('/commands')
+  const text = useWords(words);
+  const commands = useApi<Command[]>('/commands');
   return (
     <Page title={text.commands} intro={text.commandsIntro}>
       <Content {...commands} kind="list">
@@ -46,21 +48,25 @@ export function CommandsPage() {
               />
             </Section>
             <Section title={text.byHand} intro={text.byHandText}>
-              <CommandTable label={text.byHand} commands={all.filter(({ scheduled }) => !scheduled)} />
+              <CommandTable
+                label={text.byHand}
+                commands={all.filter(({ scheduled }) => !scheduled)}
+              />
             </Section>
           </div>
         )}
       </Content>
     </Page>
-  )
+  );
 }
 
 function CommandTable({ label, commands }: { label: string; commands: Command[] }) {
-  const text = useWords(words)
+  const text = useWords(words);
   /** Four columns do not fit next to the menu then. */
-  const narrow = !useWide()
-  const { language } = useLanguage()
-  const describe = ({ descriptions, description }: Command) => descriptions[language] ?? description
+  const narrow = !useWide();
+  const { language } = useLanguage();
+  const describe = ({ descriptions, description }: Command) =>
+    descriptions[language] ?? description;
   const columns: Column<Command>[] = [
     {
       ...{ id: 'command', title: text.command, width: narrow ? '60%' : '27%' },
@@ -89,7 +95,7 @@ function CommandTable({ label, commands }: { label: string; commands: Command[] 
       ...{ id: 'took', title: text.took, width: '17%' },
       cell: ({ last }) => last && <Took last={last} />,
     },
-  ]
+  ];
   return (
     <Table
       label={label}
@@ -97,15 +103,15 @@ function CommandTable({ label, commands }: { label: string; commands: Command[] 
       rows={commands}
       rowId={({ name }) => name}
     />
-  )
+  );
 }
 
 function CommandName({ name }: { name: string }) {
-  const text = useWords(words)
-  const command = `vocator ${name}`
+  const text = useWords(words);
+  const command = `vocator ${name}`;
   async function copy() {
-    await navigator.clipboard.writeText(command)
-    toast({ title: text.commandCopied, detail: command })
+    await navigator.clipboard.writeText(command);
+    toast({ title: text.commandCopied, detail: command });
   }
   return (
     <span className="flex items-center gap-1">
@@ -114,42 +120,52 @@ function CommandName({ name }: { name: string }) {
       </code>
       <IconButton icon={CopyIcon} label={text.copyCommand(command)} onClick={copy} />
     </span>
-  )
+  );
 }
 
 function LastRun({ last }: Pick<Command, 'last'>) {
-  const text = useWords(words)
-  const when = useWhen()
-  if (!last) return <span className="text-text-muted">{text.neverRun}</span>
+  const text = useWords(words);
+  const when = useWhen();
+  if (!last) {
+    return <span className="text-text-muted">{text.neverRun}</span>;
+  }
   return (
     <span className="flex flex-wrap items-center gap-x-3">
       <time dateTime={last.startedAt}>{when.moment(last.startedAt)}</time>
       {last.failed && <Status tone="bad">{text.commandFailed}</Status>}
     </span>
-  )
+  );
 }
 
 function Took({ last }: { last: NonNullable<Command['last']> }) {
-  const text = useWords(words)
-  const { date } = useLanguage()
-  const duration = useDuration()
-  if (!last.running) return last.took !== null && duration(last.took)
-  const start = new Date(last.startedAt)
-  const isToday = start.toDateString() === new Date().toDateString()
+  const text = useWords(words);
+  const { date } = useLanguage();
+  const duration = useDuration();
+  if (!last.running) {
+    return last.took !== null && duration(last.took);
+  }
+  const start = new Date(last.startedAt);
+  const isToday = start.toDateString() === new Date().toDateString();
   return text.runningSince(
-    date(start, { ...(!isToday && { day: 'numeric', month: 'long' }), hour: 'numeric', minute: '2-digit' }),
-  )
+    date(start, {
+      ...(!isToday && { day: 'numeric', month: 'long' }),
+      hour: 'numeric',
+      minute: '2-digit',
+    }),
+  );
 }
 
 /** Writes how long something took: "9 seconds" or "2 hours, 5 minutes". */
 function useDuration() {
-  const text = useWords(words)
-  const { locale } = useLanguage()
-  const write = new Intl.DurationFormat(locale, { style: 'long' })
+  const text = useWords(words);
+  const { locale } = useLanguage();
+  const write = new Intl.DurationFormat(locale, { style: 'long' });
   return (milliseconds: number) => {
-    const all = Math.round(milliseconds / 1000)
-    if (all < 1) return text.underOneSecond
-    const [hours, minutes, seconds] = [Math.floor(all / 3600), Math.floor(all / 60) % 60, all % 60]
-    return write.format(hours ? { hours, minutes } : { minutes, seconds })
-  }
+    const all = Math.round(milliseconds / 1000);
+    if (all < 1) {
+      return text.underOneSecond;
+    }
+    const [hours, minutes, seconds] = [Math.floor(all / 3600), Math.floor(all / 60) % 60, all % 60];
+    return write.format(hours ? { hours, minutes } : { minutes, seconds });
+  };
 }

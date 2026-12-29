@@ -15,13 +15,13 @@ An [app](../api/fields.md) with the permissions for it can add and change fields
 
 Choose **New field**.
 
-| Setting | What it is for |
-| --- | --- |
-| **Title** | What people see. You can always change it |
-| **Name** | For emails, imports and other systems, such as `favorite_course`. Vocator suggests one |
-| **Type** | What you can fill in, such as a text, a number, a date or a choice. [Plugins](../plugins/contacts.md#add-a-type-of-field) can add more |
-| **Description** | Shows below the field when someone fills it in |
-| **Group** | The tab with this field on the page of a contact. You see it when there is more than one [group](#groups) |
+| Setting         | What it is for                                                                                                                         |
+| --------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| **Title**       | What people see. You can always change it                                                                                              |
+| **Name**        | For emails, imports and other systems, such as `favorite_course`. Vocator suggests one                                                 |
+| **Type**        | What you can fill in, such as a text, a number, a date or a choice. [Plugins](../plugins/contacts.md#add-a-type-of-field) can add more |
+| **Description** | Shows below the field when someone fills it in                                                                                         |
+| **Group**       | The tab with this field on the page of a contact. You see it when there is more than one [group](#groups)                              |
 
 You cannot change the name and the type after saving. For another type, make a new field.
 

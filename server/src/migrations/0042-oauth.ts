@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 /** Apps that sign in with OAuth, next to those with a key. */
 export async function oauth(db: Kysely<unknown>) {
@@ -10,7 +10,7 @@ export async function oauth(db: Kysely<unknown>) {
       add column return_addresses text[] not null default '{}',
       -- An app on a phone or in a browser cannot keep one safe.
       add column has_secret boolean not null default true,
-      add check (has_secret or access = 'user')`.execute(db)
+      add check (has_secret or access = 'user')`.execute(db);
 
   // Better Auth reads the apps from here, so they are only in one place. The secrets are in app_keys.
   await sql`
@@ -24,7 +24,7 @@ export async function oauth(db: Kysely<unknown>) {
         else '["client_credentials"]' end as grant_types,
       case access when 'user' then '["api", "offline_access"]'::jsonb else '["api"]' end as scopes,
       case access when 'system' then '["api"]'::jsonb end as client_credentials_scopes
-    from apps where access <> 'key'`.execute(db)
+    from apps where access <> 'key'`.execute(db);
 
   // Who allowed which app. Without it, no token of that user works.
   await sql`
@@ -40,8 +40,8 @@ export async function oauth(db: Kysely<unknown>) {
       updated_at timestamptz not null default now(),
       last_used_at timestamptz,
       unique (client_id, user_id)
-    )`.execute(db)
-  await sql`create index oauth_consents_user on oauth_consents (user_id)`.execute(db)
+    )`.execute(db);
+  await sql`create index oauth_consents_user on oauth_consents (user_id)`.execute(db);
 
   // Only hashes, as with keys.
   await sql`
@@ -64,7 +64,7 @@ export async function oauth(db: Kysely<unknown>) {
       rotated_at timestamptz,
       rotation_replay_response text,
       rotation_replay_expires_at timestamptz
-    )`.execute(db)
+    )`.execute(db);
   await sql`
     create table oauth_access_tokens (
       id uuid primary key default uuidv7(),
@@ -82,11 +82,11 @@ export async function oauth(db: Kysely<unknown>) {
       created_at timestamptz not null default now(),
       expires_at timestamptz not null,
       revoked timestamptz
-    )`.execute(db)
+    )`.execute(db);
   for (const table of ['oauth_refresh_tokens', 'oauth_access_tokens']) {
     for (const column of ['client_id', 'user_id', 'session_id', 'authorization_code_id']) {
-      await sql`create index on ${sql.ref(table)} (${sql.ref(column)})`.execute(db)
+      await sql`create index on ${sql.ref(table)} (${sql.ref(column)})`.execute(db);
     }
   }
-  await sql`create index on oauth_access_tokens (refresh_id)`.execute(db)
+  await sql`create index on oauth_access_tokens (refresh_id)`.execute(db);
 }

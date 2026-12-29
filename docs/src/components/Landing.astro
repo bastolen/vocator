@@ -1,23 +1,23 @@
 ---
 /** The first page of the site. Starlight shows this in the place of its own opening. */
-import { Code } from '@astrojs/starlight/components'
-import { Image } from 'astro:assets'
-import { getCollection } from 'astro:content'
-import helloDark from '../assets/hello-dark.png'
-import helloLight from '../assets/hello-light.png'
-import loginDark from '../assets/phone-login-dark.png'
-import loginLight from '../assets/phone-login-light.png'
-import phoneDark from '../assets/phone-users-dark.png'
-import phoneLight from '../assets/phone-users-light.png'
-import usersDark from '../assets/users-dark.png'
-import usersLight from '../assets/users-light.png'
+import { Code } from '@astrojs/starlight/components';
+import { Image } from 'astro:assets';
+import { getCollection } from 'astro:content';
+import helloDark from '../assets/hello-dark.png';
+import helloLight from '../assets/hello-light.png';
+import loginDark from '../assets/phone-login-dark.png';
+import loginLight from '../assets/phone-login-light.png';
+import phoneDark from '../assets/phone-users-dark.png';
+import phoneLight from '../assets/phone-users-light.png';
+import usersDark from '../assets/users-dark.png';
+import usersLight from '../assets/users-light.png';
 
-const repository = 'https://github.com/bastolen/vocator'
+const repository = 'https://github.com/bastolen/vocator';
 
 const install = `git clone ${repository}.git
 cd vocator
 ./setup.sh
-docker compose up --detach --build`
+docker compose up --detach --build`;
 
 const plugin = `const plugin = async ({ router, allow }) => {
   router.get(
@@ -30,7 +30,7 @@ const plugin = `const plugin = async ({ router, allow }) => {
   )
 }
 
-export default plugin`
+export default plugin`;
 
 const ready = [
   'Contacts and segments',
@@ -38,23 +38,23 @@ const ready = [
   'Email editor with themes and patterns',
   'Plugins',
   'English and Dutch',
-]
-const coming = ['Sending emails to contacts', 'Campaigns']
+];
+const coming = ['Sending emails to contacts', 'Campaigns'];
 
-const pages = await getCollection('docs')
+const pages = await getCollection('docs');
 /** The pages of a folder in the order of the menu, so a new page appears here too. */
 const pagesIn = (folder: string) =>
   pages
     .filter(({ id }) => id.startsWith(`${folder}/`))
     .sort((a, b) => (a.data.sidebar.order ?? 99) - (b.data.sidebar.order ?? 99))
-    .map(({ id, data }) => ({ href: `/${id}/`, title: data.title, about: data.description }))
+    .map(({ id, data }) => ({ href: `/${id}/`, title: data.title, about: data.description }));
 
 const sections = {
   install: pagesIn('install'),
   use: pagesIn('use'),
   plugins: pagesIn('plugins'),
   develop: pagesIn('develop'),
-}
+};
 ---
 
 <div class="landing not-content">
@@ -70,12 +70,16 @@ const sections = {
         <h1 id="_top">Marketing automation on your own server</h1>
         <p class="lead">
           Vocator is open source. You install it yourself, so your data stays with you. It is still
-          being built: you can keep contacts, group them in segments and write emails today.
-          Sending those emails and campaigns come later.
+          being built: you can keep contacts, group them in segments and write emails today. Sending
+          those emails and campaigns come later.
         </p>
         <div class="buttons">
-          <a class="button main" href="/install/quick-start/">Install Vocator</a>
-          <a class="button" href={repository}>See the code on GitHub</a>
+          <a class="button main" href="/install/quick-start/">
+            Install Vocator
+          </a>
+          <a class="button" href={repository}>
+            See the code on GitHub
+          </a>
         </div>
       </div>
       <div class="screen">
@@ -104,13 +108,17 @@ const sections = {
       <div class="ready">
         <h2>Works today</h2>
         <ul>
-          {ready.map((item) => <li>{item}</li>)}
+          {ready.map((item) => (
+            <li>{item}</li>
+          ))}
         </ul>
       </div>
       <div class="coming">
         <h2>Still to come</h2>
         <ul>
-          {coming.map((item) => <li>{item}</li>)}
+          {coming.map((item) => (
+            <li>{item}</li>
+          ))}
         </ul>
       </div>
     </div>
@@ -124,18 +132,18 @@ const sections = {
           You need Docker and Git. Then open <code>localhost:4000</code> and make your own account
           right away, because the first visitor becomes the administrator.
         </p>
-        <div class="code"><Code code={install} lang="bash" title="Terminal" /></div>
+        <div class="code">
+          <Code code={install} lang="bash" title="Terminal" />
+        </div>
       </div>
       <nav aria-label="Install">
         <ul class="pages">
-          {
-            sections.install.map(({ href, title, about }) => (
-              <li>
-                <a href={href}>{title}</a>
-                <p>{about}</p>
-              </li>
-            ))
-          }
+          {sections.install.map(({ href, title, about }) => (
+            <li>
+              <a href={href}>{title}</a>
+              <p>{about}</p>
+            </li>
+          ))}
         </ul>
       </nav>
     </div>
@@ -152,7 +160,12 @@ const sections = {
           class="dark:sl-hidden"
           width={560}
         />
-        <Image src={phoneDark} alt="The page Users on a phone." class="light:sl-hidden" width={560} />
+        <Image
+          src={phoneDark}
+          alt="The page Users on a phone."
+          class="light:sl-hidden"
+          width={560}
+        />
       </div>
       <div>
         <h2>Invite your team</h2>
@@ -162,14 +175,12 @@ const sections = {
         </p>
         <nav aria-label="Use">
           <ul class="pages">
-            {
-              sections.use.map(({ href, title, about }) => (
-                <li>
-                  <a href={href}>{title}</a>
-                  <p>{about}</p>
-                </li>
-              ))
-            }
+            {sections.use.map(({ href, title, about }) => (
+              <li>
+                <a href={href}>{title}</a>
+                <p>{about}</p>
+              </li>
+            ))}
           </ul>
         </nav>
       </div>
@@ -186,19 +197,19 @@ const sections = {
         </p>
         <nav aria-label="Plugins">
           <ul class="pages">
-            {
-              sections.plugins.map(({ href, title, about }) => (
-                <li>
-                  <a href={href}>{title}</a>
-                  <p>{about}</p>
-                </li>
-              ))
-            }
+            {sections.plugins.map(({ href, title, about }) => (
+              <li>
+                <a href={href}>{title}</a>
+                <p>{about}</p>
+              </li>
+            ))}
           </ul>
         </nav>
       </div>
       <div class="result">
-        <div class="code"><Code code={plugin} lang="ts" title="src/server.ts" /></div>
+        <div class="code">
+          <Code code={plugin} lang="ts" title="src/server.ts" />
+        </div>
         <Image
           src={helloLight}
           alt="The plugin Hello in Vocator, after greeting Lotte."
@@ -226,14 +237,12 @@ const sections = {
       </div>
       <nav aria-label="Develop">
         <ul class="pages">
-          {
-            sections.develop.map(({ href, title, about }) => (
-              <li>
-                <a href={href}>{title}</a>
-                <p>{about}</p>
-              </li>
-            ))
-          }
+          {sections.develop.map(({ href, title, about }) => (
+            <li>
+              <a href={href}>{title}</a>
+              <p>{about}</p>
+            </li>
+          ))}
         </ul>
       </nav>
     </div>

@@ -28,9 +28,9 @@ A block is only for emails, unless you say that it can also be on [landing pages
 ## In the editor
 
 ```tsx title="src/screen.tsx"
-import { GraduationCapIcon } from '@phosphor-icons/react'
-import type { EmailBlockScreen } from '@vocator/plugin-kit/screen'
-import { Field } from '@vocator/ui-kit'
+import { GraduationCapIcon } from '@phosphor-icons/react';
+import type { EmailBlockScreen } from '@vocator/plugin-kit/screen';
+import { Field } from '@vocator/ui-kit';
 
 const course: EmailBlockScreen<{ name: string }> = {
   icon: GraduationCapIcon,
@@ -43,26 +43,26 @@ const course: EmailBlockScreen<{ name: string }> = {
       onChange={({ target }) => onChange({ name: target.value })}
     />
   ),
-}
+};
 
-export const emailBlocks = { course }
+export const emailBlocks = { course };
 ```
 
-| Part | What it is for |
-| --- | --- |
-| `icon` | An icon from [Phosphor](https://phosphoricons.com), for the list |
-| `start` | The settings of a new block. They can be anything that fits in JSON, up to 50,000 characters |
-| `Look` | How the block looks in the email. Leave out buttons and fields. `look` has the colors, font and align that apply |
-| `Settings` | The fields next to the email. Leave it out when there is nothing to choose |
+| Part       | What it is for                                                                                                   |
+| ---------- | ---------------------------------------------------------------------------------------------------------------- |
+| `icon`     | An icon from [Phosphor](https://phosphoricons.com), for the list                                                 |
+| `start`    | The settings of a new block. They can be anything that fits in JSON, up to 50,000 characters                     |
+| `Look`     | How the block looks in the email. Leave out buttons and fields. `look` has the colors, font and align that apply |
+| `Settings` | The fields next to the email. Leave it out when there is nothing to choose                                       |
 
 `MergeTextField` of the UI kit is a text with merge tags, such as a first name. Give it the fields that people can
 choose:
 
 ```tsx title="src/screen.tsx"
-import { useMergeFields } from '@vocator/plugin-kit/screen'
+import { useMergeFields } from '@vocator/plugin-kit/screen';
 
-const fields = useMergeFields()
-return <MergeTextField label="Text" value={text} onChange={onText} fields={fields} />
+const fields = useMergeFields();
+return <MergeTextField label="Text" value={text} onChange={onText} fields={fields} />;
 ```
 
 A field in the value has an id such as `contact:first_name`.
@@ -80,17 +80,17 @@ const plugin: ServerPlugin = ({ addEmailBlock }) => {
       content: `<strong>${text(name)}</strong>`,
     }),
     plain: ({ name }, { text }) => text(name),
-  })
-}
+  });
+};
 ```
 
-| Part | What it is for |
-| --- | --- |
-| `settings` | Checks what is stored, such as with [Zod](https://zod.dev). It also has to accept a block that is not finished |
-| `findProblems` | What someone still has to do. Until then, nobody can publish the email |
-| `draw` | One or more elements of [MJML](https://documentation.mjml.io) that can be in a column |
-| `plain` | The same in the version of the email that is only text |
-| `components` | MJML components of your own, to use in `draw` |
+| Part           | What it is for                                                                                                 |
+| -------------- | -------------------------------------------------------------------------------------------------------------- |
+| `settings`     | Checks what is stored, such as with [Zod](https://zod.dev). It also has to accept a block that is not finished |
+| `findProblems` | What someone still has to do. Until then, nobody can publish the email                                         |
+| `draw`         | One or more elements of [MJML](https://documentation.mjml.io) that can be in a column                          |
+| `plain`        | The same in the version of the email that is only text                                                         |
+| `components`   | MJML components of your own, to use in `draw`                                                                  |
 
 Put everything that someone wrote in the HTML with `text`, and every address in an `href` with `link`. They make it
 safe. `text` also fills in the merge tags. The attributes of an element are always safe.
@@ -148,9 +148,9 @@ addMergeValues('event', async (db, contactId) => {
     .where('contactId', '=', contactId)
     .orderBy('startsAt', 'desc')
     .limit(1)
-    .executeTakeFirst()
-  return { title: event?.title }
-})
+    .executeTakeFirst();
+  return { title: event?.title };
+});
 ```
 
 Give text that is ready to read, so write a date or an amount as people see it. Without a value, the email has the
@@ -180,7 +180,7 @@ addEmailPattern('new-course', {
     { type: 'heading', level: 2, text: [{ type: 'text', text: 'New this month' }] },
     { type: 'plugin', block: 'course', settings: { name: '' } },
   ],
-})
+});
 ```
 
 The blocks are written as in [a theme](../develop/themes.md#patterns). The colors can be the ones that every theme has. A

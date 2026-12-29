@@ -1,6 +1,15 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
-import { find, fits, fitsBeside, isBox, type Beside, type Node, type Place } from '../editor/tree.ts'
-import type { Added } from './blocks.ts'
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+
+import {
+  find,
+  fits,
+  fitsBeside,
+  isBox,
+  type Beside,
+  type Node,
+  type Place,
+} from '../editor/tree.ts';
+import type { Added } from './blocks.ts';
 
 /** Moving a block with a mouse, a pen or a finger. The keyboard has its own way, see editor.tsx. */
 
@@ -9,28 +18,28 @@ import type { Added } from './blocks.ts'
  * not a text.
  */
 export type Dragged<Kind = Added> =
-  { id: string } | { type: Kind } | { pattern: string; types: string[] }
-export type Target = Place | Beside
+  { id: string } | { type: Kind } | { pattern: string; types: string[] };
+export type Target = Place | Beside;
 
 export interface Drop {
-  to: Target
+  to: Target;
   /** The line that shows where it lands, in the window. */
-  line: { left: number; top: number; width: number; height: number }
+  line: { left: number; top: number; width: number; height: number };
 }
 
 interface Drag {
-  what: Dragged<unknown>
-  label: string
-  pointer: number
+  what: Dragged<unknown>;
+  label: string;
+  pointer: number;
   /** Where it started. */
-  x: number
-  y: number
-  moving: boolean
+  x: number;
+  y: number;
+  moving: boolean;
 }
 
-const isColumns = ({ type }: Node) => type === 'columns'
+const isColumns = ({ type }: Node) => type === 'columns';
 
-const blocksIn = (list: Element) => [...list.querySelectorAll(':scope > li > [data-block]')]
+const blocksIn = (list: Element) => [...list.querySelectorAll(':scope > li > [data-block]')];
 
 /** What is under the pointer. `from` is where it started. */
 export function look(
@@ -40,105 +49,115 @@ export function look(
   x: number,
   y: number,
 ): Drop | undefined {
-  const end = document.elementFromPoint(x, y)?.closest('[data-end]')?.getBoundingClientRect()
+  const end = document.elementFromPoint(x, y)?.closest('[data-end]')?.getBoundingClientRect();
   if (end) {
     // Over the dashed line that is there.
-    const { left, top, width, height } = end
-    const line = { left, top: top + height / 2 - 2, width, height: 4 }
-    return { to: { index: blocks.length }, line }
+    const { left, top, width, height } = end;
+    const line = { left, top: top + height / 2 - 2, width, height: 4 };
+    return { to: { index: blocks.length }, line };
   }
-  const around = canvas.getBoundingClientRect()
-  if (x < around.left - 40 || x > around.right + 40) return
-  const own = 'id' in what ? find(blocks, what.id) : undefined
-  const kind = 'type' in what && (typeof what.type === 'string' ? what.type : 'plugin')
-  const types = 'types' in what ? [...what.types] : kind ? [kind] : []
-  const all = own ? [...types, own.block] : types
-  const allFit = (row: string) => all.every((what) => fits(blocks, what, { row }))
-  const rtl = getComputedStyle(canvas).direction === 'rtl'
+  const around = canvas.getBoundingClientRect();
+  if (x < around.left - 40 || x > around.right + 40) {
+    return;
+  }
+  const own = 'id' in what ? find(blocks, what.id) : undefined;
+  const kind = 'type' in what && (typeof what.type === 'string' ? what.type : 'plugin');
+  const types = 'types' in what ? [...what.types] : kind ? [kind] : [];
+  const all = own ? [...types, own.block] : types;
+  const allFit = (row: string) => all.every((what) => fits(blocks, what, { row }));
+  const rtl = getComputedStyle(canvas).direction === 'rtl';
   // On a phone the columns are under each other, so there is nothing beside a block.
-  const wide = matchMedia('(min-width: 640px)').matches
+  const wide = matchMedia('(min-width: 640px)').matches;
 
   const overIn = (list: Element) => {
     const over = blocksIn(list).find((element) => {
-      const { top, bottom } = element.getBoundingClientRect()
-      return y > top && y < bottom
-    }) as HTMLElement | undefined
-    return { over, target: over && find(blocks, over.dataset.block!)?.block }
-  }
-  let list: HTMLElement = canvas
-  let { over, target } = overIn(list)
+      const { top, bottom } = element.getBoundingClientRect();
+      return y > top && y < bottom;
+    }) as HTMLElement | undefined;
+    return { over, target: over && find(blocks, over.dataset.block!)?.block };
+  };
+  let list: HTMLElement = canvas;
+  let { over, target } = overIn(list);
   /** Goes into the group or the cover that is there. */
   const enter = () => {
     while (over && target && isBox(target) && target !== own?.block && allFit(target.id)) {
-      const { left, right, top, bottom } = over.getBoundingClientRect()
+      const { left, right, top, bottom } = over.getBoundingClientRect();
       // Near its top and bottom is before and after it.
-      if (y <= top + 8 || y >= bottom - 8) return
+      if (y <= top + 8 || y >= bottom - 8) {
+        return;
+      }
       // Something can come next to a cover, and that starts at its sides.
-      if (target.type === 'cover' && (x < left + 24 || x > right - 24)) return
-      list = over.querySelector<HTMLElement>('[data-row]')!
-      ;({ over, target } = overIn(list))
+      if (target.type === 'cover' && (x < left + 24 || x > right - 24)) {
+        return;
+      }
+      list = over.querySelector<HTMLElement>('[data-row]')!;
+      ({ over, target } = overIn(list));
     }
-  }
-  enter()
-  const isClosed = target && !isColumns(target) && !fitsBeside(blocks, target.type, target.id)
+  };
+  enter();
+  const isClosed = target && !isColumns(target) && !fitsBeside(blocks, target.type, target.id);
   // Whether it can be in a column next to it.
-  const isLeaf = target && all.every((what) => fitsBeside(blocks, what, target!.id))
+  const isLeaf = target && all.every((what) => fitsBeside(blocks, what, target!.id));
   // In a column there is no place for more columns.
-  const inColumn = list.dataset.column !== undefined
+  const inColumn = list.dataset.column !== undefined;
   // Not those of a cover in one of the columns.
   const columnsIn = (element: HTMLElement) => [
-    ...element.querySelectorAll<HTMLElement>(
-      `[data-row="${element.dataset.block}"][data-column]`,
-    ),
-  ]
+    ...element.querySelectorAll<HTMLElement>(`[data-row="${element.dataset.block}"][data-column]`),
+  ];
   if (over && target && !isClosed && !inColumn && target !== own?.block && isLeaf && wide) {
-    const box = over.getBoundingClientRect()
-    const inside = y > box.top + box.height * 0.15 && y < box.bottom - box.height * 0.15
+    const box = over.getBoundingClientRect();
+    const inside = y > box.top + box.height * 0.15 && y < box.bottom - box.height * 0.15;
     const beside = (at: number, left: number): Drop => ({
       to: { beside: over!.dataset.block!, at },
       line: { left: left - 2, top: box.top, width: 4, height: box.height },
-    })
+    });
     if (inside && !isColumns(target)) {
-      const edge = Math.min(120, box.width * 0.2)
+      const edge = Math.min(120, box.width * 0.2);
       // Someone who only moves it up or down can be near the side too.
       if (!own || own.place.column !== undefined || Math.abs(x - from) > 40) {
-        if (x < box.left + edge) return beside(rtl ? 1 : 0, box.left)
-        if (x > box.right - edge) return beside(rtl ? 0 : 1, box.right)
+        if (x < box.left + edge) {
+          return beside(rtl ? 1 : 0, box.left);
+        }
+        if (x > box.right - edge) {
+          return beside(rtl ? 0 : 1, box.right);
+        }
       }
     } else if (isColumns(target) && columnsIn(over).length < 4) {
-      const columns = columnsIn(over).map((element) =>
-        element.getBoundingClientRect(),
-      )
-      if (rtl) columns.reverse()
+      const columns = columnsIn(over).map((element) => element.getBoundingClientRect());
+      if (rtl) {
+        columns.reverse();
+      }
       const lines = [
         columns[0]!.left,
         ...columns.slice(1).map(({ left }, index) => (left + columns[index]!.right) / 2),
         columns.at(-1)!.right,
-      ]
-      const near = lines.findIndex((line) => Math.abs(x - line) < 14)
-      if (near >= 0) return beside(rtl ? columns.length - near : near, lines[near]!)
+      ];
+      const near = lines.findIndex((line) => Math.abs(x - line) < 14);
+      if (near >= 0) {
+        return beside(rtl ? columns.length - near : near, lines[near]!);
+      }
     }
   }
 
   if (isLeaf && over && target && isColumns(target)) {
     const column = columnsIn(over).find((element) => {
-      const { left, right, top, bottom } = element.getBoundingClientRect()
-      return x >= left - 8 && x <= right + 8 && y >= top - 4 && y <= bottom + 4
-    })
+      const { left, right, top, bottom } = element.getBoundingClientRect();
+      return x >= left - 8 && x <= right + 8 && y >= top - 4 && y <= bottom + 4;
+    });
     if (column) {
-      list = column
-      ;({ over, target } = overIn(list))
-      enter()
+      list = column;
+      ({ over, target } = overIn(list));
+      enter();
     }
   }
-  const boxes = blocksIn(list).map((element) => element.getBoundingClientRect())
-  const before = boxes.findIndex(({ top, height }) => y < top + height / 2)
-  const index = before < 0 ? boxes.length : before
-  const { left, width, top } = list.getBoundingClientRect()
-  const place = boxes[index]?.top ?? boxes.at(-1)?.bottom ?? top + 4
-  const { row, column } = list.dataset
-  const to: Place = { index, ...(row && { row }), ...(column && { column: Number(column) }) }
-  return { to, line: { left, top: place - 2, width, height: 4 } }
+  const boxes = blocksIn(list).map((element) => element.getBoundingClientRect());
+  const before = boxes.findIndex(({ top, height }) => y < top + height / 2);
+  const index = before < 0 ? boxes.length : before;
+  const { left, width, top } = list.getBoundingClientRect();
+  const place = boxes[index]?.top ?? boxes.at(-1)?.bottom ?? top + 4;
+  const { row, column } = list.dataset;
+  const to: Place = { index, ...(row && { row }), ...(column && { column: Number(column) }) };
+  return { to, line: { left, top: place - 2, width, height: 4 } };
 }
 
 export function useDrag<Kind = Added>({
@@ -149,113 +168,133 @@ export function useDrag<Kind = Added>({
   sideways,
   onDrop,
 }: {
-  canvas: { current: HTMLElement | null }
+  canvas: { current: HTMLElement | null };
   /** What is around the canvas. It scrolls, unless the whole page does. */
-  scroller: { current: HTMLElement | null }
-  blocks: Node[]
+  scroller: { current: HTMLElement | null };
+  blocks: Node[];
   /** Finds where something lands, for blocks that are not under each other. */
-  lookAt?: typeof look
+  lookAt?: typeof look;
   /** For a canvas that goes from left to right. It then scrolls at the sides. */
-  sideways?: boolean
-  onDrop: (what: Dragged<Kind>, to: Target) => void
+  sideways?: boolean;
+  onDrop: (what: Dragged<Kind>, to: Target) => void;
 }) {
-  const drag = useRef<Drag>(undefined)
-  const [shown, setShown] = useState<{ drag: Drag; x: number; y: number; drop?: Drop }>()
-  const now = useRef({ blocks, onDrop, lookAt })
-  now.current = { blocks, onDrop, lookAt }
+  const drag = useRef<Drag>(undefined);
+  const [shown, setShown] = useState<{ drag: Drag; x: number; y: number; drop?: Drop }>();
+  const now = useRef({ blocks, onDrop, lookAt });
+  now.current = { blocks, onDrop, lookAt };
 
   useEffect(() => {
-    const at = { x: 0, y: 0 }
-    let frame = 0
+    const at = { x: 0, y: 0 };
+    let frame = 0;
 
     function update() {
-      const { x, y } = at
-      const drop = now.current.lookAt(canvas.current!, now.current.blocks, drag.current!, x, y)
-      setShown({ drag: drag.current!, x, y, drop })
+      const { x, y } = at;
+      const drop = now.current.lookAt(canvas.current!, now.current.blocks, drag.current!, x, y);
+      setShown({ drag: drag.current!, x, y, drop });
     }
     /** Scrolls while someone holds a block near the top or the bottom. */
     function scroll() {
-      if (!drag.current?.moving) return
-      const own = scroller.current!
+      if (!drag.current?.moving) {
+        return;
+      }
+      const own = scroller.current!;
       if (sideways) {
-        const { left, right } = own.getBoundingClientRect()
-        const by = at.x > right - 40 ? 10 : at.x < left + 40 ? -10 : 0
+        const { left, right } = own.getBoundingClientRect();
+        const by = at.x > right - 40 ? 10 : at.x < left + 40 ? -10 : 0;
         if (by) {
-          own.scrollBy(by, 0)
-          update()
+          own.scrollBy(by, 0);
+          update();
         }
-        frame = requestAnimationFrame(scroll)
-        return
+        frame = requestAnimationFrame(scroll);
+        return;
       }
-      const scrolls = getComputedStyle(own).overflowY === 'auto'
-      const { left, right, top, bottom } = own.getBoundingClientRect()
-      const [first, last] = scrolls ? [top + 40, bottom - 40] : [90, innerHeight - 70]
+      const scrolls = getComputedStyle(own).overflowY === 'auto';
+      const { left, right, top, bottom } = own.getBoundingClientRect();
+      const [first, last] = scrolls ? [top + 40, bottom - 40] : [90, innerHeight - 70];
       // Next to the email is where someone takes a new block.
-      const isOver = !scrolls || (at.x > left - 40 && at.x < right + 40)
-      const by = !isOver ? 0 : at.y > last ? 10 : at.y < first ? -10 : 0
+      const isOver = !scrolls || (at.x > left - 40 && at.x < right + 40);
+      const by = !isOver ? 0 : at.y > last ? 10 : at.y < first ? -10 : 0;
       if (by) {
-        ;(scrolls ? own : window).scrollBy(0, by)
-        update()
+        (scrolls ? own : window).scrollBy(0, by);
+        update();
       }
-      frame = requestAnimationFrame(scroll)
+      frame = requestAnimationFrame(scroll);
     }
     function move(event: PointerEvent) {
-      const now = drag.current
-      if (!now || event.pointerId !== now.pointer) return
-      Object.assign(at, { x: event.clientX, y: event.clientY })
-      if (!now.moving) {
-        if (Math.hypot(at.x - now.x, at.y - now.y) < 6) return
-        now.moving = true
-        getSelection()?.removeAllRanges()
-        frame = requestAnimationFrame(scroll)
+      const now = drag.current;
+      if (!now || event.pointerId !== now.pointer) {
+        return;
       }
-      event.preventDefault()
-      update()
+      Object.assign(at, { x: event.clientX, y: event.clientY });
+      if (!now.moving) {
+        if (Math.hypot(at.x - now.x, at.y - now.y) < 6) {
+          return;
+        }
+        now.moving = true;
+        getSelection()?.removeAllRanges();
+        frame = requestAnimationFrame(scroll);
+      }
+      event.preventDefault();
+      update();
     }
     function stop(event?: PointerEvent) {
-      const last = drag.current
-      if (!last || (event && event.pointerId !== last.pointer)) return
-      cancelAnimationFrame(frame)
-      drag.current = undefined
-      setShown(undefined)
-      if (!last.moving) return
+      const last = drag.current;
+      if (!last || (event && event.pointerId !== last.pointer)) {
+        return;
+      }
+      cancelAnimationFrame(frame);
+      drag.current = undefined;
+      setShown(undefined);
+      if (!last.moving) {
+        return;
+      }
       // The browser makes a click of it, but nobody clicked.
       const ignore = (click: MouseEvent) => {
-        click.stopPropagation()
-        click.preventDefault()
+        click.stopPropagation();
+        click.preventDefault();
+      };
+      addEventListener('click', ignore, { capture: true, once: true });
+      setTimeout(() => removeEventListener('click', ignore, { capture: true }));
+      if (event?.type !== 'pointerup') {
+        return;
       }
-      addEventListener('click', ignore, { capture: true, once: true })
-      setTimeout(() => removeEventListener('click', ignore, { capture: true }))
-      if (event?.type !== 'pointerup') return
-      const { lookAt, blocks } = now.current
-      const drop = lookAt(canvas.current!, blocks, last, event.clientX, event.clientY)
-      if (drop) now.current.onDrop(last.what as Dragged<Kind>, drop.to)
+      const { lookAt, blocks } = now.current;
+      const drop = lookAt(canvas.current!, blocks, last, event.clientX, event.clientY);
+      if (drop) {
+        now.current.onDrop(last.what as Dragged<Kind>, drop.to);
+      }
     }
     const escape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || !drag.current?.moving) return
-      event.stopPropagation()
-      stop()
-    }
-    addEventListener('pointermove', move)
-    addEventListener('pointerup', stop)
-    addEventListener('pointercancel', stop)
-    addEventListener('keydown', escape, true)
+      if (event.key !== 'Escape' || !drag.current?.moving) {
+        return;
+      }
+      event.stopPropagation();
+      stop();
+    };
+    addEventListener('pointermove', move);
+    addEventListener('pointerup', stop);
+    addEventListener('pointercancel', stop);
+    addEventListener('keydown', escape, true);
     return () => {
-      cancelAnimationFrame(frame)
-      removeEventListener('pointermove', move)
-      removeEventListener('pointerup', stop)
-      removeEventListener('pointercancel', stop)
-      removeEventListener('keydown', escape, true)
-    }
-  }, [canvas, scroller, sideways])
+      cancelAnimationFrame(frame);
+      removeEventListener('pointermove', move);
+      removeEventListener('pointerup', stop);
+      removeEventListener('pointercancel', stop);
+      removeEventListener('keydown', escape, true);
+    };
+  }, [canvas, scroller, sideways]);
 
   const grab = (event: ReactPointerEvent, what: Dragged<Kind>, label: string) => {
-    if (event.button) return
-    event.stopPropagation()
-    const { pointerId: pointer, clientX: x, clientY: y } = event
-    drag.current = { what, label, pointer, x, y, moving: false }
+    if (event.button) {
+      return;
+    }
+    event.stopPropagation();
+    const { pointerId: pointer, clientX: x, clientY: y } = event;
+    drag.current = { what, label, pointer, x, y, moving: false };
     // A finger stays with the handle, so the page does not scroll with it.
-    if (event.pointerType !== 'mouse') event.currentTarget.releasePointerCapture?.(pointer)
-  }
-  return { grab, shown }
+    if (event.pointerType !== 'mouse') {
+      event.currentTarget.releasePointerCapture?.(pointer);
+    }
+  };
+  return { grab, shown };
 }

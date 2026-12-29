@@ -1,6 +1,8 @@
-import { Count, FilterChip, Row } from '@vocator/ui-kit'
-import { fn } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
+import { fn } from 'storybook/test';
+
+import { Count, FilterChip, Row } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Shows one filter that is on, and lets you take it off.
@@ -12,11 +14,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Labels/FilterChip',
   component: FilterChip,
-})
+});
 
 export const Playground = meta.story({
   args: { field: 'City', children: 'Utrecht', onRemove: fn() },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -31,5 +33,5 @@ export const Examples = meta.story(function Example() {
       <Count>{12}</Count>
       <Count on>{3}</Count>
     </Row>
-  )
-})
+  );
+});

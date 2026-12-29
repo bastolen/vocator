@@ -1,4 +1,4 @@
-import { TrashIcon, XIcon } from '@phosphor-icons/react'
+import { TrashIcon, XIcon } from '@phosphor-icons/react';
 import {
   useEffect,
   useId,
@@ -7,41 +7,42 @@ import {
   useState,
   type CSSProperties,
   type ReactNode,
-} from 'react'
-import { Button, IconButton } from './actions.tsx'
-import { cx, IconTile, type Icon, type Tone } from './base.tsx'
-import { Field } from './fields.tsx'
-import { floating } from './menus.tsx'
-import { useText } from './language.tsx'
+} from 'react';
+
+import { Button, IconButton } from './actions.tsx';
+import { cx, IconTile, type Icon, type Tone } from './base.tsx';
+import { Field } from './fields.tsx';
+import { useText } from './language.tsx';
+import { floating } from './menus.tsx';
 
 /** In pixels, on a screen with room for it. */
-const widths = { small: 480, medium: 680, wide: 880 }
-export type DialogWidth = keyof typeof widths
+const widths = { small: 480, medium: 680, wide: 880 };
+export type DialogWidth = keyof typeof widths;
 
 export interface DialogProps {
-  open: boolean
+  open: boolean;
   /** Called on Escape, on a click outside and on the close button. It stays while `open` does. */
-  onClose: () => void
+  onClose: () => void;
   /** Asks the question or names the task. */
-  title: string
+  title: string;
   /** One or two sentences under the title. */
-  intro?: ReactNode
-  icon?: Icon
-  tone?: Tone | 'wine'
+  intro?: ReactNode;
+  icon?: Icon;
+  tone?: Tone | 'wine';
   /** Fills the top on wine, for example with a `Flow`. Only for going live. */
-  top?: ReactNode
+  top?: ReactNode;
   /** Buttons, with the main one last. */
-  actions?: ReactNode
+  actions?: ReactNode;
   /** For a task instead of a question: more room, and "Cancel" is the only way out you see. */
-  large?: boolean
+  large?: boolean;
   /**
    * `small` for a question, `medium` for a form or a list, and `wide` for something to look at, such
    * as pictures or code. A `large` one is `medium` when you leave this out, and others are `small`.
    */
-  width?: DialogWidth
+  width?: DialogWidth;
   /** Makes the dialog a form, so Enter works too. */
-  onSubmit?: () => void
-  children?: ReactNode
+  onSubmit?: () => void;
+  children?: ReactNode;
 }
 
 /** For a decision that cannot wait, or up to three fields. On a phone it comes up from the bottom. */
@@ -59,21 +60,24 @@ export function Dialog({
   onSubmit,
   children,
 }: DialogProps) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  const id = useId()
-  const text = useText()
+  const dialog = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  const text = useText();
 
   useEffect(() => {
-    if (open) dialog.current?.showModal()
-    else dialog.current?.close()
-  }, [open])
+    if (open) {
+      dialog.current?.showModal();
+    } else {
+      dialog.current?.close();
+    }
+  }, [open]);
 
   // Closing gives the focus back to the button that opened it. That also has to happen when the
   // screen takes the whole dialog away instead of closing it.
   useLayoutEffect(() => {
-    const element = dialog.current
-    return () => element?.close()
-  }, [])
+    const element = dialog.current;
+    return () => element?.close();
+  }, []);
 
   const inside = (
     <>
@@ -88,7 +92,7 @@ export function Dialog({
         </div>
       )}
     </>
-  )
+  );
 
   return (
     <dialog
@@ -99,25 +103,33 @@ export function Dialog({
       // `onClose` decides whether it closes, so it can ask something first. Escape closes what is open
       // inside before that, such as a list of choices.
       onKeyDown={(event) => {
-        const { target, currentTarget: own } = event
-        if (event.key !== 'Escape' || event.defaultPrevented) return
-        if ((target as Element).closest('dialog') !== own || own.querySelector(':popover-open')) return
-        event.preventDefault()
-        onClose()
+        const { target, currentTarget: own } = event;
+        if (event.key !== 'Escape' || event.defaultPrevented) {
+          return;
+        }
+        if ((target as Element).closest('dialog') !== own || own.querySelector(':popover-open')) {
+          return;
+        }
+        event.preventDefault();
+        onClose();
       }}
       // The back gesture of a phone. A field for a file has this event too.
       onCancel={(event) => {
-        if (event.target !== event.currentTarget) return
-        event.preventDefault()
-        onClose()
+        if (event.target !== event.currentTarget) {
+          return;
+        }
+        event.preventDefault();
+        onClose();
       }}
       // A browser can also close it without asking. Then it comes back first, so a question about it is
       // on top. This event comes a moment late, when it may already be open again.
       onClose={(event) => {
-        const { target, currentTarget: own } = event
-        if (target !== own || own.open || !open) return
-        own.showModal()
-        onClose()
+        const { target, currentTarget: own } = event;
+        if (target !== own || own.open || !open) {
+          return;
+        }
+        own.showModal();
+        onClose();
       }}
       onClick={(event) => event.target === event.currentTarget && onClose()}
       className={cx(
@@ -161,8 +173,8 @@ export function Dialog({
         {onSubmit ? (
           <form
             onSubmit={(event) => {
-              event.preventDefault()
-              onSubmit()
+              event.preventDefault();
+              onSubmit();
             }}
           >
             {inside}
@@ -175,29 +187,29 @@ export function Dialog({
             icon={XIcon}
             label={text.close}
             onClick={onClose}
-            className="absolute! top-4 end-4"
+            className="absolute! end-4 top-4"
           />
         )}
       </div>
     </dialog>
-  )
+  );
 }
 
 export interface DeleteDialogProps {
-  open: boolean
-  onClose: () => void
-  onDelete: () => void
+  open: boolean;
+  onClose: () => void;
+  onDelete: () => void;
   /** Such as “Delete “Test list 2”?” */
-  title: string
+  title: string;
   /** Says what goes away and what stays. */
-  children: ReactNode
+  children: ReactNode;
   /** Repeats what happens, such as “Delete segment”. */
-  deleteLabel: string
+  deleteLabel: string;
   /** The way out, such as “Keep it”. */
-  keepLabel?: string
+  keepLabel?: string;
   /** Ask to type this first. For deleting a lot at once. */
-  typeToConfirm?: string
-  busy?: boolean
+  typeToConfirm?: string;
+  busy?: boolean;
 }
 
 export function DeleteDialog({
@@ -211,9 +223,9 @@ export function DeleteDialog({
   typeToConfirm,
   busy,
 }: DeleteDialogProps) {
-  const [typed, setTyped] = useState('')
-  const text = useText()
-  const ready = !typeToConfirm || typed.trim() === typeToConfirm
+  const [typed, setTyped] = useState('');
+  const text = useText();
+  const ready = !typeToConfirm || typed.trim() === typeToConfirm;
   return (
     <Dialog
       open={open}
@@ -248,5 +260,5 @@ export function DeleteDialog({
         />
       )}
     </Dialog>
-  )
+  );
 }

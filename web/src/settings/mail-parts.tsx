@@ -1,9 +1,11 @@
-import { ApiError } from '@vocator/plugin-kit/screen'
-import { Button, Field, Notice, useWords } from '@vocator/ui-kit'
-import { useState, type ReactNode } from 'react'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { isolate } from './mail-data.ts'
+import { useState, type ReactNode } from 'react';
+
+import { ApiError } from '@vocator/plugin-kit/screen';
+import { Button, Field, Notice, useWords } from '@vocator/ui-kit';
+
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { isolate } from './mail-data.ts';
 
 /** How the fields look that have something technical in them, such as an address. */
 export const technical = {
@@ -12,11 +14,11 @@ export const technical = {
   autoComplete: 'off',
   autoCapitalize: 'off',
   spellCheck: false,
-} as const
+} as const;
 
-export const Code = ({ children }: { children: string | number }) => (
-  <bdi dir="ltr">{children}</bdi>
-)
+export function Code({ children }: { children: string | number }) {
+  return <bdi dir="ltr">{children}</bdi>;
+}
 
 /** The name and the address of a sender. */
 export function SenderFields({
@@ -25,12 +27,12 @@ export function SenderFields({
   problem,
   onChange,
 }: {
-  name: string
-  address: string
-  problem?: string
-  onChange: (change: { name?: string; address?: string }) => void
+  name: string;
+  address: string;
+  problem?: string;
+  onChange: (change: { name?: string; address?: string }) => void;
 }) {
-  const text = useWords(words)
+  const text = useWords(words);
   return (
     <>
       <Field
@@ -51,40 +53,44 @@ export function SenderFields({
         onChange={(event) => onChange({ address: event.target.value.trim() })}
       />
     </>
-  )
+  );
 }
 
 /** Saves something that Vocator first tries with a test email, and says how that went. */
 export function useTested(reload: () => void) {
-  const [sentTo, setSentTo] = useState<string>()
-  const [nothingNew, setNothingNew] = useState(false)
-  const task = useTask()
+  const [sentTo, setSentTo] = useState<string>();
+  const [nothingNew, setNothingNew] = useState(false);
+  const task = useTask();
   const reset = () => {
-    setSentTo(undefined)
-    setNothingNew(false)
-  }
+    setSentTo(undefined);
+    setNothingNew(false);
+  };
   return {
     ...task,
     sentTo,
     nothingNew,
     clear() {
-      reset()
-      task.clear()
+      reset();
+      task.clear();
     },
     save: (isChanged: boolean, work: () => Promise<{ to?: string }>) =>
       task.run(async () => {
-        reset()
-        if (!isChanged) return setNothingNew(true)
-        try {
-          setSentTo((await work()).to)
-        } catch (error) {
-          const code = error instanceof ApiError ? error.code : undefined
-          if (code === 'changed-meanwhile' || code === 'set-in-env') reload()
-          throw error
+        reset();
+        if (!isChanged) {
+          return setNothingNew(true);
         }
-        reload()
+        try {
+          setSentTo((await work()).to);
+        } catch (error) {
+          const code = error instanceof ApiError ? error.code : undefined;
+          if (code === 'changed-meanwhile' || code === 'set-in-env') {
+            reload();
+          }
+          throw error;
+        }
+        reload();
       }),
-  }
+  };
 }
 
 /** What is under such a form: how it went, the button, and where the test email goes. */
@@ -95,16 +101,16 @@ export function TestedEnd({
   hint,
   children,
 }: {
-  task: ReturnType<typeof useTested>
+  task: ReturnType<typeof useTested>;
   /** The mistake is at a field already. */
-  shownAtField: boolean
-  to: string
+  shownAtField: boolean;
+  to: string;
   /** In the place of where the test email goes. */
-  hint?: string
-  children?: ReactNode
+  hint?: string;
+  children?: ReactNode;
 }) {
-  const text = useWords(words)
-  const notSent = error?.code?.startsWith('mail-') || error?.code === 'too-many-tests'
+  const text = useWords(words);
+  const notSent = error?.code?.startsWith('mail-') || error?.code === 'too-many-tests';
   return (
     <div className="flex w-full flex-col gap-4 border-t border-line pt-7">
       {problem && !shownAtField && (
@@ -126,5 +132,5 @@ export function TestedEnd({
       </div>
       {!sentTo && <p className="text-text-muted">{hint ?? text.testFirst(isolate(to))}</p>}
     </div>
-  )
+  );
 }

@@ -1,33 +1,35 @@
-import type { Contact } from '@vocator/plugin-kit/screen'
-import { Tag, useLanguage, useWords } from '@vocator/ui-kit'
-import { useEffect, useMemo, useState, type ComponentType } from 'react'
-import { ShownValue } from '../fields/field-value.tsx'
-import type { ContactField } from '../fields/use-fields.ts'
-import { usePluginParts, type AddedPart } from '../plugin-parts.tsx'
-import { useWhen } from '../when.ts'
-import { words } from '../words.ts'
-import { contactWords } from './words.ts'
+import { useEffect, useMemo, useState, type ComponentType } from 'react';
+
+import type { Contact } from '@vocator/plugin-kit/screen';
+import { Tag, useLanguage, useWords } from '@vocator/ui-kit';
+
+import { ShownValue } from '../fields/field-value.tsx';
+import type { ContactField } from '../fields/use-fields.ts';
+import { usePluginParts, type AddedPart } from '../plugin-parts.tsx';
+import { useWhen } from '../when.ts';
+import { words } from '../words.ts';
+import { contactWords } from './words.ts';
 
 /** A column that someone can choose. Those of Vocator are made in the same way as those of plugins. */
 export interface ContactColumn {
-  id: string
-  title: string
+  id: string;
+  title: string;
   /** Whether people see it before they choose. */
-  atFirst?: boolean
-  load?: (ids: string[]) => Promise<Record<string, unknown>>
-  Cell?: ComponentType<{ contact: Contact; value: any }>
+  atFirst?: boolean;
+  load?: (ids: string[]) => Promise<Record<string, unknown>>;
+  Cell?: ComponentType<{ contact: Contact; value: any }>;
   /** The plugin that adds it. */
-  part?: AddedPart<'contacts.column'>
+  part?: AddedPart<'contacts.column'>;
 }
 
-const Quiet = ({ children }: { children: string | null }) => (
-  <bdi className="text-text-muted wrap-anywhere">{children}</bdi>
-)
+function Quiet({ children }: { children: string | null }) {
+  return <bdi className="wrap-anywhere text-text-muted">{children}</bdi>;
+}
 
 /** The page of the contact has the whole date too, for who cannot point at it. */
 function Moment({ at }: { at: string }) {
-  const when = useWhen()
-  const { date } = useLanguage()
+  const when = useWhen();
+  const { date } = useLanguage();
   return (
     <time
       dateTime={at}
@@ -36,37 +38,49 @@ function Moment({ at }: { at: string }) {
     >
       {when.moment(at)}
     </time>
-  )
+  );
 }
 
-const Added = ({ contact }: { contact: Contact }) => <Moment at={contact.createdAt} />
+function Added({ contact }: { contact: Contact }) {
+  return <Moment at={contact.createdAt} />;
+}
 
 function LastActivity({ contact: { activeAt } }: { contact: Contact }) {
-  const { noActivity } = useWords(contactWords)
-  return activeAt ? <Moment at={activeAt} /> : <Quiet>{noActivity}</Quiet>
+  const { noActivity } = useWords(contactWords);
+  return activeAt ? <Moment at={activeAt} /> : <Quiet>{noActivity}</Quiet>;
 }
 
-export const Tags = ({ contact: { tags } }: { contact: Contact }) => (
-  <span className="flex flex-wrap gap-1.5">
-    {tags.map((tag) => (
-      <Tag key={tag}>{tag}</Tag>
-    ))}
-  </span>
-)
+export function Tags({ contact: { tags } }: { contact: Contact }) {
+  return (
+    <span className="flex flex-wrap gap-1.5">
+      {tags.map((tag) => (
+        <Tag key={tag}>{tag}</Tag>
+      ))}
+    </span>
+  );
+}
 
 /** Numbers and addresses read from left to right in every language. */
-const LeftToRight = ({ children }: { children: string | null }) => (
-  <span dir="ltr" className="text-text-muted wrap-anywhere">
-    {children}
-  </span>
-)
+function LeftToRight({ children }: { children: string | null }) {
+  return (
+    <span dir="ltr" className="wrap-anywhere text-text-muted">
+      {children}
+    </span>
+  );
+}
 
-const Email = ({ contact }: { contact: Contact }) => <LeftToRight>{contact.email}</LeftToRight>
-const Phone = ({ contact }: { contact: Contact }) => <LeftToRight>{contact.phone}</LeftToRight>
-const ExternalId = ({ contact }: { contact: Contact }) => (
-  <LeftToRight>{contact.externalId}</LeftToRight>
-)
-const Owner = ({ contact }: { contact: Contact }) => <Quiet>{contact.owner}</Quiet>
+function Email({ contact }: { contact: Contact }) {
+  return <LeftToRight>{contact.email}</LeftToRight>;
+}
+function Phone({ contact }: { contact: Contact }) {
+  return <LeftToRight>{contact.phone}</LeftToRight>;
+}
+function ExternalId({ contact }: { contact: Contact }) {
+  return <LeftToRight>{contact.externalId}</LeftToRight>;
+}
+function Owner({ contact }: { contact: Contact }) {
+  return <Quiet>{contact.owner}</Quiet>;
+}
 
 const columnOf = (field: ContactField): ContactColumn => ({
   ...{ id: `field:${field.name}`, title: field.title },
@@ -75,16 +89,16 @@ const columnOf = (field: ContactField): ContactColumn => ({
       <ShownValue field={field} value={contact.fields[field.name]} />
     </span>
   ),
-})
+});
 
 /** Every column besides the name, which is always there. */
 export function useColumns(fields?: ContactField[]): ContactColumn[] {
-  const text = useWords(contactWords)
-  const { email } = useWords(words)
-  const added = usePluginParts('contacts.column')
+  const text = useWords(contactWords);
+  const { email } = useWords(words);
+  const added = usePluginParts('contacts.column');
   // The same component every time, or React would make every cell again.
-  const about = JSON.stringify(fields ?? [])
-  const custom = useMemo(() => (JSON.parse(about) as ContactField[]).map(columnOf), [about])
+  const about = JSON.stringify(fields ?? []);
+  const custom = useMemo(() => (JSON.parse(about) as ContactField[]).map(columnOf), [about]);
   return [
     { id: 'email', title: email, Cell: Email },
     { id: 'phone', title: text.phone, atFirst: true, Cell: Phone },
@@ -98,27 +112,27 @@ export function useColumns(fields?: ContactField[]): ContactColumn[] {
       ...{ id: part.id, title: part.title, part },
       ...(part.code && { load: part.code.load, Cell: part.code.Cell }),
     })),
-  ]
+  ];
 }
 
 /** What the columns of plugins show for these contacts. Each column gets it for all of them at once. */
 export function useColumnValues(columns: ContactColumn[], contacts: Contact[]) {
-  const [values, setValues] = useState<Record<string, Record<string, unknown> | 'failed'>>({})
-  const loading = columns.filter(({ load }) => load)
-  const wanted = loading.map(({ id }) => id).join()
+  const [values, setValues] = useState<Record<string, Record<string, unknown> | 'failed'>>({});
+  const loading = columns.filter(({ load }) => load);
+  const wanted = loading.map(({ id }) => id).join();
   useEffect(() => {
-    let current = true
-    const ids = contacts.map(({ id }) => id)
+    let current = true;
+    const ids = contacts.map(({ id }) => id);
     for (const { id, load } of loading) {
       // Also when it throws before it gives a promise.
-      Promise.resolve()
+      void Promise.resolve()
         .then(() => (ids.length ? load!(ids) : {}))
         .catch(() => 'failed' as const)
-        .then((found) => current && setValues((all) => ({ ...all, [id]: found })))
+        .then((found) => current && setValues((all) => ({ ...all, [id]: found })));
     }
     return () => {
-      current = false
-    }
-  }, [wanted, contacts])
-  return values
+      current = false;
+    };
+  }, [wanted, contacts]);
+  return values;
 }

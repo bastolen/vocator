@@ -8,25 +8,25 @@ sidebar:
 Run these in the folder of Vocator, while it runs. Put `docker compose exec vocator` in front of each command, as in
 the examples below.
 
-| Command | What it does | When |
-| --- | --- | --- |
-| [`vocator start`](#start-vocator) | Starts Vocator | Never by hand with Docker |
-| [`vocator admin:create`](#make-an-administrator) | Makes an administrator | When no administrator can sign in |
-| [`vocator user:two-step:reset`](#take-away-a-second-step) | Takes away the second step of someone | When someone lost their phone, passkeys and backup codes |
-| [`vocator ip-list:disable`](#let-every-ip-address-in) | Switches the list of IP addresses off | When nobody can open Vocator |
-| [`vocator email:send`](#send-emails-that-wait) | Sends [broadcasts](../use/emails.md#send-it-to-segments) and emails to contacts that wait | [On a schedule](#run-commands-on-a-schedule) |
-| [`vocator campaign:run`](#do-the-steps-of-campaigns) | Does the steps of campaigns whose time has come | On a schedule |
-| [`vocator segment:update`](#update-segments) | Finds out who is in each segment | On a schedule |
-| [`vocator bulk-change:run`](#change-many-contacts) | Changes many contacts at once | On a schedule |
-| [`vocator import:run`](#import-large-files) | Checks and imports large files | On a schedule |
-| [`vocator duplicate:find`](#find-duplicates) | Looks for possible duplicates | On a schedule |
-| [`vocator form:entry:retry`](#try-form-actions-again) | Tries again what failed after people sent a form | On a schedule |
-| [`vocator form:entry:clean-up`](#clean-up-form-entries) | Deletes old form entries and suspected spam | On a schedule |
-| [`vocator api:app:notify`](#warn-about-apps) | Emails people about apps that stop soon | On a schedule |
-| [`vocator bounce:read`](#read-the-mailbox-for-bounces) | Reads which emails came back, with SMTP | On a schedule |
-| [`vocator domain:check`](#check-the-domain) | Checks SPF, DKIM and DMARC of your senders | On a schedule |
-| [`vocator cleanup:run`](#clean-up) | Deletes what is too old | On a schedule |
-| [`vocator plugin:add`, `plugin:list` and `plugin:remove`](#plugins) | Installs, shows and removes plugins | When you want another plugin |
+| Command                                                             | What it does                                                                              | When                                                     |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| [`vocator start`](#start-vocator)                                   | Starts Vocator                                                                            | Never by hand with Docker                                |
+| [`vocator admin:create`](#make-an-administrator)                    | Makes an administrator                                                                    | When no administrator can sign in                        |
+| [`vocator user:two-step:reset`](#take-away-a-second-step)           | Takes away the second step of someone                                                     | When someone lost their phone, passkeys and backup codes |
+| [`vocator ip-list:disable`](#let-every-ip-address-in)               | Switches the list of IP addresses off                                                     | When nobody can open Vocator                             |
+| [`vocator email:send`](#send-emails-that-wait)                      | Sends [broadcasts](../use/emails.md#send-it-to-segments) and emails to contacts that wait | [On a schedule](#run-commands-on-a-schedule)             |
+| [`vocator campaign:run`](#do-the-steps-of-campaigns)                | Does the steps of campaigns whose time has come                                           | On a schedule                                            |
+| [`vocator segment:update`](#update-segments)                        | Finds out who is in each segment                                                          | On a schedule                                            |
+| [`vocator bulk-change:run`](#change-many-contacts)                  | Changes many contacts at once                                                             | On a schedule                                            |
+| [`vocator import:run`](#import-large-files)                         | Checks and imports large files                                                            | On a schedule                                            |
+| [`vocator duplicate:find`](#find-duplicates)                        | Looks for possible duplicates                                                             | On a schedule                                            |
+| [`vocator form:entry:retry`](#try-form-actions-again)               | Tries again what failed after people sent a form                                          | On a schedule                                            |
+| [`vocator form:entry:clean-up`](#clean-up-form-entries)             | Deletes old form entries and suspected spam                                               | On a schedule                                            |
+| [`vocator api:app:notify`](#warn-about-apps)                        | Emails people about apps that stop soon                                                   | On a schedule                                            |
+| [`vocator bounce:read`](#read-the-mailbox-for-bounces)              | Reads which emails came back, with SMTP                                                   | On a schedule                                            |
+| [`vocator domain:check`](#check-the-domain)                         | Checks SPF, DKIM and DMARC of your senders                                                | On a schedule                                            |
+| [`vocator cleanup:run`](#clean-up)                                  | Deletes what is too old                                                                   | On a schedule                                            |
+| [`vocator plugin:add`, `plugin:list` and `plugin:remove`](#plugins) | Installs, shows and removes plugins                                                       | When you want another plugin                             |
 
 `--help` after a command explains it. **Settings → Commands** in Vocator shows the same commands, when each one ran last
 and how long that took. To work on Vocator itself, there are
@@ -76,20 +76,20 @@ says since when, so you can find one that hangs. A run that stopped because anot
 Vocator keeps only the last run, and never what you typed after the name of a command. You need permission to see the
 general settings for this page, and nobody can start a command there.
 
-| Without this command | What happens |
-| --- | --- |
-| `email:send` | Broadcasts in the background and planned ones do not start. An email that the mail service did not take the first time never goes out |
-| `campaign:run` | People start a campaign, but get no step of it. Planned versions do not go live |
-| `segment:update` | The rules of a segment add and remove nobody |
-| `bulk-change:run` | A change of more than 500 contacts waits. The list of contacts says so |
-| `import:run` | A file with more than 500 rows waits. The page of the import says so |
-| `duplicate:find` | With more than 500 contacts, a new rule finds nothing in the contacts that you have |
-| `form:entry:retry` | When an action of a form fails, such as an email to a colleague, only **Try again** at the entry runs it again |
-| `form:entry:clean-up` | Form entries and suspected spam stay in the database, also after the days that you chose |
-| `api:app:notify` | Nobody hears that an app for the API stops soon |
-| `bounce:read` | Vocator keeps sending to addresses that do not work, when you use a mailbox for bounces |
-| `domain:check` | The dashboard does not warn you when the domain of a sender is not right any more. The page of a sender still looks when you open it |
-| `cleanup:run` | Old sign-ins, old entries of the activity log, old requests of apps and values of deleted fields stay in the database |
+| Without this command  | What happens                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `email:send`          | Broadcasts in the background and planned ones do not start. An email that the mail service did not take the first time never goes out |
+| `campaign:run`        | People start a campaign, but get no step of it. Planned versions do not go live                                                       |
+| `segment:update`      | The rules of a segment add and remove nobody                                                                                          |
+| `bulk-change:run`     | A change of more than 500 contacts waits. The list of contacts says so                                                                |
+| `import:run`          | A file with more than 500 rows waits. The page of the import says so                                                                  |
+| `duplicate:find`      | With more than 500 contacts, a new rule finds nothing in the contacts that you have                                                   |
+| `form:entry:retry`    | When an action of a form fails, such as an email to a colleague, only **Try again** at the entry runs it again                        |
+| `form:entry:clean-up` | Form entries and suspected spam stay in the database, also after the days that you chose                                              |
+| `api:app:notify`      | Nobody hears that an app for the API stops soon                                                                                       |
+| `bounce:read`         | Vocator keeps sending to addresses that do not work, when you use a mailbox for bounces                                               |
+| `domain:check`        | The dashboard does not warn you when the domain of a sender is not right any more. The page of a sender still looks when you open it  |
+| `cleanup:run`         | Old sign-ins, old entries of the activity log, old requests of apps and values of deleted fields stay in the database                 |
 
 :::caution
 Always put `cleanup:run` and `form:entry:clean-up` on a schedule. They delete names, email addresses and IP addresses that you do not want to keep

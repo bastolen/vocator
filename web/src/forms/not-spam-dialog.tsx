@@ -1,7 +1,9 @@
-import { Button, Dialog, Notice, Stack, Switch, useWords } from '@vocator/ui-kit'
-import { useState } from 'react'
-import { words } from '../words.ts'
-import { entryWords } from './entry-words.ts'
+import { useState } from 'react';
+
+import { Button, Dialog, Notice, Stack, Switch, useWords } from '@vocator/ui-kit';
+
+import { words } from '../words.ts';
+import { entryWords } from './entry-words.ts';
 
 /** Asks what happens in campaigns with an entry that is not spam after all. */
 export function NotSpamDialog({
@@ -13,18 +15,18 @@ export function NotSpamDialog({
   onSave,
 }: {
   /** Whether a campaign starts with this form. */
-  starts: boolean
+  starts: boolean;
   /** Whether the entry is on the route for suspected spam now. */
-  hasRun: boolean
-  busy: boolean
-  problem?: string
-  onClose: () => void
-  onSave: (choices: { startsCampaigns: boolean; endsSpam: boolean }) => void
+  hasRun: boolean;
+  busy: boolean;
+  problem?: string;
+  onClose: () => void;
+  onSave: (choices: { startsCampaigns: boolean; endsSpam: boolean }) => void;
 }) {
-  const text = useWords(entryWords)
-  const own = useWords(words)
-  const [startsCampaigns, setStarts] = useState(true)
-  const [endsSpam, setEnds] = useState(true)
+  const text = useWords(entryWords);
+  const own = useWords(words);
+  const [startsCampaigns, setStarts] = useState(true);
+  const [endsSpam, setEnds] = useState(true);
   return (
     <Dialog
       open
@@ -56,5 +58,5 @@ export function NotSpamDialog({
         )}
       </Stack>
     </Dialog>
-  )
+  );
 }

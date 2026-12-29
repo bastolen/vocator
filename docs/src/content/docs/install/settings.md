@@ -15,30 +15,30 @@ The settings of the server are in the file `.env`, which `./setup.sh` makes. Aft
 docker compose up --detach
 ```
 
-| Setting | What it is | Without it |
-| --- | --- | --- |
-| `SECRET` | Signs the login cookies. At least 32 random characters. See [a new secret](#a-new-secret) before you change it | Vocator does not start |
-| `DATABASE_PASSWORD` | The password of the database. Only letters and digits | Vocator does not start |
-| `PUBLIC_URL` | The address people open Vocator at. Passkeys belong to its domain, so with another domain people add new ones | `http://localhost` with the port |
-| `PORT` | The port on the server | `4000` |
-| `SMTP_URL` | The mail server. Needs `MAIL_FROM` too | The one in **Settings**, **Email** |
-| `SES_REGION`, `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY` | [Amazon SES](#amazon-ses), in the place of a mail server. Needs `MAIL_FROM` too | The one in **Settings**, **Email** |
-| `MAILJET_API_KEY` and `MAILJET_SECRET_KEY` | [Mailjet](#mailjet), in the place of a mail server. Needs `MAIL_FROM` too | The one in **Settings**, **Email** |
-| `MAIL_FROM` | The first [sender](../use/email.md#senders) of the emails | The one in **Settings**, **Email** |
-| `MAIL_DKIM_RECORD` | With SMTP, the [name of the DKIM record](../use/email.md#with-smtp) for the sender in `MAIL_FROM`, such as `mail._domainkey.example.com` | The one in **Settings**, **Email** |
-| `MAIL_BOUNCE_ADDRESS` | With `SMTP_URL`, the address of the [mailbox for bounces](../use/email.md#with-smtp-a-mailbox-for-bounces). Set `MAIL_BOUNCE_MAILBOX` too | The one in **Settings**, **Email** |
-| `MAIL_BOUNCE_MAILBOX` | How to read that mailbox, such as `imaps://name:password@imap.example.com`. Write an `@` in the name as `%40`, and other characters as in `SMTP_URL`. Set `MAIL_BOUNCE_ADDRESS` too | The one in **Settings**, **Email** |
-| `MAIL_PER_SECOND` | The [most emails per second](../use/email.md#sending-speed) to contacts, from 1 to 1000 | The one in **Settings**, **Email**, or 10 |
-| `MAIL_LIMIT_EMAILS` | The most marketing emails per person of the [frequency limit](../use/email.md#frequency-limit), from 1 to 100, or `0` for no limit. Set `MAIL_LIMIT_DAYS` too | The one in **Settings**, **Email**, or no limit |
-| `MAIL_LIMIT_DAYS` | In how many days, from 1 to 365. Set `MAIL_LIMIT_EMAILS` too | The one in **Settings**, **Email** |
-| `MAIL_OPENS` | How [opens](../use/email.md#opens-and-clicks) of emails to contacts count: `person`, `totals` or `off` | The one in **Settings**, **Email**, or `totals` |
-| `MAIL_CLICKS` | Whether new emails follow [clicks](../use/email.md#opens-and-clicks): `on` or `off` | The one in **Settings**, **Email**, or `on` |
-| `ACTIVITY_DAYS` | After how many days an entry of the [activity log](../use/activity.md) is deleted. 1 or more | `31` |
-| `DEFAULT_COUNTRY` | The country of phone numbers without a country code, such as `NL`, for [duplicate rules](../use/duplicates.md#exact-or-fuzzy) | The one in **Settings**, **General** |
-| `TIME_ZONE` | The [time zone](../use/segments.md#time-zone), such as `Europe/Amsterdam` | The one in **Settings**, **General** |
-| `FORM_WEBSITES` | The [websites that may show your forms](../use/forms.md#allowed-websites), with a comma between them | The ones in **Settings**, **General** |
-| `ALLOWED_HOSTS` | The only [hosts that campaigns and plugins may send data to](../use/campaigns.md#allowed-hosts), such as `shop.example.com, *.example.org, 10.0.0.0/24` | The ones in **Settings**, **General**. Until then, there are none |
-| `UNSUBSCRIBE_LINE_EN` and `UNSUBSCRIBE_LINE_NL` | The [line to unsubscribe](../use/emails.md#the-link-to-unsubscribe) in English and Dutch, with the words of the link between `[` and `]` | The ones in **Settings**, **General** |
+| Setting                                                       | What it is                                                                                                                                                                          | Without it                                                        |
+| ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| `SECRET`                                                      | Signs the login cookies. At least 32 random characters. See [a new secret](#a-new-secret) before you change it                                                                      | Vocator does not start                                            |
+| `DATABASE_PASSWORD`                                           | The password of the database. Only letters and digits                                                                                                                               | Vocator does not start                                            |
+| `PUBLIC_URL`                                                  | The address people open Vocator at. Passkeys belong to its domain, so with another domain people add new ones                                                                       | `http://localhost` with the port                                  |
+| `PORT`                                                        | The port on the server                                                                                                                                                              | `4000`                                                            |
+| `SMTP_URL`                                                    | The mail server. Needs `MAIL_FROM` too                                                                                                                                              | The one in **Settings**, **Email**                                |
+| `SES_REGION`, `SES_ACCESS_KEY_ID` and `SES_SECRET_ACCESS_KEY` | [Amazon SES](#amazon-ses), in the place of a mail server. Needs `MAIL_FROM` too                                                                                                     | The one in **Settings**, **Email**                                |
+| `MAILJET_API_KEY` and `MAILJET_SECRET_KEY`                    | [Mailjet](#mailjet), in the place of a mail server. Needs `MAIL_FROM` too                                                                                                           | The one in **Settings**, **Email**                                |
+| `MAIL_FROM`                                                   | The first [sender](../use/email.md#senders) of the emails                                                                                                                           | The one in **Settings**, **Email**                                |
+| `MAIL_DKIM_RECORD`                                            | With SMTP, the [name of the DKIM record](../use/email.md#with-smtp) for the sender in `MAIL_FROM`, such as `mail._domainkey.example.com`                                            | The one in **Settings**, **Email**                                |
+| `MAIL_BOUNCE_ADDRESS`                                         | With `SMTP_URL`, the address of the [mailbox for bounces](../use/email.md#with-smtp-a-mailbox-for-bounces). Set `MAIL_BOUNCE_MAILBOX` too                                           | The one in **Settings**, **Email**                                |
+| `MAIL_BOUNCE_MAILBOX`                                         | How to read that mailbox, such as `imaps://name:password@imap.example.com`. Write an `@` in the name as `%40`, and other characters as in `SMTP_URL`. Set `MAIL_BOUNCE_ADDRESS` too | The one in **Settings**, **Email**                                |
+| `MAIL_PER_SECOND`                                             | The [most emails per second](../use/email.md#sending-speed) to contacts, from 1 to 1000                                                                                             | The one in **Settings**, **Email**, or 10                         |
+| `MAIL_LIMIT_EMAILS`                                           | The most marketing emails per person of the [frequency limit](../use/email.md#frequency-limit), from 1 to 100, or `0` for no limit. Set `MAIL_LIMIT_DAYS` too                       | The one in **Settings**, **Email**, or no limit                   |
+| `MAIL_LIMIT_DAYS`                                             | In how many days, from 1 to 365. Set `MAIL_LIMIT_EMAILS` too                                                                                                                        | The one in **Settings**, **Email**                                |
+| `MAIL_OPENS`                                                  | How [opens](../use/email.md#opens-and-clicks) of emails to contacts count: `person`, `totals` or `off`                                                                              | The one in **Settings**, **Email**, or `totals`                   |
+| `MAIL_CLICKS`                                                 | Whether new emails follow [clicks](../use/email.md#opens-and-clicks): `on` or `off`                                                                                                 | The one in **Settings**, **Email**, or `on`                       |
+| `ACTIVITY_DAYS`                                               | After how many days an entry of the [activity log](../use/activity.md) is deleted. 1 or more                                                                                        | `31`                                                              |
+| `DEFAULT_COUNTRY`                                             | The country of phone numbers without a country code, such as `NL`, for [duplicate rules](../use/duplicates.md#exact-or-fuzzy)                                                       | The one in **Settings**, **General**                              |
+| `TIME_ZONE`                                                   | The [time zone](../use/segments.md#time-zone), such as `Europe/Amsterdam`                                                                                                           | The one in **Settings**, **General**                              |
+| `FORM_WEBSITES`                                               | The [websites that may show your forms](../use/forms.md#allowed-websites), with a comma between them                                                                                | The ones in **Settings**, **General**                             |
+| `ALLOWED_HOSTS`                                               | The only [hosts that campaigns and plugins may send data to](../use/campaigns.md#allowed-hosts), such as `shop.example.com, *.example.org, 10.0.0.0/24`                             | The ones in **Settings**, **General**. Until then, there are none |
+| `UNSUBSCRIBE_LINE_EN` and `UNSUBSCRIBE_LINE_NL`               | The [line to unsubscribe](../use/emails.md#the-link-to-unsubscribe) in English and Dutch, with the words of the link between `[` and `]`                                            | The ones in **Settings**, **General**                             |
 
 Put single quotes around a value with a `$`, a `#` or a space in it.
 
@@ -60,11 +60,11 @@ A secret that had no number yet is number 1. After `docker compose up --detach`,
 everything with the new secret. You can then take the old one out, and leave `2:` in front of the new
 one.
 
-| | After a new secret |
-| --- | --- |
-| Passwords, passkeys and links in emails | Keep working |
+|                                                                                                           | After a new secret                                                 |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Passwords, passkeys and links in emails                                                                   | Keep working                                                       |
 | Authenticator apps, backup codes, the saved password or key for email, and the secret values in campaigns | Keep working, if the old secret was still there at the first start |
-| Everyone who is signed in | Signs in again |
+| Everyone who is signed in                                                                                 | Signs in again                                                     |
 
 Without the old secret, authenticator apps and backup codes stop working, and an administrator fills in
 the settings for email again. An administrator can then reset the second step of others, and [a command on the server](commands.md#take-away-a-second-step)

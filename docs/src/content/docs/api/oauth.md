@@ -11,13 +11,13 @@ With OAuth, an app sends a token that works for one hour, instead of the same ke
 Someone first [makes the app](../use/apps.md#connect-with-oauth) in Vocator, with **OAuth**. You then get a client ID, and a
 secret if the app can keep one safe. Apps cannot register themselves.
 
-| What a library asks for | Value |
-| --- | --- |
-| Authorization URL | `https://vocator.example.com/auth/connect` |
-| Token URL | `https://vocator.example.com/api/oauth/token` |
-| Revocation URL | `https://vocator.example.com/api/oauth/revoke` |
-| PKCE | Always, with `S256` |
-| Scopes | None needed. Someone chooses in Vocator what the app may do |
+| What a library asks for | Value                                                       |
+| ----------------------- | ----------------------------------------------------------- |
+| Authorization URL       | `https://vocator.example.com/auth/connect`                  |
+| Token URL               | `https://vocator.example.com/api/oauth/token`               |
+| Revocation URL          | `https://vocator.example.com/api/oauth/revoke`              |
+| PKCE                    | Always, with `S256`                                         |
+| Scopes                  | None needed. Someone chooses in Vocator what the app may do |
 
 Many libraries find these addresses themselves, at `/.well-known/oauth-authorization-server`.
 
@@ -28,14 +28,14 @@ Many libraries find these addresses themselves, at `/.well-known/oauth-authoriza
 Make a random text of 43 to 128 letters and digits, the `code_verifier`, and keep it. Send the person's browser to the
 authorization URL with:
 
-| Name | Value |
-| --- | --- |
-| `response_type` | `code` |
-| `client_id` | The client ID |
-| `redirect_uri` | One of the redirect URLs of the app, exactly the same |
-| `code_challenge` | The SHA-256 of the `code_verifier`, as base64url |
-| `code_challenge_method` | `S256` |
-| `state` | A random text. Check that you get the same one back |
+| Name                    | Value                                                 |
+| ----------------------- | ----------------------------------------------------- |
+| `response_type`         | `code`                                                |
+| `client_id`             | The client ID                                         |
+| `redirect_uri`          | One of the redirect URLs of the app, exactly the same |
+| `code_challenge`        | The SHA-256 of the `code_verifier`, as base64url      |
+| `code_challenge_method` | `S256`                                                |
+| `state`                 | A random text. Check that you get the same one back   |
 
 They sign in, see what your app wants, and allow it or not. Then they come back to your `redirect_uri` with a `code`, or
 with an `error` such as `access_denied`. Who allowed your app before comes back at once, except when the app has no secret.
@@ -118,12 +118,12 @@ request, so `permissions` in the answer of `GET /app` can change.
 
 ## When a token stops
 
-| What happened | The answer | What to do |
-| --- | --- | --- |
-| The hour is over | `token-ended` | Renew it |
-| The secret was replaced, and the old one stopped | `token-ended` | Renew it with the new secret |
-| The person disconnected the app, or is switched off | `key-unknown` | Let them connect again |
-| The last day of the app has passed | `app-expired` | Ask who made the app |
+| What happened                                       | The answer    | What to do                   |
+| --------------------------------------------------- | ------------- | ---------------------------- |
+| The hour is over                                    | `token-ended` | Renew it                     |
+| The secret was replaced, and the old one stopped    | `token-ended` | Renew it with the new secret |
+| The person disconnected the app, or is switched off | `key-unknown` | Let them connect again       |
+| The last day of the app has passed                  | `app-expired` | Ask who made the app         |
 
 Errors of the token URL look different from [those of the API](errors.mdx), because OAuth prescribes that:
 

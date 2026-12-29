@@ -1,4 +1,6 @@
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+import { useState } from 'react';
+
+import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   ChoiceField,
@@ -9,20 +11,20 @@ import {
   toast,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import type { SendResult } from '../../../server/src/sending.ts'
-import { newId } from '../emails/draft.ts'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { sentWords } from './sent-words.ts'
-import type { OneContact } from './use-contacts.ts'
+} from '@vocator/ui-kit';
+
+import type { SendResult } from '../../../server/src/sending.ts';
+import { newId } from '../emails/draft.ts';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { sentWords } from './sent-words.ts';
+import type { OneContact } from './use-contacts.ts';
 
 interface Listed {
-  id: string
-  name: string
+  id: string;
+  name: string;
   /** The newest version. Empty for an email that was never published. */
-  version: number | null
+  version: number | null;
 }
 
 /** Sends a published email to one contact, after a look at what this person gets. */
@@ -33,24 +35,24 @@ export function SendEmail({
   onClose,
   onSent,
 }: {
-  contact: OneContact
-  name: string
-  canEmail: boolean
-  onClose: () => void
-  onSent: () => void
+  contact: OneContact;
+  name: string;
+  canEmail: boolean;
+  onClose: () => void;
+  onSent: () => void;
 }) {
-  const text = useWords(sentWords)
-  const own = useWords(words)
-  const { may } = useUser()
-  const { number } = useLanguage()
-  const emails = useApi<Listed[]>('/emails')
-  const [chosen, setChosen] = useState('')
+  const text = useWords(sentWords);
+  const own = useWords(words);
+  const { may } = useUser();
+  const { number } = useLanguage();
+  const emails = useApi<Listed[]>('/emails');
+  const [chosen, setChosen] = useState('');
   // Pressing again after an answer that got lost never sends a second one.
-  const [once] = useState(newId)
-  const { busy, run, problem } = useTask()
-  const published = emails.data?.filter(({ version }) => version !== null) ?? []
+  const [once] = useState(newId);
+  const { busy, run, problem } = useTask();
+  const published = emails.data?.filter(({ version }) => version !== null) ?? [];
 
-  const cannot = !contact.email ? text.noAddress : !canEmail && text.cannotEmail
+  const cannot = !contact.email ? text.noAddress : !canEmail && text.cannotEmail;
   if (cannot) {
     return (
       <Dialog
@@ -69,25 +71,27 @@ export function SendEmail({
           </>
         }
       />
-    )
+    );
   }
 
   const send = async () => {
-    let result: SendResult | undefined
-    const json = { email: chosen, once }
+    let result: SendResult | undefined;
+    const json = { email: chosen, once };
     const isDone = await run(async () => {
-      result = await api<SendResult>(`/contacts/${contact.id}/emails`, { json })
-    })
-    if (!isDone || !result) return
-    const { status, problem } = result
-    const isGood = status === 'sent'
+      result = await api<SendResult>(`/contacts/${contact.id}/emails`, { json });
+    });
+    if (!isDone || !result) {
+      return;
+    }
+    const { status, problem } = result;
+    const isGood = status === 'sent';
     toast({
       kind: isGood ? 'done' : status === 'failed' ? 'failed' : 'info',
       title: text.results[status](name),
       detail: problem ? text.problems[problem] : undefined,
-    })
-    onSent()
-  }
+    });
+    onSent();
+  };
   return (
     <Dialog
       open
@@ -121,7 +125,9 @@ export function SendEmail({
                   ...{ value: id, label: name, detail: text.version(number(version!)) },
                 }))}
               />
-              {chosen && <ForContact key={chosen} email={chosen} contact={contact.id} name={name} />}
+              {chosen && (
+                <ForContact key={chosen} email={chosen} contact={contact.id} name={name} />
+              )}
             </div>
           ) : (
             <Notice title={text.nothingPublished}>
@@ -131,16 +137,16 @@ export function SendEmail({
         }
       </Content>
     </Dialog>
-  )
+  );
 }
 
 /** What one contact gets, from the newest version. */
 function ForContact({ email, contact, name }: { email: string; contact: string; name: string }) {
-  const text = useWords(sentWords)
-  const which = `version=newest&contact=${contact}`
+  const text = useWords(sentWords);
+  const which = `version=newest&contact=${contact}`;
   const inbox = useApi<{ subject: string; preview: string; hides: boolean }>(
     `/emails/${email}/inbox?${which}`,
-  )
+  );
   return (
     <Content {...inbox} kind="text">
       {({ subject, hides }) => (
@@ -154,7 +160,7 @@ function ForContact({ email, contact, name }: { email: string; contact: string; 
         </>
       )}
     </Content>
-  )
+  );
 }
 
 /** An email with its subject, in a frame where nothing in it can do anything. */
@@ -163,11 +169,11 @@ export function ShownEmail({
   title,
   address,
 }: {
-  subject: string
-  title: string
-  address: string
+  subject: string;
+  title: string;
+  address: string;
 }) {
-  const text = useWords(sentWords)
+  const text = useWords(sentWords);
   return (
     <div className="flex flex-col gap-3">
       <p>
@@ -185,16 +191,16 @@ export function ShownEmail({
         />
       </div>
     </div>
-  )
+  );
 }
 
 interface Sent {
-  name: string
-  version: number
-  to: string
-  at: string
-  subject: string
-  hides: boolean
+  name: string;
+  version: number;
+  to: string;
+  at: string;
+  subject: string;
+  hides: boolean;
 }
 
 /** What a contact got before, exactly as it was then. */
@@ -203,16 +209,16 @@ export function SentEmailDialog({
   sent,
   onClose,
 }: {
-  contactId: string
-  sent: string
-  onClose: () => void
+  contactId: string;
+  sent: string;
+  onClose: () => void;
 }) {
-  const text = useWords(sentWords)
-  const own = useWords(words)
-  const { number, date } = useLanguage()
-  const path = `/contacts/${contactId}/emails/${sent}`
-  const answer = useApi<Sent>(path)
-  const { data } = answer
+  const text = useWords(sentWords);
+  const own = useWords(words);
+  const { number, date } = useLanguage();
+  const path = `/contacts/${contactId}/emails/${sent}`;
+  const answer = useApi<Sent>(path);
+  const { data } = answer;
   return (
     <Dialog
       open
@@ -238,5 +244,5 @@ export function SentEmailDialog({
         )}
       </Content>
     </Dialog>
-  )
+  );
 }

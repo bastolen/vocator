@@ -1,5 +1,7 @@
-import { FastForwardIcon, PlayIcon } from '@phosphor-icons/react'
-import { api, useUser } from '@vocator/plugin-kit/screen'
+import { FastForwardIcon, PlayIcon } from '@phosphor-icons/react';
+import { useEffect, useRef, useState } from 'react';
+
+import { api, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Code,
@@ -10,38 +12,38 @@ import {
   Switch,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useEffect, useRef, useState } from 'react'
-import type { CampaignContent, SplitSettings } from '../../../server/src/campaign-content.ts'
-import { allSteps } from '../../../server/src/campaign-paths.ts'
-import type { TestAnswer, TestDone } from '../../../server/src/campaign-tests.ts'
-import { ContactChoice } from '../contacts/contact-choice.tsx'
-import { ShownEmail } from '../contacts/send-email.tsx'
-import { sentWords } from '../contacts/sent-words.ts'
-import { systemWords } from './system-words.ts'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { useCampaign } from './context.ts'
-import { useSayWho } from './path-fields.tsx'
-import { describe, pathTitles, useStepKinds } from './steps.tsx'
-import { actionWords } from './action-words.ts'
-import { isAboutOther } from './wait-steps.ts'
-import { eventWords } from './event-words.ts'
-import { campaignWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import type { CampaignContent, SplitSettings } from '../../../server/src/campaign-content.ts';
+import { allSteps } from '../../../server/src/campaign-paths.ts';
+import type { TestAnswer, TestDone } from '../../../server/src/campaign-tests.ts';
+import { ContactChoice } from '../contacts/contact-choice.tsx';
+import { ShownEmail } from '../contacts/send-email.tsx';
+import { sentWords } from '../contacts/sent-words.ts';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { actionWords } from './action-words.ts';
+import { useCampaign } from './context.ts';
+import { eventWords } from './event-words.ts';
+import { useSayWho } from './path-fields.tsx';
+import { describe, pathTitles, useStepKinds } from './steps.tsx';
+import { systemWords } from './system-words.ts';
+import { isAboutOther } from './wait-steps.ts';
+import { campaignWords } from './words.ts';
 
 /** As the browser gets it. */
 type Answer = Omit<TestAnswer, 'start' | 'next'> & {
-  start: { entry?: string; event?: string; isEmpty?: true }
-  next?: { step: string; at: string; isHidden?: true }
-}
+  start: { entry?: string; event?: string; isEmpty?: true };
+  next?: { step: string; at: string; isHidden?: true };
+};
 interface Row {
-  at: string
-  done: TestDone
+  at: string;
+  done: TestDone;
 }
 interface Walk {
-  began: string
-  rows: Row[]
-  answer: Answer
+  began: string;
+  rows: Row[];
+  answer: Answer;
 }
 
 /** Goes through the draft with one contact. Someone presses a button instead of waiting. */
@@ -51,82 +53,88 @@ export function TestDialog({
   content,
   onClose,
 }: {
-  id: string
-  revision: string
-  content: CampaignContent
-  onClose: () => void
+  id: string;
+  revision: string;
+  content: CampaignContent;
+  onClose: () => void;
 }) {
-  const text = useWords(campaignWords)
-  const event = useWords(eventWords)
-  const { inTest } = useWords(actionWords)
-  const own = useWords(words)
-  const { date } = useLanguage()
-  const { may, email: myAddress } = useUser()
-  const [contact, setContact] = useState<{ id: string; name: string }>()
-  const [walk, setWalk] = useState<Walk>()
-  const [toMe, setToMe] = useState(false)
-  const [path, setPath] = useState('')
-  const { busy, run, problem, clear } = useTask()
-  const { tools, answers, timeZone } = useCampaign()
-  const kinds = useStepKinds()
-  const { say } = useSayWho(answers)
-  const steps = allSteps(content.steps)
-  const now = useRef<HTMLDivElement>(null)
+  const text = useWords(campaignWords);
+  const event = useWords(eventWords);
+  const { inTest } = useWords(actionWords);
+  const own = useWords(words);
+  const { date } = useLanguage();
+  const { may, email: myAddress } = useUser();
+  const [contact, setContact] = useState<{ id: string; name: string }>();
+  const [walk, setWalk] = useState<Walk>();
+  const [toMe, setToMe] = useState(false);
+  const [path, setPath] = useState('');
+  const { busy, run, problem, clear } = useTask();
+  const { tools, answers, timeZone } = useCampaign();
+  const kinds = useStepKinds();
+  const { say } = useSayWho(answers);
+  const steps = allSteps(content.steps);
+  const now = useRef<HTMLDivElement>(null);
 
   const ask = (began: string, more: object = {}) =>
     api<Answer>(`/campaigns/${id}/test`, {
       json: { contact: contact!.id, began, revision, time: began, ...more },
-    })
+    });
   const begin = () =>
     run(async () => {
-      const began = new Date().toISOString()
-      setWalk({ began, rows: [], answer: await ask(began) })
-    })
+      const began = new Date().toISOString();
+      setWalk({ began, rows: [], answer: await ask(began) });
+    });
   const goOn = ({ began, rows, answer }: Walk) =>
     run(async () => {
-      const { step, at } = answer.next!
-      const more = { at: step, time: at, toMe, ...(answer.choose && { path }) }
-      const result = await ask(began, more)
-      setPath('')
+      const { step, at } = answer.next!;
+      const more = { at: step, time: at, toMe, ...(answer.choose && { path }) };
+      const result = await ask(began, more);
+      setPath('');
       setWalk({
         began,
         rows: result.done ? [...rows, { at, done: result.done }] : rows,
         // The step waits for a choice, so it is still the next one.
         answer: result.choose ? { ...result, next: answer.next } : result,
-      })
-    })
+      });
+    });
   // The newest step is at the bottom, and a dialog can be longer than the screen.
   useEffect(() => {
-    const dialog = now.current?.closest('dialog')
-    if (walk) dialog?.scrollTo({ top: dialog.scrollHeight })
-  }, [walk])
-
-  const find = (id: string) => steps.find((step) => step.id === id)
-  const look = (id: string) => {
-    const step = find(id)
-    if (!step) return
-    const { icon, kind, title } = describe(step, kinds, tools, text.email)
-    // Only "2 days" does not say what happens.
-    const isWait = step.type === 'wait'
-    if (isAboutOther(step.type) && kind !== title) {
-      return { icon, isWait, title: `${kind}: \u2068${title}\u2069` }
+    const dialog = now.current?.closest('dialog');
+    if (walk) {
+      dialog?.scrollTo({ top: dialog.scrollHeight });
     }
-    return { icon, isWait, title: isWait && !step.name?.trim() ? text.testWait(title) : title }
-  }
+  }, [walk]);
+
+  const find = (id: string) => steps.find((step) => step.id === id);
+  const look = (id: string) => {
+    const step = find(id);
+    if (!step) {
+      return;
+    }
+    const { icon, kind, title } = describe(step, kinds, tools, text.email);
+    // Only "2 days" does not say what happens.
+    const isWait = step.type === 'wait';
+    if (isAboutOther(step.type) && kind !== title) {
+      return { icon, isWait, title: `${kind}: \u2068${title}\u2069` };
+    }
+    return { icon, isWait, title: isWait && !step.name?.trim() ? text.testWait(title) : title };
+  };
   const titlesOf = (id: string) => {
-    const step = find(id)
-    if (!step) return []
-    const titles = pathTitles(step, kinds, tools, text.pathAt)
-    return (step.paths ?? []).map((path, index) => ({ value: path.id, label: titles[index]! }))
-  }
-  const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short', timeZone })
+    const step = find(id);
+    if (!step) {
+      return [];
+    }
+    const titles = pathTitles(step, kinds, tools, text.pathAt);
+    return (step.paths ?? []).map((path, index) => ({ value: path.id, label: titles[index]! }));
+  };
+  const moment = (at: string) => date(at, { dateStyle: 'long', timeStyle: 'short', timeZone });
 
   /** What happened at a step. */
   function linesOf({ step: id, path, isSkipped, isChange }: TestDone) {
-    const step = find(id)
-    const title = titlesOf(id).find(({ value }) => value === path)?.label
-    const { paths } = (step?.settings ?? {}) as unknown as SplitSettings
-    const rules = step?.type === 'split' && paths.find((one) => one.id === path)?.rules
+    const step = find(id);
+    const title = titlesOf(id).find(({ value }) => value === path)?.label;
+    const { paths } = (step?.settings ?? {}) as unknown as SplitSettings;
+    const rules = step?.type === 'split' && paths.find((one) => one.id === path)?.rules;
     return [
       title &&
         (rules && say
@@ -134,16 +142,16 @@ export function TestDialog({
           : text.tookPath(`\u2068${title}\u2069`)),
       isSkipped && text.testPlugin,
       isChange && inTest,
-    ].filter((line) => typeof line === 'string')
+    ].filter((line) => typeof line === 'string');
   }
 
-  const { answer, rows = [], began } = walk ?? {}
-  const next = answer?.next
-  const shown = next && look(next.step)
-  const last = rows.at(-1)?.at ?? began
-  const isLater = next && !next.isHidden && last && new Date(next.at) > new Date(last)
-  const isOver = answer && !next
-  const start = content.start.type
+  const { answer, rows = [], began } = walk ?? {};
+  const next = answer?.next;
+  const shown = next && look(next.step);
+  const last = rows.at(-1)?.at ?? began;
+  const isLater = next && !next.isHidden && last && new Date(next.at) > new Date(last);
+  const isOver = answer && !next;
+  const start = content.start.type;
 
   return (
     <Dialog
@@ -161,9 +169,9 @@ export function TestDialog({
               type="button"
               kind="second"
               onClick={() => {
-                clear()
-                setPath('')
-                setWalk(undefined)
+                clear();
+                setPath('');
+                setWalk(undefined);
               }}
             >
               {text.testAgain}
@@ -224,7 +232,7 @@ export function TestDialog({
           {rows.length > 0 && (
             <ol aria-label={text.testDone} className="flex flex-col gap-4">
               {rows.map(({ at, done }) => {
-                const step = look(done.step)
+                const step = look(done.step);
                 return (
                   <li key={done.step} className="flex items-start gap-3">
                     {step && (
@@ -255,7 +263,7 @@ export function TestDialog({
                       )}
                     </div>
                   </li>
-                )
+                );
               })}
             </ol>
           )}
@@ -301,13 +309,13 @@ export function TestDialog({
       )}
       {problem && <Notice tone="bad">{problem}</Notice>}
     </Dialog>
-  )
+  );
 }
 
 /** What another system would get. The headers can have a key in them, so they are not here. */
 function TestedRequest({ request }: { request: NonNullable<TestDone['request']> }) {
-  const text = useWords(systemWords)
-  const { method, address, content } = request
+  const text = useWords(systemWords);
+  const { method, address, content } = request;
   return (
     <div className="flex w-full flex-col gap-2">
       <p className="text-text-muted">{text.wouldSend(method)}</p>
@@ -316,12 +324,12 @@ function TestedRequest({ request }: { request: NonNullable<TestDone['request']> 
       </p>
       {content !== undefined && <Code>{content}</Code>}
     </div>
-  )
+  );
 }
 
 function PluginText({ done: { text, texts } }: { done: TestDone }) {
-  const { language } = useLanguage()
-  return text ? <p className="text-text-muted">{texts?.[language] ?? text}</p> : null
+  const { language } = useLanguage();
+  return text ? <p className="text-text-muted">{texts?.[language] ?? text}</p> : null;
 }
 
 /** What an email in a test would do, and what it looks like for this person. */
@@ -330,13 +338,13 @@ function TestedEmail({
   name,
   address,
 }: {
-  email: NonNullable<TestDone['email']>
-  name: string
-  address: string
+  email: NonNullable<TestDone['email']>;
+  name: string;
+  address: string;
 }) {
-  const text = useWords(campaignWords)
-  const sent = useWords(sentWords)
-  const [isOpen, setOpen] = useState(false)
+  const text = useWords(campaignWords);
+  const sent = useWords(sentWords);
+  const [isOpen, setOpen] = useState(false);
   return (
     <>
       <p className="text-text-muted">
@@ -365,5 +373,5 @@ function TestedEmail({
         </div>
       )}
     </>
-  )
+  );
 }

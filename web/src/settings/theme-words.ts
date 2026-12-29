@@ -1,8 +1,9 @@
-import { plural } from '@vocator/ui-kit'
-import type { ThemeProblem } from '../../../server/src/theme-file.ts'
+import { plural } from '@vocator/ui-kit';
+
+import type { ThemeProblem } from '../../../server/src/theme-file.ts';
 
 /** `value` is what was wrong, or what it should be. */
-type Problem = (value: string) => string
+type Problem = (value: string) => string;
 
 /** What a key in a file can be, for "This has to be …". */
 const types: Record<'en' | 'nl', Record<string, string>> = {
@@ -22,11 +23,12 @@ const types: Record<'en' | 'nl', Record<string, string>> = {
     object: 'een groep tussen { en }',
     record: 'een groep tussen { en }',
   },
-}
+};
 
 /** The words of the page for themes. Every problem of the server needs them. */
 const en = {
-  intro: 'A theme gives emails, landing pages and forms the colours, fonts and templates of your brand.',
+  intro:
+    'A theme gives emails, landing pages and forms the colours, fonts and templates of your brand.',
   upload: 'Upload a theme',
   uploadIntro: 'You get a theme as one zip file. Vocator checks it before you can use it.',
   file: 'Theme file',
@@ -135,10 +137,10 @@ const en = {
     'bad-link': (link) => `“${link}” is not a full address, such as https://example.com.`,
     code: () => 'A template cannot be written in MJML. Use blocks.',
   } satisfies Record<ThemeProblem['problem'], Problem> as Record<string, Problem>,
-}
+};
 
 const nl: typeof en = {
-  intro: 
+  intro:
     'Een thema geeft e-mails, landingspagina’s en formulieren de kleuren, lettertypen en templates van je merk.',
   upload: 'Thema uploaden',
   uploadIntro:
@@ -155,8 +157,7 @@ const nl: typeof en = {
   someone: 'iemand die is verwijderd',
   forNew: 'Voor alles wat nieuw is',
   useForNew: 'Gebruiken voor alles wat nieuw is',
-  nowForNew: (name) => 
-    `Nieuwe e-mails, landingspagina’s en formulieren beginnen nu met ${name}`,
+  nowForNew: (name) => `Nieuwe e-mails, landingspagina’s en formulieren beginnen nu met ${name}`,
   emails: (count, shown) =>
     plural('nl', count, { one: `${shown} e-mail`, other: `${shown} e-mails` }),
   pages: (count, shown) =>
@@ -192,7 +193,7 @@ const nl: typeof en = {
     }),
   deleteText:
     'Niemand kan dit thema of de templates ervan nog kiezen. Gepubliceerde versies blijven zoals ze zijn.',
-  deleteDefault: 
+  deleteDefault:
     'Nieuwe e-mails, landingspagina’s en formulieren krijgen weer de opmaak van Vocator.',
   deleteLast:
     'Je kunt dit niet ongedaan maken. Download het bestand dus eerst als je het wilt bewaren.',
@@ -252,6 +253,6 @@ const nl: typeof en = {
     'bad-link': (link) => `“${link}” is geen volledig adres, zoals https://example.com.`,
     code: () => 'Een template kan niet in MJML zijn geschreven. Gebruik blokken.',
   },
-}
+};
 
-export const themeWords = { en, nl }
+export const themeWords = { en, nl };

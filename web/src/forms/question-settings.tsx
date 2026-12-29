@@ -1,22 +1,10 @@
+import { useState } from 'react';
+
 import {
-  ArrowDownIcon,
-  ArrowUpIcon,
-  CheckIcon,
-  DotsThreeIcon,
-  PlusIcon,
-  TrashIcon,
-  WarningIcon,
-} from '@phosphor-icons/react'
-import {
-  Button,
   ChoiceField,
   ChoicesField,
-  cx,
   DateField,
   Field,
-  Glyph,
-  IconButton,
-  Menu,
   Notice,
   NumberField,
   SelectField,
@@ -25,41 +13,38 @@ import {
   TextArea,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import { FieldName } from '../../../server/src/field-types.ts'
+} from '@vocator/ui-kit';
+
+import { FieldName } from '../../../server/src/field-types.ts';
 import {
   fillable,
   formLimits,
   hasOptions,
   questionsIn,
   ratingStars,
-  unknownOptions,
   type Question,
-  type WithOptions,
-} from '../../../server/src/form-content.ts'
-import { ErrorBoundary } from '../error-boundary.tsx'
-import { changeOption, removeOption, setOptions } from './blocks.ts'
-import type { FormTools } from './form-block.tsx'
-import { MoreDialog } from './more-dialog.tsx'
-import { OptionsSummary } from './options.tsx'
-import { usePluginQuestions } from './plugin-questions.tsx'
-import { useCountryName } from './use-country-name.ts'
-import { useFormFields, type ShownField } from './use-form-fields.ts'
-import { formWords } from './words.ts'
+} from '../../../server/src/form-content.ts';
+import { ErrorBoundary } from '../error-boundary.tsx';
+import type { FormTools } from './form-block.tsx';
+import { MoreDialog } from './more-dialog.tsx';
+import { OptionsSummary } from './options.tsx';
+import { usePluginQuestions } from './plugin-questions.tsx';
+import { useCountryName } from './use-country-name.ts';
+import { useFormFields } from './use-form-fields.ts';
+import { formWords } from './words.ts';
 
 interface Props<B extends Question = Question> {
-  block: B
-  tools: FormTools
+  block: B;
+  tools: FormTools;
 }
 
 /** Everything about a question that is not on the form itself. */
 export function QuestionSettings({ block, tools }: Props) {
-  const text = useWords(formWords)
+  const text = useWords(formWords);
   // One step for Undo while someone types in the same field.
   const change = (next: Partial<Question>) =>
-    tools.change({ ...block, ...next } as Question, `${block.id} ${Object.keys(next)}`)
-  const isHidden = block.type === 'hidden'
+    tools.change({ ...block, ...next } as Question, `${block.id} ${Object.keys(next)}`);
+  const isHidden = block.type === 'hidden';
   return (
     <Stack>
       {!isHidden && (
@@ -117,22 +102,21 @@ export function QuestionSettings({ block, tools }: Props) {
         </MoreDialog>
       )}
     </Stack>
-  )
+  );
 }
 
 const hasPlaceholder = ({ type }: Question) =>
-  ['text', 'long-text', 'email', 'phone', 'number', 'url', 'dropdown'].includes(type)
+  ['text', 'long-text', 'email', 'phone', 'number', 'url', 'dropdown'].includes(type);
 
 /** Of these kinds, only limits are left, and most forms do without. */
-const hasLimits = ({ type }: Question) =>
-  ['text', 'long-text', 'number', 'slider'].includes(type)
+const hasLimits = ({ type }: Question) => ['text', 'long-text', 'number', 'slider'].includes(type);
 
 /** What only this kind of question has. */
 function Kind({ block, tools }: Props) {
-  const text = useWords(formWords)
-  const { number } = useLanguage()
-  const known = usePluginQuestions().find
-  const save = (next: Question, what: string) => tools.change(next, `${block.id} ${what}`)
+  const text = useWords(formWords);
+  const { number } = useLanguage();
+  const known = usePluginQuestions().find;
+  const save = (next: Question, what: string) => tools.change(next, `${block.id} ${what}`);
   switch (block.type) {
     case 'text':
     case 'long-text':
@@ -141,13 +125,11 @@ function Kind({ block, tools }: Props) {
           label={text.maxLength}
           unit={text.characters}
           bad={text.badLength}
-          fits={(value) =>
-            Number.isInteger(value) && value >= 1 && value <= formLimits.length
-          }
+          fits={(value) => Number.isInteger(value) && value >= 1 && value <= formLimits.length}
           value={block.maxLength}
           onChange={(maxLength) => save({ ...block, maxLength }, 'length')}
         />
-      )
+      );
     case 'number':
       return (
         <>
@@ -162,7 +144,7 @@ function Kind({ block, tools }: Props) {
             onChange={(most) => save({ ...block, most }, 'most')}
           />
         </>
-      )
+      );
     case 'slider':
       return (
         <>
@@ -177,22 +159,22 @@ function Kind({ block, tools }: Props) {
             />
           ))}
         </>
-      )
+      );
     case 'rating': {
-      const { least, most } = ratingStars
-      const counts = Array.from({ length: most - least + 1 }, (_, index) => least + index)
+      const { least, most } = ratingStars;
+      const counts = Array.from({ length: most - least + 1 }, (_, index) => least + index);
       return (
         <SelectField
           label={text.starCount}
           options={counts.map((count) => ({ value: String(count), label: number(count) }))}
           value={String(block.most)}
           onChange={(count) => {
-            const most = Number(count)
-            const tooHigh = block.default !== undefined && block.default > most
-            save({ ...block, most, ...(tooHigh && { default: most }) }, '')
+            const most = Number(count);
+            const tooHigh = block.default !== undefined && block.default > most;
+            save({ ...block, most, ...(tooHigh && { default: most }) }, '');
           }}
         />
-      )
+      );
     }
     case 'consent':
       return (
@@ -217,12 +199,14 @@ function Kind({ block, tools }: Props) {
             onChange={({ target }) => save({ ...block, link: target.value || undefined }, 'link')}
           />
         </>
-      )
+      );
     case 'plugin': {
-      const { screen, pluginName } = known(block) ?? {}
-      const name = pluginName ?? (block.pluginName || block.plugin)
-      if (!screen?.Settings) return null
-      const { Settings } = screen
+      const { screen, pluginName } = known(block) ?? {};
+      const name = pluginName ?? (block.pluginName || block.plugin);
+      if (!screen?.Settings) {
+        return null;
+      }
+      const { Settings } = screen;
       return (
         <ErrorBoundary retryOn={block.settings} instead={<p>{text.pluginFailed(name)}</p>}>
           <Settings
@@ -235,24 +219,24 @@ function Kind({ block, tools }: Props) {
             }
           />
         </ErrorBoundary>
-      )
+      );
     }
     default:
-      return null
+      return null;
   }
 }
 
 /** What someone finds filled in already. */
 function Default({ block, tools }: Props) {
-  const text = useWords(formWords)
-  const { locale } = useLanguage()
-  const { countries } = useFormFields()
-  const countryName = useCountryName()
+  const text = useWords(formWords);
+  const { locale } = useLanguage();
+  const { countries } = useFormFields();
+  const countryName = useCountryName();
   const save = (value: unknown) =>
-    tools.change({ ...block, default: value } as Question, `${block.id} default`)
+    tools.change({ ...block, default: value } as Question, `${block.id} default`);
   switch (block.type) {
     case 'plugin':
-      return null
+      return null;
     case 'checkbox':
     case 'consent':
       return (
@@ -268,7 +252,7 @@ function Default({ block, tools }: Props) {
             </Notice>
           )}
         </>
-      )
+      );
     case 'number':
     case 'slider':
     case 'rating':
@@ -279,7 +263,7 @@ function Default({ block, tools }: Props) {
           value={block.default}
           onChange={save}
         />
-      )
+      );
     case 'date':
       return (
         <DateField
@@ -289,7 +273,7 @@ function Default({ block, tools }: Props) {
           value={block.default ?? ''}
           onChange={(day) => save(day || undefined)}
         />
-      )
+      );
     case 'country':
       return (
         <ChoiceField
@@ -303,14 +287,14 @@ function Default({ block, tools }: Props) {
           value={block.default ?? ''}
           onChange={(code) => save(code || undefined)}
         />
-      )
+      );
     case 'dropdown':
     case 'radio':
     case 'checkboxes': {
       // An option without a value cannot be chosen, and two with the same value are one choice.
       const options = [...new Map(block.options.map((option) => [option.value, option])).values()]
         .filter(({ value }) => value)
-        .map(({ value, label }) => ({ value, label: label || value }))
+        .map(({ value, label }) => ({ value, label: label || value }));
       if (block.type === 'checkboxes') {
         return (
           <ChoicesField
@@ -320,7 +304,7 @@ function Default({ block, tools }: Props) {
             values={block.default ?? []}
             onChange={(values) => save(values.length ? values : undefined)}
           />
-        )
+        );
       }
       return (
         <ChoiceField
@@ -329,7 +313,7 @@ function Default({ block, tools }: Props) {
           value={block.default ?? ''}
           onChange={(value) => save(value || undefined)}
         />
-      )
+      );
     }
     case 'long-text':
       return (
@@ -340,7 +324,7 @@ function Default({ block, tools }: Props) {
           value={block.default ?? ''}
           onChange={({ target }) => save(target.value || undefined)}
         />
-      )
+      );
     default:
       return (
         <Field
@@ -350,23 +334,23 @@ function Default({ block, tools }: Props) {
           value={block.default ?? ''}
           onChange={({ target }) => save(target.value || undefined)}
         />
-      )
+      );
   }
 }
 
 /** In the list of contact fields. No field can have this name. */
-const marketing = '*marketing'
+const marketing = '*marketing';
 
 /** Which contact field gets the answer. Only the fields that can hold it. */
 function FieldChoice({ block, tools }: Props) {
-  const text = useWords(formWords)
-  const { fields } = useFormFields()
-  const known = usePluginQuestions().find
-  const types = fillable(block, block.type === 'plugin' ? known(block)?.base : undefined)
-  const chosen = fields.find(({ name }) => name === block.field)
+  const text = useWords(formWords);
+  const { fields } = useFormFields();
+  const known = usePluginQuestions().find;
+  const types = fillable(block, block.type === 'plugin' ? known(block)?.base : undefined);
+  const chosen = fields.find(({ name }) => name === block.field);
   const taken = new Set(
     questionsIn(tools.blocks).flatMap(({ id, field }) => (field && id !== block.id ? [field] : [])),
-  )
+  );
   const options = fields
     .filter(({ type }) => types.includes(type))
     .toSorted((one, other) => Number(other.isStandard) - Number(one.isStandard))
@@ -374,20 +358,22 @@ function FieldChoice({ block, tools }: Props) {
       ...{ value: name, label: title },
       ...{ group: isStandard ? text.standardGroup : text.customGroup },
       detail: taken.has(name) ? text.fieldTaken : undefined,
-    }))
+    }));
   // It stays there to see, also when the field is gone or cannot hold this any more.
-  const isOther = block.field && !options.some(({ value }) => value === block.field)
+  const isOther = block.field && !options.some(({ value }) => value === block.field);
   const other = isOther && {
     value: block.field!,
     label: chosen ? text.fieldOther(chosen.title) : text.fieldGone(block.field!),
-  }
-  const isConsent = block.type === 'consent'
-  const isMarketing = isConsent && block.marketing
+  };
+  const isConsent = block.type === 'consent';
+  const isMarketing = isConsent && block.marketing;
   const choose = (value: string) => {
-    const field = value === marketing ? undefined : value || undefined
-    if (!isConsent) return tools.change({ ...block, field }, '')
-    tools.change({ ...block, field, marketing: value === marketing || undefined }, '')
-  }
+    const field = value === marketing ? undefined : value || undefined;
+    if (!isConsent) {
+      return tools.change({ ...block, field }, '');
+    }
+    tools.change({ ...block, field, marketing: value === marketing || undefined }, '');
+  };
   return (
     <>
       <ChoiceField
@@ -408,16 +394,16 @@ function FieldChoice({ block, tools }: Props) {
         </Notice>
       )}
     </>
-  )
+  );
 }
 
 /** Follows the title until someone chooses a name, and is fixed from the first time it is live. */
 function Name({ block, tools }: Props) {
-  const text = useWords(formWords)
-  const [typed, setTyped] = useState<string>()
-  const isFixed = tools.published.has(block.id)
-  const shown = typed ?? block.name
-  const isBad = typed !== undefined && !FieldName.safeParse(typed).success
+  const text = useWords(formWords);
+  const [typed, setTyped] = useState<string>();
+  const isFixed = tools.published.has(block.id);
+  const shown = typed ?? block.name;
+  const isBad = typed !== undefined && !FieldName.safeParse(typed).success;
   return (
     <div onBlur={() => setTyped(undefined)}>
       <Field
@@ -432,14 +418,14 @@ function Name({ block, tools }: Props) {
         readOnly={isFixed}
         value={shown}
         onChange={({ target }) => {
-          setTyped(target.value)
+          setTyped(target.value);
           if (FieldName.safeParse(target.value).success) {
-            tools.change({ ...block, name: target.value }, `${block.id} name`)
+            tools.change({ ...block, name: target.value }, `${block.id} name`);
           }
         }}
       />
     </div>
-  )
+  );
 }
 
 /** A number that can be below zero or have a fraction. What someone types only counts when it fits. */
@@ -452,19 +438,19 @@ function NumberSetting({
   value,
   onChange,
 }: {
-  label: string
-  unit?: string
-  bad?: string
+  label: string;
+  unit?: string;
+  bad?: string;
   /** It cannot be empty. */
-  isNeeded?: boolean
-  fits?: (value: number) => boolean
-  value?: number
-  onChange: (value?: number) => void
+  isNeeded?: boolean;
+  fits?: (value: number) => boolean;
+  value?: number;
+  onChange: (value?: number) => void;
 }) {
-  const text = useWords(formWords)
-  const [typed, setTyped] = useState<string>()
+  const text = useWords(formWords);
+  const [typed, setTyped] = useState<string>();
   const isGood = (typed: string) =>
-    typed.trim() ? Number.isFinite(Number(typed)) && fits(Number(typed)) : !isNeeded
+    typed.trim() ? Number.isFinite(Number(typed)) && fits(Number(typed)) : !isNeeded;
   return (
     <div onBlur={() => setTyped(undefined)}>
       <NumberField
@@ -473,10 +459,12 @@ function NumberSetting({
         value={typed ?? value ?? ''}
         error={typed !== undefined && !isGood(typed) ? (bad ?? text.badNumber) : undefined}
         onChange={({ target }) => {
-          setTyped(target.value)
-          if (isGood(target.value)) onChange(target.value.trim() ? Number(target.value) : undefined)
+          setTyped(target.value);
+          if (isGood(target.value)) {
+            onChange(target.value.trim() ? Number(target.value) : undefined);
+          }
         }}
       />
     </div>
-  )
+  );
 }

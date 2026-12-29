@@ -1,4 +1,6 @@
-import { PlusIcon, TrashIcon } from '@phosphor-icons/react'
+import { PlusIcon, TrashIcon } from '@phosphor-icons/react';
+import { useMemo } from 'react';
+
 import {
   Button,
   ChoiceField,
@@ -11,8 +13,8 @@ import {
   SelectField,
   TagField,
   useWords,
-} from '@vocator/ui-kit'
-import { useMemo } from 'react'
+} from '@vocator/ui-kit';
+
 import type {
   ColleagueSettings,
   FieldChange,
@@ -23,45 +25,45 @@ import type {
   SegmentSettings,
   SubscriptionSettings,
   TagsSettings,
-} from '../../../server/src/campaign-content.ts'
-import type { FieldValue } from '../../../server/src/field-types.ts'
-import { contactableWords } from '../contacts/contactable-words.ts'
-import { contactWords } from '../contacts/words.ts'
-import { useMergeSources } from '../emails/merge-fields.ts'
-import { ValueField } from '../fields/field-value.tsx'
-import { useFields, type ContactField } from '../fields/use-fields.ts'
-import { actionWords as formWords } from '../forms/action-words.ts'
-import { actionWords } from './action-words.ts'
-import { useCampaign, type OwnTools } from './context.ts'
-import { campaignWords } from './words.ts'
+} from '../../../server/src/campaign-content.ts';
+import type { FieldValue } from '../../../server/src/field-types.ts';
+import { contactableWords } from '../contacts/contactable-words.ts';
+import { contactWords } from '../contacts/words.ts';
+import { useMergeSources } from '../emails/merge-fields.ts';
+import { ValueField } from '../fields/field-value.tsx';
+import { useFields, type ContactField } from '../fields/use-fields.ts';
+import { actionWords as formWords } from '../forms/action-words.ts';
+import { actionWords } from './action-words.ts';
+import { useCampaign, type OwnTools } from './context.ts';
+import { campaignWords } from './words.ts';
 
 interface Props<Settings> {
-  settings: Settings
-  onChange: (change: Partial<Settings>) => void
-  tools: OwnTools
+  settings: Settings;
+  onChange: (change: Partial<Settings>) => void;
+  tools: OwnTools;
 }
 
 const pick = <Key extends string>(words: Record<Key, string>) =>
-  Object.entries<string>(words).map(([value, label]) => ({ value: value as Key, label }))
+  Object.entries<string>(words).map(([value, label]) => ({ value: value as Key, label }));
 const named = (list: { id: string; name: string }[]) =>
-  list.map(({ id, name }) => ({ value: id, label: name }))
+  list.map(({ id, name }) => ({ value: id, label: name }));
 const without = (tags: string[], others: string[]) =>
-  tags.filter((tag) => !others.some((other) => other.toLowerCase() === tag.toLowerCase()))
+  tags.filter((tag) => !others.some((other) => other.toLowerCase() === tag.toLowerCase()));
 
 /** What can be filled in here. The links of an email have no use outside of one. */
 export function useSources() {
-  const { id, isSpam } = useCampaign()
-  const { fields } = useMergeSources({ campaign: id })
+  const { id, isSpam } = useCampaign();
+  const { fields } = useMergeSources({ campaign: id });
   return useMemo(
     () => fields.filter(({ id }) => (isSpam ? id.startsWith('entry:') : !id.startsWith('email:'))),
     [fields, isSpam],
-  )
+  );
 }
 
 /** Every field that a step can change, with the names that each contact has in front. */
 function useChangeable() {
-  const { data } = useFields()
-  const text = useWords(contactWords)
+  const { data } = useFields();
+  const text = useWords(contactWords);
   return useMemo(() => {
     const main = [
       ...[{ name: 'first_name', title: text.firstName, type: 'text' as const }],
@@ -71,12 +73,12 @@ function useChangeable() {
       ...{ ...field, id: field.name, description: '', groupId: '', required: false },
       ...{ isUnique: false, searchable: false, sensitive: false, options: [] },
       ...{ pluginType: null, pluginTitle: null },
-    }))
-    return data && [...main, ...data.fields]
-  }, [data, text])
+    }));
+    return data && [...main, ...data.fields];
+  }, [data, text]);
 }
 
-const isText = (type: ContactField['type']) => type === 'text' || type === 'long-text'
+const isText = (type: ContactField['type']) => type === 'text' || type === 'long-text';
 
 /** What can happen to a field of this type. */
 const waysFor = ({ type, required }: ContactField) =>
@@ -85,32 +87,44 @@ const waysFor = ({ type, required }: ContactField) =>
       (way !== 'add' || type === 'number') &&
       (way !== 'now' || type === 'date' || type === 'date-time') &&
       (way !== 'empty' || !required),
-  )
+  );
 
 function changeOf(field: string, how: FieldChange['how']): FieldChange {
-  if (how === 'text') return { field, how, text: [] }
-  if (how === 'copy') return { field, how, from: '' }
-  if (how === 'add') return { field, how, amount: 1 }
-  if (how === 'now') return { field, how, days: 0 }
-  return how === 'empty' ? { field, how } : { field, how, value: null }
+  if (how === 'text') {
+    return { field, how, text: [] };
+  }
+  if (how === 'copy') {
+    return { field, how, from: '' };
+  }
+  if (how === 'add') {
+    return { field, how, amount: 1 };
+  }
+  if (how === 'now') {
+    return { field, how, days: 0 };
+  }
+  return how === 'empty' ? { field, how } : { field, how, value: null };
 }
 
 /** There is nothing to choose, so it only says what goes with the contact. */
-export const DeleteFields = () => <Notice tone="bad">{useWords(actionWords).deleteText}</Notice>
+export function DeleteFields() {
+  return <Notice tone="bad">{useWords(actionWords).deleteText}</Notice>;
+}
 
 export function ChangeFields({ settings: { changes }, onChange }: Props<FieldsSettings>) {
-  const text = useWords(actionWords)
-  const fields = useChangeable()
-  const sources = useSources()
-  if (!fields) return null
-  const shown = changes.length ? changes : [changeOf('', 'set')]
+  const text = useWords(actionWords);
+  const fields = useChangeable();
+  const sources = useSources();
+  if (!fields) {
+    return null;
+  }
+  const shown = changes.length ? changes : [changeOf('', 'set')];
   const put = (index: number, change: FieldChange) =>
-    onChange({ changes: shown.with(index, change) })
+    onChange({ changes: shown.with(index, change) });
   return (
     <>
       <ul aria-label={text.kinds.fields} className="flex flex-col gap-3">
         {shown.map((change, index) => {
-          const field = fields.find(({ name }) => name === change.field)
+          const field = fields.find(({ name }) => name === change.field);
           return (
             <li key={index} className="flex flex-col gap-4 rounded-control bg-surface-tint p-4">
               <div className="flex items-end gap-2">
@@ -121,11 +135,11 @@ export function ChangeFields({ settings: { changes }, onChange }: Props<FieldsSe
                     options={fields.map(({ name, title }) => ({ value: name, label: title }))}
                     value={field ? change.field : ''}
                     onChange={(name) => {
-                      const next = fields.find((field) => field.name === name)!
+                      const next = fields.find((field) => field.name === name)!;
                       // Another field can have another type, so the value of the last one goes.
                       const how =
-                        waysFor(next).find((way) => way === change.how) ?? waysFor(next)[0]!
-                      put(index, changeOf(name, how))
+                        waysFor(next).find((way) => way === change.how) ?? waysFor(next)[0]!;
+                      put(index, changeOf(name, how));
                     }}
                   />
                 </div>
@@ -145,7 +159,7 @@ export function ChangeFields({ settings: { changes }, onChange }: Props<FieldsSe
                 />
               )}
             </li>
-          )
+          );
         })}
       </ul>
       {shown.length < 20 && (
@@ -161,10 +175,10 @@ export function ChangeFields({ settings: { changes }, onChange }: Props<FieldsSe
         </Button>
       )}
     </>
-  )
+  );
 }
 
-const partsOf = (value: unknown) => (value ? [{ type: 'text' as const, text: String(value) }] : [])
+const partsOf = (value: unknown) => (value ? [{ type: 'text' as const, text: String(value) }] : []);
 
 function OneChange({
   change: given,
@@ -172,18 +186,18 @@ function OneChange({
   sources,
   onChange,
 }: {
-  change: FieldChange
-  field: ContactField
-  sources: { id: string; label: string; group?: string }[]
-  onChange: (change: FieldChange) => void
+  change: FieldChange;
+  field: ContactField;
+  sources: { id: string; label: string; group?: string }[];
+  onChange: (change: FieldChange) => void;
 }) {
-  const text = useWords(actionWords)
-  const ways = waysFor(field)
+  const text = useWords(actionWords);
+  const ways = waysFor(field);
   // Through the API, a text can also be a value without merge tags.
   const change: FieldChange =
     given.how === 'set' && isText(field.type)
       ? { ...{ field: given.field, how: 'text' }, text: partsOf(given.value) }
-      : given
+      : given;
   return (
     <>
       <SelectField
@@ -238,13 +252,13 @@ function OneChange({
           max={1000}
           value={change.days}
           onChange={({ target }) => {
-            const days = Math.trunc(Number(target.value)) || 0
-            onChange({ ...change, days: Math.min(1000, Math.max(-1000, days)) })
+            const days = Math.trunc(Number(target.value)) || 0;
+            onChange({ ...change, days: Math.min(1000, Math.max(-1000, days)) });
           }}
         />
       )}
     </>
-  )
+  );
 }
 
 export function TagsFields({
@@ -252,7 +266,7 @@ export function TagsFields({
   onChange,
   tools: { tags },
 }: Props<TagsSettings>) {
-  const text = useWords(formWords)
+  const text = useWords(formWords);
   return (
     <>
       <TagField
@@ -269,11 +283,11 @@ export function TagsFields({
         onChange={(remove) => onChange({ remove, add: without(add, remove) })}
       />
     </>
-  )
+  );
 }
 
 export function OwnerFields({ settings: { way, users }, onChange, tools }: Props<OwnerSettings>) {
-  const text = useWords(actionWords)
+  const text = useWords(actionWords);
   return (
     <>
       <SelectField
@@ -281,8 +295,8 @@ export function OwnerFields({ settings: { way, users }, onChange, tools }: Props
         options={pick(text.ownerWays)}
         value={way}
         onChange={(way) => {
-          const kept = way === 'none' ? [] : way === 'one' ? users.slice(0, 1) : users
-          onChange({ way: way as OwnerSettings['way'], users: kept })
+          const kept = way === 'none' ? [] : way === 'one' ? users.slice(0, 1) : users;
+          onChange({ way: way as OwnerSettings['way'], users: kept });
         }}
       />
       {way === 'one' && (
@@ -305,7 +319,7 @@ export function OwnerFields({ settings: { way, users }, onChange, tools }: Props
         />
       )}
     </>
-  )
+  );
 }
 
 export function SegmentFields({
@@ -313,7 +327,7 @@ export function SegmentFields({
   onChange,
   tools: { segments },
 }: Props<SegmentSettings>) {
-  const text = useWords(formWords)
+  const text = useWords(formWords);
   return (
     <>
       <SelectField
@@ -335,15 +349,15 @@ export function SegmentFields({
         <Notice title={text.noSegments} />
       )}
     </>
-  )
+  );
 }
 
 export function SubscriptionFields({
   settings: { way, reason = '' },
   onChange,
 }: Props<SubscriptionSettings>) {
-  const text = useWords(actionWords)
-  const { details, reasonHints, ...own } = useWords(contactableWords)
+  const text = useWords(actionWords);
+  const { details, reasonHints, ...own } = useWords(contactableWords);
   return (
     <>
       <SelectField
@@ -362,11 +376,11 @@ export function SubscriptionFields({
         onChange={({ target }) => onChange({ reason: target.value || undefined })}
       />
     </>
-  )
+  );
 }
 
 export function NoteFields({ settings, onChange }: Props<NoteSettings>) {
-  const text = useWords(actionWords)
+  const text = useWords(actionWords);
   return (
     <MergeTextField
       multiline
@@ -376,13 +390,13 @@ export function NoteFields({ settings, onChange }: Props<NoteSettings>) {
       value={settings.text}
       onChange={(text) => onChange({ text })}
     />
-  )
+  );
 }
 
 export function ColleagueFields({ settings, onChange, tools }: Props<ColleagueSettings>) {
-  const text = useWords(actionWords)
-  const { to, user = '', address = '', language } = settings
-  const { isSpam } = useCampaign()
+  const text = useWords(actionWords);
+  const { to, user = '', address = '', language } = settings;
+  const { isSpam } = useCampaign();
   return (
     <>
       <SelectField
@@ -429,7 +443,7 @@ export function ColleagueFields({ settings, onChange, tools }: Props<ColleagueSe
         onChange={(language) => onChange({ language: language as 'en' | 'nl' })}
       />
     </>
-  )
+  );
 }
 
 /** This campaign or another one, for the steps that start and leave one. */
@@ -438,9 +452,9 @@ function WhichCampaign({
   onChange,
   tools: { campaigns },
 }: Props<OtherSettings>) {
-  const text = useWords(actionWords)
-  const { id } = useCampaign()
-  const others = campaigns.filter((campaign) => campaign.id !== id)
+  const text = useWords(actionWords);
+  const { id } = useCampaign();
+  const others = campaigns.filter((campaign) => campaign.id !== id);
   return (
     <>
       <SelectField
@@ -464,11 +478,11 @@ function WhichCampaign({
           <Notice title={text.noCampaigns} />
         ))}
     </>
-  )
+  );
 }
 
 export function StartFields(props: Props<OtherSettings>) {
-  const text = useWords(actionWords)
+  const text = useWords(actionWords);
   return (
     <>
       <WhichCampaign {...props} />
@@ -476,16 +490,16 @@ export function StartFields(props: Props<OtherSettings>) {
         {props.settings.other ? text.startOther : text.startThis} {text.circle}
       </p>
     </>
-  )
+  );
 }
 
 export function LeaveFields(props: Props<OtherSettings>) {
-  const text = useWords(actionWords)
-  const { leaveText } = useWords(campaignWords)
+  const text = useWords(actionWords);
+  const { leaveText } = useWords(campaignWords);
   return (
     <>
       <WhichCampaign {...props} />
       <p className="text-text-muted">{props.settings.other ? text.leaveOther : leaveText}</p>
     </>
-  )
+  );
 }

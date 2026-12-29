@@ -1,4 +1,7 @@
-import { api, MergeFieldsContext, useApi, useUser } from '@vocator/plugin-kit/screen'
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
+
+import { api, MergeFieldsContext, useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -10,58 +13,57 @@ import {
   Tabs,
   toast,
   useWords,
-} from '@vocator/ui-kit'
-import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { hasOtherFields, leavesOf } from '../../../server/src/email-content.ts'
-import { directionOf, type PageContent } from '../../../server/src/page-content.ts'
-import { Discard, type Version } from '../editor/versions.tsx'
+} from '@vocator/ui-kit';
+
+import { hasOtherFields, leavesOf } from '../../../server/src/email-content.ts';
+import { directionOf, type PageContent } from '../../../server/src/page-content.ts';
+import { Discard, type Version } from '../editor/versions.tsx';
 import {
   useDraft,
   type Content as EmailContent,
   type Home,
   type Problem,
-} from '../emails/draft.ts'
-import { Editor } from '../emails/editor.tsx'
-import { InPageContext } from '../emails/in-page.ts'
-import { useMergeSources } from '../emails/merge-fields.ts'
-import { NotSaved, useLeave, useSay } from '../emails/not-saved.tsx'
-import { lastAddress } from '../list-address.ts'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { PageLink } from './address.tsx'
-import { PageMenu } from './page-menu.tsx'
-import { PagePreview } from './page-preview.tsx'
-import { PageSettings } from './page-settings.tsx'
-import { PageStatus } from './pages-page.tsx'
-import { PageViews } from './page-views.tsx'
-import { pageWords, type PageWords } from './words.ts'
+} from '../emails/draft.ts';
+import { Editor } from '../emails/editor.tsx';
+import { InPageContext } from '../emails/in-page.ts';
+import { useMergeSources } from '../emails/merge-fields.ts';
+import { NotSaved, useLeave, useSay } from '../emails/not-saved.tsx';
+import { lastAddress } from '../list-address.ts';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { PageLink } from './address.tsx';
+import { PageMenu } from './page-menu.tsx';
+import { PagePreview } from './page-preview.tsx';
+import { PageSettings } from './page-settings.tsx';
+import { PageViews } from './page-views.tsx';
+import { PageStatus } from './pages-page.tsx';
+import { pageWords, type PageWords } from './words.ts';
 
 interface LandingPage {
-  id: string
-  name: string
-  address: string
-  isHome: boolean
-  publicUrl: string
-  draft: PageContent
-  revision: string
-  published: PageContent | null
-  publishedRevision: string | null
-  problems: Problem[]
+  id: string;
+  name: string;
+  address: string;
+  isHome: boolean;
+  publicUrl: string;
+  draft: PageContent;
+  revision: string;
+  published: PageContent | null;
+  publishedRevision: string | null;
+  problems: Problem[];
 }
 
 const home: Home<PageContent> = {
   path: '/pages',
   load: (id) => api<LandingPage>(`/pages/${id}`),
   toSave: (_name, content) => ({ content }),
-}
+};
 
 export function PagePage() {
-  const own = useWords(words)
-  const { may } = useUser()
-  const { id } = useParams()
-  const page = useApi<LandingPage>(`/pages/${id}`)
-  const { isLoading, fields } = useMergeSources({ inPage: true })
+  const own = useWords(words);
+  const { may } = useUser();
+  const { id } = useParams();
+  const page = useApi<LandingPage>(`/pages/${id}`);
+  const { isLoading, fields } = useMergeSources({ inPage: true });
   if (!page.data || isLoading) {
     return (
       <Page title={own.pages} back={lastAddress('/pages')}>
@@ -69,21 +71,21 @@ export function PagePage() {
           {() => null}
         </Content>
       </Page>
-    )
+    );
   }
-  const Shown = may('pages.edit') ? EditPage : ReadPage
+  const Shown = may('pages.edit') ? EditPage : ReadPage;
   return (
-    <InPageContext value={true}>
+    <InPageContext value>
       <MergeFieldsContext value={fields}>
         <Shown key={id} page={page.data} reload={page.reload} />
       </MergeFieldsContext>
     </InPageContext>
-  )
+  );
 }
 
 interface Props {
-  page: LandingPage
-  reload: () => void
+  page: LandingPage;
+  reload: () => void;
 }
 
 /** Says what this version means for visitors. */
@@ -94,44 +96,44 @@ const explain = (text: PageWords, is: { published: boolean; changed: boolean; li
       ? text.liveOnly
       : is.changed
         ? text.newerText
-        : text.liveText
+        : text.liveText;
 
 /** What someone has to know about the merge tags and the forms on the page. */
 function useExplained() {
-  const { personalText, tryForm } = useWords(pageWords)
+  const { personalText, tryForm } = useWords(pageWords);
   return (text: string, blocks: PageContent['blocks']) =>
     [
       text,
       ...(hasOtherFields(blocks, { ids: new Set(), complete: true }) ? [personalText] : []),
       ...(leavesOf(blocks).some(({ type }) => type === 'form') ? [tryForm] : []),
-    ].join(' ')
+    ].join(' ');
 }
 
-const tabs = ['details', 'editor', 'preview'] as const
-type Tab = (typeof tabs)[number]
+const tabs = ['details', 'editor', 'preview'] as const;
+type Tab = (typeof tabs)[number];
 
 /** The tab and the version are in the address, so Back and a reload keep them. */
 function useView(first: Version) {
-  const [search, setSearch] = useSearchParams()
-  const version = search.get('version')
+  const [search, setSearch] = useSearchParams();
+  const version = search.get('version');
   return {
     tab: tabs.find((tab) => tab === search.get('tab')) ?? 'details',
     which: version === 'live' || version === 'draft' ? version : first,
     go: (tab: Tab, version?: Version) =>
       setSearch({ tab, ...(version && { version }) }, { replace: true }),
-  }
+  };
 }
 
 /** For someone who may only look. */
 function ReadPage({ page, reload }: Props) {
-  const text = useWords(pageWords)
-  const navigate = useNavigate()
-  const explained = useExplained()
-  const { id, name, address, isHome, publicUrl, revision, publishedRevision } = page
-  const published = page.published !== null
-  const { tab, which, go } = useView(published ? 'live' : 'draft')
-  const changed = revision !== publishedRevision
-  const isLive = which === 'live' && published
+  const text = useWords(pageWords);
+  const navigate = useNavigate();
+  const explained = useExplained();
+  const { id, name, address, isHome, publicUrl, revision, publishedRevision } = page;
+  const published = page.published !== null;
+  const { tab, which, go } = useView(published ? 'live' : 'draft');
+  const changed = revision !== publishedRevision;
+  const isLive = which === 'live' && published;
   return (
     <Page
       title={name}
@@ -174,79 +176,87 @@ function ReadPage({ page, reload }: Props) {
         )}
       </Tabs>
     </Page>
-  )
+  );
 }
 
+/**
+ * The page of one landing page: the editor, the settings, the views, the preview and publishing.
+ */
 function EditPage({ page, reload }: Props) {
-  const text = useWords(pageWords)
-  const navigate = useNavigate()
-  const explained = useExplained()
-  const { draft, state } = useDraft(page, home)
-  const { id, name, address, isHome, publicUrl, publishedRevision } = page
-  const { content, problems, status } = state
-  const [asking, setAsking] = useState<'publish' | 'discard'>()
-  const { tab, which, go: show } = useView('draft')
+  const text = useWords(pageWords);
+  const navigate = useNavigate();
+  const explained = useExplained();
+  const { draft, state } = useDraft(page, home);
+  const { id, name, address, isHome, publicUrl, publishedRevision } = page;
+  const { content, problems, status } = state;
+  const [asking, setAsking] = useState<'publish' | 'discard'>();
+  const { tab, which, go: show } = useView('draft');
   /** What was still missing when someone wanted to publish. `round` makes the list come back. */
-  const [wanted, setWanted] = useState<{ problems: Problem[]; round: number }>()
-  const sayBlock = useSay(content.blocks)
-  useLeave(draft)
+  const [wanted, setWanted] = useState<{ problems: Problem[]; round: number }>();
+  const sayBlock = useSay(content.blocks);
+  useLeave(draft);
 
   // The preview shows what the server has.
   useEffect(() => {
-    if (tab === 'preview') void draft.flush()
-  }, [tab, draft])
+    if (tab === 'preview') {
+      void draft.flush();
+    }
+  }, [tab, draft]);
 
-  const published = page.published !== null
+  const published = page.published !== null;
   // While something is not saved, the revision is still the one before it.
-  const changed = state.revision !== publishedRevision || !draft.isSaved()
-  const isLive = which === 'live' && published
+  const changed = state.revision !== publishedRevision || !draft.isSaved();
+  const isLive = which === 'live' && published;
 
   const say = (problem: Problem) =>
     problem.at === 'title'
       ? text.titleEmpty
       : problem.at === 'picture'
         ? text.pictureGone
-        : sayBlock(problem)
+        : sayBlock(problem);
   // Nobody expects that something was deleted, so that is there right away.
   const shown = problems.filter(
-    ({ at, problem }) =>
-      problem === 'gone' || wanted?.problems.some((other) => other.at === at),
-  )
-  const errorOf = (at: string) => shown.filter((problem) => problem.at === at).map(say)[0]
+    ({ at, problem }) => problem === 'gone' || wanted?.problems.some((other) => other.at === at),
+  );
+  const errorOf = (at: string) => shown.filter((problem) => problem.at === at).map(say)[0];
 
   /** The field to go to. It can be on another tab, which has to be there first. */
-  const [aim, setAim] = useState<string>()
+  const [aim, setAim] = useState<string>();
   useEffect(() => {
-    if (aim && goTo(aim)) setAim(undefined)
-  }, [aim, tab])
+    if (aim && goTo(aim)) {
+      setAim(undefined);
+    }
+  }, [aim, tab]);
 
   const change = (change: Partial<PageContent>) =>
-    draft.change({ content: { ...draft.get().content, ...change } })
+    draft.change({ content: { ...draft.get().content, ...change } });
 
   // The editor is the one for emails, which have a few more parts.
-  const { theme, style, blocks } = content
+  const { theme, style, blocks } = content;
   const asEmail = useMemo(
     (): EmailContent => ({ format: 3, subject: [], preview: [], theme, style, blocks }),
     [theme, style, blocks],
-  )
+  );
 
   async function publish() {
-    if (!(await draft.flush())) return
-    const { problems, revision } = draft.get()
+    if (!(await draft.flush())) {
+      return;
+    }
+    const { problems, revision } = draft.get();
     if (problems.length) {
-      return setWanted((before) => ({ problems, round: (before?.round ?? 0) + 1 }))
+      return setWanted((before) => ({ problems, round: (before?.round ?? 0) + 1 }));
     }
     if (revision === publishedRevision) {
-      return void toast({ kind: 'info', title: text.nothingNew })
+      return void toast({ kind: 'info', title: text.nothingNew });
     }
-    setAsking('publish')
+    setAsking('publish');
   }
 
   const done = () => {
-    setAsking(undefined)
-    setWanted(undefined)
-    reload()
-  }
+    setAsking(undefined);
+    setWanted(undefined);
+    reload();
+  };
 
   return (
     <Page
@@ -268,8 +278,8 @@ function EditPage({ page, reload }: Props) {
             beforeCopy={() => draft.flush()}
             onChanged={reload}
             onDeleted={() => {
-              draft.forget()
-              navigate(lastAddress('/pages'))
+              draft.forget();
+              void navigate(lastAddress('/pages'));
             }}
           />
           {published && changed && (
@@ -291,8 +301,8 @@ function EditPage({ page, reload }: Props) {
             text: say(problem),
           }))}
           onGo={(field) => {
-            show(['title', 'picture'].includes(field) ? 'details' : 'editor')
-            setAim(field)
+            show(['title', 'picture'].includes(field) ? 'details' : 'editor');
+            setAim(field);
           }}
         />
       )}
@@ -350,7 +360,7 @@ function EditPage({ page, reload }: Props) {
         />
       )}
     </Page>
-  )
+  );
 }
 
 function Publish({
@@ -359,20 +369,20 @@ function Publish({
   onClose,
   onDone,
 }: {
-  page: LandingPage
-  revision: string
-  onClose: () => void
-  onDone: () => void
+  page: LandingPage;
+  revision: string;
+  onClose: () => void;
+  onDone: () => void;
 }) {
-  const text = useWords(pageWords)
-  const own = useWords(words)
-  const { busy, run, problem } = useTask()
+  const text = useWords(pageWords);
+  const own = useWords(words);
+  const { busy, run, problem } = useTask();
   const publish = () =>
     run(async () => {
-      await api(`/pages/${id}/publish`, { json: { revision } })
-      toast({ title: text.published })
-      onDone()
-    })
+      await api(`/pages/${id}/publish`, { json: { revision } });
+      toast({ title: text.published });
+      onDone();
+    });
   return (
     <Dialog
       open
@@ -399,5 +409,5 @@ function Publish({
       )}
       {problem && <p className="text-danger">{problem}</p>}
     </Dialog>
-  )
+  );
 }

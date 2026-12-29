@@ -56,9 +56,9 @@ const en = {
     count === 1
       ? '1 run is at the end, and still in it'
       : `${shown} runs are at the end, and still in it`,
-}
+};
 
-export type ResultWords = typeof en
+export type ResultWords = typeof en;
 const nl: ResultWords = {
   period: 'Doorlopen die begonnen in',
   periods: { 7: '7 dagen', 30: '30 dagen', all: 'Altijd' },
@@ -115,6 +115,6 @@ const nl: ResultWords = {
     count === 1
       ? '1 doorloop is aan het einde, en zit er nog in'
       : `${shown} doorlopen zijn aan het einde, en zitten er nog in`,
-}
+};
 
-export const resultWords = { en, nl }
+export const resultWords = { en, nl };

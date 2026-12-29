@@ -1,4 +1,6 @@
-import { api, ApiError, callApi } from '@vocator/plugin-kit/screen'
+import { useEffect, useRef, useState } from 'react';
+
+import { api, ApiError, callApi } from '@vocator/plugin-kit/screen';
 import {
   Button,
   ChoicesField,
@@ -9,17 +11,17 @@ import {
   toast,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useEffect, useRef, useState } from 'react'
-import { exportWords } from '../contacts/export-words.ts'
-import { saveFile, today } from '../save-file.ts'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { entryWords } from './entry-words.ts'
+} from '@vocator/ui-kit';
+
+import { exportWords } from '../contacts/export-words.ts';
+import { saveFile, today } from '../save-file.ts';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { entryWords } from './entry-words.ts';
 
 interface Column {
-  id: string
-  title: string
+  id: string;
+  title: string;
 }
 
 /** Chooses what goes in a file with the entries of the list, and downloads it. */
@@ -32,57 +34,59 @@ export function ExportEntries({
   search,
   onClose,
 }: {
-  form: string
-  name: string
-  total: number
+  form: string;
+  name: string;
+  total: number;
   /** Everything that can go in the file. */
-  columns: Column[]
+  columns: Column[];
   /** The columns of the list. */
-  shown: string[]
-  search: Record<string, unknown>
-  onClose: () => void
+  shown: string[];
+  search: Record<string, unknown>;
+  onClose: () => void;
 }) {
-  const text = useWords(entryWords)
-  const files = useWords(exportWords)
-  const own = useWords(words)
-  const { number } = useLanguage()
-  const { busy, run, problem } = useTask()
-  const [chosen, setChosen] = useState(() => ['sent', ...shown])
-  const [tried, setTried] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  const columns = possible.filter(({ id }) => chosen.includes(id))
-  const everything = columns.length === possible.length
-  const [stop] = useState(() => new AbortController())
+  const text = useWords(entryWords);
+  const files = useWords(exportWords);
+  const own = useWords(words);
+  const { number } = useLanguage();
+  const { busy, run, problem } = useTask();
+  const [chosen, setChosen] = useState(() => ['sent', ...shown]);
+  const [tried, setTried] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const columns = possible.filter(({ id }) => chosen.includes(id));
+  const everything = columns.length === possible.length;
+  const [stop] = useState(() => new AbortController());
   // Closing the dialog also stops the download. React runs this twice while developing.
-  const here = useRef(false)
+  const here = useRef(false);
   useEffect(() => {
-    here.current = true
+    here.current = true;
     return () => {
-      here.current = false
-      setTimeout(() => here.current || stop.abort())
-    }
-  }, [stop])
+      here.current = false;
+      setTimeout(() => here.current || stop.abort());
+    };
+  }, [stop]);
 
   function download() {
     if (!columns.length) {
-      setTried(true)
-      return box.current?.querySelector('button')?.focus()
+      setTried(true);
+      return box.current?.querySelector('button')?.focus();
     }
-    const count = number(total)
-    const reason = { text: text.downloadReason(total, count), action: text.download(total, count) }
-    const json = { ...search, columns, yes: text.yes, no: text.no }
+    const count = number(total);
+    const reason = { text: text.downloadReason(total, count), action: text.download(total, count) };
+    const json = { ...search, columns, yes: text.yes, no: text.no };
     void run(async () => {
       const response = await callApi(`/forms/${form}/entries/export`, {
         ...{ json, reason, signal: stop.signal },
-      })
+      });
       const file = await response.blob().catch(() => {
-        throw new ApiError(files.failed, 0)
-      })
-      if (stop.signal.aborted) return
-      saveFile(file, `${name} ${today()}.csv`)
-      toast({ title: files.done })
-      onClose()
-    })
+        throw new ApiError(files.failed, 0);
+      });
+      if (stop.signal.aborted) {
+        return;
+      }
+      saveFile(file, `${name} ${today()}.csv`);
+      toast({ title: files.done });
+      onClose();
+    });
   }
 
   return (
@@ -125,11 +129,11 @@ export function ExportEntries({
         <p className="text-text-muted">{text.exportHint}</p>
       </Stack>
     </Dialog>
-  )
+  );
 }
 
 /** What most people choose. The API takes any number of days. */
-const usualDays = [30, 90, 180, 365, 730]
+const usualDays = [30, 90, 180, 365, 730];
 
 /** After how many days the entries of a form are deleted. */
 export function KeepEntries({
@@ -138,22 +142,22 @@ export function KeepEntries({
   onClose,
   onDone,
 }: {
-  form: string
-  days: number | null
-  onClose: () => void
-  onDone: () => void
+  form: string;
+  days: number | null;
+  onClose: () => void;
+  onDone: () => void;
 }) {
-  const text = useWords(entryWords)
-  const own = useWords(words)
-  const { busy, run, problem } = useTask()
-  const [days, setDays] = useState(first)
-  const all = [...new Set([...usualDays, ...(first ? [first] : [])])].sort((a, b) => a - b)
+  const text = useWords(entryWords);
+  const own = useWords(words);
+  const { busy, run, problem } = useTask();
+  const [days, setDays] = useState(first);
+  const all = [...new Set([...usualDays, ...(first ? [first] : [])])].sort((a, b) => a - b);
   const save = () =>
     run(async () => {
-      await api(`/forms/${form}/entries/keep`, { method: 'PUT', json: { days } })
-      toast({ title: text.keepDone })
-      onDone()
-    })
+      await api(`/forms/${form}/entries/keep`, { method: 'PUT', json: { days } });
+      toast({ title: text.keepDone });
+      onDone();
+    });
   return (
     <Dialog
       open
@@ -183,5 +187,5 @@ export function KeepEntries({
         />
       </Stack>
     </Dialog>
-  )
+  );
 }

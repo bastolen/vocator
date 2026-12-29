@@ -1,4 +1,4 @@
-import type { Network, Social } from '../email-content.ts'
+import type { Network, Social } from '../email-content.ts';
 import {
   goodLink,
   only,
@@ -7,19 +7,19 @@ import {
   writeSides,
   type Drawing,
   type Node,
-} from '../email-render.ts'
-import { iconPath, sizesOf } from './social-icon.ts'
+} from '../email-render.ts';
+import { iconPath, sizesOf } from './social-icon.ts';
 
 /** The icons come from this Vocator. MJML would take them from its own website. */
 export function drawSocial(block: Social, drawing: Drawing): Node {
-  const { final, words, box, side, pixelsHigh, safe, rightToLeft, media, css } = drawing
-  const { named } = block
-  const { size, gap, toName } = sizesOf(block)
-  const half = gap / 2
-  const { start, end, ...padding } = final.padding!
-  const { 'letter-spacing': spacing, 'text-transform': transform, ...allowed } = words
-  const extra = writeCss(only({ 'letter-spacing': spacing, 'text-transform': transform }))
-  const src = (network: Network) => safe(media.publicUrl + iconPath(network, final.background!))
+  const { final, words, box, side, pixelsHigh, safe, rightToLeft, media, css } = drawing;
+  const { named } = block;
+  const { size, gap, toName } = sizesOf(block);
+  const half = gap / 2;
+  const { start, end, ...padding } = final.padding!;
+  const { 'letter-spacing': spacing, 'text-transform': transform, ...allowed } = words;
+  const extra = writeCss(only({ 'letter-spacing': spacing, 'text-transform': transform }));
+  const src = (network: Network) => safe(media.publicUrl + iconPath(network, final.background!));
   return {
     tagName: 'mj-social',
     attributes: {
@@ -43,21 +43,21 @@ export function drawSocial(block: Social, drawing: Drawing): Node {
       ),
     },
     children: block.links.map((one) => {
-      const link = goodLink(one)
-      const name = safe(one.name.trim())
+      const link = goodLink(one);
+      const name = safe(one.name.trim());
       return {
         tagName: 'mj-social-element',
         attributes: { src: src(one.network), alt: name, ...(link && { href: safe(link) }) },
         ...(named && { content: extra ? `<span style="${extra}">${name}</span>` : name }),
-      }
+      };
     }),
-  }
+  };
 }
 
 export const plainSocial = ({ links }: Social, tag: (link: string) => string) =>
   links
     .flatMap((one) => {
-      const link = goodLink(one)
-      return link ? [[one.name.trim(), tag(link)].filter(Boolean).join(': ')] : []
+      const link = goodLink(one);
+      return link ? [[one.name.trim(), tag(link)].filter(Boolean).join(': ')] : [];
     })
-    .join('\n')
+    .join('\n');

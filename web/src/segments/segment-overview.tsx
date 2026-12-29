@@ -1,8 +1,10 @@
-import { useApi } from '@vocator/plugin-kit/screen'
-import { Button, Content, Empty, Line, useLanguage, useWords } from '@vocator/ui-kit'
-import { FunnelSimpleIcon } from '@phosphor-icons/react'
-import type { Segment } from './use-segments.ts'
-import { segmentWords } from './words.ts'
+import { FunnelSimpleIcon } from '@phosphor-icons/react';
+
+import { useApi } from '@vocator/plugin-kit/screen';
+import { Button, Content, Empty, Line, useLanguage, useWords } from '@vocator/ui-kit';
+
+import type { Segment } from './use-segments.ts';
+import { segmentWords } from './words.ts';
 
 /** How many people were in it over time, and how many joined and left. */
 export function SegmentOverview({
@@ -10,14 +12,14 @@ export function SegmentOverview({
   mayEdit,
   onRules,
 }: {
-  segment: Segment
-  mayEdit: boolean
+  segment: Segment;
+  mayEdit: boolean;
   /** Goes to the rules. */
-  onRules: () => void
+  onRules: () => void;
 }) {
-  const text = useWords(segmentWords)
-  const isNew = !segment.updatedAt && segment.people === 0
-  const hasRules = !segment.rules || segment.rules.rules.length > 0
+  const text = useWords(segmentWords);
+  const isNew = !segment.updatedAt && segment.people === 0;
+  const hasRules = !segment.rules || segment.rules.rules.length > 0;
   return (
     <section className="flex flex-col gap-3">
       <h2 className="text-lead font-semibold">{text.overTime}</h2>
@@ -33,24 +35,28 @@ export function SegmentOverview({
         <OverTime key={`${segment.people} ${segment.updatedAt}`} segment={segment} />
       )}
     </section>
-  )
+  );
 }
 
 interface History {
-  unit: 'hour' | 'day' | 'week' | 'month'
-  points: { at: string; people: number; joined: number; left: number }[]
+  unit: 'hour' | 'day' | 'week' | 'month';
+  points: { at: string; people: number; joined: number; left: number }[];
 }
 
 function OverTime({ segment }: { segment: Segment }) {
-  const text = useWords(segmentWords)
-  const { number, date } = useLanguage()
-  const history = useApi<History>(`/segments/${segment.id}/history`)
+  const text = useWords(segmentWords);
+  const { number, date } = useLanguage();
+  const history = useApi<History>(`/segments/${segment.id}/history`);
   function period(unit: History['unit'], at: string) {
-    if (unit === 'month') return date(at, { month: 'long', year: 'numeric' })
-    const day = { day: 'numeric', month: 'short' } as const
-    if (unit === 'hour') return date(at, { ...day, hour: '2-digit', minute: '2-digit' })
-    const shown = date(at, { ...day, year: 'numeric' })
-    return unit === 'week' ? text.weekOf(shown) : shown
+    if (unit === 'month') {
+      return date(at, { month: 'long', year: 'numeric' });
+    }
+    const day = { day: 'numeric', month: 'short' } as const;
+    if (unit === 'hour') {
+      return date(at, { ...day, hour: '2-digit', minute: '2-digit' });
+    }
+    const shown = date(at, { ...day, year: 'numeric' });
+    return unit === 'week' ? text.weekOf(shown) : shown;
   }
   return (
     <Content {...history} kind="text">
@@ -66,5 +72,5 @@ function OverTime({ segment }: { segment: Segment }) {
         />
       )}
     </Content>
-  )
+  );
 }

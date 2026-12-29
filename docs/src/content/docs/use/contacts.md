@@ -15,12 +15,12 @@ Choose **New contact**. A contact needs an email address or an external ID. The 
 The form has an address of its own, `/auth/contacts/new`, so you can bookmark it or send it to a colleague. When you
 close it, you are back in the list as it was. Vocator asks first when you typed something.
 
-| Field | What it is for |
-| --- | --- |
-| **First name** and **Last name** | How the person is called |
-| **Email** | Vocator saves it in small letters |
-| **Phone** | You can write it as you like. Searching also works without the spaces |
-| **External ID** | The number or code of the person in another system, such as a customer number |
+| Field                            | What it is for                                                                |
+| -------------------------------- | ----------------------------------------------------------------------------- |
+| **First name** and **Last name** | How the person is called                                                      |
+| **Email**                        | Vocator saves it in small letters                                             |
+| **Phone**                        | You can write it as you like. Searching also works without the spaces         |
+| **External ID**                  | The number or code of the person in another system, such as a customer number |
 
 Below these are the [contact fields](contact-fields.md) that your team added.
 

@@ -1,87 +1,91 @@
-import type { Database, PluginContext } from '@vocator/plugin-kit/server'
-import express, { Router, type Request, type RequestHandler } from 'express'
-import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
-import { z } from 'zod'
-import { record, type Kind } from './activity.ts'
-import { newContent, Words, type Content } from './email-content.ts'
-import { fillHtml, render } from './email-render.ts'
-import { fail, isTaken } from './errors.ts'
-import { guard } from './guards.ts'
-import { ownLook, type Theme } from './email-style.ts'
-import { lookOf, vocatorLook } from './form-style.ts'
-import { previewHeaders } from './headers.ts'
-import { readContent, withPatterns } from './patterns.ts'
-import { notAllowed } from './permissions.ts'
-import { picturesOf } from './pictures.ts'
-import type { Maker } from './plugin-blocks.ts'
-import type { Plugin } from './plugins.ts'
-import { mostBytes, prepare, readTheme, type ReadTheme } from './theme-file.ts'
-import { writeZip } from './zip.ts'
+import express, { Router, type Request, type RequestHandler } from 'express';
+import { sql, type ColumnType, type Generated, type Kysely } from 'kysely';
+import { z } from 'zod';
+
+import type { Database, PluginContext } from '@vocator/plugin-kit/server';
+
+import { record, type Kind } from './activity.ts';
+import { newContent, Words, type Content } from './email-content.ts';
+import { fillHtml, render } from './email-render.ts';
+import { ownLook, type Theme } from './email-style.ts';
+import { fail, isTaken } from './errors.ts';
+import { lookOf, vocatorLook } from './form-style.ts';
+import { guard } from './guards.ts';
+import { previewHeaders } from './headers.ts';
+import { readContent, withPatterns } from './patterns.ts';
+import { notAllowed } from './permissions.ts';
+import { picturesOf } from './pictures.ts';
+import type { Maker } from './plugin-blocks.ts';
+import type { Plugin } from './plugins.ts';
+import { mostBytes, prepare, readTheme, type ReadTheme } from './theme-file.ts';
+import { writeZip } from './zip.ts';
 
 /** Everything that an email needs from its theme. */
 export interface UsedTheme {
-  theme: Theme
-  css: string
+  theme: Theme;
+  css: string;
 }
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
     themes: {
-      id: Generated<string>
-      name: string
-      theme: Theme
-      css: string
-      file: Buffer
-      isDefault: Generated<boolean>
-      createdAt: Generated<Date>
-      changedBy: string | null
-      changedAt: Generated<Date>
-      deletedAt: ColumnType<Date | null, never, Date | null>
+      id: Generated<string>;
+      name: string;
+      theme: Theme;
+      css: string;
+      file: Buffer;
+      isDefault: Generated<boolean>;
+      createdAt: Generated<Date>;
+      changedBy: string | null;
+      changedAt: Generated<Date>;
+      deletedAt: ColumnType<Date | null, never, Date | null>;
       /** The plugin that brought it, and its folder there: `hello:harbor`. */
-      plugin: string | null
-    }
+      plugin: string | null;
+    };
     emailTemplates: {
-      id: Generated<string>
-      themeId: string | null
-      name: string
-      content: Content
-      createdBy: string | null
-      createdAt: Generated<Date>
-    }
+      id: Generated<string>;
+      themeId: string | null;
+      name: string;
+      content: Content;
+      createdBy: string | null;
+      createdAt: Generated<Date>;
+    };
   }
 }
 
-const Id = z.object({ id: z.uuid() })
-const Default = z.object({ id: z.uuid().nullable() })
+const Id = z.object({ id: z.uuid() });
+const Default = z.object({ id: z.uuid().nullable() });
 const NewTemplate = z.object({
   email: z.uuid(),
   name: Words(200).pipe(z.string().trim().min(1)),
   /** What someone has on their screen, so nobody saves what they did not see. */
   revision: z.string().max(32).optional(),
-})
+});
 
 interface Options {
-  db: Kysely<Database>
-  allow: PluginContext['allow']
+  db: Kysely<Database>;
+  allow: PluginContext['allow'];
 }
 
 /** Whoever works with emails, landing pages or forms needs the themes too. */
 const reader = guard(({ user }) => {
-  const needed = ['emails.view', 'pages.view', 'forms.view', 'themes.manage']
-  if (!needed.some(user.may)) throw notAllowed()
-})
+  const needed = ['emails.view', 'pages.view', 'forms.view', 'themes.manage'];
+  if (!needed.some(user.may)) {
+    throw notAllowed();
+  }
+});
 
 /** Only after the permission, so nobody else can send something this large. */
-const zipFile: RequestHandler = express.raw({ type: 'application/zip', limit: mostBytes })
+const zipFile: RequestHandler = express.raw({ type: 'application/zip', limit: mostBytes });
 
 /** The routes of themes, at `/auth/api/themes`. */
 export function themesRouter({ db, allow, plugins }: Options & { plugins: Plugin[] }) {
-  const router = Router()
+  const router = Router();
 
   /** Who brought a theme, for the screen. */
   function pluginOf(plugin: string | null) {
-    const found = plugin && plugins.find(({ id }) => id === plugin.split(':')[0])
-    return found ? { title: found.title, titles: found.titles } : null
+    const found = plugin && plugins.find(({ id }) => id === plugin.split(':')[0]);
+    return found ? { title: found.title, titles: found.titles } : null;
   }
 
   /** What someone can choose from, and the templates that people saved themselves. */
@@ -108,7 +112,7 @@ export function themesRouter({ db, allow, plugins }: Options & { plugins: Plugin
       )
       .where('deletedAt', 'is', null)
       .orderBy((row) => row.fn('lower', ['themes.name']))
-      .execute()
+      .execute();
     const templates = await db
       .selectFrom('emailTemplates')
       .leftJoin('themes', (join) =>
@@ -119,14 +123,14 @@ export function themesRouter({ db, allow, plugins }: Options & { plugins: Plugin
       .select(['themes.name as theme', 'themes.id as usedId', 'users.name as maker'])
       .select(sql<boolean>`themes.deleted_at is not null`.as('isDeleted'))
       .orderBy((row) => row.fn('lower', ['emailTemplates.name']))
-      .execute()
+      .execute();
     const own = {
       ...{ id: null, theme: ownLook, changedAt: null, changedBy: null, plugin: null },
       isDefault: !themes.some(({ isDefault }) => isDefault),
       emails: await countPlain('emails'),
       pages: await countPlain('pages'),
       forms: await countPlain('forms'),
-    }
+    };
     response.json({
       themes: [own, ...themes].map((theme) => ({
         ...theme,
@@ -145,46 +149,46 @@ export function themesRouter({ db, allow, plugins }: Options & { plugins: Plugin
           mayDelete:
             user.may('themes.manage') || (user.may('emails.edit') && createdBy === user.id),
         })),
-    })
-  })
+    });
+  });
 
   async function countPlain(kind: 'emails' | 'pages' | 'forms') {
     const { count } = await db
       .selectFrom(kind)
       .select(sql<number>`count(*)::int`.as('count'))
       .where(sql`draft->>'theme'`, 'is', null)
-      .executeTakeFirstOrThrow()
-    return count
+      .executeTakeFirstOrThrow();
+    return count;
   }
 
   router.post('/', allow('themes.manage'), zipFile, async (request, response) => {
-    const { file, ...read } = await readFile(request)
+    const { file, ...read } = await readFile(request);
     const id = await save(async (transaction) => {
       const { id } = await transaction
         .insertInto('themes')
         .values({ ...columns(read), file, changedBy: request.user.id })
         .returning('id')
-        .executeTakeFirstOrThrow()
-      await addContents(transaction, id, read)
-      await write(transaction, request, 'theme.added', { id, name: read.theme.name })
-      return id
-    })
-    response.status(201).json({ id })
-  })
+        .executeTakeFirstOrThrow();
+      await addContents(transaction, id, read);
+      await write(transaction, request, 'theme.added', { id, name: read.theme.name });
+      return id;
+    });
+    response.status(201).json({ id });
+  });
 
   // Before the routes with an id. Without an id, it is the look of Vocator itself.
   router.put('/default', allow('themes.manage'), async (request, response) => {
-    const { id } = Default.parse(request.body)
+    const { id } = Default.parse(request.body);
     await db.transaction().execute(async (transaction) => {
       // Two people who choose at once wait for each other, because only one theme can have it.
-      await sql`lock table themes in share row exclusive mode`.execute(transaction)
+      await sql`lock table themes in share row exclusive mode`.execute(transaction);
       const old = await transaction
         .updateTable('themes')
         .set({ isDefault: false })
         .where('isDefault', '=', true)
         .returning('id')
-        .executeTakeFirst()
-      let name = ownLook.name
+        .executeTakeFirst();
+      let { name } = ownLook;
       if (id) {
         const theme = await transaction
           .updateTable('themes')
@@ -192,52 +196,60 @@ export function themesRouter({ db, allow, plugins }: Options & { plugins: Plugin
           .where('id', '=', id)
           .where('deletedAt', 'is', null)
           .returning('name')
-          .executeTakeFirst()
-        if (!theme) throw noTheme()
-        name = theme.name
+          .executeTakeFirst();
+        if (!theme) {
+          throw noTheme();
+        }
+        name = theme.name;
       }
-      if ((old?.id ?? null) === id) return
-      await write(transaction, request, 'theme.default', { ...(id && { id }), name })
-    })
-    response.json({ id })
-  })
+      if ((old?.id ?? null) === id) {
+        return;
+      }
+      await write(transaction, request, 'theme.default', { ...(id && { id }), name });
+    });
+    response.json({ id });
+  });
 
   // For whoever starts to design one.
   router.get('/own/file', allow('themes.manage'), (_request, response) => {
-    const json = JSON.stringify(ownLook, null, 2)
-    response.attachment('Vocator.zip').send(writeZip({ 'theme.json': `${json}\n` }))
-  })
+    const json = JSON.stringify(ownLook, null, 2);
+    response.attachment('Vocator.zip').send(writeZip({ 'theme.json': `${json}\n` }));
+  });
 
   /** Also a deleted one, for the emails that still have it. */
   router.get('/:id', reader, async (request, response) => {
-    const { id } = Id.parse(request.params)
+    const { id } = Id.parse(request.params);
     const found = await db
       .selectFrom('themes')
       .select(['id', 'theme', 'css', 'deletedAt'])
       .where('id', '=', id)
-      .executeTakeFirst()
-    if (!found) throw noTheme()
-    const { deletedAt, ...theme } = found
-    response.json({ ...theme, deleted: deletedAt !== null })
-  })
+      .executeTakeFirst();
+    if (!found) {
+      throw noTheme();
+    }
+    const { deletedAt, ...theme } = found;
+    response.json({ ...theme, deleted: deletedAt !== null });
+  });
 
   router.get('/:id/file', allow('themes.manage'), async (request, response) => {
-    const { id } = Id.parse(request.params)
+    const { id } = Id.parse(request.params);
     const theme = await db
       .selectFrom('themes')
       .select(['name', 'file'])
       .where('id', '=', id)
       .where('deletedAt', 'is', null)
-      .executeTakeFirst()
-    if (!theme) throw noTheme()
-    const name = theme.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'theme'
-    response.attachment(`${name}.zip`).type('application/zip').send(theme.file)
-  })
+      .executeTakeFirst();
+    if (!theme) {
+      throw noTheme();
+    }
+    const name = theme.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'theme';
+    response.attachment(`${name}.zip`).type('application/zip').send(theme.file);
+  });
 
   /** Drafts follow the new one. Published versions and emails from its old templates stay. */
   router.put('/:id', allow('themes.manage'), zipFile, async (request, response) => {
-    const { id } = Id.parse(request.params)
-    const { file, ...read } = await readFile(request)
+    const { id } = Id.parse(request.params);
+    const { file, ...read } = await readFile(request);
     await save(async (transaction) => {
       const old = await transaction
         .selectFrom('themes')
@@ -245,29 +257,33 @@ export function themesRouter({ db, allow, plugins }: Options & { plugins: Plugin
         .where('id', '=', id)
         .where('deletedAt', 'is', null)
         .forUpdate()
-        .executeTakeFirst()
-      if (!old) throw noTheme()
-      if (old.plugin) throw ofPlugin()
+        .executeTakeFirst();
+      if (!old) {
+        throw noTheme();
+      }
+      if (old.plugin) {
+        throw ofPlugin();
+      }
       await transaction
         .updateTable('themes')
         .set({ ...columns(read), file, changedBy: request.user.id, changedAt: sql`now()` })
         .where('id', '=', id)
-        .execute()
-      await removeContents(transaction, id)
-      await addContents(transaction, id, read)
-      const { name } = read.theme
-      const details = old.name !== name ? { name: [old.name, name] } : {}
-      await write(transaction, request, 'theme.replaced', { id, name }, details)
-    })
-    response.json({ id })
-  })
+        .execute();
+      await removeContents(transaction, id);
+      await addContents(transaction, id, read);
+      const { name } = read.theme;
+      const details = old.name !== name ? { name: [old.name, name] } : {};
+      await write(transaction, request, 'theme.replaced', { id, name }, details);
+    });
+    response.json({ id });
+  });
 
   /**
    * An email never changes because someone deletes its theme. So a theme that is still used stays
    * in the table, where nobody can choose it any more.
    */
   router.delete('/:id', allow('themes.manage'), async (request, response) => {
-    const { id } = Id.parse(request.params)
+    const { id } = Id.parse(request.params);
     await db.transaction().execute(async (transaction) => {
       const theme = await transaction
         .updateTable('themes')
@@ -275,92 +291,109 @@ export function themesRouter({ db, allow, plugins }: Options & { plugins: Plugin
         .where('id', '=', id)
         .where('deletedAt', 'is', null)
         .returning(['name', 'plugin'])
-        .executeTakeFirst()
-      if (!theme) return
-      if (theme.plugin) throw ofPlugin()
-      await removeContents(transaction, id)
-      await removeUnused(transaction)
-      await write(transaction, request, 'theme.deleted', { id, name: theme.name })
-    })
-    response.json({ id })
-  })
+        .executeTakeFirst();
+      if (!theme) {
+        return;
+      }
+      if (theme.plugin) {
+        throw ofPlugin();
+      }
+      await removeContents(transaction, id);
+      await removeUnused(transaction);
+      await write(transaction, request, 'theme.deleted', { id, name: theme.name });
+    });
+    response.json({ id });
+  });
 
   /** Two themes with the same name would look the same in a list. */
   async function save<T>(work: (transaction: Kysely<Database>) => Promise<T>) {
     try {
-      return await db.transaction().execute(work)
+      return await db.transaction().execute(work);
     } catch (error) {
-      if (!isTaken(error)) throw error
-      throw fail(409, 'There is already a theme with this name.', 'theme-exists')
+      if (!isTaken(error)) {
+        throw error;
+      }
+      throw fail(409, 'There is already a theme with this name.', 'theme-exists');
     }
   }
 
-  return router
+  return router;
 }
 
 /** The routes of templates, at `/auth/api/templates`. The list is with the themes. */
 export function templatesRouter({ db, allow, maker }: Options & { maker: Maker }) {
-  const router = Router()
+  const router = Router();
 
   // A page of its own, for in a frame. It is for nobody yet, so fields have their fallbacks.
   router.get('/:id/preview', reader, async (request, response) => {
-    const { id } = Id.parse(request.params)
-    const content = await withPatterns(db, (await startContent(db, id)).content)
-    const { theme, css } = await themeOf(db, content)
-    const pictures = await picturesOf(db, content)
-    const { html } = await render(content, { ...theme, css }, { ...maker, pictures })
-    response.set(previewHeaders).type('html').send(fillHtml(html, {}))
-  })
+    const { id } = Id.parse(request.params);
+    const content = await withPatterns(db, (await startContent(db, id)).content);
+    const { theme, css } = await themeOf(db, content);
+    const pictures = await picturesOf(db, content);
+    const { html } = await render(content, { ...theme, css }, { ...maker, pictures });
+    response.set(previewHeaders).type('html').send(fillHtml(html, {}));
+  });
 
   /** Saves the draft of an email to start others from. */
   router.post('/', allow('emails.edit'), async (request, response) => {
-    const { email: emailId, name, revision } = NewTemplate.parse(request.body)
+    const { email: emailId, name, revision } = NewTemplate.parse(request.body);
     const id = await db.transaction().execute(async (transaction) => {
       const email = await transaction
         .selectFrom('emails')
         .select(['name', 'draft', 'revision'])
         .where('id', '=', emailId)
-        .executeTakeFirst()
-      if (!email) throw fail(404, 'This email does not exist.', 'no-email')
-      if (revision && revision !== email.revision)
-        throw fail(409, 'Someone else changed this draft.', 'draft-changed')
+        .executeTakeFirst();
+      if (!email) {
+        throw fail(404, 'This email does not exist.', 'no-email');
+      }
+      if (revision && revision !== email.revision) {
+        throw fail(409, 'Someone else changed this draft.', 'draft-changed');
+      }
       const { id } = await transaction
         .insertInto('emailTemplates')
         .values({ name, content: email.draft, createdBy: request.user.id })
         .returning('id')
         .executeTakeFirstOrThrow()
         .catch((error) => {
-          if (!isTaken(error)) throw error
-          throw fail(409, 'There is already a template with this name.', 'template-exists')
-        })
-      await write(transaction, request, 'template.made', { id, name }, { copyOf: email.name })
-      return id
-    })
-    response.status(201).json({ id })
-  })
+          if (!isTaken(error)) {
+            throw error;
+          }
+          throw fail(409, 'There is already a template with this name.', 'template-exists');
+        });
+      await write(transaction, request, 'template.made', { id, name }, { copyOf: email.name });
+      return id;
+    });
+    response.status(201).json({ id });
+  });
 
   const mayDelete = guard(({ user }) => {
-    if (!user.may('emails.edit') && !user.may('themes.manage')) throw notAllowed()
-  })
+    if (!user.may('emails.edit') && !user.may('themes.manage')) {
+      throw notAllowed();
+    }
+  });
   /** Of someone else, only for whoever manages themes. Those of a theme go with the theme. */
   router.delete('/:id', mayDelete, async (request, response) => {
-    const { id } = Id.parse(request.params)
-    const { user } = request
+    const { id } = Id.parse(request.params);
+    const { user } = request;
     await db.transaction().execute(async (transaction) => {
       const template = await transaction
         .deleteFrom('emailTemplates')
         .where('id', '=', id)
         .where('themeId', 'is', null)
         .returning(['name', 'createdBy'])
-        .executeTakeFirst()
-      if (!template) return
-      if (!user.may('themes.manage') && template.createdBy !== user.id) throw notAllowed()
-      await write(transaction, request, 'template.deleted', { id, name: template.name })
-    })
-    response.json({ id })
-  })
+        .executeTakeFirst();
+      if (!template) {
+        return;
+      }
+      if (!user.may('themes.manage') && template.createdBy !== user.id) {
+        throw notAllowed();
+      }
+      await write(transaction, request, 'template.deleted', { id, name: template.name });
+    });
+    response.json({ id });
+  });
 
-  return router
+  return router;
 }
 
 /**
@@ -377,14 +410,16 @@ export async function startContent(
       .selectFrom('emailTemplates')
       .select(['name', 'content'])
       .where('id', '=', templateId)
-      .executeTakeFirst()
-    if (!template) throw fail(404, 'This template does not exist.', 'no-template')
+      .executeTakeFirst();
+    if (!template) {
+      throw fail(404, 'This template does not exist.', 'no-template');
+    }
     // Every block gets a new id. The pictures stay the same.
     const content = prepare(
       await readContent(db, template.content),
       (picture) => picture,
-    ) as Content
-    return { name: template.name, content }
+    ) as Content;
+    return { name: template.name, content };
   }
   if (themeId) {
     const theme = await db
@@ -392,11 +427,13 @@ export async function startContent(
       .select('id')
       .where('id', '=', themeId)
       .where('deletedAt', 'is', null)
-      .executeTakeFirst()
-    if (!theme) throw noTheme()
+      .executeTakeFirst();
+    if (!theme) {
+      throw noTheme();
+    }
   }
-  const theme = themeId === undefined ? await defaultTheme(db) : themeId ? { theme: themeId } : {}
-  return { name: undefined, content: { ...newContent(), ...theme } }
+  const theme = themeId === undefined ? await defaultTheme(db) : themeId ? { theme: themeId } : {};
+  return { name: undefined, content: { ...newContent(), ...theme } };
 }
 
 /** The theme that something new starts with. Without one, it has the look of Vocator itself. */
@@ -405,8 +442,8 @@ export async function defaultTheme(db: Kysely<Database>): Promise<{ theme?: stri
     .selectFrom('themes')
     .select('id')
     .where('isDefault', '=', true)
-    .executeTakeFirst()
-  return theme ? { theme: theme.id } : {}
+    .executeTakeFirst();
+  return theme ? { theme: theme.id } : {};
 }
 
 /** The theme of an email. Without one, or when it is gone, that is the look of Vocator itself. */
@@ -416,20 +453,26 @@ export async function themeOf(
 ): Promise<UsedTheme> {
   const found =
     id &&
-    (await db.selectFrom('themes').select(['theme', 'css']).where('id', '=', id).executeTakeFirst())
-  return found || { theme: ownLook, css: '' }
+    (await db
+      .selectFrom('themes')
+      .select(['theme', 'css'])
+      .where('id', '=', id)
+      .executeTakeFirst());
+  return found || { theme: ownLook, css: '' };
 }
 
 /** The look that a form gets from its theme. Without one, that is the look of Vocator itself. */
 export const formLookOf = async (db: Kysely<Database>, { theme }: { theme?: string }) =>
-  theme ? lookOf((await themeOf(db, { theme })).theme) : vocatorLook
+  theme ? lookOf((await themeOf(db, { theme })).theme) : vocatorLook;
 
 async function readFile({ body }: Request) {
-  if (!Buffer.isBuffer(body)) throw fail(400, 'Send a zip file.', 'check-input')
-  return { file: body, ...(await readTheme(body)) }
+  if (!Buffer.isBuffer(body)) {
+    throw fail(400, 'Send a zip file.', 'check-input');
+  }
+  return { file: body, ...(await readTheme(body)) };
 }
 
-export const columns = ({ theme, css }: ReadTheme) => ({ name: theme.name, theme, css })
+export const columns = ({ theme, css }: ReadTheme) => ({ name: theme.name, theme, css });
 
 export async function addContents(
   db: Kysely<Database>,
@@ -442,15 +485,17 @@ export async function addContents(
       .values(
         pictures.map((picture) => ({ ...picture, size: picture.data.length, createdBy: null })),
       )
-      .execute()
+      .execute();
   }
   if (patterns.length) {
     await db
       .insertInto('themePatterns')
       .values(patterns.map((pattern) => ({ ...pattern, themeId })))
-      .execute()
+      .execute();
   }
-  if (!templates.length) return
+  if (!templates.length) {
+    return;
+  }
   await db
     .insertInto('emailTemplates')
     .values(
@@ -460,13 +505,13 @@ export async function addContents(
         createdBy: null,
       })),
     )
-    .execute()
+    .execute();
 }
 
 /** Its templates and patterns. The pictures can be in emails that someone made from them. */
 export async function removeContents(db: Kysely<Database>, themeId: string) {
-  await db.deleteFrom('emailTemplates').where('themeId', '=', themeId).execute()
-  await db.deleteFrom('themePatterns').where('themeId', '=', themeId).execute()
+  await db.deleteFrom('emailTemplates').where('themeId', '=', themeId).execute();
+  await db.deleteFrom('themePatterns').where('themeId', '=', themeId).execute();
 }
 
 /** Removes the deleted themes that nothing uses any more, also the ones from before. */
@@ -480,7 +525,7 @@ export async function removeUnused(db: Kysely<Database>) {
         where themes.id::text in (draft->>'theme', published->>'theme'))
       and not exists (select from forms
         where themes.id::text in (draft->>'theme', published->>'theme'))
-  `.execute(db)
+  `.execute(db);
 }
 
 const write = (
@@ -489,10 +534,10 @@ const write = (
   kind: Kind,
   subject: { id?: string; name: string },
   details = {},
-) => record(db, { kind, userId: request.user.id, subject, details, address: request.ip })
+) => record(db, { kind, userId: request.user.id, subject, details, address: request.ip });
 
 /** It would be back at the next start. */
 const ofPlugin = () =>
-  fail(409, 'A plugin brought this theme, so only the plugin can change it.', 'plugin-theme')
+  fail(409, 'A plugin brought this theme, so only the plugin can change it.', 'plugin-theme');
 
-export const noTheme = () => fail(404, 'This theme does not exist.', 'no-theme')
+export const noTheme = () => fail(404, 'This theme does not exist.', 'no-theme');

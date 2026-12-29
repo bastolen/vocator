@@ -1,5 +1,6 @@
-import { Checkbox, CodeField, More } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Checkbox, CodeField, More } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Hides what few people need, behind a line you can press.
@@ -15,11 +16,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Navigation/More',
   component: More,
-})
+});
 
 export const Playground = meta.story({
   args: { title: 'More settings', children: 'What most people can leave as it is.' },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -29,8 +30,8 @@ export const Examples = meta.story(function Example() {
       </More>
       <More title="Who can change this campaign">Everyone with the role Marketer.</More>
     </>
-  )
-})
+  );
+});
 
 /** At the bottom of a `SidePanel`. */
 export const InAPanel = meta.story(() => (
@@ -39,4 +40,4 @@ export const InAPanel = meta.story(() => (
       <CodeField label="Custom CSS" />
     </More>
   </div>
-))
+));

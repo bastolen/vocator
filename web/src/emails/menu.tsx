@@ -1,54 +1,59 @@
-import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react'
-import { Button, Field, IconButton, Switch, useLanguage, useWords } from '@vocator/ui-kit'
-import { useRef } from 'react'
+import { ArrowDownIcon, ArrowUpIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react';
+import { useRef } from 'react';
+
+import { Button, Field, IconButton, Switch, useLanguage, useWords } from '@vocator/ui-kit';
+
 import {
   linkProblem,
   menuLimits,
   standardMenu,
   type Menu as MenuOf,
-} from '../../../server/src/email-content.ts'
-import { finalOf, Frame, type Tools } from './block.tsx'
-import { LinkField } from './link-field.tsx'
-import { boxCss, classesOf, textCss } from './look.ts'
-import { enter } from './media.tsx'
-import { emailWords } from './words.ts'
+} from '../../../server/src/email-content.ts';
+import { finalOf, Frame, type Tools } from './block.tsx';
+import { LinkField } from './link-field.tsx';
+import { boxCss, classesOf, textCss } from './look.ts';
+import { enter } from './media.tsx';
+import { emailWords } from './words.ts';
 
 /** Links to pages and other addresses, for the header or the footer of a page. */
 export function MenuBlock({ block, label, tools }: { block: MenuOf; label: string; tools: Tools }) {
-  const text = useWords(emailWords)
-  const { number } = useLanguage()
-  const list = useRef<HTMLOListElement>(null)
-  const { links, stacked, folds, title } = block
-  const hasError = tools.errorOf(block.id).length > 0
-  const final = finalOf(block, tools)
+  const text = useWords(emailWords);
+  const { number } = useLanguage();
+  const list = useRef<HTMLOListElement>(null);
+  const { links, stacked, folds, title } = block;
+  const hasError = tools.errorOf(block.id).length > 0;
+  const final = finalOf(block, tools);
 
-  const put = (links: MenuOf['links']) => tools.change({ ...block, links }, '')
+  const put = (links: MenuOf['links']) => tools.change({ ...block, links }, '');
   const write = (index: number, change: Partial<MenuOf['links'][number]>) =>
-    tools.change({ ...block, links: links.with(index, { ...links[index]!, ...change }) })
+    tools.change({ ...block, links: links.with(index, { ...links[index]!, ...change }) });
   /** After a button that went away or moved. */
   const focus = (index: number, what: string) =>
     requestAnimationFrame(() => {
-      const next = list.current?.children[index]?.querySelector<HTMLElement>(what)
-      if (next?.checkVisibility()) next.focus()
-      else tools.focus()
-    })
+      const next = list.current?.children[index]?.querySelector<HTMLElement>(what);
+      if (next?.checkVisibility()) {
+        next.focus();
+      } else {
+        tools.focus();
+      }
+    });
   function add() {
-    put([...links, { text: '', link: '' }])
+    put([...links, { text: '', link: '' }]);
     // From the button on the page, the settings only open after this.
-    setTimeout(() => focus(links.length, 'input'), 50)
+    setTimeout(() => focus(links.length, 'input'), 50);
   }
   function move(from: number, by: number) {
-    put(links.toSpliced(from, 1).toSpliced(from + by, 0, links[from]!))
+    put(links.toSpliced(from, 1).toSpliced(from + by, 0, links[from]!));
     focus(
       from + by,
       by < 0 ? 'button:not(:disabled)' : 'button:nth-of-type(2):not(:disabled), button',
-    )
+    );
   }
   /** Leaves out what is off. */
   const set = (name: 'stacked' | 'folds', on: boolean) => {
-    const { [name]: _, ...rest } = block
-    tools.change({ ...rest, ...(on && { [name]: true }) } as MenuOf, '')
-  }
+    const { [name]: _, ...rest } = block;
+    tools.change({ ...rest, ...(on && { [name]: true }) } as MenuOf, '');
+  };
 
   return (
     <Frame
@@ -62,8 +67,8 @@ export function MenuBlock({ block, label, tools }: { block: MenuOf; label: strin
           {links.length > 0 && (
             <ol ref={list} className="flex flex-col gap-5">
               {links.map(({ text: name, link }, index) => {
-                const title = `${number(index + 1)}. ${name.trim() || text.menuLink}`
-                const wrong = hasError ? linkProblem(link.trim()) : undefined
+                const title = `${number(index + 1)}. ${name.trim() || text.menuLink}`;
+                const wrong = hasError ? linkProblem(link.trim()) : undefined;
                 return (
                   <li key={index}>
                     <div role="group" aria-label={title} className="flex flex-col gap-3">
@@ -85,8 +90,8 @@ export function MenuBlock({ block, label, tools }: { block: MenuOf; label: strin
                           icon={TrashIcon}
                           label={`${text.remove}: ${title}`}
                           onClick={() => {
-                            put(links.toSpliced(index, 1))
-                            focus(Math.min(index, links.length - 2), 'input')
+                            put(links.toSpliced(index, 1));
+                            focus(Math.min(index, links.length - 2), 'input');
                           }}
                         />
                       </div>
@@ -107,7 +112,7 @@ export function MenuBlock({ block, label, tools }: { block: MenuOf; label: strin
                       />
                     </div>
                   </li>
-                )
+                );
               })}
             </ol>
           )}
@@ -123,11 +128,7 @@ export function MenuBlock({ block, label, tools }: { block: MenuOf; label: strin
               {text.addMenuLink}
             </Button>
           )}
-          <Switch
-            label={text.menuStacked}
-            on={!!stacked}
-            onChange={(on) => set('stacked', on)}
-          />
+          <Switch label={text.menuStacked} on={!!stacked} onChange={(on) => set('stacked', on)} />
           <Switch
             label={text.menuFolds}
             hint={text.menuFoldsHint}
@@ -183,5 +184,5 @@ export function MenuBlock({ block, label, tools }: { block: MenuOf; label: strin
         )}
       </div>
     </Frame>
-  )
+  );
 }

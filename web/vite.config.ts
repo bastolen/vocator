@@ -1,23 +1,28 @@
-import tailwindcss from '@tailwindcss/vite'
-import react from '@vitejs/plugin-react'
-import { defineConfig, type Plugin } from 'vite'
-import { place } from '../server/src/development-place.ts'
-import { sharedModules } from './shared-modules.ts'
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import { defineConfig, type Plugin } from 'vite';
+
+import { place } from '../server/src/development-place.ts';
+import { sharedModules } from './shared-modules.ts';
 
 // The server that `pnpm dev` starts next to this one.
-const server = `http://127.0.0.1:${place.serverPort}`
+const server = `http://127.0.0.1:${place.serverPort}`;
 
 /** Vite serves the screens here, so ask the server first: for a redirect or a landing page. */
 const redirects: Plugin = {
   name: 'vocator-redirects',
   configureServer({ middlewares }) {
     middlewares.use(async (request, response, next) => {
-      const { accept, cookie = '', 'accept-language': language = '' } = request.headers
+      const { accept, cookie = '', 'accept-language': language = '' } = request.headers;
       // Who asks decides whether it counts as a view of a landing page.
-      const { 'user-agent': browser = '', 'sec-purpose': purpose = '' } = request.headers
-      if (request.method !== 'GET' || !accept?.includes('text/html')) return next()
+      const { 'user-agent': browser = '', 'sec-purpose': purpose = '' } = request.headers;
+      if (request.method !== 'GET' || !accept?.includes('text/html')) {
+        return next();
+      }
       // Asking first would count as the click of a program.
-      if (request.url?.startsWith('/r/')) return next()
+      if (request.url?.startsWith('/r/')) {
+        return next();
+      }
       const ask = (method: string) =>
         fetch(server + request.url, {
           method,
@@ -26,28 +31,32 @@ const redirects: Plugin = {
             ...{ 'user-agent': browser, 'sec-purpose': String(purpose) },
           },
           redirect: 'manual',
-        })
-      const answer = await ask('HEAD').catch(() => undefined)
+        });
+      const answer = await ask('HEAD').catch(() => undefined);
       // The page for an IP address that may not open Vocator.
       if (answer?.status === 403) {
-        response.writeHead(403, { 'content-type': 'text/html' })
-        return response.end(await (await ask('GET')).text())
+        response.writeHead(403, { 'content-type': 'text/html' });
+        return response.end(await (await ask('GET')).text());
       }
-      const policy = answer?.headers.get('content-security-policy')
+      const policy = answer?.headers.get('content-security-policy');
       // A landing page or an email, or the page for an address without one. The screens of Vocator
       // have another policy, and those are here.
       if ([200, 404].includes(answer?.status ?? 0) && policy?.startsWith("default-src 'none'")) {
-        const page = await ask('GET')
-        response.writeHead(page.status, Object.fromEntries(page.headers))
-        return response.end(await page.text())
+        const page = await ask('GET');
+        response.writeHead(page.status, Object.fromEntries(page.headers));
+        return response.end(await page.text());
       }
-      if (answer?.status === 404) return response.writeHead(404).end('There is nothing here.')
-      if (answer?.status !== 302 && answer?.status !== 301) return next()
-      const location = answer.headers.get('location')!
-      response.writeHead(answer.status, { location, 'cache-control': 'no-store' }).end()
-    })
+      if (answer?.status === 404) {
+        return response.writeHead(404).end('There is nothing here.');
+      }
+      if (answer?.status !== 302 && answer?.status !== 301) {
+        return next();
+      }
+      const location = answer.headers.get('location')!;
+      response.writeHead(answer.status, { location, 'cache-control': 'no-store' }).end();
+    });
   },
-}
+};
 
 export default defineConfig(({ command }) => ({
   // True for `pnpm dev`, and never for a build, whatever NODE_ENV is.
@@ -78,4 +87,4 @@ export default defineConfig(({ command }) => ({
       '/dev-tools': { target: server, xfwd: true },
     },
   },
-}))
+}));

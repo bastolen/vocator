@@ -1,5 +1,7 @@
-import type { DnsRecord, DomainPart } from '@vocator/plugin-kit/server'
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+import { useState, type FormEvent } from 'react';
+
+import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
+import type { DnsRecord, DomainPart } from '@vocator/plugin-kit/server';
 import {
   Button,
   Code,
@@ -11,39 +13,41 @@ import {
   Status,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useState, type FormEvent } from 'react'
-import type { DomainPartName } from '../../../server/src/domain-check.ts'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { domainWords } from './domain-words.ts'
+} from '@vocator/ui-kit';
+
+import type { DomainPartName } from '../../../server/src/domain-check.ts';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { domainWords } from './domain-words.ts';
 
 interface Part extends DomainPart {
-  part: DomainPartName
+  part: DomainPartName;
   /** Goes back with a dismissal, so that is about this result. */
-  seen: string
-  dismissed: boolean
+  seen: string;
+  dismissed: boolean;
 }
 
 interface Check {
-  domain: string
-  checkedAt: string
-  parts: Part[]
+  domain: string;
+  checkedAt: string;
+  parts: Part[];
   /** Only for a service that does not say it itself. */
-  dkimName: { name: string; inEnv: boolean } | null
+  dkimName: { name: string; inEnv: boolean } | null;
 }
 
-const tones = { good: 'good', advice: 'good', wrong: 'bad', unknown: 'quiet' } as const
+const tones = { good: 'good', advice: 'good', wrong: 'bad', unknown: 'quiet' } as const;
 
 /** Whether inboxes can trust emails from the domain of a sender. */
 export function DomainCheck({ sender }: { sender: string }) {
-  const text = useWords(domainWords)
-  const { date } = useLanguage()
-  const found = useApi<{ check: Check | null }>(`/mail/domain?sender=${sender}`)
-  const { busy, run, problem } = useTask()
+  const text = useWords(domainWords);
+  const { date } = useLanguage();
+  const found = useApi<{ check: Check | null }>(`/mail/domain?sender=${sender}`);
+  const { busy, run, problem } = useTask();
 
   async function again() {
-    if (await run(() => api('/mail/domain', { method: 'POST', json: { sender } }))) found.reload()
+    if (await run(() => api('/mail/domain', { method: 'POST', json: { sender } }))) {
+      found.reload();
+    }
   }
 
   return (
@@ -73,37 +77,38 @@ export function DomainCheck({ sender }: { sender: string }) {
         )
       }
     </Content>
-  )
+  );
 }
 
+/** One part of the check of a domain, such as SPF, with the records that someone has to add. */
 function PartOf({
   sender,
   part,
   dkimName,
   reload,
 }: {
-  sender: string
-  part: Part
-  dkimName: Check['dkimName']
-  reload: () => void
+  sender: string;
+  part: Part;
+  dkimName: Check['dkimName'];
+  reload: () => void;
 }) {
-  const text = useWords(domainWords)
-  const { may } = useUser()
-  const { busy, run, problem } = useTask()
-  const { part: id, state, why, records, name, found, seen, dismissed } = part
-  const label = id.toUpperCase()
-  const isPending = why === 'pending'
-  const canDismiss = (state === 'wrong' || state === 'advice') && may('mail.edit')
+  const text = useWords(domainWords);
+  const { may } = useUser();
+  const { busy, run, problem } = useTask();
+  const { part: id, state, why, records, name, found, seen, dismissed } = part;
+  const label = id.toUpperCase();
+  const isPending = why === 'pending';
+  const canDismiss = (state === 'wrong' || state === 'advice') && may('mail.edit');
   const explained =
     id === 'spf' && state === 'good' && !why && dkimName
       ? text.spfGood
-      : why && (text.whyIn[id][why] ?? text.why[why])
+      : why && (text.whyIn[id][why] ?? text.why[why]);
 
   async function dismiss(dismissed: boolean) {
-    const json = { sender, part: id, seen, dismissed }
-    await run(() => api('/mail/domain/dismissed', { method: 'PUT', json }))
+    const json = { sender, part: id, seen, dismissed };
+    await run(() => api('/mail/domain/dismissed', { method: 'PUT', json }));
     // Also when someone else was first, to show what it is now.
-    reload()
+    reload();
   }
 
   return (
@@ -167,7 +172,7 @@ function PartOf({
         </>
       )}
     </div>
-  )
+  );
 }
 
 /** What to add to the DNS. Each name and value is one to copy. */
@@ -176,11 +181,11 @@ function Records({
   isNew,
   isStrict,
 }: {
-  records: DnsRecord[]
-  isNew: boolean
-  isStrict: boolean
+  records: DnsRecord[];
+  isNew: boolean;
+  isStrict: boolean;
 }) {
-  const text = useWords(domainWords)
+  const text = useWords(domainWords);
   return (
     <>
       <p>{isNew ? (records.length > 1 ? text.addSeveral : text.add) : text.replace}</p>
@@ -203,7 +208,7 @@ function Records({
       ))}
       {isStrict && <Notice tone="wait">{text.strict}</Notice>}
     </>
-  )
+  );
 }
 
 /** Only a mail server knows what its DKIM record is called. */
@@ -212,26 +217,32 @@ function DkimName({
   saved,
   reload,
 }: {
-  sender: string
-  saved: NonNullable<Check['dkimName']>
-  reload: () => void
+  sender: string;
+  saved: NonNullable<Check['dkimName']>;
+  reload: () => void;
 }) {
-  const text = useWords(domainWords)
-  const general = useWords(words)
-  const { may } = useUser()
-  const { name, inEnv } = saved
-  const [typed, setTyped] = useState(name)
-  const { busy, run, error, problem, clear } = useTask()
-  if (inEnv) return <Notice>{general.fromEnv('MAIL_DKIM_RECORD')}</Notice>
-  if (!may('mail.edit')) return null
-
-  async function save(event: FormEvent) {
-    event.preventDefault()
-    const json = { sender, name: typed, was: name }
-    if (await run(() => api('/mail/domain/dkim', { method: 'PUT', json }))) reload()
+  const text = useWords(domainWords);
+  const general = useWords(words);
+  const { may } = useUser();
+  const { name, inEnv } = saved;
+  const [typed, setTyped] = useState(name);
+  const { busy, run, error, problem, clear } = useTask();
+  if (inEnv) {
+    return <Notice>{general.fromEnv('MAIL_DKIM_RECORD')}</Notice>;
+  }
+  if (!may('mail.edit')) {
+    return null;
   }
 
-  const isWrong = error?.code === 'bad-dkim-name'
+  async function save(event: FormEvent) {
+    event.preventDefault();
+    const json = { sender, name: typed, was: name };
+    if (await run(() => api('/mail/domain/dkim', { method: 'PUT', json }))) {
+      reload();
+    }
+  }
+
+  const isWrong = error?.code === 'bad-dkim-name';
   return (
     <Form onSubmit={save}>
       {problem && !isWrong && <Notice tone="bad" title={problem} />}
@@ -246,13 +257,13 @@ function DkimName({
         maxLength={255}
         value={typed}
         onChange={({ target }) => {
-          clear()
-          setTyped(target.value)
+          clear();
+          setTyped(target.value);
         }}
       />
       <Button kind="second" busy={busy} disabled={typed.trim() === name}>
         {general.save}
       </Button>
     </Form>
-  )
+  );
 }

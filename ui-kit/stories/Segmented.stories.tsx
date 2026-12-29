@@ -4,10 +4,12 @@ import {
   TextAlignCenterIcon,
   TextAlignLeftIcon,
   TextAlignRightIcon,
-} from '@phosphor-icons/react'
-import { Row, Segmented } from '@vocator/ui-kit'
-import { useState } from 'react'
-import preview from '../.storybook/preview.tsx'
+} from '@phosphor-icons/react';
+import { useState } from 'react';
+
+import { Row, Segmented } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Switches between two to four views of the same thing.
@@ -23,11 +25,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Actions/Segmented',
   component: Segmented,
-})
+});
 
 export const Examples = meta.story(function Example() {
-  const [period, setPeriod] = useState('week')
-  const [view, setView] = useState('list')
+  const [period, setPeriod] = useState('week');
+  const [view, setView] = useState('list');
   return (
     <Row gap="large">
       <Segmented
@@ -50,11 +52,11 @@ export const Examples = meta.story(function Example() {
         ]}
       />
     </Row>
-  )
-})
+  );
+});
 
 export const IconsOnly = meta.story(function Example() {
-  const [align, setAlign] = useState('left')
+  const [align, setAlign] = useState('left');
   return (
     <Segmented
       iconsOnly
@@ -67,5 +69,5 @@ export const IconsOnly = meta.story(function Example() {
         { value: 'right', label: 'Align right', icon: TextAlignRightIcon },
       ]}
     />
-  )
-})
+  );
+});

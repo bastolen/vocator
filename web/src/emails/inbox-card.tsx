@@ -1,14 +1,16 @@
-import { DesktopIcon, DeviceMobileIcon } from '@phosphor-icons/react'
-import { useApi, useUser } from '@vocator/plugin-kit/screen'
-import { Avatar, Card, MergeTag, Segmented, SelectField, useWords } from '@vocator/ui-kit'
-import { useState, type ReactNode } from 'react'
-import { ContactChoice } from '../contacts/contact-choice.tsx'
-import { sentWords } from '../contacts/sent-words.ts'
-import { dataFields } from '../../../server/src/email-content.ts'
-import { fillIn, nameOf, type Content, type Email, type Part, type Person } from './draft.ts'
-import { inboxAddress, type Shown, type Width } from './preview.tsx'
-import { senderOf } from './sender.tsx'
-import { emailWords } from './words.ts'
+import { DesktopIcon, DeviceMobileIcon } from '@phosphor-icons/react';
+import { useState, type ReactNode } from 'react';
+
+import { useApi, useUser } from '@vocator/plugin-kit/screen';
+import { Avatar, Card, MergeTag, Segmented, SelectField, useWords } from '@vocator/ui-kit';
+
+import { dataFields } from '../../../server/src/email-content.ts';
+import { ContactChoice } from '../contacts/contact-choice.tsx';
+import { sentWords } from '../contacts/sent-words.ts';
+import { fillIn, nameOf, type Content, type Email, type Part, type Person } from './draft.ts';
+import { inboxAddress, type Shown, type Width } from './preview.tsx';
+import { senderOf } from './sender.tsx';
+import { emailWords } from './words.ts';
 
 /** What people see before they open the email. It changes while someone writes. */
 export function InboxCard({
@@ -16,22 +18,22 @@ export function InboxCard({
   revision,
   content,
 }: {
-  email: Email
-  revision: string
-  content: Content
+  email: Email;
+  revision: string;
+  content: Content;
 }) {
-  const text = useWords(emailWords)
-  const { may } = useUser()
-  const [width, setWidth] = useState<Width>('phone')
-  const [person, setPerson] = useState<Shown>('tags')
-  const [contact, setContact] = useState<{ id: string; name: string }>()
-  const { subject, preview } = content
-  const sender = senderOf(email, content)
-  const from = sender?.name || sender?.address || text.sender
+  const text = useWords(emailWords);
+  const { may } = useUser();
+  const [width, setWidth] = useState<Width>('phone');
+  const [person, setPerson] = useState<Shown>('tags');
+  const [contact, setContact] = useState<{ id: string; name: string }>();
+  const { subject, preview } = content;
+  const sender = senderOf(email, content);
+  const from = sender?.name || sender?.address || text.sender;
   const lines = (person: Person | 'tags') => ({
     subject: <Words parts={subject} person={person} />,
     preview: <Words parts={preview} person={person} />,
-  })
+  });
   return (
     <section aria-label={text.inTheInbox}>
       <Card quiet className="flex flex-col gap-4 shadow-[0_0_0_1px_var(--color-line)]">
@@ -95,7 +97,7 @@ export function InboxCard({
         )}
       </Card>
     </section>
-  )
+  );
 }
 
 /** Only the server knows the details of a contact, and which ones to hide. */
@@ -105,18 +107,20 @@ function ForContact({
   contact,
   ...row
 }: {
-  email: Email
-  revision: string
-  contact: string
-  width: Width
-  from: string
+  email: Email;
+  revision: string;
+  contact: string;
+  width: Width;
+  from: string;
 }) {
-  const sent = useWords(sentWords)
-  const text = useWords(emailWords)
+  const sent = useWords(sentWords);
+  const text = useWords(emailWords);
   const { data, state } = useApi<{ subject: string; preview: string; hides: boolean }>(
     inboxAddress(email.id, 'draft', revision, contact),
-  )
-  if (state === 'failed') return <p className="p-4 text-small text-danger">{text.inboxFailed}</p>
+  );
+  if (state === 'failed') {
+    return <p className="p-4 text-small text-danger">{text.inboxFailed}</p>;
+  }
   return (
     <div aria-busy={!data}>
       <Row {...row} subject={data?.subject ?? '…'} preview={data?.preview} />
@@ -125,7 +129,7 @@ function ForContact({
         <p className="px-4 pb-3 text-small text-text-muted">{sent.hides}</p>
       )}
     </div>
-  )
+  );
 }
 
 function Row({
@@ -134,13 +138,13 @@ function Row({
   subject,
   preview,
 }: {
-  width: Width
-  from: string
-  subject: ReactNode
-  preview: ReactNode
+  width: Width;
+  from: string;
+  subject: ReactNode;
+  preview: ReactNode;
 }) {
-  const text = useWords(emailWords)
-  const now = <span className="shrink-0 text-small text-link">{text.now}</span>
+  const text = useWords(emailWords);
+  const now = <span className="shrink-0 text-small text-link">{text.now}</span>;
   if (width === 'computer') {
     return (
       <div className="flex items-center gap-3 px-4 py-3 text-small">
@@ -155,7 +159,7 @@ function Row({
         </p>
         {now}
       </div>
-    )
+    );
   }
   return (
     <div className="flex gap-3 p-4">
@@ -170,39 +174,41 @@ function Row({
         <p className="line-clamp-2 text-small font-semibold wrap-anywhere">
           <bdi>{subject}</bdi>
         </p>
-        <p className="line-clamp-2 text-small text-text-muted wrap-anywhere">
+        <p className="line-clamp-2 text-small wrap-anywhere text-text-muted">
           <bdi>{preview}</bdi>
         </p>
       </div>
     </div>
-  )
+  );
 }
 
 /** The line in an inbox. Merge tags stand out, as in the fields. */
 function Words({ parts, person }: { parts: Part[]; person: Person | 'tags' }) {
-  if (person !== 'tags') return fillIn(parts, person)
+  if (person !== 'tags') {
+    return fillIn(parts, person);
+  }
   return parts.map((part, index) =>
     part.type === 'text' ? part.text : <MergeTag key={index}>{fillIn([part], 'tags')}</MergeTag>,
-  )
+  );
 }
 
 /** Another email in the inbox, without words. */
 function Other({ width, sizes }: { width: Width; sizes: string[] }) {
   const line = (size: string) => (
     <span key={size} className={`h-2 rounded-full bg-surface-strong ${size}`} />
-  )
+  );
   if (width === 'computer') {
     return (
       <div aria-hidden className="flex items-center gap-3 px-4 py-4 max-sm:hidden">
         <span className="w-24 shrink-0">{line('block w-16')}</span>
         <span className="flex grow">{line(sizes[1]!)}</span>
       </div>
-    )
+    );
   }
   return (
     <div aria-hidden className="flex gap-3 p-4 max-sm:hidden">
       <span className="size-[38px] shrink-0 rounded-full bg-surface-strong" />
       <span className="flex grow flex-col gap-2.5 pt-1.5">{sizes.map(line)}</span>
     </div>
-  )
+  );
 }

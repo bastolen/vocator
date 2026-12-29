@@ -1,12 +1,13 @@
-import { CaretDownIcon, CircleNotchIcon, XIcon } from '@phosphor-icons/react'
-import type { ComponentProps, ReactNode } from 'react'
-import { Link, NavLink } from 'react-router'
-import { cx, Glyph, type Icon } from './base.tsx'
-import { Menu, type MenuItem } from './menus.tsx'
-import { useText } from './language.tsx'
+import { CaretDownIcon, CircleNotchIcon, XIcon } from '@phosphor-icons/react';
+import type { ComponentProps, ReactNode } from 'react';
+import { Link, NavLink } from 'react-router';
+
+import { cx, Glyph, type Icon } from './base.tsx';
+import { useText } from './language.tsx';
+import { Menu, type MenuItem } from './menus.tsx';
 
 const button =
-  'inline-flex shrink-0 items-center justify-center gap-2 rounded-control font-semibold whitespace-nowrap no-underline forced-colors:border'
+  'inline-flex shrink-0 items-center justify-center gap-2 rounded-control font-semibold whitespace-nowrap no-underline forced-colors:border';
 
 const kinds = {
   main: 'bg-action text-on-action hover:bg-action-hover active:bg-action-pressed',
@@ -14,25 +15,25 @@ const kinds = {
     'text-text shadow-[inset_0_0_0_1px_var(--color-edge)] hover:bg-surface-tint hover:shadow-[inset_0_0_0_1px_var(--color-control-border)] active:bg-surface-strong',
   quiet: 'text-link hover:bg-quiet-hover active:bg-quiet-pressed',
   danger: 'bg-danger-fill text-white hover:bg-danger-hover active:bg-danger-pressed',
-}
+};
 
 const sizes = {
   small: 'h-8 px-[11px] text-[13.5px]',
   normal: 'h-[38px] px-[15px] text-body max-sm:h-11 max-sm:text-[15px]',
   large: 'h-[46px] px-5 text-base',
-}
+};
 
-const off = 'cursor-default text-disabled-text'
+const off = 'cursor-default text-disabled-text';
 
 export interface ButtonProps extends ComponentProps<'button'> {
   /** main: what you came to do, one per screen. danger: only inside a dialog. */
-  kind?: 'main' | 'second' | 'quiet' | 'danger'
-  size?: 'small' | 'normal' | 'large'
-  icon?: Icon
+  kind?: 'main' | 'second' | 'quiet' | 'danger';
+  size?: 'small' | 'normal' | 'large';
+  icon?: Icon;
   /** Shows a turning icon and ignores clicks while something is being done. */
-  busy?: boolean
+  busy?: boolean;
   /** Makes it a link to another screen, such as `/contacts`. */
-  to?: string
+  to?: string;
 }
 
 export function Button({
@@ -45,13 +46,13 @@ export function Button({
   children,
   ...props
 }: ButtonProps) {
-  const disabled = props.disabled
+  const { disabled } = props;
   const look = cx(
     button,
     sizes[size],
     disabled ? cx(off, kind !== 'quiet' && 'bg-surface-strong') : kinds[kind],
     className,
-  )
+  );
   const inside = (
     <>
       {busy ? (
@@ -61,7 +62,7 @@ export function Button({
       )}
       {children}
     </>
-  )
+  );
   if (to) {
     return (
       <Link
@@ -72,7 +73,7 @@ export function Button({
       >
         {inside}
       </Link>
-    )
+    );
   }
   return (
     <button
@@ -83,21 +84,21 @@ export function Button({
     >
       {inside}
     </button>
-  )
+  );
 }
 
 export interface IconButtonProps extends ComponentProps<'button'> {
-  icon: Icon
+  icon: Icon;
   /** Says what the button does. Shown when you point at it, and read aloud. */
-  label: string
+  label: string;
   /** The keys that do the same, as in `⌘B`. Shown after the label. Say them in `aria-keyshortcuts` too. */
-  keys?: string
+  keys?: string;
   /** With a border, for a button that stands alone. */
-  outlined?: boolean
+  outlined?: boolean;
   /** For an arrow: turns it around where people read from right to left. */
-  mirror?: boolean
+  mirror?: boolean;
   /** Makes it a link to another screen. It is marked there, and on the screens below it. */
-  to?: string
+  to?: string;
 }
 
 export function IconButton({
@@ -119,7 +120,7 @@ export function IconButton({
         ? kinds.second
         : 'hover:bg-surface-strong active:bg-quiet-pressed',
     className,
-  )
+  );
   const inside = (
     <>
       <Glyph icon={icon} mirror={mirror} />
@@ -128,7 +129,7 @@ export function IconButton({
         {keys && <bdi className="ms-2 opacity-75">{keys}</bdi>}
       </TipText>
     </>
-  )
+  );
   if (to) {
     return (
       <NavLink
@@ -138,13 +139,13 @@ export function IconButton({
       >
         {inside}
       </NavLink>
-    )
+    );
   }
   return (
     <button type="button" {...props} aria-label={label} className={look}>
       {inside}
     </button>
-  )
+  );
 }
 
 /** The small dark label under a button. */
@@ -156,18 +157,18 @@ export function TipText({ children }: { children: ReactNode }) {
     >
       {children}
     </span>
-  )
+  );
 }
 
 export interface SplitButtonProps extends Omit<ButtonProps, 'to' | 'size' | 'kind'> {
   /** The variants behind the arrow. */
-  items: MenuItem[]
+  items: MenuItem[];
   /** What the arrow does, for screen readers. */
-  moreLabel?: string
+  moreLabel?: string;
 }
 
 export function SplitButton({ items, moreLabel, children, ...props }: SplitButtonProps) {
-  const text = useText()
+  const text = useText();
   return (
     <span className="inline-flex gap-px">
       <Button {...props} className="rounded-e-none">
@@ -188,17 +189,17 @@ export function SplitButton({ items, moreLabel, children, ...props }: SplitButto
         )}
       />
     </span>
-  )
+  );
 }
 
 export interface SegmentedProps<T extends string> {
   /** Says what you are choosing. Not visible, but read aloud. */
-  label: string
-  options: { value: T; label: string; icon?: Icon }[]
-  value: T
-  onChange: (value: T) => void
+  label: string;
+  options: { value: T; label: string; icon?: Icon }[];
+  value: T;
+  onChange: (value: T) => void;
   /** Shows the label of an icon only when someone points at it. For icons that everyone knows. */
-  iconsOnly?: boolean
+  iconsOnly?: boolean;
 }
 
 /** One of a few, to switch how you look at something. */
@@ -219,7 +220,7 @@ export function Segmented<T extends string>({
       )}
     >
       {options.map((option) => {
-        const on = option.value === value
+        const on = option.value === value;
         // By day, only the line makes it stand out enough from the choices next to it.
         return (
           <button
@@ -239,23 +240,23 @@ export function Segmented<T extends string>({
             {option.icon && <Glyph icon={option.icon} size={iconsOnly ? 18 : 16} />}
             {iconsOnly ? <TipText>{option.label}</TipText> : option.label}
           </button>
-        )
+        );
       })}
     </span>
-  )
+  );
 }
 
 export interface BulkBarProps {
   /** Such as "3 people selected". */
-  label: string
+  label: string;
   /** Buttons for what you can do with the selection. */
-  children: ReactNode
-  onClose: () => void
+  children: ReactNode;
+  onClose: () => void;
 }
 
 /** Appears at the bottom of a list once something in it is selected. */
 export function BulkBar({ label, children, onClose }: BulkBarProps) {
-  const text = useText()
+  const text = useText();
   return (
     <div
       role="region"
@@ -263,7 +264,7 @@ export function BulkBar({ label, children, onClose }: BulkBarProps) {
       data-surface="wine"
       data-sticky
       // On a phone it stays above the `TabBar`.
-      className="sticky bottom-6 z-10 mx-auto max-sm:bottom-[calc(72px+max(16px,env(safe-area-inset-bottom)))] flex w-max max-w-full flex-wrap items-center gap-1 rounded-float py-2 pe-2 ps-[18px] shadow-float"
+      className="sticky bottom-6 z-10 mx-auto flex w-max max-w-full flex-wrap items-center gap-1 rounded-float py-2 ps-[18px] pe-2 shadow-float max-sm:bottom-[calc(72px+max(16px,env(safe-area-inset-bottom)))]"
     >
       <span role="status" className="me-3 text-[15px] font-semibold">
         {label}
@@ -271,13 +272,13 @@ export function BulkBar({ label, children, onClose }: BulkBarProps) {
       {children}
       <IconButton icon={XIcon} label={text.clearSelection} onClick={onClose} />
     </div>
-  )
+  );
 }
 
 /** A link inside a sentence. */
 export interface TextLinkProps extends ComponentProps<typeof Link> {
   /** On its own, so not in a sentence. The line under it only shows when you point at it. */
-  alone?: boolean
+  alone?: boolean;
 }
 
 export function TextLink({ alone, ...props }: TextLinkProps) {
@@ -291,5 +292,5 @@ export function TextLink({ alone, ...props }: TextLinkProps) {
         props.className,
       )}
     />
-  )
+  );
 }

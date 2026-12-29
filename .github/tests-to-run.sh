@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Reads the names of the changed files, one per line, and says which tests a pull request needs:
 #
-#   tests=false    only the documentation changed, so no tests at all
+#   tests=false    only the documentation or the linters changed, so no tests at all
 #   ui-kit=false   nothing changed that the UI kit is made of, so not the tests of its stories
 #
 # Only files that are named here can skip something. Any other file, such as a workflow, the
@@ -16,6 +16,8 @@ while IFS= read -r file; do
   files=$((files + 1))
   case "$file" in
     docs/* | README.md | CONTRIBUTING.md | CODE_OF_CONDUCT.md | SECURITY.md) ;;
+    .husky/* | .vscode/* | eslint.config.mjs | eslint.logic-comments.mjs | eslint-suppressions.json) ;;
+    lint-staged.config.mjs | prettier.config.mjs | .prettierignore | stylelint.config.mjs) ;;
     server/* | web/* | emails/* | plugin-kit/* | examples/*) tests=true ;;
     *)
       tests=true

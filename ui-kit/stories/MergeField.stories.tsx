@@ -1,6 +1,8 @@
-import { PlusIcon } from '@phosphor-icons/react'
-import { MergeField, Row } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { PlusIcon } from '@phosphor-icons/react';
+
+import { MergeField, Row } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Stands for a piece of text that is different for each person, such as a first name.
@@ -11,7 +13,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Fields/MergeField',
   component: MergeField,
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -24,5 +26,5 @@ export const Examples = meta.story(function Example() {
         City
       </MergeField>
     </Row>
-  )
-})
+  );
+});

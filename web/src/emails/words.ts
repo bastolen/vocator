@@ -1,6 +1,6 @@
-import type { Network, Problem, utmTags } from '../../../server/src/email-content.ts'
+import type { Network, Problem, utmTags } from '../../../server/src/email-content.ts';
 
-type UtmTag = (typeof utmTags)[number]
+type UtmTag = (typeof utmTags)[number];
 
 const en = {
   intro: 'Write an email once, and publish a new version when something changes.',
@@ -373,6 +373,7 @@ const en = {
   valueOf: (field: string) => `${field} (value)`,
 
   // What has to change before publishing
+  /** Says one problem in words, with the name of the block that it is in. */
   problem: ({ at, problem, detail, place }: Problem, block?: string) =>
     problem === 'tag'
       ? `${block ?? { subject: 'Subject', mjml: 'MJML' }[at] ?? 'Preview text'}: ${detail ?? 'something between {{ and }}'} is not a merge tag. Choose one from the list, or delete it.`
@@ -397,32 +398,32 @@ const en = {
                         : problem === 'only-emails'
                           ? `${block}: only an email can have this, or one of its merge tags. Delete the block.`
                           : problem === 'picture'
-                        ? `${block}: choose a picture, or delete it.`
-                        : problem === 'gone'
-                          ? `${block}: ${place ? `picture ${place}` : 'the picture'} was deleted. Choose another one.`
-                          : problem === 'alt'
-                            ? `${block}: write an alt text${place ? ` for picture ${place}` : ''}. Without a link, you can also turn on Decorative.`
-                            : problem === 'summary'
-                              ? `${block}: write both the summary and the text.`
-                              : problem === 'network'
-                                ? `${block}: add a network, or delete the block.`
-                                : problem === 'name'
-                                  ? `${block}: give every icon a name.`
-                                  : problem === 'form'
-                                  ? `${block}: choose a form, or delete the block.`
-                                  : problem === 'form-gone'
-                                  ? `${block}: this form was deleted. Choose another one.`
-                                  : problem === 'form-draft'
-                                  ? `${block}: publish the form first.`
-                                  : problem === 'menu'
-                                    ? `${block}: add a link, or delete the block.`
-                                    : problem === 'menu-text'
-                                      ? `${block}: give every link a text.`
-                                      : problem === 'link'
-                                    ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
-                                    : problem === 'link-field'
-                                      ? `${block}${place ? `, picture ${place}` : ''}: a merge tag in a link can only come after the domain, as in https://example.com/?name=`
-                                      : `${block}: write something, or delete it.`,
+                            ? `${block}: choose a picture, or delete it.`
+                            : problem === 'gone'
+                              ? `${block}: ${place ? `picture ${place}` : 'the picture'} was deleted. Choose another one.`
+                              : problem === 'alt'
+                                ? `${block}: write an alt text${place ? ` for picture ${place}` : ''}. Without a link, you can also turn on Decorative.`
+                                : problem === 'summary'
+                                  ? `${block}: write both the summary and the text.`
+                                  : problem === 'network'
+                                    ? `${block}: add a network, or delete the block.`
+                                    : problem === 'name'
+                                      ? `${block}: give every icon a name.`
+                                      : problem === 'form'
+                                        ? `${block}: choose a form, or delete the block.`
+                                        : problem === 'form-gone'
+                                          ? `${block}: this form was deleted. Choose another one.`
+                                          : problem === 'form-draft'
+                                            ? `${block}: publish the form first.`
+                                            : problem === 'menu'
+                                              ? `${block}: add a link, or delete the block.`
+                                              : problem === 'menu-text'
+                                                ? `${block}: give every link a text.`
+                                                : problem === 'link'
+                                                  ? `${block}${place ? `, picture ${place}` : ''}: give a full address, such as https://example.com`
+                                                  : problem === 'link-field'
+                                                    ? `${block}${place ? `, picture ${place}` : ''}: a merge tag in a link can only come after the domain, as in https://example.com/?name=`
+                                                    : `${block}: write something, or delete it.`,
 
   nothingInside: (block: string) => `${block}: add a block to it, or delete it.`,
 
@@ -486,11 +487,12 @@ const en = {
     emailSettings: 'Page style',
     blocksEmpty: 'There is nothing on this page yet.',
     detailsLimit: '',
-    unknownTag: (tag: string) => `${tag} does not work on a page. Choose another merge tag, or delete it.`,
+    unknownTag: (tag: string) =>
+      `${tag} does not work on a page. Choose another merge tag, or delete it.`,
     widthHint: 'How wide the content gets at most. On a phone it is as wide as the screen.',
     badWidth: 'Choose a width from 320 to 1600 px.',
   },
-}
+};
 
 const nl: typeof en = {
   intro: 'Schrijf een e-mail één keer, en publiceer een nieuwe versie als er iets verandert.',
@@ -809,8 +811,7 @@ const nl: typeof en = {
   removeLink: 'Link verwijderen',
   addField: 'Merge tag toevoegen',
   personalFields: 'Merge tags',
-  unknownTag: (tag) =>
-    `Er is geen merge tag ${tag}. Kies er een uit de lijst, of verwijder het.`,
+  unknownTag: (tag) => `Er is geen merge tag ${tag}. Kies er een uit de lijst, of verwijder het.`,
   headingLevel: 'Kopniveau',
   heading: (level) => `Kop ${level}`,
   howMany: 'Aantal kolommen',
@@ -840,6 +841,7 @@ const nl: typeof en = {
   redone: 'De wijziging is terug',
   valueOf: (field) => `${field} (waarde)`,
 
+  /** Says one problem in words, with the name of the block that it is in. */
   problem: ({ at, problem, detail, place }, block) =>
     problem === 'tag'
       ? `${block ?? { subject: 'Onderwerp', mjml: 'MJML' }[at] ?? 'Voorbeeldtekst'}: ${detail ?? 'iets tussen {{ en }}'} is geen merge tag. Kies er een uit de lijst, of verwijder het.`
@@ -864,32 +866,32 @@ const nl: typeof en = {
                         : problem === 'only-emails'
                           ? `${block}: dit kan alleen in een e-mail, of dat geldt voor een merge tag erin. Verwijder het blok.`
                           : problem === 'picture'
-                        ? `${block}: kies een afbeelding, of verwijder dit blok.`
-                        : problem === 'gone'
-                          ? `${block}: ${place ? `afbeelding ${place}` : 'de afbeelding'} is verwijderd. Kies een andere.`
-                          : problem === 'alt'
-                            ? `${block}: schrijf een alt-tekst${place ? ` voor afbeelding ${place}` : ''}. Zonder link kun je ook Decoratief aanzetten.`
-                            : problem === 'summary'
-                              ? `${block}: schrijf de samenvatting en de tekst.`
-                              : problem === 'network'
-                                ? `${block}: voeg een netwerk toe, of verwijder dit blok.`
-                                : problem === 'name'
-                                  ? `${block}: geef elk icoon een naam.`
-                                  : problem === 'form'
-                                  ? `${block}: kies een formulier, of verwijder het blok.`
-                                  : problem === 'form-gone'
-                                  ? `${block}: dit formulier is verwijderd. Kies een ander.`
-                                  : problem === 'form-draft'
-                                  ? `${block}: publiceer eerst het formulier.`
-                                  : problem === 'menu'
-                                    ? `${block}: voeg een link toe, of verwijder dit blok.`
-                                    : problem === 'menu-text'
-                                      ? `${block}: geef elke link een tekst.`
-                                      : problem === 'link'
-                                    ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
-                                    : problem === 'link-field'
-                                      ? `${block}${place ? `, afbeelding ${place}` : ''}: een merge tag in een link kan alleen na het domein komen, zoals in https://example.com/?naam=`
-                                      : `${block}: schrijf iets, of verwijder dit blok.`,
+                            ? `${block}: kies een afbeelding, of verwijder dit blok.`
+                            : problem === 'gone'
+                              ? `${block}: ${place ? `afbeelding ${place}` : 'de afbeelding'} is verwijderd. Kies een andere.`
+                              : problem === 'alt'
+                                ? `${block}: schrijf een alt-tekst${place ? ` voor afbeelding ${place}` : ''}. Zonder link kun je ook Decoratief aanzetten.`
+                                : problem === 'summary'
+                                  ? `${block}: schrijf de samenvatting en de tekst.`
+                                  : problem === 'network'
+                                    ? `${block}: voeg een netwerk toe, of verwijder dit blok.`
+                                    : problem === 'name'
+                                      ? `${block}: geef elk icoon een naam.`
+                                      : problem === 'form'
+                                        ? `${block}: kies een formulier, of verwijder het blok.`
+                                        : problem === 'form-gone'
+                                          ? `${block}: dit formulier is verwijderd. Kies een ander.`
+                                          : problem === 'form-draft'
+                                            ? `${block}: publiceer eerst het formulier.`
+                                            : problem === 'menu'
+                                              ? `${block}: voeg een link toe, of verwijder dit blok.`
+                                              : problem === 'menu-text'
+                                                ? `${block}: geef elke link een tekst.`
+                                                : problem === 'link'
+                                                  ? `${block}${place ? `, afbeelding ${place}` : ''}: geef een volledig adres, zoals https://example.com`
+                                                  : problem === 'link-field'
+                                                    ? `${block}${place ? `, afbeelding ${place}` : ''}: een merge tag in een link kan alleen na het domein komen, zoals in https://example.com/?naam=`
+                                                    : `${block}: schrijf iets, of verwijder dit blok.`,
 
   nothingInside: (block) => `${block}: voeg er een blok aan toe, of verwijder dit blok.`,
 
@@ -949,10 +951,12 @@ const nl: typeof en = {
     emailSettings: 'Stijl van de pagina',
     blocksEmpty: 'Er staat nog niets op deze pagina.',
     detailsLimit: '',
-    unknownTag: (tag) => `${tag} werkt niet op een pagina. Kies een andere merge tag, of verwijder deze.`,
-    widthHint: 'Hoe breed de inhoud hoogstens wordt. Op een telefoon is die zo breed als het scherm.',
+    unknownTag: (tag) =>
+      `${tag} werkt niet op een pagina. Kies een andere merge tag, of verwijder deze.`,
+    widthHint:
+      'Hoe breed de inhoud hoogstens wordt. Op een telefoon is die zo breed als het scherm.',
     badWidth: 'Kies een breedte van 320 tot 1600 px.',
   },
-}
+};
 
-export const emailWords = { en, nl }
+export const emailWords = { en, nl };

@@ -1,5 +1,6 @@
-import { plural } from '@vocator/ui-kit'
-import type { FieldType } from '../../../server/src/field-types.ts'
+import { plural } from '@vocator/ui-kit';
+
+import type { FieldType } from '../../../server/src/field-types.ts';
 
 const types: Record<FieldType, string> = {
   text: 'Text',
@@ -13,7 +14,7 @@ const types: Record<FieldType, string> = {
   email: 'Email address',
   phone: 'Phone number',
   url: 'Web address',
-}
+};
 
 const en = {
   title: 'Contact fields',
@@ -134,7 +135,7 @@ const en = {
   eraseQuestion: (title: string) => `Erase ${title}?`,
   eraseText: 'The values of all contacts are erased for good. This cannot be undone.',
   erased: (title: string) => `${title} is erased`,
-}
+};
 
 const nl: typeof en = {
   title: 'Contactvelden',
@@ -270,6 +271,6 @@ const nl: typeof en = {
   eraseText:
     'De waarden van alle contacten worden definitief gewist. Je kunt dit niet ongedaan maken.',
   erased: (title) => `${title} is gewist`,
-}
+};
 
-export const fieldWords = { en, nl }
+export const fieldWords = { en, nl };

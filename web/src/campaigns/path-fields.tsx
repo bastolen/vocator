@@ -1,22 +1,24 @@
-import { PlusIcon, UsersThreeIcon, XIcon } from '@phosphor-icons/react'
-import { Button, Field, IconButton, NumberField, useLanguage, useWords } from '@vocator/ui-kit'
-import { useMemo, useState, type ReactNode } from 'react'
+import { PlusIcon, UsersThreeIcon, XIcon } from '@phosphor-icons/react';
+import { useMemo, useState, type ReactNode } from 'react';
+
+import { Button, Field, IconButton, NumberField, useLanguage, useWords } from '@vocator/ui-kit';
+
 import {
   campaignLimits,
   type RandomSettings,
   type SplitSettings,
-} from '../../../server/src/campaign-content.ts'
-import type { EntrySubject } from '../../../server/src/form-conditions.ts'
-import type { Subject } from '../../../server/src/rules.ts'
-import { newId } from '../emails/draft.ts'
-import { useCountryName } from '../forms/use-country-name.ts'
-import { noRules, useTitleOf } from '../segments/rule-editor.tsx'
-import { RulesDialog } from '../segments/rules-dialog.tsx'
-import { useSayRules } from '../segments/say-rules.ts'
-import { useAboutRules, type AboutRules } from '../segments/use-segments.ts'
-import { useCampaign } from './context.ts'
-import { randomNames, splitNames } from './path-names.ts'
-import { campaignWords } from './words.ts'
+} from '../../../server/src/campaign-content.ts';
+import type { EntrySubject } from '../../../server/src/form-conditions.ts';
+import type { Subject } from '../../../server/src/rules.ts';
+import { newId } from '../emails/draft.ts';
+import { useCountryName } from '../forms/use-country-name.ts';
+import { noRules, useTitleOf } from '../segments/rule-editor.tsx';
+import { RulesDialog } from '../segments/rules-dialog.tsx';
+import { useSayRules } from '../segments/say-rules.ts';
+import { useAboutRules, type AboutRules } from '../segments/use-segments.ts';
+import { useCampaign } from './context.ts';
+import { randomNames, splitNames } from './path-names.ts';
+import { campaignWords } from './words.ts';
 
 /** One path in the settings of a split. */
 export function PathCard({
@@ -26,14 +28,14 @@ export function PathCard({
   onRemove,
   children,
 }: {
-  title: string
-  name?: string
-  onName: (name?: string) => void
-  onRemove?: () => void
-  children: ReactNode
+  title: string;
+  name?: string;
+  onName: (name?: string) => void;
+  onRemove?: () => void;
+  children: ReactNode;
 }) {
-  const text = useWords(campaignWords)
-  const label = `\u2068${title}\u2069`
+  const text = useWords(campaignWords);
+  const label = `\u2068${title}\u2069`;
   return (
     <li
       aria-label={title}
@@ -61,13 +63,13 @@ export function PathCard({
       </div>
       {children}
     </li>
-  )
+  );
 }
 
 /** What a rule can be about: the answers of the form, and what Vocator knows of the contact. */
 function useCampaignRules(answers: EntrySubject[], isSpam?: boolean): AboutRules | undefined {
-  const { data } = useAboutRules('/campaigns/about')
-  const countryName = useCountryName()
+  const { data } = useAboutRules('/campaigns/about');
+  const countryName = useCountryName();
   return useMemo(
     () =>
       data && {
@@ -85,7 +87,7 @@ function useCampaignRules(answers: EntrySubject[], isSpam?: boolean): AboutRules
         ],
       },
     [answers, data, isSpam],
-  )
+  );
 }
 
 /** The same subjects, where tags, owners and segments have their names too. */
@@ -95,44 +97,44 @@ const named = (
 ) => {
   const lists: Record<string, { id: string; name: string }[]> = {
     ...{ tags, owner: owners, segment: segments },
-  }
+  };
   return subjects.map((one) => {
-    const subject = { ...one, title: titleOf(one) }
-    const list = lists[subject.kind]
+    const subject = { ...one, title: titleOf(one) };
+    const list = lists[subject.kind];
     return list
       ? { ...subject, options: list.map(({ id, name }) => ({ value: id, label: name })) }
-      : subject
-  })
-}
+      : subject;
+  });
+};
 
 /** Says who takes a path. Nothing while it does not know yet what the rules are about. */
 export function useSayWho(answers: EntrySubject[], isSpam?: boolean) {
-  const text = useWords(campaignWords)
-  const about = useCampaignRules(answers, isSpam)
-  const titleOf = useTitleOf()
+  const text = useWords(campaignWords);
+  const about = useCampaignRules(answers, isSpam);
+  const titleOf = useTitleOf();
   const say = useSayRules(
     useMemo(() => (about ? named(about, titleOf) : []), [about, text]),
     text.goneRule,
-  )
-  return { about, say: about && say }
+  );
+  return { about, say: about && say };
 }
 
 export function SplitFields({
   settings: { paths, elseName },
   onChange,
 }: {
-  settings: SplitSettings
-  onChange: (change: Partial<SplitSettings>) => void
+  settings: SplitSettings;
+  onChange: (change: Partial<SplitSettings>) => void;
 }) {
-  const text = useWords(campaignWords)
-  const { answers, isSpam } = useCampaign()
-  const { about, say } = useSayWho(answers, isSpam)
-  const { language } = useLanguage()
-  const [open, setOpen] = useState<string>()
-  const names = splitNames({ paths, elseName }, { language })
+  const text = useWords(campaignWords);
+  const { answers, isSpam } = useCampaign();
+  const { about, say } = useSayWho(answers, isSpam);
+  const { language } = useLanguage();
+  const [open, setOpen] = useState<string>();
+  const names = splitNames({ paths, elseName }, { language });
   const change = (index: number, part: Partial<SplitSettings['paths'][number]>) =>
-    onChange({ paths: paths.with(index, { ...paths[index]!, ...part }) })
-  const wanted = paths.findIndex(({ id }) => id === open)
+    onChange({ paths: paths.with(index, { ...paths[index]!, ...part }) });
+  const wanted = paths.findIndex(({ id }) => id === open);
   return (
     <section aria-label={text.paths} className="flex flex-col gap-3">
       <p className="text-small text-text-muted">{isSpam ? text.splitSpamText : text.splitText}</p>
@@ -194,13 +196,13 @@ export function SplitFields({
           goneText={text.goneRuleText}
           onClose={() => setOpen(undefined)}
           onSave={(rules) => {
-            setOpen(undefined)
-            change(wanted, { rules })
+            setOpen(undefined);
+            change(wanted, { rules });
           }}
         />
       )}
     </section>
-  )
+  );
 }
 
 /** As even as whole percentages can be. */
@@ -208,28 +210,28 @@ const evenly = (paths: RandomSettings['paths']) =>
   paths.map((path, index) => ({
     ...path,
     percent: Math.floor(100 / paths.length) + (index < 100 % paths.length ? 1 : 0),
-  }))
+  }));
 const totalOf = (paths: RandomSettings['paths']) =>
-  paths.reduce((sum, { percent }) => sum + percent, 0)
+  paths.reduce((sum, { percent }) => sum + percent, 0);
 const isEven = (paths: RandomSettings['paths']) =>
-  JSON.stringify(paths) === JSON.stringify(evenly(paths))
+  JSON.stringify(paths) === JSON.stringify(evenly(paths));
 
 export function RandomFields({
   settings: { paths },
   onChange,
 }: {
-  settings: RandomSettings
-  onChange: (change: Partial<RandomSettings>) => void
+  settings: RandomSettings;
+  onChange: (change: Partial<RandomSettings>) => void;
 }) {
-  const text = useWords(campaignWords)
-  const { language, number } = useLanguage()
-  const names = randomNames({ paths }, { language })
+  const text = useWords(campaignWords);
+  const { language, number } = useLanguage();
+  const names = randomNames({ paths }, { language });
   const change = (index: number, part: Partial<RandomSettings['paths'][number]>) =>
-    onChange({ paths: paths.with(index, { ...paths[index]!, ...part }) })
+    onChange({ paths: paths.with(index, { ...paths[index]!, ...part }) });
   /** They stay even when they were. */
   const put = (next: RandomSettings['paths']) =>
-    onChange({ paths: isEven(paths) ? evenly(next) : next })
-  const total = totalOf(paths)
+    onChange({ paths: isEven(paths) ? evenly(next) : next });
+  const total = totalOf(paths);
   return (
     <section aria-label={text.paths} className="flex flex-col gap-3">
       <p className="text-small text-text-muted">{text.randomText}</p>
@@ -249,8 +251,8 @@ export function RandomFields({
               max={99}
               value={percent || ''}
               onChange={({ target }) => {
-                const typed = Math.trunc(Number(target.value)) || 0
-                change(index, { percent: Math.min(100, Math.max(0, typed)) })
+                const typed = Math.trunc(Number(target.value)) || 0;
+                change(index, { percent: Math.min(100, Math.max(0, typed)) });
               }}
             />
           </PathCard>
@@ -284,5 +286,5 @@ export function RandomFields({
         </Button>
       )}
     </section>
-  )
+  );
 }

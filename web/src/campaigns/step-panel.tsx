@@ -5,8 +5,10 @@ import {
   TrashIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
-} from '@phosphor-icons/react'
-import { useUser } from '@vocator/plugin-kit/screen'
+} from '@phosphor-icons/react';
+import { Component, type ReactNode, useState } from 'react';
+
+import { useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   cx,
@@ -21,21 +23,25 @@ import {
   useWords,
   type Icon,
   More,
-} from '@vocator/ui-kit'
-import { Component, type ReactNode, useState } from 'react'
-import { hasTime, type CampaignStart, type CampaignStep } from '../../../server/src/campaign-content.ts'
-import type { CampaignChoices } from '../../../server/src/campaigns.ts'
-import { usePhone } from '../use-phone.ts'
-import { words } from '../words.ts'
-import { CampaignContext, useCampaign } from './context.ts'
-import type { RuleGroup } from '../../../server/src/rules.ts'
-import { ExitRules } from './exit-rules.tsx'
-import { startFields, startId, StartWith, useStartLook } from './start-choice.tsx'
-import { useStepKinds } from './steps.tsx'
-import { WhenFields } from './time-fields.tsx'
-import { EventAddress, EventData } from './event-start.tsx'
-import { eventWords } from './event-words.ts'
-import { campaignWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import {
+  hasTime,
+  type CampaignStart,
+  type CampaignStep,
+} from '../../../server/src/campaign-content.ts';
+import type { CampaignChoices } from '../../../server/src/campaigns.ts';
+import type { RuleGroup } from '../../../server/src/rules.ts';
+import { usePhone } from '../use-phone.ts';
+import { words } from '../words.ts';
+import { CampaignContext, useCampaign } from './context.ts';
+import { EventAddress, EventData } from './event-start.tsx';
+import { eventWords } from './event-words.ts';
+import { ExitRules } from './exit-rules.tsx';
+import { startFields, startId, StartWith, useStartLook } from './start-choice.tsx';
+import { useStepKinds } from './steps.tsx';
+import { WhenFields } from './time-fields.tsx';
+import { campaignWords } from './words.ts';
 
 /** Next to the canvas, or in a dialog on a phone. */
 function Panel({
@@ -46,14 +52,14 @@ function Panel({
   footer,
   children,
 }: {
-  title: string
-  icon: Icon
-  className?: string
-  onClose: () => void
-  footer?: ReactNode
-  children: ReactNode
+  title: string;
+  icon: Icon;
+  className?: string;
+  onClose: () => void;
+  footer?: ReactNode;
+  children: ReactNode;
 }) {
-  const phone = usePhone()
+  const phone = usePhone();
   const inside = (
     <div
       data-fields
@@ -69,32 +75,33 @@ function Panel({
     >
       {children}
     </div>
-  )
+  );
   return phone ? (
     <Dialog open title={title} icon={icon} onClose={onClose} actions={footer}>
       {inside}
     </Dialog>
   ) : (
     <SidePanel {...{ title, icon, className, onClose, footer }}>{inside}</SidePanel>
-  )
+  );
 }
 
 /** For who may only look. The links in it still work. */
-const Fields = ({ mayEdit, children }: { mayEdit: boolean; children: ReactNode }) => (
-  // What someone can press to change something is not there at all.
-  <fieldset
-    disabled={!mayEdit}
-    className="contents [&:disabled_button:not([role],[aria-haspopup])]:hidden"
-  >
-    {children}
-  </fieldset>
-)
+function Fields({ mayEdit, children }: { mayEdit: boolean; children: ReactNode }) {
+  return (
+    <fieldset
+      disabled={!mayEdit}
+      className="contents [&:disabled_button:not([role],[aria-haspopup])]:hidden"
+    >
+      {children}
+    </fieldset>
+  );
+}
 
 interface Common {
-  className?: string
-  problems: string[]
-  mayEdit: boolean
-  onClose: () => void
+  className?: string;
+  problems: string[];
+  mayEdit: boolean;
+  onClose: () => void;
 }
 
 const Problems = ({ problems }: { problems: string[] }) =>
@@ -102,8 +109,9 @@ const Problems = ({ problems }: { problems: string[] }) =>
     <Notice key={problem} tone="bad">
       {problem}
     </Notice>
-  ))
+  ));
 
+/** The settings of the start: who comes in, who leaves early, and what happens with spam. */
 export function StartPanel({
   start,
   stay,
@@ -118,31 +126,31 @@ export function StartPanel({
   mayEdit,
   ...panel
 }: Common & {
-  start: CampaignStart
+  start: CampaignStart;
   /** Whether people stay in the campaign at the end of a path. */
-  stay?: true
-  onStay: (stay?: true) => void
+  stay?: true;
+  onStay: (stay?: true) => void;
   /** Who leaves early. */
-  exits?: RuleGroup
-  onExits: (exits?: RuleGroup) => void
-  choices: CampaignChoices
-  onChange: (start: CampaignStart) => void
+  exits?: RuleGroup;
+  onExits: (exits?: RuleGroup) => void;
+  choices: CampaignChoices;
+  onChange: (start: CampaignStart) => void;
   /** Whether suspected spam has a route of its own. Nothing when there is no form. */
-  spam?: boolean
-  onSpam: (on: boolean) => void
+  spam?: boolean;
+  onSpam: (on: boolean) => void;
 }) {
   // It does not open or close by itself while someone is busy in it.
-  const [wasOpen] = useState(Boolean(spam))
-  const text = useWords(campaignWords)
-  const { may } = useUser()
-  const event = useWords(eventWords)
-  const isSegment = start.type === 'segment'
-  const { language } = useLanguage()
-  const { icon, title, name } = useStartLook(start, choices)
+  const [wasOpen] = useState(Boolean(spam));
+  const text = useWords(campaignWords);
+  const { may } = useUser();
+  const event = useWords(eventWords);
+  const isSegment = start.type === 'segment';
+  const { language } = useLanguage();
+  const { icon, title, name } = useStartLook(start, choices);
   const [address, open, permission] = isSegment
     ? [`/segments/${start.segment}`, text.openSegment, 'segments.view']
-    : [`/forms/${startId(start)}`, text.openForm, 'forms.view']
-  const fields = startFields(start, choices, text, language)
+    : [`/forms/${startId(start)}`, text.openForm, 'forms.view'];
+  const fields = startFields(start, choices, text, language);
   return (
     <Panel {...panel} title={title} icon={icon}>
       <Problems problems={problems} />
@@ -203,43 +211,47 @@ export function StartPanel({
       </Fields>
       {start.type === 'event' ? (
         <EventData {...{ start, onChange, mayEdit }} event={choices.event} />
-      ) : name !== undefined && (
-        <>
-          {start.type !== 'plugin' && may(permission) && (
-            <Button kind="second" size="small" to={address} className="self-start">
-              {open}
-            </Button>
-          )}
-          <section className="rounded-control bg-surface-tint p-4">
-            <h3 className="font-semibold">{text.answers}</h3>
-            {fields.length ? (
-              <>
-                <p className="text-small text-text-muted">
-                  {start.type === 'plugin'
-                    ? text.givenText
-                    : isSegment
-                      ? text.segmentText
-                      : text.answersText}
-                </p>
-                <ul className="mt-3 flex flex-col gap-2">
-                  {fields.map(({ id, title }) => (
-                    <li key={id} className="wrap-anywhere">
-                      <bdi className="font-medium">{title}</bdi>
-                      <span className="block text-small text-text-muted">
-                        {text.tag(`\u2068{{${id}}}\u2069`)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            ) : (
-              <p className="text-small text-text-muted">{start.type === 'plugin' ? text.nothingGiven : text.noAnswers}</p>
+      ) : (
+        name !== undefined && (
+          <>
+            {start.type !== 'plugin' && may(permission) && (
+              <Button kind="second" size="small" to={address} className="self-start">
+                {open}
+              </Button>
             )}
-          </section>
-        </>
+            <section className="rounded-control bg-surface-tint p-4">
+              <h3 className="font-semibold">{text.answers}</h3>
+              {fields.length ? (
+                <>
+                  <p className="text-small text-text-muted">
+                    {start.type === 'plugin'
+                      ? text.givenText
+                      : isSegment
+                        ? text.segmentText
+                        : text.answersText}
+                  </p>
+                  <ul className="mt-3 flex flex-col gap-2">
+                    {fields.map(({ id, title }) => (
+                      <li key={id} className="wrap-anywhere">
+                        <bdi className="font-medium">{title}</bdi>
+                        <span className="block text-small text-text-muted">
+                          {text.tag(`\u2068{{${id}}}\u2069`)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p className="text-small text-text-muted">
+                  {start.type === 'plugin' ? text.nothingGiven : text.noAnswers}
+                </p>
+              )}
+            </section>
+          </>
+        )
       )}
     </Panel>
-  )
+  );
 }
 
 export function StepPanel({
@@ -258,29 +270,29 @@ export function StepPanel({
   about,
   ...panel
 }: Common & {
-  step: CampaignStep
+  step: CampaignStep;
   /** The steps with an email that can come before it. */
-  before: CampaignStep[]
+  before: CampaignStep[];
   /** What came of it, above the settings. */
-  about?: ReactNode
-  title: string
+  about?: ReactNode;
+  title: string;
   /** What the step is called without a name of its own. */
-  usual: string
-  icon: Icon
-  onChange: (change: Partial<CampaignStep>, typing?: string) => void
+  usual: string;
+  icon: Icon;
+  onChange: (change: Partial<CampaignStep>, typing?: string) => void;
   /** Without one, it is already the first or the last. */
-  onMove: { earlier?: () => void; later?: () => void }
-  onDuplicate?: () => void
-  onCopy: () => void
-  onRemove: () => void
+  onMove: { earlier?: () => void; later?: () => void };
+  onDuplicate?: () => void;
+  onCopy: () => void;
+  onRemove: () => void;
 }) {
-  const text = useWords(campaignWords)
-  const own = useWords(words)
-  const campaign = useCampaign()
-  const { tools } = campaign
-  const kind = useStepKinds().find(step)
-  const Settings = kind?.screen?.Settings
-  const pluginName = step.pluginName || step.type.split(':')[0]!
+  const text = useWords(campaignWords);
+  const own = useWords(words);
+  const campaign = useCampaign();
+  const { tools } = campaign;
+  const kind = useStepKinds().find(step);
+  const Settings = kind?.screen?.Settings;
+  const pluginName = step.pluginName || step.type.split(':')[0]!;
   return (
     <Panel
       {...panel}
@@ -341,25 +353,25 @@ export function StepPanel({
           Settings && (
             <Safe key={step.id} name={pluginName}>
               <CampaignContext value={{ ...campaign, before }}>
-              <Settings
-                settings={step.settings}
-                tools={tools}
-                onChange={(change) =>
-                  // What is `undefined` goes away. Another kind of wait replaces all of it.
-                  onChange(
-                    {
-                      settings: JSON.parse(
-                        JSON.stringify(
-                          ['wait', 'until'].includes(step.type) && 'for' in change
-                            ? change
-                            : { ...step.settings, ...change },
+                <Settings
+                  settings={step.settings}
+                  tools={tools}
+                  onChange={(change) =>
+                    // What is `undefined` goes away. Another kind of wait replaces all of it.
+                    onChange(
+                      {
+                        settings: JSON.parse(
+                          JSON.stringify(
+                            ['wait', 'until'].includes(step.type) && 'for' in change
+                              ? change
+                              : { ...step.settings, ...change },
+                          ),
                         ),
-                      ),
-                    },
-                    `settings:${Object.keys(change).join()}`,
-                  )
-                }
-              />
+                      },
+                      `settings:${Object.keys(change).join()}`,
+                    )
+                  }
+                />
               </CampaignContext>
             </Safe>
           )
@@ -369,18 +381,20 @@ export function StepPanel({
         )}
       </Fields>
     </Panel>
-  )
+  );
 }
 
 /** A mistake in the settings of a plugin does not take the whole campaign away. */
 class Safe extends Component<{ name: string; children: ReactNode }, { failed: boolean }> {
-  override state = { failed: false }
-  static getDerivedStateFromError = () => ({ failed: true })
+  override state = { failed: false };
+
+  static getDerivedStateFromError = () => ({ failed: true });
+
   override render() {
-    return this.state.failed ? <Broken name={this.props.name} /> : this.props.children
+    return this.state.failed ? <Broken name={this.props.name} /> : this.props.children;
   }
 }
 function Broken({ name }: { name: string }) {
-  const text = useWords(campaignWords)
-  return <Notice tone="bad">{text.pluginGone(`\u2068${name}\u2069`)}</Notice>
+  const text = useWords(campaignWords);
+  return <Notice tone="bad">{text.pluginGone(`\u2068${name}\u2069`)}</Notice>;
 }

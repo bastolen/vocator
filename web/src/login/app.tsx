@@ -1,28 +1,30 @@
-import { UserContext } from '@vocator/plugin-kit/screen'
-import { useState } from 'react'
-import { Navigate, Route, Routes } from 'react-router'
-import { ConfirmPassword } from '../confirm-password.tsx'
-import { Leave, wantedPage, WithSession, type Session } from '../session.tsx'
-import { ChoosePassword } from './choose-password.tsx'
-import { ForgotPassword, Login } from './login.tsx'
-import { SetUpStep } from './set-up-step.tsx'
-import { Setup } from './setup.tsx'
+import { useState } from 'react';
+import { Navigate, Route, Routes } from 'react-router';
+
+import { UserContext } from '@vocator/plugin-kit/screen';
+
+import { ConfirmPassword } from '../confirm-password.tsx';
+import { Leave, wantedPage, WithSession, type Session } from '../session.tsx';
+import { ChoosePassword } from './choose-password.tsx';
+import { ForgotPassword, Login } from './login.tsx';
+import { SetUpStep } from './set-up-step.tsx';
+import { Setup } from './setup.tsx';
 
 /** The screens for people who are not logged in yet. */
 export function LoginApp() {
   return (
     <WithSession>{(session, reload) => <Screens session={session} reload={reload} />}</WithSession>
-  )
+  );
 }
 
 function Screens({ session, reload }: { session: Session; reload: () => void }) {
-  const { user, settingUp, needsSetup, canEmail } = session
+  const { user, settingUp, needsSetup, canEmail } = session;
   // Who has just made their account in the setup.
-  const [newUser, setNewUser] = useState<string>()
+  const [newUser, setNewUser] = useState<string>();
 
   function finishSetup(email?: string) {
-    setNewUser(email)
-    reload()
+    setNewUser(email);
+    reload();
   }
 
   return (
@@ -53,5 +55,5 @@ function Screens({ session, reload }: { session: Session; reload: () => void }) 
         </>
       )}
     </Routes>
-  )
+  );
 }

@@ -1,5 +1,6 @@
-import { Stack, TextLink } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Stack, TextLink } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * A link inside a sentence, or the name of something you can open.
@@ -11,11 +12,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Actions/TextLink',
   component: TextLink,
-})
+});
 
 export const Playground = meta.story({
   args: { to: '/segments/3', children: 'Took a course before' },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -29,5 +30,5 @@ export const Examples = meta.story(function Example() {
         </TextLink>
       </p>
     </Stack>
-  )
-})
+  );
+});

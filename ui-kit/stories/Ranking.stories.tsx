@@ -1,5 +1,6 @@
-import { Ranking } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Ranking } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Compares a few things by length, largest first.
@@ -10,7 +11,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Charts/Ranking',
   component: Ranking,
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -23,5 +24,5 @@ export const Examples = meta.story(function Example() {
         { label: 'Stone carving', value: 24 },
       ]}
     />
-  )
-})
+  );
+});

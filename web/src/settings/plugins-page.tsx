@@ -1,5 +1,7 @@
-import { PlusIcon, PuzzlePieceIcon } from '@phosphor-icons/react'
-import { useUser } from '@vocator/plugin-kit/screen'
+import { PlusIcon, PuzzlePieceIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+
+import { useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Code,
@@ -12,16 +14,16 @@ import {
   TextLink,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import type { Plugin } from '../app.tsx'
-import { words } from '../words.ts'
+} from '@vocator/ui-kit';
+
+import type { Plugin } from '../app.tsx';
+import { words } from '../words.ts';
 
 export function PluginsPage({ plugins }: { plugins: Plugin[] }) {
-  const text = useWords(words)
-  const { admin } = useUser()
-  const [adding, setAdding] = useState(false)
-  const close = () => setAdding(false)
+  const text = useWords(words);
+  const { admin } = useUser();
+  const [adding, setAdding] = useState(false);
+  const close = () => setAdding(false);
   return (
     <Page
       title={text.plugins}
@@ -65,18 +67,21 @@ export function PluginsPage({ plugins }: { plugins: Plugin[] }) {
         </Code>
       </Dialog>
     </Page>
-  )
+  );
 }
 
+/** One plugin in the list, with what it adds and whether it works. */
 function PluginRow({ plugin }: { plugin: Plugin }) {
-  const text = useWords(words)
-  const { number, locale } = useLanguage()
-  const { id, title, version, description, permissions, error, screen, blocks } = plugin
-  const websites = new Set(blocks.flatMap(({ websites: { data, frames } }) => [...data, ...frames]))
+  const text = useWords(words);
+  const { number, locale } = useLanguage();
+  const { id, title, version, description, permissions, error, screen, blocks } = plugin;
+  const websites = new Set(
+    blocks.flatMap(({ websites: { data, frames } }) => [...data, ...frames]),
+  );
   const adds = [
     screen && text.oneMenuItem,
     permissions.length > 0 && text.permissions(permissions.length, number(permissions.length)),
-  ].filter(Boolean)
+  ].filter(Boolean);
   return (
     <li className="grid grid-cols-[56px_minmax(0,1fr)_auto] items-center gap-x-5 gap-y-1 py-[22px] first:pt-3 lg:grid-cols-[56px_minmax(0,1fr)_minmax(0,1fr)_auto]">
       <IconTile icon={PuzzlePieceIcon} tone={error ? 'quiet' : 'wine'} size={56} />
@@ -97,7 +102,7 @@ function PluginRow({ plugin }: { plugin: Plugin }) {
           </p>
         )}
         {websites.size > 0 && (
-          <p className="mt-1 text-small text-text-muted wrap-anywhere">
+          <p className="mt-1 text-small wrap-anywhere text-text-muted">
             {text.websitesOf(
               new Intl.ListFormat(locale).format(
                 [...websites].map((website) => website.replace('https://', '')),
@@ -118,5 +123,5 @@ function PluginRow({ plugin }: { plugin: Plugin }) {
         {error && <Status tone="bad">{text.stateBroken}</Status>}
       </div>
     </li>
-  )
+  );
 }

@@ -52,10 +52,10 @@ The answer has a result for each contact, in the same order:
 }
 ```
 
-| Status | What it means |
-| --- | --- |
-| `added` | There is a new contact |
-| `updated` | This contact was there already, and has the details that you sent |
+| Status    | What it means                                                                                                              |
+| --------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `added`   | There is a new contact                                                                                                     |
+| `updated` | This contact was there already, and has the details that you sent                                                          |
 | `refused` | Nothing changed. `problem` is one of the [codes](errors.mdx#all-codes), `field` says where it is, and `detail` explains it |
 
 One mistake does not stop the others, so the answer has status 200 also when a contact is refused. Look at each result.
@@ -96,14 +96,14 @@ The answer is a list, because several contacts can share an email address or an 
 address of the next page in `next`, and `null` on the last one:
 
 ```js
-let next = 'https://vocator.example.com/api/v1/contacts?changedSince=2027-01-14T09:30:00Z'
+let next = 'https://vocator.example.com/api/v1/contacts?changedSince=2027-01-14T09:30:00Z';
 while (next) {
   const response = await fetch(next, {
     headers: { Authorization: `Bearer ${process.env.VOCATOR_KEY}` },
-  })
-  const page = await response.json()
-  for (const contact of page.data) await save(contact)
-  next = page.next
+  });
+  const page = await response.json();
+  for (const contact of page.data) await save(contact);
+  next = page.next;
 }
 ```
 

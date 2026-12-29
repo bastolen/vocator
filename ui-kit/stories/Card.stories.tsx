@@ -1,5 +1,6 @@
-import { Card, Columns, Status } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Card, Columns, Status } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Holds one thing you can open or move, such as an email or a plugin.
@@ -12,11 +13,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Layout/Card',
   component: Card,
-})
+});
 
 export const Playground = meta.story({
   args: { children: 'Everything that belongs together.' },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -31,5 +32,5 @@ export const Examples = meta.story(function Example() {
         <p>People open more emails on Tuesday morning.</p>
       </Card>
     </Columns>
-  )
-})
+  );
+});

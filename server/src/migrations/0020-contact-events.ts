@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function contactEvents(db: Kysely<unknown>) {
   await sql`
@@ -17,13 +17,13 @@ export async function contactEvents(db: Kysely<unknown>) {
       -- When someone last changed the note.
       changed_at timestamptz,
       check ((kind = 'note') = (note is not null))
-    )`.execute(db)
-  await sql`create index on contact_events (contact_id, at desc, id desc)`.execute(db)
-  await sql`create index on contact_events (user_id)`.execute(db)
+    )`.execute(db);
+  await sql`create index on contact_events (contact_id, at desc, id desc)`.execute(db);
+  await sql`create index on contact_events (user_id)`.execute(db);
 
   // The timeline of a contact that is there already starts with who added it.
   await sql`
     insert into contact_events (contact_id, at, kind, user_id, user_name)
     select contacts.id, contacts.created_at, 'contact.added', users.id, users.name
-    from contacts left join users on users.id = created_by`.execute(db)
+    from contacts left join users on users.id = created_by`.execute(db);
 }

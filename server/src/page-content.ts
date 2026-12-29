@@ -1,4 +1,5 @@
-import { z } from 'zod'
+import { z } from 'zod';
+
 import {
   Block,
   fewSelectors,
@@ -9,9 +10,9 @@ import {
   Words,
   type KnownFields,
   type Problem,
-} from './email-content.ts'
-import { EmailStyle, pageWidth } from './email-style.ts'
-import { slugOf } from './slug.ts'
+} from './email-content.ts';
+import { EmailStyle, pageWidth } from './email-style.ts';
+import { slugOf } from './slug.ts';
 
 /**
  * What a landing page is made of. Its blocks and its look are the same as those of an email, see
@@ -24,16 +25,16 @@ export const pageLanguages = [
   ...['en', 'nl', 'de', 'fr', 'es', 'it', 'pt', 'da', 'sv', 'nb', 'fi', 'is', 'pl', 'cs', 'sk'],
   ...['hu', 'ro', 'bg', 'hr', 'sl', 'sr', 'el', 'tr', 'et', 'lv', 'lt', 'uk', 'ru', 'fy', 'ga'],
   ...['cy', 'ca', 'eu', 'ar', 'he', 'fa', 'ur', 'hi', 'bn', 'id', 'vi', 'th', 'zh', 'ja', 'ko'],
-] as const
-export type PageLanguage = (typeof pageLanguages)[number]
+] as const;
+export type PageLanguage = (typeof pageLanguages)[number];
 
 /** Which way someone reads a page, by its language. */
 export const directionOf = (language: string) =>
-  ['ar', 'he', 'fa', 'ur'].includes(language) ? 'rtl' : 'ltr'
+  ['ar', 'he', 'fa', 'ur'].includes(language) ? 'rtl' : 'ltr';
 
 const PageStyle = EmailStyle.extend({
   width: z.int().min(pageWidth.least).max(pageWidth.most).optional(),
-})
+});
 
 export const PageContent = z
   .object({
@@ -56,8 +57,8 @@ export const PageContent = z
     path: ['blocks'],
     message: `More than ${patternLimits.inEmail} synced patterns`,
   })
-  .refine(fewSelectors, manySelectors)
-export type PageContent = z.infer<typeof PageContent>
+  .refine(fewSelectors, manySelectors);
+export type PageContent = z.infer<typeof PageContent>;
 
 export const newPage = (title: string, language: PageLanguage): PageContent => ({
   ...{ format: 1, title, description: '', language },
@@ -65,10 +66,10 @@ export const newPage = (title: string, language: PageLanguage): PageContent => (
     { id: crypto.randomUUID(), type: 'heading', level: 1, text: [] },
     { id: crypto.randomUUID(), type: 'text', lines: [{ text: [] }] },
   ],
-})
+});
 
 /** How long the address of a page can be. */
-export const mostAddress = 200
+export const mostAddress = 200;
 
 /**
  * The first parts of an address that Vocator uses itself, now or later. `setup` is not one of them:
@@ -77,31 +78,32 @@ export const mostAddress = 200
 export const reservedAddresses = [
   ...['auth', 'api', 'assets', 'media'],
   ...['r', 'e', 'v', 'unsubscribe', 'preferences', 'webhooks'],
-]
+];
 
 /** What is wrong with the address of a page. A slash puts it below another name. */
-export function addressProblem(address: string): 'address-letters' | 'address-reserved' | undefined {
+export function addressProblem(
+  address: string,
+): 'address-letters' | 'address-reserved' | undefined {
   if (address.length > mostAddress || !/^[a-z0-9]+(?:[-/][a-z0-9]+)*$/.test(address)) {
-    return 'address-letters'
+    return 'address-letters';
   }
-  return reservedAddresses.includes(address.split('/', 1)[0]!) ? 'address-reserved' : undefined
+  return reservedAddresses.includes(address.split('/', 1)[0]!) ? 'address-reserved' : undefined;
 }
 
 /** An address that fits a name: `Café & bar` becomes `cafe-bar`. */
 export function addressFrom(name: string) {
-  const address = slugOf(name)
-  if (!address) return 'page'
-  return addressProblem(address) ? `page-${address}` : address
+  const address = slugOf(name);
+  if (!address) {
+    return 'page';
+  }
+  return addressProblem(address) ? `page-${address}` : address;
 }
 
 /**
  * What has to change before this can be published. A draft may be unfinished. `known` are the merge
  * tags that a page can fill in.
  */
-export const findPageProblems = (
-  { title, blocks }: PageContent,
-  known: KnownFields,
-): Problem[] => [
+export const findPageProblems = ({ title, blocks }: PageContent, known: KnownFields): Problem[] => [
   ...(title.trim() ? [] : [{ at: 'title', problem: 'empty' as const }]),
   ...findBlockProblems(blocks, known),
-]
+];

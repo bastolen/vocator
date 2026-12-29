@@ -1,7 +1,9 @@
-import { CalendarBlankIcon, NotePencilIcon, UsersIcon } from '@phosphor-icons/react'
-import { ChoiceCards } from '@vocator/ui-kit'
-import { useState } from 'react'
-import preview from '../.storybook/preview.tsx'
+import { CalendarBlankIcon, NotePencilIcon, UsersIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+
+import { ChoiceCards } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Two to six choices that each deserve a picture and a sentence, such as the kind of campaign.
@@ -18,10 +20,10 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Fields/ChoiceCards',
   component: ChoiceCards,
-})
+});
 
 export const Examples = meta.story(function Example() {
-  const [start, setStart] = useState('form')
+  const [start, setStart] = useState('form');
   return (
     <ChoiceCards
       label="How do people get in?"
@@ -49,5 +51,5 @@ export const Examples = meta.story(function Example() {
         },
       ]}
     />
-  )
-})
+  );
+});

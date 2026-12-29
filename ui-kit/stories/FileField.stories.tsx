@@ -1,5 +1,6 @@
-import { FileField, Stack } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { FileField, Stack } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Takes a file, dropped on it or chosen.
@@ -16,7 +17,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Fields/FileField',
   component: FileField,
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -35,5 +36,5 @@ export const Examples = meta.story(function Example() {
       />
       <FileField label="Contacts" progress={0.4} onFile={() => {}} />
     </Stack>
-  )
-})
+  );
+});

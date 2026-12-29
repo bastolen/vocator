@@ -1,15 +1,16 @@
-import starlight from '@astrojs/starlight'
-import { satteri } from '@astrojs/markdown-satteri'
-import tailwindcss from '@tailwindcss/vite'
-import { defineConfig } from 'astro/config'
-import linksValidator from 'starlight-links-validator'
-import starlightOpenAPI, { openAPISidebarGroups } from 'starlight-openapi'
-import { writeOpenApi } from './src/openapi.mjs'
-import { pageLinks } from './src/page-links.mjs'
+import { satteri } from '@astrojs/markdown-satteri';
+import starlight from '@astrojs/starlight';
+import tailwindcss from '@tailwindcss/vite';
+import { defineConfig } from 'astro/config';
+import linksValidator from 'starlight-links-validator';
+import starlightOpenAPI, { openAPISidebarGroups } from 'starlight-openapi';
+
+import { writeOpenApi } from './src/openapi.mjs';
+import { pageLinks } from './src/page-links.mjs';
 
 /** Where the site will be. Nothing else has to change for another address. */
-const site = 'https://docs.vocator.app'
-const repository = 'https://github.com/bastolen/vocator'
+const site = 'https://docs.vocator.app';
+const repository = 'https://github.com/bastolen/vocator';
 
 export default defineConfig({
   site,
@@ -51,4 +52,4 @@ export default defineConfig({
     }),
   ],
   vite: { plugins: [tailwindcss()] },
-})
+});

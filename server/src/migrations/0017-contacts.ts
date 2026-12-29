@@ -1,8 +1,8 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function contacts(db: Kysely<unknown>) {
   // For searching on a part of a word.
-  await sql`create extension if not exists pg_trgm`.execute(db)
+  await sql`create extension if not exists pg_trgm`.execute(db);
   await sql`
     create table contacts (
       id uuid primary key default uuidv7(),
@@ -39,15 +39,15 @@ export async function contacts(db: Kysely<unknown>) {
           coalesce(phone, '') || ' ' || regexp_replace(coalesce(phone, ''), '[^0-9]', '', 'g')
         )
       ) stored
-    )`.execute(db)
-  await sql`create index on contacts (email)`.execute(db)
-  await sql`create index on contacts (owner_id)`.execute(db)
-  await sql`create index on contacts (created_by)`.execute(db)
-  await sql`create index on contacts (sort_name, id) where known`.execute(db)
-  await sql`create index on contacts (id) where known`.execute(db)
+    )`.execute(db);
+  await sql`create index on contacts (email)`.execute(db);
+  await sql`create index on contacts (owner_id)`.execute(db);
+  await sql`create index on contacts (created_by)`.execute(db);
+  await sql`create index on contacts (sort_name, id) where known`.execute(db);
+  await sql`create index on contacts (id) where known`.execute(db);
   await sql`
-    create index on contacts (active_at desc nulls last, id desc) where known`.execute(db)
-  await sql`create index on contacts using gin (search gin_trgm_ops)`.execute(db)
+    create index on contacts (active_at desc nulls last, id desc) where known`.execute(db);
+  await sql`create index on contacts using gin (search gin_trgm_ops)`.execute(db);
 
   // Activity can come in late or in another order, so this date only goes forward. A date in the future
   // from a clock that is wrong would otherwise stay the newest forever.
@@ -59,11 +59,11 @@ export async function contacts(db: Kysely<unknown>) {
         else greatest(old.active_at, least(new.active_at, clock_timestamp()))
       end;
       return new;
-    end $$`.execute(db)
+    end $$`.execute(db);
   await sql`
     create trigger contacts_newest_activity
       before insert or update of active_at on contacts
-      for each row execute function keep_newest_activity()`.execute(db)
+      for each row execute function keep_newest_activity()`.execute(db);
 
   // Contacts can share an email address, but only if each has an external ID. The lock makes two
   // transactions with the same address wait for each other, so they cannot both miss the other. There
@@ -81,31 +81,31 @@ export async function contacts(db: Kysely<unknown>) {
           constraint = 'contacts_shared_email';
       end if;
       return null;
-    end $$`.execute(db)
+    end $$`.execute(db);
   await sql`
     create trigger contacts_shared_email
       after insert or update of email, external_id on contacts
       for each row when (new.email is not null)
-      execute function check_shared_email()`.execute(db)
+      execute function check_shared_email()`.execute(db);
 
   await sql`
     create table tags (
       id uuid primary key default uuidv7(),
       name text not null check (name <> '')
-    )`.execute(db)
-  await sql`create unique index on tags (lower(name))`.execute(db)
+    )`.execute(db);
+  await sql`create unique index on tags (lower(name))`.execute(db);
   await sql`
     create table contact_tags (
       contact_id uuid not null references contacts on delete cascade,
       tag_id uuid not null references tags on delete cascade,
       primary key (contact_id, tag_id)
-    )`.execute(db)
-  await sql`create index on contact_tags (tag_id)`.execute(db)
+    )`.execute(db);
+  await sql`create index on contact_tags (tag_id)`.execute(db);
 
   // Which columns someone sees in the list.
   await sql`
     create table contact_columns (
       user_id uuid primary key references users on delete cascade,
       columns text[] not null
-    )`.execute(db)
+    )`.execute(db);
 }

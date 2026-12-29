@@ -1,9 +1,11 @@
-import { CaretRightIcon } from '@phosphor-icons/react'
-import { Checkbox, cx, Glyph, SelectField, Stack, useWords } from '@vocator/ui-kit'
-import { useId, useState } from 'react'
-import { opensWays, type OpensWay } from '../../../server/src/email-following.ts'
-import type { Content } from './draft.ts'
-import { emailWords } from './words.ts'
+import { CaretRightIcon } from '@phosphor-icons/react';
+import { useId, useState } from 'react';
+
+import { Checkbox, cx, Glyph, SelectField, Stack, useWords } from '@vocator/ui-kit';
+
+import { opensWays, type OpensWay } from '../../../server/src/email-following.ts';
+import type { Content } from './draft.ts';
+import { emailWords } from './words.ts';
 
 /** What most people never change. Closed, it says what is chosen. */
 export function Advanced({
@@ -12,15 +14,15 @@ export function Advanced({
   onChange,
 }: {
   /** What the settings of Vocator say about opens. */
-  usual: OpensWay
-  content: Content
-  onChange: (change: Partial<Content>) => void
+  usual: OpensWay;
+  content: Content;
+  onChange: (change: Partial<Content>) => void;
 }) {
-  const text = useWords(emailWords)
-  const id = useId()
-  const [open, setOpen] = useState(false)
-  const way = opens ?? 'default'
-  const chosen = opens ? text.opensWays[opens] : text.usual(text.opensWays[usual])
+  const text = useWords(emailWords);
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const way = opens ?? 'default';
+  const chosen = opens ? text.opensWays[opens] : text.usual(text.opensWays[usual]);
   return (
     <section>
       <h2>
@@ -69,5 +71,5 @@ export function Advanced({
         </Stack>
       </div>
     </section>
-  )
+  );
 }

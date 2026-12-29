@@ -8,8 +8,11 @@ import {
   PlayIcon,
   RocketLaunchIcon,
   StopIcon,
-} from '@phosphor-icons/react'
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+} from '@phosphor-icons/react';
+import { useMemo, useRef, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
+
+import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -22,28 +25,27 @@ import {
   toast,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
+} from '@vocator/ui-kit';
+
 import {
   stepsOf,
   type CampaignContent,
   type CampaignProblem,
   type SplitSettings,
-} from '../../../server/src/campaign-content.ts'
-import type { CampaignChoices } from '../../../server/src/campaigns.ts'
-import { useDraft, type Doc, type Home } from '../emails/draft.ts'
-import { NotSaved, useLeave } from '../emails/not-saved.tsx'
-import { lastAddress } from '../list-address.ts'
-import { usePhone } from '../use-phone.ts'
-import { deletesContact } from '../../../server/src/campaign-paths.ts'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { CampaignMenu } from './campaign-menu.tsx'
-import { isChosen } from './action-steps.ts'
-import { allSteps } from '../../../server/src/campaign-paths.ts'
-import { ownTools, CampaignContext } from './context.ts'
-import { CampaignEditor, type EditorHandle, type View } from './editor.tsx'
+} from '../../../server/src/campaign-content.ts';
+import { deletesContact, allSteps } from '../../../server/src/campaign-paths.ts';
+import type { CampaignChoices } from '../../../server/src/campaigns.ts';
+import { useDraft, type Doc, type Home } from '../emails/draft.ts';
+import { NotSaved, useLeave } from '../emails/not-saved.tsx';
+import { lastAddress } from '../list-address.ts';
+import { usePhone } from '../use-phone.ts';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { isChosen } from './action-steps.ts';
+import { CampaignMenu } from './campaign-menu.tsx';
+import { ownTools, CampaignContext } from './context.ts';
+import { CampaignEditor, type EditorHandle, type View } from './editor.tsx';
+import { FailedRuns } from './failed-runs.tsx';
 import {
   CampaignStatus,
   GoLive,
@@ -53,8 +55,9 @@ import {
   useVersions,
   VersionsDialog,
   type State,
-} from './live.tsx'
-import { FailedRuns } from './failed-runs.tsx'
+} from './live.tsx';
+import { CampaignNotices, ContinueCampaign } from './pauses.tsx';
+import { resultWords } from './results-words.ts';
 import {
   FindPerson,
   LeftDialog,
@@ -63,36 +66,34 @@ import {
   StepResults,
   usePeriod,
   useResults,
-} from './results.tsx'
-import { resultWords } from './results-words.ts'
-import { CampaignNotices, ContinueCampaign } from './pauses.tsx'
-import { startFields, startSubjects } from './start-choice.tsx'
-import { describe, useStepKinds } from './steps.tsx'
-import { isWaitChosen } from './wait-steps.ts'
-import { useChoices } from './use-choices.ts'
-import { useEventChoices } from './use-event.ts'
-import { useSay } from './use-say.ts'
-import { TestDialog } from './test-dialog.tsx'
-import { campaignWords } from './words.ts'
+} from './results.tsx';
+import { startFields, startSubjects } from './start-choice.tsx';
+import { describe, useStepKinds } from './steps.tsx';
+import { TestDialog } from './test-dialog.tsx';
+import { useChoices } from './use-choices.ts';
+import { useEventChoices } from './use-event.ts';
+import { useSay } from './use-say.ts';
+import { isWaitChosen } from './wait-steps.ts';
+import { campaignWords } from './words.ts';
 
 type Campaign = Doc<CampaignContent, CampaignProblem> & {
-  state: State
+  state: State;
   /** The revision of the draft that is live. */
-  liveRevision: string | null
-}
+  liveRevision: string | null;
+};
 
 const home: Home<CampaignContent, CampaignProblem> = {
   path: '/campaigns',
   load: (id) => api<Campaign>(`/campaigns/${id}`),
   toSave: (_name, content) => ({ content }),
-}
+};
 
 export function CampaignPage() {
-  const own = useWords(words)
-  const { id } = useParams()
-  const campaign = useApi<Campaign>(`/campaigns/${id}`)
-  const choices = useChoices()
-  const missing = campaign.data ? choices : campaign
+  const own = useWords(words);
+  const { id } = useParams();
+  const campaign = useApi<Campaign>(`/campaigns/${id}`);
+  const choices = useChoices();
+  const missing = campaign.data ? choices : campaign;
   if (!campaign.data || !choices.data) {
     return (
       <Page title={own.campaigns} back={lastAddress('/campaigns')}>
@@ -100,7 +101,7 @@ export function CampaignPage() {
           {() => null}
         </Content>
       </Page>
-    )
+    );
   }
   return (
     <OpenCampaign
@@ -109,120 +110,144 @@ export function CampaignPage() {
       choices={choices.data}
       reload={campaign.reload}
     />
-  )
+  );
 }
 
+/**
+ * One campaign, with its editor, versions and results, and the dialogs to test, start and stop it.
+ */
 function OpenCampaign({
   campaign,
   choices: all,
   reload,
 }: {
-  campaign: Campaign
-  choices: CampaignChoices
-  reload: () => void
+  campaign: Campaign;
+  choices: CampaignChoices;
+  reload: () => void;
 }) {
-  const text = useWords(campaignWords)
-  const resultText = useWords(resultWords)
-  const { number, date } = useLanguage()
-  const { may } = useUser()
-  const mayEdit = may('campaigns.edit')
-  const navigate = useNavigate()
-  const phone = usePhone()
-  const kinds = useStepKinds()
-  const say = useSay()
-  const { draft, state } = useDraft(campaign, home)
-  const { content, problems, status } = state
-  const [search, setSearch] = useSearchParams()
+  const text = useWords(campaignWords);
+  const resultText = useWords(resultWords);
+  const { number, date } = useLanguage();
+  const { may } = useUser();
+  const mayEdit = may('campaigns.edit');
+  const navigate = useNavigate();
+  const phone = usePhone();
+  const kinds = useStepKinds();
+  const say = useSay();
+  const { draft, state } = useDraft(campaign, home);
+  const { content, problems, status } = state;
+  const [search, setSearch] = useSearchParams();
   const look = (change: Record<string, string>) =>
-    setSearch((now) => ({ ...Object.fromEntries(now), ...change }), { replace: true })
-  const live = campaign.state
-  const versions = useVersions(campaign.id)
+    setSearch((now) => ({ ...Object.fromEntries(now), ...change }), { replace: true });
+  const live = campaign.state;
+  const versions = useVersions(campaign.id);
   const wantedVersion =
     search.get('version') ??
-    (live.status === 'live' || live.status === 'paused' ? live.version : 'draft')
+    (live.status === 'live' || live.status === 'paused' ? live.version : 'draft');
   /** The version that someone looks at. Without it, it is the draft. */
-  const version = Number(wantedVersion) || undefined
-  const counted = versions.data?.find(({ number }) => number === version)
+  const version = Number(wantedVersion) || undefined;
+  const counted = versions.data?.find(({ number }) => number === version);
   const [asked, setAsked] = useState<
     'live' | 'stop' | 'versions' | 'continue' | 'failed' | 'test' | 'find'
-  >()
-  const pausing = useTask()
-  const wantedView = search.get('view')
+  >();
+  const pausing = useTask();
+  const wantedView = search.get('view');
   // On a phone there is little room for a canvas, so it starts with the list.
   const view: View =
-    wantedView === 'list' || wantedView === 'canvas' ? wantedView : phone ? 'list' : 'canvas'
+    wantedView === 'list' || wantedView === 'canvas' ? wantedView : phone ? 'list' : 'canvas';
   /** What was missing when someone asked. `round` makes the list come back. */
-  const [wanted, setWanted] = useState<{ problems: CampaignProblem[]; round: number }>()
-  const [can, setCan] = useState({ undo: false, redo: false })
-  const editor = useRef<EditorHandle>(null)
-  useLeave(draft)
+  const [wanted, setWanted] = useState<{ problems: CampaignProblem[]; round: number }>();
+  const [can, setCan] = useState({ undo: false, redo: false });
+  const editor = useRef<EditorHandle>(null);
+  useLeave(draft);
 
-  const { id, name } = campaign
-  const { choices, refresh } = useEventChoices(id, content.start, all)
-  const { emails, forms } = choices
-  const open = useOpen(id, content, choices, refresh)
+  const { id, name } = campaign;
+  const { choices, refresh } = useEventChoices(id, content.start, all);
+  const { emails } = choices;
+  const open = useOpen(id, content, choices, refresh);
 
   // A new step is never finished, so what is missing in it only shows after someone asks. But nobody
   // expects that what they chose does not work any more.
   const shown = problems.filter(({ at, problem }) => {
-    if (wanted?.problems.some((other) => other.at === at)) return true
-    if (['form-gone', 'plugin', 'broken', 'after-leave'].includes(problem)) return true
-    const { type, settings } = stepsOf(content).find((step) => step.id === at) ?? {}
-    const isEmailGone = settings?.email && !emails.some(({ id }) => id === settings.email)
+    if (wanted?.problems.some((other) => other.at === at)) {
+      return true;
+    }
+    if (['form-gone', 'plugin', 'broken', 'after-leave'].includes(problem)) {
+      return true;
+    }
+    const { type, settings } = stepsOf(content).find((step) => step.id === at) ?? {};
+    const isEmailGone = settings?.email && !emails.some(({ id }) => id === settings.email);
     // Everything was chosen, so something in it is gone or does not add up.
     const isSplitWrong =
       type === 'random' ||
       (type === 'split' &&
-        (settings as unknown as SplitSettings).paths.every(({ rules }) => rules.rules.length))
-    return problem === 'own' && Boolean(
-      isEmailGone || settings?.field || isSplitWrong || (type && (isChosen({ type, settings: settings! }) || isWaitChosen({ type, settings: settings! }))),
-    )
-  })
+        (settings as unknown as SplitSettings).paths.every(({ rules }) => rules.rules.length));
+    return (
+      problem === 'own' &&
+      Boolean(
+        isEmailGone ||
+        settings?.field ||
+        isSplitWrong ||
+        (type &&
+          (isChosen({ type, settings: settings! }) || isWaitChosen({ type, settings: settings! }))),
+      )
+    );
+  });
 
   /** Says whether nothing is missing, and otherwise shows what. */
   async function isComplete() {
-    if (mayEdit && !(await draft.flush())) return false
-    const { problems } = draft.get()
+    if (mayEdit && !(await draft.flush())) {
+      return false;
+    }
+    const { problems } = draft.get();
     setWanted((before) =>
       problems.length ? { problems, round: (before?.round ?? 0) + 1 } : undefined,
-    )
-    return !problems.length
+    );
+    return !problems.length;
   }
   async function goLive() {
-    if (!(await isComplete())) return
-    if (live.status === 'live' && !live.plan && draft.get().revision === campaign.liveRevision) {
-      return void toast({ kind: 'info', title: text.sameAsLive })
+    if (!(await isComplete())) {
+      return;
     }
-    setAsked('live')
+    if (live.status === 'live' && !live.plan && draft.get().revision === campaign.liveRevision) {
+      return void toast({ kind: 'info', title: text.sameAsLive });
+    }
+    setAsked('live');
   }
   // A test is about the draft, with someone from the contacts.
-  const mayTest = !version && mayEdit && may('contacts.view')
+  const mayTest = !version && mayEdit && may('contacts.view');
   const test = async () => {
-    if (await isComplete()) setAsked('test')
-  }
+    if (await isComplete()) {
+      setAsked('test');
+    }
+  };
   function loadAgain() {
-    setAsked(undefined)
-    reload()
-    versions.reload()
+    setAsked(undefined);
+    reload();
+    versions.reload();
   }
   const pause = () =>
     pausing.run(async () => {
-      await api(`/campaigns/${id}/pause`, { method: 'POST' })
-      toast({ title: text.isPaused })
-      loadAgain()
-    })
+      await api(`/campaigns/${id}/pause`, { method: 'POST' });
+      toast({ title: text.isPaused });
+      loadAgain();
+    });
   function sayAt(problem: CampaignProblem) {
-    const all = stepsOf(content)
-    const place = all.findIndex((step) => step.id === problem.at)
-    const step = all[place]
-    if (problem.at === 'spam') return text.atSpam(say(problem))
-    if (!step) return problem.at === 'start' ? text.atStart(say(problem)) : say(problem)
-    const { title } = describe(step, kinds, open.tools, text.email)
-    return text.atStep(number(place + 1), `\u2068${title}\u2069`, say(problem))
+    const all = stepsOf(content);
+    const place = all.findIndex((step) => step.id === problem.at);
+    const step = all[place];
+    if (problem.at === 'spam') {
+      return text.atSpam(say(problem));
+    }
+    if (!step) {
+      return problem.at === 'start' ? text.atStart(say(problem)) : say(problem);
+    }
+    const { title } = describe(step, kinds, open.tools, text.email);
+    return text.atStep(number(place + 1), `\u2068${title}\u2069`, say(problem));
   }
 
-  const latest = live.version ? number(live.version) : ''
-  const isRunning = version !== undefined && version === live.version && live.status === 'live'
+  const latest = live.version ? number(live.version) : '';
+  const isRunning = version !== undefined && version === live.version && live.status === 'live';
 
   return (
     <CampaignContext value={open}>
@@ -310,8 +335,8 @@ function OpenCampaign({
                   beforeCopy={() => draft.flush()}
                   onRenamed={reload}
                   onDeleted={() => {
-                    draft.forget()
-                    navigate(lastAddress('/campaigns'))
+                    draft.forget();
+                    void navigate(lastAddress('/campaigns'));
                   }}
                 />
               </span>
@@ -406,13 +431,17 @@ function OpenCampaign({
           deletes={stepsOf(content).some(deletesContact)}
           onClose={() => setAsked(undefined)}
           onDone={(version) => {
-            look({ version: String(version) })
-            loadAgain()
+            look({ version: String(version) });
+            loadAgain();
           }}
         />
       )}
       {asked === 'test' && (
-        <TestDialog {...{ id, content }} revision={state.revision} onClose={() => setAsked(undefined)} />
+        <TestDialog
+          {...{ id, content }}
+          revision={state.revision}
+          onClose={() => setAsked(undefined)}
+        />
       )}
       {asked === 'stop' && (
         <StopCampaign
@@ -433,8 +462,8 @@ function OpenCampaign({
           id={id}
           onClose={() => setAsked(undefined)}
           onDone={() => {
-            reload()
-            versions.reload()
+            reload();
+            versions.reload();
           }}
         />
       )}
@@ -444,22 +473,22 @@ function OpenCampaign({
           {...{ id, isPaused: live.status === 'paused' }}
           onClose={() => setAsked(undefined)}
           onOpen={({ number }) => {
-            setAsked(undefined)
-            look({ version: String(number) })
+            setAsked(undefined);
+            look({ version: String(number) });
           }}
           onPeople={
             may('contacts.view')
               ? ({ number }, now) => {
-                  setAsked(undefined)
+                  setAsked(undefined);
                   // The list counts everyone, so the period does too.
-                  look({ version: String(number), days: 'all', people: now ? 'now' : 'all' })
+                  look({ version: String(number), days: 'all', people: now ? 'now' : 'all' });
                 }
               : undefined
           }
         />
       )}
     </CampaignContext>
-  )
+  );
 }
 
 /** What the steps need to know about the campaign that is open. */
@@ -469,9 +498,9 @@ function useOpen(
   choices: CampaignChoices,
   refresh: () => Promise<void>,
 ) {
-  const { language, locale } = useLanguage()
-  const text = useWords(campaignWords)
-  const { contact, timeZone } = choices
+  const { language, locale } = useLanguage();
+  const text = useWords(campaignWords);
+  const { contact, timeZone } = choices;
   return useMemo(
     () => ({
       ...{ id, timeZone, choices, refresh, answers: startSubjects(start, choices) },
@@ -481,31 +510,32 @@ function useOpen(
       },
     }),
     [id, timeZone, language, locale, contact, start, steps, choices, refresh, text],
-  )
+  );
 }
 
 interface Old {
-  id: string
-  version: number
-  view: View
-  choices: CampaignChoices
+  id: string;
+  version: number;
+  view: View;
+  choices: CampaignChoices;
   /** Nobody is in it yet. */
-  isPlanned: boolean
-  onFailed?: () => void
+  isPlanned: boolean;
+  onFailed?: () => void;
 }
 
 /** A version as it was put live. Nobody can change it any more. */
 function VersionView(props: Old) {
   const answer = useApi<{ content: CampaignContent }>(
     `/campaigns/${props.id}/versions/${props.version}`,
-  )
+  );
   return (
     <Content {...answer} kind="form">
       {({ content }) => <OldSteps {...props} content={content} />}
     </Content>
-  )
+  );
 }
 
+/** The steps of an earlier or live version, with its results and the people at each step. */
 function OldSteps({
   id,
   version,
@@ -515,28 +545,28 @@ function OldSteps({
   isPlanned,
   onFailed,
 }: Old & { content: CampaignContent }) {
-  const text = useWords(resultWords)
-  const { may } = useUser()
-  const { choices, refresh } = useEventChoices(id, content.start, all)
-  const open = useOpen(id, content, choices, refresh)
-  const editor = useRef<EditorHandle>(null)
-  const { days } = usePeriod()
-  const { data } = useResults(id, version, days)
-  const results = isPlanned ? undefined : data
-  const [isLeft, setLeft] = useState(false)
+  const text = useWords(resultWords);
+  const { may } = useUser();
+  const { choices, refresh } = useEventChoices(id, content.start, all);
+  const open = useOpen(id, content, choices, refresh);
+  const editor = useRef<EditorHandle>(null);
+  const { days } = usePeriod();
+  const { data } = useResults(id, version, days);
+  const results = isPlanned ? undefined : data;
+  const [isLeft, setLeft] = useState(false);
   // In the address, because the list of versions leads here.
-  const [search, setSearch] = useSearchParams()
-  const people = search.get('people')
+  const [search, setSearch] = useSearchParams();
+  const people = search.get('people');
   const setPeople = (people?: string) =>
     setSearch(
       (now) => {
-        const { people: _before, ...rest } = Object.fromEntries(now)
-        return { ...rest, ...(people && { people }) }
+        const { people: _before, ...rest } = Object.fromEntries(now);
+        return { ...rest, ...(people && { people }) };
       },
       { replace: true },
-    )
-  const steps = stepsOf(content)
-  const failed = Object.values(results?.steps ?? {}).reduce((sum, { failed }) => sum + failed, 0)
+    );
+  const steps = stepsOf(content);
+  const failed = Object.values(results?.steps ?? {}).reduce((sum, { failed }) => sum + failed, 0);
   return (
     <CampaignContext value={open}>
       <CampaignEditor
@@ -579,5 +609,5 @@ function OldSteps({
       )}
       {isLeft && results && <LeftDialog {...{ results, steps }} onClose={() => setLeft(false)} />}
     </CampaignContext>
-  )
+  );
 }

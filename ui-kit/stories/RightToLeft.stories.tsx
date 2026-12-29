@@ -1,4 +1,5 @@
-import { MegaphoneIcon, PlusIcon } from '@phosphor-icons/react'
+import { MegaphoneIcon, PlusIcon } from '@phosphor-icons/react';
+
 import {
   Button,
   Field,
@@ -15,13 +16,14 @@ import {
   Steps,
   Table,
   TextArea,
-} from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+} from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 const people = [
   { id: '1', name: 'ليلى حسن', email: 'layla@example.com', city: 'أمستردام' },
   { id: '2', name: 'Sanne de Wit', email: 'sanne@example.com', city: 'أوترخت' },
-]
+];
 
 /**
  * A screen in Arabic, to see how the components look from right to left.
@@ -33,7 +35,7 @@ const people = [
 const meta = preview.meta({
   title: 'In use/RightToLeft',
   parameters: { wide: true },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -80,5 +82,5 @@ export const Examples = meta.story(function Example() {
         </Page>
       </div>
     </LanguageProvider>
-  )
-})
+  );
+});

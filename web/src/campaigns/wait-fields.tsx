@@ -1,5 +1,6 @@
-import { PlusIcon, TrashIcon } from '@phosphor-icons/react'
-import { useApi } from '@vocator/plugin-kit/screen'
+import { PlusIcon, TrashIcon } from '@phosphor-icons/react';
+
+import { useApi } from '@vocator/plugin-kit/screen';
 import {
   Button,
   ChoiceField,
@@ -9,7 +10,8 @@ import {
   SelectField,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
+} from '@vocator/ui-kit';
+
 import {
   campaignLimits,
   type CampaignField,
@@ -17,27 +19,27 @@ import {
   type ResponseSettings,
   type Same,
   type UntilSettings,
-} from '../../../server/src/campaign-content.ts'
-import type { FollowedEmail } from '../../../server/src/campaign-responses.ts'
-import { newId } from '../emails/draft.ts'
-import { useCampaign, type OwnTools } from './context.ts'
-import { PathCard } from './path-fields.tsx'
-import { RulesField } from './rules-field.tsx'
-import { AmountFields } from './time-fields.tsx'
-import { responseNames } from './wait-steps.ts'
-import { waitWords } from './wait-words.ts'
-import { eventWords } from './event-words.ts'
-import { campaignWords } from './words.ts'
+} from '../../../server/src/campaign-content.ts';
+import type { FollowedEmail } from '../../../server/src/campaign-responses.ts';
+import { newId } from '../emails/draft.ts';
+import { useCampaign, type OwnTools } from './context.ts';
+import { eventWords } from './event-words.ts';
+import { PathCard } from './path-fields.tsx';
+import { RulesField } from './rules-field.tsx';
+import { AmountFields } from './time-fields.tsx';
+import { responseNames } from './wait-steps.ts';
+import { waitWords } from './wait-words.ts';
+import { campaignWords } from './words.ts';
 
-type Props<Settings> = {
-  settings: Settings
-  onChange: (change: Partial<Settings>) => void
-  tools: OwnTools
+interface Props<Settings> {
+  settings: Settings;
+  onChange: (change: Partial<Settings>) => void;
+  tools: OwnTools;
 }
 const pick = <Key extends string>(words: Record<Key, string>) =>
-  Object.entries<string>(words).map(([value, label]) => ({ value: value as Key, label }))
+  Object.entries<string>(words).map(([value, label]) => ({ value: value as Key, label }));
 const named = (list: { id: string; name: string }[]) =>
-  list.map(({ id, name }) => ({ value: id, label: name }))
+  list.map(({ id, name }) => ({ value: id, label: name }));
 
 /** An email that can come before this step. */
 function EmailStepField({
@@ -45,14 +47,16 @@ function EmailStepField({
   sent,
   onChange,
 }: {
-  step?: string
-  sent: OwnTools['sent']
-  onChange: (step: string) => void
+  step?: string;
+  sent: OwnTools['sent'];
+  onChange: (step: string) => void;
 }) {
-  const text = useWords(waitWords)
-  const { before = [] } = useCampaign()
-  const options = named(sent.filter(({ id }) => before.some((step) => step.id === id)))
-  if (!options.length) return <Notice title={text.noEmails} />
+  const text = useWords(waitWords);
+  const { before = [] } = useCampaign();
+  const options = named(sent.filter(({ id }) => before.some((step) => step.id === id)));
+  if (!options.length) {
+    return <Notice title={text.noEmails} />;
+  }
   return (
     <SelectField
       label={text.email}
@@ -61,7 +65,7 @@ function EmailStepField({
       value={options.some(({ value }) => value === step) ? step! : ''}
       onChange={onChange}
     />
-  )
+  );
 }
 
 /** What someone did with the email, and with which link. */
@@ -70,12 +74,12 @@ function DidFields({
   email,
   onChange,
 }: {
-  value: Did
+  value: Did;
   /** The email of the step that someone chose. */
-  email?: string
-  onChange: (did: Did) => void
+  email?: string;
+  onChange: (did: Did) => void;
 }) {
-  const text = useWords(waitWords)
+  const text = useWords(waitWords);
   return (
     <>
       <SelectField
@@ -89,7 +93,7 @@ function DidFields({
         <LinkField key={email} {...{ email, link }} onChange={(link) => onChange({ did, link })} />
       )}
     </>
-  )
+  );
 }
 
 function LinkField({
@@ -97,15 +101,19 @@ function LinkField({
   link,
   onChange,
 }: {
-  email: string
-  link?: string
-  onChange: (link: string) => void
+  email: string;
+  link?: string;
+  onChange: (link: string) => void;
 }) {
-  const text = useWords(waitWords)
-  const { data, error } = useApi<FollowedEmail>(`/campaigns/followed/${email}`)
-  if (error) return <Notice tone="bad" title={text.linksFailed} />
-  if (data && !data.links.length) return <Notice title={text.noLinks} />
-  const links = data?.links ?? []
+  const text = useWords(waitWords);
+  const { data, error } = useApi<FollowedEmail>(`/campaigns/followed/${email}`);
+  if (error) {
+    return <Notice tone="bad" title={text.linksFailed} />;
+  }
+  if (data && !data.links.length) {
+    return <Notice title={text.noLinks} />;
+  }
+  const links = data?.links ?? [];
   return (
     <ChoiceField
       label={text.link}
@@ -114,24 +122,24 @@ function LinkField({
       value={link && links.includes(link) ? link : ''}
       onChange={onChange}
     />
-  )
+  );
 }
 
 /** The email that the chosen step sends. */
 function useEmail(step?: string) {
-  const { before = [] } = useCampaign()
-  return before.find(({ id }) => id === step)?.settings.email as string | undefined
+  const { before = [] } = useCampaign();
+  return before.find(({ id }) => id === step)?.settings.email as string | undefined;
 }
 
 export function ResponseFields({ settings, onChange, tools: { sent } }: Props<ResponseSettings>) {
-  const text = useWords(waitWords)
-  const own = useWords(campaignWords)
-  const { language } = useLanguage()
-  const email = useEmail(settings.step)
-  const { step, paths, elseName } = settings
-  const names = responseNames(settings, language, own.everyoneElse)
+  const text = useWords(waitWords);
+  const own = useWords(campaignWords);
+  const { language } = useLanguage();
+  const email = useEmail(settings.step);
+  const { step, paths, elseName } = settings;
+  const names = responseNames(settings, language, own.everyoneElse);
   const change = (index: number, part: Partial<ResponseSettings['paths'][number]>) =>
-    onChange({ paths: paths.with(index, { ...paths[index]!, ...part }) })
+    onChange({ paths: paths.with(index, { ...paths[index]!, ...part }) });
   return (
     <>
       <EmailStepField {...{ step, sent }} onChange={(step) => onChange({ step })} />
@@ -177,19 +185,22 @@ export function ResponseFields({ settings, onChange, tools: { sent } }: Props<Re
         )}
       </section>
     </>
-  )
+  );
 }
 
-const plugin = 'plugin/'
+const plugin = 'plugin/';
 
+/**
+ * The fields for a step that waits until something happens, with the longest time that it waits.
+ */
 export function UntilFields({ settings, onChange, tools }: Props<UntilSettings>) {
-  const text = useWords(waitWords)
-  const own = useWords(campaignWords)
-  const { choices } = useCampaign()
-  const { amount, unit } = settings
-  const email = useEmail(settings.for === 'email' ? settings.step : undefined)
+  const text = useWords(waitWords);
+  const own = useWords(campaignWords);
+  const { choices } = useCampaign();
+  const { amount, unit } = settings;
+  const email = useEmail(settings.for === 'email' ? settings.step : undefined);
   const isGone =
-    settings.for === 'plugin' && !tools.happenings.some(({ id }) => id === settings.start)
+    settings.for === 'plugin' && !tools.happenings.some(({ id }) => id === settings.start);
   const happenings = [
     ...named(tools.happenings),
     ...(isGone
@@ -200,17 +211,19 @@ export function UntilFields({ settings, onChange, tools }: Props<UntilSettings>)
           },
         ]
       : []),
-  ]
+  ];
   function choose(kind: string) {
-    const limit = { amount, unit }
-    if (kind === 'email') onChange({ for: kind, did: 'clicked', ...limit })
-    else if (kind === 'form' || kind === 'segment') onChange({ for: kind, ...limit })
-    else if (kind === 'contact')
-      onChange({ for: kind, rules: { match: 'all', rules: [] }, ...limit })
-    else {
-      const start = kind.slice(plugin.length)
-      const pluginName = choices.starts.find(({ id }) => id === start)?.plugin.title
-      onChange({ for: 'plugin', start, pluginName, ...limit })
+    const limit = { amount, unit };
+    if (kind === 'email') {
+      onChange({ for: kind, did: 'clicked', ...limit });
+    } else if (kind === 'form' || kind === 'segment') {
+      onChange({ for: kind, ...limit });
+    } else if (kind === 'contact') {
+      onChange({ for: kind, rules: { match: 'all', rules: [] }, ...limit });
+    } else {
+      const start = kind.slice(plugin.length);
+      const pluginName = choices.starts.find(({ id }) => id === start)?.plugin.title;
+      onChange({ for: 'plugin', start, pluginName, ...limit });
     }
   }
   return (
@@ -301,7 +314,7 @@ export function UntilFields({ settings, onChange, tools }: Props<UntilSettings>)
         {() => <AmountFields value={{ amount, unit }} onChange={onChange} />}
       </FieldFrame>
     </>
-  )
+  );
 }
 
 /** Pairs that have to be the same, such as the course of this form and that of the start. */
@@ -312,16 +325,16 @@ function SameFields({
   fields,
   onChange,
 }: {
-  same?: Same[]
-  label: string
-  values: { value: string; label: string }[]
-  fields: Pick<CampaignField, 'id' | 'title'>[]
-  onChange: (same?: Same[]) => void
+  same?: Same[];
+  label: string;
+  values: { value: string; label: string }[];
+  fields: Pick<CampaignField, 'id' | 'title'>[];
+  onChange: (same?: Same[]) => void;
 }) {
-  const text = useWords(waitWords)
-  const own = useWords(campaignWords)
-  const event = useWords(eventWords)
-  const { number } = useLanguage()
+  const text = useWords(waitWords);
+  const own = useWords(campaignWords);
+  const event = useWords(eventWords);
+  const { number } = useLanguage();
   const others = fields
     .filter(({ id }) => /^(entry|start|event|contact):/.test(id))
     .map(({ id, title }) => ({
@@ -333,10 +346,12 @@ function SameFields({
           : id.startsWith('event:')
             ? event.ofEvent
             : own.ofEntry,
-    }))
-  if (!same.length && !(values.length && others.length)) return null
+    }));
+  if (!same.length && !(values.length && others.length)) {
+    return null;
+  }
   const change = (index: number, part: Partial<Same>) =>
-    onChange(same.with(index, { ...same[index]!, ...part }))
+    onChange(same.with(index, { ...same[index]!, ...part }));
   return (
     <section aria-label={text.same} className="flex flex-col items-start gap-3">
       <div>
@@ -366,8 +381,8 @@ function SameFields({
                   icon={TrashIcon}
                   label={text.removeSame(number(index + 1))}
                   onClick={() => {
-                    const rest = same.toSpliced(index, 1)
-                    onChange(rest.length ? rest : undefined)
+                    const rest = same.toSpliced(index, 1);
+                    onChange(rest.length ? rest : undefined);
                   }}
                 />
               </div>
@@ -394,5 +409,5 @@ function SameFields({
         </Button>
       )}
     </section>
-  )
+  );
 }

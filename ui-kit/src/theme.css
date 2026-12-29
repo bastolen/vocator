@@ -168,10 +168,12 @@
   [data-surface='white'] {
     color-scheme: light dark;
   }
+
   [data-mode='light'],
   [data-mode='light'] [data-surface='white'] {
     color-scheme: light;
   }
+
   [data-mode='dark'],
   [data-mode='dark'] [data-surface='white'] {
     color-scheme: dark;
@@ -180,6 +182,7 @@
   [data-surface='wine'],
   [data-mode] [data-surface='wine'] {
     color-scheme: dark;
+
     --color-surface: #4a0d2b;
     --color-surface-tint: #571735;
     --color-surface-strong: #67263f;
@@ -220,20 +223,24 @@
     --color-on-warning-tint: light-dark(#6b4405, #f3c878);
     --color-on-danger-tint: light-dark(#8f2b08, #ffb59c);
   }
+
   body,
   [data-surface] {
     background-color: var(--color-surface);
     color: var(--color-text);
   }
+
   body {
     font: 14px/20px var(--font-sans);
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
   }
+
   :focus-visible {
     outline: 2px solid var(--color-action);
     outline-offset: 2px;
   }
+
   button:not(:disabled),
   [role='button'],
   summary {
@@ -247,9 +254,11 @@
   :root:has([data-sticky]) {
     scroll-padding-bottom: 120px;
   }
+
   dialog::backdrop {
     background: light-dark(rgb(42 7 24 / 0.62), rgb(0 0 0 / 0.62));
   }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     ::before,
@@ -276,9 +285,11 @@
         no-repeat;
     cursor: pointer;
   }
+
   .slider:dir(rtl) {
     background-position: right, center;
   }
+
   .slider::-webkit-slider-thumb {
     width: 20px;
     height: 20px;
@@ -287,6 +298,7 @@
     border-radius: var(--radius-tag);
     background: var(--color-surface);
   }
+
   .slider::-moz-range-thumb {
     width: 16px;
     height: 16px;
@@ -294,6 +306,7 @@
     border-radius: var(--radius-tag);
     background: var(--color-surface);
   }
+
   .slider:disabled {
     cursor: default;
     opacity: 0.5;
@@ -305,6 +318,7 @@
   background-color: #fae1ea;
   color: #7a1f45;
 }
+
 ::highlight(merge-tag-wrong) {
   background-color: #fde8df;
   color: #8f2400;
@@ -316,16 +330,19 @@
     scale: 0 1;
   }
 }
+
 @keyframes appear {
   from {
     opacity: 0;
   }
 }
+
 @keyframes slide-up {
   from {
     translate: 0 100%;
   }
 }
+
 @keyframes rise {
   from {
     opacity: 0;

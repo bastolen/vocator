@@ -29,18 +29,18 @@ A form has three tabs:
 Choose a question at the left to add it after the selected one, or drag it to its place. Then type its title right in
 the form.
 
-| Question | What people fill in |
-| --- | --- |
-| **Short text**, **Long text** | Text, on one line or on several lines |
-| **Email**, **Phone**, **URL**, **Number**, **Date** | Something that Vocator checks |
-| **Country** | One country from a list |
-| **Dropdown**, **Radio buttons** | One of your options |
-| **Checkboxes** | One or more of your options |
-| **Single checkbox** | Yes or no |
-| **Consent** | Whether they agree with your text |
-| **Rating** | A number of stars, from 3 up to 10 |
-| **Slider** | A number between a minimum and a maximum |
-| **Hidden field** | Nothing. Visitors do not see it |
+| Question                                            | What people fill in                      |
+| --------------------------------------------------- | ---------------------------------------- |
+| **Short text**, **Long text**                       | Text, on one line or on several lines    |
+| **Email**, **Phone**, **URL**, **Number**, **Date** | Something that Vocator checks            |
+| **Country**                                         | One country from a list                  |
+| **Dropdown**, **Radio buttons**                     | One of your options                      |
+| **Checkboxes**                                      | One or more of your options              |
+| **Single checkbox**                                 | Yes or no                                |
+| **Consent**                                         | Whether they agree with your text        |
+| **Rating**                                          | A number of stars, from 3 up to 10       |
+| **Slider**                                          | A number between a minimum and a maximum |
+| **Hidden field**                                    | Nothing. Visitors do not see it          |
 
 [Plugins](../plugins/form-questions.md) can add more. You cannot ask for a password.
 
@@ -169,12 +169,12 @@ For another page, the whole website goes there.
 
 Under **When someone sends it**, on the tab **Form**, you choose what else happens. Choose **Add an action**:
 
-| Action | What it does |
-| --- | --- |
-| **Add or remove tags** | Changes the tags of the contact |
-| **Add to or remove from a segment** | Does the same as adding or removing someone by hand in a [segment](segments.md). What a colleague chose for that contact stays |
-| **Email a colleague** | Sends an email with a link to the entry. **Put the answers in the email** also adds the answers, except those for sensitive contact fields |
-| **Email the person who sent it** | Sends an [email](emails.md) that you made to the address that someone filled in |
+| Action                              | What it does                                                                                                                               |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| **Add or remove tags**              | Changes the tags of the contact                                                                                                            |
+| **Add to or remove from a segment** | Does the same as adding or removing someone by hand in a [segment](segments.md). What a colleague chose for that contact stays             |
+| **Email a colleague**               | Sends an email with a link to the entry. **Put the answers in the email** also adds the answers, except those for sensitive contact fields |
+| **Email the person who sent it**    | Sends an [email](emails.md) that you made to the address that someone filled in                                                            |
 
 [Plugins](../plugins/form-actions.md) can add more. A form can have several actions, and they run from top to bottom.
 You can change them on the tab **Details**, and in the editor with **Edit actions**. They belong to the draft, so they start to work after you publish. An entry keeps the actions that the form had when
@@ -230,11 +230,11 @@ On any other website:
 2. Choose **Place on a website**, and then the way that fits your website.
 3. Copy the code, and paste it in the HTML of your website, where the form should be.
 
-| Way | When | Good to know |
-| --- | --- | --- |
-| **Script** | Most websites | Always has the right height, and can have the look of the website |
-| **Iframe** | Websites that do not allow scripts | Also works for visitors without JavaScript. Always has the theme |
-| **Own HTML** | Developers who write the form themselves | Change it yourself when the form changes |
+| Way          | When                                     | Good to know                                                      |
+| ------------ | ---------------------------------------- | ----------------------------------------------------------------- |
+| **Script**   | Most websites                            | Always has the right height, and can have the look of the website |
+| **Iframe**   | Websites that do not allow scripts       | Also works for visitors without JavaScript. Always has the theme  |
+| **Own HTML** | Developers who write the form themselves | Change it yourself when the form changes                          |
 
 Developers can also build the whole form themselves [with the API](../api/forms.md), for example in an app.
 
@@ -290,7 +290,12 @@ Your website can fill in answers, with the names of the questions. For the scrip
 iframe, put them in the address:
 
 ```html
-<script src="https://vocator.example.com/e/form.js" data-vocator-form="…" data-answers="course=pottery&campaign=spring" async></script>
+<script
+  src="https://vocator.example.com/e/form.js"
+  data-vocator-form="…"
+  data-answers="course=pottery&campaign=spring"
+  async
+></script>
 <iframe src="https://vocator.example.com/e/forms/…?course=pottery&campaign=spring"></iframe>
 ```
 
@@ -312,16 +317,16 @@ Vocator keeps the draft and the published version, and no older ones.
 
 ## Keyboard
 
-| Keys | What they do |
-| --- | --- |
-| Up or down | Go to another question |
-| Enter | Type in the question. Escape goes back |
-| Alt with up or down | Move the question |
-| Alt with left or right | Move it to another column |
-| Alt+F10 | Go to the toolbar of the question |
-| Delete | Delete the question |
-| Ctrl+Z, or Cmd+Z on a Mac | Undo. With Shift, redo |
-| Ctrl+/, or Cmd+/ on a Mac | Search for a question to add |
+| Keys                      | What they do                           |
+| ------------------------- | -------------------------------------- |
+| Up or down                | Go to another question                 |
+| Enter                     | Type in the question. Escape goes back |
+| Alt with up or down       | Move the question                      |
+| Alt with left or right    | Move it to another column              |
+| Alt+F10                   | Go to the toolbar of the question      |
+| Delete                    | Delete the question                    |
+| Ctrl+Z, or Cmd+Z on a Mac | Undo. With Shift, redo                 |
+| Ctrl+/, or Cmd+/ on a Mac | Search for a question to add           |
 
 ## Duplicate, rename or delete a form
 

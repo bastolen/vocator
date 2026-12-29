@@ -7,12 +7,12 @@ sidebar:
 
 A plugin can add parts to the pages of [contacts](../use/contacts.md). There are four places:
 
-| Place | What it is |
-| --- | --- |
-| `contact.card` | A card on the page of a contact, under those of Vocator |
-| `contact.tab` | A tab on that page, after **Overview** |
-| `contact.action` | A choice in the menu with the three dots, which opens your dialog |
-| `contacts.column` | A column in the list. People turn it on under **Columns** |
+| Place             | What it is                                                        |
+| ----------------- | ----------------------------------------------------------------- |
+| `contact.card`    | A card on the page of a contact, under those of Vocator           |
+| `contact.tab`     | A tab on that page, after **Overview**                            |
+| `contact.action`  | A choice in the menu with the three dots, which opens your dialog |
+| `contacts.column` | A column in the list. People turn it on under **Columns**         |
 
 Vocator always comes first, and then plugins by their title. The parts of one plugin have the order of its
 `package.json`. A plugin can add parts, but not remove or change those of Vocator.
@@ -37,29 +37,29 @@ List it under `parts` in `package.json`:
 }
 ```
 
-| Setting | What it is for |
-| --- | --- |
-| `place` | One of the places above |
-| `key` | The name in your code |
-| `title` and `titles` | What people see, and in other languages |
-| `permission` | Only people with this [permission](permissions.md) of your plugin see the part |
+| Setting              | What it is for                                                                 |
+| -------------------- | ------------------------------------------------------------------------------ |
+| `place`              | One of the places above                                                        |
+| `key`                | The name in your code                                                          |
+| `title` and `titles` | What people see, and in other languages                                        |
+| `permission`         | Only people with this [permission](permissions.md) of your plugin see the part |
 
 Then export what it shows from `screen.tsx`, by its key:
 
 ```tsx title="src/screen.tsx"
-import type { Parts } from '@vocator/plugin-kit/screen'
+import type { Parts } from '@vocator/plugin-kit/screen';
 
 export const parts: Parts = {
   greet: { Part: GreetCard },
   greetings: { load, Cell },
-}
+};
 ```
 
-| Place | What you export |
-| --- | --- |
-| `contact.card`, `contact.tab` | `Part`, which gets `contact` and `reload` |
-| `contact.action` | `Dialog`, which gets `onClose` too, and an `icon` if you like |
-| `contacts.column` | `Cell`, which gets `contact` and `value`, and `load` if you need more than the contact itself |
+| Place                         | What you export                                                                               |
+| ----------------------------- | --------------------------------------------------------------------------------------------- |
+| `contact.card`, `contact.tab` | `Part`, which gets `contact` and `reload`                                                     |
+| `contact.action`              | `Dialog`, which gets `onClose` too, and an `icon` if you like                                 |
+| `contacts.column`             | `Cell`, which gets `contact` and `value`, and `load` if you need more than the contact itself |
 
 `reload()` gets the contact again after your plugin changed it. `load` gets the ids of all contacts on the page at
 once, and answers with an object that has a value for each id. So the list asks your server once, and not for every
@@ -96,7 +96,7 @@ the same transaction as the change, so both are saved or neither is:
 
 ```ts title="src/server.ts"
 await db.transaction().execute(async (transaction) => {
-  await transaction.insertInto('webshopOrders').values(order).execute()
+  await transaction.insertInto('webshopOrders').values(order).execute();
   await addContactEvent(transaction, {
     contactId,
     kind: 'ordered',
@@ -104,18 +104,18 @@ await db.transaction().execute(async (transaction) => {
     detail: 'Two mugs and a bowl',
     why: 'Campaign Spring',
     at: order.createdAt,
-  })
-})
+  });
+});
 ```
 
-| Setting | What it is for |
-| --- | --- |
-| `kind` | The key in `package.json` |
+| Setting  | What it is for                                                                             |
+| -------- | ------------------------------------------------------------------------------------------ |
+| `kind`   | The key in `package.json`                                                                  |
 | `userId` | The colleague who did it, such as `request.user.id`. Leave it out for what the contact did |
-| `what` | Comes in the place of `{what}` |
-| `detail` | The text under the title |
-| `why` | What caused it, in a few words |
-| `at` | When it was. Without it, it is now |
+| `what`   | Comes in the place of `{what}`                                                             |
+| `detail` | The text under the title                                                                   |
+| `why`    | What caused it, in a few words                                                             |
+| `at`     | When it was. Without it, it is now                                                         |
 
 Everyone who can see the contact can read the event. The timeline goes away with the contact. When the contact did it
 themselves, [report the activity](#contacts-on-the-server) too.
@@ -128,7 +128,7 @@ await vocator.addContactField({
   title: 'Last order',
   type: 'date',
   group: 'Webshop',
-})
+});
 ```
 
 The name has to start with the id of your plugin, with `_` in the place of `-`. People see which plugin the field is
@@ -148,7 +148,7 @@ await db
   .updateTable('contacts')
   .set({ fields: sql`fields || ${JSON.stringify({ webshop_last_order: '2027-01-14' })}::jsonb` })
   .where('id', '=', contactId)
-  .execute()
+  .execute();
 ```
 
 A choice has the value of the option and not the label. Several choices are a list of values. Do not use fields that
@@ -168,18 +168,18 @@ const { status, id, possibleDuplicates, problem } = await db.transaction().execu
     fields: { city: 'Utrecht' },
     addTags: ['Webshop'],
   }),
-)
+);
 ```
 
 What you leave out stays as it is, and `null` or an empty text empties a field. A contact needs an email address or an
 external ID, but to change one, a unique field is enough.
 
-| Answer | What it means |
-| --- | --- |
-| `status` | `added`, `updated` or `refused` |
-| `id` | The contact |
-| `possibleDuplicates` | Ids of contacts that may be the same person. People see them in Vocator |
-| `problem` and `field` | Why it was refused, such as `field-value`, and the field it is about |
+| Answer                | What it means                                                           |
+| --------------------- | ----------------------------------------------------------------------- |
+| `status`              | `added`, `updated` or `refused`                                         |
+| `id`                  | The contact                                                             |
+| `possibleDuplicates`  | Ids of contacts that may be the same person. People see them in Vocator |
+| `problem` and `field` | Why it was refused, such as `field-value`, and the field it is about    |
 
 Nothing is saved when it is refused. With `external-id-shared`, an import gave several contacts this external ID, and
 someone has to merge them first.
@@ -202,12 +202,12 @@ People choose in a duplicate rule how to compare a field. Your plugin can add a 
 ```
 
 ```ts title="src/server.ts"
-const inOrder = (text: string) => text.toLowerCase().split(/\s+/).toSorted().join(' ')
+const inOrder = (text: string) => text.toLowerCase().split(/\s+/).toSorted().join(' ');
 
 addComparison('words', {
   keys: (text) => [inOrder(text)],
   same: (one, other) => inOrder(one) === inOrder(other),
-})
+});
 ```
 
 Vocator does not compare every contact with every other one. `keys` gives one or more keys for a value, and only
@@ -235,13 +235,13 @@ of a webshop. It becomes a button next to the file:
 ```ts title="src/server.ts"
 addImportSource('customers', {
   read: async () => {
-    const customers = await readCustomers()
+    const customers = await readCustomers();
     return {
       columns: ['Email', 'First name', 'City'],
       rows: customers.map(({ email, firstName, city }) => [email, firstName, city]),
-    }
+    };
   },
-})
+});
 ```
 
 After that it works like a file: people match the columns, check and import. A column with the title or the name of a
@@ -277,11 +277,11 @@ nobody loses a value.
 Export how it looks from `screen.tsx`. What you leave out looks like the base:
 
 ```tsx title="src/screen.tsx"
-import type { FieldTypes } from '@vocator/plugin-kit/screen'
+import type { FieldTypes } from '@vocator/plugin-kit/screen';
 
 export const fieldTypes: FieldTypes = {
   stars: { Value: Stars, Input: StarsField },
-}
+};
 ```
 
 `Value` gets the `value`. `Input` gets `name`, `label`, `hint`, `error`, `required`, `value` and `onChange`, which you
@@ -292,9 +292,9 @@ Vocator saves it:
 
 ```ts title="src/server.ts"
 checkFieldType('stars', (stars: number) => {
-  if (stars > 5) throw new Error('Choose one to five stars.')
-  return stars
-})
+  if (stars > 5) throw new Error('Choose one to five stars.');
+  return stars;
+});
 ```
 
 To add a field with your own type, give `addContactField` the base as `type`, and the key as `fieldType`.
@@ -324,12 +324,12 @@ The `type` is one of those of a field: `text`, `long-text`, `number`, `date`, `d
 Then say in SQL what the value is for one contact:
 
 ```ts title="src/server.ts"
-import { sql } from 'kysely'
+import { sql } from 'kysely';
 
 addContactRule(
   'orders',
   (contact) => sql`(select count(*) from webshop_orders where contact_id = ${contact})`,
-)
+);
 ```
 
 It runs for every contact, so put an index on the column that it looks in. No value (`null`) counts as not filled in.
@@ -370,11 +370,11 @@ addContactAction('gift', async (db, { contactIds, userId }) => {
   await db
     .insertInto('webshopGifts')
     .values(contactIds.map((contactId) => ({ contactId })))
-    .execute()
+    .execute();
   for (const contactId of contactIds) {
-    await addContactEvent(db, { contactId, kind: 'gift', userId })
+    await addContactEvent(db, { contactId, kind: 'gift', userId });
   }
-})
+});
 ```
 
 - Vocator first asks if someone is sure, and says for how many contacts it is.
@@ -406,14 +406,14 @@ it. They always need **Export** for contacts too. Then make the file:
 
 ```ts title="src/server.ts"
 addExportFormat('json', async function* ({ columns, rows }) {
-  let before = '['
+  let before = '[';
   for await (const row of rows) {
-    const contact = Object.fromEntries(columns.map(({ title }, index) => [title, row[index]]))
-    yield before + JSON.stringify(contact)
-    before = ',\n'
+    const contact = Object.fromEntries(columns.map(({ title }, index) => [title, row[index]]));
+    yield before + JSON.stringify(contact);
+    before = ',\n';
   }
-  yield before === '[' ? '[]' : ']'
-})
+  yield before === '[' ? '[]' : ']';
+});
 ```
 
 - `columns` has what someone chose. Each has an `id`, such as `email` or `field:city`, a `title` in their language, and
@@ -434,7 +434,7 @@ limited to someone's own contacts:
 ```ts title="src/server.ts"
 db.selectFrom('contacts')
   .select(['id', 'email'])
-  .where(request.user.reach('contacts.view', 'contacts.ownerId'))
+  .where(request.user.reach('contacts.view', 'contacts.ownerId'));
 ```
 
 If you keep something about a contact in [a table of your own](tables.md), let it go away with the contact:
@@ -448,8 +448,8 @@ contact that stays:
 
 ```ts title="src/server.ts"
 whenContactsMerge(async (db, { oldId, contactId }) => {
-  await db.updateTable('shopOrders').set({ contactId }).where('contactId', '=', oldId).execute()
-})
+  await db.updateTable('shopOrders').set({ contactId }).where('contactId', '=', oldId).execute();
+});
 ```
 
 Use the `db` that you get, so both happen or neither. When your code throws an error, the contacts are not merged. This
@@ -462,7 +462,7 @@ When a contact does something themselves, such as placing an order, report it. T
 right, and they are first in the list:
 
 ```ts title="src/server.ts"
-await vocator.contactWasActive(db, contactId, order.createdAt)
+await vocator.contactWasActive(db, contactId, order.createdAt);
 ```
 
 Without a date it is now. The date only goes forward, so you can also report things that happened earlier. Do not

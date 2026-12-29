@@ -1,14 +1,15 @@
-import { expect, test, vi } from 'vitest'
-import { providerService } from './mail-providers.ts'
-import { ses, sign } from './ses.ts'
-import { startProvider } from './testing-provider.ts'
+import { expect, test, vi } from 'vitest';
 
-const service = providerService('ses', ses)
+import { providerService } from './mail-providers.ts';
+import { ses, sign } from './ses.ts';
+import { startProvider } from './testing-provider.ts';
+
+const service = providerService('ses', ses);
 const values = {
   region: 'eu-central-1',
   keyId: 'AKIDEXAMPLE',
   secret: 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY',
-}
+};
 const mail = {
   from: { name: 'Vocator', address: 'vocator@example.com' },
   to: 'ada@example.com',
@@ -16,7 +17,7 @@ const mail = {
   html: '<img src="cid:header" />',
   text: 'Hello',
   attachments: [{ filename: 'a.png', path: 'data:image/png;base64,AAEC', cid: 'header' }],
-}
+};
 
 /** The examples that Amazon publishes, from the test suite for version 4 of its signatures. */
 test.each([
@@ -41,26 +42,26 @@ test.each([
     signature: '5fa00fa31553b73ebf1942676e86291e8372ff2a2260956d9b8aae1d763fbf31',
   },
 ])('signs as in the example $name of Amazon', (example) => {
-  const { headers, body, signature } = example
-  const method = 'method' in example ? example.method : 'POST'
+  const { headers, body, signature } = example;
+  const method = 'method' in example ? example.method : 'POST';
   const signed = sign({
     ...values,
     ...{ method, path: '/', body, region: 'us-east-1', service: 'service' },
     headers: { host: 'example.amazonaws.com', ...(headers as Record<string, string>) },
     date: new Date('2015-08-30T12:36:00Z'),
-  })
-  expect(signed['x-amz-date']).toBe('20150830T123600Z')
+  });
+  expect(signed['x-amz-date']).toBe('20150830T123600Z');
   expect(signed.authorization).toContain(
     'AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/20150830/us-east-1/service/aws4_request, ',
-  )
-  expect(signed.authorization).toMatch(new RegExp(`Signature=${signature}$`))
-})
+  );
+  expect(signed.authorization).toMatch(new RegExp(`Signature=${signature}$`));
+});
 
 test('sends an email without tracking, and with a signature of exactly what it sends', async () => {
-  const { got } = await startProvider()
-  await service.send(values, mail)
-  const [{ url, headers, text, body }] = got as [(typeof got)[0]]
-  expect(url).toBe('https://email.eu-central-1.amazonaws.com/v2/email/outbound-emails')
+  const { got } = await startProvider();
+  await service.send(values, mail);
+  const [{ url, headers, text, body }] = got as [(typeof got)[0]];
+  expect(url).toBe('https://email.eu-central-1.amazonaws.com/v2/email/outbound-emails');
   expect(body).toEqual({
     FromEmailAddress: '"Vocator" <vocator@example.com>',
     Destination: { ToAddresses: ['ada@example.com'] },
@@ -83,66 +84,71 @@ test('sends an email without tracking, and with a signature of exactly what it s
     ConfigurationOverrides: {
       Tracking: { ClickTrackingEnabled: 'DISABLED', OpenTrackingEnabled: 'DISABLED' },
     },
-  })
-  const time = String(headers['x-amz-date'])
-  const date = new Date(time.replace(/(....)(..)(..)T(..)(..)(..)Z/, '$1-$2-$3T$4:$5:$6Z'))
+  });
+  const time = String(headers['x-amz-date']);
+  const date = new Date(time.replace(/(....)(..)(..)T(..)(..)(..)Z/, '$1-$2-$3T$4:$5:$6Z'));
   const again = sign({
     ...{ ...values, service: 'ses', path: '/v2/email/outbound-emails', body: text, date },
     headers: { 'content-type': 'application/json', host: 'email.eu-central-1.amazonaws.com' },
-  })
-  expect(headers.authorization).toBe(again.authorization)
-  expect(headers['content-type']).toBe('application/json')
-  expect(JSON.stringify([url, headers, body])).not.toContain(values.secret)
-})
+  });
+  expect(headers.authorization).toBe(again.authorization);
+  expect(headers['content-type']).toBe('application/json');
+  expect(JSON.stringify([url, headers, body])).not.toContain(values.secret);
+});
 
 test('answers go to another address than the sender', async () => {
-  const { got } = await startProvider()
-  await service.send(values, { ...mail, replyTo: 'info@bücher.example' })
-  expect(got[0]!.body.ReplyToAddresses).toEqual(['info@xn--bcher-kva.example'])
-})
+  const { got } = await startProvider();
+  await service.send(values, { ...mail, replyTo: 'info@bücher.example' });
+  expect(got[0]!.body.ReplyToAddresses).toEqual(['info@xn--bcher-kva.example']);
+});
 
 test('without an answer it can have been sent, without a connection it was not', async () => {
-  const wrong = (code: string) => Object.assign(new TypeError('fetch failed'), { cause: { code } })
-  for (const [code, maybeSent] of [['UND_ERR_SOCKET', true], ['ECONNREFUSED', false]] as const) {
-    vi.stubGlobal('fetch', () => Promise.reject(wrong(code)))
-    const error = await service.send(values, mail).catch((error: unknown) => error)
-    vi.unstubAllGlobals()
-    expect(error).toMatchObject({ maybeSent })
-    expect(service.isForNow(error)).toBe(true)
+  const wrong = (code: string) => Object.assign(new TypeError('fetch failed'), { cause: { code } });
+  for (const [code, maybeSent] of [
+    ['UND_ERR_SOCKET', true],
+    ['ECONNREFUSED', false],
+  ] as const) {
+    vi.stubGlobal('fetch', () => Promise.reject(wrong(code)));
+    const error = await service.send(values, mail).catch((error: unknown) => error);
+    vi.unstubAllGlobals();
+    expect(error).toMatchObject({ maybeSent });
+    expect(service.isForNow(error)).toBe(true);
   }
-})
+});
 
 test('writes names and domains that are not ASCII as email wants them', async () => {
-  const { got } = await startProvider()
-  const name = 'Café Zoë, “met een hele lange naam” 株式会社 en nog veel meer woorden erachter'
+  const { got } = await startProvider();
+  const name = 'Café Zoë, “met een hele lange naam” 株式会社 en nog veel meer woorden erachter';
   await service.send(values, {
     ...mail,
     from: { name, address: 'info@zoë.example' },
     to: 'ada@bücher.example',
-  })
-  const { FromEmailAddress: from, Destination } = got[0]!.body
-  expect(Destination.ToAddresses).toEqual(['ada@xn--bcher-kva.example'])
-  expect(from).toMatch(/^[\x20-\x7e]+ <info@xn--zo-ija\.example>$/)
-  const words = from.split(' <')[0].split(' ')
-  for (const word of words) expect(word.length).toBeLessThanOrEqual(75)
-  const read = words.map((word: string) => Buffer.from(word.slice(10, -2), 'base64').toString())
-  expect(read.join('')).toBe(name)
+  });
+  const { FromEmailAddress: from, Destination } = got[0]!.body;
+  expect(Destination.ToAddresses).toEqual(['ada@xn--bcher-kva.example']);
+  expect(from).toMatch(/^[\x20-\x7e]+ <info@xn--zo-ija\.example>$/);
+  const words = from.split(' <')[0].split(' ');
+  for (const word of words) {
+    expect(word.length).toBeLessThanOrEqual(75);
+  }
+  const read = words.map((word: string) => Buffer.from(word.slice(10, -2), 'base64').toString());
+  expect(read.join('')).toBe(name);
 
-  await service.send(values, { ...mail, from: { name: 'A "B" \\', address: 'a@example.com' } })
-  expect(got[1]!.body.FromEmailAddress).toBe('"A \\"B\\" \\\\" <a@example.com>')
-})
+  await service.send(values, { ...mail, from: { name: 'A "B" \\', address: 'a@example.com' } });
+  expect(got[1]!.body.FromEmailAddress).toBe('"A \\"B\\" \\\\" <a@example.com>');
+});
 
 const refusal = (status: number, kind: string, message = '') => ({
   status,
   headers: { 'x-amzn-errortype': `${kind}:http://internal.amazon.com/coral/` },
   body: { message },
-})
+});
 const notVerified = (...who: string[]) =>
   refusal(
     400,
     'MessageRejected',
     `Email address is not verified. The following identities failed the check in region EU-CENTRAL-1: ${who.join(', ')}`,
-  )
+  );
 
 test.each([
   ['key', refusal(403, 'UnrecognizedClientException')],
@@ -159,20 +165,20 @@ test.each([
   ['refused', refusal(400, 'AccountSuspendedException')],
   ['refused', refusal(400, 'BadRequestException')],
 ])('says %s for its answer %j', async (problem, answer) => {
-  await startProvider(answer)
-  const error = await service.send(values, mail).catch((error: unknown) => error)
-  expect(error).toBeInstanceOf(Error)
-  expect(service.problemOf(error)).toBe(problem)
-  expect((error as Error).message).not.toMatch(/identities|@|wJalr/)
-})
+  await startProvider(answer);
+  const error = await service.send(values, mail).catch((error: unknown) => error);
+  expect(error).toBeInstanceOf(Error);
+  expect(service.problemOf(error)).toBe(problem);
+  expect((error as Error).message).not.toMatch(/identities|@|wJalr/);
+});
 
 test('says when Amazon cannot be reached, does not answer, or sends it on', async () => {
-  const problem = () => service.send(values, mail).then(() => 'sent', service.problemOf)
-  await startProvider({ status: 302, headers: { location: 'https://elsewhere.example.com' } })
-  expect(await problem()).toBe('offline')
-  await startProvider('silent')
-  vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(AbortSignal.abort(new Error('timeout')))
-  expect(await problem()).toBe('offline')
-  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('fetch failed')))
-  expect(await problem()).toBe('offline')
-})
+  const problem = () => service.send(values, mail).then(() => 'sent', service.problemOf);
+  await startProvider({ status: 302, headers: { location: 'https://elsewhere.example.com' } });
+  expect(await problem()).toBe('offline');
+  await startProvider('silent');
+  vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(AbortSignal.abort(new Error('timeout')));
+  expect(await problem()).toBe('offline');
+  vi.stubGlobal('fetch', () => Promise.reject(new TypeError('fetch failed')));
+  expect(await problem()).toBe('offline');
+});

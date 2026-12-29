@@ -31,9 +31,9 @@ Everyone who can edit forms can still move or delete a question that is in a for
 ## In the builder
 
 ```tsx title="src/screen.tsx"
-import { GaugeIcon } from '@phosphor-icons/react'
-import type { FormQuestionScreen } from '@vocator/plugin-kit/screen'
-import { Field } from '@vocator/ui-kit'
+import { GaugeIcon } from '@phosphor-icons/react';
+import type { FormQuestionScreen } from '@vocator/plugin-kit/screen';
+import { Field } from '@vocator/ui-kit';
 
 const level: FormQuestionScreen<{ highest: string }> = {
   icon: GaugeIcon,
@@ -46,17 +46,17 @@ const level: FormQuestionScreen<{ highest: string }> = {
       onChange={({ target }) => onChange({ highest: target.value })}
     />
   ),
-}
+};
 
-export const formQuestions = { level }
+export const formQuestions = { level };
 ```
 
-| Part | What it is for |
-| --- | --- |
-| `icon` | An icon from [Phosphor](https://phosphoricons.com), for the list |
-| `start` | The settings of a new question. They can be anything that fits in JSON, up to 50,000 characters |
-| `Show` | The part below the title. Nobody can fill it in here, so leave out buttons and fields. The colors are those of the theme, such as `var(--vf-accent)` |
-| `Settings` | The fields next to the form. Leave it out when there is nothing to choose |
+| Part       | What it is for                                                                                                                                       |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `icon`     | An icon from [Phosphor](https://phosphoricons.com), for the list                                                                                     |
+| `start`    | The settings of a new question. They can be anything that fits in JSON, up to 50,000 characters                                                      |
+| `Show`     | The part below the title. Nobody can fill it in here, so leave out buttons and fields. The colors are those of the theme, such as `var(--vf-accent)` |
+| `Settings` | The fields next to the form. Leave it out when there is nothing to choose                                                                            |
 
 ## On the server
 
@@ -70,31 +70,31 @@ const plugin: ServerPlugin = ({ addFormQuestion }) => {
       `<input type="number" min="1" max="5" id="${id}" name="${name}" value="${text(sent[0] ?? '')}" ${attributes}>
        <small>5: ${text(highest)}</small>`,
     read: ([sent = '']) => {
-      if (!sent) return null
-      const level = Number(sent)
-      if (![1, 2, 3, 4, 5].includes(level)) throw new Error('Choose 1 to 5.')
-      return level
+      if (!sent) return null;
+      const level = Number(sent);
+      if (![1, 2, 3, 4, 5].includes(level)) throw new Error('Choose 1 to 5.');
+      return level;
     },
-  })
-}
+  });
+};
 ```
 
-| Part | What it is for |
-| --- | --- |
-| `settings` | Checks what is stored, such as with [Zod](https://zod.dev). It also has to accept a question that is not finished |
-| `findProblems` | What someone still has to do. Until then, nobody can publish the form |
-| `draw` | The part below the title for visitors, as HTML |
-| `read` | Makes the answer of what the browser sent, or `null` when it is empty. Throw an error when it is not right. Without it, Vocator reads the first value by the `base` |
+| Part           | What it is for                                                                                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings`     | Checks what is stored, such as with [Zod](https://zod.dev). It also has to accept a question that is not finished                                                   |
+| `findProblems` | What someone still has to do. Until then, nobody can publish the form                                                                                               |
+| `draw`         | The part below the title for visitors, as HTML                                                                                                                      |
+| `read`         | Makes the answer of what the browser sent, or `null` when it is empty. Throw an error when it is not right. Without it, Vocator reads the first value by the `base` |
 
 `draw` gets:
 
-| Part | What it is for |
-| --- | --- |
-| `name` | The `name` of every field |
-| `id` | The `id` of the field, or the start of it when there are more. The title points to it |
+| Part         | What it is for                                                                                  |
+| ------------ | ----------------------------------------------------------------------------------------------- |
+| `name`       | The `name` of every field                                                                       |
+| `id`         | The `id` of the field, or the start of it when there are more. The title points to it           |
 | `attributes` | Put these on every field. They say that it is required, and connect the help text and the error |
-| `sent` | What someone filled in before, when another answer was not right |
-| `text(…)` | Makes a text safe for in HTML |
+| `sent`       | What someone filled in before, when another answer was not right                                |
+| `text(…)`    | Makes a text safe for in HTML                                                                   |
 
 People can use your question in a [condition](../use/forms.md#conditions), with the rules of its `base`. The browser and
 the server both compare what the field sends, and not what `read` makes of it. So give every field the `name`, and send
@@ -129,8 +129,8 @@ A plugin can also look at each [entry](../use/form-entries.md#spam) before it go
 const plugin: ServerPlugin = ({ addSpamCheck }) => {
   addSpamCheck('links', ({ answers }) =>
     Object.values(answers).some((answer) => String(answer).split('https://').length > 3),
-  )
-}
+  );
+};
 ```
 
 Give `true` for spam. The entry then waits on the tab **Spam** with the title of your check. You get the `form`, the
@@ -154,12 +154,12 @@ the ways of Vocator, and only for a form that is published.
 ```
 
 ```tsx title="src/screen.tsx"
-import type { Parts } from '@vocator/plugin-kit/screen'
-import { Code } from '@vocator/ui-kit'
+import type { Parts } from '@vocator/plugin-kit/screen';
+import { Code } from '@vocator/ui-kit';
 
 export const parts: Parts = {
   shop: { Part: ({ form }) => <Code>{`[vocator form="${form.id}"]`}</Code> },
-}
+};
 ```
 
 `form` has the `id`, the `name`, the `address` of the page with only the form, and the address of the `script`.

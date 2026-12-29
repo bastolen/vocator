@@ -1,13 +1,15 @@
-import { existsSync } from 'node:fs'
-import { resolve } from 'node:path'
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
 
-const root = resolve(import.meta.dirname, '../..')
+const root = resolve(import.meta.dirname, '../..');
 
 // Docker Compose passes the settings on. Without Docker they come straight from the file.
-const file = resolve(root, '.env')
-if (existsSync(file)) process.loadEnvFile(file)
+const file = resolve(root, '.env');
+if (existsSync(file)) {
+  process.loadEnvFile(file);
+}
 
-const port = Number(process.env.PORT || 4000)
+const port = Number(process.env.PORT || 4000);
 
 export const config = {
   host: process.env.HOST ?? '127.0.0.1',
@@ -26,4 +28,4 @@ export const config = {
   databaseUrl: process.env.DATABASE_URL,
   pluginsDir: resolve(process.env.PLUGINS_DIR ?? `${root}/plugins`),
   webDir: `${root}/web/dist`,
-}
+};

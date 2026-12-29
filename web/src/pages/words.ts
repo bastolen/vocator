@@ -133,7 +133,7 @@ const en = {
   pictureGone: 'The picture for sharing was deleted. Choose another one, or remove it.',
   hidden: 'Hide from search engines',
   hiddenHint: 'Asks search engines not to show this page. Everyone with the address can open it.',
-}
+};
 
 const nl: typeof en = {
   intro: 'Maak een pagina voor je website, en link er overal naartoe, zoals vanuit een e-mail.',
@@ -162,8 +162,7 @@ const nl: typeof en = {
   copyOf: (name) => `Kopie van ${name}`,
   copied: (name) => `Je kunt ${name} nu wijzigen`,
   deletePage: 'Landingspagina verwijderen',
-  deleteText:
-    'Het concept en de gepubliceerde versie verdwijnen. Je kunt dit niet ongedaan maken.',
+  deleteText: 'Het concept en de gepubliceerde versie verdwijnen. Je kunt dit niet ongedaan maken.',
   deleteLive: 'Links naar deze pagina werken dan niet meer, ook in e-mails die je hebt verstuurd.',
 
   address: 'Adres',
@@ -265,7 +264,7 @@ const nl: typeof en = {
   hidden: 'Verbergen voor zoekmachines',
   hiddenHint:
     'Vraagt zoekmachines om deze pagina niet te laten zien. Iedereen met het adres kan die openen.',
-}
+};
 
-export const pageWords = { en, nl }
-export type PageWords = typeof en
+export const pageWords = { en, nl };
+export type PageWords = typeof en;

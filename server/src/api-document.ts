@@ -1,26 +1,27 @@
-import type { ApiSchema } from '@vocator/plugin-kit/server'
-import { apiErrors, type ApiErrorCode } from './api-errors.ts'
-import type { PermissionGroup } from './permissions.ts'
-import type { ContactField } from './contact-fields.ts'
-import type { FieldType } from './field-types.ts'
-import { changes, permissionsOf, statusOf, type KnownRequest } from './public-api.ts'
+import type { ApiSchema } from '@vocator/plugin-kit/server';
 
-type Json = Record<string, any>
+import { apiErrors, type ApiErrorCode } from './api-errors.ts';
+import type { ContactField } from './contact-fields.ts';
+import type { FieldType } from './field-types.ts';
+import type { PermissionGroup } from './permissions.ts';
+import { changes, permissionsOf, statusOf, type KnownRequest } from './public-api.ts';
+
+type Json = Record<string, any>;
 
 interface About {
-  groups: PermissionGroup[]
+  groups: PermissionGroup[];
   /** Of this Vocator. The documentation on the website does not have one. */
-  publicUrl?: string
+  publicUrl?: string;
   /** The contact fields that people made. The documentation on the website has none. */
-  fields?: ContactField[]
+  fields?: ContactField[];
 }
 
 /** Describes all requests as OpenAPI 3.1, from the same schemas that check them. */
 export function describeApi(requests: KnownRequest[], { groups, publicUrl, fields }: About) {
-  const paths: Record<string, Json> = {}
+  const paths: Record<string, Json> = {};
   for (const request of requests) {
-    paths[request.path] ??= {}
-    paths[request.path]![request.method.toLowerCase()] = describeRequest(request, groups)
+    paths[request.path] ??= {};
+    paths[request.path]![request.method.toLowerCase()] = describeRequest(request, groups);
   }
   const document = {
     openapi: '3.1.0',
@@ -66,21 +67,25 @@ export function describeApi(requests: KnownRequest[], { groups, publicUrl, field
         ...(fields && { ContactFields: describeFields(fields) }),
       },
     },
-  }
-  return withFields(document, Boolean(fields)) as typeof document
+  };
+  return withFields(document, Boolean(fields)) as typeof document;
 }
 
 /** Puts the fields of this Vocator where a request says that they are. */
 function withFields(part: unknown, known: boolean): unknown {
-  if (Array.isArray(part)) return part.map((one) => withFields(one, known))
-  if (typeof part !== 'object' || !part) return part
-  const { 'x-contact-fields': isHere, ...rest } = part as Json
+  if (Array.isArray(part)) {
+    return part.map((one) => withFields(one, known));
+  }
+  if (typeof part !== 'object' || !part) {
+    return part;
+  }
+  const { 'x-contact-fields': isHere, ...rest } = part as Json;
   if (isHere && known) {
-    return { $ref: '#/components/schemas/ContactFields', description: rest.description }
+    return { $ref: '#/components/schemas/ContactFields', description: rest.description };
   }
   return Object.fromEntries(
     Object.entries(rest).map(([key, value]) => [key, withFields(value, known)]),
-  )
+  );
 }
 
 const jsonTypes: Record<FieldType, Json> = {
@@ -90,19 +95,19 @@ const jsonTypes: Record<FieldType, Json> = {
   ...{ 'yes-no': { type: 'boolean' }, choice: { type: 'string' }, choices: { type: 'array' } },
   email: { type: 'string', format: 'email' },
   ...{ phone: { type: 'string' }, url: { type: 'string', format: 'uri' } },
-}
+};
 
 const describeFields = (fields: ContactField[]) => ({
   type: 'object',
   description: 'The contact fields of this Vocator. `null` clears one.',
   properties: Object.fromEntries(
     fields.map(({ name, title, description, type, options, sensitive, least, most, maxLength }) => {
-      const { type: json, ...rest } = jsonTypes[type]!
-      const values = options.map(({ value }) => value)
+      const { type: json, ...rest } = jsonTypes[type]!;
+      const values = options.map(({ value }) => value);
       const about = [
         description,
         sensitive && 'Sensitive: only for apps that may see these fields.',
-      ]
+      ];
       return [
         name,
         {
@@ -114,18 +119,20 @@ const describeFields = (fields: ContactField[]) => ({
           ...(typeof most === 'number' && { maximum: most }),
           ...(typeof maxLength === 'number' && { maxLength }),
         },
-      ]
+      ];
     }),
   ),
   additionalProperties: false,
-})
+});
 
 /** Plugins each have their own part, and Vocator has one for each kind of thing. */
 const tagOf = ({ path, plugin }: KnownRequest) => {
-  if (plugin) return plugin.title
-  const [, first = ''] = path.split('/')
-  return titles[first] ?? 'General'
-}
+  if (plugin) {
+    return plugin.title;
+  }
+  const [, first = ''] = path.split('/');
+  return titles[first] ?? 'General';
+};
 const titles: Record<string, string> = {
   ...{ contacts: 'Contacts', tags: 'Contacts' },
   ...{ 'contact-fields': 'Contact fields', 'contact-field-groups': 'Contact fields' },
@@ -135,17 +142,18 @@ const titles: Record<string, string> = {
   ...{ emails: 'Emails', patterns: 'Emails', themes: 'Emails', imports: 'Imports' },
   pages: 'Landing pages',
   ...{ users: 'Users', roles: 'Users', activity: 'Activity' },
-}
+};
 
+/** One request as OpenAPI describes it, with the errors that it can give. */
 function describeRequest(request: KnownRequest, groups: PermissionGroup[]) {
-  const { key, title, description, params, query, body, answer } = request
-  const permissions = permissionsOf(request)
-  const status = statusOf(request)
-  const isChange = changes(request)
+  const { key, title, description, params, query, body, answer } = request;
+  const permissions = permissionsOf(request);
+  const status = statusOf(request);
+  const isChange = changes(request);
   const problem = (codes: ApiErrorCode[]) => ({
     description: codes.map((code) => `\`${code}\`: ${apiErrors[code].title}.`).join(' '),
     content: { 'application/problem+json': { schema: { $ref: '#/components/schemas/Problem' } } },
-  })
+  });
   const errors: ApiErrorCode[] = [
     ...(['key-missing', 'key-unknown', 'app-expired', 'https-needed', 'address-refused'] as const),
     ...(permissions.length ? (['not-allowed'] as const) : []),
@@ -154,8 +162,8 @@ function describeRequest(request: KnownRequest, groups: PermissionGroup[]) {
     ...(query || body ? (['check-input'] as const) : []),
     ...(isChange ? (['idempotency-key', 'idempotency-key-used'] as const) : []),
     ...(['too-many-requests', 'too-many-wrong-keys', 'server-error'] as const),
-  ]
-  const byStatus = Map.groupBy(errors, (code) => apiErrors[code].status)
+  ];
+  const byStatus = Map.groupBy(errors, (code) => apiErrors[code].status);
   return {
     operationId: key,
     summary: title,
@@ -206,46 +214,54 @@ function describeRequest(request: KnownRequest, groups: PermissionGroup[]) {
         : { description: 'It worked. There is no answer.' },
       ...Object.fromEntries([...byStatus].map(([status, codes]) => [status, problem(codes)])),
     },
-  }
+  };
 }
 
-const exampleOf = (example: unknown) => (example === undefined ? {} : { example })
+const exampleOf = (example: unknown) => (example === undefined ? {} : { example });
 
 function permissionLine(wanted: string[], groups: PermissionGroup[]) {
-  if (!wanted.length) return 'Every app may do this.'
+  if (!wanted.length) {
+    return 'Every app may do this.';
+  }
   const names = wanted.map((permission) => {
     const group = groups.find(({ permissions }) =>
       permissions.some(({ key }) => key === permission),
-    )!
-    const { title } = group.permissions.find(({ key }) => key === permission)!
-    return `**${title}** for **${group.title}** (\`${permission}\`)`
-  })
-  return `The app needs ${names.join(' and ')}.`
+    )!;
+    const { title } = group.permissions.find(({ key }) => key === permission)!;
+    return `**${title}** for **${group.title}** (\`${permission}\`)`;
+  });
+  return `The app needs ${names.join(' and ')}.`;
 }
 
 /** OpenAPI wants each value in an address on its own. */
 function parametersOf(place: 'path' | 'query', schema?: ApiSchema) {
-  if (!schema) return []
-  const { properties = {}, required = [] } = schemaOf(schema, 'input')
+  if (!schema) {
+    return [];
+  }
+  const { properties = {}, required = [] } = schemaOf(schema, 'input');
   return Object.entries(properties as Record<string, Json>).map(
     ([name, { description, ...schema }]) => ({
       ...{ name, in: place, required: place === 'path' || required.includes(name) },
       ...(description && { description }),
       schema,
     }),
-  )
+  );
 }
 
 function schemaOf(schema: ApiSchema, side: 'input' | 'output') {
-  const { $schema, ...rest } = schema['~standard'].jsonSchema[side]({ target: 'draft-2020-12' })
-  return simple(rest) as Json
+  const { $schema, ...rest } = schema['~standard'].jsonSchema[side]({ target: 'draft-2020-12' });
+  return simple(rest) as Json;
 }
 
 /** Without the long patterns for a date or an ID, because their format says it already. */
 function simple(schema: unknown): unknown {
-  if (Array.isArray(schema)) return schema.map(simple)
-  if (typeof schema !== 'object' || !schema) return schema
-  const { pattern, ...rest } = schema as Json
-  const kept = typeof pattern === 'string' && typeof rest.format === 'string' ? rest : schema
-  return Object.fromEntries(Object.entries(kept).map(([key, value]) => [key, simple(value)]))
+  if (Array.isArray(schema)) {
+    return schema.map(simple);
+  }
+  if (typeof schema !== 'object' || !schema) {
+    return schema;
+  }
+  const { pattern, ...rest } = schema as Json;
+  const kept = typeof pattern === 'string' && typeof rest.format === 'string' ? rest : schema;
+  return Object.fromEntries(Object.entries(kept).map(([key, value]) => [key, simple(value)]));
 }

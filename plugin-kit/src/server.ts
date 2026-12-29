@@ -1,166 +1,167 @@
-import type { BlockLook } from './email.ts'
-import type { RequestHandler, Router } from 'express'
-import type { ColumnType, Expression, Generated, Kysely, SqlBool } from 'kysely'
+import type { RequestHandler, Router } from 'express';
+import type { ColumnType, Expression, Generated, Kysely, SqlBool } from 'kysely';
+
+import type { BlockLook } from './email.ts';
 
 /** The database tables. Vocator and plugins add theirs with `declare module`. */
 export interface Database {
   users: {
-    id: Generated<string>
-    name: string
-    email: string
-    roleId: string
-    active: Generated<boolean>
-    invitedBy: string | null
-    invitedAt: Date | null
-    lastSeenAt: Date | null
+    id: Generated<string>;
+    name: string;
+    email: string;
+    roleId: string;
+    active: Generated<boolean>;
+    invitedBy: string | null;
+    invitedAt: Date | null;
+    lastSeenAt: Date | null;
     /** Whether a password alone is not enough to sign in. */
-    twoFactorEnabled: Generated<boolean>
+    twoFactorEnabled: Generated<boolean>;
     /** Light, dark or like the device. Empty until they choose. */
-    mode: string | null
-    createdAt: Generated<Date>
-  }
+    mode: string | null;
+    createdAt: Generated<Date>;
+  };
   roles: {
-    id: Generated<string>
-    name: string
-    description: Generated<string>
-    admin: Generated<boolean>
-    permissions: Permissions
-  }
+    id: Generated<string>;
+    name: string;
+    description: Generated<string>;
+    admin: Generated<boolean>;
+    permissions: Permissions;
+  };
   /** Read them with `reach('contacts.view', 'contacts.ownerId')`, because a role can be limited. */
   contacts: {
-    id: Generated<string>
+    id: Generated<string>;
     /** In small letters. Contacts can only share one if each has an external ID. */
-    email: string | null
+    email: string | null;
     /** The number or code that someone has in another system. */
-    externalId: string | null
-    firstName: string | null
-    lastName: string | null
-    phone: string | null
+    externalId: string | null;
+    firstName: string | null;
+    lastName: string | null;
+    phone: string | null;
     /** The colleague who looks after this person. */
-    ownerId: string | null
-    createdBy: string | null
+    ownerId: string | null;
+    createdBy: string | null;
     /** The import that added it. Empty when it came in another way. */
-    importId: ColumnType<string | null, string | undefined, never>
-    createdAt: Generated<Date>
-    changedAt: Generated<Date>
+    importId: ColumnType<string | null, string | undefined, never>;
+    createdAt: Generated<Date>;
+    changedAt: Generated<Date>;
     /** When they last did something themselves. Change it only with `contactWasActive`. */
-    activeAt: ColumnType<Date | null, Date | null | undefined, Date>
+    activeAt: ColumnType<Date | null, Date | null | undefined, Date>;
     /** False for an anonymous visitor, who has no email address and no external ID. */
-    known: ColumnType<boolean, never, never>
+    known: ColumnType<boolean, never, never>;
     /** Since when they get no marketing. Empty for who gets it. */
-    unsubscribedAt: Date | null
-    unsubscribedReason: string | null
+    unsubscribedAt: Date | null;
+    unsubscribedReason: string | null;
     /** Vocator did it by itself, because the address does not work or they marked an email as spam. */
-    unsubscribedCause: 'bounce' | 'spam' | null
+    unsubscribedCause: 'bounce' | 'spam' | null;
     /** The address that does not work, since when, and why. It gets no email at all. */
-    bouncedAddress: string | null
-    bouncedAt: Date | null
-    bouncedReason: BounceReason | null
+    bouncedAddress: string | null;
+    bouncedAt: Date | null;
+    bouncedReason: BounceReason | null;
     /** Since when they get no email at all. */
-    blockedAt: Date | null
-    blockedReason: string | null
+    blockedAt: Date | null;
+    blockedReason: string | null;
     /** Vocator added it with the email address of another one, because it was not clear who was meant. */
-    sharesEmail: Generated<boolean>
+    sharesEmail: Generated<boolean>;
     /** The external ID that it may have together with another contact, because an import said so. */
-    sharedExternalId: string | null
-    sortName: ColumnType<string | null, never, never>
-    search: ColumnType<string, never, never>
+    sharedExternalId: string | null;
+    sortName: ColumnType<string | null, never, never>;
+    search: ColumnType<string, never, never>;
     /** The values of custom fields, by the name of the field, also of sensitive ones. */
-    fields: ColumnType<Record<string, unknown>, string | undefined, string>
+    fields: ColumnType<Record<string, unknown>, string | undefined, string>;
     /** What the search box finds in `fields`. */
-    fieldsSearch: ColumnType<string, never, never>
-  }
-  tags: { id: Generated<string>; name: string }
-  contactTags: { contactId: string; tagId: string }
+    fieldsSearch: ColumnType<string, never, never>;
+  };
+  tags: { id: Generated<string>; name: string };
+  contactTags: { contactId: string; tagId: string };
 }
 
 /** Makes SQL for the value of one contact. Empty is `null`. */
-export type ContactRuleValue = (contactId: Expression<string>) => Expression<unknown>
+export type ContactRuleValue = (contactId: Expression<string>) => Expression<unknown>;
 
 /** Whose items a permission covers: your own, those of everyone with your role, or all. */
-export type Reach = 'own' | 'role' | 'all'
+export type Reach = 'own' | 'role' | 'all';
 
 /** What a role allows, for example `{ "contacts.view": "all", "contacts.edit": "own" }`. */
-export type Permissions = Record<string, Reach>
+export type Permissions = Record<string, Reach>;
 
 /** Who sent a request. Every route of a plugin can read it from `request.user`. */
 export interface User {
-  id: string
-  name: string
-  email: string
-  roleId: string
+  id: string;
+  name: string;
+  email: string;
+  roleId: string;
   /** The name of the role. */
-  role: string
+  role: string;
   /** Administrators may do everything. */
-  admin: boolean
-  permissions: Permissions
-  may(permission: string): boolean
+  admin: boolean;
+  permissions: Permissions;
+  may(permission: string): boolean;
   /** Selects the rows this permission covers: `.where(user.reach('contacts.view', 'ownerId'))`. */
-  reach(permission: string, ownerColumn: string): Expression<SqlBool>
+  reach(permission: string, ownerColumn: string): Expression<SqlBool>;
 }
 
 declare global {
   namespace Express {
     interface Request {
-      user: User
+      user: User;
     }
   }
 }
 
 /** Changes to the database tables. They run once each, in the order of their names. */
-export type Migrations = Record<string, (db: Kysely<any>) => Promise<void>>
+export type Migrations = Record<string, (db: Kysely<any>) => Promise<void>>;
 
 /** One line in the activity log, which administrators read under Activity in the settings. */
 export interface ActivityEntry {
   /** One of the keys under `activity` in the package.json of the plugin. */
-  kind: string
+  kind: string;
   /** Who did it: `request.user.id`. Leave it out for something that happens by itself. */
-  userId?: string
+  userId?: string;
   /** To whom or what. Give the id too when it is a user, so the filter on a person finds it. */
-  subject?: { id?: string; name: string }
+  subject?: { id?: string; name: string };
   /**
    * What else to know. A value that changed is `[old, new]`: `{ name: ['Spring', 'Summer'] }`.
    * Never put a password, link or code in it.
    */
-  details?: Record<string, unknown>
+  details?: Record<string, unknown>;
   /** The address of the visitor: `request.ip`. */
-  address?: string
+  address?: string;
 }
 
 /** Something for the timeline of a contact. */
 export interface NewContactEvent {
-  contactId: string
+  contactId: string;
   /** One of the keys under `contactEvents` in the package.json of the plugin. */
-  kind: string
+  kind: string;
   /** The colleague who did it: `request.user.id`. Leave it out for what the contact did. */
-  userId?: string
+  userId?: string;
   /** When it was. Without it, it is now. */
-  at?: Date
+  at?: Date;
   /** For `{what}` in the title, such as the number of an order. */
-  what?: string
+  what?: string;
   /** A line under the title. */
-  detail?: string
+  detail?: string;
   /**
    * What caused it, in a few words, such as "Campaign Spring". It has a place of its own, next to who
    * did it or the name of the plugin.
    */
-  why?: string
+  why?: string;
 }
 
 /** One thing to fill in for a mail provider, such as an API key. It is text, and never empty. */
 export interface MailSetting {
   /** Its name in .env. For a plugin it starts with the id of the plugin: `HELLO_API_KEY`. */
-  env: string
+  env: string;
   /** In front of the field, and in other languages: `{ nl: 'API-sleutel' }`. */
-  title: string
-  titles?: Record<string, string>
+  title: string;
+  titles?: Record<string, string>;
   /** Under the field, such as where to find it or an example. */
-  hint?: string
-  hints?: Record<string, string>
+  hint?: string;
+  hints?: Record<string, string>;
   /** What it has to look like. */
-  pattern?: RegExp
+  pattern?: RegExp;
   /** Encrypts it in the database, and never shows it again. */
-  secret?: true
+  secret?: true;
 }
 
 /**
@@ -175,52 +176,52 @@ export interface MailSetting {
  */
 export type BounceReason =
   | ('no-mailbox' | 'no-domain' | 'full' | 'suppressed')
-  | ('content' | 'too-large' | 'refused' | 'unknown')
+  | ('content' | 'too-large' | 'refused' | 'unknown');
 
 export interface Bounce {
-  reason: BounceReason
+  reason: BounceReason;
   /** Whether nothing will ever arrive at this address. Vocator then stops sending there. */
-  permanent: boolean
+  permanent: boolean;
   /** What the other server said, as it came in. */
-  answer?: string
+  answer?: string;
 }
 
 /** What a mail provider tells about an email after it took it. */
 export type MailReport = {
   /** What `send` gave back for this email. */
-  id: string
+  id: string;
   /** When it was. Without it, it is now. */
-  at?: Date
-} & ({ kind: 'arrived' | 'spam' } | ({ kind: 'bounced' } & Bounce))
+  at?: Date;
+} & ({ kind: 'arrived' | 'spam' } | ({ kind: 'bounced' } & Bounce));
 
 /** A request that came in at the address for reports. Everyone can send one, so check it. */
 export interface ReportRequest {
-  headers: Record<string, string | string[] | undefined>
-  body: string
+  headers: Record<string, string | string[] | undefined>;
+  body: string;
 }
 
 export interface MailReports<Key extends string = string> {
   /** What someone has to do at the provider, one step at a time. Leave it out with `turnOn`. */
-  steps?: string[]
-  stepsIn?: Record<string, string[]>
+  steps?: string[];
+  stepsIn?: Record<string, string[]>;
   /**
    * Tells the provider itself where the reports go. The page about email then has a button for it. Throw
    * an error with a `problem` when that does not work, and `taken` when another address is there already.
    */
-  turnOn?(settings: Record<Key, string>, address: string): Promise<unknown>
+  turnOn?(settings: Record<Key, string>, address: string): Promise<unknown>;
   /**
    * Reads what the provider sent. The address has a secret in it, so it is hard to guess. Check a
    * signature too when there is one, and throw an error when it is not right.
    */
-  read(settings: Record<Key, string>, request: ReportRequest): Promise<MailReport[]>
+  read(settings: Record<Key, string>, request: ReportRequest): Promise<MailReport[]>;
 }
 
 /** Something to add at the company that manages the domain. */
 export interface DnsRecord {
-  type: 'TXT' | 'CNAME' | 'MX'
+  type: 'TXT' | 'CNAME' | 'MX';
   /** The whole name, such as `mail._domainkey.example.com`. */
-  name: string
-  value: string
+  name: string;
+  value: string;
 }
 
 /**
@@ -242,38 +243,38 @@ export type DomainWhy =
   | ('missing' | 'several' | 'invalid' | 'too-many' | 'everyone' | 'empty' | 'short')
   | ('pending' | 'not-there' | 'only-address' | 'off' | 'at-service' | 'own-domain' | 'no-name')
   | ('none' | 'quarantine' | 'testing')
-  | ('offline' | 'key' | 'access' | 'dns')
+  | ('offline' | 'key' | 'access' | 'dns');
 
 export interface DomainPart {
   /** With `advice`, it works and can be better. With `unknown`, Vocator could not find out. */
-  state: 'good' | 'advice' | 'wrong' | 'unknown'
-  why?: DomainWhy
+  state: 'good' | 'advice' | 'wrong' | 'unknown';
+  why?: DomainWhy;
   /** What to add, or what to put in the place of a record with the same name. */
-  records?: DnsRecord[]
+  records?: DnsRecord[];
   /** The name of the record that is there, and what is in it. */
-  name?: string
-  found?: string
+  name?: string;
+  found?: string;
 }
 
 export interface DomainTools {
   /** Finds the TXT records with a name. */
-  findTxt(name: string): Promise<string[]>
+  findTxt(name: string): Promise<string[]>;
 }
 
 export interface OutgoingMail {
   /** What Vocator calls it. It is only there for an email to a contact. */
-  id?: string
-  from: { name: string; address: string }
-  to: string
+  id?: string;
+  from: { name: string; address: string };
+  to: string;
   /** Where answers go. Without it, they go to the sender. */
-  replyTo?: string
-  subject: string
-  html: string
-  text: string
+  replyTo?: string;
+  subject: string;
+  html: string;
+  text: string;
   /** Pictures in the HTML, which points to them with `cid:`. */
-  attachments: { filename: string; contentType: string; base64: string; cid: string }[]
+  attachments: { filename: string; contentType: string; base64: string; cid: string }[];
   /** More headers, such as `List-Unsubscribe`. Inboxes need them to show a button to unsubscribe. */
-  headers?: Record<string, string>
+  headers?: Record<string, string>;
 }
 
 /**
@@ -287,16 +288,16 @@ export interface OutgoingMail {
  * - `refused`: anything else.
  */
 export type ProviderProblem =
-  'offline' | 'key' | 'access' | 'sender' | 'recipient' | 'limit' | 'refused'
+  'offline' | 'key' | 'access' | 'sender' | 'recipient' | 'limit' | 'refused';
 
 /** A service that Vocator can send emails with, to colleagues and to contacts. */
 export interface MailProvider<Key extends string = string> {
   /** Its name, and one short line about it, both also in other languages. */
-  title: string
-  titles?: Record<string, string>
-  description: string
-  descriptions?: Record<string, string>
-  settings: Record<Key, MailSetting>
+  title: string;
+  titles?: Record<string, string>;
+  description: string;
+  descriptions?: Record<string, string>;
+  settings: Record<Key, MailSetting>;
   /**
    * Sends one email, and is done when the provider took it. Throw an error when it did not, with a
    * `problem` if you know why: `Object.assign(new Error('No such key'), { problem: 'key' })`. After
@@ -307,9 +308,9 @@ export interface MailProvider<Key extends string = string> {
    * Give back an `id` when the provider has `reports`, so Vocator knows which email they are about. When
    * the address turns out to be wrong right away, add a `bounce` to the error.
    */
-  send(settings: Record<Key, string>, mail: OutgoingMail): Promise<{ id?: string } | unknown>
+  send(settings: Record<Key, string>, mail: OutgoingMail): Promise<{ id?: string } | unknown>;
   /** How Vocator hears later what happened to an email. */
-  reports?: MailReports<Key>
+  reports?: MailReports<Key>;
   /**
    * Finds out whether SPF and DKIM are right for the domain of a sender, without sending an email. Throw
    * an error with a `problem` when the provider does not say it. Without this, Vocator looks in the DNS,
@@ -319,55 +320,55 @@ export interface MailProvider<Key extends string = string> {
     settings: Record<Key, string>,
     sender: { address: string; domain: string },
     tools: DomainTools,
-  ): Promise<{ spf: DomainPart; dkim: DomainPart }>
+  ): Promise<{ spf: DomainPart; dkim: DomainPart }>;
 }
 
-export type { BlockLook }
+export type { BlockLook };
 
 /** A text, or parts of one with merge tags. `MergeTextField` of the UI kit gives such parts. */
-export type EmailText = string | readonly object[]
+export type EmailText = string | readonly object[];
 /** Makes a text safe to put in an email, and fills in the merge tags for everyone. */
-export type WriteText = (text: EmailText) => string
+export type WriteText = (text: EmailText) => string;
 
 /** An element of MJML. The attributes are plain text, because Vocator makes them safe. */
 export interface MjmlNode {
   /** Such as `mj-text`. It has to be one that can be in a column. */
-  tagName: string
-  attributes?: Record<string, string | number | undefined>
-  children?: MjmlNode[]
+  tagName: string;
+  attributes?: Record<string, string | number | undefined>;
+  children?: MjmlNode[];
   /** HTML. Put everything that someone wrote in it with `text` and `link`. */
-  content?: string
+  content?: string;
 }
 
 /** What a block gets to draw itself. */
 export interface DrawTools {
   /** For in the HTML of `content`. */
-  text: WriteText
+  text: WriteText;
   /** An address for in an `href`, or nothing when it is not a good one. */
-  link(address: string): string | undefined
+  link(address: string): string | undefined;
   /** What someone chose for the block, the email and the theme. */
-  look: BlockLook
+  look: BlockLook;
 }
 
 /** What a block of a plugin does on the server. How it looks in the editor is in `screen.tsx`. */
 export interface EmailBlock<Settings = unknown> {
   /** Checks what is stored, such as a Zod schema. It also has to take what is not finished yet. */
-  settings: { parse(value: unknown): Settings }
+  settings: { parse(value: unknown): Settings };
   /** What someone still has to do before the email can be published. */
-  findProblems?(settings: Settings): { text: string; texts?: Record<string, string> }[]
+  findProblems?(settings: Settings): { text: string; texts?: Record<string, string> }[];
   /**
    * The block in the email. Vocator adds the space around it, the background and the text style,
    * unless an element has those attributes already.
    */
-  draw(settings: Settings, tools: DrawTools): MjmlNode | MjmlNode[]
+  draw(settings: Settings, tools: DrawTools): MjmlNode | MjmlNode[];
   /** The block in the version of the email that is only text. */
-  plain(settings: Settings, tools: Pick<DrawTools, 'text' | 'link'>): string
+  plain(settings: Settings, tools: Pick<DrawTools, 'text' | 'link'>): string;
   /** MJML components of your own, for in `draw`. Start their names with `mj-` and your id. */
-  components?: unknown[]
+  components?: unknown[];
 }
 
 /** What a block of a plugin gets to draw itself on a landing page. */
-export type PageTools = DrawTools
+export type PageTools = DrawTools;
 
 /**
  * What a block of a plugin does on the server for landing pages. The same block can also be for
@@ -375,74 +376,74 @@ export type PageTools = DrawTools
  */
 export interface PageBlock<Settings = unknown> {
   /** Checks what is stored, such as a Zod schema. It also has to take what is not finished yet. */
-  settings: { parse(value: unknown): Settings }
+  settings: { parse(value: unknown): Settings };
   /** What someone still has to do before the page can be published. */
-  findProblems?(settings: Settings): { text: string; texts?: Record<string, string> }[]
+  findProblems?(settings: Settings): { text: string; texts?: Record<string, string> }[];
   /**
    * The HTML of the block. Vocator puts it in an element with the space, the background and the
    * text style that someone chose. Show what matters without JavaScript, and let `src/page.ts` add
    * the rest. Browsers refuse a `<script>` and a `style` attribute in it.
    */
-  draw(settings: Settings, tools: PageTools): string
+  draw(settings: Settings, tools: PageTools): string;
   /**
    * Styles for these blocks. They are on a page once. Start the names of your classes with your id.
    */
-  css?: string
+  css?: string;
 }
 
 /** What a question of a plugin does on the server. How it looks in the builder is in `screen.tsx`. */
 export interface FormQuestion<Settings = unknown> {
   /** Checks what is stored, such as a Zod schema. It also has to take what is not finished yet. */
-  settings: { parse(value: unknown): Settings }
+  settings: { parse(value: unknown): Settings };
   /** What someone still has to do before the form can be published. */
-  findProblems?(settings: Settings): { text: string; texts?: Record<string, string> }[]
+  findProblems?(settings: Settings): { text: string; texts?: Record<string, string> }[];
   /**
    * The part below the title, as HTML for visitors. It has to work without JavaScript, because scripts
    * do not run in it. Put everything that someone wrote in it with `text`.
    */
-  draw(settings: Settings, tools: FormTools): string
+  draw(settings: Settings, tools: FormTools): string;
   /**
    * Makes the answer of what the fields with your `name` sent, or `null` when it is empty. Throw an error
    * when it is not right. Without this, it is the first one, read as the `base` of the question.
    */
-  read?(sent: string[], settings: Settings): string | number | boolean | string[] | null
+  read?(sent: string[], settings: Settings): string | number | boolean | string[] | null;
 }
 
 /** What a question gets to draw itself in a form. */
 export interface FormTools {
   /** The `name` of every field in it. */
-  name: string
+  name: string;
   /** The `id` for the field, or the start of it when there are more. */
-  id: string
+  id: string;
   /** Attributes for every field, such as `aria-describedby` and `required`. They are safe already. */
-  attributes: string
+  attributes: string;
   /** What someone sent before, when another answer was not right. It is empty at the start. */
-  sent: string[]
+  sent: string[];
   /** Makes a text safe for in HTML, also in an attribute with double quotes. */
-  text(text: string): string
+  text(text: string): string;
 }
 
 /** Something that a campaign needs. Vocator warns before someone deletes it. */
 export interface CampaignUse {
-  type: 'email' | 'form' | 'field' | 'segment' | 'campaign'
+  type: 'email' | 'form' | 'field' | 'segment' | 'campaign';
   /** The id of an email, a form, a segment or another campaign. For a field, the name in a merge tag, such as `contact:birthdate`. */
-  id: string
+  id: string;
 }
 
 /** What someone still has to do in a step, and the same in other languages. */
 export interface CampaignStepProblem {
-  text: string
-  texts?: Record<string, string>
+  text: string;
+  texts?: Record<string, string>;
 }
 
 /** What a step of a campaign gets to look at its settings. */
 export interface CampaignStepTools {
-  db: Kysely<Database>
+  db: Kysely<Database>;
   /**
    * What the step can use: what came with the start, such as `entry:course` for an answer in a form,
    * and the fields of the contact, such as `contact:city`. The type is one of a contact field.
    */
-  fields: { id: string; title: string; type?: string }[]
+  fields: { id: string; title: string; type?: string }[];
 }
 
 /**
@@ -451,109 +452,109 @@ export interface CampaignStepTools {
  */
 export interface CampaignStep<Settings = unknown> {
   /** Checks what is stored, such as a Zod schema. It also has to take what is not finished yet. */
-  settings: { parse(value: unknown): Settings }
+  settings: { parse(value: unknown): Settings };
   /** What someone still has to do in this step. */
   findProblems?(
     settings: Settings,
     tools: CampaignStepTools,
-  ): CampaignStepProblem[] | Promise<CampaignStepProblem[]>
+  ): CampaignStepProblem[] | Promise<CampaignStepProblem[]>;
   /** The emails, forms, fields and segments that it needs. */
-  uses?(settings: Settings): CampaignUse[]
+  uses?(settings: Settings): CampaignUse[];
   /**
    * For a step that splits: the ids of the paths after it, in the same order as in `screen.tsx`. They
    * have letters, numbers, `-` and `_`, and at most 40 of them.
    */
-  paths?(settings: Settings): string[]
+  paths?(settings: Settings): string[];
   /**
    * Does the step for one contact. The command `campaign:run` calls it when it is their turn. After an
    * error it tries again, for a day at most. When the server stops halfway, it can also happen a second
    * time, so give another system the `key`, which is the same then. A step that splits says which path
    * it is.
    */
-  run?(settings: Settings, run: CampaignRun): Promise<{ path?: string } | void>
+  run?(settings: Settings, run: CampaignRun): Promise<{ path?: string } | void>;
   /**
    * Says what the step would do, for someone who tests the campaign with this contact. Change nothing
    * here, and tell other systems nothing. Without this, a test goes past the step, and whoever tests
    * chooses the path of a step that splits.
    */
-  test?(settings: Settings, run: CampaignRun): Promise<CampaignStepTest>
+  test?(settings: Settings, run: CampaignRun): Promise<CampaignStepTest>;
 }
 
 /** What a step would do in a test. Everyone who works on campaigns can read it. */
 export interface CampaignStepTest {
   /** Such as "Gives a discount of 10%". */
-  text?: string
+  text?: string;
   /** The same in other languages, such as `{ nl: 'Geeft 10% korting' }`. */
-  texts?: Record<string, string>
+  texts?: Record<string, string>;
   /** For a step that splits. Without it, whoever tests chooses one. */
-  path?: string
+  path?: string;
 }
 
 /** Something that happened to a contact in a plugin, which starts campaigns. */
 export interface CampaignStart {
-  contactId: string
+  contactId: string;
   /**
    * What it is about, such as the number of the order. The same `once` never starts a campaign twice,
    * so you can call it again after an error.
    */
-  once: string
+  once: string;
   /**
    * What the steps can use, by the names of the `fields` in the package.json. A date is like
    * `2027-03-31`, and a moment is a `Date`. Everyone who works on campaigns can use them, so leave out
    * what is sensitive.
    */
-  values?: Record<string, string | number | boolean | Date | null | undefined>
+  values?: Record<string, string | number | boolean | Date | null | undefined>;
 }
 
 /** A contact who is at a step of a campaign. */
 export interface CampaignRun {
-  db: Kysely<Database>
+  db: Kysely<Database>;
   /** Different for every step of every run. */
-  key: string
-  campaign: { id: string; name: string }
-  contactId: string
+  key: string;
+  campaign: { id: string; name: string };
+  contactId: string;
   /** What came with the start, such as `entry:course`. It stays as it was then. */
-  values: Record<string, string | number | boolean | string[]>
+  values: Record<string, string | number | boolean | string[]>;
 }
 
 /** An entry that a spam check looks at. */
 export interface FormVisit {
-  form: { id: string; name: string }
+  form: { id: string; name: string };
   /** By the name of the question. Answers for sensitive contact fields are not in it. */
-  answers: Record<string, string | number | boolean | string[]>
-  address?: string
+  answers: Record<string, string | number | boolean | string[]>;
+  address?: string;
   /** The page with the form, when the browser says so. */
-  page?: string
+  page?: string;
   /** How long someone took to fill it in. Nobody knows that of a form in HTML that someone wrote. */
-  seconds?: number
+  seconds?: number;
 }
 
 /**
  * Whether an entry looks like spam. Vocator only asks when its own checks found nothing, and does not
  * wait longer than five seconds. Without an answer, it is not spam.
  */
-export type SpamCheck = (visit: FormVisit) => boolean | Promise<boolean>
+export type SpamCheck = (visit: FormVisit) => boolean | Promise<boolean>;
 
 /**
  * A few blocks that are ready to insert in an email. The blocks are written as in a theme.
  */
 export interface EmailPattern {
   /** The version of how the blocks are written. */
-  format: number
-  name: string
-  names?: Record<string, string>
+  format: number;
+  name: string;
+  names?: Record<string, string>;
   /** Such as "Headers". Patterns with the same category are together. */
-  category?: string
-  categories?: Record<string, string>
+  category?: string;
+  categories?: Record<string, string>;
   /** For a block of the plugin: `{ type: 'plugin', block: 'greeting', settings: { … } }`. */
-  blocks: object[]
+  blocks: object[];
 }
 
 /** A field that a plugin adds to contacts. People can change it, except its name and type. */
 export interface NewContactField {
   /** Starts with the id of the plugin: `webshop_last_order`. Only a-z, 0-9 and underscores. */
-  name: string
-  title: string
+  name: string;
+  title: string;
   type:
     | 'text'
     | 'long-text'
@@ -565,51 +566,51 @@ export interface NewContactField {
     | 'choices'
     | 'email'
     | 'phone'
-    | 'url'
+    | 'url';
   /** A type of your own, by its key under `fieldTypes`. Then `type` is the base of it. */
-  fieldType?: string
+  fieldType?: string;
   /** Shows below the field when someone fills it in. */
-  description?: string
+  description?: string;
   /** The title of a group, which is a tab on the contact page. Vocator adds one that is not there. */
-  group?: string
+  group?: string;
   /** For one choice and several choices. People read the label. */
-  options?: { label: string; value: string }[]
+  options?: { label: string; value: string }[];
   /** Helps to find duplicates, for example for the number of a customer in another system. */
-  isUnique?: boolean
-  searchable?: boolean
+  isUnique?: boolean;
+  searchable?: boolean;
 }
 
 /**
  * Gets a value that fits the base of the type, and gives what to save. Throw an error when it is not
  * right. It cannot wait for something else.
  */
-export type FieldCheck = (value: any) => string | number | boolean | string[]
+export type FieldCheck = (value: any) => string | number | boolean | string[];
 
 /** What another system knows about someone. What you leave out stays as it is. */
 export interface NewContactDetails {
-  email?: string | null
+  email?: string | null;
   /** The number or code that they have in the other system. Then an email address is not needed. */
-  externalId?: string | null
-  firstName?: string | null
-  lastName?: string | null
-  phone?: string | null
+  externalId?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  phone?: string | null;
   /** By the name of the field. `null` empties a field, and 0 does not. */
-  fields?: Record<string, string | number | boolean | string[] | null>
-  addTags?: string[]
-  removeTags?: string[]
+  fields?: Record<string, string | number | boolean | string[] | null>;
+  addTags?: string[];
+  removeTags?: string[];
 }
 
 export interface SavedContact {
   /** `refused` when a value does not fit, or when it needs a person to decide. Nothing changed then. */
-  status: 'added' | 'updated' | 'refused'
+  status: 'added' | 'updated' | 'refused';
   /** Empty when it was refused before there was a contact. */
-  id?: string
+  id?: string;
   /** The ids of contacts that may be the same person. People see them under Possible duplicates. */
-  possibleDuplicates: string[]
+  possibleDuplicates: string[];
   /** Why it was refused, such as `field-value` or `contact-email-taken`. */
-  problem?: string
+  problem?: string;
   /** The field that the problem is about. */
-  field?: string
+  field?: string;
 }
 
 /** A way to compare two values in a duplicate rule. */
@@ -618,20 +619,20 @@ export interface Comparison {
    * Makes keys of a value, at most about twenty. Vocator only compares contacts with a key in common,
    * so two values that are the same need at least one that is equal.
    */
-  keys(value: string): string[]
+  keys(value: string): string[];
   /** Whether two values are close enough. The order of the two does not matter. */
-  same(one: string, other: string): boolean
+  same(one: string, other: string): boolean;
 }
 
 /** Does something with at most 500 contacts. An error undoes all of it, and stops the change. */
 export type ContactAction = (
   db: Kysely<Database>,
   action: {
-    contactIds: string[]
+    contactIds: string[];
     /** The colleague who does it. */
-    userId: string
+    userId: string;
   },
-) => Promise<void>
+) => Promise<void>;
 
 /**
  * Does something after someone sent a form. The visitor does not wait for it. An error undoes what it
@@ -641,16 +642,16 @@ export type ContactAction = (
 export type FormActionRun = (
   db: Kysely<Database>,
   about: {
-    form: { id: string; name: string }
-    entry: { id: string; createdAt: Date }
+    form: { id: string; name: string };
+    entry: { id: string; createdAt: Date };
     /** Who sent it. Empty when nobody knows. */
-    contactId: string | null
+    contactId: string | null;
     /** By the name of the question. Answers for sensitive contact fields are not in it. */
-    answers: Record<string, string | number | boolean | string[]>
+    answers: Record<string, string | number | boolean | string[]>;
     /** What someone filled in for this form, by the key of the field. */
-    settings: Record<string, string>
+    settings: Record<string, string>;
   },
-) => Promise<void>
+) => Promise<void>;
 
 /** Where people can import contacts from, next to a file. */
 export interface ImportSource {
@@ -661,26 +662,26 @@ export interface ImportSource {
    */
   read(request: { user: User }): Promise<{
     /** What people see in the list of imports and in the timeline. Without it, the title. */
-    name?: string
+    name?: string;
     /** The titles. One with the name of a contact field is matched already. */
-    columns: string[]
+    columns: string[];
     /** In the order of the columns. Nothing in a cell leaves a field as it is. */
     rows:
       | Iterable<(string | number | boolean | string[] | null)[]>
-      | AsyncIterable<(string | number | boolean | string[] | null)[]>
-  }>
+      | AsyncIterable<(string | number | boolean | string[] | null)[]>;
+  }>;
 }
 
 /** Nothing is `null`. A moment is written as 2026-12-31T19:00:00Z, and several choices are a list. */
-export type ExportValue = string | number | boolean | string[] | null
+export type ExportValue = string | number | boolean | string[] | null;
 
 export interface ExportColumn {
   /** Such as `email`, or `field:city` for a custom field. */
-  id: string
+  id: string;
   /** What the person who exports it calls it. */
-  title: string
+  title: string;
   /** The type of a contact field, such as `text` or `date-time`. */
-  type: string
+  type: string;
 }
 
 /**
@@ -688,21 +689,21 @@ export interface ExportColumn {
  * something back often, because a file can have more contacts than fit in the memory.
  */
 export type ExportFormat = (file: {
-  columns: ExportColumn[]
-  rows: AsyncIterable<ExportValue[]>
-}) => AsyncIterable<string | Uint8Array>
+  columns: ExportColumn[];
+  rows: AsyncIterable<ExportValue[]>;
+}) => AsyncIterable<string | Uint8Array>;
 
 /** What counting for the dashboard gets. It is not about one person, because others get the same numbers. */
 export interface DashboardTools {
-  db: Kysely<Database>
+  db: Kysely<Database>;
   /**
    * As `request.user.reach`: selects the rows that a permission covers. A role can be limited, so use it
    * for every `owned` permission that you name.
    */
-  reach(permission: string, ownerColumn: string): Expression<SqlBool>
-  may(permission: string): boolean
+  reach(permission: string, ownerColumn: string): Expression<SqlBool>;
+  may(permission: string): boolean;
   /** Decides when a day starts, such as `Europe/Amsterdam`. */
-  timeZone: string
+  timeZone: string;
 }
 
 interface DashboardSource<Data> {
@@ -711,109 +712,120 @@ interface DashboardSource<Data> {
    * people with the same rights share numbers. `reach` and `may` know the permissions that you name
    * here, and the one of the part.
    */
-  dependsOn?: string[]
+  dependsOn?: string[];
   /** `false` when nothing in the answer belongs to someone, also when the permission is `owned`. */
-  reach?: boolean
+  reach?: boolean;
   /**
    * Counts, for everyone with the same rights. Vocator keeps the answer for five minutes and stops after
    * ten seconds. The answer has to fit in JSON.
    */
-  load(tools: DashboardTools): Promise<Data>
+  load(tools: DashboardTools): Promise<Data>;
 }
 
 /** The numbers of a part of the dashboard. What it looks like is in `screen.tsx`. */
-export type DashboardPart<Data = unknown> = DashboardSource<Data>
+export type DashboardPart<Data = unknown> = DashboardSource<Data>;
 
 /** The icons for something that needs attention. */
 export type AttentionIcon =
-  'command' | 'import' | 'file' | 'form' | 'people' | 'email' | 'key' | 'money' | 'calendar' | 'connection' | 'campaign' | 'warning'
+  | 'command'
+  | 'import'
+  | 'file'
+  | 'form'
+  | 'people'
+  | 'email'
+  | 'key'
+  | 'money'
+  | 'calendar'
+  | 'connection'
+  | 'campaign'
+  | 'warning';
 
 /** Something under "Needs attention" on the dashboard. */
 export interface AttentionRow {
   /** `bad` when something does not work, `warning` when it soon will not, and `info` for the rest. */
-  level: 'bad' | 'warning' | 'info'
-  icon: AttentionIcon
+  level: 'bad' | 'warning' | 'info';
+  icon: AttentionIcon;
   /** What is going on, in a few words, such as "{count} orders were not paid". */
-  text: string
-  texts?: Record<string, string>
+  text: string;
+  texts?: Record<string, string>;
   /** One line that helps, such as what to do. */
-  detail?: string
-  details?: Record<string, string>
+  detail?: string;
+  details?: Record<string, string>;
   /**
    * For the places in the texts. Vocator writes a number and a moment in the language of the reader, and
    * `code` in the letters of code.
    */
-  values?: Record<string, string | number | { at: Date | string } | { code: string }>
+  values?: Record<string, string | number | { at: Date | string } | { code: string }>;
   /** The button, such as "Open orders". */
-  action: string
-  actions?: Record<string, string>
+  action: string;
+  actions?: Record<string, string>;
   /** The screen that it opens, such as `/plugins/webshop/orders`. */
-  to: string
+  to: string;
 }
 
 /** Finds what needs attention. Without any, it gives an empty list. */
 export interface AttentionSource extends DashboardSource<AttentionRow[]> {
   /** Only people with this permission see it, such as `webshop.view`. */
-  permission?: string
+  permission?: string;
 }
 
 /** An email to a contact. */
 export interface SentEmail {
-  id: string
-  contactId: string
-  emailId: string
+  id: string;
+  contactId: string;
+  emailId: string;
   /** What colleagues call the email. */
-  name: string
+  name: string;
   /** Someone who unsubscribed only gets service emails. */
-  kind: 'marketing' | 'service'
+  kind: 'marketing' | 'service';
   /** The version that this person gets. */
-  version: number
+  version: number;
   /**
    * What sends it: `user`, `broadcast`, `app` for one of the API, `plugin:` with the id of a plugin, or
    * `form` for the reply to an entry. More will follow.
    */
-  source: string
+  source: string;
   /** The broadcast that it is a part of, which has the same id for everyone who gets it. */
-  broadcastId?: string
+  broadcastId?: string;
 }
 
 /** An email to a contact that came back, or that they marked as spam. */
 export interface BouncedEmail {
   /** The ID of what this contact got. */
-  id: string
-  contactId: string
+  id: string;
+  contactId: string;
   /** Empty when someone deleted the email. */
-  emailId: string | null
-  name: string
-  version: number | null
-  broadcastId?: string
+  emailId: string | null;
+  name: string;
+  version: number | null;
+  broadcastId?: string;
   /** Empty for a spam report. */
-  bounce?: Bounce
+  bounce?: Bounce;
 }
 
 /** A click of a person on a link in an email that they got. */
 export interface ClickedEmail {
   /** The email that this person got, with the same id as in `SentEmail`. */
-  id: string
-  contactId: string
+  id: string;
+  contactId: string;
   /** Empty when someone deleted the email. */
-  emailId: string | null
-  name: string
-  version: number | null
-  broadcastId?: string
+  emailId: string | null;
+  name: string;
+  version: number | null;
+  broadcastId?: string;
   /** The address with the merge tags still in it, so it is the same for everyone. */
-  link: string
-  at: Date
+  link: string;
+  at: Date;
 }
 
 /** Why an email does not go out, in a few words for the timeline, such as "Is on holiday". */
 export interface EmailHold {
-  text: string
-  texts?: Record<string, string>
+  text: string;
+  texts?: Record<string, string>;
 }
 
 export interface SendEmailResult {
-  id: string
+  id: string;
   /**
    * - `sent`: the mail service took it.
    * - `waiting`: it did not work now, and Vocator tries again for a day.
@@ -822,113 +834,113 @@ export interface SendEmailResult {
    * - `unclear`: nobody knows whether it went out, so Vocator does not send it again.
    * - `sending`: another request is busy with it.
    */
-  status: 'waiting' | 'sending' | 'sent' | 'failed' | 'held' | 'unclear'
-  problem?: string
+  status: 'waiting' | 'sending' | 'sent' | 'failed' | 'held' | 'unclear';
+  problem?: string;
 }
 
 /** Gives the values of a source of merge tags for one contact, by the name of the field. */
 export type MergeValues = (
   db: Kysely<Database>,
   contactId: string,
-) => Promise<Record<string, string | null | undefined>> | Record<string, string | null | undefined>
+) => Promise<Record<string, string | null | undefined>> | Record<string, string | null | undefined>;
 
 /** Moves what a plugin keeps about `oldId` to `contactId`. */
 export type ContactsMerged = (
   db: Kysely<Database>,
   contacts: { oldId: string; contactId: string },
-) => Promise<void>
+) => Promise<void>;
 
 /** The app that sent a request to the API. */
 export interface ApiApp {
-  id: string
+  id: string;
   /** What people call it, such as "Webshop". */
-  name: string
+  name: string;
   /**
    * The user that the app acts for, with OAuth. They only have the permissions here that the app has too,
    * so nobody is an administrator. Empty for an app that acts for itself.
    */
-  user?: User
+  user?: User;
   /** What the app may do, such as `contacts.view`. For a user, this is what both of them may do. */
-  permissions: string[]
-  may(permission: string): boolean
+  permissions: string[];
+  may(permission: string): boolean;
   /**
    * Selects the rows this permission covers: `.where(app.reach('contacts.view', 'ownerId'))`. An app that
    * acts for itself reaches those of everyone. For a user, it is what the user reaches.
    */
-  reach(permission: string, ownerColumn: string): Expression<SqlBool>
+  reach(permission: string, ownerColumn: string): Expression<SqlBool>;
 }
 
 /** Checks what is in a request, and describes it in the documentation. A Zod 4 schema is one. */
 export interface ApiSchema<Output = any> {
   '~standard': {
-    validate(value: unknown): unknown
-    jsonSchema: Record<'input' | 'output', (options: { target: any }) => Record<string, unknown>>
-    types?: { output: Output } | undefined
-  }
+    validate(value: unknown): unknown;
+    jsonSchema: Record<'input' | 'output', (options: { target: any }) => Record<string, unknown>>;
+    types?: { output: Output } | undefined;
+  };
 }
 
 /** A request that apps can send to the API. Everything in it is in English, also the errors. */
 export interface ApiRequest<Params = any, Query = any, Body = any, Answer = any> {
   /** A `GET` only reads. Anything else runs in one transaction, so an error undoes all of it. */
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   /** Such as `/greetings/{id}`. */
-  path: string
+  path: string;
   /**
    * One with `"api": true` in the package.json, or `null` when every app may send it. With a list, the
    * app needs all of them.
    */
-  permission: string | string[] | null
+  permission: string | string[] | null;
   /**
    * After an `owned` permission, the answer has to come from a query with `app.reach`. `false` is for an
    * answer without items of others, such as after making a new one.
    */
-  reach?: boolean
-  title: string
-  description: string
+  reach?: boolean;
+  title: string;
+  description: string;
   /** Leaves this request out of the limit per minute of the app. It is still in its log. */
-  unlimited?: boolean
+  unlimited?: boolean;
   /**
    * For a `POST` that changes nothing, such as a search for an email address. Personal data belongs in
    * the body, because servers write addresses down.
    */
-  onlyReads?: boolean
+  onlyReads?: boolean;
   /** The status of the answer. Without it, that is 201 for a `POST` that adds something, or 200. */
-  status?: 200 | 201 | 202
+  status?: 200 | 201 | 202;
   /** What is between { and } in the path. Every value is a text. */
-  params?: ApiSchema<Params>
+  params?: ApiSchema<Params>;
   /** What comes after the ? in the address. Every value is a text, or a list of them. */
-  query?: ApiSchema<Query>
+  query?: ApiSchema<Query>;
   /** The JSON in the request. */
-  body?: ApiSchema<Body>
+  body?: ApiSchema<Body>;
   /** What comes back, as JSON. What is not in it is left out. Without it, there is no answer. */
-  answer?: ApiSchema<Answer>
+  answer?: ApiSchema<Answer>;
   /** For in the documentation. */
-  example?: { body?: unknown; answer?: unknown }
+  example?: { body?: unknown; answer?: unknown };
   /** Throw an error with a `status` from 400 to 499, a `code` and a message to refuse something. */
   run(request: {
-    app: ApiApp
-    params: Params
-    query: Query
-    body: Body
+    app: ApiApp;
+    params: Params;
+    query: Query;
+    body: Body;
     /** Use only this one, because it is the transaction. */
-    db: Kysely<Database>
+    db: Kysely<Database>;
     /** The address that the request came from. */
-    address?: string
+    address?: string;
     /**
      * Does something once the change is saved, such as sending an email. It does not run after an error.
      * The app waits for it, so keep it short. When it fails, that is only in the log of the server.
      */
-    afterwards(work: () => Promise<unknown>): void
-  }): Promise<Answer>
+    afterwards(work: () => Promise<unknown>): void;
+  }): Promise<Answer>;
 }
 
 /** What Vocator gives to the server part of a plugin. */
 export interface PluginContext {
   /** An Express router. Its routes live under `/auth/api/plugins/<id>`, only for logged-in users. */
-  router: Router
-  db: Kysely<Database>
+  router: Router;
+  db: Kysely<Database>;
   /** Creates or changes the tables of this plugin. Start their names with the id of the plugin. */
-  migrate(migrations: Migrations): Promise<void>
+  migrate(migrations: Migrations): Promise<void>;
   /**
    * Says who may use a route, and has to come first in every one:
    * `router.get('/list', allow('hello.greet'), …)`. A plugin with a route without it does not start.
@@ -937,46 +949,46 @@ export interface PluginContext {
    * - After an `owned` permission, the answer has to come from a query with `request.user.reach`.
    *   `{ reach: false }` is for an answer without items of others, such as after making a new one.
    */
-  allow(permission: string, options?: { reach?: boolean }): RequestHandler
+  allow(permission: string, options?: { reach?: boolean }): RequestHandler;
   /**
    * Writes down what someone did, in the activity log. Give it the transaction of the change, so
    * there is never one without the other. Without a transaction, give it `db`.
    */
-  record(db: Kysely<Database>, entry: ActivityEntry): Promise<void>
+  record(db: Kysely<Database>, entry: ActivityEntry): Promise<void>;
   /**
    * Says that a contact did something themselves, such as placing an order. It sets their last
    * activity, which only goes forward, so an older `at` changes nothing. Without `at` it is now.
    * What a colleague does with a contact is no activity.
    */
-  contactWasActive(db: Kysely<Database>, contactId: string, at?: Date): Promise<void>
+  contactWasActive(db: Kysely<Database>, contactId: string, at?: Date): Promise<void>;
   /**
    * The id of a contact now. After two contacts are merged, the old id leads to the one that stayed. Use
    * it for an id that you got from elsewhere, or that you kept without a reference to `contacts`.
    */
-  currentContactId(db: Kysely<Database>, id: string): Promise<string>
+  currentContactId(db: Kysely<Database>, id: string): Promise<string>;
   /**
    * Runs when someone merges two contacts, before the old one goes away. Move what you keep about the old
    * one to the contact that stays, with the `db` that you get. When it fails, the contacts are not merged.
    */
-  whenContactsMerge(move: ContactsMerged): void
+  whenContactsMerge(move: ContactsMerged): void;
   /**
    * Sends a request to another system, such as a web shop. It only goes to the hosts that an administrator
    * allows, so nobody can send data somewhere else. It never follows a redirect. When there is no answer within ten
    * seconds, or the address is not allowed, it throws an error. Vocator itself uses this for campaigns.
    */
   callSystem(request: {
-    address: string
+    address: string;
     /** Such as `POST`. */
-    method: string
-    headers?: Record<string, string>
-    content?: string
-  }): Promise<{ status: number; content: string }>
+    method: string;
+    headers?: Record<string, string>;
+    content?: string;
+  }): Promise<{ status: number; content: string }>;
   /**
    * Adds a contact, or changes the one that is there already. The duplicate rules decide which. Give it
    * your transaction to save something of your own along with it, and keep that short, because others
    * who save a contact wait for it.
    */
-  saveContact(db: Kysely<Database>, details: NewContactDetails): Promise<SavedContact>
+  saveContact(db: Kysely<Database>, details: NewContactDetails): Promise<SavedContact>;
   /**
    * Unsubscribes a contact from marketing, blocks them for every email, or takes one of the two back.
    * Give it your transaction. The timeline says it, with the name of the plugin and the reason. Says
@@ -987,31 +999,31 @@ export interface PluginContext {
     contactId: string,
     way: 'unsubscribed' | 'subscribed' | 'blocked' | 'unblocked',
     reason: string,
-  ): Promise<boolean>
+  ): Promise<boolean>;
   /**
    * Adds a way to compare fields in duplicate rules, by its key under `comparisons` in the
    * package.json. Values of sensitive fields do not come here.
    */
-  addComparison(key: string, comparison: Comparison): void
+  addComparison(key: string, comparison: Comparison): void;
   /** Adds a source to import contacts from, by its key under `importSources` in the package.json. */
-  addImportSource(key: string, source: ImportSource): void
+  addImportSource(key: string, source: ImportSource): void;
   /**
    * Adds something to the timeline of a contact. Give it the transaction of the change, so there is
    * never one without the other. Everyone who sees the contact can read it. When the contact did it
    * themselves, call `contactWasActive` too.
    */
-  addContactEvent(db: Kysely<Database>, event: NewContactEvent): Promise<void>
+  addContactEvent(db: Kysely<Database>, event: NewContactEvent): Promise<void>;
   /**
    * Adds a field to contacts, the first time that the plugin starts. The field and its values stay
    * when the plugin is gone, and a field that people deleted does not come back. The values are in
    * `contacts.fields`, by the name of the field. Leave the fields that are sensitive alone.
    */
-  addContactField(field: NewContactField): Promise<void>
+  addContactField(field: NewContactField): Promise<void>;
   /**
    * Checks what someone fills in for a type of field, by its key under `fieldTypes` in the
    * package.json. Values of sensitive fields do not come here.
    */
-  checkFieldType(key: string, check: FieldCheck): void
+  checkFieldType(key: string, check: FieldCheck): void;
   /**
    * Adds something that segments can have a rule about, by its key under `rules` in the package.json.
    * Give the value of one contact as SQL. Vocator makes the operators and the fields for its type:
@@ -1021,26 +1033,26 @@ export interface PluginContext {
    *
    * It runs for every contact, so put an index on what it looks for.
    */
-  addContactRule(key: string, value: ContactRuleValue): void
+  addContactRule(key: string, value: ContactRuleValue): void;
   /**
    * Adds something that people can do with many contacts at once, by its key under `contactActions` in
    * the package.json. With many contacts, Vocator calls it again for each part of them. It only gets
    * contacts that this person may see. Use the `db` that it gives, and `addContactEvent` for each
    * contact that is different after it.
    */
-  addContactAction(key: string, run: ContactAction): void
+  addContactAction(key: string, run: ContactAction): void;
   /**
    * Adds a kind of file to export contacts to, by its key under `exportFormats` in the package.json.
    * Values of sensitive fields do not come here.
    */
-  addExportFormat(key: string, format: ExportFormat): void
+  addExportFormat(key: string, format: ExportFormat): void;
   /**
    * Gives the numbers for a part of the dashboard, by its key under `parts` in the package.json. Vocator
    * keeps them, so it does not count again each time that someone opens the dashboard.
    */
-  addDashboardPart<Data>(key: string, part: DashboardPart<Data>): void
+  addDashboardPart<Data>(key: string, part: DashboardPart<Data>): void;
   /** Adds something to "Needs attention" on the dashboard. The key is only for the log. */
-  addAttention(key: string, source: AttentionSource): void
+  addAttention(key: string, source: AttentionSource): void;
   /**
    * Adds a request to the API, under `/api/v1/plugins/<id>`. Vocator checks the key, the permission,
    * the limit and what is in the request, writes it in the log of the app and adds it to the
@@ -1049,70 +1061,70 @@ export interface PluginContext {
   addApiRequest<Params, Query, Body, Answer>(
     key: string,
     request: ApiRequest<Params, Query, Body, Answer>,
-  ): void
+  ): void;
   /**
    * Adds a way to send email to the page about email, next to those of Vocator. One for each plugin.
    * It is used once an administrator chooses it.
    */
-  addMailProvider(provider: MailProvider): void
+  addMailProvider(provider: MailProvider): void;
   /** Adds a block to the email editor. Its key is one under `blocks` in the package.json. */
-  addEmailBlock<Settings>(key: string, block: EmailBlock<Settings>): void
+  addEmailBlock<Settings>(key: string, block: EmailBlock<Settings>): void;
   /**
    * Sends a published email to a contact right away, with the details of that contact. Call it after your
    * transaction. The timeline of the contact says how it went, with the name of the plugin.
    */
   sendEmail(email: {
-    contactId: string
-    emailId: string
+    contactId: string;
+    emailId: string;
     /** What caused it, in a few words, such as "Order 1024". */
-    why?: string
+    why?: string;
     /** Sends one email for the same text, however often you call this, such as `order-1024`. */
-    once?: string
-  }): Promise<SendEmailResult>
+    once?: string;
+  }): Promise<SendEmailResult>;
   /**
    * Looks at every email to a contact right before it goes out. Give a reason to hold it back, or nothing.
    * With an error, or after ten seconds, the email waits and Vocator tries again.
    */
   holdBackEmails(
     check: (db: Kysely<Database>, email: SentEmail) => Promise<EmailHold | undefined>,
-  ): void
+  ): void;
   /** Runs after an email to a contact went out. An error in it changes nothing for the email. */
-  whenEmailSent(run: (email: SentEmail) => Promise<unknown>): void
+  whenEmailSent(run: (email: SentEmail) => Promise<unknown>): void;
   /**
    * Runs about ten seconds after a person clicked a link in an email. Clicks of programs that check links,
    * and of colleagues who are logged in, do not come here. When Vocator stops in those seconds, it does
    * not run for that click.
    */
-  whenEmailClicked(run: (click: ClickedEmail) => Promise<unknown>): void
+  whenEmailClicked(run: (click: ClickedEmail) => Promise<unknown>): void;
   /** Runs after an email to a contact did not arrive, or after they marked it as spam. */
-  whenEmailBounced(run: (bounce: BouncedEmail) => Promise<unknown>): void
+  whenEmailBounced(run: (bounce: BouncedEmail) => Promise<unknown>): void;
   /**
    * Fills in the fields of a source of merge tags, by its key under `mergeSources` in the package.json.
    * It only runs for an email that has one of those. Everyone who may see emails can see the values.
    */
-  addMergeValues(source: string, values: MergeValues): void
+  addMergeValues(source: string, values: MergeValues): void;
   /**
    * Says how a block is on a landing page. Its key is one under `blocks` in the package.json, with
    * `"page"` in its `on`.
    */
-  addPageBlock<Settings>(key: string, block: PageBlock<Settings>): void
+  addPageBlock<Settings>(key: string, block: PageBlock<Settings>): void;
   /** Adds a pattern to the email editor. People insert it, and then change it as they like. */
-  addEmailPattern(key: string, pattern: EmailPattern): void
+  addEmailPattern(key: string, pattern: EmailPattern): void;
   /** Says how a question for forms works, by its key under `questions` in the package.json. */
-  addFormQuestion<Settings>(key: string, question: FormQuestion<Settings>): void
+  addFormQuestion<Settings>(key: string, question: FormQuestion<Settings>): void;
   /** Adds something that can happen after someone sent a form, by its key under `formActions`. */
-  addFormAction(key: string, run: FormActionRun): void
+  addFormAction(key: string, run: FormActionRun): void;
   /** Adds a step to campaigns. Its key is one under `campaignSteps` in the package.json. */
-  addCampaignStep<Settings>(key: string, step: CampaignStep<Settings>): void
+  addCampaignStep<Settings>(key: string, step: CampaignStep<Settings>): void;
   /**
    * Starts the campaigns that are live and begin with this, by its key under `campaignStarts` in the
    * package.json. Whoever waits for it in a campaign goes on. Give it the transaction that saves what happened. No step happens here: the command
    * `campaign:run` does those.
    */
-  startCampaigns(db: Kysely<Database>, key: string, start: CampaignStart): Promise<void>
+  startCampaigns(db: Kysely<Database>, key: string, start: CampaignStart): Promise<void>;
   /** Looks for spam in the entries of forms, by its key under `spamChecks` in the package.json. */
-  addSpamCheck(key: string, check: SpamCheck): void
+  addSpamCheck(key: string, check: SpamCheck): void;
 }
 
 /** The default export of a plugin's `src/server.ts`. */
-export type ServerPlugin = (vocator: PluginContext) => void | Promise<void>
+export type ServerPlugin = (vocator: PluginContext) => void | Promise<void>;

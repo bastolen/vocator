@@ -8,4 +8,4 @@ export const sharedModules = [
   'react-dom',
   '@vocator/plugin-kit/screen',
   '@vocator/ui-kit',
-]
+];

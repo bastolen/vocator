@@ -29,12 +29,12 @@ A plugin can add an action to forms, such as sending a card. People choose it un
 }
 ```
 
-| Part | What it is for |
-| --- | --- |
-| `needsContact` | Skips the action when nobody knows who sent the form |
-| `fields` | What people fill in when they add the action. Leave it out when there is nothing to choose |
-| `required` | Nobody can publish the form while this field is empty |
-| `permission` | Only people with that [permission](permissions.md) of your plugin can publish a form with a new action of this kind |
+| Part           | What it is for                                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `needsContact` | Skips the action when nobody knows who sent the form                                                                |
+| `fields`       | What people fill in when they add the action. Leave it out when there is nothing to choose                          |
+| `required`     | Nobody can publish the form while this field is empty                                                               |
+| `permission`   | Only people with that [permission](permissions.md) of your plugin can publish a form with a new action of this kind |
 
 Vocator makes the window with the fields, so you do not need a screen for it.
 
@@ -43,21 +43,21 @@ Vocator makes the window with the fields, so you do not need a screen for it.
 ```ts title="src/server.ts"
 const plugin: ServerPlugin = ({ addFormAction, addContactEvent }) => {
   addFormAction('card', async (db, { contactId, entry, settings }) => {
-    await sendCard({ words: settings.words, reference: entry.id })
-    await addContactEvent(db, { contactId: contactId!, kind: 'card' })
-  })
-}
+    await sendCard({ words: settings.words, reference: entry.id });
+    await addContactEvent(db, { contactId: contactId!, kind: 'card' });
+  });
+};
 ```
 
 You get:
 
-| Part | What it is |
-| --- | --- |
-| `form` | The `id` and the `name` of the form |
-| `entry` | The `id` of the [entry](../use/form-entries.md), and `createdAt` |
-| `contactId` | Who sent it, or `null` when nobody knows |
-| `answers` | The answers by the name of the question. Those for sensitive contact fields are not in it |
-| `settings` | What people filled in for this form, by the key of the field |
+| Part        | What it is                                                                                |
+| ----------- | ----------------------------------------------------------------------------------------- |
+| `form`      | The `id` and the `name` of the form                                                       |
+| `entry`     | The `id` of the [entry](../use/form-entries.md), and `createdAt`                          |
+| `contactId` | Who sent it, or `null` when nobody knows                                                  |
+| `answers`   | The answers by the name of the question. Those for sensitive contact fields are not in it |
+| `settings`  | What people filled in for this form, by the key of the field                              |
 
 Visitors do not wait for it, and it never runs for spam. The entry shows whether it worked.
 

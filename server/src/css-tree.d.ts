@@ -1,13 +1,16 @@
 /** The parts of css-tree that Vocator uses. The whole package also has a list of all CSS in it. */
 declare module 'css-tree/parser' {
-  import { parse } from 'css-tree'
-  export default parse
+  import { parse } from 'css-tree';
+
+  export default parse;
 }
 declare module 'css-tree/generator' {
-  import { generate } from 'css-tree'
-  export default generate
+  import { generate } from 'css-tree';
+
+  export default generate;
 }
 declare module 'css-tree/walker' {
-  import { walk } from 'css-tree'
-  export default walk
+  import { walk } from 'css-tree';
+
+  export default walk;
 }

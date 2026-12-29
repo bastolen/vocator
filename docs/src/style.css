@@ -69,6 +69,7 @@ h1,
 /* The bar at the top is wine by day and by night, like the menu of Vocator. */
 header.header {
   color-scheme: dark;
+
   --sl-color-bg-nav: var(--color-wine);
   --sl-color-black: var(--color-wine-deep);
   --sl-color-gray-5: #8d5a6f;
@@ -78,6 +79,7 @@ header.header {
 [data-theme='light'] header.header dialog {
   color-scheme: light;
 }
+
 header.header dialog {
   --sl-color-black: var(--color-float);
   --sl-color-gray-5: var(--color-line);

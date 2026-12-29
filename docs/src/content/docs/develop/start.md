@@ -78,7 +78,7 @@ To add your own kind of example data, put a file in `server/src/dev-tools/tools`
 shows it after the others. Give it an `order` for another place:
 
 ```ts
-import { past, type Tool } from '../tool.ts'
+import { past, type Tool } from '../tool.ts';
 
 export default {
   title: 'Notes',
@@ -87,7 +87,7 @@ export default {
   async add(db, count) {
     // Insert `count` rows. For more than 1,000 this runs several times.
   },
-} satisfies Tool
+} satisfies Tool;
 ```
 
 Anyone who can open the tools can sign in as anyone. So they only answer on `localhost`, `vocator start` never
@@ -97,8 +97,13 @@ loads them, and they are not in the Docker image or in a build of the screens.
 
 ```bash
 pnpm typecheck
+pnpm lint
+pnpm format:check
 pnpm test
 ```
+
+`pnpm lint:fix` and `pnpm format` repair most of what the second and third find. See
+[code style](#code-style).
 
 The tests need the database of `pnpm dev`, and a browser for the components, which you download once:
 
@@ -109,25 +114,52 @@ pnpm --filter @vocator/ui-kit exec playwright install chromium
 [CONTRIBUTING.md](https://github.com/bastolen/vocator/blob/main/CONTRIBUTING.md) explains how to get a
 change merged.
 
+## Code style
+
+[Prettier](https://prettier.io) formats all files. [ESLint](https://eslint.org) checks the code with
+the rules of Airbnb, and [Stylelint](https://stylelint.io) checks the CSS. Their settings are in
+`prettier.config.mjs`, `eslint.config.mjs` and `stylelint.config.mjs`.
+
+`pnpm install` also sets up two Git hooks. Before a commit, one formats and lints the files in it, and
+stops the commit when something is left that you have to repair yourself. The other checks that the
+message follows [Conventional Commits](https://www.conventionalcommits.org).
+
+A function with a lot of logic needs a JSDoc comment above it that says what it does. ESLint asks for
+one from 10 paths through the function: each `if`, loop, `case`, `catch`, `? :`, `&&`, `||` and `??` adds
+one. Smaller functions only need a comment when the code does not explain itself. The rule is in
+`eslint.logic-comments.mjs`.
+
+Some rules are newer than the code. `eslint-suppressions.json` counts what broke them in each file, so
+that passes, but one more in the same file does not. After you repair some, run `pnpm lint:prune` to
+lower the count.
+
+VS Code offers to install the extensions for all this when you open the project. It then formats a file
+when you save it.
+
 ## All commands
 
 Run these in the folder of the project.
 
-| Command | What it does |
-| --- | --- |
-| `pnpm dev` | Starts the database, the inbox and Vocator |
-| `pnpm dev:examples` | Adds a few example people, roles and contacts to an empty database |
-| `pnpm dev:reset` | **Deletes the database of this folder**, so the next `pnpm dev` begins empty |
-| `pnpm admin:create` | Makes an administrator in the database of this folder |
-| `pnpm email:send` | Sends the [emails to contacts that wait](../install/commands.md#send-emails-that-wait), to the inbox of `pnpm dev` |
-| `pnpm campaign:run` | Does the [steps of campaigns](../install/commands.md#do-the-steps-of-campaigns) whose time has come |
-| `pnpm segment:update` | Finds out who is in each [segment](../use/segments.md) in the database of this folder |
-| `pnpm bulk-change:run`, `pnpm import:run`, `pnpm duplicate:find`, `pnpm api:app:notify`, `pnpm bounce:read`, `pnpm domain:check` and `pnpm cleanup:run` | Do the [work that waits](../install/commands.md#run-commands-on-a-schedule) in the database of this folder |
-| `pnpm typecheck` | Checks the types |
-| `pnpm test` | Runs all tests |
-| `pnpm build` | Builds the screens and the emails |
-| `pnpm run docs` | Shows [this site](documentation.md) at http://localhost:4110 |
-| `pnpm docs:build` | Builds this site, in `docs/dist` |
-| `pnpm storybook` | Shows the [components](components.mdx) at http://localhost:6006 |
-| `pnpm storybook:build` | Builds Storybook, in `ui-kit/dist` |
-| `pnpm vocator` | Runs the [commands of a server](../install/commands.md) without Docker, such as `pnpm vocator plugin:list`. Most need `DATABASE_URL` in `.env` |
+| Command                                                                                                                                                 | What it does                                                                                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm dev`                                                                                                                                              | Starts the database, the inbox and Vocator                                                                                                     |
+| `pnpm dev:examples`                                                                                                                                     | Adds a few example people, roles and contacts to an empty database                                                                             |
+| `pnpm dev:reset`                                                                                                                                        | **Deletes the database of this folder**, so the next `pnpm dev` begins empty                                                                   |
+| `pnpm admin:create`                                                                                                                                     | Makes an administrator in the database of this folder                                                                                          |
+| `pnpm email:send`                                                                                                                                       | Sends the [emails to contacts that wait](../install/commands.md#send-emails-that-wait), to the inbox of `pnpm dev`                             |
+| `pnpm campaign:run`                                                                                                                                     | Does the [steps of campaigns](../install/commands.md#do-the-steps-of-campaigns) whose time has come                                            |
+| `pnpm segment:update`                                                                                                                                   | Finds out who is in each [segment](../use/segments.md) in the database of this folder                                                          |
+| `pnpm bulk-change:run`, `pnpm import:run`, `pnpm duplicate:find`, `pnpm api:app:notify`, `pnpm bounce:read`, `pnpm domain:check` and `pnpm cleanup:run` | Do the [work that waits](../install/commands.md#run-commands-on-a-schedule) in the database of this folder                                     |
+| `pnpm typecheck`                                                                                                                                        | Checks the types                                                                                                                               |
+| `pnpm lint`                                                                                                                                             | Checks the code and the CSS                                                                                                                    |
+| `pnpm lint:fix`                                                                                                                                         | Checks them, and repairs what it can                                                                                                           |
+| `pnpm lint:prune`                                                                                                                                       | Lowers the counts in `eslint-suppressions.json` after you repaired something                                                                   |
+| `pnpm format`                                                                                                                                           | Formats all files                                                                                                                              |
+| `pnpm format:check`                                                                                                                                     | Checks that all files are formatted                                                                                                            |
+| `pnpm test`                                                                                                                                             | Runs all tests                                                                                                                                 |
+| `pnpm build`                                                                                                                                            | Builds the screens and the emails                                                                                                              |
+| `pnpm run docs`                                                                                                                                         | Shows [this site](documentation.md) at http://localhost:4110                                                                                   |
+| `pnpm docs:build`                                                                                                                                       | Builds this site, in `docs/dist`                                                                                                               |
+| `pnpm storybook`                                                                                                                                        | Shows the [components](components.mdx) at http://localhost:6006                                                                                |
+| `pnpm storybook:build`                                                                                                                                  | Builds Storybook, in `ui-kit/dist`                                                                                                             |
+| `pnpm vocator`                                                                                                                                          | Runs the [commands of a server](../install/commands.md) without Docker, such as `pnpm vocator plugin:list`. Most need `DATABASE_URL` in `.env` |

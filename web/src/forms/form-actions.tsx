@@ -6,8 +6,11 @@ import {
   PlusIcon,
   PuzzlePieceIcon,
   TagIcon,
-} from '@phosphor-icons/react'
-import { useApi, useUser } from '@vocator/plugin-kit/screen'
+} from '@phosphor-icons/react';
+import { useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+
+import { useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   ChoiceField,
@@ -23,80 +26,83 @@ import {
   TagField,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
-import { aboutOf, mostActions, type FormAction } from '../../../server/src/form-content.ts'
-import { newId } from '../emails/draft.ts'
-import { useFormActionKinds } from '../plugin-parts.tsx'
-import { words } from '../words.ts'
-import { actionWords } from './action-words.ts'
-import { MoreDialog } from './more-dialog.tsx'
+} from '@vocator/ui-kit';
+
+import { aboutOf, mostActions, type FormAction } from '../../../server/src/form-content.ts';
+import { newId } from '../emails/draft.ts';
+import { useFormActionKinds } from '../plugin-parts.tsx';
+import { words } from '../words.ts';
+import { actionWords } from './action-words.ts';
+import { MoreDialog } from './more-dialog.tsx';
 
 interface Named {
-  id: string
-  name: string
+  id: string;
+  name: string;
 }
 export interface ActionChoices {
-  segments: Named[]
-  tags: string[]
-  colleagues: Named[]
+  segments: Named[];
+  tags: string[];
+  colleagues: Named[];
   /** Only the published ones, and none for who may not send. */
-  emails: Named[]
+  emails: Named[];
 }
 
 const icons = {
   ...{ tags: TagIcon, segment: FunnelSimpleIcon },
   ...{ colleague: EnvelopeSimpleIcon, person: ArrowBendUpLeftIcon, plugin: PuzzlePieceIcon },
-}
-const isolate = (name: string) => `\u2068${name}\u2069`
+};
+const isolate = (name: string) => `\u2068${name}\u2069`;
 
 /** Says what an action does. `about` is the name of its segment, colleague or email, when that is known. */
 export function useDescribeAction() {
-  const text = useWords(actionWords)
-  const { fromPlugin } = useWords(words)
-  const kinds = useFormActionKinds()
+  const text = useWords(actionWords);
+  const { fromPlugin } = useWords(words);
+  const kinds = useFormActionKinds();
   return (action: FormAction, about?: string | null) => {
-    const icon = icons[action.type]
+    const icon = icons[action.type];
     if (action.type === 'tags') {
-      const [add, remove] = [action.add, action.remove].map((tags) => isolate(tags.join(', ')))
+      const [add, remove] = [action.add, action.remove].map((tags) => isolate(tags.join(', ')));
       if (action.add.length && action.remove.length) {
-        return { icon, title: text.addTags(add!), detail: text.removeTags(remove!) }
+        return { icon, title: text.addTags(add!), detail: text.removeTags(remove!) };
       }
-      if (action.add.length) return { icon, title: text.addTags(add!) }
-      return { icon, title: action.remove.length ? text.removeTags(remove!) : text.changeTags }
+      if (action.add.length) {
+        return { icon, title: text.addTags(add!) };
+      }
+      return { icon, title: action.remove.length ? text.removeTags(remove!) : text.changeTags };
     }
     if (action.type === 'segment') {
-      const name = about ? isolate(about) : text.aSegment
-      return { icon, title: action.way === 'in' ? text.into(name) : text.outOf(name) }
+      const name = about ? isolate(about) : text.aSegment;
+      return { icon, title: action.way === 'in' ? text.into(name) : text.outOf(name) };
     }
     if (action.type === 'colleague') {
       return {
         ...{ icon, title: text.email(about ? isolate(about) : text.aColleague) },
         detail: action.answers ? text.withAnswers : text.withLink,
-      }
+      };
     }
     if (action.type === 'person') {
-      return { icon, title: text.reply(about ? isolate(about) : text.anEmail) }
+      return { icon, title: text.reply(about ? isolate(about) : text.anEmail) };
     }
     // The plugin can be gone, so the action also knows its name itself.
-    const kind = kinds.find(({ plugin, key }) => plugin === action.plugin && key === action.action)
+    const kind = kinds.find(({ plugin, key }) => plugin === action.plugin && key === action.action);
     return {
       ...{ icon, title: kind?.title ?? action.name },
       detail: fromPlugin('', kind?.pluginName ?? action.pluginName).trim(),
-    }
-  }
+    };
+  };
 }
 
 /** The same for someone who may only look, and who gets no names of what they are about. */
 export function ReadActions({ actions }: { actions: FormAction[] }) {
-  const text = useWords(actionWords)
-  const describe = useDescribeAction()
-  if (!actions.length) return <p className="text-text-muted">{text.none}</p>
+  const text = useWords(actionWords);
+  const describe = useDescribeAction();
+  if (!actions.length) {
+    return <p className="text-text-muted">{text.none}</p>;
+  }
   return (
     <ul aria-label={text.title} className="flex flex-col gap-3">
       {actions.map((action) => {
-        const { icon, title, detail } = describe(action)
+        const { icon, title, detail } = describe(action);
         return (
           <li key={action.id} className="flex items-start gap-3">
             <IconTile icon={icon} size={32} tone="quiet" />
@@ -105,22 +111,22 @@ export function ReadActions({ actions }: { actions: FormAction[] }) {
               {detail && <span className="block text-small text-text-muted">{detail}</span>}
             </span>
           </li>
-        )
+        );
       })}
     </ul>
-  )
+  );
 }
 
 interface Props {
-  actions: FormAction[]
-  errorOf: (id: string) => string | undefined
-  onChange: (actions: FormAction[]) => void
+  actions: FormAction[];
+  errorOf: (id: string) => string | undefined;
+  onChange: (actions: FormAction[]) => void;
 }
 
 /** Next to the form there is little room, so the actions are in a dialog there. */
 export function ActionsButton({ actions, errorOf, onChange }: Props) {
-  const text = useWords(actionWords)
-  const { number } = useLanguage()
+  const text = useWords(actionWords);
+  const { number } = useLanguage();
   return (
     <MoreDialog
       large
@@ -134,41 +140,41 @@ export function ActionsButton({ actions, errorOf, onChange }: Props) {
     >
       <FormActions {...{ actions, errorOf, onChange }} />
     </MoreDialog>
-  )
+  );
 }
 
 /** What Vocator does after someone sent the form, in this order. */
 export function FormActions({ actions, errorOf, onChange }: Props) {
-  const text = useWords(actionWords)
-  const { fromPlugin } = useWords(words)
-  const { language } = useLanguage()
-  const describe = useDescribeAction()
-  const kinds = useFormActionKinds()
-  const { data: choices } = useApi<ActionChoices>('/forms/action-choices')
-  const [open, setOpen] = useState<FormAction>()
-  const { may } = useUser()
+  const text = useWords(actionWords);
+  const { fromPlugin } = useWords(words);
+  const { language } = useLanguage();
+  const describe = useDescribeAction();
+  const kinds = useFormActionKinds();
+  const { data: choices } = useApi<ActionChoices>('/forms/action-choices');
+  const [open, setOpen] = useState<FormAction>();
+  const { may } = useUser();
   const nameOf = (action: FormAction) =>
     [choices?.segments, choices?.colleagues, choices?.emails]
       .flatMap((names = []) => names)
-      .find(({ id }) => id === aboutOf(action))?.name
+      .find(({ id }) => id === aboutOf(action))?.name;
 
   const save = (action: FormAction) => {
-    const isKnown = actions.some(({ id }) => id === action.id)
+    const isKnown = actions.some(({ id }) => id === action.id);
     onChange(
       isKnown
         ? actions.map((other) => (other.id === action.id ? action : other))
         : [...actions, action],
-    )
-    setOpen(undefined)
-  }
+    );
+    setOpen(undefined);
+  };
 
   return (
     <>
       {actions.length ? (
         <ul aria-label={text.title} className="flex flex-col gap-3">
           {actions.map((action) => {
-            const { icon, title, detail } = describe(action, nameOf(action))
-            const error = errorOf(action.id)
+            const { icon, title, detail } = describe(action, nameOf(action));
+            const error = errorOf(action.id);
             return (
               <li key={action.id} className="flex items-start gap-3">
                 <IconTile icon={icon} size={32} tone={error ? 'bad' : 'quiet'} />
@@ -197,7 +203,7 @@ export function FormActions({ actions, errorOf, onChange }: Props) {
                   )}
                 />
               </li>
-            )
+            );
           })}
         </ul>
       ) : (
@@ -206,10 +212,12 @@ export function FormActions({ actions, errorOf, onChange }: Props) {
       {actions.length < mostActions && (
         <Menu
           items={[
-            ...simple.filter((type) => type !== 'person' || may('emails.send')).map((type) => ({
-              ...{ label: text.kinds[type], icon: icons[type] },
-              onSelect: () => setOpen(newAction(type, language === 'nl' ? 'nl' : 'en')),
-            })),
+            ...simple
+              .filter((type) => type !== 'person' || may('emails.send'))
+              .map((type) => ({
+                ...{ label: text.kinds[type], icon: icons[type] },
+                onSelect: () => setOpen(newAction(type, language === 'nl' ? 'nl' : 'en')),
+              })),
             ...kinds
               .filter(({ mayAdd }) => mayAdd)
               .map(({ plugin, key, title, pluginName }) => ({
@@ -242,40 +250,47 @@ export function FormActions({ actions, errorOf, onChange }: Props) {
           document.body,
         )}
     </>
-  )
+  );
 }
 
 /** The kinds of Vocator itself, in the order of the menu. */
-const simple = ['tags', 'segment', 'colleague', 'person'] as const
+const simple = ['tags', 'segment', 'colleague', 'person'] as const;
 
 function newAction(type: (typeof simple)[number], language: 'en' | 'nl'): FormAction {
-  const id = newId()
-  if (type === 'tags') return { id, type, add: [], remove: [] }
-  if (type === 'segment') return { id, type, way: 'in' }
-  if (type === 'person') return { id, type }
-  return { id, type, language }
+  const id = newId();
+  if (type === 'tags') {
+    return { id, type, add: [], remove: [] };
+  }
+  if (type === 'segment') {
+    return { id, type, way: 'in' };
+  }
+  if (type === 'person') {
+    return { id, type };
+  }
+  return { id, type, language };
 }
 
+/** The dialog for one action of a form, with the fields for its kind. */
 function EditAction({
   action: first,
   choices = { segments: [], tags: [], colleagues: [], emails: [] },
   onSave,
   onClose,
 }: {
-  action: FormAction
-  choices?: ActionChoices
-  onSave: (action: FormAction) => void
-  onClose: () => void
+  action: FormAction;
+  choices?: ActionChoices;
+  onSave: (action: FormAction) => void;
+  onClose: () => void;
 }) {
-  const text = useWords(actionWords)
-  const own = useWords(words)
-  const kinds = useFormActionKinds()
-  const [action, setAction] = useState(first)
-  const [tried, setTried] = useState(false)
+  const text = useWords(actionWords);
+  const own = useWords(words);
+  const kinds = useFormActionKinds();
+  const [action, setAction] = useState(first);
+  const [tried, setTried] = useState(false);
   const kind =
     action.type === 'plugin'
       ? kinds.find(({ plugin, key }) => plugin === action.plugin && key === action.action)
-      : undefined
+      : undefined;
   const isMissing =
     action.type === 'tags'
       ? !action.add.length && !action.remove.length
@@ -285,11 +300,11 @@ function EditAction({
           ? !action.user
           : action.type === 'person'
             ? !action.email
-            : !!kind?.fields.some(({ key, required }) => required && !action.settings[key]?.trim())
-  const needed = (isEmpty: boolean) => (tried && isEmpty ? text.needed : undefined)
-  const select = (names: Named[]) => names.map(({ id, name }) => ({ value: id, label: name }))
+            : !!kind?.fields.some(({ key, required }) => required && !action.settings[key]?.trim());
+  const needed = (isEmpty: boolean) => (tried && isEmpty ? text.needed : undefined);
+  const select = (names: Named[]) => names.map(({ id, name }) => ({ value: id, label: name }));
 
-  let fields: ReactNode
+  let fields: ReactNode;
   if (action.type === 'tags') {
     fields = (
       <>
@@ -308,7 +323,7 @@ function EditAction({
           onChange={(remove) => setAction({ ...action, remove, add: without(action.add, remove) })}
         />
       </>
-    )
+    );
   } else if (action.type === 'segment') {
     fields = (
       <>
@@ -332,7 +347,7 @@ function EditAction({
           <Notice title={text.noSegments} />
         )}
       </>
-    )
+    );
   } else if (action.type === 'colleague') {
     fields = (
       <>
@@ -352,7 +367,7 @@ function EditAction({
           onChange={(on) => setAction({ ...action, answers: on || undefined })}
         />
       </>
-    )
+    );
   } else if (action.type === 'person') {
     fields = choices.emails.length ? (
       <ChoiceField
@@ -366,7 +381,7 @@ function EditAction({
       />
     ) : (
       <Notice title={text.noEmails}>{text.noEmailsText}</Notice>
-    )
+    );
   } else {
     fields = kind?.fields.map(({ key, title, required }) => (
       <Field
@@ -380,12 +395,12 @@ function EditAction({
           setAction({ ...action, settings: { ...action.settings, [key]: target.value } })
         }
       />
-    ))
+    ));
   }
   const hasNothing =
     (action.type === 'segment' && !choices.segments.length) ||
-    (action.type === 'person' && !choices.emails.length)
-  const needsContact = action.type === 'plugin' ? kind?.needsContact : action.type !== 'colleague'
+    (action.type === 'person' && !choices.emails.length);
+  const needsContact = action.type === 'plugin' ? kind?.needsContact : action.type !== 'colleague';
 
   return (
     <Dialog
@@ -407,9 +422,9 @@ function EditAction({
     >
       <Stack>{fields}</Stack>
     </Dialog>
-  )
+  );
 }
 
 /** Tags do not look at capitals. */
 const without = (tags: string[], others: string[]) =>
-  tags.filter((tag) => !others.some((other) => other.toLowerCase() === tag.toLowerCase()))
+  tags.filter((tag) => !others.some((other) => other.toLowerCase() === tag.toLowerCase()));

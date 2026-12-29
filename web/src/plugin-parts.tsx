@@ -1,58 +1,62 @@
-import { useUser, type FieldTypes, type PartPlaces, type Parts } from '@vocator/plugin-kit/screen'
-import { Loading, Notice, useLanguage, useWords } from '@vocator/ui-kit'
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import type { Plugin } from './app.tsx'
-import { ErrorBoundary } from './error-boundary.tsx'
-import { words } from './words.ts'
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+
+import { useUser, type FieldTypes, type PartPlaces, type Parts } from '@vocator/plugin-kit/screen';
+import { Loading, Notice, useLanguage, useWords } from '@vocator/ui-kit';
+
+import type { Plugin } from './app.tsx';
+import { ErrorBoundary } from './error-boundary.tsx';
+import { words } from './words.ts';
 
 /** A part that a plugin adds to a page. */
 export interface AddedPart<Place extends keyof PartPlaces> {
   /** Such as `hello:greetings`, so it is never the same as one of Vocator or of another plugin. */
-  id: string
-  title: string
-  description?: string
+  id: string;
+  title: string;
+  description?: string;
   /** The title of the plugin. */
-  pluginName: string
+  pluginName: string;
   /** What the plugin exports for it. Empty while its code loads, and when that failed. */
-  code?: PartPlaces[Place]
-  failed: boolean
+  code?: PartPlaces[Place];
+  failed: boolean;
 }
 
 /** What a plugin exports for pages that Vocator already has. */
 interface Loaded {
-  parts: Parts
-  fieldTypes: FieldTypes
+  parts: Parts;
+  fieldTypes: FieldTypes;
 }
 
 interface Known {
-  plugins: Plugin[]
-  loaded: Record<string, Loaded | 'failed'>
-  load: (plugin: Plugin) => void
+  plugins: Plugin[];
+  loaded: Record<string, Loaded | 'failed'>;
+  load: (plugin: Plugin) => void;
 }
 
-const PartsContext = createContext<Known>({ plugins: [], loaded: {}, load: () => {} })
+const PartsContext = createContext<Known>({ plugins: [], loaded: {}, load: () => {} });
 
 /** Knows which plugins add a part to a page. Their code only loads when someone opens that page. */
 export function PluginPartsProvider({
   plugins,
   children,
 }: {
-  plugins: Plugin[]
-  children: ReactNode
+  plugins: Plugin[];
+  children: ReactNode;
 }) {
-  const [loaded, setLoaded] = useState<Known['loaded']>({})
+  const [loaded, setLoaded] = useState<Known['loaded']>({});
   const [load] = useState(() => {
-    const started = new Set<string>()
+    const started = new Set<string>();
     return ({ id, screen }: Plugin) => {
-      if (started.has(id)) return
-      started.add(id)
+      if (started.has(id)) {
+        return;
+      }
+      started.add(id);
       import(/* @vite-ignore */ screen!).then(
         ({ parts = {}, fieldTypes = {} }) =>
           setLoaded((all) => ({ ...all, [id]: { parts, fieldTypes } })),
         () => setLoaded((all) => ({ ...all, [id]: 'failed' })),
-      )
-    }
-  })
+      );
+    };
+  });
   return (
     <PartsContext value={{ plugins, loaded, load }}>
       {plugins
@@ -62,14 +66,14 @@ export function PluginPartsProvider({
         ))}
       {children}
     </PartsContext>
-  )
+  );
 }
 
 /** The parts of plugins for a place, by the title of the plugin. They come after those of Vocator. */
 export function usePluginParts<Place extends keyof PartPlaces>(place: Place): AddedPart<Place>[] {
-  const { plugins, loaded, load } = useContext(PartsContext)
-  const { language } = useLanguage()
-  const { may } = useUser()
+  const { plugins, loaded, load } = useContext(PartsContext);
+  const { language } = useLanguage();
+  const { may } = useUser();
   const here = plugins
     .filter(({ screen, error }) => screen && !error)
     .map((plugin) => ({
@@ -79,27 +83,28 @@ export function usePluginParts<Place extends keyof PartPlaces>(place: Place): Ad
       ),
     }))
     .filter(({ parts }) => parts.length)
-    .toSorted((one, other) => one.plugin.title.localeCompare(other.plugin.title))
-  const ids = here.map(({ plugin }) => plugin.id).join()
-  useEffect(() => here.forEach(({ plugin }) => load(plugin)), [ids])
+    .toSorted((one, other) => one.plugin.title.localeCompare(other.plugin.title));
+  const ids = here.map(({ plugin }) => plugin.id).join();
+  useEffect(() => here.forEach(({ plugin }) => load(plugin)), [ids]);
 
   return here.flatMap(({ plugin, parts }) =>
     parts.map(({ key, title, titles, description, descriptions }) => {
-      const all = loaded[plugin.id]
-      const code = all === 'failed' ? undefined : (all?.parts[key] as PartPlaces[Place] | undefined)
+      const all = loaded[plugin.id];
+      const code =
+        all === 'failed' ? undefined : (all?.parts[key] as PartPlaces[Place] | undefined);
       return {
         ...{ id: `${plugin.id}:${key}`, title: titles[language] ?? title },
         description: descriptions?.[language] ?? description,
         ...{ pluginName: plugin.title, code, failed: Boolean(all) && !code },
-      }
+      };
     }),
-  )
+  );
 }
 
 /** The types of contact fields of the plugins that run now. */
 export function useFieldTypes() {
-  const { plugins } = useContext(PartsContext)
-  const { language } = useLanguage()
+  const { plugins } = useContext(PartsContext);
+  const { language } = useLanguage();
   return plugins
     .filter(({ screen, error }) => screen && !error)
     .flatMap(({ id, title: pluginName, titles: names, fieldTypes }) =>
@@ -107,13 +112,13 @@ export function useFieldTypes() {
         ...{ id: `${id}:${key}`, title: titles[language] ?? title, base },
         pluginName: names[language] ?? pluginName,
       })),
-    )
+    );
 }
 
 /** The ways to compare fields in duplicate rules, of the plugins that run now. */
 export function useComparisons() {
-  const { plugins } = useContext(PartsContext)
-  const { language } = useLanguage()
+  const { plugins } = useContext(PartsContext);
+  const { language } = useLanguage();
   return plugins
     .filter(({ error }) => !error)
     .flatMap(({ id, title: pluginName, titles: names, comparisons }) =>
@@ -121,13 +126,13 @@ export function useComparisons() {
         ...{ id: `${id}:${key}`, title: titles[language] ?? title, types },
         pluginName: names[language] ?? pluginName,
       })),
-    )
+    );
 }
 
 /** Where people can import contacts from, of the plugins that run now. */
 export function useImportSources() {
-  const { plugins } = useContext(PartsContext)
-  const { language } = useLanguage()
+  const { plugins } = useContext(PartsContext);
+  const { language } = useLanguage();
   return plugins
     .filter(({ error }) => !error)
     .flatMap(({ id, title: pluginName, titles: names, importSources }) =>
@@ -135,37 +140,37 @@ export function useImportSources() {
         ...{ id: `${id}:${key}`, title: titles[language] ?? title, permission },
         pluginName: names[language] ?? pluginName,
       })),
-    )
+    );
 }
 
 /** What plugins can add to the timeline of a contact. */
 export function useContactEventTypes() {
-  const { plugins } = useContext(PartsContext)
-  const { language } = useLanguage()
+  const { plugins } = useContext(PartsContext);
+  const { language } = useLanguage();
   return plugins.flatMap(({ id, title: pluginName, titles: names, contactEvents }) =>
     contactEvents.map(({ key, title, titles }) => ({
       ...{ id: `${id}:${key}`, title: titles[language] ?? title },
       pluginName: names[language] ?? pluginName,
     })),
-  )
+  );
 }
 
 /** The titles of the spam checks of plugins, by their ID. */
 export function useSpamChecks() {
-  const { plugins } = useContext(PartsContext)
-  const { language } = useLanguage()
+  const { plugins } = useContext(PartsContext);
+  const { language } = useLanguage();
   return new Map(
     plugins.flatMap(({ id, spamChecks }) =>
       spamChecks.map(({ key, title, titles }) => [`${id}:${key}`, titles[language] ?? title]),
     ),
-  )
+  );
 }
 
 /** What this person can do with many contacts at once, from the plugins that run now. */
 export function useContactActions() {
-  const { plugins } = useContext(PartsContext)
-  const { language } = useLanguage()
-  const { may } = useUser()
+  const { plugins } = useContext(PartsContext);
+  const { language } = useLanguage();
+  const { may } = useUser();
   return plugins
     .filter(({ error }) => !error)
     .flatMap(({ id, title: pluginName, titles: names, contactActions }) =>
@@ -175,14 +180,14 @@ export function useContactActions() {
           ...{ id: `${id}:${key}`, title: titles[language] ?? title },
           pluginName: names[language] ?? pluginName,
         })),
-    )
+    );
 }
 
 /** What plugins can do after someone sent a form. Not everyone may add each of them. */
 export function useFormActionKinds() {
-  const { plugins } = useContext(PartsContext)
-  const { language } = useLanguage()
-  const { may } = useUser()
+  const { plugins } = useContext(PartsContext);
+  const { language } = useLanguage();
+  const { may } = useUser();
   return plugins
     .filter(({ error }) => !error)
     .flatMap(({ id, title: pluginName, titles: names, formActions = [] }) =>
@@ -194,14 +199,14 @@ export function useFormActionKinds() {
           title: field.titles[language] ?? field.title,
         })),
       })),
-    )
+    );
 }
 
 /** The kinds of files that this person can export contacts to, from the plugins that run now. */
 export function useExportFormats() {
-  const { plugins } = useContext(PartsContext)
-  const { language } = useLanguage()
-  const { may } = useUser()
+  const { plugins } = useContext(PartsContext);
+  const { language } = useLanguage();
+  const { may } = useUser();
   return plugins
     .filter(({ error }) => !error)
     .flatMap(({ id, title: pluginName, titles: names, exportFormats }) =>
@@ -211,26 +216,30 @@ export function useExportFormats() {
           ...{ id: `${id}:${key}`, title: titles[language] ?? title, extension },
           pluginName: names[language] ?? pluginName,
         })),
-    )
+    );
 }
 
 /** What a plugin shows for a type of field. Nothing when the plugin is not there or did not load. */
 export function useFieldType(type: string | null) {
-  const { plugins, loaded, load } = useContext(PartsContext)
-  const [id, key = ''] = type?.split(':') ?? []
+  const { plugins, loaded, load } = useContext(PartsContext);
+  const [id, key = ''] = type?.split(':') ?? [];
   const plugin = plugins.find(
     (one) =>
       one.id === id &&
       one.screen &&
       !one.error &&
       one.fieldTypes.some((known) => known.key === key),
-  )
+  );
   useEffect(() => {
-    if (plugin) load(plugin)
-  }, [plugin, load])
-  if (!plugin) return {}
-  const all = loaded[plugin.id]
-  return { loading: !all, code: all === 'failed' ? undefined : all?.fieldTypes[key] }
+    if (plugin) {
+      load(plugin);
+    }
+  }, [plugin, load]);
+  if (!plugin) {
+    return {};
+  }
+  const all = loaded[plugin.id];
+  return { loading: !all, code: all === 'failed' ? undefined : all?.fieldTypes[key] };
 }
 
 /** Goes around what a plugin shows, so a mistake in it never takes the rest of the page along. */
@@ -239,21 +248,25 @@ export function PartFrame({
   retryOn,
   children,
 }: {
-  part: Pick<AddedPart<keyof PartPlaces>, 'code' | 'failed' | 'pluginName'>
-  retryOn?: unknown
-  children: ReactNode
+  part: Pick<AddedPart<keyof PartPlaces>, 'code' | 'failed' | 'pluginName'>;
+  retryOn?: unknown;
+  children: ReactNode;
 }) {
-  const text = useWords(words)
+  const text = useWords(words);
   const problem = (
     <Notice tone="bad" title={text.screenFailed(pluginName)}>
       {text.screenFailedText}
     </Notice>
-  )
-  if (failed) return problem
-  if (!code) return <Loading />
+  );
+  if (failed) {
+    return problem;
+  }
+  if (!code) {
+    return <Loading />;
+  }
   return (
     <ErrorBoundary instead={problem} retryOn={retryOn}>
       {children}
     </ErrorBoundary>
-  )
+  );
 }

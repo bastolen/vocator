@@ -1,4 +1,4 @@
-import type { Request } from 'express'
+import type { Request } from 'express';
 
 const words = {
   en: {
@@ -13,17 +13,17 @@ const words = {
     address: 'Je IP-adres:',
     help: 'Moet je hier wel bij kunnen? Vraag een beheerder om dit adres toe te voegen.',
   },
-}
+};
 
 /**
  * What someone sees whose address is not on the list. It says the same to everyone, with or without
  * an account. The screens themselves are also closed, so this page needs nothing of them.
  */
 export function refusalPage(request: Request) {
-  const language = request.acceptsLanguages('en', 'nl') === 'nl' ? 'nl' : 'en'
-  const text = words[language]
+  const language = request.acceptsLanguages('en', 'nl') === 'nl' ? 'nl' : 'en';
+  const text = words[language];
   // Light or dark, as this browser chose before.
-  const mode = request.headers.cookie?.match(/(?:^|; )vocator-mode=(light|dark)(?:;|$)/)?.[1]
+  const mode = request.headers.cookie?.match(/(?:^|; )vocator-mode=(light|dark)(?:;|$)/)?.[1];
   return `<!doctype html>
 <html lang="${language}"${mode ? ` data-mode="${mode}"` : ''}>
   <head>
@@ -43,5 +43,5 @@ export function refusalPage(request: Request) {
     </main>
   </body>
 </html>
-`
+`;
 }

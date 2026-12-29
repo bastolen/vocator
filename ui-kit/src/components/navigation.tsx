@@ -1,4 +1,4 @@
-import { CaretDownIcon, CaretRightIcon, CheckIcon, ListIcon } from '@phosphor-icons/react'
+import { CaretDownIcon, CaretRightIcon, CheckIcon, ListIcon } from '@phosphor-icons/react';
 import {
   useEffect,
   useId,
@@ -7,31 +7,32 @@ import {
   useState,
   type KeyboardEvent,
   type ReactNode,
-} from 'react'
-import { Link, NavLink } from 'react-router'
-import { cx, Glyph, type Icon } from './base.tsx'
-import { Count } from './labels.tsx'
-import { readsRightToLeft, useLanguage, useText } from './language.tsx'
-import { floating, Menu } from './menus.tsx'
+} from 'react';
+import { Link, NavLink } from 'react-router';
+
+import { cx, Glyph, type Icon } from './base.tsx';
+import { Count } from './labels.tsx';
+import { readsRightToLeft, useLanguage, useText } from './language.tsx';
+import { floating, Menu } from './menus.tsx';
 
 export interface TabsProps<T extends string> {
-  label: string
+  label: string;
   tabs: {
-    id: T
-    title: string
-    count?: number
-    icon?: Icon
+    id: T;
+    title: string;
+    count?: number;
+    icon?: Icon;
     /** How many things in it need a change, so someone finds them when another tab is open. */
-    errors?: number
-  }[]
-  value: T
-  onChange: (id: T) => void
+    errors?: number;
+  }[];
+  value: T;
+  onChange: (id: T) => void;
   /** The top edge of a panel, with tabs of the same width. `SidePanel` does this for its own tabs. */
-  edge?: boolean
+  edge?: boolean;
   /** For more than a few tabs: the ones that do not fit go into a menu at the end. */
-  more?: boolean
+  more?: boolean;
   /** What belongs to the chosen tab. */
-  children?: ReactNode
+  children?: ReactNode;
 }
 
 /** Parts of the same thing. For other screens, use `SideMenu`. */
@@ -44,31 +45,33 @@ export function Tabs<T extends string>({
   more,
   children,
 }: TabsProps<T>) {
-  const id = useId()
-  const text = useText()
-  const { shown, hidden, row, ruler } = useRoom(tabs, value, more)
-  const hiddenErrors = hidden.reduce((total, { errors = 0 }) => total + errors, 0)
-  const focus = (tab: T) => document.getElementById(`${id}-${tab}`)?.focus()
+  const id = useId();
+  const text = useText();
+  const { shown, hidden, row, ruler } = useRoom(tabs, value, more);
+  const hiddenErrors = hidden.reduce((total, { errors = 0 }) => total + errors, 0);
+  const focus = (tab: T) => document.getElementById(`${id}-${tab}`)?.focus();
 
   function pressed(event: KeyboardEvent<HTMLElement>) {
-    const forward = readsRightToLeft(event.currentTarget) ? -1 : 1
-    const now = shown.findIndex((tab) => tab.id === value)
+    const forward = readsRightToLeft(event.currentTarget) ? -1 : 1;
+    const now = shown.findIndex((tab) => tab.id === value);
     const next = {
       ArrowRight: (now + forward) % shown.length,
       ArrowLeft: (now - forward) % shown.length,
       Home: 0,
       End: -1,
-    }[event.key]
-    if (next === undefined) return
-    event.preventDefault()
-    const tab = shown.at(next)!
-    onChange(tab.id)
-    focus(tab.id)
+    }[event.key];
+    if (next === undefined) {
+      return;
+    }
+    event.preventDefault();
+    const tab = shown.at(next)!;
+    onChange(tab.id);
+    focus(tab.id);
   }
 
   const sizes = edge
     ? 'min-h-12 px-2.5 outline-offset-[-5px]'
-    : 'min-h-10 px-0.5 outline-offset-[-2px] max-sm:min-h-11'
+    : 'min-h-10 px-0.5 outline-offset-[-2px] max-sm:min-h-11';
   const inside = (tab: (typeof tabs)[number]) => (
     <>
       {tab.icon && (
@@ -82,7 +85,7 @@ export function Tabs<T extends string>({
       {tab.count !== undefined && <Count on={tab.id === value}>{tab.count}</Count>}
       {Boolean(tab.errors) && <Errors count={tab.errors!} />}
     </>
-  )
+  );
   return (
     <div className={edge ? 'flex min-h-0 flex-col' : undefined}>
       <div ref={row} className={cx('flex border-b border-line', more && 'relative')}>
@@ -93,7 +96,7 @@ export function Tabs<T extends string>({
           className={cx('flex min-w-0 grow', edge ? 'shrink-0' : 'gap-6 overflow-x-auto')}
         >
           {shown.map((tab) => {
-            const on = tab.id === value
+            const on = tab.id === value;
             return (
               <button
                 key={tab.id}
@@ -118,7 +121,7 @@ export function Tabs<T extends string>({
               >
                 {inside(tab)}
               </button>
-            )
+            );
           })}
         </div>
         {hidden.length > 0 && (
@@ -129,9 +132,9 @@ export function Tabs<T extends string>({
                 ? `${tab.title} (${text.thingsToChange(tab.errors, String(tab.errors))})`
                 : tab.title,
               onSelect: () => {
-                onChange(tab.id)
+                onChange(tab.id);
                 // It gets a place between the others first.
-                requestAnimationFrame(() => focus(tab.id))
+                requestAnimationFrame(() => focus(tab.id));
               },
             }))}
             trigger={(open) => (
@@ -189,79 +192,83 @@ export function Tabs<T extends string>({
         </div>
       )}
     </div>
-  )
+  );
 }
 
 /** Which tabs fit. The chosen one always does: it takes the last place when it was in the menu. */
 function useRoom<Tab extends { id: string }>(tabs: Tab[], value: string, more?: boolean) {
-  const row = useRef<HTMLDivElement>(null)
-  const ruler = useRef<HTMLDivElement>(null)
-  const [fits, setFits] = useState<string[]>()
-  const ids = tabs.map(({ id }) => id)
-  const key = JSON.stringify(ids)
+  const row = useRef<HTMLDivElement>(null);
+  const ruler = useRef<HTMLDivElement>(null);
+  const [fits, setFits] = useState<string[]>();
+  const ids = tabs.map(({ id }) => id);
+  const key = JSON.stringify(ids);
 
   useLayoutEffect(() => {
-    if (!more) return
+    if (!more) {
+      return;
+    }
     const measure = () => {
       const spans = [...ruler.current!.children].map(
         (child) => child.getBoundingClientRect().width,
-      )
-      const gap = parseFloat(getComputedStyle(ruler.current!).columnGap) || 0
-      const button = spans.pop()!
-      const width = row.current!.clientWidth
+      );
+      const gap = parseFloat(getComputedStyle(ruler.current!).columnGap) || 0;
+      const button = spans.pop()!;
+      const width = row.current!.clientWidth;
       const ofAll = (some: string[]) =>
-        some.reduce((total, id) => total + spans[ids.indexOf(id)]! + gap, 0)
-      let next = ids
+        some.reduce((total, id) => total + spans[ids.indexOf(id)]! + gap, 0);
+      let next = ids;
       if (ofAll(ids) - gap > width) {
-        const others = ids.filter((id) => id !== value)
-        const room = width - button - ofAll([value])
-        let count = others.length
-        while (count && ofAll(others.slice(0, count)) > room) count--
-        const kept = others.slice(0, count)
-        next = ids.filter((id) => id === value || kept.includes(id))
+        const others = ids.filter((id) => id !== value);
+        const room = width - button - ofAll([value]);
+        let count = others.length;
+        while (count && ofAll(others.slice(0, count)) > room) {
+          count--;
+        }
+        const kept = others.slice(0, count);
+        next = ids.filter((id) => id === value || kept.includes(id));
       }
-      setFits((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next))
-    }
-    measure()
+      setFits((before) => (JSON.stringify(before) === JSON.stringify(next) ? before : next));
+    };
+    measure();
     // Another font or language makes the names wider too.
-    const watcher = new ResizeObserver(measure)
-    watcher.observe(row.current!)
-    watcher.observe(ruler.current!)
-    return () => watcher.disconnect()
-  }, [key, value, more])
+    const watcher = new ResizeObserver(measure);
+    watcher.observe(row.current!);
+    watcher.observe(ruler.current!);
+    return () => watcher.disconnect();
+  }, [key, value, more]);
 
-  const isShown = ({ id }: Tab) => !more || !fits || id === value || fits.includes(id)
+  const isShown = ({ id }: Tab) => !more || !fits || id === value || fits.includes(id);
   return {
     ...{ row, ruler },
     shown: tabs.filter(isShown),
     hidden: tabs.filter((tab) => !isShown(tab)),
-  }
+  };
 }
 
 function Errors({ count }: { count: number }) {
-  const text = useText()
-  const { number } = useLanguage()
+  const text = useText();
+  const { number } = useLanguage();
   return (
     <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-tag bg-danger-tint px-1.5 text-[12.5px] font-semibold text-on-danger-tint">
       <span aria-hidden>{number(count)}</span>
       <span className="sr-only">{text.thingsToChange(count, number(count))}</span>
     </span>
-  )
+  );
 }
 
 export interface SideMenuItem {
-  to: string
-  title: string
-  icon?: Icon
+  to: string;
+  title: string;
+  icon?: Icon;
   /** Instead of an icon, such as an `Avatar` of 22 pixels. */
-  before?: ReactNode
+  before?: ReactNode;
   /** Stays marked on the screens below this one. */
-  withBelow?: boolean
+  withBelow?: boolean;
 }
 
 export interface SideMenuProps {
-  label: string
-  groups: { title?: string; items: SideMenuItem[] }[]
+  label: string;
+  groups: { title?: string; items: SideMenuItem[] }[];
 }
 
 /** The list of screens inside one part of Vocator, such as Settings. */
@@ -298,46 +305,46 @@ export function SideMenu({ label, groups }: SideMenuProps) {
         </div>
       ))}
     </nav>
-  )
+  );
 }
 
 export interface TopMenuItem {
-  to: string
-  title: string
-  icon?: Icon
+  to: string;
+  title: string;
+  icon?: Icon;
   /** Whether this is the screen someone is on, or one above it. */
-  on?: boolean
+  on?: boolean;
 }
 
 export interface TopMenuGroup {
-  title: string
-  items: TopMenuItem[]
+  title: string;
+  items: TopMenuItem[];
 }
 
 export interface TopMenuProps {
   /** The Vocator mark. */
-  logo: ReactNode
+  logo: ReactNode;
   /** Screens, and categories with screens in a submenu. */
-  items: (TopMenuItem | TopMenuGroup)[]
+  items: (TopMenuItem | TopMenuGroup)[];
   /** Search, settings and the account menu, on the right. */
-  children?: ReactNode
+  children?: ReactNode;
 }
 
 /** The first thing the Tab key reaches: a way past the menu. `to` is the id of the content. */
 export function SkipLink({ to }: { to: string }) {
-  const text = useText()
+  const text = useText();
   return (
     <a
       href={`#${to}`}
       onClick={(event) => {
-        event.preventDefault()
-        document.getElementById(to)?.focus()
+        event.preventDefault();
+        document.getElementById(to)?.focus();
       }}
-      className="fixed top-3 start-3 z-50 -translate-y-24 rounded-control bg-action px-4 py-2.5 font-semibold text-on-action no-underline focus:translate-y-0"
+      className="fixed start-3 top-3 z-50 -translate-y-24 rounded-control bg-action px-4 py-2.5 font-semibold text-on-action no-underline focus:translate-y-0"
     >
       {text.skip}
     </a>
-  )
+  );
 }
 
 const inTopMenu = (on?: boolean) =>
@@ -346,12 +353,12 @@ const inTopMenu = (on?: boolean) =>
     on
       ? 'bg-surface-strong text-white shadow-[inset_0_-2px_0_var(--color-petal)]'
       : 'text-petal aria-expanded:bg-surface-strong aria-expanded:text-white',
-  )
+  );
 
 /** The bar at the top of Vocator. Vocator shows it itself, plugins add items to it. */
 export function TopMenu({ logo, items, children }: TopMenuProps) {
-  const text = useText()
-  const [open, setOpen] = useState<number>()
+  const text = useText();
+  const [open, setOpen] = useState<number>();
   return (
     <header data-surface="wine" className="flex min-h-16 items-center gap-6 px-6 max-sm:px-4">
       {logo}
@@ -384,7 +391,7 @@ export function TopMenu({ logo, items, children }: TopMenuProps) {
       </nav>
       <div className="flex shrink-0 items-center gap-2">{children}</div>
     </header>
-  )
+  );
 }
 
 /** Opens when you point at it, reach it with the keyboard or tap it. */
@@ -394,69 +401,84 @@ function Submenu({
   open,
   onOpen,
 }: TopMenuGroup & { open: boolean; onOpen: (open: boolean) => void }) {
-  const id = useId()
-  const whole = useRef<HTMLLIElement>(null)
-  const button = useRef<HTMLButtonElement>(null)
-  const panel = useRef<HTMLDivElement>(null)
-  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const id = useId();
+  const whole = useRef<HTMLLIElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** Whether the focus only comes back to the button, which does not open it. */
-  const comesBack = useRef(false)
-  const now = useRef(onOpen)
-  now.current = onOpen
+  const comesBack = useRef(false);
+  const now = useRef(onOpen);
+  now.current = onOpen;
 
   function set(isOpen: boolean) {
-    clearTimeout(timer.current)
-    onOpen(isOpen)
+    clearTimeout(timer.current);
+    onOpen(isOpen);
   }
   /** Not at once, for a pointer that only passes by or takes a short cut to an item. */
   function soon(isOpen: boolean) {
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => now.current(isOpen), isOpen ? 80 : 250)
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => now.current(isOpen), isOpen ? 80 : 250);
   }
   function goBack() {
-    comesBack.current = true
-    button.current!.focus()
-    comesBack.current = false
+    comesBack.current = true;
+    button.current!.focus();
+    comesBack.current = false;
   }
 
-  useEffect(() => () => clearTimeout(timer.current), [])
+  useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
-    if (!open) return
-    const box = panel.current!
-    box.style.translate = ''
-    const { left, right } = box.getBoundingClientRect()
-    const by = Math.max(0, 8 - left) - Math.max(0, right - document.documentElement.clientWidth + 8)
-    if (by) box.style.translate = `${by}px`
+    if (!open) {
+      return;
+    }
+    const box = panel.current!;
+    box.style.translate = '';
+    const { left, right } = box.getBoundingClientRect();
+    const by =
+      Math.max(0, 8 - left) - Math.max(0, right - document.documentElement.clientWidth + 8);
+    if (by) {
+      box.style.translate = `${by}px`;
+    }
 
     const close = () => {
-      clearTimeout(timer.current)
-      now.current(false)
-    }
+      clearTimeout(timer.current);
+      now.current(false);
+    };
     function pressed(event: globalThis.KeyboardEvent) {
-      if (event.key !== 'Escape') return
-      const at = document.activeElement
-      if (at !== button.current && whole.current!.contains(at)) goBack()
-      close()
+      if (event.key !== 'Escape') {
+        return;
+      }
+      const at = document.activeElement;
+      if (at !== button.current && whole.current!.contains(at)) {
+        goBack();
+      }
+      close();
     }
     function tapped(event: PointerEvent) {
-      if (!whole.current!.contains(event.target as Node)) close()
+      if (!whole.current!.contains(event.target as Node)) {
+        close();
+      }
     }
-    document.addEventListener('keydown', pressed)
-    document.addEventListener('pointerdown', tapped)
+    document.addEventListener('keydown', pressed);
+    document.addEventListener('pointerdown', tapped);
     return () => {
-      document.removeEventListener('keydown', pressed)
-      document.removeEventListener('pointerdown', tapped)
-    }
-  }, [open])
+      document.removeEventListener('keydown', pressed);
+      document.removeEventListener('pointerdown', tapped);
+    };
+  }, [open]);
 
   function move(event: KeyboardEvent<HTMLElement>) {
-    const by = { ArrowDown: 1, ArrowUp: -1 }[event.key]
-    if (!by) return
-    event.preventDefault()
-    if (!open) return set(true)
-    const stops = [button.current!, ...panel.current!.querySelectorAll('a')]
-    const at = stops.indexOf(document.activeElement as HTMLAnchorElement)
-    stops[(at + by + stops.length) % stops.length]!.focus()
+    const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
+    if (!by) {
+      return;
+    }
+    event.preventDefault();
+    if (!open) {
+      return set(true);
+    }
+    const stops = [button.current!, ...panel.current!.querySelectorAll('a')];
+    const at = stops.indexOf(document.activeElement as HTMLAnchorElement);
+    stops[(at + by + stops.length) % stops.length]!.focus();
   }
 
   return (
@@ -465,13 +487,20 @@ function Submenu({
       className="relative"
       onPointerEnter={(event) => event.pointerType === 'mouse' && soon(true)}
       onPointerLeave={(event) => {
-        if (event.pointerType !== 'mouse') return
+        if (event.pointerType !== 'mouse') {
+          return;
+        }
         // Someone who uses the keyboard does not lose it because the mouse moved.
-        if (whole.current!.querySelector(':focus-visible')) clearTimeout(timer.current)
-        else soon(false)
+        if (whole.current!.querySelector(':focus-visible')) {
+          clearTimeout(timer.current);
+        } else {
+          soon(false);
+        }
       }}
       onBlur={({ relatedTarget }) => {
-        if (relatedTarget && !whole.current!.contains(relatedTarget)) set(false)
+        if (relatedTarget && !whole.current!.contains(relatedTarget)) {
+          set(false);
+        }
       }}
       onKeyDown={move}
     >
@@ -502,8 +531,8 @@ function Submenu({
                 to={to}
                 aria-current={on ? 'page' : undefined}
                 onClick={() => {
-                  goBack()
-                  set(false)
+                  goBack();
+                  set(false);
                 }}
                 className="group/item flex min-h-[38px] items-center gap-[11px] rounded-control px-3 font-medium whitespace-nowrap text-text no-underline -outline-offset-2 hover:bg-surface-strong aria-[current=page]:font-semibold pointer-coarse:min-h-11"
               >
@@ -522,21 +551,21 @@ function Submenu({
         </ul>
       </div>
     </li>
-  )
+  );
 }
 
 export interface TabBarProps {
   /** The screens people use most. With the menu, there is room for five. */
-  items?: { to: string; title: string; icon: Icon; on?: boolean }[]
+  items?: { to: string; title: string; icon: Icon; on?: boolean }[];
   /** The button at the end, which opens a `Dialog` with everything else. */
-  menu: { open: boolean; onOpen: () => void }
+  menu: { open: boolean; onOpen: () => void };
 }
 
 /** The menu at the bottom of a phone, instead of the `TopMenu`. Vocator shows it itself. */
 export function TabBar({ items = [], menu }: TabBarProps) {
-  const text = useText()
+  const text = useText();
   const place =
-    'flex min-h-[62px] min-w-14 flex-col items-center justify-center gap-1 rounded-control px-0.5 text-xs font-medium no-underline -outline-offset-4'
+    'flex min-h-[62px] min-w-14 flex-col items-center justify-center gap-1 rounded-control px-0.5 text-xs font-medium no-underline -outline-offset-4';
   return (
     <nav
       aria-label={text.mainMenu}
@@ -565,7 +594,7 @@ export function TabBar({ items = [], menu }: TabBarProps) {
         {text.menu}
       </button>
     </nav>
-  )
+  );
 }
 
 /** Where you are in something with a few steps, such as an import. */
@@ -574,11 +603,11 @@ export function Steps({
   steps,
   current,
 }: {
-  label: string
-  steps: string[]
-  /** Counted from 0. */ current: number
+  label: string;
+  steps: string[];
+  /** Counted from 0. */ current: number;
 }) {
-  const text = useText()
+  const text = useText();
   return (
     <ol aria-label={label} className="flex flex-wrap items-center gap-x-3 gap-y-2">
       {steps.map((step, index) => (
@@ -611,7 +640,7 @@ export function Steps({
         </li>
       ))}
     </ol>
-  )
+  );
 }
 
 /** Hides what few people need, behind a line you can press. */
@@ -621,11 +650,11 @@ export function More({
   open,
   flush,
 }: {
-  title: string
-  children: ReactNode
-  open?: boolean
+  title: string;
+  children: ReactNode;
+  open?: boolean;
   /** Uses the whole width for what is inside, for a narrow panel. */
-  flush?: boolean
+  flush?: boolean;
 }) {
   return (
     <details open={open} className="group/more border-y border-line">
@@ -640,15 +669,15 @@ export function More({
       </summary>
       <div className={cx('pb-5', !flush && 'ps-6')}>{children}</div>
     </details>
-  )
+  );
 }
 
 export interface AccordionItem {
-  id: string
-  title: ReactNode
+  id: string;
+  title: ReactNode;
   /** What is chosen or found inside, so nobody has to open it to know. */
-  summary?: ReactNode
-  children: ReactNode
+  summary?: ReactNode;
+  children: ReactNode;
 }
 
 /** Parts of a screen under each other, which you open one by one. More than one can be open. */
@@ -656,9 +685,9 @@ export function Accordion({
   items,
   heading: Heading = 'h3',
 }: {
-  items: AccordionItem[]
+  items: AccordionItem[];
   /** One level below the heading above it. */
-  heading?: 'h2' | 'h3' | 'h4'
+  heading?: 'h2' | 'h3' | 'h4';
 }) {
   return (
     <div className="divide-y divide-line overflow-clip rounded-card shadow-[0_0_0_1px_var(--color-line)]">
@@ -679,5 +708,5 @@ export function Accordion({
         </details>
       ))}
     </div>
-  )
+  );
 }

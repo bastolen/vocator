@@ -1,4 +1,7 @@
-import { api, type Contact } from '@vocator/plugin-kit/screen'
+import { useEffect, useState } from 'react';
+import { flushSync } from 'react-dom';
+
+import { api, type Contact } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Columns,
@@ -11,11 +14,10 @@ import {
   TextLink,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useEffect, useState } from 'react'
-import { flushSync } from 'react-dom'
-import type { FieldValue } from '../../../server/src/field-types.ts'
-import { ValueField } from '../fields/field-value.tsx'
+} from '@vocator/ui-kit';
+
+import type { FieldValue } from '../../../server/src/field-types.ts';
+import { ValueField } from '../fields/field-value.tsx';
 import {
   fillGroups,
   standardFields,
@@ -23,27 +25,27 @@ import {
   useStandardTitle,
   type ShownField,
   type StandardName,
-} from '../fields/groups.ts'
-import { fieldWords } from '../fields/words.ts'
-import { FormScreen, useKeepTyped } from '../form-screen.tsx'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { hasName, useAboutContacts, useNameOf } from './use-contacts.ts'
-import { contactWords } from './words.ts'
+} from '../fields/groups.ts';
+import { fieldWords } from '../fields/words.ts';
+import { FormScreen, useKeepTyped } from '../form-screen.tsx';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { hasName, useAboutContacts, useNameOf } from './use-contacts.ts';
+import { contactWords } from './words.ts';
 
-const names = ['firstName', 'lastName', 'email', 'phone', 'externalId'] as const
-type Values = Record<(typeof names)[number], string>
+const names = ['firstName', 'lastName', 'email', 'phone', 'externalId'] as const;
+type Values = Record<(typeof names)[number], string>;
 
 /** The contacts that may be the same person as the one in the form. */
 interface Similar {
   /** The unique fields with a value that another contact has too. */
-  used: string[]
+  used: string[];
   /** Only those that this person may see. */
-  contacts: Contact[]
-  total: number
+  contacts: Contact[];
+  total: number;
 }
 
-const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
+const isEmail = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 
 /** The main fields and the custom ones, for a new contact or for one that is there. */
 export function ContactForm({
@@ -53,118 +55,139 @@ export function ContactForm({
   onClose,
   onSaved,
 }: {
-  contact?: Contact
+  contact?: Contact;
   /** Instead of a dialog. */
-  asPage?: boolean
-  back?: string
-  onClose: () => void
-  onSaved: (id: string, values: Values) => void
+  asPage?: boolean;
+  back?: string;
+  onClose: () => void;
+  onSaved: (id: string, values: Values) => void;
 }) {
-  const text = useWords(contactWords)
-  const standardTitle = useStandardTitle()
-  const groupTitle = useGroupTitle()
-  const own = useWords(words)
-  const fields = useWords(fieldWords)
+  const text = useWords(contactWords);
+  const standardTitle = useStandardTitle();
+  const groupTitle = useGroupTitle();
+  const own = useWords(words);
+  const fields = useWords(fieldWords);
   const [values, setValues] = useState(
     () => Object.fromEntries(names.map((name) => [name, contact?.[name] ?? ''])) as Values,
-  )
-  const loading = useAboutContacts()
-  const about = loading.data
-  const custom = about?.fields.filter(({ sensitive }) => !sensitive || about.maySeeSensitive) ?? []
-  const [filled, setFilled] = useState<Record<string, FieldValue | null>>({})
-  const [wrong, setWrong] = useState<{ round: number; errors: Record<string, string> }>()
+  );
+  const loading = useAboutContacts();
+  const about = loading.data;
+  const custom = about?.fields.filter(({ sensitive }) => !sensitive || about.maySeeSensitive) ?? [];
+  const [filled, setFilled] = useState<Record<string, FieldValue | null>>({});
+  const [wrong, setWrong] = useState<{ round: number; errors: Record<string, string> }>();
   /** Who may be the same person, for the values that someone tried to save. */
-  const [similar, setSimilar] = useState<Similar & { values: string }>()
-  const { busy, run, error, problem, clear } = useTask()
-  const different = names.filter((name) => values[name] !== (contact?.[name] ?? ''))
+  const [similar, setSimilar] = useState<Similar & { values: string }>();
+  const { busy, run, error, problem, clear } = useTask();
+  const different = names.filter((name) => values[name] !== (contact?.[name] ?? ''));
   const valueOf = (name: string) =>
-    name in filled ? filled[name]! : (contact?.fields[name] ?? null)
+    name in filled ? filled[name]! : (contact?.fields[name] ?? null);
   const changed = Object.keys(filled).filter(
     (name) => JSON.stringify(filled[name]) !== JSON.stringify(contact?.fields[name] ?? null),
-  )
+  );
   // Only what is different, so it does not undo what a colleague changed in the meantime.
   const json = {
     ...Object.fromEntries(different.map((name) => [name, values[name]])),
     ...(changed.length && {
       fields: Object.fromEntries(changed.map((name) => [name, filled[name]])),
     }),
-  }
-  const isWarned = similar?.values === JSON.stringify(json)
+  };
+  const isWarned = similar?.values === JSON.stringify(json);
   const typed = useKeepTyped(
     different.some((name) => values[name].trim() || contact?.[name]) || changed.length > 0,
-  )
-  const close = () => typed.close(onClose)
+  );
+  const close = () => typed.close(onClose);
 
+  /** What is wrong with what someone filled in, by the name of the field. */
   function check() {
-    const errors: Record<string, string> = {}
-    if (values.email.trim() && !isEmail(values.email)) errors.email = text.badEmail
-    else if (!values.email.trim() && !values.externalId.trim()) errors.email = text.needed
-    if (values.phone.trim() && !/\d/.test(values.phone)) errors.phone = text.badPhone
+    const errors: Record<string, string> = {};
+    if (values.email.trim() && !isEmail(values.email)) {
+      errors.email = text.badEmail;
+    } else if (!values.email.trim() && !values.externalId.trim()) {
+      errors.email = text.needed;
+    }
+    if (values.phone.trim() && !/\d/.test(values.phone)) {
+      errors.phone = text.badPhone;
+    }
     for (const { name, required } of custom) {
-      const empty = valueOf(name) === null || valueOf(name) === ''
+      const empty = valueOf(name) === null || valueOf(name) === '';
       // A contact from before the field was required can stay as it is.
       if (required && empty && (!contact || changed.includes(name))) {
-        errors[`field:${name}`] = fields.isRequired
+        errors[`field:${name}`] = fields.isRequired;
       }
     }
-    return errors
+    return errors;
   }
 
   async function save() {
-    clear()
-    const errors = check()
+    clear();
+    const errors = check();
     if (Object.keys(errors).length) {
-      return setWrong((before) => ({ round: (before?.round ?? 0) + 1, errors }))
+      return setWrong((before) => ({ round: (before?.round ?? 0) + 1, errors }));
     }
-    setWrong(undefined)
-    let id = contact?.id
-    let mustAsk = false
+    setWrong(undefined);
+    let id = contact?.id;
+    let mustAsk = false;
     const work = async () => {
       // They get the warning once, and can then save it anyway.
       if (Object.keys(json).length && !isWarned) {
-        const answer = await api<Similar>('/contacts/similar', { json: { id, ...json } })
-        mustAsk = answer.total > 0 || answer.used.length > 0
-        if (mustAsk) return setSimilar({ ...answer, values: JSON.stringify(json) })
+        const answer = await api<Similar>('/contacts/similar', { json: { id, ...json } });
+        mustAsk = answer.total > 0 || answer.used.length > 0;
+        if (mustAsk) {
+          return setSimilar({ ...answer, values: JSON.stringify(json) });
+        }
       }
-      if (id) await api(`/contacts/${id}`, { method: 'PATCH', json })
-      else id = (await api<{ id: string }>('/contacts', { json })).id
+      if (id) {
+        await api(`/contacts/${id}`, { method: 'PATCH', json });
+      } else {
+        id = (await api<{ id: string }>('/contacts', { json })).id;
+      }
+    };
+    if (!(await run(work)) || mustAsk) {
+      return;
     }
-    if (!(await run(work)) || mustAsk) return
-    typed.saved()
-    onSaved(id!, values)
+    typed.saved();
+    onSaved(id!, values);
   }
 
   const taken = { 'contact-email-taken': 'email', 'external-id-taken': 'externalId' }[
     error?.code ?? ''
-  ]
+  ];
   const field = (name: keyof Values, label: string) => ({
     ...{ name, label, value: values[name], height: 44 as const, autoComplete: 'off' },
     error: wrong?.errors[name] ?? (taken === name ? problem : undefined),
     onChange: (event: { target: { value: string } }) =>
       setValues((before) => ({ ...before, [name]: event.target.value })),
-  })
-  const groups = fillGroups(about?.groups ?? [], custom).filter(({ fields }) => fields.length)
-  const [open, setOpen] = useState<string>()
-  const group = groups.find(({ id }) => id === open) ?? groups[0]
+  });
+  const groups = fillGroups(about?.groups ?? [], custom).filter(({ fields }) => fields.length);
+  const [open, setOpen] = useState<string>();
+  const group = groups.find(({ id }) => id === open) ?? groups[0];
   const errorName = ({ name, custom }: ShownField) =>
-    custom ? `field:${name}` : standardFields[name].key
+    custom ? `field:${name}` : standardFields[name].key;
   const groupOf = (error: string) =>
-    groups.find(({ fields }) => fields.some((field) => errorName(field) === error))?.id
-  const errors = Object.entries(wrong?.errors ?? {}).map(([field, text]) => ({ field, text }))
-  if (problem) errors.push({ field: taken ?? 'email', text: problem })
-  const first = groups.find(({ id }) => errors.some(({ field }) => groupOf(field) === id))?.id
+    groups.find(({ fields }) => fields.some((field) => errorName(field) === error))?.id;
+  const errors = Object.entries(wrong?.errors ?? {}).map(([field, text]) => ({ field, text }));
+  if (problem) {
+    errors.push({ field: taken ?? 'email', text: problem });
+  }
+  const first = groups.find(({ id }) => errors.some(({ field }) => groupOf(field) === id))?.id;
   // After every attempt to save, and not while someone goes through the tabs.
   useEffect(() => {
-    if (first) setOpen(first)
-  }, [wrong, problem])
+    if (first) {
+      setOpen(first);
+    }
+  }, [wrong, problem]);
 
   const standard = (name: StandardName) => {
-    const { key } = standardFields[name]
-    const label = standardTitle(name)
+    const { key } = standardFields[name];
+    const label = standardTitle(name);
     if (key === 'firstName' || key === 'lastName') {
-      return <Field key={key} {...field(key, label)} maxLength={200} autoFocus={key === 'firstName'} />
+      return (
+        <Field key={key} {...field(key, label)} maxLength={200} autoFocus={key === 'firstName'} />
+      );
     }
-    if (key === 'phone') return <Field key={key} {...field(key, label)} type="tel" maxLength={50} />
+    if (key === 'phone') {
+      return <Field key={key} {...field(key, label)} type="tel" maxLength={50} />;
+    }
     return key === 'email' ? (
       <Field
         key={key}
@@ -183,8 +206,8 @@ export function ContactForm({
         dir="ltr"
         maxLength={200}
       />
-    )
-  }
+    );
+  };
   const inGroup = (fields: ShownField[]) =>
     fields.map(({ name, custom }, index) => {
       if (custom) {
@@ -196,21 +219,23 @@ export function ContactForm({
             error={wrong?.errors[`field:${name}`]}
             onChange={(value) => setFilled((before) => ({ ...before, [name]: value }))}
           />
-        )
+        );
       }
-      const isNext = (place: number, other: string) => fields[place]?.name === other
+      const isNext = (place: number, other: string) => fields[place]?.name === other;
       // Next to each other, as long as nobody put them apart.
-      if (name === 'last_name' && isNext(index - 1, 'first_name')) return null
+      if (name === 'last_name' && isNext(index - 1, 'first_name')) {
+        return null;
+      }
       if (name === 'first_name' && isNext(index + 1, 'last_name')) {
         return (
           <Columns key={name} min={200} className="gap-5!">
             {standard('first_name')}
             {standard('last_name')}
           </Columns>
-        )
+        );
       }
-      return standard(name as StandardName)
-    })
+      return standard(name as StandardName);
+    });
   return (
     <FormScreen
       asPage={asPage}
@@ -233,8 +258,8 @@ export function ContactForm({
         key={`${wrong?.round} ${problem}`}
         errors={errors}
         onGo={(field) => {
-          flushSync(() => setOpen(groupOf(field)))
-          goTo(field)
+          flushSync(() => setOpen(groupOf(field)));
+          goTo(field);
         }}
       />
       <Content {...loading} kind="form">
@@ -268,15 +293,15 @@ export function ContactForm({
         )}
       </div>
     </FormScreen>
-  )
+  );
 }
 
 function SimilarNotice({ similar, unique }: { similar: Similar; unique: string[] }) {
-  const text = useWords(contactWords)
-  const { locale, number } = useLanguage()
-  const nameOf = useNameOf()
-  const { contacts, total } = similar
-  const hidden = total - contacts.length
+  const text = useWords(contactWords);
+  const { locale, number } = useLanguage();
+  const nameOf = useNameOf();
+  const { contacts, total } = similar;
+  const hidden = total - contacts.length;
   return (
     <Notice stacked tone="wait" title={total ? text.similarTitle : text.usedTitle}>
       {unique.length > 0 && <p>{text.usedText(new Intl.ListFormat(locale).format(unique))}</p>}
@@ -302,5 +327,5 @@ function SimilarNotice({ similar, unique }: { similar: Similar; unique: string[]
       )}
       {total > 0 && <p>{text.similarText}</p>}
     </Notice>
-  )
+  );
 }

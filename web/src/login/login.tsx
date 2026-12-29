@@ -1,49 +1,56 @@
-import { EnvelopeSimpleIcon, FingerprintIcon, WarningIcon } from '@phosphor-icons/react'
-import { api } from '@vocator/plugin-kit/screen'
-import { Button, Field, Notice, PasswordField, TextLink, useWords } from '@vocator/ui-kit'
-import { useRef, useState } from 'react'
-import { canUsePasskeys, signInWithPasskey } from '../passkeys.ts'
-import { checkLoggedIn } from '../session.tsx'
-import { useTask, useWait } from '../use-task.ts'
-import { words } from '../words.ts'
-import { CodeStep, type SecondStep } from './code-step.tsx'
-import { BackToLogin, loginButton, loginForm, LoginLayout } from './layout.tsx'
+import { EnvelopeSimpleIcon, FingerprintIcon, WarningIcon } from '@phosphor-icons/react';
+import { useRef, useState } from 'react';
 
+import { api } from '@vocator/plugin-kit/screen';
+import { Button, Field, Notice, PasswordField, TextLink, useWords } from '@vocator/ui-kit';
+
+import { canUsePasskeys, signInWithPasskey } from '../passkeys.ts';
+import { checkLoggedIn } from '../session.tsx';
+import { useTask, useWait } from '../use-task.ts';
+import { words } from '../words.ts';
+import { CodeStep, type SecondStep } from './code-step.tsx';
+import { BackToLogin, loginButton, loginForm, LoginLayout } from './layout.tsx';
+
+/** The login page, with the second step for those who have one. */
 export function Login({
   newUser,
   onDone,
 }: {
   /** The email address of someone who comes from the setup. */
-  newUser?: string
-  onDone: () => void
+  newUser?: string;
+  onDone: () => void;
 }) {
-  const text = useWords(words)
-  const [email, setEmail] = useState(newUser ?? '')
-  const [password, setPassword] = useState('')
-  const passwordField = useRef<HTMLInputElement>(null)
-  const { busy, run, error, problem } = useTask()
-  const [steps, setSteps] = useState<SecondStep>()
-  const wait = useWait(error)
-  const refused = error?.code === 'INVALID_EMAIL_OR_PASSWORD' || error?.code === 'too-many'
+  const text = useWords(words);
+  const [email, setEmail] = useState(newUser ?? '');
+  const [password, setPassword] = useState('');
+  const passwordField = useRef<HTMLInputElement>(null);
+  const { busy, run, error, problem } = useTask();
+  const [steps, setSteps] = useState<SecondStep>();
+  const wait = useWait(error);
+  const refused = error?.code === 'INVALID_EMAIL_OR_PASSWORD' || error?.code === 'too-many';
 
   async function logIn() {
-    const json = { email, password }
-    let next: SecondStep | undefined
+    const json = { email, password };
+    let next: SecondStep | undefined;
     const work = async () => {
-      next = (await api<{ secondStep?: SecondStep }>('/auth/sign-in/email', { json })).secondStep
-      if (!next) await checkLoggedIn()
+      next = (await api<{ secondStep?: SecondStep }>('/auth/sign-in/email', { json })).secondStep;
+      if (!next) {
+        await checkLoggedIn();
+      }
+    };
+    if (await run(work)) {
+      return next ? setSteps(next) : onDone();
     }
-    if (await run(work)) return next ? setSteps(next) : onDone()
-    setPassword('')
-    passwordField.current?.focus()
+    setPassword('');
+    passwordField.current?.focus();
   }
 
   if (steps) {
     const back = () => {
-      setPassword('')
-      setSteps(undefined)
-    }
-    return <CodeStep steps={steps} onDone={onDone} onBack={back} />
+      setPassword('');
+      setSteps(undefined);
+    };
+    return <CodeStep steps={steps} onDone={onDone} onBack={back} />;
   }
   return (
     <LoginLayout
@@ -73,8 +80,8 @@ export function Login({
       <form
         className={problem ? 'mt-[22px] flex flex-col gap-5' : loginForm}
         onSubmit={(event) => {
-          event.preventDefault()
-          void logIn()
+          event.preventDefault();
+          void logIn();
         }}
       >
         <Field
@@ -122,14 +129,14 @@ export function Login({
         {error?.wait ? text.waitGetsLonger : !newUser && text.noAccount}
       </p>
     </LoginLayout>
-  )
+  );
 }
 
 export function ForgotPassword({ canEmail }: { canEmail: boolean }) {
-  const text = useWords(words)
-  const [email, setEmail] = useState('')
-  const [sent, setSent] = useState(false)
-  const { busy, run, problem } = useTask()
+  const text = useWords(words);
+  const [email, setEmail] = useState('');
+  const [sent, setSent] = useState(false);
+  const { busy, run, problem } = useTask();
 
   if (sent) {
     return (
@@ -140,23 +147,25 @@ export function ForgotPassword({ canEmail }: { canEmail: boolean }) {
         </div>
         <BackToLogin />
       </LoginLayout>
-    )
+    );
   }
   if (!canEmail) {
     return (
       <LoginLayout title={text.newPasswordTitle} intro={text.cannotEmail}>
         <BackToLogin />
       </LoginLayout>
-    )
+    );
   }
   return (
     <LoginLayout title={text.newPasswordTitle} intro={text.newPasswordIntro}>
       <form
         className={loginForm}
         onSubmit={async (event) => {
-          event.preventDefault()
-          const ask = () => api('/auth/request-password-reset', { json: { email } })
-          if (await run(ask)) setSent(true)
+          event.preventDefault();
+          const ask = () => api('/auth/request-password-reset', { json: { email } });
+          if (await run(ask)) {
+            setSent(true);
+          }
         }}
       >
         <Field
@@ -176,5 +185,5 @@ export function ForgotPassword({ canEmail }: { canEmail: boolean }) {
       </form>
       <BackToLogin />
     </LoginLayout>
-  )
+  );
 }

@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function segments(db: Kysely<unknown>) {
   await sql`
@@ -21,9 +21,9 @@ export async function segments(db: Kysely<unknown>) {
       with_phone int not null default 0,
       joined int not null default 0,
       "left" int not null default 0
-    )`.execute(db)
+    )`.execute(db);
   // The command also takes a name, so it has to mean one segment.
-  await sql`create unique index on segments (lower(name))`.execute(db)
+  await sql`create unique index on segments (lower(name))`.execute(db);
 
   // Who is in it now.
   await sql`
@@ -32,8 +32,8 @@ export async function segments(db: Kysely<unknown>) {
       contact_id uuid not null references contacts on delete cascade,
       joined_at timestamptz not null default clock_timestamp(),
       primary key (segment_id, contact_id)
-    )`.execute(db)
-  await sql`create index on segment_members (contact_id)`.execute(db)
+    )`.execute(db);
+  await sql`create index on segment_members (contact_id)`.execute(db);
 
   // Who someone added or removed by hand. That counts more than the rules.
   await sql`
@@ -44,9 +44,9 @@ export async function segments(db: Kysely<unknown>) {
       chosen_by uuid references users on delete set null,
       chosen_at timestamptz not null default clock_timestamp(),
       primary key (segment_id, contact_id)
-    )`.execute(db)
-  await sql`create index on segment_choices (contact_id)`.execute(db)
-  await sql`create index on segment_choices (chosen_by)`.execute(db)
+    )`.execute(db);
+  await sql`create index on segment_choices (contact_id)`.execute(db);
+  await sql`create index on segment_choices (chosen_by)`.execute(db);
 
   // How many people were in it, every time that this changed. It does not say who.
   await sql`
@@ -57,5 +57,5 @@ export async function segments(db: Kysely<unknown>) {
       joined int not null,
       "left" int not null,
       primary key (segment_id, at)
-    )`.execute(db)
+    )`.execute(db);
 }

@@ -1,4 +1,4 @@
-import { plural } from '@vocator/ui-kit'
+import { plural } from '@vocator/ui-kit';
 
 const en = {
   entries: 'Entries',
@@ -32,7 +32,8 @@ const en = {
     'After this time, the command form:entry:clean-up deletes the entries of this form for good. What they changed in contacts stays. Suspected spam goes after 30 days at the latest.',
   keepFor: 'Delete entries',
   keepAlways: 'Never',
-  keepDays: (count: number) => plural('en', count, { one: 'After 1 day', other: `After ${count} days` }),
+  keepDays: (count: number) =>
+    plural('en', count, { one: 'After 1 day', other: `After ${count} days` }),
   keepDone: 'How long entries stay is saved',
   save: 'Save',
 
@@ -99,12 +100,13 @@ const en = {
 
   // In a test of an email
   answersOf: 'Answers of a form',
-  answersOfHint: 'For merge tags such as {{entry:course}}. Choose a form to use the answers of a real entry.',
+  answersOfHint:
+    'For merge tags such as {{entry:course}}. Choose a form to use the answers of a real entry.',
   examples: 'Examples',
   oneEntry: 'Entry',
   oneEntryHint: 'The newest entries come first. Type a word of an answer to find another one.',
   findEntry: 'Choose an entry',
-}
+};
 
 const nl: typeof en = {
   entries: 'Inzendingen',
@@ -149,11 +151,18 @@ const nl: typeof en = {
       one: 'In het bestand staat de ene inzending die je nu in de lijst ziet.',
       other: `In het bestand staan de ${shown} inzendingen die je nu in de lijst ziet.`,
     }),
-  exportHint: 'In de tijdlijn van elk contact komt te staan dat je de antwoorden hebt geëxporteerd.',
+  exportHint:
+    'In de tijdlijn van elk contact komt te staan dat je de antwoorden hebt geëxporteerd.',
   download: (count, shown) =>
-    plural('nl', count, { one: '1 inzending downloaden', other: `${shown} inzendingen downloaden` }),
+    plural('nl', count, {
+      one: '1 inzending downloaden',
+      other: `${shown} inzendingen downloaden`,
+    }),
   downloadReason: (count, shown) =>
-    plural('nl', count, { one: '1 inzending te downloaden', other: `${shown} inzendingen te downloaden` }),
+    plural('nl', count, {
+      one: '1 inzending te downloaden',
+      other: `${shown} inzendingen te downloaden`,
+    }),
 
   sentAt: 'Verstuurd',
   contact: 'Contact',
@@ -191,7 +200,8 @@ const nl: typeof en = {
   notSpam: 'Geen spam',
   notSpamDone: 'De inzending is geen spam meer',
   notSpamTitle: 'Deze inzending is geen spam',
-  notSpamText: 'De inzending krijgt een contact, en wat het formulier na het versturen doet, gebeurt nu.',
+  notSpamText:
+    'De inzending krijgt een contact, en wat het formulier na het versturen doet, gebeurt nu.',
   startsCampaigns: 'De campagnes van dit formulier starten',
   startsCampaignsHint: 'Zoals bij elke andere inzending.',
   endsSpam: 'De route voor vermoedelijke spam beëindigen',
@@ -203,11 +213,13 @@ const nl: typeof en = {
   deleted: 'De inzending is verwijderd',
 
   answersOf: 'Antwoorden van een formulier',
-  answersOfHint: 'Voor merge tags zoals {{entry:course}}. Kies een formulier om de antwoorden van een echte inzending te gebruiken.',
+  answersOfHint:
+    'Voor merge tags zoals {{entry:course}}. Kies een formulier om de antwoorden van een echte inzending te gebruiken.',
   examples: 'Voorbeelden',
   oneEntry: 'Inzending',
-  oneEntryHint: 'De nieuwste inzendingen staan bovenaan. Typ een woord uit een antwoord om een andere te vinden.',
+  oneEntryHint:
+    'De nieuwste inzendingen staan bovenaan. Typ een woord uit een antwoord om een andere te vinden.',
   findEntry: 'Kies een inzending',
-}
+};
 
-export const entryWords = { en, nl }
+export const entryWords = { en, nl };

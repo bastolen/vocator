@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 jobs:
-  # These take a minute, and the tests about sixteen, so the tests only start when these pass.
+  # These take a few minutes, and the tests about sixteen, so the tests only start when these pass.
   checks:
     name: Static checks
     runs-on: ubuntu-latest
@@ -75,6 +75,12 @@ jobs:
 
       - name: Type-check
         run: pnpm typecheck
+
+      - name: Lint (ESLint and Stylelint)
+        run: pnpm lint
+
+      - name: Check formatting
+        run: pnpm format:check
 
       - name: Build
         run: pnpm build

@@ -1,5 +1,7 @@
-import { EnvelopeSimpleIcon, PlusIcon } from '@phosphor-icons/react'
-import { useApi, useUser } from '@vocator/plugin-kit/screen'
+import { EnvelopeSimpleIcon, PlusIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+
+import { useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -12,45 +14,45 @@ import {
   TextLink,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import type { EmailKind } from '../../../server/src/unsubscribing.ts'
-import { usePhone } from '../use-phone.ts'
-import { useWhen } from '../when.ts'
-import { words } from '../words.ts'
-import { EmailMenu } from './email-menu.tsx'
-import { NewEmail } from './new-email.tsx'
-import { emailWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import type { EmailKind } from '../../../server/src/unsubscribing.ts';
+import { usePhone } from '../use-phone.ts';
+import { useWhen } from '../when.ts';
+import { words } from '../words.ts';
+import { EmailMenu } from './email-menu.tsx';
+import { NewEmail } from './new-email.tsx';
+import { emailWords } from './words.ts';
 
 interface Row {
-  id: string
-  name: string
-  kind: EmailKind
-  changedAt: string
+  id: string;
+  name: string;
+  kind: EmailKind;
+  changedAt: string;
   /** Empty when that person is deleted. */
-  changedBy: string | null
+  changedBy: string | null;
   /** The number of the newest version. */
-  version: number | null
+  version: number | null;
   /** Whether the draft is different from it. */
-  changed: boolean
+  changed: boolean;
 }
 
 export function EmailsPage() {
-  const text = useWords(emailWords)
-  const own = useWords(words)
-  const phone = usePhone()
-  const when = useWhen()
-  const me = useUser()
-  const emails = useApi<Row[]>('/emails')
-  const [making, setMaking] = useState(false)
-  const mayEdit = me.may('emails.edit')
+  const text = useWords(emailWords);
+  const own = useWords(words);
+  const phone = usePhone();
+  const when = useWhen();
+  const me = useUser();
+  const emails = useApi<Row[]>('/emails');
+  const [making, setMaking] = useState(false);
+  const mayEdit = me.may('emails.edit');
   const make = (
     <Button icon={PlusIcon} onClick={() => setMaking(true)}>
       {text.newEmail}
     </Button>
-  )
+  );
   const lastChange = ({ changedAt, changedBy }: Row) =>
-    text.by(when.moment(changedAt, phone), `\u2068${changedBy ?? text.someone}\u2069`)
+    text.by(when.moment(changedAt, phone), `\u2068${changedBy ?? text.someone}\u2069`);
   return (
     <Page
       title={own.emails}
@@ -126,18 +128,20 @@ export function EmailsPage() {
       </Content>
       {making && <NewEmail onClose={() => setMaking(false)} />}
     </Page>
-  )
+  );
 }
 
 /** Whether an email is published, and whether the draft went on since. */
 export function State({ version, changed }: Pick<Row, 'version' | 'changed'>) {
-  const text = useWords(emailWords)
-  const { number } = useLanguage()
-  if (!version) return <Status tone="draft">{text.notPublished}</Status>
-  const shown = number(version)
+  const text = useWords(emailWords);
+  const { number } = useLanguage();
+  if (!version) {
+    return <Status tone="draft">{text.notPublished}</Status>;
+  }
+  const shown = number(version);
   return changed ? (
     <Status tone="draft">{text.changedSince(shown)}</Status>
   ) : (
     <Status tone="good">{text.isPublished(shown)}</Status>
-  )
+  );
 }

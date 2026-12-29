@@ -1,5 +1,6 @@
-import { SearchField } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { SearchField } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Searches the list below it while you type.
@@ -10,8 +11,8 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Fields/SearchField',
   component: SearchField,
-})
+});
 
 export const Examples = meta.story(function Example() {
-  return <SearchField label="Search contacts" placeholder="Name, email or city" />
-})
+  return <SearchField label="Search contacts" placeholder="Name, email or city" />;
+});

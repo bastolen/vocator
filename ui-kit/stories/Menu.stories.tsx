@@ -1,7 +1,9 @@
-import { CopyIcon, DotsThreeIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react'
-import { Button, IconButton, Menu } from '@vocator/ui-kit'
-import { expect, screen, waitFor } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
+import { CopyIcon, DotsThreeIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react';
+import { expect, screen, waitFor } from 'storybook/test';
+
+import { Button, IconButton, Menu } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * A list of actions behind a button.
@@ -22,7 +24,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Overlays/Menu',
   component: Menu,
-})
+});
 
 export const Examples = meta.story({
   render: function Example() {
@@ -36,27 +38,27 @@ export const Examples = meta.story({
           { label: 'Delete segment', icon: TrashIcon, danger: true, onSelect() {} },
         ]}
       />
-    )
+    );
   },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'More' }))
-    await expect(await screen.findByText('Rename')).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: 'More' }));
+    await expect(await screen.findByText('Rename')).toBeVisible();
   },
-})
+});
 
 export const WithTheKeyboard = Examples.extend({
   tags: ['!autodocs'],
   play: async ({ canvas, userEvent }) => {
-    const button = canvas.getByRole('button', { name: 'More' })
-    button.focus()
-    await userEvent.keyboard('{Enter}')
-    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Rename' })).toHaveFocus())
-    await userEvent.keyboard('{ArrowDown}')
-    await expect(screen.getByRole('menuitem', { name: 'Make a copy' })).toHaveFocus()
-    await userEvent.keyboard('{Enter}')
-    await waitFor(() => expect(button).toHaveFocus())
+    const button = canvas.getByRole('button', { name: 'More' });
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(screen.getByRole('menuitem', { name: 'Rename' })).toHaveFocus());
+    await userEvent.keyboard('{ArrowDown}');
+    await expect(screen.getByRole('menuitem', { name: 'Make a copy' })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    await waitFor(() => expect(button).toHaveFocus());
   },
-})
+});
 
 export const WithParts = meta.story({
   render: function Example() {
@@ -81,23 +83,23 @@ export const WithParts = meta.story({
           { label: 'First name', onSelect() {} },
         ]}
       />
-    )
+    );
   },
   play: async ({ canvas, userEvent }) => {
-    const button = canvas.getByRole('button', { name: 'Add a field' })
-    button.focus()
-    await userEvent.keyboard('{Enter}')
-    const item = (name: string) => screen.getByRole('menuitem', { name })
-    await waitFor(() => expect(item('Answers of a form')).toHaveFocus())
-    const isRtl = getComputedStyle(button).direction === 'rtl'
-    const [into, back] = isRtl ? ['{ArrowLeft}', '{ArrowRight}'] : ['{ArrowRight}', '{ArrowLeft}']
-    await userEvent.keyboard(into!)
-    await expect(item('Brochure')).toHaveFocus()
-    await userEvent.keyboard('{ArrowDown}{Enter}')
-    await expect(item('Which day?')).toHaveFocus()
-    await userEvent.keyboard(back!)
-    await expect(item('Open day')).toHaveFocus()
-    await userEvent.click(item('Back from Answers of a form'))
-    await expect(item('Answers of a form')).toHaveFocus()
+    const button = canvas.getByRole('button', { name: 'Add a field' });
+    button.focus();
+    await userEvent.keyboard('{Enter}');
+    const item = (name: string) => screen.getByRole('menuitem', { name });
+    await waitFor(() => expect(item('Answers of a form')).toHaveFocus());
+    const isRtl = getComputedStyle(button).direction === 'rtl';
+    const [into, back] = isRtl ? ['{ArrowLeft}', '{ArrowRight}'] : ['{ArrowRight}', '{ArrowLeft}'];
+    await userEvent.keyboard(into!);
+    await expect(item('Brochure')).toHaveFocus();
+    await userEvent.keyboard('{ArrowDown}{Enter}');
+    await expect(item('Which day?')).toHaveFocus();
+    await userEvent.keyboard(back!);
+    await expect(item('Open day')).toHaveFocus();
+    await userEvent.click(item('Back from Answers of a form'));
+    await expect(item('Answers of a form')).toHaveFocus();
   },
-})
+});

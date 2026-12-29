@@ -1,14 +1,16 @@
-import { LinkBreakIcon, PencilSimpleIcon } from '@phosphor-icons/react'
-import { useUser } from '@vocator/plugin-kit/screen'
-import { Button, IconButton, useWords } from '@vocator/ui-kit'
+import { LinkBreakIcon, PencilSimpleIcon } from '@phosphor-icons/react';
+
+import { useUser } from '@vocator/plugin-kit/screen';
+import { Button, IconButton, useWords } from '@vocator/ui-kit';
+
 import {
   expand,
   leavesOf,
   textOf,
   type PatternBlock as Pattern,
-} from '../../../server/src/email-content.ts'
-import { AnyBlock, Frame, type Tools } from '../emails/block.tsx'
-import { patternWords } from './words.ts'
+} from '../../../server/src/email-content.ts';
+import { AnyBlock, Frame, type Tools } from '../emails/block.tsx';
+import { patternWords } from './words.ts';
 
 /** What is in a synced pattern, as the email shows it. Nobody can change it here. */
 export function PatternBlock({
@@ -16,13 +18,13 @@ export function PatternBlock({
   label,
   tools,
 }: {
-  block: Pattern
-  label: string
-  tools: Tools
+  block: Pattern;
+  label: string;
+  tools: Tools;
 }) {
-  const text = useWords(patternWords)
-  const { may } = useUser()
-  const pattern = tools.patterns.get(block.pattern)
+  const text = useWords(patternWords);
+  const { may } = useUser();
+  const pattern = tools.patterns.get(block.pattern);
   if (!pattern) {
     return (
       <Frame block={block} label={label} tools={tools} settings={<p>{text.gone}</p>}>
@@ -30,18 +32,18 @@ export function PatternBlock({
           {tools.patterns.has(block.pattern) ? text.gone : text.loading}
         </p>
       </Frame>
-    )
+    );
   }
-  const { id, name, blocks } = pattern
-  const inside = expand([block], new Map([[id, blocks]]))
+  const { id, name, blocks } = pattern;
+  const inside = expand([block], new Map([[id, blocks]]));
   const words = leavesOf(inside).map((leaf) =>
     textOf(leaf)
       .map((part) => (part.type === 'text' ? part.text : part.fallback))
       .join(''),
-  )
-  const mayEdit = may('patterns.edit')
-  const page = `/patterns/${id}`
-  const detach = () => tools.detach(block.id)
+  );
+  const mayEdit = may('patterns.edit');
+  const page = `/patterns/${id}`;
+  const detach = () => tools.detach(block.id);
   return (
     <Frame
       block={block}
@@ -78,7 +80,7 @@ export function PatternBlock({
         ))}
       </div>
     </Frame>
-  )
+  );
 }
 
 /** The tools of blocks that only show how they look. */
@@ -89,4 +91,4 @@ const still: Partial<Tools> = {
   several: new Set(),
   errorOf: () => [],
   change: () => {},
-}
+};

@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function duplicateRules(db: Kysely<unknown>) {
   await sql`
@@ -14,7 +14,7 @@ export async function duplicateRules(db: Kysely<unknown>) {
       checked boolean not null default false,
       -- The country for phone numbers without one, when the rule went through the contacts.
       country text
-    )`.execute(db)
+    )`.execute(db);
 
   // Contacts with a key in common can be the same by a rule. It is a hash, so nobody can read the
   // values in it, also not of a sensitive field.
@@ -24,8 +24,8 @@ export async function duplicateRules(db: Kysely<unknown>) {
       key bytea not null,
       contact_id uuid not null references contacts on delete cascade,
       primary key (rule_id, key, contact_id)
-    )`.execute(db)
-  await sql`create index on contact_match_keys (contact_id)`.execute(db)
+    )`.execute(db);
+  await sql`create index on contact_match_keys (contact_id)`.execute(db);
 
   await sql`
     create table possible_duplicates (
@@ -40,19 +40,19 @@ export async function duplicateRules(db: Kysely<unknown>) {
       primary key (contact_id, other_id),
       -- Each pair is in it once.
       check (contact_id < other_id)
-    )`.execute(db)
-  await sql`create index on possible_duplicates (other_id)`.execute(db)
-  await sql`create index on possible_duplicates (found_at desc) where not different`.execute(db)
+    )`.execute(db);
+  await sql`create index on possible_duplicates (other_id)`.execute(db);
+  await sql`create index on possible_duplicates (found_at desc) where not different`.execute(db);
   await sql`
     create index on possible_duplicates (contact_id)
-    where reasons = '{}' and not different`.execute(db)
+    where reasons = '{}' and not different`.execute(db);
 
   // Contacts that changed, also when a plugin did it. Vocator looks for their duplicates soon after.
   await sql`
     create table contacts_to_check (
       contact_id uuid primary key references contacts on delete cascade,
       since timestamptz not null default now()
-    )`.execute(db)
+    )`.execute(db);
   await sql`
     create function check_contact_later() returns trigger language plpgsql as $$
     begin
@@ -60,11 +60,11 @@ export async function duplicateRules(db: Kysely<unknown>) {
       insert into contacts_to_check (contact_id) values (new.id)
       on conflict (contact_id) do update set since = now();
       return null;
-    end $$`.execute(db)
+    end $$`.execute(db);
   await sql`
     create trigger contacts_check_later
       after insert or update of email, external_id, first_name, last_name, phone, fields on contacts
-      for each row execute function check_contact_later()`.execute(db)
+      for each row execute function check_contact_later()`.execute(db);
   // Of a key that more than 21 contacts share, nobody is shown. When it drops to 21, that is 20 others
   // for each of them, so Vocator looks at them again.
   await sql`
@@ -87,11 +87,11 @@ export async function duplicateRules(db: Kysely<unknown>) {
       for key share skip locked
       on conflict (contact_id) do nothing;
       return null;
-    end $$`.execute(db)
+    end $$`.execute(db);
   await sql`
     create trigger contact_match_keys_check_smaller_groups after delete on contact_match_keys
       referencing old table as gone
-      for each statement execute function check_smaller_groups()`.execute(db)
+      for each statement execute function check_smaller_groups()`.execute(db);
   // A field that becomes unique makes new duplicates, and one that stops being unique takes them away.
   await sql`
     create function check_field_later() returns trigger language plpgsql as $$
@@ -100,35 +100,35 @@ export async function duplicateRules(db: Kysely<unknown>) {
       select id from contacts where fields ? new.name order by id
       on conflict (contact_id) do update set since = now();
       return null;
-    end $$`.execute(db)
+    end $$`.execute(db);
   await sql`
     create trigger contact_fields_check_later after update on contact_fields
       for each row when (
         old.is_unique <> new.is_unique
         or (new.is_unique and old.deleted_at is distinct from new.deleted_at)
       )
-      execute function check_field_later()`.execute(db)
+      execute function check_field_later()`.execute(db);
   await sql`
     insert into contacts_to_check (contact_id)
     select id from contacts where exists (
       select from contact_fields where is_unique and deleted_at is null and contacts.fields ? name
-    )`.execute(db)
+    )`.execute(db);
 
   // When it is not clear who new details are about, Vocator adds a contact that can share the email
   // address without an external ID. That only counts for the contact that was added last of the two, and
   // as long as it keeps the address.
   await sql`
-    alter table contacts add column shares_email boolean not null default false`.execute(db)
+    alter table contacts add column shares_email boolean not null default false`.execute(db);
   await sql`
     create function forget_shared_email() returns trigger language plpgsql as $$
     begin
       new.shares_email := false;
       return new;
-    end $$`.execute(db)
+    end $$`.execute(db);
   await sql`
     create trigger contacts_forget_shared_email before update of email on contacts
       for each row when (old.email is distinct from new.email)
-      execute function forget_shared_email()`.execute(db)
+      execute function forget_shared_email()`.execute(db);
   await sql`
     create or replace function check_shared_email() returns trigger language plpgsql as $$
     begin
@@ -143,12 +143,12 @@ export async function duplicateRules(db: Kysely<unknown>) {
           constraint = 'contacts_shared_email';
       end if;
       return null;
-    end $$`.execute(db)
+    end $$`.execute(db);
 
   // The rules to begin with. People can change and delete them.
   await sql`
     insert into duplicate_rules (position, action, fields) values
-      (1, 'show', '[{ "name": "phone", "match": "phone", "emptyIsSame": false }]')`.execute(db)
+      (1, 'show', '[{ "name": "phone", "match": "phone", "emptyIsSame": false }]')`.execute(db);
   await sql`
     insert into duplicate_rules (position, action, fields)
     select 2, 'show', '[
@@ -158,5 +158,5 @@ export async function duplicateRules(db: Kysely<unknown>) {
     ]'
     from contact_fields where name = 'birthdate' and type = 'date' and deleted_at is null`.execute(
     db,
-  )
+  );
 }

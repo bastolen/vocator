@@ -1,7 +1,9 @@
-import { Button, Dialog, useWords } from '@vocator/ui-kit'
-import { useState, type ReactNode } from 'react'
-import { createPortal } from 'react-dom'
-import { words } from '../words.ts'
+import { useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+
+import { Button, Dialog, useWords } from '@vocator/ui-kit';
+
+import { words } from '../words.ts';
 
 /**
  * Next to the form there is little room, so what someone hardly ever changes is in a dialog. Every change
@@ -19,21 +21,21 @@ export function MoreDialog({
   children,
 }: {
   /** Above the button. */
-  label?: ReactNode
+  label?: ReactNode;
   /** To put the focus on the button when something in the dialog is wrong. */
-  name?: string
+  name?: string;
   /** What is in there now. */
-  about?: ReactNode
-  error?: string
-  button: string
-  title?: string
-  intro?: string
-  large?: boolean
-  children: ReactNode
+  about?: ReactNode;
+  error?: string;
+  button: string;
+  title?: string;
+  intro?: string;
+  large?: boolean;
+  children: ReactNode;
 }) {
-  const { done } = useWords(words)
-  const [open, setOpen] = useState(false)
-  const onClose = () => setOpen(false)
+  const { done } = useWords(words);
+  const [open, setOpen] = useState(false);
+  const onClose = () => setOpen(false);
   return (
     <div className="flex flex-col gap-2">
       {label && <span className="font-semibold">{label}</span>}
@@ -67,5 +69,5 @@ export function MoreDialog({
           document.body,
         )}
     </div>
-  )
+  );
 }

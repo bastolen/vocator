@@ -1,12 +1,14 @@
-import type { ApiApp, ApiRequest, ApiSchema, Database, User } from '@vocator/plugin-kit/server'
-import { sql, type Kysely } from 'kysely'
-import { z } from 'zod'
-import { refuse, type ApiErrorCode } from './api-errors.ts'
-import { apiRequest, pageOf, Page, readCursor, type ApiTools } from './api-request.ts'
-import { Email } from './auth.ts'
-import { byApp } from './by.ts'
-import { addEvent, type ContactChanges } from './contact-events.ts'
-import { maySeeSensitive, readFields, visibleValues, type ContactField } from './contact-fields.ts'
+import { sql, type Kysely } from 'kysely';
+import { z } from 'zod';
+
+import type { ApiApp, ApiRequest, ApiSchema, Database } from '@vocator/plugin-kit/server';
+
+import { refuse, type ApiErrorCode } from './api-errors.ts';
+import { apiRequest, pageOf, Page, readCursor, type ApiTools } from './api-request.ts';
+import { Email } from './auth.ts';
+import { byApp } from './by.ts';
+import { addEvent, type ContactChanges } from './contact-events.ts';
+import { maySeeSensitive, readFields, visibleValues, type ContactField } from './contact-fields.ts';
 import {
   Change,
   changeContact,
@@ -16,26 +18,26 @@ import {
   lockFields,
   noContact,
   tagsOf,
-} from './contacts.ts'
-import { hiddenReasons } from './duplicates-routes.ts'
-import { checkChanged, findDuplicates, lockDuplicates, readRules } from './duplicates.ts'
-import { exactly } from './exactly.ts'
-import type { FieldValue } from './field-types.ts'
-import { findIn, saveContact } from './save-contact.ts'
-import type { SegmentMove } from './segment-uses.ts'
-import { Note, visibleKinds, withoutHidden } from './timeline.ts'
-import { setContactable } from './unsubscribing.ts'
+} from './contacts.ts';
+import { hiddenReasons } from './duplicates-routes.ts';
+import { checkChanged, findDuplicates, lockDuplicates, readRules } from './duplicates.ts';
+import { exactly } from './exactly.ts';
+import type { FieldValue } from './field-types.ts';
+import { findIn, saveContact } from './save-contact.ts';
+import type { SegmentMove } from './segment-uses.ts';
+import { Note, visibleKinds, withoutHidden } from './timeline.ts';
+import { setContactable } from './unsubscribing.ts';
 
 /** How many contacts an app can send at once. */
-const mostAtOnce = 100
+const mostAtOnce = 100;
 
-const Id = z.object({ id: z.uuid().describe('The ID of the contact in Vocator.') })
-const OneNote = Id.extend({ note: z.uuid().describe('The ID of the note.') })
-const Time = z.iso.datetime()
+const Id = z.object({ id: z.uuid().describe('The ID of the contact in Vocator.') });
+const OneNote = Id.extend({ note: z.uuid().describe('The ID of the note.') });
+const Time = z.iso.datetime();
 
-const Value = z.union([z.string(), z.number(), z.boolean(), z.array(z.string())])
+const Value = z.union([z.string(), z.number(), z.boolean(), z.array(z.string())]);
 /** In the description of an installation, this becomes the list of its own fields. */
-const contactFields = { 'x-contact-fields': true }
+const contactFields = { 'x-contact-fields': true };
 
 export const Contact = z.object({
   id: z.uuid().describe('The ID in Vocator.'),
@@ -58,17 +60,19 @@ export const Contact = z.object({
     .describe('The names of sensitive fields that the app may not see, also when they are empty.'),
   createdAt: Time,
   changedAt: Time.describe('When the details, tags or owner last changed.'),
-  activeAt: Time.nullable().describe('When the contact last did something, such as opening an email.'),
+  activeAt: Time.nullable().describe(
+    'When the contact last did something, such as opening an email.',
+  ),
   unsubscribedAt: Time.nullable().describe('Since when this person gets no marketing emails.'),
   unsubscribedReason: z.string().nullable().describe('Why, if someone said so.'),
   blockedAt: Time.nullable().describe(
     'Since when this person is on do not contact, and gets no emails at all.',
   ),
   bouncedAt: Time.nullable().describe('Since when emails do not arrive at the address.'),
-})
+});
 
-const optional = (most: number) => z.string().max(most).nullable().optional()
-const tagNames = z.array(z.string().max(60)).max(100).optional()
+const optional = (most: number) => z.string().max(most).nullable().optional();
+const tagNames = z.array(z.string().max(60)).max(100).optional();
 
 /** What is left out stays, and an empty value clears it. The rules for each value come after this. */
 const Details = z.strictObject({
@@ -84,12 +88,12 @@ const Details = z.strictObject({
     .optional()
     .meta(contactFields)
     .describe('The contact fields by name.'),
-})
+});
 const reason = z
   .string()
   .max(500)
   .optional()
-  .describe('Why, for in the timeline. Needed for `false`.')
+  .describe('Why, for in the timeline. Needed for `false`.');
 export const SentContact = Details.extend({
   unsubscribed: z
     .literal(true)
@@ -102,7 +106,7 @@ export const SentContact = Details.extend({
     .uuid()
     .optional()
     .describe('The ID in Vocator, when you know it. Without it, Vocator looks who it is.'),
-})
+});
 
 /**
  * One mistake does not stop the others, so each contact is checked on its own later. The description
@@ -113,26 +117,33 @@ const SentContacts: ApiSchema<{ contacts: Record<string, unknown>[] }> = {
     validate: z.strictObject({
       contacts: z.array(z.record(z.string(), z.unknown())).min(1).max(mostAtOnce),
     })['~standard'].validate,
-    jsonSchema: z.strictObject({ contacts: z.array(SentContact).min(1).max(mostAtOnce) })['~standard']
-      .jsonSchema,
+    jsonSchema: z.strictObject({ contacts: z.array(SentContact).min(1).max(mostAtOnce) })[
+      '~standard'
+    ].jsonSchema,
   },
-}
+};
 
 const possibleDuplicates = z
   .array(z.uuid())
   .optional()
   .describe(
     'The IDs of contacts that may be the same person. Only for an app that may see contacts.',
-  )
+  );
 const Result = z.object({
   status: z.enum(['added', 'updated', 'refused']),
   id: z.uuid().optional().describe('The ID in Vocator. Not there when nobody was found or added.'),
   possibleDuplicates,
-  problem: z.string().optional().describe('Why it was refused. The page about errors has them all.'),
-  field: z.string().optional().describe('What the problem is about, such as `email` or `fields.age`.'),
+  problem: z
+    .string()
+    .optional()
+    .describe('Why it was refused. The page about errors has them all.'),
+  field: z
+    .string()
+    .optional()
+    .describe('What the problem is about, such as `email` or `fields.age`.'),
   detail: z.string().optional().describe('The problem in English.'),
-})
-type Result = z.infer<typeof Result>
+});
+type Result = z.infer<typeof Result>;
 
 const Wanted = z
   .strictObject({
@@ -142,7 +153,7 @@ const Wanted = z
   })
   .refine((given) => Object.values(given).filter(Boolean).length === 1, {
     message: 'Give one of these: id, externalId or email.',
-  })
+  });
 
 const By = z
   .object({
@@ -151,9 +162,9 @@ const By = z
     user: z.string().optional().describe('The user that the app did it for, with OAuth.'),
   })
   .nullable()
-  .describe('Who did it. Empty when it happened by itself, or when the contact did it.')
+  .describe('Who did it. Empty when it happened by itself, or when the contact did it.');
 
-const AnyValue = Value.nullable()
+const AnyValue = Value.nullable();
 const Event = z.object({
   id: z.uuid(),
   at: Time,
@@ -180,7 +191,7 @@ const Event = z.object({
   what: z.string().nullable().describe('What an event of a plugin is about.'),
   detail: z.string().nullable().describe('More about an event of a plugin.'),
   why: z.string().nullable().describe('What caused an event of a plugin, in a few words.'),
-})
+});
 
 const SavedNote = z.object({
   id: z.uuid(),
@@ -188,8 +199,8 @@ const SavedNote = z.object({
   by: By,
   createdAt: Time,
   changedAt: Time.nullable(),
-})
-const NoteText = z.strictObject({ text: z.string().min(1).max(10_000) })
+});
+const NoteText = z.strictObject({ text: z.string().min(1).max(10_000) });
 
 const example = {
   contact: {
@@ -208,9 +219,9 @@ const example = {
     createdAt: '2027-02-02T11:05:21.310Z',
     changedAt: null,
   },
-}
+};
 
-export const contactExample = example.contact
+export const contactExample = example.contact;
 
 /** What other systems can do with contacts. */
 export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
@@ -228,7 +239,7 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     answer: pageOf(Contact),
     example: { answer: { data: [example.contact], next: null } },
     async run({ app, db, query: { changedSince, after } }) {
-      const from = readCursor(after, z.tuple([z.iso.datetime(), z.uuid()]))
+      const from = readCursor(after, z.tuple([z.iso.datetime(), z.uuid()]));
       const rows = await readContacts(db, app)
         .where('known', '=', true)
         .$if(changedSince !== undefined, (query) =>
@@ -242,11 +253,15 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
         .orderBy('contacts.changedAt')
         .orderBy('contacts.id')
         .limit(tools.pageSize + 1)
-        .execute()
-      const fields = await readFields(db)
-      return tools.page(rows, '/contacts', { changedSince }, ({ exactly, id }) => [exactly, id], (row) =>
-        toContact(row, fields, app),
-      )
+        .execute();
+      const fields = await readFields(db);
+      return tools.page(
+        rows,
+        '/contacts',
+        { changedSince },
+        ({ exactly, id }) => [exactly, id],
+        (row) => toContact(row, fields, app),
+      );
     },
   }),
 
@@ -261,17 +276,15 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     async run({ app, db, body: { id, externalId, email } }) {
       const ids = id
         ? [await currentId(db, id)]
-        : externalId && (await findIn(db).byExternalId(externalId)).map(({ id }) => id)
+        : externalId && (await findIn(db).byExternalId(externalId)).map(({ id }) => id);
       const rows = await readContacts(db, app)
-        .$if(Boolean(ids), (query) => 
-          query.where(sql<boolean>`contacts.id = any(${ids}::uuid[])`),
-        )
+        .$if(Boolean(ids), (query) => query.where(sql<boolean>`contacts.id = any(${ids}::uuid[])`))
         .$if(email !== undefined, (query) => query.where('contacts.email', '=', email!))
         .orderBy('contacts.id')
         .limit(tools.pageSize)
-        .execute()
-      const fields = await readFields(db)
-      return { data: rows.map((row) => toContact(row, fields, app)) }
+        .execute();
+      const fields = await readFields(db);
+      return { data: rows.map((row) => toContact(row, fields, app)) };
     },
   }),
 
@@ -284,16 +297,24 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     answer: Contact,
     example: { answer: example.contact },
     async run({ app, db, params }) {
-      const id = await currentId(db, params.id)
-      const row = await readContacts(db, app).where('contacts.id', '=', id).executeTakeFirst()
-      if (!row) throw noContact()
-      return toContact(row, await readFields(db), app)
+      const id = await currentId(db, params.id);
+      const row = await readContacts(db, app).where('contacts.id', '=', id).executeTakeFirst();
+      if (!row) {
+        throw noContact();
+      }
+      return toContact(row, await readFields(db), app);
     },
   }),
 
   'contacts.save': apiRequest({
     // Saving looks at each contact on its own.
-    ...{ method: 'POST', path: '/contacts', permission: 'contacts.edit', status: 200, reach: false },
+    ...{
+      method: 'POST',
+      path: '/contacts',
+      permission: 'contacts.edit',
+      status: 200,
+      reach: false,
+    },
     title: 'Add or update contacts',
     description:
       'Takes 1 to 100 contacts. You do not have to know who is in Vocator already: it looks for the ID, the external ID, unique fields and the email address, and then uses the duplicate rules. A mistake in one contact does not stop the others, so look at the `status` of each. The results are in the same order. What you leave out stays as it is, and `null` or an empty text clears a value.',
@@ -344,27 +365,38 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
       answer: { id: example.contact.id, possibleDuplicates: [] },
     },
     async run({ app, db, params, body: { unsubscribed, unsubscribedReason, ...body } }) {
-      const id = await currentId(db, params.id)
+      const id = await currentId(db, params.id);
       if (unsubscribed === false && !unsubscribedReason?.trim()) {
-        const errors = [{ field: 'unsubscribedReason', message: 'Fill in a reason.' }]
-        throw refuse('reason-needed', { errors })
+        const errors = [{ field: 'unsubscribedReason', message: 'Fill in a reason.' }];
+        throw refuse('reason-needed', { errors });
       }
-      const wrong = checkNames(body.fields, await readFields(db))
-      if (wrong) throw refuse('no-field', { errors: [{ field: wrong, message: 'Unknown' }] })
+      const wrong = checkNames(body.fields, await readFields(db));
+      if (wrong) {
+        throw refuse('no-field', { errors: [{ field: wrong, message: 'Unknown' }] });
+      }
       try {
-        await changeContact(db, id, Change.parse(body), byApp(app), tools)
+        await changeContact(db, id, Change.parse(body), byApp(app), tools);
       } catch (error) {
-        const { code, field, message } = error as { code?: string; field?: string; message: string }
-        if (field) Object.assign(error as object, { errors: [{ field: nameOf(code, field), message }] })
-        throw error
+        const { code, field, message } = error as {
+          code?: string;
+          field?: string;
+          message: string;
+        };
+        if (field) {
+          Object.assign(error as object, { errors: [{ field: nameOf(code, field), message }] });
+        }
+        throw error;
       }
       if (unsubscribed !== undefined) {
         await setContactable(
-          ...[db, id, unsubscribed ? 'unsubscribed' : 'subscribed'] as const,
+          ...([db, id, unsubscribed ? 'unsubscribed' : 'subscribed'] as const),
           because(app, unsubscribedReason),
-        )
+        );
       }
-      return { id, possibleDuplicates: await visibleDuplicates(db, id, app, await hiddenFor(db, app)) }
+      return {
+        id,
+        possibleDuplicates: await visibleDuplicates(db, id, app, await hiddenFor(db, app)),
+      };
     },
   }),
 
@@ -387,9 +419,9 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     answer: pageOf(Contact),
     example: { answer: { data: [example.contact], next: null } },
     async run({ app, db, params, query: { after } }) {
-      const id = await existing(db, params.id, app)
-      const [from] = readCursor(after, z.tuple([z.uuid()])) ?? []
-      const ids = (await visibleDuplicates(db, id, app, await hiddenFor(db, app))) ?? []
+      const id = await existing(db, params.id, app);
+      const [from] = readCursor(after, z.tuple([z.uuid()])) ?? [];
+      const ids = (await visibleDuplicates(db, id, app, await hiddenFor(db, app))) ?? [];
       const rows = ids.length
         ? await readContacts(db, app)
             .where('contacts.id', 'in', ids)
@@ -397,10 +429,16 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
             .orderBy('contacts.id')
             .limit(tools.pageSize + 1)
             .execute()
-        : []
-      const fields = await readFields(db)
-      const path = `/contacts/${id}/possible-duplicates`
-      return tools.page(rows, path, {}, ({ id }) => [id], (row) => toContact(row, fields, app))
+        : [];
+      const fields = await readFields(db);
+      const path = `/contacts/${id}/possible-duplicates`;
+      return tools.page(
+        rows,
+        path,
+        {},
+        ({ id }) => [id],
+        (row) => toContact(row, fields, app),
+      );
     },
   }),
 
@@ -418,7 +456,9 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
           {
             ...{ id: '0199f1c5-2c11-7d10-b1f4-9d0a5c7e3f21', at: '2027-02-02T11:05:21.310Z' },
             ...{ kind: 'contact.changed', by: { type: 'app', name: 'Webshop' } },
-            changes: [{ field: 'email', from: 'eva@old.example', to: 'eva@example.com', hidden: false }],
+            changes: [
+              { field: 'email', from: 'eva@old.example', to: 'eva@example.com', hidden: false },
+            ],
             ...{ addedTags: ['Newsletter'], removedTags: [], segment: null, note: null },
             ...{ what: null, detail: null, why: null },
           },
@@ -427,15 +467,19 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
       },
     },
     async run({ app, db, params, query: { after } }) {
-      const id = await existing(db, params.id, app)
+      const id = await existing(db, params.id, app);
       const rows = await readEvents(db, id, after, tools.pageSize)
         .where(await visibleKinds(db, app, tools.rules))
-        .execute()
-      const fields = await readFields(db)
-      const path = `/contacts/${id}/timeline`
-      return tools.page(rows, path, {}, ({ exactly, id }) => [exactly, id], (row) =>
-        toEvent(row, fields),
-      )
+        .execute();
+      const fields = await readFields(db);
+      const path = `/contacts/${id}/timeline`;
+      return tools.page(
+        rows,
+        path,
+        {},
+        ({ exactly, id }) => [exactly, id],
+        (row) => toEvent(row, fields),
+      );
     },
   }),
 
@@ -448,10 +492,12 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     answer: pageOf(SavedNote),
     example: { answer: { data: [example.note], next: null } },
     async run({ app, db, params, query: { after } }) {
-      const id = await existing(db, params.id, app)
-      const rows = await readEvents(db, id, after, tools.pageSize).where('kind', '=', 'note').execute()
-      const path = `/contacts/${id}/notes`
-      return tools.page(rows, path, {}, ({ exactly, id }) => [exactly, id], toNote)
+      const id = await existing(db, params.id, app);
+      const rows = await readEvents(db, id, after, tools.pageSize)
+        .where('kind', '=', 'note')
+        .execute();
+      const path = `/contacts/${id}/notes`;
+      return tools.page(rows, path, {}, ({ exactly, id }) => [exactly, id], toNote);
     },
   }),
 
@@ -465,11 +511,17 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     answer: SavedNote,
     example: { body: { text: example.note.text }, answer: example.note },
     async run({ app, db, params, body }) {
-      const { text: note } = Note.parse(body)
-      const contactId = await existing(db, params.id, app, 'contacts.edit')
-      const details = { app: { id: app.id, name: app.name } }
-      const id = await addEvent(db, { contactId, kind: 'note', note, details, userId: app.user?.id })
-      return toNote(await oneNote(db, id))
+      const { text: note } = Note.parse(body);
+      const contactId = await existing(db, params.id, app, 'contacts.edit');
+      const details = { app: { id: app.id, name: app.name } };
+      const id = await addEvent(db, {
+        contactId,
+        kind: 'note',
+        note,
+        details,
+        userId: app.user?.id,
+      });
+      return toNote(await oneNote(db, id));
     },
   }),
 
@@ -482,15 +534,15 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     answer: SavedNote,
     example: { body: { text: example.note.text }, answer: example.note },
     async run({ app, db, params, body }) {
-      const { text: note } = Note.parse(body)
-      await existing(db, params.id, app, 'contacts.edit')
-      const { id } = await ownNote(db, params, app)
+      const { text: note } = Note.parse(body);
+      await existing(db, params.id, app, 'contacts.edit');
+      const { id } = await ownNote(db, params, app);
       await db
         .updateTable('contactEvents')
         .set({ note, changedAt: sql`now()` })
         .where('id', '=', id)
-        .execute()
-      return toNote(await oneNote(db, id))
+        .execute();
+      return toNote(await oneNote(db, id));
     },
   }),
 
@@ -500,9 +552,9 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
     description: 'Deletes a note that this app wrote. This cannot be undone.',
     params: OneNote,
     async run({ app, db, params }) {
-      await existing(db, params.id, app, 'contacts.edit')
-      const { id } = await ownNote(db, params, app)
-      await db.deleteFrom('contactEvents').where('id', '=', id).execute()
+      await existing(db, params.id, app, 'contacts.edit');
+      const { id } = await ownNote(db, params, app);
+      await db.deleteFrom('contactEvents').where('id', '=', id).execute();
     },
   }),
 
@@ -522,21 +574,29 @@ export const contactRequests = (tools: ApiTools): Record<string, ApiRequest> => 
       },
     },
     async run({ db, query: { after } }) {
-      const [from] = readCursor(after, z.tuple([z.string()])) ?? []
+      const [from] = readCursor(after, z.tuple([z.string()])) ?? [];
       const rows = await db
         .selectFrom('tags')
         .select(['id', 'name'])
         .where((row) =>
-          row.exists(row.selectFrom('contactTags').whereRef('tagId', '=', 'tags.id').select('tagId')),
+          row.exists(
+            row.selectFrom('contactTags').whereRef('tagId', '=', 'tags.id').select('tagId'),
+          ),
         )
         .$if(from !== undefined, (query) => query.where(sql<boolean>`lower(name) > lower(${from})`))
         .orderBy((row) => row.fn('lower', ['name']))
         .limit(tools.pageSize + 1)
-        .execute()
-      return tools.page(rows, '/tags', {}, ({ name }) => [name], (tag) => tag)
+        .execute();
+      return tools.page(
+        rows,
+        '/tags',
+        {},
+        ({ name }) => [name],
+        (tag) => tag,
+      );
     },
   }),
-})
+});
 
 /** Those that the app may see. */
 export const readContacts = (db: Kysely<Database>, app: ApiApp) =>
@@ -546,12 +606,12 @@ export const readContacts = (db: Kysely<Database>, app: ApiApp) =>
     .select(contactColumns)
     .select(['unsubscribedAt', 'unsubscribedReason', 'blockedAt', 'bouncedAt'])
     .select(['contacts.changedAt', tagsOf, exactly('contacts.changedAt')])
-    .where(app.reach('contacts.view', 'contacts.ownerId'))
+    .where(app.reach('contacts.view', 'contacts.ownerId'));
 
-type Row = Awaited<ReturnType<ReturnType<typeof readContacts>['execute']>>[number]
+type Row = Awaited<ReturnType<ReturnType<typeof readContacts>['execute']>>[number];
 
 function toContact(row: Row, fields: ContactField[], app: ApiApp): z.infer<typeof Contact> {
-  const { id, email, externalId, firstName, lastName, phone, tags, ownerId, owner } = row
+  const { id, email, externalId, firstName, lastName, phone, tags, ownerId, owner } = row;
   return {
     ...{ id, email, externalId, firstName, lastName, phone, tags },
     owner: ownerId && owner !== null ? { id: ownerId, name: owner } : null,
@@ -566,12 +626,12 @@ function toContact(row: Row, fields: ContactField[], app: ApiApp): z.infer<typeo
     unsubscribedReason: row.unsubscribedReason,
     blockedAt: row.blockedAt?.toISOString() ?? null,
     bouncedAt: row.bouncedAt?.toISOString() ?? null,
-  }
+  };
 }
 
 export async function contactMaker(db: Kysely<Database>, app: ApiApp) {
-  const fields = await readFields(db)
-  return (row: Row) => toContact(row, fields, app)
+  const fields = await readFields(db);
+  return (row: Row) => toContact(row, fields, app);
 }
 
 /** The ID of the contact now. Refuses when there is none. For a change, it stays until that is done. */
@@ -587,9 +647,11 @@ async function existing(
     .where('id', '=', await currentId(db, given))
     .where(app.reach(permission, 'contacts.ownerId'))
     .$if(permission !== 'contacts.view', (query) => query.forShare())
-    .executeTakeFirst()
-  if (!contact) throw noContact()
-  return contact.id
+    .executeTakeFirst();
+  if (!contact) {
+    throw noContact();
+  }
+  return contact.id;
 }
 
 const events = (db: Kysely<Database>) =>
@@ -598,11 +660,16 @@ const events = (db: Kysely<Database>) =>
     .leftJoin('users', 'users.id', 'contactEvents.userId')
     .select(['contactEvents.id', 'at', 'kind', 'details', 'note', 'changedAt'])
     .select((row) => row.fn.coalesce('users.name', 'userName').as('userName'))
-    .select(exactly('at'))
+    .select(exactly('at'));
 
 /** One more than fits, to know whether there are older ones. */
-function readEvents(db: Kysely<Database>, contactId: string, after: string | undefined, size: number) {
-  const from = readCursor(after, z.tuple([z.iso.datetime(), z.uuid()]))
+function readEvents(
+  db: Kysely<Database>,
+  contactId: string,
+  after: string | undefined,
+  size: number,
+) {
+  const from = readCursor(after, z.tuple([z.iso.datetime(), z.uuid()]));
   return events(db)
     .where('contactId', '=', contactId)
     .$if(from !== undefined, (query) =>
@@ -612,29 +679,41 @@ function readEvents(db: Kysely<Database>, contactId: string, after: string | und
     )
     .orderBy('at', 'desc')
     .orderBy('contactEvents.id', 'desc')
-    .limit(size + 1)
+    .limit(size + 1);
 }
-type EventRow = Awaited<ReturnType<ReturnType<typeof events>['execute']>>[number]
+type EventRow = Awaited<ReturnType<ReturnType<typeof events>['execute']>>[number];
 
 function byOf({ userName, details }: EventRow): z.infer<typeof By> {
-  const { import: imported, app, plugin } = details as ContactChanges
-  if (imported) return { type: 'import', name: imported.name }
-  if (app) return { type: 'app', name: app.name, ...(userName && { user: userName }) }
-  if (userName) return { type: 'user', name: userName }
-  return plugin ? { type: 'plugin', name: plugin } : null
+  const { import: imported, app, plugin } = details as ContactChanges;
+  if (imported) {
+    return { type: 'import', name: imported.name };
+  }
+  if (app) {
+    return { type: 'app', name: app.name, ...(userName && { user: userName }) };
+  }
+  if (userName) {
+    return { type: 'user', name: userName };
+  }
+  return plugin ? { type: 'plugin', name: plugin } : null;
 }
 
+/**
+ * One event of the timeline as the API gives it, without the values of fields that the app may not
+ * see.
+ */
 function toEvent(row: EventRow, known: ContactField[]): z.infer<typeof Event> {
-  const { id, at, kind, note } = row
-  const isOwn = !kind.includes(':')
+  const { id, at, kind, note } = row;
+  const isOwn = !kind.includes(':');
   const details = (
-    kind.startsWith('contact.') || kind === 'form.sent' ? withoutHidden(row.details, known) : row.details
-  ) as ContactChanges & Partial<SegmentMove> & { what?: string; detail?: string; why?: string }
-  const { main = {}, fields = {}, owner, addedTags = [], removedTags = [] } = isOwn ? details : {}
+    kind.startsWith('contact.') || kind === 'form.sent'
+      ? withoutHidden(row.details, known)
+      : row.details
+  ) as ContactChanges & Partial<SegmentMove> & { what?: string; detail?: string; why?: string };
+  const { main = {}, fields = {}, owner, addedTags = [], removedTags = [] } = isOwn ? details : {};
   const change = (field: string, values: readonly [unknown, unknown] | null) => ({
     ...{ field, from: (values?.[0] ?? null) as FieldValue | null },
     ...{ to: (values?.[1] ?? null) as FieldValue | null, hidden: !values },
-  })
+  });
   return {
     ...{ id, at: at.toISOString(), kind, by: byOf(row) },
     changes: [
@@ -648,16 +727,16 @@ function toEvent(row: EventRow, known: ContactField[]): z.infer<typeof Event> {
     what: (!isOwn && details.what) || null,
     detail: (!isOwn && details.detail) || null,
     why: (!isOwn && details.why) || null,
-  }
+  };
 }
 
 const toNote = (row: EventRow): z.infer<typeof SavedNote> => ({
   ...{ id: row.id, text: row.note ?? '', by: byOf(row) },
   createdAt: row.at.toISOString(),
   changedAt: row.changedAt?.toISOString() ?? null,
-})
+});
 const oneNote = (db: Kysely<Database>, id: string) =>
-  events(db).where('contactEvents.id', '=', id).executeTakeFirstOrThrow()
+  events(db).where('contactEvents.id', '=', id).executeTakeFirstOrThrow();
 
 /** Only by the app that wrote it, so none puts words in the mouth of someone else. */
 async function ownNote(db: Kysely<Database>, { id, note }: z.infer<typeof OneNote>, app: ApiApp) {
@@ -670,59 +749,66 @@ async function ownNote(db: Kysely<Database>, { id, note }: z.infer<typeof OneNot
     .where(sql<boolean>`details #>> '{app,id}' = ${app.id}`)
     .where(sql<boolean>`user_id is not distinct from ${app.user?.id ?? null}::uuid`)
     .forUpdate()
-    .executeTakeFirst()
-  if (!found) throw refuse('no-note')
-  return found
+    .executeTakeFirst();
+  if (!found) {
+    throw refuse('no-note');
+  }
+  return found;
 }
 
 /** The reasons for a duplicate that would tell a sensitive value. Nothing when it may see no contacts. */
 async function hiddenFor(db: Kysely<Database>, app: ApiApp) {
-  if (!app.may('contacts.view')) return undefined
-  const rules = await db.selectFrom('duplicateRules').select(['id', 'fields']).execute()
-  return hiddenReasons(await readFields(db), rules, app)
+  if (!app.may('contacts.view')) {
+    return undefined;
+  }
+  const rules = await db.selectFrom('duplicateRules').select(['id', 'fields']).execute();
+  return hiddenReasons(await readFields(db), rules, app);
 }
 
 /** The IDs of who may be the same person, as far as the app may know. */
-async function visibleDuplicates(
-  db: Kysely<Database>,
-  id: string,
-  app: ApiApp,
-  hidden?: string[],
-) {
-  if (!hidden) return undefined
+async function visibleDuplicates(db: Kysely<Database>, id: string, app: ApiApp, hidden?: string[]) {
+  if (!hidden) {
+    return undefined;
+  }
   const { rows } = await sql<{ id: string }>`
     select case when contact_id = ${id} then other_id else contact_id end as id
     from possible_duplicates
     where ${id}::uuid in (contact_id, other_id) and not different
       and not (reasons <@ ${hidden}::text[])
-    order by 1`.execute(db)
-  return onlyVisible(db, app, rows.map((row) => row.id))
+    order by 1`.execute(db);
+  return onlyVisible(
+    db,
+    app,
+    rows.map((row) => row.id),
+  );
 }
 
 /** Leaves out the contacts that the user of the app may not see. */
 async function onlyVisible(db: Kysely<Database>, app: ApiApp, ids: string[]) {
-  if (!app.user || !ids.length) return ids
+  if (!app.user || !ids.length) {
+    return ids;
+  }
   const seen = await db
     .selectFrom('contacts')
     .select('id')
     .where('id', 'in', ids)
     .where(app.reach('contacts.view', 'contacts.ownerId'))
-    .execute()
-  return ids.filter((id) => seen.some((contact) => contact.id === id))
+    .execute();
+  return ids.filter((id) => seen.some((contact) => contact.id === id));
 }
 
 /** The first name under `fields` that Vocator does not know. */
 function checkNames(given: Record<string, unknown> = {}, fields: ContactField[]) {
-  const unknown = Object.keys(given).find((name) => !fields.some((field) => field.name === name))
-  return unknown === undefined ? undefined : `fields.${unknown}`
+  const unknown = Object.keys(given).find((name) => !fields.some((field) => field.name === name));
+  return unknown === undefined ? undefined : `fields.${unknown}`;
 }
 
 const nameOf = (code: string | undefined, field: string) =>
-  code?.startsWith('field-') ? `fields.${field}` : field
+  code?.startsWith('field-') ? `fields.${field}` : field;
 
 const because = ({ id, name, user }: ApiApp, reason?: string) => ({
   ...{ reason, userId: user?.id, details: { app: { id, name } } },
-})
+});
 
 /** Saves each contact on its own, in one transaction. */
 export async function saveAll(
@@ -731,54 +817,57 @@ export async function saveAll(
   app: ApiApp,
   { fieldTypes, ways }: ApiTools,
 ) {
-  await lockDuplicates(db)
-  await lockFields(db)
+  await lockDuplicates(db);
+  await lockFields(db);
   // Only a few parts, because a plugin can have changed very many. `duplicate:find` looks at the others.
-  for (let part = 0; part < 3 && (await checkChanged(db, ways)); part++);
-  const known = await readRules(db, ways)
-  const results: Result[] = []
+  for (let part = 0; part < 3 && (await checkChanged(db, ways)); part++) {}
+  const known = await readRules(db, ways);
+  const results: Result[] = [];
   const refused = (problem: ApiErrorCode, field?: string): Result => ({
     ...{ status: 'refused', problem, field, detail: refuse(problem).message },
-  })
+  });
   for (const contact of contacts) {
-    const parsed = SentContact.safeParse(contact)
+    const parsed = SentContact.safeParse(contact);
     if (!parsed.success) {
-      const [issue] = parsed.error.issues
-      const keys = issue?.code === 'unrecognized_keys' ? issue.keys.slice(0, 1) : []
-      const field = [...(issue?.path ?? []), ...keys].join('.')
-      results.push(refused('check-input', field || undefined))
-      continue
+      const [issue] = parsed.error.issues;
+      const keys = issue?.code === 'unrecognized_keys' ? issue.keys.slice(0, 1) : [];
+      const field = [...(issue?.path ?? []), ...keys].join('.');
+      results.push(refused('check-input', field || undefined));
+      continue;
     }
-    const { id: contactId, unsubscribed, unsubscribedReason, ...details } = parsed.data
-    const unknown = checkNames(details.fields, known.fields)
+    const { id: contactId, unsubscribed, unsubscribedReason, ...details } = parsed.data;
+    const unknown = checkNames(details.fields, known.fields);
     if (unknown) {
-      results.push(refused('no-field', unknown))
-      continue
+      results.push(refused('no-field', unknown));
+      continue;
     }
-    const saved = await saveContact(db, details, { fieldTypes, ways, app, contactId, known })
-    const { status, id, problem, field, possibleDuplicates } = saved
+    const saved = await saveContact(db, details, { fieldTypes, ways, app, contactId, known });
+    const { status, id, problem, field, possibleDuplicates } = saved;
     if (status !== 'refused') {
       if (unsubscribed) {
-        await setContactable(db, id!, 'unsubscribed', because(app, unsubscribedReason))
+        await setContactable(db, id!, 'unsubscribed', because(app, unsubscribedReason));
       }
-      results.push({ status, id })
-    } else if (problem === 'import-id-unknown') results.push(refused('no-contact', 'id'))
-    else if (problem === 'import-not-yours') results.push(refused('contact-not-yours'))
-    else {
-      const code = problem as ApiErrorCode
-      results.push({ ...refused(code, field && nameOf(code, field)), id, possibleDuplicates })
+      results.push({ status, id });
+    } else if (problem === 'import-id-unknown') {
+      results.push(refused('no-contact', 'id'));
+    } else if (problem === 'import-not-yours') {
+      results.push(refused('contact-not-yours'));
+    } else {
+      const code = problem as ApiErrorCode;
+      results.push({ ...refused(code, field && nameOf(code, field)), id, possibleDuplicates });
     }
   }
-  const saved = results.flatMap(({ status, id }) => (status !== 'refused' && id ? [id] : []))
-  await findDuplicates(db, [...new Set(saved)], ways)
-  const hidden = await hiddenFor(db, app)
+  const saved = results.flatMap(({ status, id }) => (status !== 'refused' && id ? [id] : []));
+  await findDuplicates(db, [...new Set(saved)], ways);
+  const hidden = await hiddenFor(db, app);
   for (const result of results) {
     // Without an ID, these are the contacts who can be meant.
-    if (result.id) result.possibleDuplicates = await visibleDuplicates(db, result.id, app, hidden)
-    else {
+    if (result.id) {
+      result.possibleDuplicates = await visibleDuplicates(db, result.id, app, hidden);
+    } else {
       result.possibleDuplicates =
-        hidden && (await onlyVisible(db, app, result.possibleDuplicates ?? []))
+        hidden && (await onlyVisible(db, app, result.possibleDuplicates ?? []));
     }
   }
-  return results
+  return results;
 }

@@ -1,19 +1,21 @@
-import type { ApiRequest } from '@vocator/plugin-kit/server'
-import { z } from 'zod'
-import { campaignRequests } from './api-campaigns.ts'
-import { contactRequests } from './api-contacts.ts'
-import { duplicateRuleRequests } from './api-duplicate-rules.ts'
-import { fieldRequests } from './api-fields.ts'
-import { broadcastRequests } from './api-broadcasts.ts'
-import { emailRequests } from './api-emails.ts'
-import { formRequests } from './api-forms.ts'
-import { importRequests } from './api-imports.ts'
-import { pageRequests } from './api-pages.ts'
-import { activityRequests } from './api-activity.ts'
-import { userRequests } from './api-users.ts'
-import { apiRequest, type ApiTools } from './api-request.ts'
-import { segmentRequests } from './api-segments.ts'
-import { sentEmailRequests } from './api-sent-emails.ts'
+import { z } from 'zod';
+
+import type { ApiRequest } from '@vocator/plugin-kit/server';
+
+import { activityRequests } from './api-activity.ts';
+import { broadcastRequests } from './api-broadcasts.ts';
+import { campaignRequests } from './api-campaigns.ts';
+import { contactRequests } from './api-contacts.ts';
+import { duplicateRuleRequests } from './api-duplicate-rules.ts';
+import { emailRequests } from './api-emails.ts';
+import { fieldRequests } from './api-fields.ts';
+import { formRequests } from './api-forms.ts';
+import { importRequests } from './api-imports.ts';
+import { pageRequests } from './api-pages.ts';
+import { apiRequest, type ApiTools } from './api-request.ts';
+import { segmentRequests } from './api-segments.ts';
+import { sentEmailRequests } from './api-sent-emails.ts';
+import { userRequests } from './api-users.ts';
 
 const App = z.object({
   id: z.uuid(),
@@ -27,7 +29,7 @@ const App = z.object({
     .describe('The user that the app acts for, with OAuth.'),
   perMinute: z.int().describe('How many requests the app can send in a minute.'),
   expiresAt: z.iso.datetime().nullable().describe('When the app stops working, if it does.'),
-})
+});
 
 /** The requests of Vocator itself. Plugins add theirs with `addApiRequest`, in the same way. */
 export const coreRequests = (
@@ -55,12 +57,12 @@ export const coreRequests = (
         .selectFrom('apps')
         .select(['perMinute', 'expiresAt'])
         .where('id', '=', app.id)
-        .executeTakeFirstOrThrow()
-      const { id, name, permissions, user } = app
+        .executeTakeFirstOrThrow();
+      const { id, name, permissions, user } = app;
       return {
         ...{ id, name, permissions, perMinute, expiresAt: expiresAt?.toISOString() ?? null },
         user: user ? { id: user.id, name: user.name, email: user.email } : null,
-      }
+      };
     },
   }),
   'openapi.read': apiRequest({
@@ -84,4 +86,4 @@ export const coreRequests = (
   ...importRequests(tools),
   ...userRequests(tools),
   ...activityRequests(tools),
-})
+});

@@ -1,60 +1,65 @@
-import { ArrowSquareOutIcon, TextboxIcon } from '@phosphor-icons/react'
-import { useApi, useUser } from '@vocator/plugin-kit/screen'
-import { Button, ChoiceField, TextLink, useWords } from '@vocator/ui-kit'
-import { useEffect, useRef, useState } from 'react'
-import type { FormPlace } from '../../../server/src/email-content.ts'
-import { finalOf, Frame, type Tools } from './block.tsx'
-import { boxCss, classesOf } from './look.ts'
-import { enter } from './media.tsx'
-import { emailWords } from './words.ts'
+import { ArrowSquareOutIcon, TextboxIcon } from '@phosphor-icons/react';
+import { useEffect, useRef, useState } from 'react';
+
+import { useApi, useUser } from '@vocator/plugin-kit/screen';
+import { Button, ChoiceField, TextLink, useWords } from '@vocator/ui-kit';
+
+import type { FormPlace } from '../../../server/src/email-content.ts';
+import { finalOf, Frame, type Tools } from './block.tsx';
+import { boxCss, classesOf } from './look.ts';
+import { enter } from './media.tsx';
+import { emailWords } from './words.ts';
 
 interface FormRow {
-  id: string
-  name: string
-  published: boolean
+  id: string;
+  name: string;
+  published: boolean;
 }
 
 interface Props {
-  block: FormPlace
-  label: string
-  tools: Tools
+  block: FormPlace;
+  label: string;
+  tools: Tools;
 }
 
 /** A form from the list of forms. Visitors always get what is published of it. */
 export function FormPlaceBlock(props: Props) {
-  const { may } = useUser()
-  return may('forms.view') ? <Known {...props} /> : <Hidden {...props} />
+  const { may } = useUser();
+  return may('forms.view') ? <Known {...props} /> : <Hidden {...props} />;
 }
 
 /** For someone who may not see forms. They can still move or delete the block. */
 function Hidden({ block, label, tools }: Props) {
-  const text = useWords(emailWords)
+  const text = useWords(emailWords);
   return (
     <Frame block={block} label={label} tools={tools} settings={<p>{text.formHidden}</p>}>
       <Shown {...{ block, tools }}>
         <Note>{text.formHidden}</Note>
       </Shown>
     </Frame>
-  )
+  );
 }
 
+/** A form in a page: the choice which one, and how it looks when it is there. */
 function Known({ block, label, tools }: Props) {
-  const text = useWords(emailWords)
-  const { may } = useUser()
-  const field = useRef<HTMLDivElement>(null)
-  const { state, data } = useApi<FormRow[]>('/forms')
-  const forms = data ?? []
-  const form = forms.find(({ id }) => id === block.form)
-  const [error] = tools.errorOf(block.id)
+  const text = useWords(emailWords);
+  const { may } = useUser();
+  const field = useRef<HTMLDivElement>(null);
+  const { state, data } = useApi<FormRow[]>('/forms');
+  const forms = data ?? [];
+  const form = forms.find(({ id }) => id === block.form);
+  const [error] = tools.errorOf(block.id);
 
   /** From the button on the page, the settings only open after this. */
   const choose = () =>
     setTimeout(() => {
-      const button = field.current?.querySelector<HTMLElement>('button, input')
-      if (!button?.checkVisibility()) return tools.focus()
-      button.focus()
-      button.click()
-    }, 50)
+      const button = field.current?.querySelector<HTMLElement>('button, input');
+      if (!button?.checkVisibility()) {
+        return tools.focus();
+      }
+      button.focus();
+      button.click();
+    }, 50);
 
   return (
     <Frame
@@ -130,7 +135,7 @@ function Known({ block, label, tools }: Props) {
         )}
       </Shown>
     </Frame>
-  )
+  );
 }
 
 function Shown({
@@ -142,24 +147,26 @@ function Shown({
     <div className={classesOf('form', block.id, block.style)} style={boxCss(finalOf(block, tools))}>
       {children}
     </div>
-  )
+  );
 }
 
 /** In the language of Vocator, and not in that of the page. */
-const Note = ({ children }: { children: React.ReactNode }) => (
-  <div
-    dir={document.documentElement.dir}
-    className="flex flex-col items-center gap-2 rounded-control border border-dashed border-[#767676] px-4 py-6 text-center text-(--hint,#6b6b6b)"
-  >
-    {children}
-  </div>
-)
+function Note({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      dir={document.documentElement.dir}
+      className="flex flex-col items-center gap-2 rounded-control border border-dashed border-[#767676] px-4 py-6 text-center text-(--hint,#6b6b6b)"
+    >
+      {children}
+    </div>
+  );
+}
 
 /** The form as visitors get it, as high as it is. Nobody can fill it in here. */
 function Picture({ form: { id, name } }: { form: FormRow }) {
-  const [height, setHeight] = useState(320)
-  const sizes = useRef<ResizeObserver>(undefined)
-  useEffect(() => () => sizes.current?.disconnect(), [])
+  const [height, setHeight] = useState(320);
+  const sizes = useRef<ResizeObserver>(undefined);
+  useEffect(() => () => sizes.current?.disconnect(), []);
   return (
     <iframe
       inert
@@ -169,12 +176,14 @@ function Picture({ form: { id, name } }: { form: FormRow }) {
       className="pointer-events-none block w-full"
       style={{ height }}
       onLoad={({ currentTarget }) => {
-        const main = currentTarget.contentDocument?.querySelector('main')
-        sizes.current?.disconnect()
-        if (!main) return
-        sizes.current = new ResizeObserver(() => setHeight(Math.ceil(main.offsetHeight)))
-        sizes.current.observe(main)
+        const main = currentTarget.contentDocument?.querySelector('main');
+        sizes.current?.disconnect();
+        if (!main) {
+          return;
+        }
+        sizes.current = new ResizeObserver(() => setHeight(Math.ceil(main.offsetHeight)));
+        sizes.current.observe(main);
       }}
     />
-  )
+  );
 }

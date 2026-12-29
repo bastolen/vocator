@@ -1,19 +1,21 @@
-import { api } from '@vocator/plugin-kit/screen'
-import { Button, DeleteDialog, Notice, TextArea, toast, useWords } from '@vocator/ui-kit'
-import { useState } from 'react'
-import { FormScreen, useKeepTyped } from '../form-screen.tsx'
-import { useQuickTask, useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { timelineWords } from './timeline-words.ts'
+import { useState } from 'react';
+
+import { api } from '@vocator/plugin-kit/screen';
+import { Button, DeleteDialog, Notice, TextArea, toast, useWords } from '@vocator/ui-kit';
+
+import { FormScreen, useKeepTyped } from '../form-screen.tsx';
+import { useQuickTask, useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { timelineWords } from './timeline-words.ts';
 
 interface Props {
-  contactId: string
-  onClose: () => void
-  onDone: () => void
+  contactId: string;
+  onClose: () => void;
+  onDone: () => void;
 }
 
 /** The server has the same number. */
-const mostText = 10_000
+const mostText = 10_000;
 
 /** Writes a note, or changes the one that is given. */
 export function NoteForm({
@@ -22,28 +24,35 @@ export function NoteForm({
   onClose,
   onDone,
 }: Props & { note?: { id: string; note: string | null } }) {
-  const text = useWords(timelineWords)
-  const own = useWords(words)
-  const before = note?.note ?? ''
-  const [value, setValue] = useState(before)
-  const [empty, setEmpty] = useState(false)
-  const { busy, run, problem } = useTask()
-  const changed = value.trim() !== before
-  const typed = useKeepTyped(changed)
-  const close = () => typed.close(onClose)
+  const text = useWords(timelineWords);
+  const own = useWords(words);
+  const before = note?.note ?? '';
+  const [value, setValue] = useState(before);
+  const [empty, setEmpty] = useState(false);
+  const { busy, run, problem } = useTask();
+  const changed = value.trim() !== before;
+  const typed = useKeepTyped(changed);
+  const close = () => typed.close(onClose);
 
   async function save() {
-    if (!value.trim()) return setEmpty(true)
-    const path = `/contacts/${contactId}/notes`
-    const json = { text: value }
+    if (!value.trim()) {
+      return setEmpty(true);
+    }
+    const path = `/contacts/${contactId}/notes`;
+    const json = { text: value };
     const saved = await run(async () => {
-      if (!note) await api(path, { json })
-      else if (changed) await api(`${path}/${note.id}`, { method: 'PATCH', json })
-    })
-    if (!saved) return
-    typed.saved()
-    toast({ title: own.saved })
-    onDone()
+      if (!note) {
+        await api(path, { json });
+      } else if (changed) {
+        await api(`${path}/${note.id}`, { method: 'PATCH', json });
+      }
+    });
+    if (!saved) {
+      return;
+    }
+    typed.saved();
+    toast({ title: own.saved });
+    onDone();
   }
 
   return (
@@ -74,14 +83,14 @@ export function NoteForm({
         onChange={({ target }) => setValue(target.value)}
       />
     </FormScreen>
-  )
+  );
 }
 
 export function DeleteNote({ contactId, noteId, onClose, onDone }: Props & { noteId: string }) {
-  const text = useWords(timelineWords)
-  const own = useWords(words)
-  const quickly = useQuickTask()
-  const [busy, setBusy] = useState(false)
+  const text = useWords(timelineWords);
+  const own = useWords(words);
+  const quickly = useQuickTask();
+  const [busy, setBusy] = useState(false);
   return (
     <DeleteDialog
       open
@@ -91,16 +100,16 @@ export function DeleteNote({ contactId, noteId, onClose, onDone }: Props & { not
       deleteLabel={text.deleteNote}
       keepLabel={own.cancel}
       onDelete={async () => {
-        setBusy(true)
+        setBusy(true);
         await quickly(async () => {
-          await api(`/contacts/${contactId}/notes/${noteId}`, { method: 'DELETE' })
-          toast({ title: text.noteDeleted })
-          onDone()
-        })
-        setBusy(false)
+          await api(`/contacts/${contactId}/notes/${noteId}`, { method: 'DELETE' });
+          toast({ title: text.noteDeleted });
+          onDone();
+        });
+        setBusy(false);
       }}
     >
       {text.deleteText}
     </DeleteDialog>
-  )
+  );
 }

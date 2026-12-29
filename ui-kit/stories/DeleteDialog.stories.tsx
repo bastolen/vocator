@@ -1,7 +1,9 @@
-import { Button, DeleteDialog } from '@vocator/ui-kit'
-import { useState } from 'react'
-import { expect, fn, screen } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
+import { useState } from 'react';
+import { expect, fn, screen } from 'storybook/test';
+
+import { Button, DeleteDialog } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Asks once before something is gone for good.
@@ -18,11 +20,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Overlays/DeleteDialog',
   component: DeleteDialog,
-})
+});
 
 export const Examples = meta.story(function Example() {
-  const [open, setOpen] = useState(true)
-  const close = () => setOpen(false)
+  const [open, setOpen] = useState(true);
+  const close = () => setOpen(false);
   return (
     <>
       <Button kind="second" onClick={() => setOpen(true)}>
@@ -38,8 +40,8 @@ export const Examples = meta.story(function Example() {
         The 14 people in it stay in your contacts. You cannot undo this.
       </DeleteDialog>
     </>
-  )
-})
+  );
+});
 
 export const TypeToConfirm = meta.story({
   args: {
@@ -51,15 +53,15 @@ export const TypeToConfirm = meta.story({
     typeToConfirm: 'everyone',
     children: 'They are gone for good.',
   },
-})
+});
 
 export const DeletesAfterTyping = TypeToConfirm.extend({
   tags: ['!autodocs'],
   play: async ({ args, userEvent }) => {
-    const button = screen.getByRole('button', { name: 'Delete contacts' })
-    await expect(button).toBeDisabled()
-    await userEvent.type(screen.getByRole('textbox'), 'everyone')
-    await userEvent.click(button)
-    await expect(args.onDelete).toHaveBeenCalledOnce()
+    const button = screen.getByRole('button', { name: 'Delete contacts' });
+    await expect(button).toBeDisabled();
+    await userEvent.type(screen.getByRole('textbox'), 'everyone');
+    await userEvent.click(button);
+    await expect(args.onDelete).toHaveBeenCalledOnce();
   },
-})
+});

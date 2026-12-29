@@ -1,4 +1,6 @@
-import { NotePencilIcon, UsersIcon } from '@phosphor-icons/react'
+import { NotePencilIcon, UsersIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+
 import {
   ChoiceCards,
   ChoicesField,
@@ -15,9 +17,9 @@ import {
   TextArea,
   TimeField,
   toast,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import preview from '../.storybook/preview.tsx'
+} from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 const before = {
   start: 'segment',
@@ -30,12 +32,12 @@ const before = {
   again: 'once',
   share: 30,
   counting: true,
-}
+};
 
 const segments = [
   { value: '1', label: 'Took a course before', detail: '1,204 people' },
   { value: '2', label: 'People near Utrecht', detail: '318 people' },
-]
+];
 
 /**
  * A long form as a whole screen, with groups, all kinds of fields, errors and saving.
@@ -47,27 +49,29 @@ const segments = [
 const meta = preview.meta({
   title: 'In use/FormScreen',
   parameters: { wide: true },
-})
+});
 
 export const Examples = meta.story(function Example() {
-  const [form, setForm] = useState({ ...before, name: '' })
-  const [saved, setSaved] = useState(before)
-  const [checked, setChecked] = useState(true)
-  const set = (change: Partial<typeof before>) => setForm({ ...form, ...change })
+  const [form, setForm] = useState({ ...before, name: '' });
+  const [saved, setSaved] = useState(before);
+  const [checked, setChecked] = useState(true);
+  const set = (change: Partial<typeof before>) => setForm({ ...form, ...change });
 
   const wrong = {
     name: form.name ? undefined : 'Give the campaign a name.',
     reply: /@.+\../.test(form.reply)
       ? undefined
       : 'Add the part after the @, such as ateliernoord.nl.',
-  }
-  const errors = Object.entries(wrong).flatMap(([field, text]) => (text ? [{ field, text }] : []))
+  };
+  const errors = Object.entries(wrong).flatMap(([field, text]) => (text ? [{ field, text }] : []));
 
   function save() {
-    setChecked(true)
-    if (errors.length) return
-    setSaved(form)
-    toast({ title: 'Campaign saved' })
+    setChecked(true);
+    if (errors.length) {
+      return;
+    }
+    setSaved(form);
+    toast({ title: 'Campaign saved' });
   }
 
   return (
@@ -165,5 +169,5 @@ export const Examples = meta.story(function Example() {
         onUndo={() => setForm(saved)}
       />
     </Page>
-  )
-})
+  );
+});

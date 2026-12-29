@@ -5,8 +5,11 @@ import {
   WebhooksLogoIcon,
   PlusIcon,
   TrashIcon,
-} from '@phosphor-icons/react'
-import { useApi, useUser } from '@vocator/plugin-kit/screen'
+} from '@phosphor-icons/react';
+import { useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+
+import { useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Avatar,
   Button,
@@ -26,40 +29,39 @@ import {
   useLanguage,
   useWords,
   type MenuItem,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
-import type { Group } from '../settings/roles-page.tsx'
-import { useWide } from '../use-phone.ts'
-import { useWhen } from '../when.ts'
-import { useDay, useSummary, type App } from './apps.ts'
-import { DeleteAppDialog, KeyDialog, NewKeyDialog } from './key-dialogs.tsx'
-import { appWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import type { Group } from '../settings/roles-page.tsx';
+import { useWide } from '../use-phone.ts';
+import { useWhen } from '../when.ts';
+import { useDay, useSummary, type App } from './apps.ts';
+import { DeleteAppDialog, KeyDialog, NewKeyDialog } from './key-dialogs.tsx';
+import { appWords } from './words.ts';
 
 interface Answer {
-  apps: App[]
-  groups: Group[]
-  today: string
+  apps: App[];
+  groups: Group[];
+  today: string;
   /** Where the API is. */
-  address: string
+  address: string;
 }
 
-type Task = { kind: 'key' | 'delete'; app: App } | { kind: 'made'; app: App; key: string }
+type Task = { kind: 'key' | 'delete'; app: App } | { kind: 'made'; app: App; key: string };
 
-const documentation = 'https://docs.vocator.app/api/start/'
+const documentation = 'https://docs.vocator.app/api/start/';
 
 /** Everything outside Vocator that can use its data. */
 export function AppsPage() {
-  const text = useWords(appWords)
-  const navigate = useNavigate()
-  const { may } = useUser()
-  const answer = useApi<Answer>('/apps')
-  const isEmpty = answer.state === 'ready' && !answer.data?.apps.length
+  const text = useWords(appWords);
+  const navigate = useNavigate();
+  const { may } = useUser();
+  const answer = useApi<Answer>('/apps');
+  const isEmpty = answer.state === 'ready' && !answer.data?.apps.length;
   const add = may('apps.edit') && (
     <Button icon={PlusIcon} onClick={() => navigate('/settings/api/new')}>
       {text.newApp}
     </Button>
-  )
+  );
   return (
     <Page title={text.title} intro={text.intro} actions={!isEmpty && add}>
       <Content
@@ -88,73 +90,76 @@ export function AppsPage() {
         </Section>
       )}
     </Page>
-  )
+  );
 }
 
-const sorts = ['name', 'access', 'used', 'maker'] as const
-type Sort = (typeof sorts)[number]
+const sorts = ['name', 'access', 'used', 'maker'] as const;
+type Sort = (typeof sorts)[number];
 
 /** The order is in the address, such as `?sort=-used`. */
 function useOrder() {
-  const { locale } = useLanguage()
-  const [values, setValues] = useSearchParams()
-  const written = values.get('sort') ?? 'name'
-  const down = written.startsWith('-')
-  const id: Sort = sorts.find((one) => one === written.replace('-', '')) ?? 'name'
+  const { locale } = useLanguage();
+  const [values, setValues] = useSearchParams();
+  const written = values.get('sort') ?? 'name';
+  const down = written.startsWith('-');
+  const id: Sort = sorts.find((one) => one === written.replace('-', '')) ?? 'name';
   const valueOf = (app: App) =>
-    ({ name: app.name, access: app.access, used: app.lastUsedAt ?? '', maker: app.maker })[id]
+    ({ name: app.name, access: app.access, used: app.lastUsedAt ?? '', maker: app.maker })[id];
   return {
     sort: { id, down },
     onSort: (sort: { id: string; down: boolean }) =>
       setValues(
         (values) => {
-          const next = `${sort.down ? '-' : ''}${sort.id}`
-          if (next === 'name') values.delete('sort')
-          else values.set('sort', next)
-          return values
+          const next = `${sort.down ? '-' : ''}${sort.id}`;
+          if (next === 'name') {
+            values.delete('sort');
+          } else {
+            values.set('sort', next);
+          }
+          return values;
         },
         { replace: true },
       ),
     inOrder: (apps: App[]) => {
       const sorted = apps.toSorted((one, other) =>
         valueOf(one).localeCompare(valueOf(other), locale, { numeric: true }),
-      )
-      return down ? sorted.toReversed() : sorted
+      );
+      return down ? sorted.toReversed() : sorted;
     },
-  }
+  };
 }
 
 function Apps({ apps, groups, reload }: { apps: App[]; groups: Group[]; reload: () => void }) {
-  const text = useWords(appWords)
-  const navigate = useNavigate()
-  const { may } = useUser()
-  const wide = useWide()
-  const when = useWhen()
-  const summary = useSummary(groups)
-  const { sort, onSort, inOrder } = useOrder()
-  const [task, setTask] = useState<Task>()
-  const done = () => setTask(undefined)
+  const text = useWords(appWords);
+  const navigate = useNavigate();
+  const { may } = useUser();
+  const wide = useWide();
+  const when = useWhen();
+  const summary = useSummary(groups);
+  const { sort, onSort, inOrder } = useOrder();
+  const [task, setTask] = useState<Task>();
+  const done = () => setTask(undefined);
 
   function actions(app: App): MenuItem[] {
-    const path = `/settings/api/${app.id}`
+    const path = `/settings/api/${app.id}`;
     const items: MenuItem[] = [
       {
         label: app.mayManage ? text.settings : text.open,
         icon: PencilSimpleIcon,
         onSelect: () => navigate(path),
       },
-    ]
+    ];
     if (app.mayManage && app.hasSecret) {
-      const label = app.access === 'key' ? text.newKey : text.oauth.newKey
-      items.push({ label, icon: KeyIcon, onSelect: () => setTask({ kind: 'key', app }) })
+      const label = app.access === 'key' ? text.newKey : text.oauth.newKey;
+      items.push({ label, icon: KeyIcon, onSelect: () => setTask({ kind: 'key', app }) });
     }
     if (may('apps.delete')) {
       items.push('divider', {
         ...{ label: text.delete, icon: TrashIcon, danger: true },
         onSelect: () => setTask({ kind: 'delete', app }),
-      })
+      });
     }
-    return items
+    return items;
   }
   const menu = (app: App) => (
     <Menu
@@ -164,13 +169,13 @@ function Apps({ apps, groups, reload }: { apps: App[]; groups: Group[]; reload: 
         <IconButton {...open} icon={DotsThreeIcon} label={text.moreFor(app.name)} />
       )}
     />
-  )
+  );
   const used = (app: App) =>
     app.lastUsedAt ? (
       <time dateTime={app.lastUsedAt}>{when.moment(app.lastUsedAt, !wide)}</time>
     ) : (
       text.never
-    )
+    );
 
   return (
     <div className="flex flex-col gap-3">
@@ -253,8 +258,8 @@ function Apps({ apps, groups, reload }: { apps: App[]; groups: Group[]; reload: 
           app={task.app}
           onClose={done}
           onMade={(key) => {
-            setTask({ kind: 'made', app: task.app, key })
-            reload()
+            setTask({ kind: 'made', app: task.app, key });
+            reload();
           }}
         />
       )}
@@ -264,28 +269,30 @@ function Apps({ apps, groups, reload }: { apps: App[]; groups: Group[]; reload: 
           app={task.app}
           onClose={done}
           onDeleted={() => {
-            done()
-            reload()
-            toast({ title: text.deleted(task.app.name) })
+            done();
+            reload();
+            toast({ title: text.deleted(task.app.name) });
           }}
         />
       )}
     </div>
-  )
+  );
 }
 
-const AppLink = ({ app }: { app: App }) => (
-  <Link
-    to={`/settings/api/${app.id}`}
-    className="rounded-tag font-semibold break-words text-text no-underline hover:underline"
-  >
-    <bdi>{app.name}</bdi>
-  </Link>
-)
+function AppLink({ app }: { app: App }) {
+  return (
+    <Link
+      to={`/settings/api/${app.id}`}
+      className="rounded-tag font-semibold break-words text-text no-underline hover:underline"
+    >
+      <bdi>{app.name}</bdi>
+    </Link>
+  );
+}
 
 /** A key or OAuth, and for how many people it works. */
 function Way({ app }: { app: App }) {
-  const text = useWords(appWords)
+  const text = useWords(appWords);
   return (
     <>
       {text.accessNames[app.access]}
@@ -293,18 +300,20 @@ function Way({ app }: { app: App }) {
         <span className="block text-text-muted">{text.userCount(app.users)}</span>
       )}
     </>
-  )
+  );
 }
 
 /** What someone should know about an app before anything else. */
 export function Marks({ app }: { app: App }) {
-  const text = useWords(appWords)
-  const day = useDay()
-  if (app.expired) return <Status tone="bad">{text.expired}</Status>
+  const text = useWords(appWords);
+  const day = useDay();
+  if (app.expired) {
+    return <Status tone="bad">{text.expired}</Status>;
+  }
   return (
     <>
       {app.lastDay && <Status tone="wait">{text.expires(day(app.lastDay))}</Status>}
       {app.unused && <Status tone="quiet">{text.unused}</Status>}
     </>
-  )
+  );
 }

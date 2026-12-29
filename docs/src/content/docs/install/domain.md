@@ -44,19 +44,19 @@ On the same page you can let only [some IP addresses](ip-addresses.md) open Voca
 
 ## Addresses that Vocator uses
 
-| Address | What is there | Who can open it |
-| --- | --- | --- |
-| `/auth` | The login, all screens and their data | The login is open, the rest is for users. You can close it for [other IP addresses](ip-addresses.md) |
-| `/setup` | The first account | Everyone, until there is a user. After that the address is free |
-| `/assets` | The logo, fonts, styles and scripts | Everyone |
-| `/v` | An email in the browser | Everyone who has the address, which is only in that email |
-| `/r` | The links in emails, which count a [click](../use/emails.md#clicks) and send people on | Everyone who has the address |
-| `/unsubscribe` | Where people [unsubscribe](../use/emails.md#the-link-to-unsubscribe) | Everyone who has the address, which is only in their email |
-| `/webhooks` | The [reports of your mail service](../use/email.md#bounces-and-spam-reports) | Who has the address, which has a secret in it |
-| `/media` | The pictures and icons in emails | Everyone who has the address of a picture. There is no list of them |
-| `/api/v1` | The [API](../api/start.md) for other systems | Apps with a key or a token |
-| `/api/oauth` | Where apps get a token of [OAuth](../api/oauth.md) | Apps with a secret, or with a code from a user |
-| `/.well-known/oauth-authorization-server` | Tells apps where OAuth is | Everyone |
-| `/api/health` | Tells a monitor whether Vocator works | Everyone |
+| Address                                   | What is there                                                                          | Who can open it                                                                                      |
+| ----------------------------------------- | -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `/auth`                                   | The login, all screens and their data                                                  | The login is open, the rest is for users. You can close it for [other IP addresses](ip-addresses.md) |
+| `/setup`                                  | The first account                                                                      | Everyone, until there is a user. After that the address is free                                      |
+| `/assets`                                 | The logo, fonts, styles and scripts                                                    | Everyone                                                                                             |
+| `/v`                                      | An email in the browser                                                                | Everyone who has the address, which is only in that email                                            |
+| `/r`                                      | The links in emails, which count a [click](../use/emails.md#clicks) and send people on | Everyone who has the address                                                                         |
+| `/unsubscribe`                            | Where people [unsubscribe](../use/emails.md#the-link-to-unsubscribe)                   | Everyone who has the address, which is only in their email                                           |
+| `/webhooks`                               | The [reports of your mail service](../use/email.md#bounces-and-spam-reports)           | Who has the address, which has a secret in it                                                        |
+| `/media`                                  | The pictures and icons in emails                                                       | Everyone who has the address of a picture. There is no list of them                                  |
+| `/api/v1`                                 | The [API](../api/start.md) for other systems                                           | Apps with a key or a token                                                                           |
+| `/api/oauth`                              | Where apps get a token of [OAuth](../api/oauth.md)                                     | Apps with a secret, or with a code from a user                                                       |
+| `/.well-known/oauth-authorization-server` | Tells apps where OAuth is                                                              | Everyone                                                                                             |
+| `/api/health`                             | Tells a monitor whether Vocator works                                                  | Everyone                                                                                             |
 
 All other addresses are free for later, such as landing pages.

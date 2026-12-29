@@ -1,4 +1,5 @@
-import { addons } from 'storybook/manager-api'
-import { dark, light } from './theme.ts'
+import { addons } from 'storybook/manager-api';
 
-addons.setConfig({ theme: matchMedia('(prefers-color-scheme: dark)').matches ? dark : light })
+import { dark, light } from './theme.ts';
+
+addons.setConfig({ theme: matchMedia('(prefers-color-scheme: dark)').matches ? dark : light });

@@ -5,8 +5,18 @@ import {
   DotsThreeIcon,
   PlusIcon,
   XIcon,
-} from '@phosphor-icons/react'
-import { api } from '@vocator/plugin-kit/screen'
+} from '@phosphor-icons/react';
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+
+import { api } from '@vocator/plugin-kit/screen';
 import {
   Button,
   cx,
@@ -19,50 +29,50 @@ import {
   toast,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import type { Columns, DashboardLayout } from '../../../server/src/dashboard-layout.ts'
-import { isolate } from '../activity-sentence.ts'
-import { boxes, countAbove, DragHandle, DragShown, useDrag } from '../drag.tsx'
-import { usePhone, useWide } from '../use-phone.ts'
-import { useQuickTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { addPart, crossPart, movePart, placeOf, removePart, stepPart } from './columns.ts'
-import { dashboardWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import type { Columns, DashboardLayout } from '../../../server/src/dashboard-layout.ts';
+import { isolate } from '../activity-sentence.ts';
+import { boxes, countAbove, DragHandle, DragShown, useDrag } from '../drag.tsx';
+import { usePhone, useWide } from '../use-phone.ts';
+import { useQuickTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { addPart, crossPart, movePart, placeOf, removePart, stepPart } from './columns.ts';
+import { dashboardWords } from './words.ts';
 
 /** What someone can choose from. */
 export interface PartInfo {
-  id: string
-  title: string
-  description?: string
+  id: string;
+  title: string;
+  description?: string;
 }
 
 /** What a part shows around itself while someone arranges the dashboard. */
 interface PartTools {
-  frame: (id: string, title: string, inside: ReactNode) => ReactNode
+  frame: (id: string, title: string, inside: ReactNode) => ReactNode;
 }
 
-const ArrangeContext = createContext<PartTools | undefined>(undefined)
+const ArrangeContext = createContext<PartTools | undefined>(undefined);
 /** Empty while nobody arranges anything. */
-export const useArranging = () => useContext(ArrangeContext)
+export const useArranging = () => useContext(ArrangeContext);
 
 /** The line is above or below another part, in the column under the pointer. */
 function look(list: HTMLElement, columns: Columns, id: string, x: number, y: number) {
-  const away = ({ box }: { box: DOMRect }) => Math.max(box.left - x, x - box.right, 0)
-  const all = boxes(list, 'column')
-  const nearest = Math.min(...all.map(away))
+  const away = ({ box }: { box: DOMRect }) => Math.max(box.left - x, x - box.right, 0);
+  const all = boxes(list, 'column');
+  const nearest = Math.min(...all.map(away));
   // On a narrow screen the columns are under each other.
-  const near = all.filter((column) => away(column) === nearest)
-  const over = near.findLast(({ box }) => box.top <= y) ?? near[0]!
-  const others = boxes(over.element, 'part').filter((part) => part.id !== id)
-  const index = countAbove(others, y)
-  const next = others[index]?.box.top
-  const last = others.at(-1)?.box.bottom
-  const top = next !== undefined ? next - 12 : last !== undefined ? last + 12 : over.box.top + 4
+  const near = all.filter((column) => away(column) === nearest);
+  const over = near.findLast(({ box }) => box.top <= y) ?? near[0]!;
+  const others = boxes(over.element, 'part').filter((part) => part.id !== id);
+  const index = countAbove(others, y);
+  const next = others[index]?.box.top;
+  const last = others.at(-1)?.box.bottom;
+  const top = next !== undefined ? next - 12 : last !== undefined ? last + 12 : over.box.top + 4;
   return {
     next: movePart(columns, id, Number(over.id), index),
     line: { left: over.box.left, width: over.box.width, top },
-  }
+  };
 }
 
 /** The columns with their parts, and while `arranging` also everything to change them. */
@@ -75,71 +85,85 @@ export function Arrangement({
   show,
   children,
 }: {
-  layout: DashboardLayout
-  infos: PartInfo[]
-  arranging: boolean
-  onDone: () => void
+  layout: DashboardLayout;
+  infos: PartInfo[];
+  arranging: boolean;
+  onDone: () => void;
   /** What the server saved. */
-  onLayout: (layout: DashboardLayout) => void
-  show: (id: string) => ReactNode
+  onLayout: (layout: DashboardLayout) => void;
+  show: (id: string) => ReactNode;
   /** For when there are no parts. */
-  children: ReactNode
+  children: ReactNode;
 }) {
-  const text = useWords(dashboardWords)
-  const own = useWords(words)
-  const { number } = useLanguage()
-  const wide = useWide()
-  const phone = usePhone()
-  const quickly = useQuickTask()
+  const text = useWords(dashboardWords);
+  const own = useWords(words);
+  const { number } = useLanguage();
+  const wide = useWide();
+  const phone = usePhone();
+  const quickly = useQuickTask();
   /** Another order than the saved one: while someone moves something, and until the server has it. */
-  const [other, setOther] = useState<Columns>()
-  const [said, setSaid] = useState('')
-  const [open, setOpen] = useState<'add' | 'reset'>()
-  const bar = useRef<HTMLDivElement>(null)
-  const last = useRef<Promise<unknown>>(Promise.resolve())
-  const wanted = useRef(0)
-  const columns = other ?? layout.columns
-  const titleOf = (id: string) => infos.find((one) => one.id === id)?.title ?? id
+  const [other, setOther] = useState<Columns>();
+  const [said, setSaid] = useState('');
+  const [open, setOpen] = useState<'add' | 'reset'>();
+  const bar = useRef<HTMLDivElement>(null);
+  const last = useRef<Promise<unknown>>(Promise.resolve());
+  const wanted = useRef(0);
+  const columns = other ?? layout.columns;
+  const titleOf = (id: string) => infos.find((one) => one.id === id)?.title ?? id;
 
   // The button that someone chose is gone, so the keyboard would start at the top of the page again.
   useEffect(() => {
-    if (arranging) bar.current?.focus()
-  }, [arranging])
+    if (arranging) {
+      bar.current?.focus();
+    }
+  }, [arranging]);
 
   function describe(id: string, columns: Columns) {
-    const { column, index } = placeOf(columns, id)
-    const title = isolate(titleOf(id))
-    if (wide) return text.moved(title, number(index + 1), column ? text.right : text.left)
-    const before = column ? columns[0].length : 0
-    return text.movedNarrow(title, number(before + index + 1))
+    const { column, index } = placeOf(columns, id);
+    const title = isolate(titleOf(id));
+    if (wide) {
+      return text.moved(title, number(index + 1), column ? text.right : text.left);
+    }
+    const before = column ? columns[0].length : 0;
+    return text.movedNarrow(title, number(before + index + 1));
   }
 
   /** One after the other, so the last change is also the last one that the server gets. */
   function send(next: Columns | undefined, ask: () => Promise<DashboardLayout>, title: string) {
-    const turn = ++wanted.current
-    setOther(next)
+    const turn = ++wanted.current;
+    setOther(next);
     last.current = last.current.then(async () => {
       await quickly(async () => {
-        onLayout(await ask())
-        toast({ title })
-      })
-      if (turn === wanted.current) setOther(undefined)
-    })
+        onLayout(await ask());
+        toast({ title });
+      });
+      if (turn === wanted.current) {
+        setOther(undefined);
+      }
+    });
   }
   function save(next: Columns, title: string) {
-    if (JSON.stringify(next) === JSON.stringify(layout.columns)) return setOther(undefined)
-    send(next, () => api('/dashboard/layout', { method: 'PUT', json: { columns: next } }), title)
+    if (JSON.stringify(next) === JSON.stringify(layout.columns)) {
+      return setOther(undefined);
+    }
+    send(next, () => api('/dashboard/layout', { method: 'PUT', json: { columns: next } }), title);
   }
 
   const { list, shown, handle, isPicked } = useDrag<string, Columns>({
     ...{ layout: columns, look, keyOf: (id) => id },
     step(columns, id, key) {
-      if (key === 'ArrowUp') return stepPart(columns, id, -1, wide)
-      if (key === 'ArrowDown') return stepPart(columns, id, 1, wide)
-      if (!wide || (key !== 'ArrowLeft' && key !== 'ArrowRight')) return
-      const isRtl = getComputedStyle(document.documentElement).direction === 'rtl'
-      const to = (key === 'ArrowRight') === isRtl ? 0 : 1
-      return placeOf(columns, id).column === to ? columns : crossPart(columns, id)
+      if (key === 'ArrowUp') {
+        return stepPart(columns, id, -1, wide);
+      }
+      if (key === 'ArrowDown') {
+        return stepPart(columns, id, 1, wide);
+      }
+      if (!wide || (key !== 'ArrowLeft' && key !== 'ArrowRight')) {
+        return;
+      }
+      const isRtl = getComputedStyle(document.documentElement).direction === 'rtl';
+      const to = (key === 'ArrowRight') === isRtl ? 0 : 1;
+      return placeOf(columns, id).column === to ? columns : crossPart(columns, id);
     },
     onPreview: setOther,
     onSave: (columns, id) => save(columns, describe(id, columns)),
@@ -149,7 +173,7 @@ export function Arrangement({
           ? describe(id, columns)
           : text[state === 'picked' ? 'picked' : 'putBack'](isolate(titleOf(id))),
       ),
-  })
+  });
 
   /** In another column it is another element, which does not have the focus yet. */
   const focusOn = (id: string, button = '[data-handle]') =>
@@ -157,24 +181,28 @@ export function Arrangement({
       list.current
         ?.querySelector<HTMLElement>(`[data-part="${CSS.escape(id)}"] ${button}`)
         ?.focus(),
-    )
+    );
 
   function remove(id: string) {
-    const all = columns.flat()
-    const next = all[all.indexOf(id) + 1] ?? all[all.indexOf(id) - 1]
-    save(removePart(columns, id), text.removed(isolate(titleOf(id))))
-    if (next) focusOn(next)
-    else bar.current?.focus()
+    const all = columns.flat();
+    const next = all[all.indexOf(id) + 1] ?? all[all.indexOf(id) - 1];
+    save(removePart(columns, id), text.removed(isolate(titleOf(id))));
+    if (next) {
+      focusOn(next);
+    } else {
+      bar.current?.focus();
+    }
   }
 
   function frame(id: string, title: string, inside: ReactNode) {
-    const { column, index } = placeOf(columns, id)
-    const isFirst = !index && (wide || !column)
-    const isLast = index === columns[column]!.length - 1 && (wide || column === 1 || !columns[1].length)
+    const { column, index } = placeOf(columns, id);
+    const isFirst = !index && (wide || !column);
+    const isLast =
+      index === columns[column]!.length - 1 && (wide || column === 1 || !columns[1].length);
     const go = (next: Columns) => {
-      save(next, describe(id, next))
-      focusOn(id, '[aria-haspopup=menu]')
-    }
+      save(next, describe(id, next));
+      focusOn(id, '[aria-haspopup=menu]');
+    };
     return (
       <PartFrameToArrange
         {...{ id, title }}
@@ -235,31 +263,36 @@ export function Arrangement({
       >
         {inside}
       </PartFrameToArrange>
-    )
+    );
   }
 
   function openAdd() {
-    setOpen('add')
+    setOpen('add');
     // What is new keeps its label while the list is open.
     if (layout.others.some(({ isNew }) => isNew)) {
-      api('/dashboard/layout/seen', { method: 'POST' }).catch(() => {})
+      api('/dashboard/layout/seen', { method: 'POST' }).catch(() => {});
     }
   }
   const closeAdd = () => {
-    setOpen(undefined)
-    const others = layout.others.map(({ id }) => ({ id, isNew: false }))
-    onLayout({ ...layout, others })
-  }
+    setOpen(undefined);
+    const others = layout.others.map(({ id }) => ({ id, isNew: false }));
+    onLayout({ ...layout, others });
+  };
 
-  const isEmpty = !columns.flat().length
+  const isEmpty = !columns.flat().length;
   // The default is drawn in rows. After that, a phone shows the left column and then the right one.
-  const inRows = !wide && !layout.arranged && !arranging && !other
-  const [left, right] = columns
+  const inRows = !wide && !layout.arranged && !arranging && !other;
+  const [left, right] = columns;
   const shownColumns = inRows
-    ? [Array.from({ length: Math.max(left.length, right.length) }, (_, row) => [left[row], right[row]])
-        .flat()
-        .filter((id) => id !== undefined)]
-    : columns
+    ? [
+        Array.from({ length: Math.max(left.length, right.length) }, (_, row) => [
+          left[row],
+          right[row],
+        ])
+          .flat()
+          .filter((id) => id !== undefined),
+      ]
+    : columns;
   return (
     <ArrangeContext value={arranging ? { frame } : undefined}>
       {arranging && (
@@ -289,7 +322,10 @@ export function Arrangement({
       ) : (
         <div
           ref={list}
-          className={cx('grid lg:grid-cols-2', arranging ? 'gap-6 lg:gap-x-11' : 'gap-10 lg:gap-x-18')}
+          className={cx(
+            'grid lg:grid-cols-2',
+            arranging ? 'gap-6 lg:gap-x-11' : 'gap-10 lg:gap-x-18',
+          )}
         >
           {shownColumns.map((ids, column) => (
             <div
@@ -318,14 +354,14 @@ export function Arrangement({
       {open === 'add' && (
         <AddDialog
           parts={layout.others.flatMap(({ id, isNew }) => {
-            const info = infos.find((one) => one.id === id)
-            return info ? [{ ...info, isNew }] : []
+            const info = infos.find((one) => one.id === id);
+            return info ? [{ ...info, isNew }] : [];
           })}
           onClose={closeAdd}
           onAdd={(id) => {
-            closeAdd()
-            save(addPart(columns, id), text.added(isolate(titleOf(id))))
-            focusOn(id)
+            closeAdd();
+            save(addPart(columns, id), text.added(isolate(titleOf(id))));
+            focusOn(id);
           }}
         />
       )}
@@ -335,10 +371,10 @@ export function Arrangement({
           onClose={() => setOpen(undefined)}
           title={text.resetTitle}
           onSubmit={() => {
-            setOpen(undefined)
-            send(other, () => api('/dashboard/layout', { method: 'DELETE' }), text.resetDone)
+            setOpen(undefined);
+            send(other, () => api('/dashboard/layout', { method: 'DELETE' }), text.resetDone);
             // The dialog gives the focus to its button, and that goes away.
-            requestAnimationFrame(() => bar.current?.focus())
+            requestAnimationFrame(() => bar.current?.focus());
           }}
           actions={
             <>
@@ -353,7 +389,7 @@ export function Arrangement({
         </Dialog>
       )}
     </ArrangeContext>
-  )
+  );
 }
 
 function PartFrameToArrange({
@@ -364,14 +400,14 @@ function PartFrameToArrange({
   isHeld,
   children,
 }: {
-  id: string
-  title: string
-  handle: ReactNode
-  actions: ReactNode
-  isHeld: boolean
-  children: ReactNode
+  id: string;
+  title: string;
+  handle: ReactNode;
+  actions: ReactNode;
+  isHeld: boolean;
+  children: ReactNode;
 }) {
-  const heading = useId()
+  const heading = useId();
   return (
     <section
       data-part={id}
@@ -391,7 +427,7 @@ function PartFrameToArrange({
       {/* Nobody opens a page by accident while they move things. */}
       <div inert>{children}</div>
     </section>
-  )
+  );
 }
 
 function AddDialog({
@@ -399,12 +435,12 @@ function AddDialog({
   onClose,
   onAdd,
 }: {
-  parts: (PartInfo & { isNew: boolean })[]
-  onClose: () => void
-  onAdd: (id: string) => void
+  parts: (PartInfo & { isNew: boolean })[];
+  onClose: () => void;
+  onAdd: (id: string) => void;
 }) {
-  const text = useWords(dashboardWords)
-  const own = useWords(words)
+  const text = useWords(dashboardWords);
+  const own = useWords(words);
   return (
     <Dialog
       open
@@ -447,5 +483,5 @@ function AddDialog({
         <p className="text-text-muted">{text.nothingToAdd}</p>
       )}
     </Dialog>
-  )
+  );
 }

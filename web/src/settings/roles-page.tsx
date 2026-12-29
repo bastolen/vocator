@@ -4,8 +4,11 @@ import {
   PencilSimpleIcon,
   PlusIcon,
   TrashIcon,
-} from '@phosphor-icons/react'
-import { api, useApi } from '@vocator/plugin-kit/screen'
+} from '@phosphor-icons/react';
+import { useState, type ReactNode } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router';
+
+import { api, useApi } from '@vocator/plugin-kit/screen';
 import {
   Accordion,
   Avatar,
@@ -25,81 +28,82 @@ import {
   toast,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useState, type ReactNode } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { usePhone } from '../use-phone.ts'
-import { useRoleName } from '../use-role-name.ts'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
+} from '@vocator/ui-kit';
 
-type Reach = 'own' | 'role' | 'all'
-type Permissions = Record<string, Reach>
+import { usePhone } from '../use-phone.ts';
+import { useRoleName } from '../use-role-name.ts';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+
+type Reach = 'own' | 'role' | 'all';
+type Permissions = Record<string, Reach>;
 
 export interface Role {
-  id: string
-  name: string
-  description: string
-  admin: boolean
-  permissions: Permissions
+  id: string;
+  name: string;
+  description: string;
+  admin: boolean;
+  permissions: Permissions;
   /** The names of who has it. */
-  people: string[]
+  people: string[];
 }
 
 interface Permission {
-  key: string
-  title: string
-  titles: Record<string, string>
-  description: string
-  descriptions: Record<string, string>
-  owned: boolean
+  key: string;
+  title: string;
+  titles: Record<string, string>;
+  description: string;
+  descriptions: Record<string, string>;
+  owned: boolean;
   /** Another permission that a role gets with this one. */
-  needs?: string
+  needs?: string;
   /** For an app: whether this person may give it. */
-  mayGive?: boolean
+  mayGive?: boolean;
   /** The plugin that added it to a category of Vocator. */
-  plugin?: { title: string; titles: Record<string, string> }
+  plugin?: { title: string; titles: Record<string, string> };
 }
 
 export interface Group {
-  id: string
-  title: string
-  titles: Record<string, string>
-  plugin: boolean
-  permissions: Permission[]
+  id: string;
+  title: string;
+  titles: Record<string, string>;
+  plugin: boolean;
+  permissions: Permission[];
 }
 
 interface Answer {
-  roles: Role[]
-  groups: Group[]
+  roles: Role[];
+  groups: Group[];
 }
 
 /** The list of roles on its own, for a phone. */
 export function RolesPage() {
-  const text = useWords(words)
-  const answer = useApi<Answer>('/roles')
+  const text = useWords(words);
+  const answer = useApi<Answer>('/roles');
   return (
     <Page title={text.roles} actions={<NewRole />}>
       <Content {...answer}>{({ roles }) => <RoleList roles={roles} />}</Content>
     </Page>
-  )
+  );
 }
 
 /** One role. On a wide screen, the list of roles stands next to it. */
 export function RolePage() {
-  const text = useWords(words)
-  const phone = usePhone()
-  const { id } = useParams()
-  const answer = useApi<Answer>('/roles')
-  const roleName = useRoleName()
+  const text = useWords(words);
+  const phone = usePhone();
+  const { id } = useParams();
+  const answer = useApi<Answer>('/roles');
+  const roleName = useRoleName();
   // Kept per role, so looking at another one does not throw a change away.
-  const [drafts, setDrafts] = useState<Record<string, Permissions | undefined>>({})
+  const [drafts, setDrafts] = useState<Record<string, Permissions | undefined>>({});
 
-  const roles = answer.data?.roles
-  const role = roles?.find((role) => role.id === id) ?? (id ? undefined : roles?.[0])
+  const roles = answer.data?.roles;
+  const role = roles?.find((role) => role.id === id) ?? (id ? undefined : roles?.[0]);
   // A role that was made a moment ago is not in the list yet.
-  const { state } = useLocation()
-  if (roles && !role && state !== 'new') return <Page title={text.noPage} back="/settings/roles" />
+  const { state } = useLocation();
+  if (roles && !role && state !== 'new') {
+    return <Page title={text.noPage} back="/settings/roles" />;
+  }
 
   const detail = role && (
     <RoleDetail
@@ -110,13 +114,13 @@ export function RolePage() {
       onDraft={(draft) => setDrafts({ ...drafts, [role.id]: draft })}
       reload={answer.reload}
     />
-  )
+  );
   if (phone && id) {
     return (
       <Page title={role ? roleName(role) : text.roles} back="/settings/roles">
         <Content {...answer}>{() => detail}</Content>
       </Page>
-    )
+    );
   }
   return (
     <Page title={text.roles} intro={text.rolesIntro} actions={<NewRole onMade={answer.reload} />}>
@@ -129,13 +133,13 @@ export function RolePage() {
         )}
       </Content>
     </Page>
-  )
+  );
 }
 
 function RoleList({ roles, selected }: { roles: Role[]; selected?: string }) {
-  const text = useWords(words)
-  const { number } = useLanguage()
-  const roleName = useRoleName()
+  const text = useWords(words);
+  const { number } = useLanguage();
+  const roleName = useRoleName();
   return (
     <nav aria-label={text.roles}>
       <ul className="flex flex-col gap-1">
@@ -165,7 +169,7 @@ function RoleList({ roles, selected }: { roles: Role[]; selected?: string }) {
         ))}
       </ul>
     </nav>
-  )
+  );
 }
 
 function RoleDetail({
@@ -175,38 +179,42 @@ function RoleDetail({
   onDraft,
   reload,
 }: {
-  role: Role
-  groups: Group[]
-  draft: Permissions | undefined
-  onDraft: (draft: Permissions | undefined) => void
-  reload: () => void
+  role: Role;
+  groups: Group[];
+  draft: Permissions | undefined;
+  onDraft: (draft: Permissions | undefined) => void;
+  reload: () => void;
 }) {
-  const text = useWords(words)
-  const roleName = useRoleName()
-  const navigate = useNavigate()
-  const [open, setOpen] = useState<'change' | 'delete'>()
-  const saving = useTask()
-  const deleting = useTask()
-  const permissions = draft ?? role.permissions
-  const name = roleName(role)
+  const text = useWords(words);
+  const roleName = useRoleName();
+  const navigate = useNavigate();
+  const [open, setOpen] = useState<'change' | 'delete'>();
+  const saving = useTask();
+  const deleting = useTask();
+  const permissions = draft ?? role.permissions;
+  const name = roleName(role);
 
   async function save() {
-    const { id, name, description } = role
-    const json = { name, description, permissions }
-    const reason = { text: text.reasonPermissions(name), action: text.saveRole }
-    if (!(await saving.run(() => api(`/roles/${id}`, { method: 'PUT', json, reason })))) return
-    onDraft(undefined)
-    reload()
-    toast({ title: text.saved })
+    const { id, name, description } = role;
+    const json = { name, description, permissions };
+    const reason = { text: text.reasonPermissions(name), action: text.saveRole };
+    if (!(await saving.run(() => api(`/roles/${id}`, { method: 'PUT', json, reason })))) {
+      return;
+    }
+    onDraft(undefined);
+    reload();
+    toast({ title: text.saved });
   }
 
   async function remove() {
-    const reason = { text: text.reasonDelete(role.name), action: text.delete }
-    const work = () => api(`/roles/${role.id}`, { method: 'DELETE', reason })
-    if (!(await deleting.run(work))) return
-    toast({ title: text.deleted(role.name) })
-    navigate('/settings/roles')
-    reload()
+    const reason = { text: text.reasonDelete(role.name), action: text.delete };
+    const work = () => api(`/roles/${role.id}`, { method: 'DELETE', reason });
+    if (!(await deleting.run(work))) {
+      return;
+    }
+    toast({ title: text.deleted(role.name) });
+    void navigate('/settings/roles');
+    reload();
   }
 
   return (
@@ -249,8 +257,8 @@ function RoleDetail({
           groups={groups}
           permissions={permissions}
           onChange={(key, reach) => {
-            const next = withChoice(permissions, groups, key, reach)
-            onDraft(isSame(next, role.permissions) ? undefined : next)
+            const next = withChoice(permissions, groups, key, reach);
+            onDraft(isSame(next, role.permissions) ? undefined : next);
           }}
         />
       )}
@@ -269,9 +277,9 @@ function RoleDetail({
           role={role}
           onClose={() => setOpen(undefined)}
           onSaved={() => {
-            setOpen(undefined)
-            reload()
-            toast({ title: text.saved })
+            setOpen(undefined);
+            reload();
+            toast({ title: text.saved });
           }}
         />
       )}
@@ -288,11 +296,11 @@ function RoleDetail({
         </DeleteDialog>
       )}
     </section>
-  )
+  );
 }
 
 /** From the least to the most. */
-const reachOrder: Reach[] = ['own', 'role', 'all']
+const reachOrder: Reach[] = ['own', 'role', 'all'];
 
 /** Keeps permissions together: nobody can edit or delete more than they view. */
 function withChoice(
@@ -301,38 +309,49 @@ function withChoice(
   key: string,
   reach: Reach | undefined,
 ): Permissions {
-  const all = groups.flatMap((group) => group.permissions)
-  let next = { ...permissions }
+  const all = groups.flatMap((group) => group.permissions);
+  let next = { ...permissions };
   const isLess = (one: Reach | undefined, other: Reach) =>
-    !one || reachOrder.indexOf(one) < reachOrder.indexOf(other)
-  if (reach) next[key] = reach
-  else delete next[key]
-  const needs = all.find((permission) => permission.key === key)?.needs
-  const needed = all.find((permission) => permission.key === needs)
+    !one || reachOrder.indexOf(one) < reachOrder.indexOf(other);
+  if (reach) {
+    next[key] = reach;
+  } else {
+    delete next[key];
+  }
+  const needs = all.find((permission) => permission.key === key)?.needs;
+  const needed = all.find((permission) => permission.key === needs);
   if (reach && needed) {
-    const least = needed.owned ? reach : 'all'
+    const least = needed.owned ? reach : 'all';
     // What it needs can need something too.
-    if (isLess(next[needed.key], least)) next = withChoice(next, groups, needed.key, least)
+    if (isLess(next[needed.key], least)) {
+      next = withChoice(next, groups, needed.key, least);
+    }
   }
   for (const other of all) {
-    const now = next[other.key]
-    if (other.needs !== key || !now || !isLess(reach, now)) continue
-    next = withChoice(next, groups, other.key, reach && other.owned ? reach : undefined)
+    const now = next[other.key];
+    if (other.needs !== key || !now || !isLess(reach, now)) {
+      continue;
+    }
+    next = withChoice(next, groups, other.key, reach && other.owned ? reach : undefined);
   }
-  return next
+  return next;
 }
 
 const isSame = (one: Permissions, other: Permissions) =>
   Object.keys(one).length === Object.keys(other).length &&
-  Object.entries(one).every(([key, reach]) => other[key] === reach)
+  Object.entries(one).every(([key, reach]) => other[key] === reach);
 
 function People({ names }: { names: string[] }) {
-  const text = useWords(words)
-  const { locale } = useLanguage()
-  if (!names.length) return <span className="text-text-muted">{text.nobodyYet}</span>
-  const shown = names.slice(0, 3).map((name) => name.split(' ')[0]!)
-  const rest = names.length - shown.length
-  if (rest) shown.push(text.others(rest))
+  const text = useWords(words);
+  const { locale } = useLanguage();
+  if (!names.length) {
+    return <span className="text-text-muted">{text.nobodyYet}</span>;
+  }
+  const shown = names.slice(0, 3).map((name) => name.split(' ')[0]!);
+  const rest = names.length - shown.length;
+  if (rest) {
+    shown.push(text.others(rest));
+  }
   return (
     <span className="flex items-center gap-[5px]">
       {names.slice(0, 3).map((name, index) => (
@@ -342,17 +361,17 @@ function People({ names }: { names: string[] }) {
         <bdi>{new Intl.ListFormat(locale).format(shown)}</bdi>
       </span>
     </span>
-  )
+  );
 }
 
 interface PermissionsProps {
-  groups: Group[]
-  permissions: Permissions
-  onChange: (key: string, reach: Reach | undefined) => void
+  groups: Group[];
+  permissions: Permissions;
+  onChange: (key: string, reach: Reach | undefined) => void;
   /** Says why someone cannot give a permission, when there are some like that. */
-  lockedText?: string
+  lockedText?: string;
   /** What else to choose below the permissions of a category, by its ID. */
-  more?: Record<string, { summary: string; content: ReactNode } | undefined>
+  more?: Record<string, { summary: string; content: ReactNode } | undefined>;
 }
 
 /** A part of the screen for each category, with a choice for each permission. */
@@ -363,30 +382,34 @@ export function PermissionParts({
   lockedText,
   more = {},
 }: PermissionsProps) {
-  const text = useWords(words)
-  const { language, locale } = useLanguage()
+  const text = useWords(words);
+  const { language, locale } = useLanguage();
 
   function nameOf({ title, titles, plugin }: Permission) {
-    const name = titles[language] ?? title
-    return plugin ? text.fromPlugin(name, plugin.titles[language] ?? plugin.title) : name
+    const name = titles[language] ?? title;
+    return plugin ? text.fromPlugin(name, plugin.titles[language] ?? plugin.title) : name;
   }
 
   function summary(all: Permission[]) {
     const given = all.flatMap((permission) => {
-      const reach = permissions[permission.key]
-      if (!reach) return []
-      const name = nameOf(permission)
-      return reach === 'all' ? name : `${name} (${text.limit[reach]})`
-    })
-    if (!given.length) return text.noAccess
-    return new Intl.ListFormat(locale, { type: 'unit' }).format(given)
+      const reach = permissions[permission.key];
+      if (!reach) {
+        return [];
+      }
+      const name = nameOf(permission);
+      return reach === 'all' ? name : `${name} (${text.limit[reach]})`;
+    });
+    if (!given.length) {
+      return text.noAccess;
+    }
+    return new Intl.ListFormat(locale, { type: 'unit' }).format(given);
   }
 
   return (
     <Accordion
       items={groups.map((group) => {
-        const title = group.titles[language] ?? group.title
-        const extra = more[group.id]
+        const title = group.titles[language] ?? group.title;
+        const extra = more[group.id];
         return {
           id: group.id,
           title: (
@@ -408,11 +431,11 @@ export function PermissionParts({
           children: (
             <div role="group" aria-label={title} className="flex flex-col gap-1">
               {group.permissions.map((permission) => {
-                const { key, owned, needs } = permission
-                const reach = permissions[key]
-                const name = nameOf(permission)
-                const locked = permission.mayGive === false
-                const about = permission.descriptions[language] ?? permission.description
+                const { key, owned, needs } = permission;
+                const reach = permissions[key];
+                const name = nameOf(permission);
+                const locked = permission.mayGive === false;
+                const about = permission.descriptions[language] ?? permission.description;
                 return (
                   <div key={key} className="flex flex-wrap items-start justify-between gap-x-4">
                     <Checkbox
@@ -422,8 +445,8 @@ export function PermissionParts({
                       checked={Boolean(reach)}
                       onChange={({ target }) => {
                         // Starts with the same people as someone already views.
-                        const first = (owned && needs && permissions[needs]) || 'all'
-                        onChange(key, target.checked ? first : undefined)
+                        const first = (owned && needs && permissions[needs]) || 'all';
+                        onChange(key, target.checked ? first : undefined);
                       }}
                     />
                     {owned && reach && (
@@ -436,20 +459,20 @@ export function PermissionParts({
                       </span>
                     )}
                   </div>
-                )
+                );
               })}
               {extra?.content}
             </div>
           ),
-        }
+        };
       })}
     />
-  )
+  );
 }
 
 function PluginMark() {
-  const text = useWords(words)
-  return <span className="text-small font-normal text-text-muted">{text.plugin}</span>
+  const text = useWords(words);
+  return <span className="text-small font-normal text-text-muted">{text.plugin}</span>;
 }
 
 /** With whose work, for a permission about items that belong to someone. */
@@ -458,11 +481,11 @@ function ReachChoice({
   value,
   onChange,
 }: {
-  label: string
-  value: Reach
-  onChange: (reach: Reach) => void
+  label: string;
+  value: Reach;
+  onChange: (reach: Reach) => void;
 }) {
-  const text = useWords(words)
+  const text = useWords(words);
   return (
     <QuickChoice
       label={label}
@@ -475,7 +498,7 @@ function ReachChoice({
         before: <Dots reach={reach} />,
       }))}
     />
-  )
+  );
 }
 
 /** Nine people, with the ones whose work it is about filled in. */
@@ -483,7 +506,7 @@ function Dots({ reach }: { reach: Reach }) {
   const isOn = (index: number) =>
     reach === 'all' ||
     (reach === 'role' && index > 2 && index < 6) ||
-    (reach === 'own' && index === 4)
+    (reach === 'own' && index === 4);
   return (
     <svg aria-hidden width="22" height="22" className="shrink-0">
       {Array.from({ length: 9 }, (_, index) => (
@@ -496,13 +519,13 @@ function Dots({ reach }: { reach: Reach }) {
         />
       ))}
     </svg>
-  )
+  );
 }
 
 function NewRole({ onMade }: { onMade?: () => void }) {
-  const text = useWords(words)
-  const navigate = useNavigate()
-  const [open, setOpen] = useState(false)
+  const text = useWords(words);
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(false);
   return (
     <>
       <Button icon={PlusIcon} onClick={() => setOpen(true)}>
@@ -512,14 +535,14 @@ function NewRole({ onMade }: { onMade?: () => void }) {
         <RoleDialog
           onClose={() => setOpen(false)}
           onSaved={(id) => {
-            setOpen(false)
-            onMade?.()
-            navigate(`/settings/roles/${id}`, { state: 'new' })
+            setOpen(false);
+            onMade?.();
+            void navigate(`/settings/roles/${id}`, { state: 'new' });
           }}
         />
       )}
     </>
-  )
+  );
 }
 
 function RoleDialog({
@@ -527,28 +550,34 @@ function RoleDialog({
   onClose,
   onSaved,
 }: {
-  role?: Role
-  onClose: () => void
-  onSaved: (id: string) => void
+  role?: Role;
+  onClose: () => void;
+  onSaved: (id: string) => void;
 }) {
-  const text = useWords(words)
-  const [name, setName] = useState(role?.name ?? '')
-  const [description, setDescription] = useState(role?.description ?? '')
-  const { busy, run, error, problem } = useTask()
+  const text = useWords(words);
+  const [name, setName] = useState(role?.name ?? '');
+  const [description, setDescription] = useState(role?.description ?? '');
+  const { busy, run, error, problem } = useTask();
 
   async function save() {
-    let id = ''
-    const json = { name, description, permissions: role?.permissions ?? {} }
+    let id = '';
+    const json = { name, description, permissions: role?.permissions ?? {} };
     const reason = {
       text: role ? text.reasonChange(role.name) : text.reasonNewRole,
       action: role ? text.save : text.makeRole,
-    }
+    };
     const work = async () => {
-      const path = role ? `/roles/${role.id}` : '/roles'
-      const saved = await api<{ id: string }>(path, { method: role ? 'PUT' : 'POST', json, reason })
-      id = saved.id
+      const path = role ? `/roles/${role.id}` : '/roles';
+      const saved = await api<{ id: string }>(path, {
+        method: role ? 'PUT' : 'POST',
+        json,
+        reason,
+      });
+      id = saved.id;
+    };
+    if (await run(work)) {
+      onSaved(id);
     }
-    if (await run(work)) onSaved(id)
   }
 
   return (
@@ -588,5 +617,5 @@ function RoleDialog({
         onChange={(event) => setDescription(event.target.value)}
       />
     </Dialog>
-  )
+  );
 }

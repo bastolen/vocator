@@ -28,6 +28,15 @@
       minimumReleaseAgeBehaviour: 'timestamp-optional',
     },
     {
+      // The linters don't support newer versions yet.
+      matchPackageNames: ['typescript'],
+      allowedVersions: '<6.1',
+    },
+    {
+      matchPackageNames: ['eslint', '@eslint/js'],
+      allowedVersions: '<10',
+    },
+    {
       // A major update gets a pull request of its own.
       matchUpdateTypes: ['minor', 'patch'],
       groupName: 'all non-major dependencies',

@@ -1,29 +1,31 @@
-import { useApi } from '@vocator/plugin-kit/screen'
-import { ColorField, cx, useLanguage, useWords } from '@vocator/ui-kit'
-import { useRef } from 'react'
-import { standardOverlay, type Cover } from '../../../server/src/email-content.ts'
-import { contrast } from '../../../server/src/email-style.ts'
-import { PictureField } from '../pictures/picture-field.tsx'
-import type { Picture } from '../pictures/use-upload.ts'
-import { AnyBlock, finalOf, Frame, type Tools } from './block.tsx'
-import { boxCss, classesOf, mergeStyle } from './look.ts'
-import { mediaWords } from './media-words.ts'
-import { Amount, NoPicture } from './media.tsx'
-import { useThemeColors } from './style-panel.tsx'
-import { emailWords } from './words.ts'
+import { useRef } from 'react';
+
+import { useApi } from '@vocator/plugin-kit/screen';
+import { ColorField, cx, useLanguage, useWords } from '@vocator/ui-kit';
+
+import { standardOverlay, type Cover } from '../../../server/src/email-content.ts';
+import { contrast } from '../../../server/src/email-style.ts';
+import { PictureField } from '../pictures/picture-field.tsx';
+import type { Picture } from '../pictures/use-upload.ts';
+import { AnyBlock, finalOf, Frame, type Tools } from './block.tsx';
+import { boxCss, classesOf, mergeStyle } from './look.ts';
+import { mediaWords } from './media-words.ts';
+import { Amount, NoPicture } from './media.tsx';
+import { useThemeColors } from './style-panel.tsx';
+import { emailWords } from './words.ts';
 
 /** Blocks on a picture, with a colour in between so they are easy to read. */
 export function CoverBlock({ block, label, tools }: { block: Cover; label: string; tools: Tools }) {
-  const text = useWords(mediaWords)
-  const own = useWords(emailWords)
-  const { number } = useLanguage()
-  const colors = useThemeColors(tools.look)
-  const list = useRef<HTMLOListElement>(null)
-  const { picture, overlay = standardOverlay, blocks } = block
-  const { color, height, border, borderRadius, padding, ...look } = finalOf(block, tools)
-  const background = look.background!
-  const choose = (picture?: string) => tools.change({ ...block, picture }, '')
-  const clear = contrast(color, background)
+  const text = useWords(mediaWords);
+  const own = useWords(emailWords);
+  const { number } = useLanguage();
+  const colors = useThemeColors(tools.look);
+  const list = useRef<HTMLOListElement>(null);
+  const { picture, overlay = standardOverlay, blocks } = block;
+  const { color, height, border, borderRadius, padding, ...look } = finalOf(block, tools);
+  const background = look.background!;
+  const choose = (picture?: string) => tools.change({ ...block, picture }, '');
+  const clear = contrast(color, background);
 
   return (
     <Frame
@@ -110,16 +112,16 @@ export function CoverBlock({ block, label, tools }: { block: Cover; label: strin
         </div>
       </div>
     </Frame>
-  )
+  );
 }
 
 function Backdrop({ id, radius }: { id: string; radius?: number }) {
-  const { data } = useApi<Picture>(`/pictures/${id}`)
+  const { data } = useApi<Picture>(`/pictures/${id}`);
   return (
     <span
       aria-hidden
       className="absolute inset-0 bg-cover bg-center"
       style={{ borderRadius: radius, ...(data && { backgroundImage: `url(${data.path})` }) }}
     />
-  )
+  );
 }

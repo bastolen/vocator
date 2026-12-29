@@ -50,7 +50,7 @@ const en = {
     'What is published keeps its pictures. You can delete this one after deleting these emails, and after publishing these patterns, forms and landing pages without it:',
   versions: (numbers: string, count: number) =>
     count === 1 ? `version ${numbers}` : `versions ${numbers}`,
-}
+};
 
 const nl: typeof en = {
   hint: 'JPEG, PNG, GIF of WebP, tot 10 MB.',
@@ -94,8 +94,7 @@ const nl: typeof en = {
     `Een e-mail die met een van deze templates begint, heeft dan een andere afbeelding nodig: ${names}.`,
   inPatterns: (names) => `Deze patronen hebben dan een andere afbeelding nodig: ${names}.`,
   inForms: (names) => `Deze formulieren hebben dan een andere afbeelding nodig: ${names}.`,
-  inPages: (names) =>
-    `Deze landingspagina’s hebben dan een andere afbeelding nodig: ${names}.`,
+  inPages: (names) => `Deze landingspagina’s hebben dan een andere afbeelding nodig: ${names}.`,
   syncedPattern: (name) => `het gesynchroniseerde patroon ${name}`,
   form: (name) => `het formulier ${name}`,
   page: (name) => `de landingspagina ${name}`,
@@ -104,6 +103,6 @@ const nl: typeof en = {
   inVersions:
     'Wat gepubliceerd is, houdt zijn afbeeldingen. Je kunt deze pas verwijderen als deze e-mails verwijderd zijn, en deze patronen, formulieren en landingspagina’s zonder de afbeelding zijn gepubliceerd:',
   versions: (numbers, count) => (count === 1 ? `versie ${numbers}` : `versies ${numbers}`),
-}
+};
 
-export const pictureWords = { en, nl }
+export const pictureWords = { en, nl };

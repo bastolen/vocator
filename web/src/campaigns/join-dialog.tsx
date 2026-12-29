@@ -1,7 +1,9 @@
-import { Button, ChoiceField, Dialog, useWords } from '@vocator/ui-kit'
-import { useState } from 'react'
-import { words } from '../words.ts'
-import { campaignWords } from './words.ts'
+import { useState } from 'react';
+
+import { Button, ChoiceField, Dialog, useWords } from '@vocator/ui-kit';
+
+import { words } from '../words.ts';
+import { campaignWords } from './words.ts';
 
 /** Chooses the step where a path goes on. */
 export function JoinDialog({
@@ -10,16 +12,16 @@ export function JoinDialog({
   onClose,
   onSave,
 }: {
-  value?: string
-  options: { value: string; label: string; detail?: string }[]
-  onClose: () => void
+  value?: string;
+  options: { value: string; label: string; detail?: string }[];
+  onClose: () => void;
   /** Without a step, the path ends there. */
-  onSave: (to?: string) => void
+  onSave: (to?: string) => void;
 }) {
-  const text = useWords(campaignWords)
-  const own = useWords(words)
-  const [to, setTo] = useState(value)
-  const [tried, setTried] = useState(false)
+  const text = useWords(campaignWords);
+  const own = useWords(words);
+  const [to, setTo] = useState(value);
+  const [tried, setTried] = useState(false);
   return (
     // Its keys are not for the canvas behind it.
     <div onKeyDown={(event) => event.stopPropagation()} className="contents">
@@ -56,5 +58,5 @@ export function JoinDialog({
         />
       </Dialog>
     </div>
-  )
+  );
 }

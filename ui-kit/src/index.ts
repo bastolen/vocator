@@ -1,17 +1,17 @@
-export * from './components/actions.tsx'
-export { cx, Glyph, IconTile, type Icon, type Tone } from './components/base.tsx'
-export * from './components/campaign.tsx'
-export * from './components/charts.tsx'
+export * from './components/actions.tsx';
+export { cx, Glyph, IconTile, type Icon, type Tone } from './components/base.tsx';
+export * from './components/campaign.tsx';
+export * from './components/charts.tsx';
 export {
   ColorChoices,
   ColorField,
   type ColorChoicesProps,
   type ColorFieldProps,
   type ThemeColor,
-} from './components/color.tsx'
-export * from './components/data.tsx'
-export * from './components/dialogs.tsx'
-export * from './components/feedback.tsx'
+} from './components/color.tsx';
+export * from './components/data.tsx';
+export * from './components/dialogs.tsx';
+export * from './components/feedback.tsx';
 export {
   Checkbox,
   ChoicesField,
@@ -37,19 +37,19 @@ export {
   type RadiosProps,
   type SwitchProps,
   type TagFieldProps,
-} from './components/fields.tsx'
-export { Flag } from './components/flags.tsx'
-export { RowsField, type RowsFieldProps } from './components/rows-field.tsx'
-export * from './components/forms.tsx'
-export * from './components/labels.tsx'
+} from './components/fields.tsx';
+export { Flag } from './components/flags.tsx';
+export { RowsField, type RowsFieldProps } from './components/rows-field.tsx';
+export * from './components/forms.tsx';
+export * from './components/labels.tsx';
 export {
   LanguageProvider,
   useLanguage,
   useWords,
   type Direction,
   type Language,
-} from './components/language.tsx'
-export * from './components/layout.tsx'
+} from './components/language.tsx';
+export * from './components/layout.tsx';
 export {
   Explain,
   FindAnything,
@@ -67,25 +67,25 @@ export {
   type PopoverProps,
   type QuickChoiceProps,
   type TriggerProps,
-} from './components/menus.tsx'
+} from './components/menus.tsx';
 export {
   fieldItems,
   MergeTag,
   MergeTextField,
   type MergeTextFieldProps,
   type TextPart,
-} from './components/merge-text.tsx'
-export * from './components/mode.tsx'
-export * from './components/navigation.tsx'
-export { QrCode, type QrCodeProps } from './components/qr-code.tsx'
-export { languages, plural } from './components/words.ts'
+} from './components/merge-text.tsx';
+export * from './components/mode.tsx';
+export * from './components/navigation.tsx';
+export { QrCode, type QrCodeProps } from './components/qr-code.tsx';
+export { languages, plural } from './components/words.ts';
 export {
   ChoiceField,
   SelectField,
   type ChoiceFieldProps,
   type Option,
   type SelectFieldProps,
-} from './components/select.tsx'
+} from './components/select.tsx';
 export {
   BorderField,
   OptionGroup,
@@ -99,6 +99,6 @@ export {
   type SidesFieldProps,
   type Size,
   type SizeFieldProps,
-} from './components/styling.tsx'
-export { TypedChoices, type TypedChoicesProps } from './components/typed-choices.tsx'
-export { TypedList, type TypedListProps } from './components/typed-list.tsx'
+} from './components/styling.tsx';
+export { TypedChoices, type TypedChoicesProps } from './components/typed-choices.tsx';
+export { TypedList, type TypedListProps } from './components/typed-list.tsx';

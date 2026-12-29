@@ -1,4 +1,4 @@
-import { CaretUpDownIcon, CheckIcon, WarningOctagonIcon, XIcon } from '@phosphor-icons/react'
+import { CaretUpDownIcon, CheckIcon, WarningOctagonIcon, XIcon } from '@phosphor-icons/react';
 import {
   useEffect,
   useId,
@@ -6,23 +6,24 @@ import {
   type ComponentProps,
   type CSSProperties,
   type ReactNode,
-} from 'react'
-import { Button, IconButton } from './actions.tsx'
-import { cx, Glyph, IconTile, type Icon } from './base.tsx'
-import { box, edge, FieldFrame, type FieldProps, type Labelled } from './fields.tsx'
-import { Menu } from './menus.tsx'
-import { useLanguage, useText } from './language.tsx'
+} from 'react';
+
+import { Button, IconButton } from './actions.tsx';
+import { cx, Glyph, IconTile, type Icon } from './base.tsx';
+import { box, edge, FieldFrame, type FieldProps, type Labelled } from './fields.tsx';
+import { useLanguage, useText } from './language.tsx';
+import { Menu } from './menus.tsx';
 
 export interface FieldGroupProps {
-  title: string
+  title: string;
   /** Says what these fields are for. */
-  intro?: ReactNode
-  children: ReactNode
+  intro?: ReactNode;
+  children: ReactNode;
 }
 
 /** Fields that belong together. On a wide screen the title stands next to them. */
 export function FieldGroup({ title, intro, children }: FieldGroupProps) {
-  const id = useId()
+  const id = useId();
   return (
     <div
       role="group"
@@ -37,38 +38,42 @@ export function FieldGroup({ title, intro, children }: FieldGroupProps) {
       </div>
       <div className="flex max-w-lg min-w-0 flex-col gap-5">{children}</div>
     </div>
-  )
+  );
 }
 
 export interface FormErrorsProps {
   /** Which fields are wrong. `field` is the `name` of the field. */
-  errors: { field: string; text: string }[]
+  errors: { field: string; text: string }[];
   /** For when the field is somewhere else, such as on another tab. Normally it gets the focus. */
-  onGo?: (field: string) => void
+  onGo?: (field: string) => void;
   /** Above an editor that fills the window: a long list scrolls, so the editor keeps its room. */
-  compact?: boolean
+  compact?: boolean;
 }
 
 /** Puts the focus on the field with this `name` or `data-name`. */
 export function goTo(field: string) {
-  const name = CSS.escape(field)
+  const name = CSS.escape(field);
   const element = document.querySelector<HTMLElement>(
     `:is([name="${name}"], [data-name="${name}"])`,
-  )
-  element?.focus()
-  return Boolean(element)
+  );
+  element?.focus();
+  return Boolean(element);
 }
 
 /** Shows above a form what is wrong, after someone tried to save it. Each line goes to its field. */
 export function FormErrors({ errors, onGo = goTo, compact }: FormErrorsProps) {
-  const text = useText()
-  const { number } = useLanguage()
-  const panel = useRef<HTMLDivElement>(null)
-  const count = errors.length
+  const text = useText();
+  const { number } = useLanguage();
+  const panel = useRef<HTMLDivElement>(null);
+  const count = errors.length;
   useEffect(() => {
-    if (count) panel.current?.focus()
-  }, [count])
-  if (!count) return null
+    if (count) {
+      panel.current?.focus();
+    }
+  }, [count]);
+  if (!count) {
+    return null;
+  }
   return (
     <div
       ref={panel}
@@ -97,28 +102,30 @@ export function FormErrors({ errors, onGo = goTo, compact }: FormErrorsProps) {
         </ul>
       </div>
     </div>
-  )
+  );
 }
 
 export interface SaveBarProps {
   /** Shows the bar. Set it as soon as something is different. */
-  changed: boolean
-  busy?: boolean
-  onSave: () => void
-  onUndo: () => void
-  saveLabel?: string
+  changed: boolean;
+  busy?: boolean;
+  onSave: () => void;
+  onUndo: () => void;
+  saveLabel?: string;
 }
 
 /** Stays at the bottom of a long form while there is something to save. */
 export function SaveBar({ changed, busy, onSave, onUndo, saveLabel }: SaveBarProps) {
-  const text = useText()
-  if (!changed) return null
+  const text = useText();
+  if (!changed) {
+    return null;
+  }
   return (
     <div
       role="region"
       aria-label={text.changes}
       data-sticky
-      className="sticky bottom-4 z-10 flex w-full flex-wrap items-center gap-2 rounded-card bg-float py-2.5 pe-2.5 ps-4 shadow-float max-sm:ps-2.5 max-sm:[&>button]:grow max-sm:[&>span]:px-1.5 motion-safe:animate-[rise_0.16s_ease-out]"
+      className="sticky bottom-4 z-10 flex w-full flex-wrap items-center gap-2 rounded-card bg-float py-2.5 ps-4 pe-2.5 shadow-float motion-safe:animate-[rise_0.16s_ease-out] max-sm:ps-2.5 max-sm:[&>button]:grow max-sm:[&>span]:px-1.5"
     >
       <span role="status" className="grow font-medium max-sm:basis-full">
         {text.notSaved}
@@ -130,14 +137,14 @@ export function SaveBar({ changed, busy, onSave, onUndo, saveLabel }: SaveBarPro
         {busy ? text.saving : (saveLabel ?? text.saveChanges)}
       </Button>
     </div>
-  )
+  );
 }
 
 export interface ChoiceCardsProps<T extends string> {
-  label: string
-  options: { value: T; title: string; detail?: string; icon?: Icon; disabled?: boolean }[]
-  value: T | undefined
-  onChange: (value: T) => void
+  label: string;
+  options: { value: T; title: string; detail?: string; icon?: Icon; disabled?: boolean }[];
+  value: T | undefined;
+  onChange: (value: T) => void;
 }
 
 /** Two to six choices that each need a picture and a sentence. */
@@ -147,7 +154,7 @@ export function ChoiceCards<T extends string>({
   value,
   onChange,
 }: ChoiceCardsProps<T>) {
-  const name = useId()
+  const name = useId();
   return (
     <fieldset className="w-full">
       <legend className="mb-2 text-[13.5px] leading-[18px] font-semibold">{label}</legend>
@@ -182,7 +189,7 @@ export function ChoiceCards<T extends string>({
               )}
             </span>
             {option.value === value && (
-              <span className="absolute top-3.5 end-3.5 grid size-5 place-items-center rounded-tag bg-action text-on-action">
+              <span className="absolute end-3.5 top-3.5 grid size-5 place-items-center rounded-tag bg-action text-on-action">
                 <Glyph icon={CheckIcon} size={12} />
               </span>
             )}
@@ -190,25 +197,25 @@ export function ChoiceCards<T extends string>({
         ))}
       </div>
     </fieldset>
-  )
+  );
 }
 
 export interface PreviewCard<T extends string> {
-  value: T
-  title: string
-  detail?: string
+  value: T;
+  title: string;
+  detail?: string;
   /** Fills the top of the card. Nothing in it can be used, and a screen reader skips it. */
-  preview: ReactNode
+  preview: ReactNode;
   /** One small button, such as an `IconButton` that deletes it. */
-  action?: ReactNode
+  action?: ReactNode;
 }
 
 export interface PreviewCardsProps<T extends string> {
-  label: string
+  label: string;
   /** Choices that belong together. A group needs a title when there are more of them. */
-  groups: { title?: string; options: PreviewCard<T>[] }[]
-  value: T
-  onChange: (value: T) => void
+  groups: { title?: string; options: PreviewCard<T>[] }[];
+  value: T;
+  onChange: (value: T) => void;
 }
 
 /** Things that people choose by how they look, such as templates. */
@@ -218,7 +225,7 @@ export function PreviewCards<T extends string>({
   value,
   onChange,
 }: PreviewCardsProps<T>) {
-  const name = useId()
+  const name = useId();
   return (
     <fieldset className="w-full min-w-0">
       <legend className="mb-2 text-[13.5px] leading-[18px] font-semibold">{label}</legend>
@@ -230,7 +237,7 @@ export function PreviewCards<T extends string>({
             className="flex flex-col gap-2"
           >
             {title && (
-              <p id={`${name}-${index}`} className="text-small text-text-muted wrap-anywhere">
+              <p id={`${name}-${index}`} className="text-small wrap-anywhere text-text-muted">
                 <bdi>{title}</bdi>
               </p>
             )}
@@ -249,7 +256,7 @@ export function PreviewCards<T extends string>({
         ))}
       </div>
     </fieldset>
-  )
+  );
 }
 
 function CardWithPreview<T extends string>({
@@ -283,29 +290,29 @@ function CardWithPreview<T extends string>({
             <bdi>{title}</bdi>
           </span>
           {detail && (
-            <span className="block text-small text-text-muted wrap-anywhere">{detail}</span>
+            <span className="block text-small wrap-anywhere text-text-muted">{detail}</span>
           )}
         </span>
         {chosen && (
-          <span className="absolute top-2 end-2 grid size-5 place-items-center rounded-tag bg-action text-on-action">
+          <span className="absolute end-2 top-2 grid size-5 place-items-center rounded-tag bg-action text-on-action">
             <Glyph icon={CheckIcon} size={12} />
           </span>
         )}
       </label>
       {action && <span className="absolute end-1.5 bottom-1.5">{action}</span>}
     </div>
-  )
+  );
 }
 
 export interface SliderFieldProps extends FieldProps {
-  value: number
-  onChange: (value: number) => void
-  min?: number
-  max?: number
-  step?: number
+  value: number;
+  onChange: (value: number) => void;
+  min?: number;
+  max?: number;
+  step?: number;
   /** Turns the number into words, such as `(n) => n + '%'`. */
-  format?: (value: number) => string
-  disabled?: boolean
+  format?: (value: number) => string;
+  disabled?: boolean;
 }
 
 /** Picks a number where about right is good enough. */
@@ -321,7 +328,7 @@ export function SliderField({
   format = String,
   disabled,
 }: SliderFieldProps) {
-  const part = (100 * (value - min)) / (max - min)
+  const part = (100 * (value - min)) / (max - min);
   return (
     <FieldFrame label={label} hint={hint} error={error}>
       {(field) => (
@@ -347,7 +354,7 @@ export function SliderField({
         </span>
       )}
     </FieldFrame>
-  )
+  );
 }
 
 /** A time of day, as in `09:00`. */
@@ -375,21 +382,21 @@ export function TimeField({
         />
       )}
     </FieldFrame>
-  )
+  );
 }
 
 export interface RuleProps {
-  icon: Icon
+  icon: Icon;
   /** What the rule is about, such as "the rule about the city". Also for the button that removes it. */
-  label: string
+  label: string;
   /** Words and fields that read as a sentence. Give the fields `hideLabel`. */
-  children: ReactNode
-  onRemove: () => void
+  children: ReactNode;
+  onRemove: () => void;
 }
 
 /** One rule in a filter or a segment, written as a sentence. */
 export function Rule({ icon, label, children, onRemove }: RuleProps) {
-  const text = useText()
+  const text = useText();
   return (
     <div role="group" aria-label={label} className="flex items-start gap-2 py-1.5">
       <IconTile icon={icon} />
@@ -399,7 +406,7 @@ export function Rule({ icon, label, children, onRemove }: RuleProps) {
       </div>
       <IconButton icon={XIcon} label={text.remove(label)} onClick={onRemove} />
     </div>
-  )
+  );
 }
 
 /** Rules that belong together. Put one inside another for "this, or that and that". */
@@ -413,10 +420,10 @@ export function RuleGroup({ label, children }: { label: string; children: ReactN
     >
       {children}
     </div>
-  )
+  );
 }
 
-export type Join = 'and' | 'or' | 'and not'
+export type Join = 'and' | 'or' | 'and not';
 
 /** The word between two rules or groups. Press it to change it. */
 export function RuleJoin({
@@ -424,11 +431,11 @@ export function RuleJoin({
   onChange,
   options = ['and', 'or', 'and not'],
 }: {
-  value: Join
-  onChange: (value: Join) => void
-  options?: Join[]
+  value: Join;
+  onChange: (value: Join) => void;
+  options?: Join[];
 }) {
-  const text = useText()
+  const text = useText();
   return (
     <div className="py-0.5 ps-2">
       <Menu
@@ -449,5 +456,5 @@ export function RuleJoin({
         }))}
       />
     </div>
-  )
+  );
 }

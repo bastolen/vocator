@@ -1,4 +1,6 @@
-import { ApiError, callApi } from '@vocator/plugin-kit/screen'
+import { useEffect, useRef, useState } from 'react';
+
+import { ApiError, callApi } from '@vocator/plugin-kit/screen';
 import {
   Button,
   ChoicesField,
@@ -11,60 +13,62 @@ import {
   toast,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useEffect, useRef, useState } from 'react'
-import { useStandardTitle } from '../fields/groups.ts'
-import { fieldWords } from '../fields/words.ts'
-import { useExportFormats } from '../plugin-parts.tsx'
-import { saveFile, today } from '../save-file.ts'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { stopWords } from './contactable-words.ts'
-import { exportWords } from './export-words.ts'
-import { useAbout, type Target } from './use-bulk.ts'
-import { useAboutContacts, type AboutContacts, type Search } from './use-contacts.ts'
-import { contactWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import { useStandardTitle } from '../fields/groups.ts';
+import { fieldWords } from '../fields/words.ts';
+import { useExportFormats } from '../plugin-parts.tsx';
+import { saveFile, today } from '../save-file.ts';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { stopWords } from './contactable-words.ts';
+import { exportWords } from './export-words.ts';
+import { useAbout, type Target } from './use-bulk.ts';
+import { useAboutContacts, type AboutContacts, type Search } from './use-contacts.ts';
+import { contactWords } from './words.ts';
 
 /** What goes in the file for a field with options. */
-type Options = 'labels' | 'values' | 'both'
+type Options = 'labels' | 'values' | 'both';
 
 /** What people start with, together with the columns that they see in the list. */
-const atFirst = ['vocatorId', 'firstName', 'lastName', 'email']
+const atFirst = ['vocatorId', 'firstName', 'lastName', 'email'];
 
 interface Props {
-  target: Target
+  target: Target;
   /** How many contacts someone chose. */
-  selected: number
+  selected: number;
   /** The order of the list. */
-  order?: Pick<Search, 'sort' | 'down'>
+  order?: Pick<Search, 'sort' | 'down'>;
   /** The columns of the list. */
-  shown?: string[]
+  shown?: string[];
   /** What the file is about, for its name. */
-  name: string
-  onClose: () => void
+  name: string;
+  onClose: () => void;
 }
 
 /** Chooses what goes in a file, and downloads it. */
 export function ExportDialog(props: Props) {
-  const text = useWords(exportWords)
-  const about = useAboutContacts()
-  if (about.data) return <Export {...props} about={about.data} />
+  const text = useWords(exportWords);
+  const about = useAboutContacts();
+  if (about.data) {
+    return <Export {...props} about={about.data} />;
+  }
   return (
     <Dialog open width="medium" title={text.title} onClose={props.onClose}>
       <Content {...about} kind="form">
         {() => null}
       </Content>
     </Dialog>
-  )
+  );
 }
 
 /** Everything that someone can put in the file, in the order of the file. */
 function useExportColumns({ fields, maySeeSensitive }: AboutContacts) {
-  const text = useWords(exportWords)
-  const contact = useWords(contactWords)
-  const stops = useWords(stopWords)
-  const field = useWords(fieldWords)
-  const standardTitle = useStandardTitle()
+  const text = useWords(exportWords);
+  const contact = useWords(contactWords);
+  const stops = useWords(stopWords);
+  const field = useWords(fieldWords);
+  const standardTitle = useStandardTitle();
   return [
     { id: 'vocatorId', title: text.vocatorId, hint: text.vocatorIdHint },
     { id: 'firstName', title: standardTitle('first_name') },
@@ -87,77 +91,78 @@ function useExportColumns({ fields, maySeeSensitive }: AboutContacts) {
         hint: sensitive ? field.sensitive : undefined,
         hasOptions: type === 'choice' || type === 'choices',
       })),
-  ] as { id: string; title: string; hint?: string; sensitive?: boolean; hasOptions?: boolean }[]
+  ] as { id: string; title: string; hint?: string; sensitive?: boolean; hasOptions?: boolean }[];
 }
 
-function Export({
-  about,
-  order,
-  shown = [],
-  name,
-  ...props
-}: Props & { about: AboutContacts }) {
-  const { target, onClose } = props
-  const text = useWords(exportWords)
-  const own = useWords(words)
-  const field = useWords(fieldWords)
-  const { number } = useLanguage()
-  const { total, intro } = useAbout(props, 'export')
-  const formats = useExportFormats()
-  const [format, setFormat] = useState('csv')
-  const plugin = formats.find(({ id }) => id === format)
-  const all = useExportColumns(about)
-  const possible = all.filter(({ sensitive }) => !(plugin && sensitive))
+/** The dialog to download contacts: the format, the columns, and how to write options. */
+function Export({ about, order, shown = [], name, ...props }: Props & { about: AboutContacts }) {
+  const { target, onClose } = props;
+  const text = useWords(exportWords);
+  const own = useWords(words);
+  const field = useWords(fieldWords);
+  const { number } = useLanguage();
+  const { total, intro } = useAbout(props, 'export');
+  const formats = useExportFormats();
+  const [format, setFormat] = useState('csv');
+  const plugin = formats.find(({ id }) => id === format);
+  const all = useExportColumns(about);
+  const possible = all.filter(({ sensitive }) => !(plugin && sensitive));
   const [chosen, setChosen] = useState(() =>
     all
       // Those only go along when someone chooses them.
       .filter(({ id, sensitive }) => !sensitive && [...atFirst, ...shown].includes(id))
       .map(({ id }) => id),
-  )
-  const columns = possible.filter(({ id }) => chosen.includes(id))
-  const everything = columns.length === possible.length
-  const [options, setOptions] = useState<Options>('labels')
-  const [tried, setTried] = useState(false)
-  const { busy, run, problem } = useTask()
-  const box = useRef<HTMLDivElement>(null)
-  const [stop] = useState(() => new AbortController())
+  );
+  const columns = possible.filter(({ id }) => chosen.includes(id));
+  const everything = columns.length === possible.length;
+  const [options, setOptions] = useState<Options>('labels');
+  const [tried, setTried] = useState(false);
+  const { busy, run, problem } = useTask();
+  const box = useRef<HTMLDivElement>(null);
+  const [stop] = useState(() => new AbortController());
   // Closing the dialog also stops the download. React runs this twice while developing.
-  const here = useRef(false)
+  const here = useRef(false);
   useEffect(() => {
-    here.current = true
+    here.current = true;
     return () => {
-      here.current = false
-      setTimeout(() => here.current || stop.abort())
-    }
-  }, [stop])
+      here.current = false;
+      setTimeout(() => here.current || stop.abort());
+    };
+  }, [stop]);
 
   function download() {
-    if (!total) return
+    if (!total) {
+      return;
+    }
     if (!columns.length) {
-      setTried(true)
-      return box.current?.querySelector('button')?.focus()
+      setTried(true);
+      return box.current?.querySelector('button')?.focus();
     }
     const json = {
       ...{ target, order, yes: field.yes, no: field.no },
       ...(plugin && { format }),
       columns: columns.flatMap(({ id, title, hasOptions }) => {
-        const value = { id, title: options === 'both' ? text.valueOf(title) : title, value: true }
-        if (!hasOptions || options === 'labels') return [{ id, title }]
-        return options === 'both' ? [{ id, title }, value] : [value]
+        const value = { id, title: options === 'both' ? text.valueOf(title) : title, value: true };
+        if (!hasOptions || options === 'labels') {
+          return [{ id, title }];
+        }
+        return options === 'both' ? [{ id, title }, value] : [value];
       }),
-    }
-    const shown = number(total)
-    const reason = { text: text.reason(total, shown), action: text.download(total, shown) }
+    };
+    const shown = number(total);
+    const reason = { text: text.reason(total, shown), action: text.download(total, shown) };
     void run(async () => {
-      const response = await callApi('/contacts/export', { json, reason, signal: stop.signal })
+      const response = await callApi('/contacts/export', { json, reason, signal: stop.signal });
       const file = await response.blob().catch(() => {
-        throw new ApiError(text.failed, 0)
-      })
-      if (stop.signal.aborted) return
-      saveFile(file, `${name} ${today()}.${plugin?.extension ?? 'csv'}`)
-      toast({ title: text.done })
-      onClose()
-    })
+        throw new ApiError(text.failed, 0);
+      });
+      if (stop.signal.aborted) {
+        return;
+      }
+      saveFile(file, `${name} ${today()}.${plugin?.extension ?? 'csv'}`);
+      toast({ title: text.done });
+      onClose();
+    });
   }
 
   return (
@@ -200,7 +205,11 @@ function Export({
             label={text.columns}
             error={tried && !columns.length ? text.columnsNeeded : undefined}
             values={columns.map(({ id }) => id)}
-            options={possible.map(({ id, title, hint }) => ({ value: id, label: title, detail: hint }))}
+            options={possible.map(({ id, title, hint }) => ({
+              value: id,
+              label: title,
+              detail: hint,
+            }))}
             onChange={setChosen}
           />
           <Button
@@ -229,5 +238,5 @@ function Export({
         <p className="text-text-muted">{text.inTimeline}</p>
       </Stack>
     </Dialog>
-  )
+  );
 }

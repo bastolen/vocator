@@ -1,9 +1,9 @@
-import { plural } from '@vocator/ui-kit'
+import { plural } from '@vocator/ui-kit';
 
 const contactsEn = (count: number, shown: string) =>
-  plural('en', count, { one: '1 contact', other: `${shown} contacts` })
+  plural('en', count, { one: '1 contact', other: `${shown} contacts` });
 const contactsNl = (count: number, shown: string) =>
-  plural('nl', count, { one: '1 contact', other: `${shown} contacten` })
+  plural('nl', count, { one: '1 contact', other: `${shown} contacten` });
 
 const en = {
   select: 'Select',
@@ -66,7 +66,7 @@ const en = {
   nothingChanged: 'Nothing changed, because it was like this already',
   stopped: (done: string) => `Stopped: ${done}`,
   failed: (done: string) => `Something went wrong, so it stopped: ${done}`,
-}
+};
 
 const nl: typeof en = {
   select: 'Selecteren',
@@ -133,6 +133,6 @@ const nl: typeof en = {
   nothingChanged: 'Niets gewijzigd, want het was al zo',
   stopped: (done) => `Gestopt: ${done}`,
   failed: (done) => `Er ging iets mis, dus het is gestopt: ${done}`,
-}
+};
 
-export const bulkWords = { en, nl }
+export const bulkWords = { en, nl };

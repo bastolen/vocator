@@ -1,8 +1,8 @@
-import { plural } from '@vocator/ui-kit'
+import { plural } from '@vocator/ui-kit';
 
 const people =
   (language: 'en' | 'nl', one: string, other: string) => (count: number, shown: string) =>
-    plural(language, count, { one, other: other.replace('#', shown) })
+    plural(language, count, { one, other: other.replace('#', shown) });
 
 const en = {
   import: 'Import',
@@ -185,7 +185,7 @@ const en = {
   filterAdded: (name: string) => `${name}, new`,
   gone: 'This import does not exist any more',
   goneText: 'Someone cancelled or deleted it, or nobody finished it in time.',
-}
+};
 
 const nl: typeof en = {
   import: 'Importeren',
@@ -365,6 +365,6 @@ const nl: typeof en = {
   gone: 'Deze import bestaat niet meer',
   goneText:
     'Iemand heeft de import geannuleerd of verwijderd, of niemand heeft hem op tijd afgemaakt.',
-}
+};
 
-export const importWords = { en, nl }
+export const importWords = { en, nl };

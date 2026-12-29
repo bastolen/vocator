@@ -1,5 +1,6 @@
-import { Line } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Line } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * How a number changes over time, such as how many people are in a segment.
@@ -23,7 +24,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Charts/Line',
   component: Line,
-})
+});
 
 const args = {
   label: 'How many people were in this segment in January',
@@ -33,9 +34,9 @@ const args = {
     { title: 'Joined', values: [0, 31, 0, 70, 40] },
     { title: 'Left', values: [0, 7, 8, 4, 12] },
   ],
-}
+};
 
-export const Playground = meta.story({ args })
+export const Playground = meta.story({ args });
 
 export const Examples = meta.story(function Example() {
   return (
@@ -68,5 +69,5 @@ export const Examples = meta.story(function Example() {
         ]}
       />
     </div>
-  )
-})
+  );
+});

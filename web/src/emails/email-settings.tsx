@@ -1,4 +1,6 @@
-import { useApi } from '@vocator/plugin-kit/screen'
+import { useState } from 'react';
+
+import { useApi } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Dialog,
@@ -7,18 +9,18 @@ import {
   Stack,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import { emailWidth, type Content, type EmailStyle } from '../../../server/src/email-content.ts'
-import { pageWidth, type Theme } from '../../../server/src/email-style.ts'
-import { words } from '../words.ts'
-import { useEditorWords, useEmailLook, useInPage } from './in-page.ts'
-import { customColors, replaceColors, type Look } from './look.ts'
-import { EmailStylePanel } from './style-panel.tsx'
-import { styleWords } from './style-words.ts'
-import { emailWords } from './words.ts'
+} from '@vocator/ui-kit';
 
-type Made = Pick<Content, 'blocks' | 'style' | 'theme'>
+import { emailWidth, type Content, type EmailStyle } from '../../../server/src/email-content.ts';
+import { pageWidth, type Theme } from '../../../server/src/email-style.ts';
+import { words } from '../words.ts';
+import { useEditorWords, useEmailLook, useInPage } from './in-page.ts';
+import { customColors, replaceColors, type Look } from './look.ts';
+import { EmailStylePanel } from './style-panel.tsx';
+import { styleWords } from './style-words.ts';
+import { emailWords } from './words.ts';
+
+type Made = Pick<Content, 'blocks' | 'style' | 'theme'>;
 
 /** The settings of the whole email. What nobody chose is not in its style. */
 export function EmailSettings({
@@ -29,15 +31,15 @@ export function EmailSettings({
   onChange,
   onTheme,
 }: {
-  content: Content
-  look: Look
+  content: Content;
+  look: Look;
   /** Whether someone deleted the theme of this email. */
-  deleted: boolean
-  direction: 'ltr' | 'rtl'
-  onChange: (change: EmailStyle) => void
-  onTheme: (made: Made) => void
+  deleted: boolean;
+  direction: 'ltr' | 'rtl';
+  onChange: (change: EmailStyle) => void;
+  onTheme: (made: Made) => void;
 }) {
-  const { style } = content
+  const { style } = content;
   return (
     <Stack>
       <ThemeChoice {...{ content, look, deleted }} onChange={onTheme} />
@@ -52,12 +54,12 @@ export function EmailSettings({
         }
       />
     </Stack>
-  )
+  );
 }
 
 interface ThemeRow {
-  id: string | null
-  theme: Theme
+  id: string | null;
+  theme: Theme;
 }
 
 function ThemeChoice({
@@ -66,25 +68,27 @@ function ThemeChoice({
   deleted,
   onChange,
 }: {
-  content: Content
-  look: Look
-  deleted: boolean
-  onChange: (made: Made) => void
+  content: Content;
+  look: Look;
+  deleted: boolean;
+  onChange: (made: Made) => void;
 }) {
-  const text = useWords(styleWords)
-  const { language } = useLanguage()
-  const { data } = useApi<{ themes: ThemeRow[] }>('/themes')
-  const [asking, setAsking] = useState<ThemeRow>()
-  const { blocks, style, theme } = content
-  const rows = data?.themes ?? []
+  const text = useWords(styleWords);
+  const { language } = useLanguage();
+  const { data } = useApi<{ themes: ThemeRow[] }>('/themes');
+  const [asking, setAsking] = useState<ThemeRow>();
+  const { blocks, style, theme } = content;
+  const rows = data?.themes ?? [];
   const nameOf = ({ id, theme }: ThemeRow) =>
-    id ? (theme.names?.[language] ?? theme.name) : text.noTheme
+    id ? (theme.names?.[language] ?? theme.name) : text.noTheme;
   const put = (row: ThemeRow, by: Record<string, string> = {}) =>
-    onChange({ ...replaceColors({ blocks, style }, by), theme: row.id ?? undefined })
+    onChange({ ...replaceColors({ blocks, style }, by), theme: row.id ?? undefined });
 
   // Without other themes there is nothing to choose.
-  if (rows.length < 2 && !theme) return null
-  const known = rows.some(({ id }) => id === (theme ?? null))
+  if (rows.length < 2 && !theme) {
+    return null;
+  }
+  const known = rows.some(({ id }) => id === (theme ?? null));
   return (
     <>
       <SelectField
@@ -94,10 +98,15 @@ function ThemeChoice({
         value={known ? (theme ?? '') : undefined}
         placeholder={look.name}
         onChange={(id) => {
-          const row = rows.find((row) => (row.id ?? '') === id)
-          if (!row || row.id === (theme ?? null)) return
-          if (customColors(content).length) setAsking(row)
-          else put(row)
+          const row = rows.find((row) => (row.id ?? '') === id);
+          if (!row || row.id === (theme ?? null)) {
+            return;
+          }
+          if (customColors(content).length) {
+            setAsking(row);
+          } else {
+            put(row);
+          }
         }}
       />
       {asking && (
@@ -106,13 +115,13 @@ function ThemeChoice({
           theme={asking.theme}
           onClose={() => setAsking(undefined)}
           onDone={(by) => {
-            setAsking(undefined)
-            put(asking, by)
+            setAsking(undefined);
+            put(asking, by);
           }}
         />
       )}
     </>
-  )
+  );
 }
 
 /** Colours that someone picked do not change with a theme, so they decide about each one. */
@@ -122,15 +131,15 @@ function ChangeTheme({
   onClose,
   onDone,
 }: {
-  colors: string[]
-  theme: Theme
-  onClose: () => void
-  onDone: (by: Record<string, string>) => void
+  colors: string[];
+  theme: Theme;
+  onClose: () => void;
+  onDone: (by: Record<string, string>) => void;
 }) {
-  const text = useWords(styleWords)
-  const own = useWords(words)
-  const { language } = useLanguage()
-  const [by, setBy] = useState<Record<string, string>>({})
+  const text = useWords(styleWords);
+  const own = useWords(words);
+  const { language } = useLanguage();
+  const [by, setBy] = useState<Record<string, string>>({});
   return (
     <Dialog
       width="medium"
@@ -168,8 +177,8 @@ function ChangeTheme({
                 ]}
                 value={by[color] ?? ''}
                 onChange={(key) => {
-                  const { [color]: _, ...rest } = by
-                  setBy(key ? { ...rest, [color]: key } : rest)
+                  const { [color]: _, ...rest } = by;
+                  setBy(key ? { ...rest, [color]: key } : rest);
                 }}
               />
             </div>
@@ -177,7 +186,7 @@ function ChangeTheme({
         ))}
       </Stack>
     </Dialog>
-  )
+  );
 }
 
 function Width({
@@ -185,18 +194,18 @@ function Width({
   now,
   onChange,
 }: {
-  value?: number
+  value?: number;
   /** What applies while it is empty. */
-  now: number
-  onChange: (value?: number) => void
+  now: number;
+  onChange: (value?: number) => void;
 }) {
-  const text = useEditorWords(emailWords)
-  const { least, most } = useInPage() ? pageWidth : emailWidth
-  const [typed, setTyped] = useState<string>()
+  const text = useEditorWords(emailWords);
+  const { least, most } = useInPage() ? pageWidth : emailWidth;
+  const [typed, setTyped] = useState<string>();
   const fits = (typed: string) => {
-    const width = Number(typed)
-    return Number.isInteger(width) && width >= least && width <= most
-  }
+    const width = Number(typed);
+    return Number.isInteger(width) && width >= least && width <= most;
+  };
   return (
     <div onBlur={() => setTyped(undefined)}>
       <NumberField
@@ -209,11 +218,14 @@ function Width({
         value={typed ?? value ?? ''}
         error={typed && !fits(typed) ? text.badWidth : undefined}
         onChange={({ target }) => {
-          setTyped(target.value)
-          if (!target.value && !target.validity.badInput) onChange(undefined)
-          else if (fits(target.value)) onChange(Number(target.value))
+          setTyped(target.value);
+          if (!target.value && !target.validity.badInput) {
+            onChange(undefined);
+          } else if (fits(target.value)) {
+            onChange(Number(target.value));
+          }
         }}
       />
     </div>
-  )
+  );
 }

@@ -1,11 +1,13 @@
-import { useUser } from '@vocator/plugin-kit/screen'
-import { Button, Content, Notice, Row, Stack, useWords } from '@vocator/ui-kit'
-import { useEffect, useRef, useState } from 'react'
-import { areSame, type RuleGroup } from '../../../server/src/rules.ts'
-import { SaveAsSegment } from '../segments/new-segment.tsx'
-import { focusOnWrong, isFinished, noRules, RuleEditor } from '../segments/rule-editor.tsx'
-import { useAboutRules } from '../segments/use-segments.ts'
-import { segmentWords } from '../segments/words.ts'
+import { useEffect, useRef, useState } from 'react';
+
+import { useUser } from '@vocator/plugin-kit/screen';
+import { Button, Content, Notice, Row, Stack, useWords } from '@vocator/ui-kit';
+
+import { areSame, type RuleGroup } from '../../../server/src/rules.ts';
+import { SaveAsSegment } from '../segments/new-segment.tsx';
+import { focusOnWrong, isFinished, noRules, RuleEditor } from '../segments/rule-editor.tsx';
+import { useAboutRules } from '../segments/use-segments.ts';
+import { segmentWords } from '../segments/words.ts';
 
 /** The rules above the list of contacts. Nothing is searched until someone asks for it. */
 export function Filter({
@@ -14,31 +16,35 @@ export function Filter({
   onChange,
   onClear,
 }: {
-  id: string
+  id: string;
   /** What the list shows now. */
-  filter?: RuleGroup
-  onChange: (rules: RuleGroup) => void
-  onClear: () => void
+  filter?: RuleGroup;
+  onChange: (rules: RuleGroup) => void;
+  onClear: () => void;
 }) {
-  const text = useWords(segmentWords)
-  const { may } = useUser()
-  const about = useAboutRules('/contacts/filters')
-  const [draft, setDraft] = useState(filter)
-  const [tried, setTried] = useState(false)
-  const [saving, setSaving] = useState(false)
+  const text = useWords(segmentWords);
+  const { may } = useUser();
+  const about = useAboutRules('/contacts/filters');
+  const [draft, setDraft] = useState(filter);
+  const [tried, setTried] = useState(false);
+  const [saving, setSaving] = useState(false);
   // Someone went back, or cleared it.
-  const last = useRef(filter)
+  const last = useRef(filter);
   useEffect(() => {
-    if (areSame(last.current, filter)) return
-    last.current = filter
-    setDraft(filter)
-    setTried(false)
-  }, [filter])
+    if (areSame(last.current, filter)) {
+      return;
+    }
+    last.current = filter;
+    setDraft(filter);
+    setTried(false);
+  }, [filter]);
 
   function whenFinished(next: () => void) {
-    if (about.data && isFinished(draft, about.data.subjects)) return next()
-    setTried(true)
-    requestAnimationFrame(focusOnWrong)
+    if (about.data && isFinished(draft, about.data.subjects)) {
+      return next();
+    }
+    setTried(true);
+    requestAnimationFrame(focusOnWrong);
   }
   return (
     <section
@@ -54,8 +60,8 @@ export function Filter({
               tried={tried}
               value={draft}
               onChange={(rules) => {
-                setDraft(rules)
-                setTried(false)
+                setDraft(rules);
+                setTried(false);
               }}
             />
             {tried && <Notice tone="bad" title={text.notFinishedTitle} />}
@@ -68,8 +74,8 @@ export function Filter({
                   type="button"
                   kind="second"
                   onClick={() => {
-                    setDraft(noRules)
-                    onClear()
+                    setDraft(noRules);
+                    onClear();
                   }}
                 >
                   {text.clearFilter}
@@ -90,5 +96,5 @@ export function Filter({
       </Content>
       {saving && <SaveAsSegment rules={draft} onClose={() => setSaving(false)} />}
     </section>
-  )
+  );
 }

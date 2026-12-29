@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function formEntries(db: Kysely<unknown>) {
   await sql`
@@ -31,12 +31,12 @@ export async function formEntries(db: Kysely<unknown>) {
       -- The one time that someone opened the form, so sending it twice makes one entry.
       visit text not null unique,
       check (cardinality(spam) > 0)
-    )`.execute(db)
-  await sql`create index on form_entries (form_id, created_at desc, id desc)`.execute(db)
+    )`.execute(db);
+  await sql`create index on form_entries (form_id, created_at desc, id desc)`.execute(db);
   // The newest of all forms, for the dashboard.
-  await sql`create index on form_entries (created_at desc, id desc) where spam is null`.execute(db)
-  await sql`create index on form_entries (contact_id)`.execute(db)
-  await sql`create index on form_entries (network, created_at)`.execute(db)
+  await sql`create index on form_entries (created_at desc, id desc) where spam is null`.execute(db);
+  await sql`create index on form_entries (contact_id)`.execute(db);
+  await sql`create index on form_entries (network, created_at)`.execute(db);
 
   // Forms that were made before get the new texts, in the language that they are in.
   for (const column of ['draft', 'published']) {
@@ -50,7 +50,7 @@ export async function formEntries(db: Kysely<unknown>) {
         (false, ${JSON.stringify(en.texts)}::jsonb, ${JSON.stringify(en.after)}::jsonb)
       ) as more (dutch, texts, after)
       where ${sql.ref(column)} is not null
-        and more.dutch = (${sql.ref(column)} -> 'texts' ->> 'required' like 'Vul %')`.execute(db)
+        and more.dutch = (${sql.ref(column)} -> 'texts' ->> 'required' like 'Vul %')`.execute(db);
   }
 }
 
@@ -61,7 +61,7 @@ const en = {
     choose: 'Choose',
   },
   after: { type: 'message', text: 'Thank you. We received your answers.', link: '' },
-}
+};
 const nl = {
   texts: {
     wrong: 'Sommige antwoorden kloppen nog niet:',
@@ -69,4 +69,4 @@ const nl = {
     choose: 'Kies',
   },
   after: { type: 'message', text: 'Bedankt. We hebben je antwoorden ontvangen.', link: '' },
-}
+};

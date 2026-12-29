@@ -1,6 +1,8 @@
-import { TagIcon, UsersIcon } from '@phosphor-icons/react'
-import { BulkBar, Button } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { TagIcon, UsersIcon } from '@phosphor-icons/react';
+
+import { BulkBar, Button } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Appears when rows are selected, and holds what you can do with all of them.
@@ -16,7 +18,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Actions/BulkBar',
   component: BulkBar,
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -28,5 +30,5 @@ export const Examples = meta.story(function Example() {
         Add to a segment
       </Button>
     </BulkBar>
-  )
-})
+  );
+});

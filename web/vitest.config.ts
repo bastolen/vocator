@@ -1,7 +1,7 @@
-import tailwindcss from '@tailwindcss/vite'
-import react from '@vitejs/plugin-react'
-import { playwright } from '@vitest/browser-playwright'
-import { defineConfig } from 'vitest/config'
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import { playwright } from '@vitest/browser-playwright';
+import { defineConfig } from 'vitest/config';
 
 // For what only a real browser knows, such as where something is on the screen.
 export default defineConfig({
@@ -28,4 +28,4 @@ export default defineConfig({
       instances: [{ browser: 'chromium' }],
     },
   },
-})
+});

@@ -1,19 +1,21 @@
-import { ArrowLeftIcon, ArrowRightIcon, PlusIcon } from '@phosphor-icons/react'
-import { Button, cx, IconButton, Segmented, useLanguage, useWords } from '@vocator/ui-kit'
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
-import { flushSync } from 'react-dom'
-import { perRow as counts, type Gallery } from '../../../server/src/email-content.ts'
-import { PictureField } from '../pictures/picture-field.tsx'
-import type { Picture } from '../pictures/use-upload.ts'
-import { Buttons, finalOf, Frame, type Tools } from './block.tsx'
-import { movePicture } from './blocks.ts'
-import { boxCss, classesOf } from './look.ts'
-import { mediaWords } from './media-words.ts'
-import { LinkField } from './link-field.tsx'
-import { ChoosePicture, EmailPicture, enter, NoPicture } from './media.tsx'
-import { emailWords } from './words.ts'
+import { ArrowLeftIcon, ArrowRightIcon, PlusIcon } from '@phosphor-icons/react';
+import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { flushSync } from 'react-dom';
 
-const most = 50
+import { Button, cx, IconButton, Segmented, useLanguage, useWords } from '@vocator/ui-kit';
+
+import { perRow as counts, type Gallery } from '../../../server/src/email-content.ts';
+import { PictureField } from '../pictures/picture-field.tsx';
+import type { Picture } from '../pictures/use-upload.ts';
+import { Buttons, finalOf, Frame, type Tools } from './block.tsx';
+import { movePicture } from './blocks.ts';
+import { LinkField } from './link-field.tsx';
+import { boxCss, classesOf } from './look.ts';
+import { mediaWords } from './media-words.ts';
+import { ChoosePicture, EmailPicture, enter, NoPicture } from './media.tsx';
+import { emailWords } from './words.ts';
+
+const most = 50;
 
 /** Pictures next to each other. The one that has the focus is the one in the settings. */
 export function GalleryBlock({
@@ -21,95 +23,124 @@ export function GalleryBlock({
   label,
   tools,
 }: {
-  block: Gallery
-  label: string
-  tools: Tools
+  block: Gallery;
+  label: string;
+  tools: Tools;
 }) {
-  const text = useWords(mediaWords)
-  const own = useWords(emailWords)
-  const { number } = useLanguage()
-  const { pictures, perRow } = block
-  const { gap, borderRadius, background, padding, font, color } = finalOf(block, tools)
-  const grid = useRef<HTMLUListElement>(null)
-  const [last, setLast] = useState(0)
-  const [choosing, setChoosing] = useState(false)
-  const [news, setNews] = useState('')
+  const text = useWords(mediaWords);
+  const own = useWords(emailWords);
+  const { number } = useLanguage();
+  const { pictures, perRow } = block;
+  const { gap, borderRadius, background, padding, font, color } = finalOf(block, tools);
+  const grid = useRef<HTMLUListElement>(null);
+  const [last, setLast] = useState(0);
+  const [choosing, setChoosing] = useState(false);
+  const [news, setNews] = useState('');
   /** The picture that someone drags, and the place where it is now. */
-  const [drag, setDrag] = useState<{ from: number; to: number }>()
-  const start = useRef<{ x: number; y: number }>(undefined)
-  const count = pictures.length
-  const at = Math.min(last, count - 1)
-  const chosen = pictures[at]
-  const inside = tools.selected?.id === block.id
+  const [drag, setDrag] = useState<{ from: number; to: number }>();
+  const start = useRef<{ x: number; y: number }>(undefined);
+  const count = pictures.length;
+  const at = Math.min(last, count - 1);
+  const chosen = pictures[at];
+  const inside = tools.selected?.id === block.id;
   const set = (pictures: Gallery['pictures'], step = true) =>
-    tools.change({ ...block, pictures }, step ? '' : undefined)
-  const tile = (index: number) => grid.current?.querySelectorAll<HTMLElement>('button')[index]
+    tools.change({ ...block, pictures }, step ? '' : undefined);
+  const tile = (index: number) => grid.current?.querySelectorAll<HTMLElement>('button')[index];
 
   function add({ id, alt }: Picture) {
-    set([...pictures, { picture: id, alt: alt || undefined }])
-    setLast(count)
+    set([...pictures, { picture: id, alt: alt || undefined }]);
+    setLast(count);
   }
 
   function move(from: number, to: number) {
-    if (to < 0 || to >= count || to === from) return false
+    if (to < 0 || to >= count || to === from) {
+      return false;
+    }
     flushSync(() => {
-      tools.change(movePicture(block, from, to), '')
-      setLast(to)
-      setNews(text.moved(number(to + 1), number(count)))
-    })
-    return true
+      tools.change(movePicture(block, from, to), '');
+      setLast(to);
+      setNews(text.moved(number(to + 1), number(count)));
+    });
+    return true;
   }
 
   function remove(index: number) {
-    const panel = document.activeElement?.closest('dialog, aside')
+    const panel = document.activeElement?.closest('dialog, aside');
     flushSync(() => {
-      set(pictures.toSpliced(index, 1))
-      setLast(Math.max(0, Math.min(index, count - 2)))
-      setNews(text.removed)
-    })
+      set(pictures.toSpliced(index, 1));
+      setLast(Math.max(0, Math.min(index, count - 2)));
+      setNews(text.removed);
+    });
     // The button that someone used can be gone.
-    if (panel) panel.querySelector<HTMLElement>('[data-add]')?.focus()
-    else if (count > 1) tile(Math.min(index, count - 2))?.focus()
-    else enter(block.id)
+    if (panel) {
+      panel.querySelector<HTMLElement>('[data-add]')?.focus();
+    } else if (count > 1) {
+      tile(Math.min(index, count - 2))?.focus();
+    } else {
+      enter(block.id);
+    }
   }
 
+  /** The keys on a picture: the arrows go to another one, or move it together with Alt. */
   function keys(event: KeyboardEvent<HTMLElement>, index: number) {
-    if (event.metaKey || event.ctrlKey) return
-    const next = getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1
+    if (event.metaKey || event.ctrlKey) {
+      return;
+    }
+    const next = getComputedStyle(event.currentTarget).direction === 'rtl' ? -1 : 1;
     const by = { ArrowRight: next, ArrowLeft: -next, ArrowDown: perRow, ArrowUp: -perRow }[
       event.key
-    ]
+    ];
     if (by !== undefined) {
-      if (!event.altKey) tile(index + by)?.focus()
-      else if (move(index, index + by)) tile(index + by)?.focus()
-    } else if (event.key === 'Delete' || event.key === 'Backspace') remove(index)
-    else if (event.key === 'Escape') {
-      if (drag) setDrag(undefined)
-      else event.currentTarget.closest<HTMLElement>('[data-block]')?.focus()
-      start.current = undefined
-    } else return
-    event.preventDefault()
-    event.stopPropagation()
+      if (!event.altKey) {
+        tile(index + by)?.focus();
+      } else if (move(index, index + by)) {
+        tile(index + by)?.focus();
+      }
+    } else if (event.key === 'Delete' || event.key === 'Backspace') {
+      remove(index);
+    } else if (event.key === 'Escape') {
+      if (drag) {
+        setDrag(undefined);
+      } else {
+        event.currentTarget.closest<HTMLElement>('[data-block]')?.focus();
+      }
+      start.current = undefined;
+    } else {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
   }
 
   /** A finger scrolls the page, and has the buttons in the settings. */
   function press(event: PointerEvent<HTMLElement>) {
-    if (event.pointerType !== 'mouse' || event.button) return
-    start.current = { x: event.clientX, y: event.clientY }
-    event.currentTarget.setPointerCapture(event.pointerId)
+    if (event.pointerType !== 'mouse' || event.button) {
+      return;
+    }
+    start.current = { x: event.clientX, y: event.clientY };
+    event.currentTarget.setPointerCapture(event.pointerId);
   }
   function pull({ clientX: x, clientY: y }: PointerEvent, from: number) {
-    if (!start.current) return
-    if (!drag && Math.hypot(x - start.current.x, y - start.current.y) < 6) return
-    const over = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-tile]')
-    const to = over && grid.current?.contains(over) ? Number(over.dataset.tile) : (drag?.to ?? from)
-    setDrag({ from, to })
+    if (!start.current) {
+      return;
+    }
+    if (!drag && Math.hypot(x - start.current.x, y - start.current.y) < 6) {
+      return;
+    }
+    const over = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-tile]');
+    const to =
+      over && grid.current?.contains(over) ? Number(over.dataset.tile) : (drag?.to ?? from);
+    setDrag({ from, to });
   }
   function drop() {
-    start.current = undefined
-    if (!drag) return
-    setDrag(undefined)
-    if (move(drag.from, drag.to)) tile(drag.to)?.focus()
+    start.current = undefined;
+    if (!drag) {
+      return;
+    }
+    setDrag(undefined);
+    if (move(drag.from, drag.to)) {
+      tile(drag.to)?.focus();
+    }
   }
 
   return (
@@ -162,7 +193,7 @@ export function GalleryBlock({
                   </p>
                   <div className="flex gap-2">
                     {(['earlier', 'later'] as const).map((way) => {
-                      const to = way === 'later' ? at + 1 : at - 1
+                      const to = way === 'later' ? at + 1 : at - 1;
                       return (
                         <IconButton
                           key={way}
@@ -171,14 +202,16 @@ export function GalleryBlock({
                           label={text[way]}
                           disabled={to < 0 || to >= count}
                           onClick={({ currentTarget }) => {
-                            move(at, to)
+                            move(at, to);
                             // At the end, this button does nothing any more.
-                            const { previousElementSibling, nextElementSibling } = currentTarget
-                            const other = previousElementSibling ?? nextElementSibling
-                            if (currentTarget.disabled) (other as HTMLElement | null)?.focus()
+                            const { previousElementSibling, nextElementSibling } = currentTarget;
+                            const other = previousElementSibling ?? nextElementSibling;
+                            if (currentTarget.disabled) {
+                              (other as HTMLElement | null)?.focus();
+                            }
                           }}
                         />
-                      )
+                      );
                     })}
                   </div>
                 </>
@@ -189,9 +222,11 @@ export function GalleryBlock({
                 value={chosen}
                 linked={Boolean(chosen.link?.trim())}
                 onChange={(next) => {
-                  if (!next) return remove(at)
-                  const { picture, alt } = next
-                  set(pictures.with(at, { ...chosen, picture, alt }), picture !== chosen.picture)
+                  if (!next) {
+                    return remove(at);
+                  }
+                  const { picture, alt } = next;
+                  set(pictures.with(at, { ...chosen, picture, alt }), picture !== chosen.picture);
                 }}
               />
               <LinkField
@@ -240,8 +275,8 @@ export function GalleryBlock({
                   onPointerMove={(event) => pull(event, index)}
                   onPointerUp={drop}
                   onPointerCancel={() => {
-                    start.current = undefined
-                    setDrag(undefined)
+                    start.current = undefined;
+                    setDrag(undefined);
                   }}
                   className={cx(
                     'block min-h-6 w-full rounded-[2px] outline-offset-2',
@@ -261,5 +296,5 @@ export function GalleryBlock({
       </div>
       {choosing && <ChoosePicture onClose={() => setChoosing(false)} onChoose={add} />}
     </Frame>
-  )
+  );
 }

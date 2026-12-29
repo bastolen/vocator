@@ -8,8 +8,10 @@ import {
   PencilSimpleIcon,
   PlusIcon,
   TrashIcon,
-} from '@phosphor-icons/react'
-import { api, useApi } from '@vocator/plugin-kit/screen'
+} from '@phosphor-icons/react';
+import { useState, type ReactNode } from 'react';
+
+import { api, useApi } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -26,37 +28,37 @@ import {
   Status,
   toast,
   useWords,
-} from '@vocator/ui-kit'
-import { useState, type ReactNode } from 'react'
-import { BackupCodes, CodeField, useNewApp } from '../add-step.tsx'
-import { readDevice } from '../device.ts'
-import { addPasskey, canUsePasskeys } from '../passkeys.ts'
-import { useQuickTask, useTask } from '../use-task.ts'
-import { useWhen } from '../when.ts'
-import { words } from '../words.ts'
+} from '@vocator/ui-kit';
+
+import { BackupCodes, CodeField, useNewApp } from '../add-step.tsx';
+import { readDevice } from '../device.ts';
+import { addPasskey, canUsePasskeys } from '../passkeys.ts';
+import { useQuickTask, useTask } from '../use-task.ts';
+import { useWhen } from '../when.ts';
+import { words } from '../words.ts';
 
 interface Passkey {
-  id: string
-  name: string
-  createdAt: string
+  id: string;
+  name: string;
+  createdAt: string;
 }
 
 interface Device {
-  id: string
-  createdAt: string
-  ipAddress: string | null
-  userAgent: string | null
-  current: boolean
+  id: string;
+  createdAt: string;
+  ipAddress: string | null;
+  userAgent: string | null;
+  current: boolean;
 }
 
 interface Security {
-  app: boolean
-  byEmail: boolean
-  mayUseEmail: boolean
+  app: boolean;
+  byEmail: boolean;
+  mayUseEmail: boolean;
   /** How many are left. Empty without a second step. */
-  backupCodes: number | null
-  passkeys: Passkey[]
-  sessions: Device[]
+  backupCodes: number | null;
+  passkeys: Passkey[];
+  sessions: Device[];
 }
 
 /** What a dialog on this screen is about. */
@@ -64,51 +66,53 @@ type Task =
   | { kind: 'email'; address: string }
   | { kind: 'codes'; codes: string[] }
   | { kind: 'passkey'; passkey?: Passkey }
-  | { kind: 'remove'; path: string; title: string; text: string; reason: string }
+  | { kind: 'remove'; path: string; title: string; text: string; reason: string };
 
 export function SecurityPage() {
-  const text = useWords(words)
-  const security = useApi<Security>('/security')
-  const [task, setTask] = useState<Task>()
-  const quickly = useQuickTask()
+  const text = useWords(words);
+  const security = useApi<Security>('/security');
+  const [task, setTask] = useState<Task>();
+  const quickly = useQuickTask();
 
   function done(message: string) {
-    setTask(undefined)
-    security.reload()
-    toast({ title: message })
+    setTask(undefined);
+    security.reload();
+    toast({ title: message });
   }
 
   /** After something new. The first time there are codes to keep. */
   function added(message: string, codes?: string[]) {
-    done(message)
-    if (codes) setTask({ kind: 'codes', codes })
+    done(message);
+    if (codes) {
+      setTask({ kind: 'codes', codes });
+    }
   }
 
-  const newApp = useNewApp((codes) => added(text.appAdded, codes))
-  const startApp = () => quickly(newApp.start)
+  const newApp = useNewApp((codes) => added(text.appAdded, codes));
+  const startApp = () => quickly(newApp.start);
 
   const startEmail = () =>
     quickly(async () => {
-      const reason = { text: text.reasonEmailCodes, action: text.goOn }
-      const { email } = await api<{ email: string }>('/security/email', { json: {}, reason })
-      setTask({ kind: 'email', address: email })
-    })
+      const reason = { text: text.reasonEmailCodes, action: text.goOn };
+      const { email } = await api<{ email: string }>('/security/email', { json: {}, reason });
+      setTask({ kind: 'email', address: email });
+    });
 
   const newCodes = () =>
     quickly(async () => {
-      const reason = { text: text.reasonCodes, action: text.makeNewCodes }
+      const reason = { text: text.reasonCodes, action: text.makeNewCodes };
       const { backupCodes } = await api<{ backupCodes: string[] }>('/security/backup-codes', {
         json: {},
         reason,
-      })
-      added(text.codesMade, backupCodes)
-    })
+      });
+      added(text.codesMade, backupCodes);
+    });
 
   const end = (path: string, message: string) =>
     quickly(async () => {
-      await api(path, { method: 'DELETE' })
-      done(message)
-    })
+      await api(path, { method: 'DELETE' });
+      done(message);
+    });
 
   return (
     <Page title={text.security} intro={text.securityIntro}>
@@ -313,7 +317,7 @@ export function SecurityPage() {
         />
       )}
     </Page>
-  )
+  );
 }
 
 /** On a phone, the button goes below the text. */
@@ -324,13 +328,13 @@ function Line({
   on,
   button,
 }: {
-  icon: typeof KeyIcon
-  title: string
-  detail: string
-  on?: boolean
-  button: ReactNode
+  icon: typeof KeyIcon;
+  title: string;
+  detail: string;
+  on?: boolean;
+  button: ReactNode;
 }) {
-  const text = useWords(words)
+  const text = useWords(words);
   return (
     <li className="flex items-center gap-3.5 py-3.5 max-sm:flex-wrap">
       <IconTile icon={icon} />
@@ -343,7 +347,7 @@ function Line({
       </div>
       <div className="shrink-0 max-sm:w-full max-sm:ps-[54px]">{button}</div>
     </li>
-  )
+  );
 }
 
 function PasskeyLine({
@@ -351,12 +355,12 @@ function PasskeyLine({
   onRename,
   onRemove,
 }: {
-  passkey: Passkey
-  onRename: () => void
-  onRemove: () => void
+  passkey: Passkey;
+  onRename: () => void;
+  onRemove: () => void;
 }) {
-  const text = useWords(words)
-  const when = useWhen()
+  const text = useWords(words);
+  const when = useWhen();
   return (
     <ListItem
       before={<IconTile icon={FingerprintIcon} />}
@@ -375,15 +379,15 @@ function PasskeyLine({
         />
       }
     />
-  )
+  );
 }
 
 function DeviceLine({ device, onEnd }: { device: Device; onEnd: () => void }) {
-  const text = useWords(words)
-  const when = useWhen()
-  const about = readDevice(device.userAgent)
-  const name = text.deviceName(about)
-  const since = text.signedInOn(when.day(device.createdAt))
+  const text = useWords(words);
+  const when = useWhen();
+  const about = readDevice(device.userAgent);
+  const name = text.deviceName(about);
+  const since = text.signedInOn(when.day(device.createdAt));
   return (
     <ListItem
       before={<IconTile icon={about.phone ? DeviceMobileIcon : DesktopIcon} />}
@@ -399,7 +403,7 @@ function DeviceLine({ device, onEnd }: { device: Device; onEnd: () => void }) {
         )
       }
     />
-  )
+  );
 }
 
 function EmailDialog({
@@ -407,24 +411,24 @@ function EmailDialog({
   onClose,
   onAdded,
 }: {
-  address: string
-  onClose: () => void
-  onAdded: (backupCodes?: string[]) => void
+  address: string;
+  onClose: () => void;
+  onAdded: (backupCodes?: string[]) => void;
 }) {
-  const text = useWords(words)
-  const [code, setCode] = useState('')
-  const { busy, run, problem } = useTask()
+  const text = useWords(words);
+  const [code, setCode] = useState('');
+  const { busy, run, problem } = useTask();
 
   const confirm = () =>
     run(async () => {
-      const json = { code: code.replace(/\s/g, '') }
-      const reason = { text: text.reasonEmailCodes, action: text.goOn }
+      const json = { code: code.replace(/\s/g, '') };
+      const reason = { text: text.reasonEmailCodes, action: text.goOn };
       const answer = await api<{ backupCodes?: string[] }>('/security/email/confirm', {
         json,
         reason,
-      })
-      onAdded(answer.backupCodes)
-    })
+      });
+      onAdded(answer.backupCodes);
+    });
 
   return (
     <Dialog
@@ -448,7 +452,7 @@ function EmailDialog({
     >
       <CodeField autoFocus label={text.code} value={code} onType={setCode} error={problem} />
     </Dialog>
-  )
+  );
 }
 
 /** For a new passkey, and for another name. */
@@ -458,27 +462,27 @@ function PasskeyDialog({
   onRenamed,
   onAdded,
 }: {
-  passkey?: Passkey
-  onClose: () => void
-  onRenamed: () => void
-  onAdded: (backupCodes?: string[]) => void
+  passkey?: Passkey;
+  onClose: () => void;
+  onRenamed: () => void;
+  onAdded: (backupCodes?: string[]) => void;
 }) {
-  const text = useWords(words)
+  const text = useWords(words);
   const [name, setName] = useState(
     passkey?.name ?? text.deviceName(readDevice(navigator.userAgent)),
-  )
-  const { busy, run, problem } = useTask()
+  );
+  const { busy, run, problem } = useTask();
 
   const save = () =>
     run(async () => {
       if (!passkey) {
-        const reason = { text: text.reasonPasskey, action: text.goOn }
-        return onAdded((await addPasskey(name, reason)).backupCodes)
+        const reason = { text: text.reasonPasskey, action: text.goOn };
+        return onAdded((await addPasskey(name, reason)).backupCodes);
       }
-      const reason = { text: text.reasonRenamePasskey, action: text.save }
-      await api(`/security/passkeys/${passkey.id}`, { method: 'PUT', json: { name }, reason })
-      onRenamed()
-    })
+      const reason = { text: text.reasonRenamePasskey, action: text.save };
+      await api(`/security/passkeys/${passkey.id}`, { method: 'PUT', json: { name }, reason });
+      onRenamed();
+    });
 
   return (
     <Dialog
@@ -510,7 +514,7 @@ function PasskeyDialog({
         onChange={(event) => setName(event.target.value)}
       />
     </Dialog>
-  )
+  );
 }
 
 function RemoveDialog({
@@ -521,21 +525,23 @@ function RemoveDialog({
   onClose,
   onRemoved,
 }: Extract<Task, { kind: 'remove' }> & { onClose: () => void; onRemoved: () => void }) {
-  const text = useWords(words)
-  const { busy, run, problem } = useTask()
+  const text = useWords(words);
+  const { busy, run, problem } = useTask();
   return (
     <DeleteDialog
       open
       busy={busy}
       onClose={onClose}
       onDelete={async () => {
-        const about = { text: reason, action: text.remove }
-        if (await run(() => api(path, { method: 'DELETE', reason: about }))) onRemoved()
+        const about = { text: reason, action: text.remove };
+        if (await run(() => api(path, { method: 'DELETE', reason: about }))) {
+          onRemoved();
+        }
       }}
       title={title}
       deleteLabel={text.remove}
     >
       {problem ?? explanation}
     </DeleteDialog>
-  )
+  );
 }

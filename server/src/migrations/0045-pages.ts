@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function pages(db: Kysely<unknown>) {
   await sql`
@@ -23,17 +23,17 @@ export async function pages(db: Kysely<unknown>) {
       check ((published is null) = (published_revision is null)),
       check ((published is null) = (published_at is null)),
       check ((published is null) = (made is null))
-    )`.execute(db)
-  await sql`create index on pages (created_by)`.execute(db)
-  await sql`create index on pages (changed_by)`.execute(db)
+    )`.execute(db);
+  await sql`create index on pages (created_by)`.execute(db);
+  await sql`create index on pages (changed_by)`.execute(db);
 
   // Where a page was before. The address goes on to the page, until another page takes it.
   await sql`
     create table page_addresses (
       address text primary key,
       page_id uuid not null references pages on delete cascade
-    )`.execute(db)
-  await sql`create index on page_addresses (page_id)`.execute(db)
+    )`.execute(db);
+  await sql`create index on page_addresses (page_id)`.execute(db);
 
   // Which pictures a published page needs. PostgreSQL refuses to delete those.
   await sql`
@@ -41,6 +41,6 @@ export async function pages(db: Kysely<unknown>) {
       page_id uuid not null references pages on delete cascade,
       picture_id uuid not null references pictures on delete restrict,
       primary key (page_id, picture_id)
-    )`.execute(db)
-  await sql`create index on page_pictures (picture_id)`.execute(db)
+    )`.execute(db);
+  await sql`create index on page_pictures (picture_id)`.execute(db);
 }

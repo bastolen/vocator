@@ -4,37 +4,39 @@ import {
   FingerprintIcon,
   KeyIcon,
   WarningIcon,
-} from '@phosphor-icons/react'
-import { api } from '@vocator/plugin-kit/screen'
-import { Button, Field, Notice, useWords } from '@vocator/ui-kit'
-import { useEffect, useRef, useState } from 'react'
-import { CodeField } from '../add-step.tsx'
-import { canUsePasskeys, signInWithPasskey } from '../passkeys.ts'
-import { checkLoggedIn } from '../session.tsx'
-import { useTask, useWait } from '../use-task.ts'
-import { words } from '../words.ts'
-import { loginButton, loginForm, LoginLayout } from './layout.tsx'
+} from '@phosphor-icons/react';
+import { useEffect, useRef, useState } from 'react';
+
+import { api } from '@vocator/plugin-kit/screen';
+import { Button, Field, Notice, useWords } from '@vocator/ui-kit';
+
+import { CodeField } from '../add-step.tsx';
+import { canUsePasskeys, signInWithPasskey } from '../passkeys.ts';
+import { checkLoggedIn } from '../session.tsx';
+import { useTask, useWait } from '../use-task.ts';
+import { words } from '../words.ts';
+import { loginButton, loginForm, LoginLayout } from './layout.tsx';
 
 /** What someone can use besides their password. */
 export interface SecondStep {
-  app: boolean
-  email: boolean
-  passkey: boolean
+  app: boolean;
+  email: boolean;
+  passkey: boolean;
 }
 
-type Way = keyof SecondStep | 'backup'
+type Way = keyof SecondStep | 'backup';
 
 const icons = {
   app: DeviceMobileIcon,
   email: EnvelopeSimpleIcon,
   passkey: FingerprintIcon,
   backup: KeyIcon,
-}
+};
 
-const paths = { app: 'verify-totp', email: 'verify-otp', backup: 'verify-backup-code' }
+const paths = { app: 'verify-totp', email: 'verify-otp', backup: 'verify-backup-code' };
 
 /** After these, only signing in again helps. */
-const over = ['INVALID_TWO_FACTOR_COOKIE', 'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE']
+const over = ['INVALID_TWO_FACTOR_COOKIE', 'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE'];
 
 /** The screen after the right password, for someone with a second step. */
 export function CodeStep({
@@ -42,49 +44,55 @@ export function CodeStep({
   onDone,
   onBack,
 }: {
-  steps: SecondStep
-  onDone: () => void
-  onBack: () => void
+  steps: SecondStep;
+  onDone: () => void;
+  onBack: () => void;
 }) {
-  const text = useWords(words)
-  const passkey = steps.passkey && canUsePasskeys()
+  const text = useWords(words);
+  const passkey = steps.passkey && canUsePasskeys();
   const ways = (['app', 'passkey', 'email', 'backup'] as const).filter((way) =>
     way === 'passkey' ? passkey : way === 'backup' || steps[way],
-  )
-  const [way, setWay] = useState<Way>(ways[0]!)
-  const [code, setCode] = useState('')
-  const field = useRef<HTMLInputElement>(null)
-  const [sentAgain, setSentAgain] = useState(false)
-  const { busy, run, error, problem, clear } = useTask()
-  const wait = useWait(error)
-  const isOver = over.includes(error?.code ?? '')
+  );
+  const [way, setWay] = useState<Way>(ways[0]!);
+  const [code, setCode] = useState('');
+  const field = useRef<HTMLInputElement>(null);
+  const [sentAgain, setSentAgain] = useState(false);
+  const { busy, run, error, problem, clear } = useTask();
+  const wait = useWait(error);
+  const isOver = over.includes(error?.code ?? '');
 
-  const send = () => run(() => api('/auth/two-factor/send-otp', { json: {} }))
-  const started = useRef(false)
+  const send = () => run(() => api('/auth/two-factor/send-otp', { json: {} }));
+  const started = useRef(false);
   useEffect(() => {
-    if (started.current || way !== 'email') return
-    started.current = true
-    void send()
-  })
+    if (started.current || way !== 'email') {
+      return;
+    }
+    started.current = true;
+    void send();
+  });
 
   function choose(next: Way) {
-    clear()
-    setCode('')
-    setSentAgain(false)
-    setWay(next)
+    clear();
+    setCode('');
+    setSentAgain(false);
+    setWay(next);
   }
 
   async function confirm() {
-    if (way === 'passkey') return (await run(signInWithPasskey)) && onDone()
-    // A backup code has capitals and a dash that count, so only spaces go.
-    const json = { code: code.replace(/\s/g, '') }
-    const work = async () => {
-      await api(`/auth/two-factor/${paths[way]}`, { json })
-      await checkLoggedIn()
+    if (way === 'passkey') {
+      return (await run(signInWithPasskey)) && onDone();
     }
-    if (await run(work)) return onDone()
-    setCode('')
-    field.current?.focus()
+    // A backup code has capitals and a dash that count, so only spaces go.
+    const json = { code: code.replace(/\s/g, '') };
+    const work = async () => {
+      await api(`/auth/two-factor/${paths[way]}`, { json });
+      await checkLoggedIn();
+    };
+    if (await run(work)) {
+      return onDone();
+    }
+    setCode('');
+    field.current?.focus();
   }
 
   return (
@@ -101,8 +109,8 @@ export function CodeStep({
           <form
             className={loginForm}
             onSubmit={(event) => {
-              event.preventDefault()
-              void confirm()
+              event.preventDefault();
+              void confirm();
             }}
           >
             {way === 'passkey' ? (
@@ -149,8 +157,10 @@ export function CodeStep({
               <Button
                 kind="quiet"
                 onClick={async () => {
-                  setSentAgain(false)
-                  if (await send()) setSentAgain(true)
+                  setSentAgain(false);
+                  if (await send()) {
+                    setSentAgain(true);
+                  }
                 }}
               >
                 {text.sendAgain}
@@ -173,5 +183,5 @@ export function CodeStep({
         </>
       )}
     </LoginLayout>
-  )
+  );
 }

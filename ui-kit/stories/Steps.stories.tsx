@@ -1,5 +1,6 @@
-import { Steps } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Steps } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Shows where you are in a task of three to five steps, such as an import.
@@ -10,7 +11,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Navigation/Steps',
   component: Steps,
-})
+});
 
 export const Playground = meta.story({
   args: {
@@ -18,7 +19,7 @@ export const Playground = meta.story({
     steps: ['Choose a file', 'Match the columns', 'Check and add'],
     current: 1,
   },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -27,5 +28,5 @@ export const Examples = meta.story(function Example() {
       steps={['Choose a file', 'Match the columns', 'Check and add']}
       current={1}
     />
-  )
-})
+  );
+});

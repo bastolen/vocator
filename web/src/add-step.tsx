@@ -1,45 +1,47 @@
-import { api } from '@vocator/plugin-kit/screen'
-import { Code, Field, QrCode, useWords } from '@vocator/ui-kit'
-import { useState, type ComponentProps } from 'react'
-import { useTask } from './use-task.ts'
-import { words } from './words.ts'
+import { useState, type ComponentProps } from 'react';
+
+import { api } from '@vocator/plugin-kit/screen';
+import { Code, Field, QrCode, useWords } from '@vocator/ui-kit';
+
+import { useTask } from './use-task.ts';
+import { words } from './words.ts';
 
 interface NewApp {
-  secret: string
+  secret: string;
   /** The same, for a QR code. */
-  uri: string
+  uri: string;
 }
 
 /** Adds an authenticator app: first a secret for the app, then a code to prove that it works. */
 export function useNewApp(onAdded: (backupCodes?: string[]) => void) {
-  const text = useWords(words)
-  const [app, setApp] = useState<NewApp>()
-  const [code, setCode] = useState('')
-  const { busy, run, error, problem, clear } = useTask()
+  const text = useWords(words);
+  const [app, setApp] = useState<NewApp>();
+  const [code, setCode] = useState('');
+  const { busy, run, error, problem, clear } = useTask();
 
   const start = () =>
     run(async () => {
-      const reason = { text: text.reasonApp, action: text.goOn }
-      const made = await api<NewApp>('/security/app', { json: {}, reason })
-      setCode('')
-      setApp(made)
-    })
+      const reason = { text: text.reasonApp, action: text.goOn };
+      const made = await api<NewApp>('/security/app', { json: {}, reason });
+      setCode('');
+      setApp(made);
+    });
 
   const confirm = () =>
     run(async () => {
-      const reason = { text: text.reasonApp, action: text.goOn }
-      const json = { code: code.replace(/\s/g, '') }
+      const reason = { text: text.reasonApp, action: text.goOn };
+      const json = { code: code.replace(/\s/g, '') };
       const { backupCodes } = await api<{ backupCodes?: string[] }>('/security/app/confirm', {
         json,
         reason,
-      })
-      setApp(undefined)
-      onAdded(backupCodes)
-    })
+      });
+      setApp(undefined);
+      onAdded(backupCodes);
+    });
 
   function stop() {
-    setApp(undefined)
-    clear()
+    setApp(undefined);
+    clear();
   }
 
   const fields = app && (
@@ -53,8 +55,8 @@ export function useNewApp(onAdded: (backupCodes?: string[]) => void) {
       </div>
       <CodeField label={text.codeOfApp} value={code} onType={setCode} error={problem} />
     </>
-  )
-  return { app, fields, busy, error, problem, start, confirm, stop }
+  );
+  return { app, fields, busy, error, problem, start, confirm, stop };
 }
 
 /** A code of six numbers. A phone offers the one that just came in. */
@@ -73,11 +75,11 @@ export function CodeField({
       {...props}
       onChange={(event) => onType(event.target.value)}
     />
-  )
+  );
 }
 
 /** The codes that someone gets once, to keep. */
 export function BackupCodes({ codes }: { codes: string[] }) {
-  const text = useWords(words)
-  return <Code label={text.copyCodes}>{codes.join('\n')}</Code>
+  const text = useWords(words);
+  return <Code label={text.copyCodes}>{codes.join('\n')}</Code>;
 }

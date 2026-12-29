@@ -1,1 +1,1 @@
-export { default } from '@vocator/plugin-kit/vite'
+export { default } from '@vocator/plugin-kit/vite';

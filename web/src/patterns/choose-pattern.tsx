@@ -1,41 +1,45 @@
-import { ArrowsClockwiseIcon, CaretRightIcon } from '@phosphor-icons/react'
-import { Button, cx, Dialog, Glyph, SearchField, useLanguage, useWords } from '@vocator/ui-kit'
-import { useState, type PointerEvent } from 'react'
-import { matches } from '../emails/find.ts'
-import { SmallPreview } from '../emails/small-preview.tsx'
-import { words } from '../words.ts'
-import type { Choice } from './use-patterns.ts'
-import { patternWords } from './words.ts'
+import { ArrowsClockwiseIcon, CaretRightIcon } from '@phosphor-icons/react';
+import { useState, type PointerEvent } from 'react';
+
+import { Button, cx, Dialog, Glyph, SearchField, useLanguage, useWords } from '@vocator/ui-kit';
+
+import { matches } from '../emails/find.ts';
+import { SmallPreview } from '../emails/small-preview.tsx';
+import { words } from '../words.ts';
+import type { Choice } from './use-patterns.ts';
+import { patternWords } from './words.ts';
 
 /** Up to this many patterns, all categories are open. */
-const few = 12
+const few = 12;
 
 /** The patterns that have this in their name or category, or in the name of who brought them. */
 export const findPatterns = (patterns: Choice[], typed: string) =>
-  patterns.filter(({ name, category, from = '' }) => matches(typed, name, category, from))
+  patterns.filter(({ name, category, from = '' }) => matches(typed, name, category, from));
 
 interface ListProps {
-  patterns: Choice[]
-  onChoose: (pattern: Choice) => void
+  patterns: Choice[];
+  onChoose: (pattern: Choice) => void;
   /** For where someone can drag them into the email. */
-  onGrab?: (event: PointerEvent, pattern: Choice) => void
+  onGrab?: (event: PointerEvent, pattern: Choice) => void;
 }
 
 /** The patterns under their category, which someone can open and close. */
 export function PatternList(props: ListProps) {
-  const text = useWords(patternWords)
-  const { language, number } = useLanguage()
-  const { patterns } = props
+  const text = useWords(patternWords);
+  const { language, number } = useLanguage();
+  const { patterns } = props;
   const names = [...new Set(patterns.map(({ category }) => category))].toSorted(
     // Those without a category come last.
     (a, b) => Number(!a) - Number(!b) || a.localeCompare(b, language),
-  )
-  if (names.length === 1 && !names[0]) return <PatternCards {...props} label={text.patterns} />
+  );
+  if (names.length === 1 && !names[0]) {
+    return <PatternCards {...props} label={text.patterns} />;
+  }
   return (
     <div className="flex flex-col">
       {names.map((category) => {
-        const inside = patterns.filter((pattern) => pattern.category === category)
-        const title = category || text.noCategory
+        const inside = patterns.filter((pattern) => pattern.category === category);
+        const title = category || text.noCategory;
         return (
           <details key={category} open={patterns.length <= few} className="group/category">
             <summary className="flex min-h-10 cursor-pointer list-none items-center gap-2 rounded-control font-semibold hover:bg-quiet-hover pointer-coarse:min-h-11 [&::-webkit-details-marker]:hidden">
@@ -54,14 +58,14 @@ export function PatternList(props: ListProps) {
               <PatternCards {...props} patterns={inside} label={title} />
             </div>
           </details>
-        )
+        );
       })}
     </div>
-  )
+  );
 }
 
 export function PatternCards({ patterns, onChoose, onGrab, label }: ListProps & { label: string }) {
-  const text = useWords(patternWords)
+  const text = useWords(patternWords);
   return (
     <ul
       aria-label={label}
@@ -97,7 +101,7 @@ export function PatternCards({ patterns, onChoose, onGrab, label }: ListProps & 
                 </span>
               )}
               {pattern.from && (
-                <span className="mt-0.5 block text-small text-text-muted wrap-anywhere">
+                <span className="mt-0.5 block text-small wrap-anywhere text-text-muted">
                   {text.from(`\u2068${pattern.from}\u2069`)}
                 </span>
               )}
@@ -106,7 +110,7 @@ export function PatternCards({ patterns, onChoose, onGrab, label }: ListProps & 
         </li>
       ))}
     </ul>
-  )
+  );
 }
 
 /** For where there is no room for the list next to the email. */
@@ -115,16 +119,16 @@ export function ChoosePattern({
   onClose,
   onChoose,
 }: {
-  patterns: Choice[]
-  onClose: () => void
-  onChoose: (pattern: Choice) => void
+  patterns: Choice[];
+  onClose: () => void;
+  onChoose: (pattern: Choice) => void;
 }) {
-  const text = useWords(patternWords)
-  const own = useWords(words)
-  const { number } = useLanguage()
-  const [typed, setTyped] = useState('')
-  const wanted = typed.trim()
-  const found = wanted ? findPatterns(patterns, wanted) : patterns
+  const text = useWords(patternWords);
+  const own = useWords(words);
+  const { number } = useLanguage();
+  const [typed, setTyped] = useState('');
+  const wanted = typed.trim();
+  const found = wanted ? findPatterns(patterns, wanted) : patterns;
   return (
     <Dialog
       large
@@ -156,5 +160,5 @@ export function ChoosePattern({
         {wanted && (found.length ? text.found(found.length, number(found.length)) : text.notFound)}
       </p>
     </Dialog>
-  )
+  );
 }

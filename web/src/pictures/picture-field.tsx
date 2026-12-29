@@ -1,29 +1,31 @@
-import { ArrowsClockwiseIcon, ImagesIcon, TrashIcon } from '@phosphor-icons/react'
-import { useApi } from '@vocator/plugin-kit/screen'
-import { Button, Field, FileField, Loading, Notice, Switch, useWords } from '@vocator/ui-kit'
-import { useEffect, useRef, useState } from 'react'
-import { PictureDialog } from './picture-dialog.tsx'
-import { accept, useUpload, type Picture } from './use-upload.ts'
-import { pictureWords } from './words.ts'
+import { ArrowsClockwiseIcon, ImagesIcon, TrashIcon } from '@phosphor-icons/react';
+import { useEffect, useRef, useState } from 'react';
+
+import { useApi } from '@vocator/plugin-kit/screen';
+import { Button, Field, FileField, Loading, Notice, Switch, useWords } from '@vocator/ui-kit';
+
+import { PictureDialog } from './picture-dialog.tsx';
+import { accept, useUpload, type Picture } from './use-upload.ts';
+import { pictureWords } from './words.ts';
 
 /** How a block refers to a picture. */
 export interface ChosenPicture {
-  picture: string
+  picture: string;
   /** For people who do not see it. Empty when it is only decoration, and not there until someone says. */
-  alt?: string
+  alt?: string;
 }
 
 export interface PictureFieldProps {
-  label: string
-  value: ChosenPicture | undefined
+  label: string;
+  value: ChosenPicture | undefined;
   /** Gives nothing when someone takes the picture away. */
-  onChange: (value: ChosenPicture | undefined) => void
+  onChange: (value: ChosenPicture | undefined) => void;
   /** What is wrong, such as that there is no picture yet. */
-  error?: string
+  error?: string;
   /** It is a link, so it always needs an alt text. */
-  linked?: boolean
+  linked?: boolean;
   /** It is behind text and says nothing by itself, so it has no alt text. */
-  background?: boolean
+  background?: boolean;
 }
 
 /**
@@ -38,19 +40,21 @@ export function PictureField({
   linked,
   background,
 }: PictureFieldProps) {
-  const text = useWords(pictureWords)
-  const [choosing, setChoosing] = useState(false)
-  const frame = useRef<HTMLDivElement>(null)
-  const id = value?.picture
-  const use = ({ id, alt }: Picture) => onChange({ picture: id, alt: alt || undefined })
-  const { progress, upload, problem } = useUpload(use)
+  const text = useWords(pictureWords);
+  const [choosing, setChoosing] = useState(false);
+  const frame = useRef<HTMLDivElement>(null);
+  const id = value?.picture;
+  const use = ({ id, alt }: Picture) => onChange({ picture: id, alt: alt || undefined });
+  const { progress, upload, problem } = useUpload(use);
 
-  const before = useRef(id)
+  const before = useRef(id);
   useEffect(() => {
     // The button you used can be gone, so the keyboard goes on from here.
-    if (before.current !== id && document.activeElement === document.body) frame.current?.focus()
-    before.current = id
-  }, [id])
+    if (before.current !== id && document.activeElement === document.body) {
+      frame.current?.focus();
+    }
+    before.current = id;
+  }, [id]);
 
   return (
     <div
@@ -130,20 +134,22 @@ export function PictureField({
         <PictureDialog
           onClose={() => setChoosing(false)}
           onChoose={(picture) => {
-            setChoosing(false)
+            setChoosing(false);
             // The same one again keeps the alt text that someone wrote here.
-            if (picture.id !== id) use(picture)
+            if (picture.id !== id) {
+              use(picture);
+            }
           }}
         />
       )}
     </div>
-  )
+  );
 }
 
 /** The picture as it is now. */
 function Shown({ picture, alt, label }: ChosenPicture & { label: string }) {
-  const text = useWords(pictureWords)
-  const { state, data, onRetry } = useApi<Picture>(`/pictures/${picture}`)
+  const text = useWords(pictureWords);
+  const { state, data, onRetry } = useApi<Picture>(`/pictures/${picture}`);
   if (state === 'failed') {
     return (
       <Notice
@@ -164,7 +170,7 @@ function Shown({ picture, alt, label }: ChosenPicture & { label: string }) {
       >
         {text.notShownText}
       </Notice>
-    )
+    );
   }
   return (
     <div className="flex flex-col gap-1.5">
@@ -184,5 +190,5 @@ function Shown({ picture, alt, label }: ChosenPicture & { label: string }) {
         </span>
       )}
     </div>
-  )
+  );
 }

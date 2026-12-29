@@ -4,14 +4,11 @@ import {
   PaperPlaneTiltIcon,
   TrashIcon,
   UsersIcon,
-} from '@phosphor-icons/react'
-import {
-  api,
-  ApiError,
-  useApi,
-  useUser,
-  type ContactPartProps,
-} from '@vocator/plugin-kit/screen'
+} from '@phosphor-icons/react';
+import { useState, type ComponentType } from 'react';
+import { Navigate, useNavigate, useParams } from 'react-router';
+
+import { api, ApiError, useApi, useUser, type ContactPartProps } from '@vocator/plugin-kit/screen';
 import {
   Avatar,
   Button,
@@ -31,35 +28,33 @@ import {
   useLanguage,
   useWords,
   type Icon,
-} from '@vocator/ui-kit'
-import { useState, type ComponentType } from 'react'
-import { Navigate, useNavigate, useParams } from 'react-router'
-import { campaignWords } from '../campaigns/words.ts'
-import { ContactDuplicates } from '../duplicates/contact-duplicates.tsx'
-import { ShownValue } from '../fields/field-value.tsx'
+} from '@vocator/ui-kit';
+
+import { campaignWords } from '../campaigns/words.ts';
+import { ShownValue } from '../fields/field-value.tsx';
 import {
   fillGroups,
   standardFields,
   useGroupTitle,
   useStandardTitle,
   type StandardName,
-} from '../fields/groups.ts'
-import type { ContactField } from '../fields/use-fields.ts'
-import { fieldWords } from '../fields/words.ts'
-import { lastAddress } from '../list-address.ts'
-import { PartFrame, usePluginParts } from '../plugin-parts.tsx'
-import { useWide } from '../use-phone.ts'
-import { ContactSegments } from '../segments/contact-segments.tsx'
-import { useQuickTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { AddToCampaign } from './add-to-campaign.tsx'
-import { Tags } from './columns.tsx'
-import { ContactForm } from './contact-form.tsx'
-import { Contactable, StoppedNotice } from './contactable.tsx'
-import { contactableWords } from './contactable-words.ts'
-import { SendEmail } from './send-email.tsx'
-import { sentWords } from './sent-words.ts'
-import { ContactTimeline } from './timeline.tsx'
+} from '../fields/groups.ts';
+import type { ContactField } from '../fields/use-fields.ts';
+import { fieldWords } from '../fields/words.ts';
+import { lastAddress } from '../list-address.ts';
+import { PartFrame, usePluginParts } from '../plugin-parts.tsx';
+import { ContactSegments } from '../segments/contact-segments.tsx';
+import { useWide } from '../use-phone.ts';
+import { useQuickTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { AddToCampaign } from './add-to-campaign.tsx';
+import { Tags } from './columns.tsx';
+import { ContactForm } from './contact-form.tsx';
+import { contactableWords } from './contactable-words.ts';
+import { Contactable, StoppedNotice } from './contactable.tsx';
+import { SendEmail } from './send-email.tsx';
+import { sentWords } from './sent-words.ts';
+import { ContactTimeline } from './timeline.tsx';
 import {
   forPlugins,
   hasName,
@@ -67,29 +62,29 @@ import {
   useNameOf,
   type AboutContacts,
   type OneContact,
-} from './use-contacts.ts'
-import { VocatorId } from './vocator-id.tsx'
-import { contactWords } from './words.ts'
+} from './use-contacts.ts';
+import { VocatorId } from './vocator-id.tsx';
+import { contactWords } from './words.ts';
 
 export function ContactPage({ canEmail }: { canEmail: boolean }) {
-  const { id } = useParams()
-  return <LoadedContact key={id} id={id!} canEmail={canEmail} />
+  const { id } = useParams();
+  return <LoadedContact key={id} id={id!} canEmail={canEmail} />;
 }
 
 function LoadedContact({ id, canEmail }: { id: string; canEmail: boolean }) {
-  const text = useWords(contactWords)
-  const own = useWords(words)
-  const navigate = useNavigate()
-  const { error, ...contact } = useApi<OneContact>(`/contacts/${id}`)
+  const text = useWords(contactWords);
+  const own = useWords(words);
+  const navigate = useNavigate();
+  const { error, ...contact } = useApi<OneContact>(`/contacts/${id}`);
   // It was merged into another one, and old links still have this id.
   if (contact.data && contact.data.id !== id) {
-    return <Navigate replace to={`/contacts/${contact.data.id}`} />
+    return <Navigate replace to={`/contacts/${contact.data.id}`} />;
   }
   if (contact.data) {
-    return <Person contact={contact.data} reload={contact.reload} canEmail={canEmail} />
+    return <Person contact={contact.data} reload={contact.reload} canEmail={canEmail} />;
   }
   // An address that is not one of a contact is refused as wrong input.
-  const isGone = error instanceof ApiError && [400, 404].includes(error.status)
+  const isGone = error instanceof ApiError && [400, 404].includes(error.status);
   return (
     <Page title={isGone ? text.gone : own.contacts} back={lastAddress('/contacts')}>
       {isGone ? (
@@ -108,64 +103,65 @@ function LoadedContact({ id, canEmail }: { id: string; canEmail: boolean }) {
         </Content>
       )}
     </Page>
-  )
+  );
 }
 
 /** What one card gets. A card of a plugin gets the first two. */
 interface CardProps extends ContactPartProps {
-  contact: OneContact
-  about?: AboutContacts
-  change: (json: object) => Promise<void>
+  contact: OneContact;
+  about?: AboutContacts;
+  change: (json: object) => Promise<void>;
 }
 
 /** The cards of Vocator next to the details. Those of plugins come after them, in the same way. */
 const ownCards: { id: 'tags' | 'owner'; Part: ComponentType<CardProps> }[] = [
   { id: 'tags', Part: TagsCard },
   { id: 'owner', Part: OwnerCard },
-]
+];
 
+/** The page of one contact: the timeline, the details, and what plugins add to it. */
 function Person({
   contact,
   reload,
   canEmail,
 }: {
-  contact: OneContact
-  reload: () => void
-  canEmail: boolean
+  contact: OneContact;
+  reload: () => void;
+  canEmail: boolean;
 }) {
-  const text = useWords(contactWords)
-  const sent = useWords(sentWords)
-  const stops = useWords(contactableWords)
-  const own = useWords(words)
-  const navigate = useNavigate()
-  const quickly = useQuickTask()
-  const { may } = useUser()
-  const name = useNameOf()(contact)
-  const campaign = useWords(campaignWords)
-  const about = useAboutContacts()
-  const cards = usePluginParts('contact.card')
-  const tabs = usePluginParts('contact.tab')
-  const actions = usePluginParts('contact.action')
-  const [tab, setTab] = useState('overview')
-  const [open, setOpen] = useState<string>()
-  const close = () => setOpen(undefined)
-  const isWide = useWide()
-  const isolated = `\u2068${name}\u2069`
+  const text = useWords(contactWords);
+  const sent = useWords(sentWords);
+  const stops = useWords(contactableWords);
+  const own = useWords(words);
+  const navigate = useNavigate();
+  const quickly = useQuickTask();
+  const { may } = useUser();
+  const name = useNameOf()(contact);
+  const campaign = useWords(campaignWords);
+  const about = useAboutContacts();
+  const cards = usePluginParts('contact.card');
+  const tabs = usePluginParts('contact.tab');
+  const actions = usePluginParts('contact.action');
+  const [tab, setTab] = useState('overview');
+  const [open, setOpen] = useState<string>();
+  const close = () => setOpen(undefined);
+  const isWide = useWide();
+  const isolated = `\u2068${name}\u2069`;
 
   const change = (json: object) =>
     quickly(async () => {
       const { visible } = await api<{ visible: boolean }>(`/contacts/${contact.id}`, {
         ...{ method: 'PATCH', json },
-      })
+      });
       if (visible) {
-        reload()
-        return about.reload()
+        reload();
+        return about.reload();
       }
-      toast({ title: text.handedOver(isolated) })
-      navigate(lastAddress('/contacts'))
-    })
+      toast({ title: text.handedOver(isolated) });
+      void navigate(lastAddress('/contacts'));
+    });
 
-  const mayStart = may('campaigns.view') && may('campaigns.run')
+  const mayStart = may('campaigns.view') && may('campaigns.run');
   const items = [
     ...(mayStart
       ? [
@@ -188,11 +184,11 @@ function Person({
           },
         ]
       : []),
-  ]
-  const parts = { contact, reload }
-  const forPlugin = { contact: forPlugins(contact, about.data?.fields), reload }
-  const action = actions.find(({ id }) => id === open)
-  const timeline = <ContactTimeline key="timeline" contact={contact} fields={about.data?.fields} />
+  ];
+  const parts = { contact, reload };
+  const forPlugin = { contact: forPlugins(contact, about.data?.fields), reload };
+  const action = actions.find(({ id }) => id === open);
+  const timeline = <ContactTimeline key="timeline" contact={contact} fields={about.data?.fields} />;
   const overview = (
     <div className="grid gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1.6fr)_minmax(300px,1fr)]">
       {/* In one column the details come first, because the timeline can be long. The keyboard and a
@@ -223,7 +219,7 @@ function Person({
       </Stack>
       {!isWide && timeline}
     </div>
-  )
+  );
   return (
     <Page
       title={name}
@@ -286,9 +282,9 @@ function Person({
           contact={contact}
           onClose={close}
           onSaved={() => {
-            close()
-            reload()
-            toast({ title: own.saved })
+            close();
+            reload();
+            toast({ title: own.saved });
           }}
         />
       )}
@@ -299,8 +295,8 @@ function Person({
           canEmail={canEmail}
           onClose={close}
           onSent={() => {
-            close()
-            reload()
+            close();
+            reload();
           }}
         />
       )}
@@ -310,8 +306,8 @@ function Person({
           name={isolated}
           onClose={close}
           onAdded={() => {
-            close()
-            reload()
+            close();
+            reload();
           }}
         />
       )}
@@ -321,8 +317,8 @@ function Person({
           name={isolated}
           onClose={close}
           onDeleted={() => {
-            toast({ title: own.deleted(isolated) })
-            navigate(lastAddress('/contacts'))
+            toast({ title: own.deleted(isolated) });
+            void navigate(lastAddress('/contacts'));
           }}
         />
       )}
@@ -332,44 +328,46 @@ function Person({
         </PartFrame>
       )}
     </Page>
-  )
+  );
 }
 
 /** A custom field on the page. Someone sees that a sensitive one exists, but not what is in it. */
 const customLine = (field: ContactField, contact: OneContact, about: AboutContacts) => ({
   name: field.title,
   value: <CustomValue field={field} contact={contact} about={about} />,
-})
+});
 
 function CustomValue({
   field,
   contact,
   about,
 }: {
-  field: ContactField
-  contact: OneContact
-  about: AboutContacts
+  field: ContactField;
+  contact: OneContact;
+  about: AboutContacts;
 }) {
-  const text = useWords(fieldWords)
-  const value = contact.fields[field.name]
+  const text = useWords(fieldWords);
+  const value = contact.fields[field.name];
   if (field.sensitive && !about.maySeeSensitive) {
     return (
       <span className="text-text-muted" title={text.hiddenHint}>
         {text.hidden}
       </span>
-    )
+    );
   }
-  if (value === undefined) return <span className="text-text-muted">{text.notSet}</span>
-  return <ShownValue field={field} value={value} />
+  if (value === undefined) {
+    return <span className="text-text-muted">{text.notSet}</span>;
+  }
+  return <ShownValue field={field} value={value} />;
 }
 
 /** The fields in a tab for each group. With one group there is nothing to choose. */
 function FieldTabs({ contact, about }: { contact: OneContact; about?: AboutContacts }) {
-  const text = useWords(contactWords)
-  const { date } = useLanguage()
-  const standardTitle = useStandardTitle()
-  const groupTitle = useGroupTitle()
-  const [open, setOpen] = useState<string>()
+  const text = useWords(contactWords);
+  const { date } = useLanguage();
+  const standardTitle = useStandardTitle();
+  const groupTitle = useGroupTitle();
+  const [open, setOpen] = useState<string>();
   const facts = [
     {
       name: text.lastActivity,
@@ -378,14 +376,12 @@ function FieldTabs({ contact, about }: { contact: OneContact; about?: AboutConta
         : text.noActivity,
     },
     { name: text.contactSince, value: date(contact.createdAt, { dateStyle: 'long' }) },
-    ...(contact.createdBy
-      ? [{ name: text.addedBy, value: <bdi>{contact.createdBy}</bdi> }]
-      : []),
-  ]
+    ...(contact.createdBy ? [{ name: text.addedBy, value: <bdi>{contact.createdBy}</bdi> }] : []),
+  ];
   const standardLine = (name: StandardName) => {
-    const { key } = standardFields[name]
-    const value = contact[key]
-    const dir = key === 'firstName' || key === 'lastName' ? undefined : 'ltr'
+    const { key } = standardFields[name];
+    const value = contact[key];
+    const dir = key === 'firstName' || key === 'lastName' ? undefined : 'ltr';
     return {
       name: standardTitle(name),
       value: value ? (
@@ -393,12 +389,12 @@ function FieldTabs({ contact, about }: { contact: OneContact; about?: AboutConta
       ) : (
         <span className="text-text-muted">{text.empty}</span>
       ),
-    }
-  }
+    };
+  };
   const groups = fillGroups(about?.groups ?? [], about?.fields ?? []).filter(
     ({ fields }) => fields.length,
-  )
-  const group = groups.find(({ id }) => id === open) ?? groups[0]
+  );
+  const group = groups.find(({ id }) => id === open) ?? groups[0];
   const details = (
     <Details
       items={[
@@ -408,9 +404,9 @@ function FieldTabs({ contact, about }: { contact: OneContact; about?: AboutConta
         ...(group === groups[0] ? facts : []),
       ]}
     />
-  )
+  );
   if (groups.length < 2) {
-    return <Section title={group ? groupTitle(group) : text.details}>{details}</Section>
+    return <Section title={group ? groupTitle(group) : text.details}>{details}</Section>;
   }
   return (
     <div className="overflow-hidden rounded-card shadow-[0_0_0_1px_var(--color-line)] forced-colors:border">
@@ -426,18 +422,20 @@ function FieldTabs({ contact, about }: { contact: OneContact; about?: AboutConta
         <div className="-my-2.5">{details}</div>
       </Tabs>
     </div>
-  )
+  );
 }
 
 function TagsCard({ contact, about, change }: CardProps) {
-  const text = useWords(contactWords)
-  const { tags } = contact
+  const text = useWords(contactWords);
+  const { tags } = contact;
   // What someone just changed shows at once, and not only after the server has it.
-  const [now, setNow] = useState({ from: tags, tags })
-  const shown = now.from === tags ? now.tags : tags
+  const [now, setNow] = useState({ from: tags, tags });
+  const shown = now.from === tags ? now.tags : tags;
   if (!contact.mayEdit) {
-    if (!tags.length) return <p className="text-text-muted">{text.noTags}</p>
-    return <Tags contact={contact} />
+    if (!tags.length) {
+      return <p className="text-text-muted">{text.noTags}</p>;
+    }
+    return <Tags contact={contact} />;
   }
   return (
     <TagField
@@ -447,25 +445,25 @@ function TagsCard({ contact, about, change }: CardProps) {
       values={shown}
       suggestions={about?.tags}
       onChange={(next) => {
-        setNow({ from: tags, tags: next })
+        setNow({ from: tags, tags: next });
         void change({
           addTags: next.filter((tag) => !shown.includes(tag)),
           removeTags: shown.filter((tag) => !next.includes(tag)),
-        })
+        });
       }}
     />
-  )
+  );
 }
 
 function OwnerCard({ contact, about, change }: CardProps) {
-  const text = useWords(contactWords)
-  const { ownerId, owner } = contact
+  const text = useWords(contactWords);
+  const { ownerId, owner } = contact;
   if (!contact.mayEdit) {
-    return <p className="text-text-muted">{owner ? <bdi>{owner}</bdi> : text.noOwner}</p>
+    return <p className="text-text-muted">{owner ? <bdi>{owner}</bdi> : text.noOwner}</p>;
   }
-  const owners = about?.owners ?? []
+  const owners = about?.owners ?? [];
   // Someone who can no longer sign in stays the owner until there is another one.
-  const known = !ownerId || owners.some(({ id }) => id === ownerId)
+  const known = !ownerId || owners.some(({ id }) => id === ownerId);
   return (
     <ChoiceField
       hideLabel
@@ -481,7 +479,7 @@ function OwnerCard({ contact, about, change }: CardProps) {
       ]}
       onChange={(value) => value !== (ownerId ?? '') && void change({ ownerId: value || null })}
     />
-  )
+  );
 }
 
 function DeleteContact({
@@ -490,16 +488,16 @@ function DeleteContact({
   onClose,
   onDeleted,
 }: {
-  contact: OneContact
-  name: string
-  onClose: () => void
-  onDeleted: () => void
+  contact: OneContact;
+  name: string;
+  onClose: () => void;
+  onDeleted: () => void;
 }) {
-  const text = useWords(contactWords)
-  const own = useWords(words)
-  const stops = useWords(contactableWords)
-  const quickly = useQuickTask()
-  const [busy, setBusy] = useState(false)
+  const text = useWords(contactWords);
+  const own = useWords(words);
+  const stops = useWords(contactableWords);
+  const quickly = useQuickTask();
+  const [busy, setBusy] = useState(false);
   return (
     <DeleteDialog
       open
@@ -509,18 +507,16 @@ function DeleteContact({
       deleteLabel={text.deleteContact}
       keepLabel={own.cancel}
       onDelete={async () => {
-        setBusy(true)
+        setBusy(true);
         await quickly(async () => {
-          await api(`/contacts/${contact.id}`, { method: 'DELETE' })
-          onDeleted()
-        })
-        setBusy(false)
+          await api(`/contacts/${contact.id}`, { method: 'DELETE' });
+          onDeleted();
+        });
+        setBusy(false);
       }}
     >
       {text.deleteText}
-      {(contact.unsubscribedAt || contact.blockedAt) && (
-        <p className="mt-3">{stops.deleteText}</p>
-      )}
+      {(contact.unsubscribedAt || contact.blockedAt) && <p className="mt-3">{stops.deleteText}</p>}
     </DeleteDialog>
-  )
+  );
 }

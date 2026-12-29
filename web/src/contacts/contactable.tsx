@@ -1,22 +1,35 @@
-import { EnvelopeSimpleIcon, ProhibitIcon } from '@phosphor-icons/react'
-import { api } from '@vocator/plugin-kit/screen'
-import { Button, Dialog, Glyph, Notice, TextArea, toast, useLanguage, useWords } from '@vocator/ui-kit'
-import { useState } from 'react'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { contactableWords } from './contactable-words.ts'
-import type { OneContact } from './use-contacts.ts'
+import { EnvelopeSimpleIcon, ProhibitIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
 
-export type Way = 'unsubscribed' | 'subscribed' | 'blocked' | 'unblocked'
+import { api } from '@vocator/plugin-kit/screen';
+import {
+  Button,
+  Dialog,
+  Glyph,
+  Notice,
+  TextArea,
+  toast,
+  useLanguage,
+  useWords,
+} from '@vocator/ui-kit';
+
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { contactableWords } from './contactable-words.ts';
+import type { OneContact } from './use-contacts.ts';
+
+export type Way = 'unsubscribed' | 'subscribed' | 'blocked' | 'unblocked';
 
 /** At the top of the page, when Vocator stopped the emails to this person by itself. */
 export function StoppedNotice({ contact }: { contact: OneContact }) {
-  const text = useWords(contactableWords)
-  const { date } = useLanguage()
-  const { unsubscribedAt, unsubscribedCause, unsubscribedWith, bouncedAt, bouncedReason } = contact
-  const at = bouncedAt ?? unsubscribedAt
-  if (!at || (!bouncedAt && unsubscribedCause !== 'spam')) return null
-  const day = date(at, { dateStyle: 'long' })
+  const text = useWords(contactableWords);
+  const { date } = useLanguage();
+  const { unsubscribedAt, unsubscribedCause, unsubscribedWith, bouncedAt, bouncedReason } = contact;
+  const at = bouncedAt ?? unsubscribedAt;
+  if (!at || (!bouncedAt && unsubscribedCause !== 'spam')) {
+    return null;
+  }
+  const day = date(at, { dateStyle: 'long' });
   return (
     <Notice
       tone="bad"
@@ -28,26 +41,30 @@ export function StoppedNotice({ contact }: { contact: OneContact }) {
       {'. '}
       {bouncedAt ? text.stoppedText : text.stoppedBySpamText}
     </Notice>
-  )
+  );
 }
 
 /** Which emails this person gets, and the buttons to change that. */
-export function Contactable({ contact, name, reload }: {
-  contact: OneContact
-  name: string
-  reload: () => void
+export function Contactable({
+  contact,
+  name,
+  reload,
+}: {
+  contact: OneContact;
+  name: string;
+  reload: () => void;
 }) {
-  const text = useWords(contactableWords)
-  const { date } = useLanguage()
-  const [way, setWay] = useState<Way>()
-  const { unsubscribedAt, unsubscribedWith, blockedAt, blockedReason, bouncedAt } = contact
+  const text = useWords(contactableWords);
+  const { date } = useLanguage();
+  const [way, setWay] = useState<Way>();
+  const { unsubscribedAt, unsubscribedWith, blockedAt, blockedReason, bouncedAt } = contact;
   const unsubscribedReason =
     contact.unsubscribedReason ??
-    (contact.unsubscribedCause && text.causes[contact.unsubscribedCause])
-  const day = (at: string) => date(at, { dateStyle: 'long' })
+    (contact.unsubscribedCause && text.causes[contact.unsubscribedCause]);
+  const day = (at: string) => date(at, { dateStyle: 'long' });
   const ways: Way[] = blockedAt
     ? ['unblocked']
-    : [unsubscribedAt ? 'subscribed' : 'unsubscribed', 'blocked']
+    : [unsubscribedAt ? 'subscribed' : 'unsubscribed', 'blocked'];
   return (
     <div className="flex flex-col items-start gap-3">
       {blockedAt && (
@@ -61,9 +78,7 @@ export function Contactable({ contact, name, reload }: {
       {unsubscribedAt && (
         <Said
           title={text.unsubscribed}
-          detail={
-            blockedAt ? undefined : bouncedAt ? text.bouncedText : text.unsubscribedText
-          }
+          detail={blockedAt ? undefined : bouncedAt ? text.bouncedText : text.unsubscribedText}
           since={
             unsubscribedWith
               ? text.sinceWith(day(unsubscribedAt), `\u2068${unsubscribedWith}\u2069`)
@@ -92,22 +107,27 @@ export function Contactable({ contact, name, reload }: {
           {...{ way, contact, name }}
           onClose={() => setWay(undefined)}
           onDone={() => {
-            setWay(undefined)
-            reload()
+            setWay(undefined);
+            reload();
           }}
         />
       )}
     </div>
-  )
+  );
 }
 
-function Said({ title, detail, since, reason }: {
-  title: string
-  detail?: string
-  since: string
-  reason: string | null
+function Said({
+  title,
+  detail,
+  since,
+  reason,
+}: {
+  title: string;
+  detail?: string;
+  since: string;
+  reason: string | null;
 }) {
-  const text = useWords(contactableWords)
+  const text = useWords(contactableWords);
   return (
     <div className="flex gap-2">
       <Glyph icon={ProhibitIcon} size={16} className="mt-1 shrink-0 text-text-muted" />
@@ -116,36 +136,46 @@ function Said({ title, detail, since, reason }: {
         {detail && <p>{detail}</p>}
         <p className="text-small text-text-muted">{since}</p>
         {reason && (
-          <p className="text-small text-text-muted wrap-anywhere">
+          <p className="text-small wrap-anywhere text-text-muted">
             {text.reason}: <bdi>{reason}</bdi>
           </p>
         )}
       </div>
     </div>
-  )
+  );
 }
 
 /** Asks why, before it changes which emails someone gets. */
-function Change({ way, contact, name, onClose, onDone }: {
-  way: Way
-  contact: OneContact
-  name: string
-  onClose: () => void
-  onDone: () => void
+function Change({
+  way,
+  contact,
+  name,
+  onClose,
+  onDone,
+}: {
+  way: Way;
+  contact: OneContact;
+  name: string;
+  onClose: () => void;
+  onDone: () => void;
 }) {
-  const text = useWords(contactableWords)
-  const own = useWords(words)
-  const [reason, setReason] = useState('')
-  const [empty, setEmpty] = useState(false)
-  const { busy, run, problem } = useTask()
-  const isNeeded = way === 'subscribed' || way === 'blocked'
+  const text = useWords(contactableWords);
+  const own = useWords(words);
+  const [reason, setReason] = useState('');
+  const [empty, setEmpty] = useState(false);
+  const { busy, run, problem } = useTask();
+  const isNeeded = way === 'subscribed' || way === 'blocked';
   const save = async () => {
-    if (isNeeded && !reason.trim()) return setEmpty(true)
-    const json = { way, reason }
-    if (!(await run(() => api(`/contacts/${contact.id}/contactable`, { json })))) return
-    toast({ title: own.saved })
-    onDone()
-  }
+    if (isNeeded && !reason.trim()) {
+      return setEmpty(true);
+    }
+    const json = { way, reason };
+    if (!(await run(() => api(`/contacts/${contact.id}/contactable`, { json })))) {
+      return;
+    }
+    toast({ title: own.saved });
+    onDone();
+  };
   return (
     <Dialog
       open
@@ -175,5 +205,5 @@ function Change({ way, contact, name, onClose, onDone }: {
         onChange={({ target }) => setReason(target.value)}
       />
     </Dialog>
-  )
+  );
 }

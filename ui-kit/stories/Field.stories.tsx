@@ -1,6 +1,8 @@
-import { Columns, Field, NumberField, PasswordField, TextArea } from '@vocator/ui-kit'
-import { expect } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
+import { expect } from 'storybook/test';
+
+import { Columns, Field, NumberField, PasswordField, TextArea } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * One line of text, with a label above it and help or an error below it.
@@ -20,11 +22,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Fields/Field',
   component: Field,
-})
+});
 
 export const Playground = meta.story({
   args: { label: 'Campaign name', hint: 'Only you and your colleagues see this.' },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -44,14 +46,14 @@ export const Examples = meta.story(function Example() {
       <TextArea label="Note" rows={2} />
       <Field label="Sender" defaultValue="Atelier Noord" disabled />
     </Columns>
-  )
-})
+  );
+});
 
 export const ReadsTheMistakeAloud = Examples.extend({
   tags: ['!autodocs'],
   play: async ({ canvas }) => {
-    const field = canvas.getByRole('textbox', { name: 'Reply address' })
-    await expect(field).toBeInvalid()
-    await expect(field).toHaveAccessibleDescription('Add the part after the dot, such as .nl.')
+    const field = canvas.getByRole('textbox', { name: 'Reply address' });
+    await expect(field).toBeInvalid();
+    await expect(field).toHaveAccessibleDescription('Add the part after the dot, such as .nl.');
   },
-})
+});

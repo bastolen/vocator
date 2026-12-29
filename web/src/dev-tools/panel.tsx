@@ -1,57 +1,66 @@
-import { CheckIcon, WrenchIcon, XIcon } from '@phosphor-icons/react'
-import { Button, IconButton, Notice } from '@vocator/ui-kit'
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { add, addExamples, loadAbout, signIn, type About } from './api.ts'
-import { pageAfterSignIn } from './next-page.ts'
+import { CheckIcon, WrenchIcon, XIcon } from '@phosphor-icons/react';
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
 
-const hiddenKey = 'vocator-dev-tools-hidden'
+import { Button, IconButton, Notice } from '@vocator/ui-kit';
+
+import { add, addExamples, loadAbout, signIn, type About } from './api.ts';
+import { pageAfterSignIn } from './next-page.ts';
+
+const hiddenKey = 'vocator-dev-tools-hidden';
 /** What the server adds at once. */
-const mostAtOnce = 1000
-const most = 100_000
+const mostAtOnce = 1000;
+const most = 100_000;
 
-const format = (value: number) => value.toLocaleString('en-GB')
+const format = (value: number) => value.toLocaleString('en-GB');
 
 /**
  * A narrow tab on the left edge. It fits in the margin of every page, next to the messages of Vocator
  * and above the menu of a phone. Only in English and always on the left, like the code next to it.
  */
 export function DevTools({ about: first }: { about: About }) {
-  const [about, setAbout] = useState(first)
-  const [open, setOpen] = useState(false)
-  const [hidden, setHidden] = useState(() => localStorage.getItem(hiddenKey) === 'yes')
-  const button = useRef<HTMLButtonElement>(null)
-  const panel = useRef<HTMLDivElement>(null)
-  const id = useId()
+  const [about, setAbout] = useState(first);
+  const [open, setOpen] = useState(false);
+  const [hidden, setHidden] = useState(() => localStorage.getItem(hiddenKey) === 'yes');
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const id = useId();
 
   const show = () => {
-    localStorage.removeItem(hiddenKey)
-    setHidden(false)
-    setOpen(true)
-    loadAbout().then(setAbout, () => {})
-  }
+    localStorage.removeItem(hiddenKey);
+    setHidden(false);
+    setOpen(true);
+    loadAbout().then(setAbout, () => {});
+  };
   const close = () => {
-    setOpen(false)
-    button.current?.focus()
-  }
+    setOpen(false);
+    button.current?.focus();
+  };
   const hide = () => {
-    localStorage.setItem(hiddenKey, 'yes')
-    setOpen(false)
-    setHidden(true)
-  }
+    localStorage.setItem(hiddenKey, 'yes');
+    setOpen(false);
+    setHidden(true);
+  };
 
   useEffect(() => {
-    if (open) panel.current?.focus()
-  }, [open])
+    if (open) {
+      panel.current?.focus();
+    }
+  }, [open]);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (!event.ctrlKey || event.metaKey || event.altKey || event.key !== '.') return
-      event.preventDefault()
-      if (open) close()
-      else show()
-    }
-    addEventListener('keydown', onKey)
-    return () => removeEventListener('keydown', onKey)
-  }, [open])
+      if (!event.ctrlKey || event.metaKey || event.altKey || event.key !== '.') {
+        return;
+      }
+      event.preventDefault();
+      if (open) {
+        close();
+      } else {
+        show();
+      }
+    };
+    addEventListener('keydown', onKey);
+    return () => removeEventListener('keydown', onKey);
+  }, [open]);
 
   return (
     <aside lang="en" dir="ltr" aria-label="Developer tools" className="print:hidden">
@@ -79,7 +88,7 @@ export function DevTools({ about: first }: { about: About }) {
           data-surface="white"
           onKeyDown={(event) => event.key === 'Escape' && close()}
           // Ends above the messages of Vocator.
-          className="fixed bottom-24 left-8 z-40 flex max-h-[calc(100dvh-108px)] max-sm:bottom-40 max-sm:max-h-[calc(100dvh-172px)] w-[360px] max-w-[calc(100vw-44px)] flex-col gap-5 overflow-y-auto rounded-card border border-line bg-float p-4 text-text shadow-float outline-none"
+          className="fixed bottom-24 left-8 z-40 flex max-h-[calc(100dvh-108px)] w-[360px] max-w-[calc(100vw-44px)] flex-col gap-5 overflow-y-auto rounded-card border border-line bg-float p-4 text-text shadow-float outline-none max-sm:bottom-40 max-sm:max-h-[calc(100dvh-172px)]"
         >
           <div className="-me-2 -mb-2 flex items-center justify-between">
             <h2 id={`${id}-title`} className="text-[17px] font-semibold">
@@ -101,11 +110,11 @@ export function DevTools({ about: first }: { about: About }) {
         </div>
       )}
     </aside>
-  )
+  );
 }
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
-  const id = useId()
+  const id = useId();
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2">
       <h3 id={id} className="font-semibold">
@@ -113,11 +122,11 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
       </h3>
       {children}
     </section>
-  )
+  );
 }
 
 function Place({ about: { branch, database, address, inbox } }: { about: About }) {
-  const rows = { Branch: branch ?? 'Unknown', Database: database, Address: address }
+  const rows = { Branch: branch ?? 'Unknown', Database: database, Address: address };
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-small">
       {Object.entries(rows).map(([name, value]) => (
@@ -133,33 +142,38 @@ function Place({ about: { branch, database, address, inbox } }: { about: About }
         </a>
       </dd>
     </dl>
-  )
+  );
 }
 
 /** Runs one thing at a time, and keeps what went wrong to show it. */
 function useTask() {
-  const [busy, setBusy] = useState<string>()
-  const [problem, setProblem] = useState<string>()
-  const [last, setLast] = useState<string>()
+  const [busy, setBusy] = useState<string>();
+  const [problem, setProblem] = useState<string>();
+  const [last, setLast] = useState<string>();
   const run = async (what: string, task: () => Promise<void>) => {
-    if (busy) return
-    setBusy(what)
-    setLast(what)
-    setProblem(undefined)
-    await task().catch((error: Error) => setProblem(error.message))
-    setBusy(undefined)
-  }
-  return { busy, last, run, problem: problem && <Notice tone="bad">{problem}</Notice> }
+    if (busy) {
+      return;
+    }
+    setBusy(what);
+    setLast(what);
+    setProblem(undefined);
+    await task().catch((error: Error) => setProblem(error.message));
+    setBusy(undefined);
+  };
+  return { busy, last, run, problem: problem && <Notice tone="bad">{problem}</Notice> };
 }
 
 const openAgain = () => {
-  const next = pageAfterSignIn()
-  if (next) location.assign(next)
-  else location.reload()
-}
+  const next = pageAfterSignIn();
+  if (next) {
+    location.assign(next);
+  } else {
+    location.reload();
+  }
+};
 
 function SignIn({ about: { user: current, users } }: { about: About }) {
-  const { busy, run, problem } = useTask()
+  const { busy, run, problem } = useTask();
   if (!users.length) {
     return (
       <Part title="Example data">
@@ -168,11 +182,11 @@ function SignIn({ about: { user: current, users } }: { about: About }) {
           busy={busy === 'examples'}
           onClick={() =>
             run('examples', async () => {
-              await addExamples()
-              const { users } = await loadAbout()
+              await addExamples();
+              const { users } = await loadAbout();
               // The first one is the administrator.
-              await signIn(users[0]!.id)
-              openAgain()
+              await signIn(users[0]!.id);
+              openAgain();
             })
           }
         >
@@ -180,7 +194,7 @@ function SignIn({ about: { user: current, users } }: { about: About }) {
         </Button>
         {problem}
       </Part>
-    )
+    );
   }
   return (
     <Part title="Sign in as">
@@ -203,8 +217,8 @@ function SignIn({ about: { user: current, users } }: { about: About }) {
                 busy={busy === id}
                 onClick={() =>
                   run(id, async () => {
-                    await signIn(id)
-                    openAgain()
+                    await signIn(id);
+                    openAgain();
                   })
                 }
               >
@@ -216,32 +230,34 @@ function SignIn({ about: { user: current, users } }: { about: About }) {
       </ul>
       {problem}
     </Part>
-  )
+  );
 }
 
 function ExampleData({ about: { tools, database, hasOwnData } }: { about: About }) {
-  const { busy, run, problem, last: failed } = useTask()
-  const [asking, setAsking] = useState<{ key: string; count: number }>()
-  const [news, setNews] = useState<{ key: string; text: string; done?: boolean }>()
+  const { busy, run, problem, last: failed } = useTask();
+  const [asking, setAsking] = useState<{ key: string; count: number }>();
+  const [news, setNews] = useState<{ key: string; text: string; done?: boolean }>();
 
   const start = (key: string, count: number, confirmed?: string) =>
     run(key, async () => {
-      setAsking(undefined)
-      let added = 0
+      setAsking(undefined);
+      let added = 0;
       try {
         while (added < count) {
-          setNews({ key, text: `${format(added)} of ${format(count)} added…` })
-          const now = Math.min(count - added, mostAtOnce)
-          const more = (await add(key, now, confirmed)).added
-          added += more
+          setNews({ key, text: `${format(added)} of ${format(count)} added…` });
+          const now = Math.min(count - added, mostAtOnce);
+          const more = (await add(key, now, confirmed)).added;
+          added += more;
           // There are no more to add to.
-          if (more < now) break
+          if (more < now) {
+            break;
+          }
         }
       } finally {
         // Also after a problem halfway, because what is added stays.
-        setNews({ key, text: `${format(added)} added.`, done: added > 0 })
+        setNews({ key, text: `${format(added)} added.`, done: added > 0 });
       }
-    })
+    });
 
   return (
     <Part title="Add example data">
@@ -287,7 +303,7 @@ function ExampleData({ about: { tools, database, hasOwnData } }: { about: About 
         </AddTool>
       ))}
     </Part>
-  )
+  );
 }
 
 function AddTool({
@@ -296,17 +312,19 @@ function AddTool({
   onAdd,
   children,
 }: {
-  tool: About['tools'][number]
-  busy: boolean
-  onAdd: (count: number) => void
-  children: ReactNode
+  tool: About['tools'][number];
+  busy: boolean;
+  onAdd: (count: number) => void;
+  children: ReactNode;
 }) {
-  const id = useId()
-  const [count, setCount] = useState(String(usual))
+  const id = useId();
+  const [count, setCount] = useState(String(usual));
   const submit = (event: FormEvent) => {
-    event.preventDefault()
-    if (!busy) onAdd(Number(count))
-  }
+    event.preventDefault();
+    if (!busy) {
+      onAdd(Number(count));
+    }
+  };
   return (
     <form onSubmit={submit} className="flex flex-col gap-2 border-t border-line pt-2">
       <div className="flex items-center gap-2">
@@ -335,7 +353,7 @@ function AddTool({
       </div>
       {children}
     </form>
-  )
+  );
 }
 
 function Question({
@@ -345,14 +363,14 @@ function Question({
   onYes,
   onNo,
 }: {
-  title: string
-  children: ReactNode
-  yes: string
-  onYes: () => void
-  onNo: () => void
+  title: string;
+  children: ReactNode;
+  yes: string;
+  onYes: () => void;
+  onNo: () => void;
 }) {
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => box.current?.focus(), [])
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => box.current?.focus(), []);
   return (
     <div ref={box} tabIndex={-1} role="group" aria-label={title} className="outline-none">
       <Notice tone="wait" title={title} stacked>
@@ -367,5 +385,5 @@ function Question({
         </div>
       </Notice>
     </div>
-  )
+  );
 }

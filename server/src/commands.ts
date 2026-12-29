@@ -1,10 +1,10 @@
 interface Command {
-  name: string
+  name: string;
   /** Whether people put it on a schedule, and do not only run it by hand. */
-  scheduled: boolean
+  scheduled: boolean;
   /** What it does, for `--help` and for the page with commands in the settings. */
-  description: string
-  descriptions: Record<string, string>
+  description: string;
+  descriptions: Record<string, string>;
 }
 
 /** Every command except `start`, because that is Vocator itself. */
@@ -26,40 +26,48 @@ export const commands = [
   },
   {
     ...{ name: 'segment:update', scheduled: true },
-    description: 'Fills the segments: it finds out who fits the rules now, and who does not any more.',
-    descriptions: { nl: 'Vult de segmenten: zoekt uit wie nu aan de regels voldoet, en wie niet meer.' },
+    description:
+      'Fills the segments: it finds out who fits the rules now, and who does not any more.',
+    descriptions: {
+      nl: 'Vult de segmenten: zoekt uit wie nu aan de regels voldoet, en wie niet meer.',
+    },
   },
   {
     ...{ name: 'bulk-change:run', scheduled: true },
-    description: 'Does the changes of more than 500 contacts at once that people started in Vocator.',
+    description:
+      'Does the changes of more than 500 contacts at once that people started in Vocator.',
     descriptions: {
       nl: 'Doet de wijzigingen van meer dan 500 contacten tegelijk die mensen in Vocator zijn begonnen.',
     },
   },
   {
     ...{ name: 'import:run', scheduled: true },
-    description: 'Checks and imports files with more than 500 rows, and emails who started an import.',
+    description:
+      'Checks and imports files with more than 500 rows, and emails who started an import.',
     descriptions: {
       nl: 'Controleert en importeert bestanden met meer dan 500 rijen, en mailt wie een import begon.',
     },
   },
   {
     ...{ name: 'duplicate:find', scheduled: true },
-    description: 'Looks for possible duplicates after a duplicate rule or a plugin changed something.',
+    description:
+      'Looks for possible duplicates after a duplicate rule or a plugin changed something.',
     descriptions: {
       nl: 'Zoekt mogelijke dubbele contacten nadat een regel of een plugin iets heeft veranderd.',
     },
   },
   {
     ...{ name: 'api:app:notify', scheduled: true },
-    description: 'Emails people about their apps that stop soon, 14 days and 1 day before the end date.',
+    description:
+      'Emails people about their apps that stop soon, 14 days and 1 day before the end date.',
     descriptions: {
       nl: 'Mailt mensen over hun apps die binnenkort stoppen, 14 dagen en 1 dag voor de einddatum.',
     },
   },
   {
     ...{ name: 'form:entry:retry', scheduled: true },
-    description: 'Tries again what failed after people sent a form, such as an email to a colleague.',
+    description:
+      'Tries again what failed after people sent a form, such as an email to a colleague.',
     descriptions: {
       nl: 'Probeert opnieuw wat mislukte nadat mensen een formulier verstuurden, zoals een e-mail aan een collega.',
     },
@@ -78,7 +86,8 @@ export const commands = [
   },
   {
     ...{ name: 'domain:check', scheduled: true },
-    description: 'Checks whether SPF, DKIM and DMARC are right for the domain that you send emails from.',
+    description:
+      'Checks whether SPF, DKIM and DMARC are right for the domain that you send emails from.',
     descriptions: {
       nl: 'Controleert of SPF, DKIM en DMARC goed staan voor het domein waarvandaan je e-mails verstuurt.',
     },
@@ -86,7 +95,9 @@ export const commands = [
   {
     ...{ name: 'cleanup:run', scheduled: true },
     description: 'Deletes what Vocator does not keep, such as old sign-ins and old activity.',
-    descriptions: { nl: 'Verwijdert wat Vocator niet bewaart, zoals oude aanmeldingen en oude activiteit.' },
+    descriptions: {
+      nl: 'Verwijdert wat Vocator niet bewaart, zoals oude aanmeldingen en oude activiteit.',
+    },
   },
   {
     ...{ name: 'admin:create', scheduled: false },
@@ -95,15 +106,19 @@ export const commands = [
   },
   {
     ...{ name: 'user:two-step:reset', scheduled: false },
-    description: 'Takes away the second step of someone who lost their phone, passkeys and backup codes.',
+    description:
+      'Takes away the second step of someone who lost their phone, passkeys and backup codes.',
     descriptions: {
       nl: 'Haalt de tweede stap weg van iemand die telefoon, passkeys en back-upcodes kwijt is.',
     },
   },
   {
     ...{ name: 'ip-list:disable', scheduled: false },
-    description: 'Lets every IP address open Vocator again, for when nobody on the list can get in.',
-    descriptions: { nl: 'Laat elk IP-adres Vocator weer openen, voor als niemand op de lijst erin kan.' },
+    description:
+      'Lets every IP address open Vocator again, for when nobody on the list can get in.',
+    descriptions: {
+      nl: 'Laat elk IP-adres Vocator weer openen, voor als niemand op de lijst erin kan.',
+    },
   },
   {
     ...{ name: 'plugin:list', scheduled: false },
@@ -120,12 +135,12 @@ export const commands = [
     description: 'Removes a plugin. Restart Vocator after it.',
     descriptions: { nl: 'Verwijdert een plugin. Herstart Vocator daarna.' },
   },
-] as const satisfies Command[]
+] as const satisfies Command[];
 
-export type CommandName = (typeof commands)[number]['name']
+export type CommandName = (typeof commands)[number]['name'];
 
 export const isCommand = (name = ''): name is CommandName =>
-  commands.some((command) => command.name === name)
+  commands.some((command) => command.name === name);
 
 export const describe = (name: CommandName) =>
-  commands.find((command) => command.name === name)!.description
+  commands.find((command) => command.name === name)!.description;

@@ -5,15 +5,15 @@ sidebar:
   order: 2
 ---
 
-| Folder | What is in it |
-| --- | --- |
-| `server` | The API, the command line and the plugin loader. Node.js runs the TypeScript as it is |
-| `web` | The screens, in React |
-| `ui-kit` | The [components](components.mdx), colours and type that Vocator and every plugin use |
-| `plugin-kit` | What connects a plugin to Vocator: the build, the server part and calls to the API |
-| `emails` | The emails that Vocator itself sends, such as invitations, made with React Email |
-| `docs` | [This site](documentation.md) |
-| `examples` | An example plugin and an example [theme](themes.md) |
+| Folder       | What is in it                                                                         |
+| ------------ | ------------------------------------------------------------------------------------- |
+| `server`     | The API, the command line and the plugin loader. Node.js runs the TypeScript as it is |
+| `web`        | The screens, in React                                                                 |
+| `ui-kit`     | The [components](components.mdx), colours and type that Vocator and every plugin use  |
+| `plugin-kit` | What connects a plugin to Vocator: the build, the server part and calls to the API    |
+| `emails`     | The emails that Vocator itself sends, such as invitations, made with React Email      |
+| `docs`       | [This site](documentation.md)                                                         |
+| `examples`   | An example plugin and an example [theme](themes.md)                                   |
 
 ## The server
 

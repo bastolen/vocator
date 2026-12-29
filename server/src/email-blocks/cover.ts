@@ -1,28 +1,23 @@
-import { createRequire } from 'node:module'
-import { standardOverlay, type Cover } from '../email-content.ts'
-import {
-  only,
-  px,
-  writeBorder,
-  writeSides,
-  type Node,
-  type Tools,
-} from '../email-render.ts'
-import type { Final, Group } from '../email-style.ts'
+import { createRequire } from 'node:module';
+
+import { standardOverlay, type Cover } from '../email-content.ts';
+import { only, px, writeBorder, writeSides, type Node, type Tools } from '../email-render.ts';
+import type { Final, Group } from '../email-style.ts';
 
 /** What this uses of a component of MJML. The package has no types, and is made for `require`. */
 interface Component {
-  context: { containerWidth: string }
-  props: { children: Node[] }
-  getAttribute(name: string): string | undefined
-  getShorthandAttrValue(attribute: string, side: 'left' | 'right' | 'top' | 'bottom'): number
-  getShorthandBorderValue(side: 'left' | 'right'): number
-  htmlAttributes(attributes: Record<string, unknown>): string
-  renderChildren(children: Node[]): string
+  context: { containerWidth: string };
+  props: { children: Node[] };
+  getAttribute(name: string): string | undefined;
+  getShorthandAttrValue(attribute: string, side: 'left' | 'right' | 'top' | 'bottom'): number;
+  getShorthandBorderValue(side: 'left' | 'right'): number;
+  htmlAttributes(attributes: Record<string, unknown>): string;
+  renderChildren(children: Node[]): string;
 }
 
-const BodyComponent: new () => Component =
-  createRequire(import.meta.url)('mjml-core').BodyComponent
+const BodyComponent: new () => Component = createRequire(import.meta.url)(
+  'mjml-core',
+).BodyComponent;
 
 /**
  * Sections on a picture, in a column. The colour under the picture is also the one over it. So the
@@ -31,34 +26,36 @@ const BodyComponent: new () => Component =
  * columns in it, and Outlook would show its picture without the colour over it.
  */
 export class MjCover extends BodyComponent {
-  static componentName = 'mj-cover'
+  static componentName = 'mj-cover';
+
   static allowedAttributes = {
     ...{ 'background-color': 'color', 'background-url': 'string', 'overlay-color': 'color' },
     ...{ border: 'string', 'border-radius': 'string', height: 'unit(px)' },
     ...{ padding: 'unit(px,%){1,4}', 'inner-padding': 'unit(px,%){1,4}' },
     ...{ align: 'enum(left,right,center)', 'container-background-color': 'color' },
     direction: 'enum(ltr,rtl)',
-  }
-  static defaultAttributes = { padding: '0', 'inner-padding': '0', direction: 'ltr' }
+  };
+
+  static defaultAttributes = { padding: '0', 'inner-padding': '0', direction: 'ltr' };
 
   /** So the sections know how much room they have, also in Outlook. */
   getChildContext() {
     const [left, right] = (['left', 'right'] as const).map(
       (side) =>
         this.getShorthandAttrValue('inner-padding', side) + this.getShorthandBorderValue(side),
-    ) as [number, number]
-    const width = parseInt(this.context.containerWidth, 10) - left - right
-    return { ...this.context, containerWidth: `${width}px`, gap: undefined }
+    ) as [number, number];
+    const width = parseInt(this.context.containerWidth, 10) - left - right;
+    return { ...this.context, containerWidth: `${width}px`, gap: undefined };
   }
 
   render() {
-    const get = (name: string) => this.getAttribute(name)
-    const url = get('background-url')
-    const round = { 'border-radius': get('border-radius') }
+    const get = (name: string) => this.getAttribute(name);
+    const url = get('background-url');
+    const round = { 'border-radius': get('border-radius') };
     const table = this.htmlAttributes({
       ...{ role: 'presentation', border: '0', cellpadding: '0', cellspacing: '0', width: '100%' },
       style: { width: '100%', 'border-collapse': 'separate' },
-    })
+    });
     const behind = this.htmlAttributes({
       bgcolor: get('background-color'),
       style: {
@@ -69,11 +66,11 @@ export class MjCover extends BodyComponent {
         }),
         ...{ border: get('border'), ...round },
       },
-    })
+    });
     // The height of a cell is without its padding.
     const [top, bottom] = (['top', 'bottom'] as const).map((side) =>
       this.getShorthandAttrValue('inner-padding', side),
-    ) as [number, number]
+    ) as [number, number];
     const over = this.htmlAttributes({
       height: Math.max(1, parseInt(get('height') ?? '0', 10) - top - bottom),
       valign: 'middle',
@@ -81,14 +78,14 @@ export class MjCover extends BodyComponent {
         ...{ direction: get('direction'), padding: get('inner-padding') },
         ...{ 'background-color': url && get('overlay-color'), ...round },
       },
-    })
+    });
     // A column gets wider on a phone, and then a cover in it has to do that too.
-    const { containerWidth } = this.getChildContext()
+    const { containerWidth } = this.getChildContext();
     const inside = this.renderChildren(this.props.children).replaceAll(
       `margin:0px auto;max-width:${containerWidth};`,
       'margin:0px auto;',
-    )
-    return `<table${table}><tr><td${behind}><table${table}><tr><td${over}>${inside}</td></tr></table></td></tr></table>`
+    );
+    return `<table${table}><tr><td${behind}><table${table}><tr><td${over}>${inside}</td></tr></table></td></tr></table>`;
   }
 }
 
@@ -99,8 +96,8 @@ export function drawCover(
   { safe, rightToLeft, media, rows }: Tools,
   attributes: Record<string, string>,
 ): Node {
-  const found = media.pictures.get(picture ?? '')
-  const [red, green, blue] = [1, 3, 5].map((at) => parseInt(background!.slice(at, at + 2), 16))
+  const found = media.pictures.get(picture ?? '');
+  const [red, green, blue] = [1, 3, 5].map((at) => parseInt(background!.slice(at, at + 2), 16));
   return {
     tagName: 'mj-cover',
     attributes: {
@@ -119,5 +116,5 @@ export function drawCover(
       ...attributes,
     },
     children: rows(blocks, [...groups, { kind: 'cover', style, align }]),
-  }
+  };
 }

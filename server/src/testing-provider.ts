@@ -1,20 +1,21 @@
-import { once } from 'node:events'
-import { createServer, type IncomingHttpHeaders } from 'node:http'
-import type { AddressInfo } from 'node:net'
-import { onTestFinished, vi } from 'vitest'
+import { once } from 'node:events';
+import { createServer, type IncomingHttpHeaders } from 'node:http';
+import type { AddressInfo } from 'node:net';
+
+import { onTestFinished, vi } from 'vitest';
 
 interface Request {
-  url: string
-  headers: IncomingHttpHeaders
+  url: string;
+  headers: IncomingHttpHeaders;
   /** As it was sent, and as JSON. */
-  text: string
-  body: any
+  text: string;
+  body: any;
 }
 
 interface Answer {
-  status?: number
-  headers?: Record<string, string>
-  body?: unknown
+  status?: number;
+  headers?: Record<string, string>;
+  body?: unknown;
 }
 
 /**
@@ -24,38 +25,44 @@ interface Answer {
 export async function startProvider(
   answers: Answer | 'silent' | ((request: Request) => Answer) = {},
 ) {
-  const got: Request[] = []
+  const got: Request[] = [];
   const server = createServer(async (request, response) => {
-    let text = ''
-    for await (const part of request) text += part
-    const { host, path } = JSON.parse(String(request.headers['x-meant-for']))
+    let text = '';
+    for await (const part of request) {
+      text += part;
+    }
+    const { host, path } = JSON.parse(String(request.headers['x-meant-for']));
     got.push({
       url: `https://${host}${path}`,
       headers: request.headers,
       text,
       body: text ? JSON.parse(text) : undefined,
-    })
-    if (answers === 'silent') return
-    const answer = typeof answers === 'function' ? answers(got.at(-1)!) : answers
-    response.writeHead(answer.status ?? 200, answer.headers)
-    response.end(JSON.stringify(answer.body ?? { MessageId: '1' }))
-  }).listen(0, '127.0.0.1')
-  await once(server, 'listening')
-  const { port } = server.address() as AddressInfo
+    });
+    if (answers === 'silent') {
+      return;
+    }
+    const answer = typeof answers === 'function' ? answers(got.at(-1)!) : answers;
+    response.writeHead(answer.status ?? 200, answer.headers);
+    response.end(JSON.stringify(answer.body ?? { MessageId: '1' }));
+  }).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const { port } = server.address() as AddressInfo;
 
-  const real = globalThis.fetch
+  const real = globalThis.fetch;
   vi.stubGlobal('fetch', (input: string | URL | globalThis.Request, init: RequestInit = {}) => {
-    const url = new URL(input instanceof Request ? input.url : input)
-    if (['127.0.0.1', 'localhost'].includes(url.hostname)) return real(input, init)
-    const meant = JSON.stringify({ host: url.host, path: url.pathname + url.search })
-    const headers = { ...(init.headers as Record<string, string>), 'x-meant-for': meant }
-    return real(`http://127.0.0.1:${port}/`, { ...init, headers })
-  })
+    const url = new URL(input instanceof Request ? input.url : input);
+    if (['127.0.0.1', 'localhost'].includes(url.hostname)) {
+      return real(input, init);
+    }
+    const meant = JSON.stringify({ host: url.host, path: url.pathname + url.search });
+    const headers = { ...(init.headers as Record<string, string>), 'x-meant-for': meant };
+    return real(`http://127.0.0.1:${port}/`, { ...init, headers });
+  });
   function stop() {
-    vi.unstubAllGlobals()
-    server.closeAllConnections()
-    server.close()
+    vi.unstubAllGlobals();
+    server.closeAllConnections();
+    server.close();
   }
-  onTestFinished(stop)
-  return { got, stop }
+  onTestFinished(stop);
+  return { got, stop };
 }

@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function contactImports(db: Kysely<unknown>) {
   await sql`
@@ -27,10 +27,12 @@ export async function contactImports(db: Kysely<unknown>) {
       created_at timestamptz not null default now(),
       worked_at timestamptz not null default now(),
       finished_at timestamptz
-    )`.execute(db)
-  await sql`create index on contact_imports (user_id)`.execute(db)
+    )`.execute(db);
+  await sql`create index on contact_imports (user_id)`.execute(db);
   await sql`
-    create index on contact_imports (worked_at) where status in ('checking', 'running')`.execute(db)
+    create index on contact_imports (worked_at) where status in ('checking', 'running')`.execute(
+    db,
+  );
 
   // Every row goes away as soon as it is saved. The ones that were skipped stay for a while.
   await sql`
@@ -44,7 +46,7 @@ export async function contactImports(db: Kysely<unknown>) {
       problem text,
       field text,
       primary key (import_id, number)
-    )`.execute(db)
+    )`.execute(db);
 
   // The possible duplicates that an import caused. Who is merged or deleted stays in it, so the page of
   // the import can say what happened with them.
@@ -58,14 +60,16 @@ export async function contactImports(db: Kysely<unknown>) {
       -- Why they looked the same, as in possible_duplicates.
       reasons text[] not null,
       primary key (import_id, contact_id, other_id)
-    )`.execute(db)
+    )`.execute(db);
   await sql`
-    create index on contact_import_duplicates (import_id, number, contact_id, other_id)`.execute(db)
+    create index on contact_import_duplicates (import_id, number, contact_id, other_id)`.execute(
+    db,
+  );
 
   // To find the contacts of one import.
   await sql`
     create index contact_events_import on contact_events ((details #>> '{import,id}'))
-    where details #>> '{import,id}' is not null`.execute(db)
+    where details #>> '{import,id}' is not null`.execute(db);
 
   // An import can say that a contact has an external ID that another one has too, because they became
   // one person in the other system. Both keep it until someone merges them. This is the ID that a
@@ -73,13 +77,13 @@ export async function contactImports(db: Kysely<unknown>) {
   await sql`
     alter table contacts
       add column shared_external_id text,
-      drop constraint contacts_external_id_key`.execute(db)
+      drop constraint contacts_external_id_key`.execute(db);
   await sql`
     create unique index contacts_external_id_key on contacts (external_id)
-      where shared_external_id is distinct from external_id`.execute(db)
+      where shared_external_id is distinct from external_id`.execute(db);
   await sql`
     create index contacts_external_id on contacts (external_id)
-      where external_id is not null`.execute(db)
+      where external_id is not null`.execute(db);
   await sql`
     create or replace function check_old_external_id() returns trigger language plpgsql as $$
     begin
@@ -98,5 +102,5 @@ export async function contactImports(db: Kysely<unknown>) {
           constraint = 'contacts_external_id_key';
       end if;
       return null;
-    end $$`.execute(db)
+    end $$`.execute(db);
 }

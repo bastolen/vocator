@@ -88,14 +88,14 @@ old address redirects to the new one, until another page takes it.
 
 The tab **Details** comes first. At the top it shows the [views](#views) of the page. Below them are the settings:
 
-| Setting | What it does |
-| --- | --- |
-| **Title** | Shows in the browser tab and in search engines. You need one to publish |
-| **Address** | Where people find the page |
-| **Language** | The language of the text. Screen readers and search engines use it. A new page starts with your own language |
-| **Description** | One or two sentences that search engines and social media can show |
-| **Picture for sharing** | Social media show it with a link to the page. 1200 × 630 pixels fits well |
-| **Hide from search engines** | Asks search engines not to show the page. Everyone with the address can still open it |
+| Setting                      | What it does                                                                                                 |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| **Title**                    | Shows in the browser tab and in search engines. You need one to publish                                      |
+| **Address**                  | Where people find the page                                                                                   |
+| **Language**                 | The language of the text. Screen readers and search engines use it. A new page starts with your own language |
+| **Description**              | One or two sentences that search engines and social media can show                                           |
+| **Picture for sharing**      | Social media show it with a link to the page. 1200 × 630 pixels fits well                                    |
+| **Hide from search engines** | Asks search engines not to show the page. Everyone with the address can still open it                        |
 
 ## Preview
 

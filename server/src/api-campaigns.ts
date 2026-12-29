@@ -1,21 +1,23 @@
-import type { ApiRequest, Database } from '@vocator/plugin-kit/server'
-import type { Kysely } from 'kysely'
-import { z } from 'zod'
-import { contactExample, saveAll, SentContact } from './api-contacts.ts'
-import { refuse, type ApiErrorCode } from './api-errors.ts'
-import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts'
-import { byApp } from './by.ts'
-import { stepsOf, type CampaignContent } from './campaign-content.ts'
-import { endRunsOf, goOn, pause } from './campaign-control.ts'
-import { eventFields, givenWith, learn, valuesIn } from './campaign-events.ts'
-import { statusOf } from './campaign-live.ts'
-import { readResults } from './campaign-results.ts'
-import { currentId } from './contacts.ts'
+import type { Kysely } from 'kysely';
+import { z } from 'zod';
 
-const Id = z.object({ id: z.uuid().describe('The ID of the campaign.') })
-const OneContact = Id.extend({ contact: z.uuid().describe('The ID of the contact.') })
-const Time = z.iso.datetime()
-const Count = z.int()
+import type { ApiRequest, Database } from '@vocator/plugin-kit/server';
+
+import { contactExample, saveAll, SentContact } from './api-contacts.ts';
+import { refuse, type ApiErrorCode } from './api-errors.ts';
+import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts';
+import { byApp } from './by.ts';
+import { stepsOf, type CampaignContent } from './campaign-content.ts';
+import { endRunsOf, goOn, pause } from './campaign-control.ts';
+import { eventFields, givenWith, learn, valuesIn } from './campaign-events.ts';
+import { statusOf } from './campaign-live.ts';
+import { readResults } from './campaign-results.ts';
+import { currentId } from './contacts.ts';
+
+const Id = z.object({ id: z.uuid().describe('The ID of the campaign.') });
+const OneContact = Id.extend({ contact: z.uuid().describe('The ID of the contact.') });
+const Time = z.iso.datetime();
+const Count = z.int();
 
 const Campaign = z.object({
   id: z.uuid(),
@@ -31,7 +33,7 @@ const Campaign = z.object({
   version: Count.nullable().describe('The number of the version that is live.'),
   runsNow: Count.describe('How many runs are in progress.'),
   createdAt: Time,
-})
+});
 
 const Results = z.object({
   runs: Count.describe('Suspected spam is not in it.'),
@@ -78,7 +80,7 @@ const Results = z.object({
       }),
     )
     .describe('Why runs ended, and where.'),
-})
+});
 
 const example = {
   id: '0199f1e0-5b1e-7a42-9c6d-2e8f4a7b1c30',
@@ -90,7 +92,7 @@ const example = {
     runsNow: 48,
   },
   createdAt: '2027-01-14T09:30:00.000Z',
-}
+};
 
 /** What other systems can do with campaigns. People make them in Vocator. */
 export const campaignRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
@@ -102,13 +104,13 @@ export const campaignRequests = (tools: ApiTools): Record<string, ApiRequest> =>
     answer: pageOf(Campaign),
     example: { answer: { data: [example], next: null } },
     async run({ db, query: { after } }) {
-      const [from] = readCursor(after, z.tuple([z.uuid()])) ?? []
+      const [from] = readCursor(after, z.tuple([z.uuid()])) ?? [];
       const rows = await campaigns(db)
         .$if(from !== undefined, (query) => query.where('campaigns.id', '>', from!))
         .orderBy('campaigns.id')
         .limit(tools.pageSize + 1)
-        .execute()
-      return tools.page(rows, '/campaigns', {}, ({ id }) => [id], toCampaign)
+        .execute();
+      return tools.page(rows, '/campaigns', {}, ({ id }) => [id], toCampaign);
     },
   }),
 
@@ -152,7 +154,7 @@ export const campaignRequests = (tools: ApiTools): Record<string, ApiRequest> =>
       },
     },
     async run({ db, params: { id }, query: { version, days } }) {
-      await oneCampaign(db, id)
+      await oneCampaign(db, id);
       const chosen = await db
         .selectFrom('campaignVersions')
         .select(['number', 'content'])
@@ -162,10 +164,14 @@ export const campaignRequests = (tools: ApiTools): Record<string, ApiRequest> =>
         .where('liveAt', '<=', new Date())
         .orderBy('number', 'desc')
         .limit(1)
-        .executeTakeFirst()
-      if (!chosen && version !== undefined) throw refuse('no-campaign-version')
-      if (!chosen) return { runs: 0, people: 0, runsNow: 0, steps: [], left: [] }
-      return toResults(chosen.content, await readResults(db, { id, version: chosen.number, days }))
+        .executeTakeFirst();
+      if (!chosen && version !== undefined) {
+        throw refuse('no-campaign-version');
+      }
+      if (!chosen) {
+        return { runs: 0, people: 0, runsNow: 0, steps: [], left: [] };
+      }
+      return toResults(chosen.content, await readResults(db, { id, version: chosen.number, days }));
     },
   }),
 
@@ -204,26 +210,34 @@ export const campaignRequests = (tools: ApiTools): Record<string, ApiRequest> =>
         run: '0199f1e2-7d35-7c18-a0f4-3b9d5e6c2a81',
       },
     },
+    /**
+     * Saves the contact first, and then starts the campaign for it, with the data that the app
+     * sent.
+     */
     async run({ app, db, params: { id }, body: { contact, data } }) {
-      const { draft, live } = await oneCampaign(db, id)
-      const { start } = live ?? draft
-      if (data && start.type !== 'event') throw refuse('campaign-no-data')
-      const [saved] = await saveAll(db, [contact], app, tools)
-      if (!saved?.id || saved.status === 'refused') {
-        const code = (saved?.problem ?? 'check-input') as ApiErrorCode
-        const field = ['contact', saved?.field].filter(Boolean).join('.')
-        throw refuse(code, { errors: [{ field, message: refuse(code).message }] })
+      const { draft, live } = await oneCampaign(db, id);
+      const { start } = live ?? draft;
+      if (data && start.type !== 'event') {
+        throw refuse('campaign-no-data');
       }
-      const values = valuesIn(data ?? {})
+      const [saved] = await saveAll(db, [contact], app, tools);
+      if (!saved?.id || saved.status === 'refused') {
+        const code = (saved?.problem ?? 'check-input') as ApiErrorCode;
+        const field = ['contact', saved?.field].filter(Boolean).join('.');
+        throw refuse(code, { errors: [{ field, message: refuse(code).message }] });
+      }
+      const values = valuesIn(data ?? {});
       // Before it is live too, because that is when someone makes the steps.
-      if (Object.keys(values).length) await learn(db, id, values, saved.id)
+      if (Object.keys(values).length) {
+        await learn(db, id, values, saved.id);
+      }
       const given =
-        start.type === 'event' ? givenWith(await eventFields(db, id, start), values) : undefined
+        start.type === 'event' ? givenWith(await eventFields(db, id, start), values) : undefined;
       const { result, run } = await tools.campaigns!.startWithApp(db, id, {
         ...{ contactId: saved.id, given, app: { id: app.id, name: app.name } },
         userId: app.user?.id,
-      })
-      return { contact: saved.id, status: result, run: run ?? null }
+      });
+      return { contact: saved.id, status: result, run: run ?? null };
     },
   }),
 
@@ -235,16 +249,18 @@ export const campaignRequests = (tools: ApiTools): Record<string, ApiRequest> =>
       'Takes a contact out of the campaign, wherever they are in it. That also works when they are not in it.',
     params: OneContact,
     async run({ app, db, params }) {
-      await oneCampaign(db, params.id)
+      await oneCampaign(db, params.id);
       const contact = await db
         .selectFrom('contacts')
         .select('id')
         .where('id', '=', await currentId(db, params.contact))
         .where('known', '=', true)
         .where(app.reach('contacts.view', 'contacts.ownerId'))
-        .executeTakeFirst()
-      if (!contact) throw refuse('no-contact')
-      await endRunsOf(db, params.id, contact.id)
+        .executeTakeFirst();
+      if (!contact) {
+        throw refuse('no-contact');
+      }
+      await endRunsOf(db, params.id, contact.id);
     },
   }),
 
@@ -257,9 +273,9 @@ export const campaignRequests = (tools: ApiTools): Record<string, ApiRequest> =>
     answer: Campaign,
     example: { answer: { ...example, status: 'paused' } },
     async run({ app, db, address, params: { id } }) {
-      await oneCampaign(db, id)
-      await pause(db, id, byApp(app, address))
-      return toCampaign(await oneCampaign(db, id))
+      await oneCampaign(db, id);
+      await pause(db, id, byApp(app, address));
+      return toCampaign(await oneCampaign(db, id));
     },
   }),
 
@@ -287,12 +303,12 @@ export const campaignRequests = (tools: ApiTools): Record<string, ApiRequest> =>
     answer: Campaign,
     example: { body: { waitLonger: true }, answer: example },
     async run({ app, db, address, params: { id }, body }) {
-      await oneCampaign(db, id)
-      await goOn(db, id, body, byApp(app, address))
-      return toCampaign(await oneCampaign(db, id))
+      await oneCampaign(db, id);
+      await goOn(db, id, body, byApp(app, address));
+      return toCampaign(await oneCampaign(db, id));
     },
   }),
-})
+});
 
 const campaigns = (db: Kysely<Database>) =>
   db
@@ -308,23 +324,25 @@ const campaigns = (db: Kysely<Database>) =>
         .whereRef('campaignRuns.campaignId', '=', 'campaigns.id')
         .where('endedAt', 'is', null)
         .as('runsNow'),
-    )
-type Row = Awaited<ReturnType<ReturnType<typeof campaigns>['execute']>>[number]
+    );
+type Row = Awaited<ReturnType<ReturnType<typeof campaigns>['execute']>>[number];
 
 async function oneCampaign(db: Kysely<Database>, id: string) {
-  const row = await campaigns(db).where('campaigns.id', '=', id).executeTakeFirst()
-  if (!row) throw refuse('no-campaign')
-  return row
+  const row = await campaigns(db).where('campaigns.id', '=', id).executeTakeFirst();
+  if (!row) {
+    throw refuse('no-campaign');
+  }
+  return row;
 }
 
 const toCampaign = (row: Row): z.infer<typeof Campaign> => {
-  const { start } = row.live ?? row.draft
+  const { start } = row.live ?? row.draft;
   return {
     ...{ id: row.id, name: row.name, status: statusOf(row), version: row.number },
     startsWith: start.type === 'plugin' ? start.start : start.type,
     ...{ runsNow: Number(row.runsNow), createdAt: row.createdAt.toISOString() },
-  }
-}
+  };
+};
 
 function toResults(
   content: CampaignContent,
@@ -340,9 +358,9 @@ function toResults(
         paths: took,
       } = steps[id] ?? {
         ...{ done: 0, waiting: 0, failed: 0, paths: {} as Record<string, number> },
-      }
-      const names = (settings as { paths?: { id: string; name?: string }[] }).paths ?? []
-      const email = emails[id]
+      };
+      const names = (settings as { paths?: { id: string; name?: string }[] }).paths ?? [];
+      const email = emails[id];
       return {
         ...{ id, type, done, waiting, failed },
         paths: paths.map((path) => ({
@@ -360,7 +378,7 @@ function toResults(
                 unsubscribed: email?.unsubscribed ?? 0,
               }
             : null,
-      }
+      };
     }),
-  }
+  };
 }

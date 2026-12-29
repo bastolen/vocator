@@ -1,5 +1,8 @@
-import { CheckIcon, ImagesIcon, MagnifyingGlassIcon } from '@phosphor-icons/react'
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+import { CheckIcon, ImagesIcon, MagnifyingGlassIcon } from '@phosphor-icons/react';
+import { useEffect, useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+
+import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -14,79 +17,82 @@ import {
   SearchField,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useEffect, useId, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
-import { picturesPerPage } from '../../../server/src/picture-limits.ts'
-import { useTask } from '../use-task.ts'
-import { useWhen } from '../when.ts'
-import { words } from '../words.ts'
-import { accept, useUpload, type Picture } from './use-upload.ts'
-import { pictureWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import { picturesPerPage } from '../../../server/src/picture-limits.ts';
+import { useTask } from '../use-task.ts';
+import { useWhen } from '../when.ts';
+import { words } from '../words.ts';
+import { accept, useUpload, type Picture } from './use-upload.ts';
+import { pictureWords } from './words.ts';
 
 /** Which emails, templates, patterns, forms and landing pages have a picture. */
 interface Uses {
-  versions: { id: string; name: string; numbers: number[] }[]
-  drafts: { id: string; name: string }[]
-  templates: { id: string; name: string }[]
+  versions: { id: string; name: string; numbers: number[] }[];
+  drafts: { id: string; name: string }[];
+  templates: { id: string; name: string }[];
   /** `published` is for a synced pattern that emails show with this picture. */
-  patterns: { id: string; name: string; published: boolean }[]
+  patterns: { id: string; name: string; published: boolean }[];
   /** `published` is for one that visitors get with this picture. */
-  forms: { id: string; name: string; published: boolean }[]
-  pages: { id: string; name: string; published: boolean }[]
+  forms: { id: string; name: string; published: boolean }[];
+  pages: { id: string; name: string; published: boolean }[];
 }
 
 /** Keeps a name from mixing up the direction of the sentence around it, as `<bdi>` does. */
-const isolate = (name: string) => `\u2068${name}\u2069`
+const isolate = (name: string) => `\u2068${name}\u2069`;
 
 /** Shows every picture, to choose one of them. Someone can also add, change and delete them here. */
 export function PictureDialog({
   onClose,
   onChoose,
 }: {
-  onClose: () => void
-  onChoose: (picture: Picture) => void
+  onClose: () => void;
+  onChoose: (picture: Picture) => void;
 }) {
-  const text = useWords(pictureWords)
-  const own = useWords(words)
-  const me = useUser()
-  const mayEdit = me.may('emails.edit')
-  const mayAdd = mayEdit || me.may('forms.edit') || me.may('pages.edit')
-  const [typed, setTyped] = useState('')
-  const [search, setSearch] = useState('')
-  const [page, setPage] = useState(1)
-  const [selected, setSelected] = useState<Picture>()
-  const [news, setNews] = useState('')
-  const [open, setOpen] = useState<'edit' | 'delete'>()
-  const searchField = useRef<HTMLInputElement>(null)
+  const text = useWords(pictureWords);
+  const own = useWords(words);
+  const me = useUser();
+  const mayEdit = me.may('emails.edit');
+  const mayAdd = mayEdit || me.may('forms.edit') || me.may('pages.edit');
+  const [typed, setTyped] = useState('');
+  const [search, setSearch] = useState('');
+  const [page, setPage] = useState(1);
+  const [selected, setSelected] = useState<Picture>();
+  const [news, setNews] = useState('');
+  const [open, setOpen] = useState<'edit' | 'delete'>();
+  const searchField = useRef<HTMLInputElement>(null);
   const list = useApi<{ pictures: Picture[]; total: number }>(
     `/pictures?page=${page}&search=${encodeURIComponent(search)}`,
-  )
+  );
   const { progress, upload, problem } = useUpload((picture) => {
-    setTyped('')
-    setSearch('')
-    setPage(1)
-    setSelected(picture)
-    setNews(text.added(isolate(picture.name)))
-    list.reload()
-  })
+    setTyped('');
+    setSearch('');
+    setPage(1);
+    setSelected(picture);
+    setNews(text.added(isolate(picture.name)));
+    list.reload();
+  });
 
   useEffect(() => {
-    if (typed === search) return
+    if (typed === search) {
+      return;
+    }
     // Not after every letter.
     const timer = setTimeout(() => {
-      setSearch(typed)
-      setPage(1)
-    }, 250)
-    return () => clearTimeout(timer)
-  }, [typed, search])
+      setSearch(typed);
+      setPage(1);
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [typed, search]);
 
   // The last page can be gone after deleting.
-  const total = list.data?.total ?? 0
-  const lastPage = Math.max(1, Math.ceil(total / picturesPerPage))
+  const total = list.data?.total ?? 0;
+  const lastPage = Math.max(1, Math.ceil(total / picturesPerPage));
   useEffect(() => {
-    if (list.data && page > lastPage) setPage(lastPage)
-  }, [list.data, page, lastPage])
+    if (list.data && page > lastPage) {
+      setPage(lastPage);
+    }
+  }, [list.data, page, lastPage]);
 
   return (
     <>
@@ -171,9 +177,9 @@ export function PictureDialog({
           picture={selected}
           onClose={() => setOpen(undefined)}
           onDone={(change) => {
-            setOpen(undefined)
-            setSelected({ ...selected, ...change })
-            list.reload()
+            setOpen(undefined);
+            setSelected({ ...selected, ...change });
+            list.reload();
           }}
         />
       )}
@@ -183,18 +189,18 @@ export function PictureDialog({
           onClose={() => setOpen(undefined)}
           onDone={() => {
             flushSync(() => {
-              setOpen(undefined)
-              setSelected(undefined)
-              setNews(own.deleted(isolate(selected.name)))
-              list.reload()
-            })
+              setOpen(undefined);
+              setSelected(undefined);
+              setNews(own.deleted(isolate(selected.name)));
+              list.reload();
+            });
             // The button that opened the question is gone with the picture.
-            searchField.current?.focus()
+            searchField.current?.focus();
           }}
         />
       )}
     </>
-  )
+  );
 }
 
 /** Radio buttons, so the arrow keys go through the pictures and Tab goes past them. */
@@ -204,13 +210,13 @@ function Grid({
   onSelect,
   onChoose,
 }: {
-  pictures: Picture[]
-  selected: string | undefined
-  onSelect: (picture: Picture) => void
-  onChoose: (picture: Picture) => void
+  pictures: Picture[];
+  selected: string | undefined;
+  onSelect: (picture: Picture) => void;
+  onChoose: (picture: Picture) => void;
 }) {
-  const text = useWords(pictureWords)
-  const name = useId()
+  const text = useWords(pictureWords);
+  const name = useId();
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">{text.pictures}</legend>
@@ -232,10 +238,12 @@ function Grid({
               checked={picture.id === selected}
               onChange={() => onSelect(picture)}
               onKeyDown={(event) => {
-                if (event.key !== 'Enter') return
+                if (event.key !== 'Enter') {
+                  return;
+                }
                 // Otherwise it also presses the button that gets the focus back.
-                event.preventDefault()
-                onChoose(picture)
+                event.preventDefault();
+                onChoose(picture);
               }}
               className="sr-only"
             />
@@ -259,7 +267,7 @@ function Grid({
         ))}
       </div>
     </fieldset>
-  )
+  );
 }
 
 function Selected({
@@ -267,19 +275,19 @@ function Selected({
   onEdit,
   onDelete,
 }: {
-  picture: Picture
-  onEdit?: () => void
-  onDelete?: () => void
+  picture: Picture;
+  onEdit?: () => void;
+  onDelete?: () => void;
 }) {
-  const text = useWords(pictureWords)
-  const own = useWords(words)
-  const { number } = useLanguage()
-  const when = useWhen()
-  const kilobytes = Math.max(1, Math.round(picture.size / 1024))
+  const text = useWords(pictureWords);
+  const own = useWords(words);
+  const { number } = useLanguage();
+  const when = useWhen();
+  const kilobytes = Math.max(1, Math.round(picture.size / 1024));
   const size =
     kilobytes < 1000
       ? number(kilobytes, { style: 'unit', unit: 'kilobyte' })
-      : number(kilobytes / 1024, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1 })
+      : number(kilobytes / 1024, { style: 'unit', unit: 'megabyte', maximumFractionDigits: 1 });
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card bg-surface-tint px-4 py-3">
       <div className="min-w-0 grow">
@@ -311,7 +319,7 @@ function Selected({
         )}
       </div>
     </div>
-  )
+  );
 }
 
 function EditPicture({
@@ -319,23 +327,27 @@ function EditPicture({
   onClose,
   onDone,
 }: {
-  picture: Picture
-  onClose: () => void
-  onDone: (change: Pick<Picture, 'name' | 'alt'>) => void
+  picture: Picture;
+  onClose: () => void;
+  onDone: (change: Pick<Picture, 'name' | 'alt'>) => void;
 }) {
-  const text = useWords(pictureWords)
-  const own = useWords(words)
-  const [name, setName] = useState(picture.name)
-  const [alt, setAlt] = useState(picture.alt)
-  const [tried, setTried] = useState(false)
-  const { busy, run, problem } = useTask()
+  const text = useWords(pictureWords);
+  const own = useWords(words);
+  const [name, setName] = useState(picture.name);
+  const [alt, setAlt] = useState(picture.alt);
+  const [tried, setTried] = useState(false);
+  const { busy, run, problem } = useTask();
 
   async function save() {
-    setTried(true)
-    const change = { name: name.trim(), alt: alt.trim() }
-    if (!change.name) return
-    const saved = await run(() => api(`/pictures/${picture.id}`, { method: 'PUT', json: change }))
-    if (saved) onDone(change)
+    setTried(true);
+    const change = { name: name.trim(), alt: alt.trim() };
+    if (!change.name) {
+      return;
+    }
+    const saved = await run(() => api(`/pictures/${picture.id}`, { method: 'PUT', json: change }));
+    if (saved) {
+      onDone(change);
+    }
   }
 
   return (
@@ -372,7 +384,7 @@ function EditPicture({
         onChange={({ target }) => setAlt(target.value)}
       />
     </Dialog>
-  )
+  );
 }
 
 /** First looks which emails have the picture, because that decides whether it can go. */
@@ -381,36 +393,38 @@ function DeletePicture({
   onClose,
   onDone,
 }: {
-  picture: Picture
-  onClose: () => void
-  onDone: () => void
+  picture: Picture;
+  onClose: () => void;
+  onDone: () => void;
 }) {
-  const text = useWords(pictureWords)
-  const own = useWords(words)
-  const { locale, number } = useLanguage()
-  const uses = useApi<Uses>(`/pictures/${picture.id}/uses`)
-  const { busy, run, problem } = useTask()
-  const list = (names: string[]) => new Intl.ListFormat(locale).format(names)
-  const name = isolate(picture.name)
+  const text = useWords(pictureWords);
+  const own = useWords(words);
+  const { locale, number } = useLanguage();
+  const uses = useApi<Uses>(`/pictures/${picture.id}/uses`);
+  const { busy, run, problem } = useTask();
+  const list = (names: string[]) => new Intl.ListFormat(locale).format(names);
+  const name = isolate(picture.name);
 
   const published = (kind: 'patterns' | 'forms' | 'pages') =>
-    uses.data?.[kind].filter(({ published }) => published) ?? []
+    uses.data?.[kind].filter(({ published }) => published) ?? [];
   const live = {
     patterns: published('patterns'),
     forms: published('forms'),
     pages: published('pages'),
-  }
-  const isLive = Object.values(live).some((some) => some.length)
+  };
+  const isLive = Object.values(live).some((some) => some.length);
   if (uses.data && !uses.data.versions.length && !isLive) {
-    const namesOf = (uses: { name: string }[]) => list(uses.map(({ name }) => isolate(name)))
-    const drafts = namesOf(uses.data.drafts)
-    const templates = namesOf(uses.data.templates)
-    const patterns = namesOf(uses.data.patterns)
-    const forms = namesOf(uses.data.forms)
-    const pages = namesOf(uses.data.pages)
+    const namesOf = (uses: { name: string }[]) => list(uses.map(({ name }) => isolate(name)));
+    const drafts = namesOf(uses.data.drafts);
+    const templates = namesOf(uses.data.templates);
+    const patterns = namesOf(uses.data.patterns);
+    const forms = namesOf(uses.data.forms);
+    const pages = namesOf(uses.data.pages);
     const remove = async () => {
-      if (await run(() => api(`/pictures/${picture.id}`, { method: 'DELETE' }))) onDone()
-    }
+      if (await run(() => api(`/pictures/${picture.id}`, { method: 'DELETE' }))) {
+        onDone();
+      }
+    };
     return (
       <DeleteDialog
         open
@@ -433,7 +447,7 @@ function DeletePicture({
             .filter(Boolean)
             .join(' ')}
       </DeleteDialog>
-    )
+    );
   }
   return (
     <Dialog
@@ -465,5 +479,5 @@ function DeletePicture({
         )}
       </Content>
     </Dialog>
-  )
+  );
 }

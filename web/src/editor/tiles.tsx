@@ -1,10 +1,11 @@
-import { Glyph, type Icon } from '@vocator/ui-kit'
-import { useId, type PointerEvent, type ReactNode } from 'react'
+import { useId, type PointerEvent, type ReactNode } from 'react';
+
+import { Glyph, type Icon } from '@vocator/ui-kit';
 
 export interface TileGroup<Kind> {
-  id: string
-  title: string
-  kinds: { type: Kind; name: string; icon: Icon }[]
+  id: string;
+  title: string;
+  kinds: { type: Kind; name: string; icon: Icon }[];
 }
 
 /** The kinds of blocks that someone can add, with a click or by dragging. */
@@ -13,9 +14,9 @@ export function Tiles<Kind>({
   onAdd,
   onGrab,
 }: {
-  groups: TileGroup<Kind>[]
-  onAdd: (type: Kind) => void
-  onGrab: (event: PointerEvent, what: { type: Kind }, label: string) => void
+  groups: TileGroup<Kind>[];
+  onAdd: (type: Kind) => void;
+  onGrab: (event: PointerEvent, what: { type: Kind }, label: string) => void;
 }) {
   return groups.map(({ id, title, kinds }) => (
     <Group key={id} title={title}>
@@ -36,11 +37,11 @@ export function Tiles<Kind>({
         ))}
       </div>
     </Group>
-  ))
+  ));
 }
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
-  const id = useId()
+  const id = useId();
   return (
     <section aria-labelledby={id} className="flex flex-col gap-2.5">
       <h3 id={id} className="text-small font-semibold text-text-muted">
@@ -48,5 +49,5 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
       </h3>
       {children}
     </section>
-  )
+  );
 }

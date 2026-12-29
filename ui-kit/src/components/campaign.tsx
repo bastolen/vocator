@@ -1,51 +1,56 @@
-import { ClockIcon, PlusIcon, WarningIcon, WarningOctagonIcon } from '@phosphor-icons/react'
-import type { ComponentProps, ReactNode } from 'react'
-import { cx, Glyph, type Icon } from './base.tsx'
-import { useLanguage, useText } from './language.tsx'
+import { ClockIcon, PlusIcon, WarningIcon, WarningOctagonIcon } from '@phosphor-icons/react';
+import type { ComponentProps, ReactNode } from 'react';
+
+import { cx, Glyph, type Icon } from './base.tsx';
+import { useLanguage, useText } from './language.tsx';
 
 export interface StepCardProps extends Omit<ComponentProps<'button'>, 'title' | 'children'> {
-  icon: Icon
+  icon: Icon;
   /** What kind of step it is, such as "Email". */
-  kind: string
+  kind: string;
   /** The name the user gave it. */
-  title: string
+  title: string;
   /** When it happens, such as "After 2 days". Without it, it is right away. */
-  when?: string
+  when?: string;
   /** What came of it, such as "58% opened". Only in a live campaign. */
-  result?: string
-  selected?: boolean
+  result?: string;
+  selected?: boolean;
   /** What is missing or wrong. It is read aloud, and the step gets a mark. */
-  problem?: string
+  problem?: string;
   /** What someone has to know about a step that is right, such as "Can't be undone". */
-  warning?: string
+  warning?: string;
 }
 
 // Not an outline: that shows where the keyboard is.
 const ring =
-  'relative after:pointer-events-none after:absolute after:-inset-1.5 after:rounded-[16px] after:border-3 after:border-[light-dark(#8e1b4f,#fbefec)] focus-visible:outline-offset-8'
+  'relative after:pointer-events-none after:absolute after:-inset-1.5 after:rounded-[16px] after:border-3 after:border-[light-dark(#8e1b4f,#fbefec)] focus-visible:outline-offset-8';
 const edge = (problem?: string) =>
   problem
     ? 'shadow-[0_0_0_2px_var(--color-danger)] forced-colors:border-2'
-    : 'shadow-[0_0_0_1px_var(--color-edge)] forced-colors:border'
+    : 'shadow-[0_0_0_1px_var(--color-edge)] forced-colors:border';
 
 function Problem({ children }: { children?: string }) {
-  if (!children) return null
+  if (!children) {
+    return null;
+  }
   return (
     <span className="absolute -end-2 -top-2 grid size-5 place-items-center rounded-full bg-float text-danger">
       <Glyph icon={WarningOctagonIcon} size={20} />
       <span className="sr-only">{children}</span>
     </span>
-  )
+  );
 }
 
 function When({ children }: { children?: string }) {
-  if (!children) return null
+  if (!children) {
+    return null;
+  }
   return (
     <span className="mt-1.5 flex items-start gap-1.5 text-start text-small leading-[17px] font-normal text-text-muted">
       <Glyph icon={ClockIcon} size={14} className="mt-px shrink-0" />
       <span className="min-w-0 wrap-anywhere">{children}</span>
     </span>
-  )
+  );
 }
 
 /** A campaign step that does something for a person. White, also on wine. */
@@ -91,15 +96,17 @@ export function StepCard({
       {result && <span className="mt-auto pt-0.5 text-small text-text-muted">{result}</span>}
       <Problem>{problem}</Problem>
     </button>
-  )
+  );
 }
 
-const mostDots = 21
+const mostDots = 21;
 
 /** One dot for each person, or for a few of them when there are many. */
 function Dots({ count }: { count: number }) {
-  const shown = count > mostDots ? Math.ceil(count / Math.ceil(count / mostDots)) : count
-  if (!shown) return null
+  const shown = count > mostDots ? Math.ceil(count / Math.ceil(count / mostDots)) : count;
+  if (!shown) {
+    return null;
+  }
   return (
     <span aria-hidden className="flex w-[66px] flex-wrap gap-[3px]">
       {Array.from({ length: shown }, (_, index) => (
@@ -109,7 +116,7 @@ function Dots({ count }: { count: number }) {
         />
       ))}
     </span>
-  )
+  );
 }
 
 /** A campaign step that waits or splits. Smaller, because nothing is sent. */
@@ -125,12 +132,12 @@ export function StepTile({
   ...props
 }: Omit<StepCardProps, 'kind' | 'result' | 'warning'> & {
   /** What kind of step it is, for who cannot see the icon. */
-  kind?: string
+  kind?: string;
   /** How many people wait here now. */
-  waiting?: number
+  waiting?: number;
 }) {
-  const text = useText()
-  const { number } = useLanguage()
+  const text = useText();
+  const { number } = useLanguage();
   return (
     <span className="relative inline-flex">
       <button
@@ -160,7 +167,7 @@ export function StepTile({
         </span>
       )}
     </span>
-  )
+  );
 }
 
 /** A step someone can add to a campaign. Plugins add theirs to the same shelf. */
@@ -169,9 +176,9 @@ export function StepChoice({
   title,
   ...props
 }: Omit<ComponentProps<'button'>, 'title' | 'className'> & {
-  icon: Icon
-  title: string
-  children?: ReactNode
+  icon: Icon;
+  title: string;
+  children?: ReactNode;
 }) {
   return (
     <button
@@ -182,7 +189,7 @@ export function StepChoice({
       <Glyph icon={icon} size={20} className="text-link" />
       {title}
     </button>
-  )
+  );
 }
 
 /**
@@ -208,5 +215,5 @@ export function StepPlus({
     >
       <Glyph icon={PlusIcon} size={between ? 14 : 16} />
     </button>
-  )
+  );
 }

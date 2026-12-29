@@ -1,11 +1,12 @@
-import { expect, test } from 'vitest'
-import type { WaitSettings, When } from '../../../server/src/campaign-content.ts'
-import { sayWait, sayWhen } from './timing.ts'
+import { expect, test } from 'vitest';
 
-const en = { language: 'en', locale: 'en-GB' }
-const nl = { language: 'nl', locale: 'nl-NL' }
-const work = { days: [1, 2, 3, 4, 5], from: '09:00', to: '17:00' }
-const next = new Date().getFullYear() + 1
+import type { WaitSettings, When } from '../../../server/src/campaign-content.ts';
+import { sayWait, sayWhen } from './timing.ts';
+
+const en = { language: 'en', locale: 'en-GB' };
+const nl = { language: 'nl', locale: 'nl-NL' };
+const work = { days: [1, 2, 3, 4, 5], from: '09:00', to: '17:00' };
+const next = new Date().getFullYear() + 1;
 
 test.each<[When | undefined, string | undefined, string | undefined]>([
   [undefined, undefined, undefined],
@@ -30,12 +31,12 @@ test.each<[When | undefined, string | undefined, string | undefined]>([
   ],
   [{ type: 'at', date: '', time: '' }, undefined, undefined],
 ])('the time of a step reads as a sentence', (when, english, dutch) => {
-  expect(sayWhen(en, when)).toBe(english)
-  expect(sayWhen(nl, when)).toBe(dutch)
-})
+  expect(sayWhen(en, when)).toBe(english);
+  expect(sayWhen(nl, when)).toBe(dutch);
+});
 
-const fields = [{ id: 'entry:start', title: 'First lesson' }]
-const field = { for: 'field', field: 'entry:start', time: '09:00' } as const
+const fields = [{ id: 'entry:start', title: 'First lesson' }];
+const field = { for: 'field', field: 'entry:start', time: '09:00' } as const;
 test.each<[WaitSettings, string | undefined]>([
   [{ for: 'period', amount: 3, unit: 'hours' }, '3 hours'],
   [{ for: 'date', date: '', time: '' }, undefined],
@@ -47,5 +48,5 @@ test.each<[WaitSettings, string | undefined]>([
   ],
   [{ ...field, field: '', days: 1, side: 'after' }, undefined],
 ])('a wait says what it waits for', (wait, english) => {
-  expect(sayWait(en, wait, fields)).toBe(english)
-})
+  expect(sayWait(en, wait, fields)).toBe(english);
+});

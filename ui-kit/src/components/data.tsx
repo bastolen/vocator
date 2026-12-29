@@ -5,48 +5,49 @@ import {
   CaretUpIcon,
   CheckIcon,
   CopyIcon,
-} from '@phosphor-icons/react'
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
-import { Link } from 'react-router'
-import { Button, IconButton } from './actions.tsx'
-import { cx, Glyph, IconTile, type Icon } from './base.tsx'
-import { Checkbox } from './fields.tsx'
-import { Avatar } from './labels.tsx'
-import { useLanguage, useText } from './language.tsx'
+} from '@phosphor-icons/react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Link } from 'react-router';
+
+import { Button, IconButton } from './actions.tsx';
+import { cx, Glyph, IconTile, type Icon } from './base.tsx';
+import { Checkbox } from './fields.tsx';
+import { Avatar } from './labels.tsx';
+import { useLanguage, useText } from './language.tsx';
 
 export interface Column<T> {
   /** Unique, and what `sort` refers to. */
-  id: string
-  title: string
+  id: string;
+  title: string;
   /** Only reads the title aloud, for a column with nothing but buttons. */
-  hideTitle?: boolean
-  cell: (row: T) => ReactNode
+  hideTitle?: boolean;
+  cell: (row: T) => ReactNode;
   /** Numbers go right, so they line up. */
-  align?: 'right'
-  sortable?: boolean
+  align?: 'right';
+  sortable?: boolean;
   /** Part of the width, such as `36%`. */
-  width?: string
+  width?: string;
   /** Leaves this column out on a phone. */
-  hideOnPhone?: boolean
+  hideOnPhone?: boolean;
 }
 
 export interface TableProps<T> {
   /** Says what is in the table, for screen readers. */
-  label: string
-  columns: Column<T>[]
-  rows: T[]
-  rowId: (row: T) => string
+  label: string;
+  columns: Column<T>[];
+  rows: T[];
+  rowId: (row: T) => string;
   /** A short name for a row, such as the contact's name. */
-  rowLabel?: (row: T) => string
+  rowLabel?: (row: T) => string;
   /** The ids of the selected rows. Leave it out for a table without selection. */
-  selected?: string[]
-  onSelect?: (ids: string[]) => void
-  sort?: { id: string; down: boolean }
-  onSort?: (sort: { id: string; down: boolean }) => void
+  selected?: string[];
+  onSelect?: (ids: string[]) => void;
+  sort?: { id: string; down: boolean };
+  onSort?: (sort: { id: string; down: boolean }) => void;
   /** Shown instead of rows, usually an `Empty`. */
-  empty?: ReactNode
+  empty?: ReactNode;
   /** Higher rows, for people with their picture. */
-  roomy?: boolean
+  roomy?: boolean;
 }
 
 /** People and things in rows. The first column says which row it is. */
@@ -63,20 +64,24 @@ export function Table<T>({
   empty,
   roomy,
 }: TableProps<T>) {
-  const text = useText()
-  const frame = useRef<HTMLDivElement>(null)
-  const [scrolls, setScrolls] = useState(false)
+  const text = useText();
+  const frame = useRef<HTMLDivElement>(null);
+  const [scrolls, setScrolls] = useState(false);
   useEffect(() => {
-    if (!frame.current) return
+    if (!frame.current) {
+      return;
+    }
     const watcher = new ResizeObserver(([entry]) =>
       setScrolls(entry!.target.scrollWidth > entry!.target.clientWidth),
-    )
-    watcher.observe(frame.current)
-    return () => watcher.disconnect()
-  }, [])
+    );
+    watcher.observe(frame.current);
+    return () => watcher.disconnect();
+  }, []);
 
-  if (rows.length === 0 && empty) return empty
-  const all = selected?.length === rows.length && rows.length > 0
+  if (rows.length === 0 && empty) {
+    return empty;
+  }
+  const all = selected?.length === rows.length && rows.length > 0;
   return (
     <div
       ref={frame}
@@ -98,7 +103,7 @@ export function Table<T>({
               </th>
             )}
             {columns.map((column) => {
-              const sorted = sort?.id === column.id
+              const sorted = sort?.id === column.id;
               return (
                 <th
                   key={column.id}
@@ -131,14 +136,14 @@ export function Table<T>({
                     <span className={cx(column.hideTitle && 'sr-only')}>{column.title}</span>
                   )}
                 </th>
-              )
+              );
             })}
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => {
-            const id = rowId(row)
-            const on = selected?.includes(id)
+            const id = rowId(row);
+            const on = selected?.includes(id);
             return (
               <tr
                 key={id}
@@ -169,7 +174,7 @@ export function Table<T>({
                     'px-3 py-2 first:ps-6 last:pe-6',
                     column.align === 'right' && 'text-end',
                     column.hideOnPhone && 'max-sm:hidden',
-                  )
+                  );
                   return index === 0 ? (
                     <th key={column.id} scope="row" className={cx(look, 'font-normal')}>
                       {column.cell(row)}
@@ -178,15 +183,15 @@ export function Table<T>({
                     <td key={column.id} className={look}>
                       {column.cell(row)}
                     </td>
-                  )
+                  );
                 })}
               </tr>
-            )
+            );
           })}
         </tbody>
       </table>
     </div>
-  )
+  );
 }
 
 /** Goes through a long list. */
@@ -196,15 +201,15 @@ export function Pages({
   total,
   onPage,
 }: {
-  /** Counted from 1. */ page: number
-  pageSize: number
-  total: number
-  onPage: (page: number) => void
+  /** Counted from 1. */ page: number;
+  pageSize: number;
+  total: number;
+  onPage: (page: number) => void;
 }) {
-  const text = useText()
-  const { number } = useLanguage()
-  const last = Math.max(1, Math.ceil(total / pageSize))
-  const from = Math.min(total, (page - 1) * pageSize + 1)
+  const text = useText();
+  const { number } = useLanguage();
+  const last = Math.max(1, Math.ceil(total / pageSize));
+  const from = Math.min(total, (page - 1) * pageSize + 1);
   return (
     <nav aria-label={text.pages} className="flex items-center justify-end gap-1">
       <span role="status" className="me-2 text-text-muted">
@@ -227,7 +232,7 @@ export function Pages({
         onClick={() => onPage(page + 1)}
       />
     </nav>
-  )
+  );
 }
 
 /** What we know about one thing: a name and a value per line. */
@@ -244,41 +249,41 @@ export function Details({ items }: { items: { name: string; value: ReactNode }[]
         </div>
       ))}
     </dl>
-  )
+  );
 }
 
 export interface TimelineEvent {
-  id: string
+  id: string;
   /** What happened, without who did it when `why` says so. */
-  title: ReactNode
+  title: ReactNode;
   /** Always visible under the title, such as tags or a line of text. */
-  detail?: ReactNode
+  detail?: ReactNode;
   /** Such as "09:42". */
-  time: string
-  icon?: Icon
+  time: string;
+  icon?: Icon;
   /** Who did it, when the title says so. Shows their letters instead of an icon. */
-  person?: string
+  person?: string;
   /** Who did it or what caused it, in a place of its own. */
-  why?: TimelineReason
+  why?: TimelineReason;
   /** What someone wrote, such as a note. Only the start of a long one shows, with a button for the rest. */
-  text?: string
+  text?: string;
   /** What people only see after they open it. The names of the buttons say what is in it. */
-  fold?: { show: string; hide: string; content: ReactNode }
+  fold?: { show: string; hide: string; content: ReactNode };
   /** Next to the time, such as an `IconButton` with a menu. */
-  actions?: ReactNode
+  actions?: ReactNode;
 }
 
 /** A person with their letters, or something automatic with an icon. */
 export type TimelineReason = {
   /** One more line, such as how many contacts changed at once. */
-  detail?: ReactNode
-} & ({ person: string } | { icon: Icon; title: ReactNode })
+  detail?: ReactNode;
+} & ({ person: string } | { icon: Icon; title: ReactNode });
 
 /** So long that it never fits in the three lines that show. */
-const isLong = (text = '') => text.length > 280 || text.split('\n').length > 3
+const isLong = (text = '') => text.length > 280 || text.split('\n').length > 3;
 
 /** Whether there is something to open. For a button that opens everything. */
-export const canOpen = ({ fold, text }: TimelineEvent) => Boolean(fold) || isLong(text)
+export const canOpen = ({ fold, text }: TimelineEvent) => Boolean(fold) || isLong(text);
 
 /** What happened, newest first, under a heading per day. */
 export function Timeline({
@@ -287,36 +292,44 @@ export function Timeline({
   open,
   onOpen,
 }: {
-  days: { title: string; events: TimelineEvent[] }[]
+  days: { title: string; events: TimelineEvent[] }[];
   /** `h2` right under the title of a screen, so no level is left out. */
-  heading?: 'h2' | 'h3'
+  heading?: 'h2' | 'h3';
   /** The ids of what is open. Leave it out when nothing else opens or closes them. */
-  open?: string[]
-  onOpen?: (ids: string[]) => void
+  open?: string[];
+  onOpen?: (ids: string[]) => void;
 }) {
-  const [own, setOwn] = useState<string[]>([])
-  const ids = open ?? own
-  const change = onOpen ?? setOwn
+  const [own, setOwn] = useState<string[]>([]);
+  const ids = open ?? own;
+  const change = onOpen ?? setOwn;
   // The reason has a column in a wide timeline. All days share it, so everything stays in line.
-  const hasReasons = days.some(({ events }) => events.some(({ why }) => why))
-  const wide = (names: string) => hasReasons && names
+  const hasReasons = days.some(({ events }) => events.some(({ why }) => why));
+  const wide = (names: string) => hasReasons && names;
   return (
     <div className="@container">
       <div
         className={cx(
           'flex flex-col gap-6',
-          wide('@min-[640px]:grid @min-[640px]:grid-cols-[32px_minmax(0,1fr)_minmax(0,210px)_auto] @min-[640px]:gap-x-3'),
+          wide(
+            '@min-[640px]:grid @min-[640px]:grid-cols-[32px_minmax(0,1fr)_minmax(0,210px)_auto] @min-[640px]:gap-x-3',
+          ),
         )}
       >
         {days.map((day) => (
           <section
             key={day.title}
-            className={cx(wide('@min-[640px]:col-span-full @min-[640px]:grid @min-[640px]:grid-cols-subgrid'))}
+            className={cx(
+              wide('@min-[640px]:col-span-full @min-[640px]:grid @min-[640px]:grid-cols-subgrid'),
+            )}
           >
             <Heading className="sticky top-0 z-10 col-span-full mb-1 border-b border-line bg-surface py-1.5 font-semibold text-text-muted">
               {day.title}
             </Heading>
-            <ol className={cx(wide('@min-[640px]:col-span-full @min-[640px]:grid @min-[640px]:grid-cols-subgrid'))}>
+            <ol
+              className={cx(
+                wide('@min-[640px]:col-span-full @min-[640px]:grid @min-[640px]:grid-cols-subgrid'),
+              )}
+            >
               {day.events.map((event) => (
                 <TimelineItem
                   key={event.id}
@@ -333,25 +346,26 @@ export function Timeline({
         ))}
       </div>
     </div>
-  )
+  );
 }
 
+/** One event in the timeline, with the text and the changes that someone can open. */
 function TimelineItem({
   event,
   wide,
   isOpen,
   onOpen,
 }: {
-  event: TimelineEvent
-  wide: boolean
-  isOpen: boolean
-  onOpen: (isOpen: boolean) => void
+  event: TimelineEvent;
+  wide: boolean;
+  isOpen: boolean;
+  onOpen: (isOpen: boolean) => void;
 }) {
-  const words = useText()
-  const id = useId()
-  const { why, fold, text } = event
-  const [show, hide] = fold ? [fold.show, fold.hide] : [words.wholeText, words.lessText]
-  const under = 'col-start-2 -col-end-1 min-w-0'
+  const words = useText();
+  const id = useId();
+  const { why, fold, text } = event;
+  const [show, hide] = fold ? [fold.show, fold.hide] : [words.wholeText, words.lessText];
+  const under = 'col-start-2 -col-end-1 min-w-0';
   const button = canOpen(event) && (
     <Button
       kind="quiet"
@@ -366,7 +380,7 @@ function TimelineItem({
       {isOpen ? hide : show}
       <Glyph icon={isOpen ? CaretUpIcon : CaretDownIcon} size={12} />
     </Button>
-  )
+  );
   return (
     <li
       className={cx(
@@ -410,9 +424,7 @@ function TimelineItem({
         </time>
       </div>
       {(event.detail || (fold && !text)) && (
-        <div
-          className={cx(under, wide && '@min-[640px]:col-end-3 @min-[640px]:row-start-2')}
-        >
+        <div className={cx(under, wide && '@min-[640px]:col-end-3 @min-[640px]:row-start-2')}>
           {event.detail && (
             <div className="pt-1 text-small break-words text-text-muted">{event.detail}</div>
           )}
@@ -437,12 +449,12 @@ function TimelineItem({
         </div>
       )}
     </li>
-  )
+  );
 }
 
 function Reason({ why }: { why: TimelineReason }) {
-  const words = useText()
-  const isPerson = 'person' in why
+  const words = useText();
+  const isPerson = 'person' in why;
   return (
     <div className="flex min-w-0 items-start gap-2">
       <span className="grid h-5 w-5 shrink-0 place-items-center text-text-muted">
@@ -451,19 +463,17 @@ function Reason({ why }: { why: TimelineReason }) {
       <div className="min-w-0 leading-5 wrap-anywhere">
         <span className="sr-only">{isPerson ? words.by : words.reason} </span>
         <bdi>{isPerson ? why.person : why.title}</bdi>
-        {why.detail && (
-          <div className="leading-[18px] text-text-muted">{why.detail}</div>
-        )}
+        {why.detail && <div className="leading-[18px] text-text-muted">{why.detail}</div>}
       </div>
     </div>
-  )
+  );
 }
 
 /** What changed, in a box: the name, what it is now and what it was. For in the `fold` of a timeline. */
 export function Changes({
   items,
 }: {
-  items: { name: ReactNode; now?: ReactNode; before?: ReactNode }[]
+  items: { name: ReactNode; now?: ReactNode; before?: ReactNode }[];
 }) {
   return (
     <dl className="@container rounded-card text-small shadow-[0_0_0_1px_var(--color-line)] forced-colors:border">
@@ -472,13 +482,13 @@ export function Changes({
           key={index}
           className="grid gap-x-4 border-line px-3.5 py-2 not-first:border-t @min-[440px]:grid-cols-3"
         >
-          <dt className="min-w-0 text-text-muted wrap-anywhere">{name}</dt>
+          <dt className="min-w-0 wrap-anywhere text-text-muted">{name}</dt>
           <dd className="min-w-0 font-medium wrap-anywhere">{now}</dd>
-          {before && <dd className="min-w-0 text-text-muted wrap-anywhere">{before}</dd>}
+          {before && <dd className="min-w-0 wrap-anywhere text-text-muted">{before}</dd>}
         </div>
       ))}
     </dl>
-  )
+  );
 }
 
 /** One number that matters, with the word that says what it is. */
@@ -488,27 +498,27 @@ export function Figure({
   detail,
   to,
 }: {
-  value: string
-  label: string
-  detail?: ReactNode
-  to?: string
+  value: string;
+  label: string;
+  detail?: ReactNode;
+  to?: string;
 }) {
   const inside = (
     <>
-      <span className="block font-display text-[34px] leading-[38px] font-bold tracking-[-0.012em] rtl:tracking-normal text-text">
+      <span className="block font-display text-[34px] leading-[38px] font-bold tracking-[-0.012em] text-text rtl:tracking-normal">
         {value}
       </span>
       <span className="block text-[15px] text-text-muted">{label}</span>
       {detail && <span className="mt-1.5 block">{detail}</span>}
     </>
-  )
+  );
   return to ? (
     <Link to={to} className="block rounded-control no-underline">
       {inside}
     </Link>
   ) : (
     <div>{inside}</div>
-  )
+  );
 }
 
 /** Something to copy exactly: a snippet, a key or an address. */
@@ -517,22 +527,22 @@ export function Code({
   label,
   stacked,
 }: {
-  children: string
-  label?: string
+  children: string;
+  label?: string;
   /** With the button below it, where there is little room. */
-  stacked?: boolean
+  stacked?: boolean;
 }) {
-  const text = useText()
-  const [copied, setCopied] = useState(false)
+  const text = useText();
+  const [copied, setCopied] = useState(false);
   async function copy() {
-    await navigator.clipboard.writeText(children)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
+    await navigator.clipboard.writeText(children);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
   }
   return (
     <div
       className={cx(
-        'flex rounded-card bg-surface-tint py-2 pe-2 ps-4',
+        'flex rounded-card bg-surface-tint py-2 ps-4 pe-2',
         stacked ? 'flex-col items-stretch *:last:self-end' : 'items-start gap-3',
       )}
     >
@@ -546,5 +556,5 @@ export function Code({
         <span aria-live="polite">{copied ? text.copied : (label ?? text.copy)}</span>
       </Button>
     </div>
-  )
+  );
 }

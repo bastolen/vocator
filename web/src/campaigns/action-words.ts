@@ -101,7 +101,7 @@ const en = {
   },
   told: { sent: 'Sent', 'no-owner': 'Nobody got an email, because there is no owner' },
   inTest: 'In a test, this step changes nothing and sends nothing.',
-}
+};
 
 const nl: typeof en = {
   kinds: {
@@ -198,6 +198,6 @@ const nl: typeof en = {
   },
   told: { sent: 'Verstuurd', 'no-owner': 'Niemand kreeg een e-mail, omdat er geen eigenaar is' },
   inTest: 'In een test wijzigt en verstuurt deze stap niets.',
-}
+};
 
-export const actionWords = { en, nl }
+export const actionWords = { en, nl };

@@ -1,5 +1,6 @@
-import { Activity } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Activity } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Shows how active someone was in the past weeks, small enough for a table.
@@ -10,12 +11,12 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'People/Activity',
   component: Activity,
-})
+});
 
 export const Playground = meta.story({
   args: { weeks: [0, 1, 0, 2, 4, 3, 1, 0, 2, 5, 3, 4] },
-})
+});
 
 export const Examples = meta.story(function Example() {
-  return <Activity weeks={[0, 1, 0, 2, 4, 3, 1, 0, 2, 5, 3, 4]} />
-})
+  return <Activity weeks={[0, 1, 0, 2, 4, 3, 1, 0, 2, 5, 3, 4]} />;
+});

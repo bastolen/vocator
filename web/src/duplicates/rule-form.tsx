@@ -1,5 +1,7 @@
-import { PlusIcon, XIcon } from '@phosphor-icons/react'
-import { api, useUser, type Contact } from '@vocator/plugin-kit/screen'
+import { PlusIcon, XIcon } from '@phosphor-icons/react';
+import { useEffect, useState } from 'react';
+
+import { api, useUser, type Contact } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Checkbox,
@@ -13,22 +15,22 @@ import {
   toast,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useEffect, useState } from 'react'
-import { fuzzyOf, mostAlike, mostFields, type RuleField } from '../../../server/src/match-kinds.ts'
-import { useNameOf } from '../contacts/use-contacts.ts'
-import { FormScreen, useKeepTyped } from '../form-screen.tsx'
-import { useComparisons } from '../plugin-parts.tsx'
-import { useExplain, useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import type { Comparable, DuplicateRule } from './use-duplicates.ts'
-import { duplicateWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import { fuzzyOf, mostAlike, mostFields, type RuleField } from '../../../server/src/match-kinds.ts';
+import { useNameOf } from '../contacts/use-contacts.ts';
+import { FormScreen, useKeepTyped } from '../form-screen.tsx';
+import { useComparisons } from '../plugin-parts.tsx';
+import { useExplain, useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import type { Comparable, DuplicateRule } from './use-duplicates.ts';
+import { duplicateWords } from './words.ts';
 
 /** A field while someone works on the rule. Without a name, nothing is chosen yet. */
-type Row = RuleField & { key: number }
+type Row = RuleField & { key: number };
 
-let lastKey = 0
-const newRow = (): Row => ({ key: ++lastKey, name: '', match: 'exact', emptyIsSame: false })
+let lastKey = 0;
+const newRow = (): Row => ({ key: ++lastKey, name: '', match: 'exact', emptyIsSame: false });
 
 /** For a new rule, or to change one. */
 export function RuleForm({
@@ -37,63 +39,69 @@ export function RuleForm({
   onClose,
   onSaved,
 }: {
-  rule?: DuplicateRule
-  fields: Comparable[]
-  onClose: () => void
-  onSaved: () => void
+  rule?: DuplicateRule;
+  fields: Comparable[];
+  onClose: () => void;
+  onSaved: () => void;
 }) {
-  const text = useWords(duplicateWords)
-  const own = useWords(words)
-  const { number } = useLanguage()
-  const { may } = useUser()
+  const text = useWords(duplicateWords);
+  const own = useWords(words);
+  const { number } = useLanguage();
+  const { may } = useUser();
   const [first] = useState(() => ({
     rows: rule?.fields.map((field) => ({ ...field, key: ++lastKey })) ?? [newRow()],
     action: rule?.action ?? ('show' as const),
-  }))
-  const [rows, setRows] = useState<Row[]>(first.rows)
-  const [action, setAction] = useState<DuplicateRule['action']>(first.action)
-  const [wrong, setWrong] = useState<{ round: number; errors: Record<string, string> }>()
-  const { busy, run, problem, clear } = useTask()
-  const typed = useKeepTyped(JSON.stringify({ rows, action }) !== JSON.stringify(first))
-  const close = () => typed.close(onClose)
+  }));
+  const [rows, setRows] = useState<Row[]>(first.rows);
+  const [action, setAction] = useState<DuplicateRule['action']>(first.action);
+  const [wrong, setWrong] = useState<{ round: number; errors: Record<string, string> }>();
+  const { busy, run, problem, clear } = useTask();
+  const typed = useKeepTyped(JSON.stringify({ rows, action }) !== JSON.stringify(first));
+  const close = () => typed.close(onClose);
   const change = (key: number, some: Partial<Row>) =>
-    setRows((rows) => rows.map((row) => (row.key === key ? { ...row, ...some } : row)))
+    setRows((rows) => rows.map((row) => (row.key === key ? { ...row, ...some } : row)));
 
-  const open = fields.filter(({ sensitive }) => !sensitive || may('contacts.sensitive'))
-  const isFuzzy = rows.some(({ match }) => match !== 'exact')
-  const isAllEmpty = rows.every(({ emptyIsSame }) => emptyIsSame)
-  const chosen = rows.filter(({ name }) => name)
+  const open = fields.filter(({ sensitive }) => !sensitive || may('contacts.sensitive'));
+  const isFuzzy = rows.some(({ match }) => match !== 'exact');
+  const isAllEmpty = rows.every(({ emptyIsSame }) => emptyIsSame);
+  const chosen = rows.filter(({ name }) => name);
   const json = {
     fields: chosen.map(({ name, match, emptyIsSame }) => ({ name, match, emptyIsSame })),
     // Two different people can look alike.
     action: isFuzzy ? 'show' : action,
-  }
+  };
 
   async function save() {
-    clear()
+    clear();
     const errors: Record<string, string> = Object.fromEntries(
       rows.filter(({ name }) => !name).map(({ key }) => [`field-${key}`, text.noField]),
-    )
-    if (!Object.keys(errors).length && isAllEmpty) errors[`empty-${rows[0]!.key}`] = text.allEmpty
-    if (Object.keys(errors).length) {
-      return setWrong((before) => ({ round: (before?.round ?? 0) + 1, errors }))
+    );
+    if (!Object.keys(errors).length && isAllEmpty) {
+      errors[`empty-${rows[0]!.key}`] = text.allEmpty;
     }
-    setWrong(undefined)
+    if (Object.keys(errors).length) {
+      return setWrong((before) => ({ round: (before?.round ?? 0) + 1, errors }));
+    }
+    setWrong(undefined);
     const work = () =>
       rule
         ? api(`/duplicates/rules/${rule.id}`, { method: 'PATCH', json })
-        : api('/duplicates/rules', { json })
-    if (!(await run(work))) return
-    typed.saved()
-    onSaved()
-    toast({ title: own.saved })
+        : api('/duplicates/rules', { json });
+    if (!(await run(work))) {
+      return;
+    }
+    typed.saved();
+    onSaved();
+    toast({ title: own.saved });
   }
 
   // Once someone chose the field, there is nothing wrong with it any more.
   const errors = Object.entries(wrong?.errors ?? {})
     .filter(([field]) => !chosen.some(({ key }) => field === `field-${key}`))
-    .map(([field, text]) => ({ field, text }))
-  if (problem) errors.push({ field: `field-${rows[0]!.key}`, text: problem })
+    .map(([field, text]) => ({ field, text }));
+  if (problem) {
+    errors.push({ field: `field-${rows[0]!.key}`, text: problem });
+  }
   return (
     <FormScreen
       question={typed.question}
@@ -161,9 +169,10 @@ export function RuleForm({
       )}
       <Preview rule={chosen.length === rows.length && !isAllEmpty ? json : undefined} />
     </FormScreen>
-  )
+  );
 }
 
+/** One field of a rule for duplicates, with how to compare it. */
 function FieldRow({
   row,
   place,
@@ -173,22 +182,22 @@ function FieldRow({
   onChange,
   onRemove,
 }: {
-  row: Row
-  place: string
+  row: Row;
+  place: string;
   /** What someone can choose here. */
-  fields: Comparable[]
-  all: Comparable[]
-  error?: string
-  onChange: (some: Partial<Row>) => void
+  fields: Comparable[];
+  all: Comparable[];
+  error?: string;
+  onChange: (some: Partial<Row>) => void;
   /** Not for the only one. */
-  onRemove?: () => void
+  onRemove?: () => void;
 }) {
-  const text = useWords(duplicateWords)
-  const comparisons = useComparisons()
-  const field = all.find(({ name }) => name === row.name)
-  const title = field?.title ?? (row.name || text.field(place))
-  const isIsolated = `\u2068${title}\u2069`
-  const fuzzy = field && fuzzyOf(field.type)
+  const text = useWords(duplicateWords);
+  const comparisons = useComparisons();
+  const field = all.find(({ name }) => name === row.name);
+  const title = field?.title ?? (row.name || text.field(place));
+  const isIsolated = `\u2068${title}\u2069`;
+  const fuzzy = field && fuzzyOf(field.type);
   const ways = [
     { value: 'exact', label: text.exact, detail: text.exactDetail },
     ...(fuzzy ? [{ value: fuzzy, label: text.fuzzy, detail: text.fuzzyDetail[fuzzy] }] : []),
@@ -197,17 +206,17 @@ function FieldRow({
       .map(({ id, title, pluginName }) => ({
         ...{ value: id, label: text.fromPlugin(title, pluginName) },
       })),
-  ]
+  ];
   // The plugin of the saved way does not run now.
   if (field && !ways.some(({ value }) => value === row.match)) {
-    ways.push({ value: row.match, label: row.match })
+    ways.push({ value: row.match, label: row.match });
   }
-  const choices = fields.map(({ name, title }) => ({ value: name, label: title }))
+  const choices = fields.map(({ name, title }) => ({ value: name, label: title }));
   // One that this person may not choose, but that is in the rule already.
   if (row.name && !choices.some(({ value }) => value === row.name)) {
-    choices.push({ value: row.name, label: title })
+    choices.push({ value: row.name, label: title });
   }
-  const Ways = ways.length > 7 ? ChoiceField : SelectField
+  const Ways = ways.length > 7 ? ChoiceField : SelectField;
   return (
     <RuleGroup label={isIsolated}>
       <div className="flex items-start gap-2 py-1.5">
@@ -250,43 +259,45 @@ function FieldRow({
         onChange={({ target }) => onChange({ emptyIsSame: target.checked })}
       />
     </RuleGroup>
-  )
+  );
 }
 
 interface Tried {
-  matches: number
+  matches: number;
   /** Their value says nothing, because too many contacts have it. */
-  leftOut: number
-  tried: number
-  total: number
-  examples: [Contact, Contact][]
+  leftOut: number;
+  tried: number;
+  total: number;
+  examples: [Contact, Contact][];
 }
 
 /** What the rule would find now, before someone saves it. */
 function Preview({ rule }: { rule?: object }) {
-  const text = useWords(duplicateWords)
-  const { number } = useLanguage()
-  const nameOf = useNameOf()
-  const explain = useExplain()
-  const wanted = rule && JSON.stringify(rule)
-  const [answer, setAnswer] = useState<{ of?: string; data?: Tried; failed?: unknown }>({})
+  const text = useWords(duplicateWords);
+  const { number } = useLanguage();
+  const nameOf = useNameOf();
+  const explain = useExplain();
+  const wanted = rule && JSON.stringify(rule);
+  const [answer, setAnswer] = useState<{ of?: string; data?: Tried; failed?: unknown }>({});
   useEffect(() => {
-    if (!wanted) return
-    const stop = new AbortController()
+    if (!wanted) {
+      return;
+    }
+    const stop = new AbortController();
     // Not for every step on the way to the rule that someone wants.
     const timer = setTimeout(() => {
       api<Tried>('/duplicates/rules/try', { json: JSON.parse(wanted), signal: stop.signal }).then(
         (data) => !stop.signal.aborted && setAnswer({ of: wanted, data }),
         (failed) => !stop.signal.aborted && setAnswer({ of: wanted, failed }),
-      )
-    }, 400)
+      );
+    }, 400);
     return () => {
-      clearTimeout(timer)
-      stop.abort()
-    }
-  }, [wanted])
-  const isCurrent = wanted !== undefined && answer.of === wanted
-  const { data, failed } = answer
+      clearTimeout(timer);
+      stop.abort();
+    };
+  }, [wanted]);
+  const isCurrent = wanted !== undefined && answer.of === wanted;
+  const { data, failed } = answer;
   return (
     <section className="rounded-card bg-surface-tint px-4 py-3.5">
       <h3 className="font-semibold">{text.preview}</h3>
@@ -326,5 +337,5 @@ function Preview({ rule }: { rule?: object }) {
         )}
       </div>
     </section>
-  )
+  );
 }

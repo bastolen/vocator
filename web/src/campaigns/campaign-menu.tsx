@@ -1,12 +1,15 @@
 import {
   ClockCounterClockwiseIcon,
-  CopyIcon, 
+  CopyIcon,
   DotsThreeIcon,
   FlaskIcon,
   PencilSimpleIcon,
   TrashIcon,
-} from '@phosphor-icons/react'
-import { api, useUser } from '@vocator/plugin-kit/screen'
+} from '@phosphor-icons/react';
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+
+import { api, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   DeleteDialog,
@@ -18,31 +21,30 @@ import {
   toast,
   useWords,
   type MenuItem,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import { useNavigate } from 'react-router'
-import type { CampaignStart } from '../../../server/src/campaign-content.ts'
-import { isolate, Named } from '../forms/form-menu.tsx'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import type { State } from './live.tsx'
-import { newStart, StartChoice } from './start-choice.tsx'
-import { useChoices } from './use-choices.ts'
-import { CampaignUses } from './uses.tsx'
-import { campaignWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import type { CampaignStart } from '../../../server/src/campaign-content.ts';
+import { isolate, Named } from '../forms/form-menu.tsx';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import type { State } from './live.tsx';
+import { newStart, StartChoice } from './start-choice.tsx';
+import { useChoices } from './use-choices.ts';
+import { CampaignUses } from './uses.tsx';
+import { campaignWords } from './words.ts';
 
 interface Props {
-  campaign: { id: string; name: string; status: State['status'] }
+  campaign: { id: string; name: string; status: State['status'] };
   /** What it starts with now, when that is known. */
-  startNow?: CampaignStart
+  startNow?: CampaignStart;
   /** For a campaign that is open: saves what is still on its way, and says whether that worked. */
-  beforeCopy?: () => Promise<boolean>
+  beforeCopy?: () => Promise<boolean>;
   /** Shows the versions, for a campaign that was live. */
-  onVersions?: () => void
+  onVersions?: () => void;
   /** Tests the draft with one person. */
-  onTest?: () => void
-  onRenamed: () => void
-  onDeleted: () => void
+  onTest?: () => void;
+  onRenamed: () => void;
+  onDeleted: () => void;
 }
 
 /** The name, a copy and deleting, for whoever may do that. */
@@ -55,53 +57,63 @@ export function CampaignMenu({
   onRenamed,
   onDeleted,
 }: Props) {
-  const text = useWords(campaignWords)
-  const own = useWords(words)
-  const { may } = useUser()
-  const navigate = useNavigate()
-  const { busy, run, problem, clear } = useTask()
-  const [open, setOpen] = useState<'rename' | 'copy' | 'delete'>()
-  const { id, name } = campaign
-  const items: MenuItem[] = []
+  const text = useWords(campaignWords);
+  const own = useWords(words);
+  const { may } = useUser();
+  const navigate = useNavigate();
+  const { busy, run, problem, clear } = useTask();
+  const [open, setOpen] = useState<'rename' | 'copy' | 'delete'>();
+  const { id, name } = campaign;
+  const items: MenuItem[] = [];
   const start = (what: 'rename' | 'copy' | 'delete') => () => {
-    clear()
-    setOpen(what)
+    clear();
+    setOpen(what);
+  };
+  if (onTest) {
+    items.push({ label: text.test, icon: FlaskIcon, onSelect: onTest });
   }
-  if (onTest) items.push({ label: text.test, icon: FlaskIcon, onSelect: onTest })
   if (onVersions) {
-    items.push({ label: text.versions, icon: ClockCounterClockwiseIcon, onSelect: onVersions })
+    items.push({ label: text.versions, icon: ClockCounterClockwiseIcon, onSelect: onVersions });
   }
   if (may('campaigns.edit')) {
-    items.push({ label: text.rename, icon: PencilSimpleIcon, onSelect: start('rename') })
-    items.push({ label: text.copy, icon: CopyIcon, onSelect: start('copy') })
+    items.push({ label: text.rename, icon: PencilSimpleIcon, onSelect: start('rename') });
+    items.push({ label: text.copy, icon: CopyIcon, onSelect: start('copy') });
   }
   // One that is live has to stop first, also during a pause.
   if (may('campaigns.delete') && !['live', 'paused'].includes(campaign.status)) {
-    if (items.length) items.push('divider')
-    items.push({ label: own.delete, icon: TrashIcon, danger: true, onSelect: start('delete') })
+    if (items.length) {
+      items.push('divider');
+    }
+    items.push({ label: own.delete, icon: TrashIcon, danger: true, onSelect: start('delete') });
   }
-  if (!items.length) return null
-  const onClose = () => setOpen(undefined)
+  if (!items.length) {
+    return null;
+  }
+  const onClose = () => setOpen(undefined);
   const rename = (name: string) =>
     run(async () => {
-      await api(`/campaigns/${id}/name`, { method: 'PUT', json: { name } })
-      toast({ title: text.renamed(isolate(name.trim())) })
-      onClose()
-      onRenamed()
-    })
+      await api(`/campaigns/${id}/name`, { method: 'PUT', json: { name } });
+      toast({ title: text.renamed(isolate(name.trim())) });
+      onClose();
+      onRenamed();
+    });
   const copy = (name: string, start: CampaignStart) =>
     run(async () => {
-      if (beforeCopy && !(await beforeCopy())) return onClose()
-      const json = { name, start }
-      const copy = await api<{ id: string }>(`/campaigns/${id}/copy`, { json })
-      toast({ title: text.copied(isolate(name.trim())) })
-      onClose()
-      navigate(`/campaigns/${copy.id}`)
-    })
+      if (beforeCopy && !(await beforeCopy())) {
+        return onClose();
+      }
+      const json = { name, start };
+      const copy = await api<{ id: string }>(`/campaigns/${id}/copy`, { json });
+      toast({ title: text.copied(isolate(name.trim())) });
+      onClose();
+      void navigate(`/campaigns/${copy.id}`);
+    });
   async function remove() {
-    if (!(await run(() => api(`/campaigns/${id}`, { method: 'DELETE' })))) return
-    toast({ title: own.deleted(name) })
-    onDeleted()
+    if (!(await run(() => api(`/campaigns/${id}`, { method: 'DELETE' })))) {
+      return;
+    }
+    toast({ title: own.deleted(name) });
+    onDeleted();
   }
   return (
     <>
@@ -113,7 +125,9 @@ export function CampaignMenu({
       {open === 'rename' && (
         <Named {...{ busy, problem, onClose }} title={text.rename} name={name} onSave={rename} />
       )}
-      {open === 'copy' && <Copy {...{ busy, problem, onClose, startNow }} name={name} onCopy={copy} />}
+      {open === 'copy' && (
+        <Copy {...{ busy, problem, onClose, startNow }} name={name} onCopy={copy} />
+      )}
       {open === 'delete' && (
         <DeleteDialog
           open
@@ -128,7 +142,7 @@ export function CampaignMenu({
         </DeleteDialog>
       )}
     </>
-  )
+  );
 }
 
 /** A copy can start with something else, so this asks for that again. */
@@ -140,18 +154,18 @@ function Copy({
   onClose,
   onCopy,
 }: {
-  name: string
-  startNow?: CampaignStart
-  busy: boolean
-  problem?: string
-  onClose: () => void
-  onCopy: (name: string, start: CampaignStart) => void
+  name: string;
+  startNow?: CampaignStart;
+  busy: boolean;
+  problem?: string;
+  onClose: () => void;
+  onCopy: (name: string, start: CampaignStart) => void;
 }) {
-  const text = useWords(campaignWords)
-  const own = useWords(words)
-  const [name, setName] = useState(text.copyOf(first).slice(0, 200))
-  const [start, setStart] = useState(startNow)
-  const choices = useChoices().data
+  const text = useWords(campaignWords);
+  const own = useWords(words);
+  const [name, setName] = useState(text.copyOf(first).slice(0, 200));
+  const [start, setStart] = useState(startNow);
+  const choices = useChoices().data;
   return (
     <Dialog
       large
@@ -184,5 +198,5 @@ function Copy({
         <StartChoice {...{ start, choices }} onChange={setStart} />
       </Stack>
     </Dialog>
-  )
+  );
 }

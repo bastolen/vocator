@@ -11,7 +11,9 @@ import {
   TagIcon,
   TextTIcon,
   UserIcon,
-} from '@phosphor-icons/react'
+} from '@phosphor-icons/react';
+import { Fragment, useRef, useState, type ComponentProps } from 'react';
+
 import {
   Button,
   ChoiceField,
@@ -28,8 +30,8 @@ import {
   useWords,
   type Icon,
   type Join,
-} from '@vocator/ui-kit'
-import { Fragment, useRef, useState, type ComponentProps } from 'react'
+} from '@vocator/ui-kit';
+
 import {
   deepest,
   inputOf,
@@ -42,31 +44,31 @@ import {
   type RuleGroup,
   type RuleValue,
   type Subject,
-} from '../../../server/src/rules.ts'
-import { stopWords } from '../contacts/contactable-words.ts'
-import { contactWords } from '../contacts/words.ts'
-import { words } from '../words.ts'
-import type { AboutRules } from './use-segments.ts'
-import { segmentWords } from './words.ts'
+} from '../../../server/src/rules.ts';
+import { stopWords } from '../contacts/contactable-words.ts';
+import { contactWords } from '../contacts/words.ts';
+import { words } from '../words.ts';
+import type { AboutRules } from './use-segments.ts';
+import { segmentWords } from './words.ts';
 
-type Item = Rule | RuleGroup
+type Item = Rule | RuleGroup;
 
 /** A rule that someone still has to choose something for. */
-const newRule = (): Rule => ({ on: '', is: 'is' })
-export const noRules: RuleGroup = { match: 'all', rules: [] }
+const newRule = (): Rule => ({ on: '', is: 'is' });
+export const noRules: RuleGroup = { match: 'all', rules: [] };
 
 const icons: Record<Kind, Icon> = {
   ...{ text: TextTIcon, number: HashIcon, date: CalendarBlankIcon, 'date-time': CalendarBlankIcon },
   ...{ 'yes-no': CheckSquareIcon, choice: ListBulletsIcon, choices: ListBulletsIcon },
   ...{ tags: TagIcon, owner: UserIcon, segment: FunnelSimpleIcon, campaign: PathIcon },
-}
+};
 
 /** The words for what a rule is about. Fields and plugins bring their own title. */
 export function useTitleOf() {
-  const text = useWords(segmentWords)
-  const contact = useWords(contactWords)
-  const own = useWords(words)
-  const stops = useWords(stopWords)
+  const text = useWords(segmentWords);
+  const contact = useWords(contactWords);
+  const own = useWords(words);
+  const stops = useWords(stopWords);
   const titles: Record<string, string> = {
     ...{ 'contact:first_name': contact.firstName, 'contact:last_name': contact.lastName },
     ...{ 'contact:email': own.email, 'contact:phone': contact.phone },
@@ -76,22 +78,22 @@ export function useTitleOf() {
     'unsubscribed-cause': stops.unsubscribedCause,
     ...{ blocked: stops.blocked, 'blocked-reason': stops.blockedReason },
     ...{ campaign: text.inCampaign, 'campaign-done': text.throughCampaign },
-  }
-  return ({ on, title }: Subject) => title || titles[on] || on
+  };
+  return ({ on, title }: Subject) => title || titles[on] || on;
 }
 
 interface Shared {
-  about: AboutRules
+  about: AboutRules;
   /** The segment itself, which cannot be in its own rules. */
-  segmentId?: string
+  segmentId?: string;
   /** Shows what is not finished, once someone tried to save. */
-  tried: boolean
+  tried: boolean;
   /** Whether someone can only look. */
-  disabled?: boolean
+  disabled?: boolean;
   /** For rules that are not about contacts: what to do with one about something that is gone. */
-  goneText?: string
+  goneText?: string;
   /** Without headings between what a rule can be about. */
-  flat?: boolean
+  flat?: boolean;
 }
 
 /** Every rule of a segment, with the buttons to add more. */
@@ -104,7 +106,7 @@ export function RuleEditor({
     <fieldset disabled={shared.disabled} className="min-w-0">
       <Items {...shared} level={0} group={value} onChange={onChange} />
     </fieldset>
-  )
+  );
 }
 
 /** The rules and groups in one group, and the words between them. */
@@ -114,48 +116,50 @@ function Items({
   onChange,
   ...shared
 }: Shared & { group: RuleGroup; level: number; onChange: (group: RuleGroup) => void }) {
-  const text = useWords(segmentWords)
-  const box = useRef<HTMLDivElement>(null)
-  const { match, rules } = group
+  const text = useWords(segmentWords);
+  const box = useRef<HTMLDivElement>(null);
+  const { match, rules } = group;
   const change = (index: number, item: Item) =>
-    onChange({ ...group, rules: rules.with(index, item) })
+    onChange({ ...group, rules: rules.with(index, item) });
 
   function add(item: Item) {
-    onChange({ ...group, rules: [...rules, item] })
+    onChange({ ...group, rules: [...rules, item] });
     // The next thing to do is to choose what it is about.
     requestAnimationFrame(() => {
-      const fields = box.current?.querySelectorAll<HTMLElement>('[data-new-rule] button')
-      fields?.item(0)?.focus()
-    })
+      const fields = box.current?.querySelectorAll<HTMLElement>('[data-new-rule] button');
+      fields?.item(0)?.focus();
+    });
   }
   function remove(index: number) {
-    onChange({ ...group, rules: rules.toSpliced(index, 1) })
+    onChange({ ...group, rules: rules.toSpliced(index, 1) });
     // The button that had the focus is gone.
     requestAnimationFrame(() => {
-      const buttons = box.current?.querySelectorAll<HTMLElement>(':scope > [data-add] button')
-      buttons?.item(0)?.focus()
-    })
+      const buttons = box.current?.querySelectorAll<HTMLElement>(':scope > [data-add] button');
+      buttons?.item(0)?.focus();
+    });
   }
   /** "Or" is for the whole group. "And not" is only for what comes after it. */
   function join(index: number, value: Join) {
-    const plain = ({ not: _, ...item }: Item) => item as Item
-    if (value === 'or') return onChange({ match: 'any', rules: rules.map(plain) })
-    const item = rules[index]!
-    const next = value === 'and not' ? { ...item, not: true as const } : plain(item)
-    onChange({ ...group, match: 'all', rules: rules.with(index, next) })
+    const plain = ({ not: _, ...item }: Item) => item as Item;
+    if (value === 'or') {
+      return onChange({ match: 'any', rules: rules.map(plain) });
+    }
+    const item = rules[index]!;
+    const next = value === 'and not' ? { ...item, not: true as const } : plain(item);
+    onChange({ ...group, match: 'all', rules: rules.with(index, next) });
   }
 
   return (
     <div ref={box}>
       {rules.map((item, index) => {
-        const isNew = !isGroup(item) && !item.on
+        const isNew = !isGroup(item) && !item.on;
         const isWrong =
           shared.tried &&
           !isGroup(item) &&
           !isComplete(
             item,
             shared.about.subjects.find(({ on }) => on === item.on),
-          )
+          );
         const line = isGroup(item) ? (
           <GroupCard label={text.groupLabel}>
             <Items
@@ -172,7 +176,7 @@ function Items({
             onChange={(next) => change(index, next)}
             onRemove={() => remove(index)}
           />
-        )
+        );
         return (
           <Fragment key={index}>
             {index > 0 ? (
@@ -192,7 +196,7 @@ function Items({
               )}
             </div>
           </Fragment>
-        )
+        );
       })}
       {!shared.disabled && (
         <div data-add className={level ? 'py-1' : 'mt-4'}>
@@ -219,9 +223,10 @@ function Items({
         </div>
       )}
     </div>
-  )
+  );
 }
 
+/** One rule on one line: what it is about, the operator and the value. */
 function OneRule({
   rule,
   about,
@@ -232,20 +237,22 @@ function OneRule({
   onChange,
   onRemove,
 }: Shared & { rule: Rule; onChange: (rule: Rule) => void; onRemove: () => void }) {
-  const text = useWords(segmentWords)
-  const { language } = useLanguage()
-  const titleOf = useTitleOf()
-  const subject = about.subjects.find(({ on }) => on === rule.on)
-  const isWrong = tried && !isComplete(rule, subject)
+  const text = useWords(segmentWords);
+  const { language } = useLanguage();
+  const titleOf = useTitleOf();
+  const subject = about.subjects.find(({ on }) => on === rule.on);
+  const isWrong = tried && !isComplete(rule, subject);
   if (rule.on && !subject) {
     return (
       <RuleLine icon={QuestionIcon} label={text.ruleAbout(rule.on)} onRemove={onRemove}>
         <span className={isWrong ? 'text-danger' : undefined}>
           <span className="font-semibold">{text.unknownRule}</span>
-          <span className="block text-small text-text-muted">{goneText ?? text.unknownRuleText}</span>
+          <span className="block text-small text-text-muted">
+            {goneText ?? text.unknownRuleText}
+          </span>
         </span>
       </RuleLine>
-    )
+    );
   }
 
   const groupOf = ({ on, title, plugin }: Subject) =>
@@ -254,23 +261,25 @@ function OneRule({
       : on.startsWith('entry:')
         ? text.groupAnswers
         : !on.startsWith('contact:')
-        ? text.groupMore
-        : title
-          ? text.groupFields
-          : text.groupPerson
+          ? text.groupMore
+          : title
+            ? text.groupFields
+            : text.groupPerson;
   const says = (kind: Kind, operator: Operator) =>
-    text.operators.of[kind]?.[operator] ?? text.operators.usual[operator]
-  const { not } = rule
-  const keep = not && { not }
+    text.operators.of[kind]?.[operator] ?? text.operators.usual[operator];
+  const { not } = rule;
+  const keep = not && { not };
 
   function choose(on: string) {
-    if (on === rule.on) return
-    const next = about.subjects.find((subject) => subject.on === on)!
-    onChange({ on, is: operatorsOf(next)[0]!, ...keep })
+    if (on === rule.on) {
+      return;
+    }
+    const next = about.subjects.find((subject) => subject.on === on)!;
+    onChange({ on, is: operatorsOf(next)[0]!, ...keep });
   }
   function say(is: Operator) {
-    const stays = inputOf(subject!.kind, is) === inputOf(subject!.kind, rule.is)
-    onChange({ on: rule.on, is, ...(stays && { value: rule.value }), ...keep })
+    const stays = inputOf(subject!.kind, is) === inputOf(subject!.kind, rule.is);
+    onChange({ on: rule.on, is, ...(stays && { value: rule.value }), ...keep });
   }
 
   const aboutField = (
@@ -288,13 +297,13 @@ function OneRule({
         onChange={choose}
       />
     </span>
-  )
+  );
   if (!subject) {
     return (
       <RuleLine icon={QuestionIcon} label={text.newRule} onRemove={onRemove}>
         {aboutField}
       </RuleLine>
-    )
+    );
   }
   return (
     <RuleLine
@@ -321,7 +330,7 @@ function OneRule({
         onChange={(value) => onChange({ ...rule, value })}
       />
     </RuleLine>
-  )
+  );
 }
 
 /**
@@ -333,21 +342,21 @@ function NumberInput({
   onChange,
   ...props
 }: Omit<ComponentProps<typeof NumberField>, 'value' | 'onChange'> & {
-  value: unknown
-  onChange: (value?: number) => void
+  value: unknown;
+  onChange: (value?: number) => void;
 }) {
-  const [typed, setTyped] = useState('')
-  const read = (text: string) => (text === '' ? undefined : Number(text))
+  const [typed, setTyped] = useState('');
+  const read = (text: string) => (text === '' ? undefined : Number(text));
   return (
     <NumberField
       {...props}
       value={read(typed) === (value ?? undefined) ? typed : String(value ?? '')}
       onChange={({ target }) => {
-        setTyped(target.value)
-        onChange(read(target.value))
+        setTyped(target.value);
+        onChange(read(target.value));
       }}
     />
-  )
+  );
 }
 
 /** What someone fills in after the operator. */
@@ -359,33 +368,35 @@ function Value({
   isWrong,
   onChange,
 }: {
-  subject: Subject
-  rule: Rule
-  about: AboutRules
-  segmentId?: string
-  isWrong: boolean
-  onChange: (value?: RuleValue) => void
+  subject: Subject;
+  rule: Rule;
+  about: AboutRules;
+  segmentId?: string;
+  isWrong: boolean;
+  onChange: (value?: RuleValue) => void;
 }) {
-  const text = useWords(segmentWords)
-  const titleOf = useTitleOf()
-  const stops = useWords(stopWords)
+  const text = useWords(segmentWords);
+  const titleOf = useTitleOf();
+  const stops = useWords(stopWords);
   const wrong = (isEmpty: boolean) => {
-    if (isWrong) return isEmpty ? text.notFinished : text.notRight
-  }
-  const shared = { hideLabel: true, error: wrong(value === undefined) }
+    if (isWrong) {
+      return isEmpty ? text.notFinished : text.notRight;
+    }
+  };
+  const shared = { hideLabel: true, error: wrong(value === undefined) };
   /** Two values, of which one can still be empty. Then only that one says so. */
-  const pair = (Array.isArray(value) ? value : []) as (string | number | null)[]
-  const isHalf = pair[0] == null || pair[1] == null
+  const pair = (Array.isArray(value) ? value : []) as (string | number | null)[];
+  const isHalf = pair[0] == null || pair[1] == null;
   const errorOf = (place: number) => {
-    const isEmpty = pair[place] == null
-    return { hideLabel: true, error: isHalf && !isEmpty ? undefined : wrong(isEmpty) }
-  }
+    const isEmpty = pair[place] == null;
+    return { hideLabel: true, error: isHalf && !isEmpty ? undefined : wrong(isEmpty) };
+  };
   const both = (index: number, one: string | number | null) =>
-    onChange([0, 1].map((place) => (place === index ? one : (pair[place] ?? null))) as RuleValue)
+    onChange([0, 1].map((place) => (place === index ? one : (pair[place] ?? null))) as RuleValue);
 
   switch (inputOf(subject.kind, is)) {
     case 'nothing':
-      return null
+      return null;
     case 'text':
       return (
         <Field
@@ -396,17 +407,11 @@ function Value({
           value={String(value ?? '')}
           onChange={({ target }) => onChange(target.value || undefined)}
         />
-      )
+      );
     case 'number':
       return (
-        <NumberInput
-          {...shared}
-          label={text.value}
-          step="any"
-          value={value}
-          onChange={onChange}
-        />
-      )
+        <NumberInput {...shared} label={text.value} step="any" value={value} onChange={onChange} />
+      );
     case 'count':
       return (
         <NumberInput
@@ -417,7 +422,7 @@ function Value({
           value={value}
           onChange={onChange}
         />
-      )
+      );
     case 'numbers':
       return (
         <>
@@ -437,7 +442,7 @@ function Value({
             onChange={(number) => both(1, number ?? null)}
           />
         </>
-      )
+      );
     case 'day':
       return (
         <DateField
@@ -447,7 +452,7 @@ function Value({
           value={String(value ?? '')}
           onChange={(day) => onChange(day || undefined)}
         />
-      )
+      );
     case 'days':
       return (
         <>
@@ -467,12 +472,12 @@ function Value({
             onChange={(day) => both(1, day || null)}
           />
         </>
-      )
+      );
     case 'field': {
       const fields = about.subjects.filter(
         ({ on, kind }) => on.startsWith('contact:') && kind === subject.kind,
-      )
-      const isGone = value !== undefined && !fields.some(({ on }) => on === value)
+      );
+      const isGone = value !== undefined && !fields.some(({ on }) => on === value);
       return (
         <span className="w-64 max-sm:w-full">
           <ChoiceField
@@ -490,7 +495,7 @@ function Value({
             onChange={onChange}
           />
         </span>
-      )
+      );
     }
     case 'yes-no':
       return (
@@ -505,18 +510,18 @@ function Value({
           ]}
           onChange={(chosen) => onChange(chosen === 'yes')}
         />
-      )
+      );
     case 'list': {
-      const chosen = (Array.isArray(value) ? value : []) as string[]
+      const chosen = (Array.isArray(value) ? value : []) as string[];
       const known = optionsOf(subject, about)
         .filter(({ value }) => value !== segmentId)
         .map((option) =>
           subject.on === 'unsubscribed-cause'
             ? { ...option, label: stops[option.value as 'bounce' | 'spam'] }
             : option,
-        )
+        );
       // Someone who was deleted, for example. It stays visible, so the rule says what it does.
-      const gone = chosen.filter((id) => !known.some(({ value }) => value === id))
+      const gone = chosen.filter((id) => !known.some(({ value }) => value === id));
       return (
         <span className="w-64 max-sm:w-full">
           <ChoicesField
@@ -527,7 +532,7 @@ function Value({
             onChange={(values) => onChange(values.length ? values : undefined)}
           />
         </span>
-      )
+      );
     }
   }
 }
@@ -535,8 +540,8 @@ function Value({
 function optionsOf({ kind, options }: Subject, { tags, owners, segments }: AboutRules) {
   const lists: Partial<Record<Kind, { id: string; name: string }[]>> = {
     ...{ tags, owner: owners, segment: segments },
-  }
-  return lists[kind]?.map(({ id, name }) => ({ value: id, label: name })) ?? options
+  };
+  return lists[kind]?.map(({ id, name }) => ({ value: id, label: name })) ?? options;
 }
 
 /** Whether every rule says something, so it can be saved. */
@@ -548,12 +553,12 @@ export const isFinished = ({ rules }: RuleGroup, subjects: Subject[]): boolean =
           item,
           subjects.find(({ on }) => on === item.on),
         ),
-  )
+  );
 
 /** To the first thing that is not finished. Only fields with a message have a description. */
 export function focusOnWrong() {
-  const wrong = document.querySelector('[data-rule-wrong]')
-  const field = wrong?.querySelector<HTMLElement>('[aria-describedby]')
-  const buttons = wrong?.querySelectorAll<HTMLElement>('button') ?? []
-  ;(field ?? [...buttons].at(-1))?.focus()
+  const wrong = document.querySelector('[data-rule-wrong]');
+  const field = wrong?.querySelector<HTMLElement>('[aria-describedby]');
+  const buttons = wrong?.querySelectorAll<HTMLElement>('button') ?? [];
+  (field ?? [...buttons].at(-1))?.focus();
 }

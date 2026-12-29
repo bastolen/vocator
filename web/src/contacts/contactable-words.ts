@@ -1,4 +1,4 @@
-import type { BounceReason } from '@vocator/plugin-kit/server'
+import type { BounceReason } from '@vocator/plugin-kit/server';
 
 const en = {
   emails: 'Emails',
@@ -27,7 +27,8 @@ const en = {
   },
   details: {
     unsubscribed: 'They then get no marketing emails, only service emails.',
-    subscribed: 'Only do this when they asked for it themselves. They then get marketing emails again.',
+    subscribed:
+      'Only do this when they asked for it themselves. They then get marketing emails again.',
     blocked: 'They then get nothing at all, also no service emails.',
     unblocked: 'They then get service emails again, and marketing emails unless they unsubscribed.',
   },
@@ -57,9 +58,9 @@ const en = {
   stoppedBySpamText: 'They still get service emails.',
   deleteText:
     'This person unsubscribed or is on do not contact. Vocator forgets that too, so they can get emails again when someone adds or imports them later.',
-}
+};
 
-type Stopped = Record<BounceReason, string>
+type Stopped = Record<BounceReason, string>;
 
 const nl: typeof en = {
   emails: 'E-mails',
@@ -120,9 +121,9 @@ const nl: typeof en = {
   stoppedBySpamText: 'Servicemails komen nog wel.',
   deleteText:
     'Deze persoon is uitgeschreven of staat op niet contacteren. Vocator vergeet dat ook, dus er kunnen weer e-mails komen als iemand deze persoon later toevoegt of importeert.',
-}
+};
 
-export const contactableWords = { en, nl }
+export const contactableWords = { en, nl };
 
 /** The columns of a file, and what rules can be about. */
 export const stopWords = {
@@ -144,4 +145,4 @@ export const stopWords = {
     blocked: 'Niet contacteren',
     blockedReason: 'Reden van niet contacteren',
   },
-}
+};

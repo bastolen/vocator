@@ -1,14 +1,15 @@
-import { DotsThreeVerticalIcon, LinkBreakIcon, LinkIcon } from '@phosphor-icons/react'
-import { useId, useState, type ReactNode } from 'react'
-import { IconButton, TipText } from './actions.tsx'
-import { cx } from './base.tsx'
-import { ColorField, type ThemeColor } from './color.tsx'
-import { box, edge, FieldFrame, type FieldProps } from './fields.tsx'
-import { useLanguage, useText } from './language.tsx'
-import { Menu } from './menus.tsx'
-import { SelectField } from './select.tsx'
+import { DotsThreeVerticalIcon, LinkBreakIcon, LinkIcon } from '@phosphor-icons/react';
+import { useId, useState, type ReactNode } from 'react';
 
-type GroupProps = Omit<FieldProps, 'height'>
+import { IconButton, TipText } from './actions.tsx';
+import { cx } from './base.tsx';
+import { ColorField, type ThemeColor } from './color.tsx';
+import { box, edge, FieldFrame, type FieldProps } from './fields.tsx';
+import { useLanguage, useText } from './language.tsx';
+import { Menu } from './menus.tsx';
+import { SelectField } from './select.tsx';
+
+type GroupProps = Omit<FieldProps, 'height'>;
 
 /** A whole number of pixels, for the fields below. Empty means nothing chosen. */
 function Pixels({
@@ -22,28 +23,31 @@ function Pixels({
   invalid,
   onChange,
 }: {
-  label: string
-  hideLabel?: boolean
+  label: string;
+  hideLabel?: boolean;
   /** The label looks like the one of other fields, for between them. */
-  strong?: boolean
-  value?: number
+  strong?: boolean;
+  value?: number;
   /** What applies while it is empty. */
-  placeholder?: number
-  min?: number
-  max: number
-  invalid?: boolean
-  onChange: (value?: number) => void
+  placeholder?: number;
+  min?: number;
+  max: number;
+  invalid?: boolean;
+  onChange: (value?: number) => void;
 }) {
-  const id = useId()
+  const id = useId();
   /** What someone types while it is not a good value yet, such as the 1 of 16. */
-  const [typed, setTyped] = useState<string>()
-  const fit = (number: number) => Math.max(min, Math.min(max, Math.round(number)))
+  const [typed, setTyped] = useState<string>();
+  const fit = (number: number) => Math.max(min, Math.min(max, Math.round(number)));
 
   function type(raw: string) {
-    const good = raw !== '' && fit(Number(raw)) === Math.round(Number(raw))
-    setTyped(good ? undefined : raw)
-    if (good) onChange(fit(Number(raw)))
-    else if (!raw) onChange(undefined)
+    const good = raw !== '' && fit(Number(raw)) === Math.round(Number(raw));
+    setTyped(good ? undefined : raw);
+    if (good) {
+      onChange(fit(Number(raw)));
+    } else if (!raw) {
+      onChange(undefined);
+    }
   }
 
   return (
@@ -79,15 +83,19 @@ function Pixels({
           value={typed ?? value ?? ''}
           onChange={(event) => !event.target.validity.badInput && type(event.target.value)}
           onBlur={() => {
-            if (typed) onChange(fit(Number(typed)))
-            setTyped(undefined)
+            if (typed) {
+              onChange(fit(Number(typed)));
+            }
+            setTyped(undefined);
           }}
           onKeyDown={(event) => {
-            const by = { ArrowUp: 1, ArrowDown: -1 }[event.key]
-            if (!by || event.currentTarget.value || placeholder === undefined) return
+            const by = { ArrowUp: 1, ArrowDown: -1 }[event.key];
+            if (!by || event.currentTarget.value || placeholder === undefined) {
+              return;
+            }
             // Goes on from the value that applies, not from the lowest one.
-            event.preventDefault()
-            type(String(fit(placeholder + by)))
+            event.preventDefault();
+            type(String(fit(placeholder + by)));
           }}
           className="w-full min-w-0 appearance-none bg-transparent outline-none placeholder:text-text-muted [&::-webkit-inner-spin-button]:appearance-none"
         />
@@ -96,24 +104,24 @@ function Pixels({
         </span>
       </span>
     </span>
-  )
+  );
 }
 
-const steps = ['s', 'm', 'l', 'xl'] as const
+const steps = ['s', 'm', 'l', 'xl'] as const;
 
 /** A size of the theme, or a number of your own in px. */
-export type Size = (typeof steps)[number] | number
+export type Size = (typeof steps)[number] | number;
 
 export interface SizeFieldProps extends GroupProps {
   /** What the sizes of the theme are, in px. */
-  sizes: Record<(typeof steps)[number], number>
-  value?: Size
+  sizes: Record<(typeof steps)[number], number>;
+  value?: Size;
   /** Without a value, someone took their choice back. */
-  onChange: (value?: Size) => void
+  onChange: (value?: Size) => void;
   /** The size that applies while nothing is chosen. Say in the `hint` where it comes from. */
-  inherited?: Size
-  min?: number
-  max?: number
+  inherited?: Size;
+  min?: number;
+  max?: number;
 }
 
 export function SizeField({
@@ -125,17 +133,17 @@ export function SizeField({
   max = 96,
   ...frame
 }: SizeFieldProps) {
-  const text = useText()
-  const { number } = useLanguage()
-  const now = value ?? inherited
+  const text = useText();
+  const { number } = useLanguage();
+  const now = value ?? inherited;
   return (
     <FieldFrame group {...frame}>
       {() => (
         <span className="flex flex-wrap items-center gap-2">
           <span className="flex rounded-[9px] bg-surface-strong p-[3px]">
             {steps.map((step) => {
-              const on = step === value
-              const pixels = `${number(sizes[step])} px`
+              const on = step === value;
+              const pixels = `${number(sizes[step])} px`;
               return (
                 <button
                   key={step}
@@ -153,7 +161,7 @@ export function SizeField({
                   {step.toUpperCase()}
                   <TipText>{pixels}</TipText>
                 </button>
-              )
+              );
             })}
           </span>
           <span className="min-w-[68px] flex-1 max-sm:max-w-28">
@@ -171,26 +179,26 @@ export function SizeField({
         </span>
       )}
     </FieldFrame>
-  )
+  );
 }
 
 /** In px. What nobody chose is left out. */
 export interface Sides {
-  top?: number
-  end?: number
-  bottom?: number
-  start?: number
+  top?: number;
+  end?: number;
+  bottom?: number;
+  start?: number;
 }
 
 export interface SidesFieldProps extends GroupProps {
-  value?: Sides
+  value?: Sides;
   /** Without a value, all four are empty. */
-  onChange: (value?: Sides) => void
+  onChange: (value?: Sides) => void;
   /** The sides that apply while nothing is chosen. */
-  inherited?: Sides
-  max?: number
+  inherited?: Sides;
+  max?: number;
   /** How the thing that you style reads, when that is not how the screen reads. */
-  direction?: 'ltr' | 'rtl'
+  direction?: 'ltr' | 'rtl';
 }
 
 /** The space on four sides. They change together until someone unlinks them. */
@@ -202,30 +210,30 @@ export function SidesField({
   direction,
   ...frame
 }: SidesFieldProps) {
-  const text = useText()
-  const screen = useLanguage().direction
-  const [apart, setApart] = useState(false)
-  const same = [value.end, value.bottom, value.start].every((side) => side === value.top)
-  const linked = same && !apart
+  const text = useText();
+  const screen = useLanguage().direction;
+  const [apart, setApart] = useState(false);
+  const same = [value.end, value.bottom, value.start].every((side) => side === value.top);
+  const linked = same && !apart;
 
   // Left always stands on the left, whatever the screen and the email read.
-  const left = (direction ?? screen) === 'rtl' ? 'end' : 'start'
-  const right = left === 'end' ? 'start' : 'end'
+  const left = (direction ?? screen) === 'rtl' ? 'end' : 'start';
+  const right = left === 'end' ? 'start' : 'end';
   const across = [
     { side: left, name: text.sides.left },
     { side: right, name: text.sides.right },
-  ] as const
+  ] as const;
   const fields = [
     { side: 'top', name: text.sides.top },
     { side: 'bottom', name: text.sides.bottom },
     ...(screen === 'rtl' ? across.toReversed() : across),
-  ] as const
+  ] as const;
 
   function set(change: Sides) {
-    const next = Object.entries({ ...value, ...change }).filter(([, side]) => side !== undefined)
-    onChange(next.length ? Object.fromEntries(next) : undefined)
+    const next = Object.entries({ ...value, ...change }).filter(([, side]) => side !== undefined);
+    onChange(next.length ? Object.fromEntries(next) : undefined);
   }
-  const all = (side?: number) => set({ top: side, end: side, bottom: side, start: side })
+  const all = (side?: number) => set({ top: side, end: side, bottom: side, start: side });
 
   return (
     <FieldFrame
@@ -237,8 +245,10 @@ export function SidesField({
           label={text.sameSides}
           aria-pressed={linked}
           onClick={() => {
-            setApart(linked)
-            if (!same) all(fields.map(({ side }) => value[side]).find((side) => side !== undefined))
+            setApart(linked);
+            if (!same) {
+              all(fields.map(({ side }) => value[side]).find((side) => side !== undefined));
+            }
           }}
           className={cx('sm:size-7!', linked && 'bg-surface-strong text-link')}
         />
@@ -260,26 +270,26 @@ export function SidesField({
         </span>
       )}
     </FieldFrame>
-  )
+  );
 }
 
-const lineStyles = ['solid', 'dashed', 'dotted'] as const
+const lineStyles = ['solid', 'dashed', 'dotted'] as const;
 
 export interface Border {
   /** In px. */
-  width: number
-  style: (typeof lineStyles)[number]
+  width: number;
+  style: (typeof lineStyles)[number];
   /** As in a `ColorField`. */
-  color: string
+  color: string;
 }
 
 export interface BorderFieldProps extends GroupProps {
-  colors: ThemeColor[]
-  value?: Border
-  onChange: (value: Border) => void
+  colors: ThemeColor[];
+  value?: Border;
+  onChange: (value: Border) => void;
   /** The border that applies while nothing is chosen. */
-  inherited?: Border
-  max?: number
+  inherited?: Border;
+  max?: number;
 }
 
 export function BorderField({
@@ -290,10 +300,11 @@ export function BorderField({
   max = 8,
   ...frame
 }: BorderFieldProps) {
-  const text = useText()
-  const now = value ?? inherited ?? { width: 0, style: 'solid', color: colors[0]?.key ?? '#000000' }
+  const text = useText();
+  const now = value ??
+    inherited ?? { width: 0, style: 'solid', color: colors[0]?.key ?? '#000000' };
   // Someone who picks a style or a colour wants to see it.
-  const look = (change: Partial<Border>) => onChange({ ...now, width: now.width || 1, ...change })
+  const look = (change: Partial<Border>) => onChange({ ...now, width: now.width || 1, ...change });
   return (
     <FieldFrame group {...frame}>
       {() => (
@@ -325,29 +336,29 @@ export function BorderField({
         </span>
       )}
     </FieldFrame>
-  )
+  );
 }
 
 export interface GroupOption {
-  key: string
+  key: string;
   /** The same words as the label of its field. */
-  label: string
+  label: string;
   /** Always visible. Without it, someone adds the option from the menu. */
-  first?: boolean
+  first?: boolean;
   /** Whether it has a value of its own, which "Reset" takes away. */
-  used: boolean
-  onReset: () => void
+  used: boolean;
+  onReset: () => void;
   /** The field itself. */
-  children: ReactNode
+  children: ReactNode;
 }
 
 export interface OptionGroupProps {
-  title: string
-  options: GroupOption[]
+  title: string;
+  options: GroupOption[];
   /** Resets everything in one change. Without it, `onReset` of every option that is used runs. */
-  onResetAll?: () => void
+  onResetAll?: () => void;
   /** One level below the heading above it. */
-  heading?: 'h2' | 'h3' | 'h4'
+  heading?: 'h2' | 'h3' | 'h4';
 }
 
 /** Options that belong together. The ones that few people need wait in the menu of its heading. */
@@ -357,29 +368,36 @@ export function OptionGroup({
   onResetAll,
   heading: Heading = 'h3',
 }: OptionGroupProps) {
-  const text = useText()
-  const id = useId()
-  const [news, setNews] = useState('')
+  const text = useText();
+  const id = useId();
+  const [news, setNews] = useState('');
   // An option that was used stays, also when someone empties its field to type something else.
-  const [added, setAdded] = useState<string[]>([])
-  const late = options.filter(({ key, used }) => used && !added.includes(key))
-  if (late.length) setAdded([...added, ...late.map(({ key }) => key)])
+  const [added, setAdded] = useState<string[]>([]);
+  const late = options.filter(({ key, used }) => used && !added.includes(key));
+  if (late.length) {
+    setAdded([...added, ...late.map(({ key }) => key)]);
+  }
 
-  const shows = ({ key, first, used }: GroupOption) => first || used || added.includes(key)
+  const shows = ({ key, first, used }: GroupOption) => first || used || added.includes(key);
   function reset(option: GroupOption) {
-    if (option.used) option.onReset()
-    setAdded(added.filter((key) => key !== option.key))
+    if (option.used) {
+      option.onReset();
+    }
+    setAdded(added.filter((key) => key !== option.key));
   }
   function resetAll() {
-    const used = options.filter((option) => option.used)
-    if (onResetAll) onResetAll()
-    else used.forEach((option) => option.onReset())
-    setAdded([])
-    setNews(text.wasReset(title))
+    const used = options.filter((option) => option.used);
+    if (onResetAll) {
+      onResetAll();
+    } else {
+      used.forEach((option) => option.onReset());
+    }
+    setAdded([]);
+    setNews(text.wasReset(title));
   }
 
-  const more = options.filter((option) => !option.first)
-  const used = options.filter((option) => option.used)
+  const more = options.filter((option) => !option.first);
+  const used = options.filter((option) => option.used);
   return (
     <div role="group" aria-labelledby={id} className="flex flex-col gap-4">
       <div className="-my-1.5 flex items-center justify-between gap-2">
@@ -394,17 +412,19 @@ export function OptionGroup({
               several: true,
               checked: shows(option),
               onSelect: () => {
-                setNews('')
-                if (shows(option)) return reset(option)
-                setAdded([...added, option.key])
+                setNews('');
+                if (shows(option)) {
+                  return reset(option);
+                }
+                setAdded([...added, option.key]);
               },
             })),
             ...(more.length ? (['divider'] as const) : []),
             ...used.map((option) => ({
               label: text.reset(option.label),
               onSelect: () => {
-                reset(option)
-                setNews(text.wasReset(option.label))
+                reset(option);
+                setNews(text.wasReset(option.label));
               },
             })),
             { label: text.resetAll, onSelect: resetAll },
@@ -421,5 +441,5 @@ export function OptionGroup({
         {news}
       </span>
     </div>
-  )
+  );
 }

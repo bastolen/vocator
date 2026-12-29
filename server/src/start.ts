@@ -1,55 +1,58 @@
-import type { RequestHandler } from 'express'
-import { checkActivityDays } from './activity.ts'
-import { createApp } from './app.ts'
-import { config } from './config.ts'
-import { connect, migrate } from './database.ts'
-import { forgetReading } from './import-work.ts'
-import type { MailSender, SendMail } from './mail.ts'
-import { migrations } from './migrations/index.ts'
-import type { Env } from './settings.ts'
+import type { RequestHandler } from 'express';
+
+import { checkActivityDays } from './activity.ts';
+import { createApp } from './app.ts';
+import { config } from './config.ts';
+import { connect, migrate } from './database.ts';
+import { forgetReading } from './import-work.ts';
+import type { MailSender, SendMail } from './mail.ts';
+import { migrations } from './migrations/index.ts';
+import type { Env } from './settings.ts';
 
 /** Connects to the database and brings its tables up to date. */
 export async function openDatabase() {
   if (!config.databaseUrl) {
     throw new Error(
       'Set DATABASE_URL to the address of a PostgreSQL database, such as postgres://name:password@localhost:5432/vocator',
-    )
+    );
   }
-  const db = connect(config.databaseUrl)
-  await migrate(db, 'migrations', migrations)
-  return db
+  const db = connect(config.databaseUrl);
+  await migrate(db, 'migrations', migrations);
+  return db;
 }
 
 interface Options {
-  env?: Env
+  env?: Env;
   /** For when no mail server is set. */
-  sendMail?: SendMail
+  sendMail?: SendMail;
   /** Who the emails of `sendMail` come from. */
-  sender?: MailSender
+  sender?: MailSender;
   /** Sees every request first. */
-  log?: RequestHandler
+  log?: RequestHandler;
   /** The folder with the screens. */
-  webDir?: string
+  webDir?: string;
   /** What the names of the cookies start with. */
-  cookiePrefix?: string
+  cookiePrefix?: string;
 }
 
 export async function start(options: Options = {}) {
-  const { env, sendMail, sender, log, webDir = config.webDir, cookiePrefix } = options
-  const { activityDays } = config
-  checkActivityDays(activityDays)
-  const db = await openDatabase()
-  await forgetReading(db)
+  const { env, sendMail, sender, log, webDir = config.webDir, cookiePrefix } = options;
+  const { activityDays } = config;
+  checkActivityDays(activityDays);
+  const db = await openDatabase();
+  await forgetReading(db);
 
-  const given = { ...config, ...(env && { env }), db, sendMail, sender, log, webDir, cookiePrefix }
-  const app = await createApp(given)
+  const given = { ...config, ...(env && { env }), db, sendMail, sender, log, webDir, cookiePrefix };
+  const app = await createApp(given);
   const server = app.listen(config.port, config.host, (error) => {
-    if (error) throw error
-    console.log(`Vocator is running. Open ${config.publicUrl}`)
-  })
+    if (error) {
+      throw error;
+    }
+    console.log(`Vocator is running. Open ${config.publicUrl}`);
+  });
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.once(signal, () => {
-      server.close(() => void db.destroy())
-    })
+      server.close(() => void db.destroy());
+    });
   }
 }

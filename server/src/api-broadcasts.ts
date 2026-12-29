@@ -1,19 +1,21 @@
-import type { ApiApp, ApiRequest, Database } from '@vocator/plugin-kit/server'
-import type { Kysely } from 'kysely'
-import { z } from 'zod'
-import { refuse } from './api-errors.ts'
-import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts'
-import type { Broadcast, Broadcasts } from './broadcasts.ts'
-import { byApp, type By } from './by.ts'
+import type { Kysely } from 'kysely';
+import { z } from 'zod';
 
-const Time = z.iso.datetime()
-const Id = z.object({ id: z.uuid().describe('The ID of the broadcast.') })
-const segmentIds = z.array(z.uuid()).max(100)
+import type { ApiApp, ApiRequest, Database } from '@vocator/plugin-kit/server';
+
+import { refuse } from './api-errors.ts';
+import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts';
+import type { Broadcast, Broadcasts } from './broadcasts.ts';
+import { byApp, type By } from './by.ts';
+
+const Time = z.iso.datetime();
+const Id = z.object({ id: z.uuid().describe('The ID of the broadcast.') });
+const segmentIds = z.array(z.uuid()).max(100);
 
 const Segment = z.object({
   id: z.uuid(),
   name: z.string().nullable().describe('Empty when the segment is closed for the app.'),
-})
+});
 const Shown = z.object({
   id: z.uuid(),
   emailId: z.uuid().nullable().describe('Empty when someone deleted the email.'),
@@ -40,11 +42,13 @@ const Shown = z.object({
       ...{ failed: z.int(), held: z.int(), unclear: z.int() },
     })
     .describe('How many emails have each status.'),
-})
+});
 
 const NewBroadcast = z.strictObject({
   emailId: z.uuid().describe('A published email.'),
-  segments: segmentIds.min(1).describe('The IDs of the segments. Someone in more of them gets it once.'),
+  segments: segmentIds
+    .min(1)
+    .describe('The IDs of the segments. Someone in more of them gets it once.'),
   without: segmentIds.optional().describe('Nobody in one of these gets it.'),
   again: z
     .boolean()
@@ -54,10 +58,10 @@ const NewBroadcast = z.strictObject({
     .datetime({ offset: true })
     .optional()
     .describe('When it starts, at most a year from now. Without it, that is now.'),
-})
+});
 
-const emailId = '0199f200-1a2b-7c3d-8e4f-5a6b7c8d9e0f'
-const segment = { id: '0199f1d8-41c7-7b90-8f2e-6a5d4c3b2e19', name: 'Ceramics in Utrecht' }
+const emailId = '0199f200-1a2b-7c3d-8e4f-5a6b7c8d9e0f';
+const segment = { id: '0199f1d8-41c7-7b90-8f2e-6a5d4c3b2e19', name: 'Ceramics in Utrecht' };
 const example = {
   id: '0199f240-1c2d-7e3f-8a4b-5c6d7e8f9a0b',
   ...{ emailId, name: 'Open day', status: 'planned' as const, problem: null },
@@ -65,36 +69,42 @@ const example = {
   ...{ startAt: '2027-01-15T08:00:00.000Z', startedAt: null, endedAt: null },
   ...{ people: null, limited: 0 },
   counts: { waiting: 0, sending: 0, sent: 0, failed: 0, held: 0, unclear: 0 },
-}
+};
 const started = {
   ...{ ...example, status: 'sending' as const, startedAt: '2027-01-15T08:00:04.000Z', people: 120 },
   counts: { ...example.counts, waiting: 40, sent: 80 },
-}
+};
 
 /** Emails to everyone in segments. The command `email:send` sends them. */
 export const broadcastRequests = (tools: ApiTools): Record<string, ApiRequest> => {
-  const { broadcasts } = tools
+  const { broadcasts } = tools;
 
   async function readOne(db: Kysely<Database>, app: ApiApp, id: string) {
-    const [found] = await broadcasts!.read(app, { id }, db)
-    if (!found) throw refuse('no-broadcast')
-    return toShown(found)
+    const [found] = await broadcasts!.read(app, { id }, db);
+    if (!found) {
+      throw refuse('no-broadcast');
+    }
+    return toShown(found);
   }
 
   /** The address, and what differs between pausing, continuing and stopping. */
   const change = (
     way: 'pause' | 'continue' | 'stop',
-    { title, description, answer }: { title: string; description: string; answer: z.input<typeof Shown> },
+    {
+      title,
+      description,
+      answer,
+    }: { title: string; description: string; answer: z.input<typeof Shown> },
     apply: (broadcasts: Broadcasts, db: Kysely<Database>, by: By, id: string) => Promise<unknown>,
   ) =>
     apiRequest({
       ...{ method: 'POST', path: `/broadcasts/{id}/${way}`, permission: 'emails.broadcast' },
       ...{ title, description, status: 200, params: Id, answer: Shown, example: { answer } },
       async run({ app, db, address, params: { id } }) {
-        await apply(broadcasts!, db, byApp(app, address), id)
-        return readOne(db, app, id)
+        await apply(broadcasts!, db, byApp(app, address), id);
+        return readOne(db, app, id);
       },
-    })
+    });
 
   return {
     'broadcasts.list': apiRequest({
@@ -105,16 +115,16 @@ export const broadcastRequests = (tools: ApiTools): Record<string, ApiRequest> =
       answer: pageOf(Shown),
       example: { answer: { data: [example], next: null } },
       async run({ app, db, query: { after, emailId } }) {
-        const before = readCursor(after, z.tuple([z.iso.datetime(), z.uuid()]))
-        const which = { email: emailId, before, most: tools.pageSize + 1 }
-        const rows = await broadcasts!.read(app, which, db)
+        const before = readCursor(after, z.tuple([z.iso.datetime(), z.uuid()]));
+        const which = { email: emailId, before, most: tools.pageSize + 1 };
+        const rows = await broadcasts!.read(app, which, db);
         return tools.page(
           rows,
           '/broadcasts',
           { emailId },
           ({ exactly, id }) => [exactly, id],
           toShown,
-        )
+        );
       },
     }),
 
@@ -143,15 +153,15 @@ export const broadcastRequests = (tools: ApiTools): Record<string, ApiRequest> =
         answer: example,
       },
       async run({ app, db, address, body: { emailId, without = [], again = false, ...body } }) {
-        const id = crypto.randomUUID()
+        const id = crypto.randomUUID();
         const { language } = await db
           .selectFrom('apps')
           .select('language')
           .where('id', '=', app.id)
-          .executeTakeFirstOrThrow()
-        const wanted = { ...body, id, email: emailId, without, again, way: 'background' as const }
-        await broadcasts!.start(db, byApp(app, address), wanted, { name: app.name, language })
-        return readOne(db, app, id)
+          .executeTakeFirstOrThrow();
+        const wanted = { ...body, id, email: emailId, without, again, way: 'background' as const };
+        await broadcasts!.start(db, byApp(app, address), wanted, { name: app.name, language });
+        return readOne(db, app, id);
       },
     }),
 
@@ -187,19 +197,19 @@ export const broadcastRequests = (tools: ApiTools): Record<string, ApiRequest> =
       },
       ({ stop }, ...given) => stop(...given),
     ),
-  }
-}
+  };
+};
 
-const statuses = ['waiting', 'sending', 'sent', 'failed', 'held', 'unclear'] as const
-type Counts = Record<(typeof statuses)[number], number>
+const statuses = ['waiting', 'sending', 'sent', 'failed', 'held', 'unclear'] as const;
+type Counts = Record<(typeof statuses)[number], number>;
 
 function toShown(row: Broadcast): z.input<typeof Shown> {
-  const { id, emailId, name, status, problem, segments, without, again, limited, count } = row
+  const { id, emailId, name, status, problem, segments, without, again, limited, count } = row;
   return {
     ...{ id, emailId, name, status, problem, segments, without, again, limited },
     ...{ startedBy: row.userName, startAt: row.startAt.toISOString(), people: row.total },
     startedAt: row.startedAt?.toISOString() ?? null,
     endedAt: row.endedAt?.toISOString() ?? null,
     counts: Object.fromEntries(statuses.map((status) => [status, count[status] ?? 0])) as Counts,
-  }
+  };
 }

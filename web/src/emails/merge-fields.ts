@@ -1,9 +1,11 @@
-import { useApi, type MergeField } from '@vocator/plugin-kit/screen'
-import { useLanguage, useWords } from '@vocator/ui-kit'
-import { useMemo } from 'react'
-import type { MergeSource } from '../../../server/src/merge-sources.ts'
-import { useTranslated } from '../fields/use-fields.ts'
-import { emailWords } from './words.ts'
+import { useMemo } from 'react';
+
+import { useApi, type MergeField } from '@vocator/plugin-kit/screen';
+import { useLanguage, useWords } from '@vocator/ui-kit';
+
+import type { MergeSource } from '../../../server/src/merge-sources.ts';
+import { useTranslated } from '../fields/use-fields.ts';
+import { emailWords } from './words.ts';
 
 /**
  * Everything that an email can fill in, for `MergeFieldsContext`. Someone who comes from a campaign
@@ -19,9 +21,9 @@ export function useMergeSources({
       : campaign
         ? `/merge-sources?campaign=${encodeURIComponent(campaign)}`
         : '/merge-sources',
-  )
-  const { valueOf } = useWords(emailWords)
-  const { language } = useLanguage()
+  );
+  const { valueOf } = useWords(emailWords);
+  const { language } = useLanguage();
   const all = useMemo(
     () =>
       data?.flatMap((source) =>
@@ -34,17 +36,15 @@ export function useMergeSources({
         })),
       ),
     [data, language],
-  )
-  const translated = useTranslated(all)
+  );
+  const translated = useTranslated(all);
   const fields = useMemo(
     () =>
-      (translated ?? []).map(
-        ({ id, title, group, place }): MergeField => ({
-          label: id.endsWith('.value') ? valueOf(title) : title,
-          ...{ id, group, ...(place && { place }) },
-        }),
-      ),
+      (translated ?? []).map(({ id, title, group, place }): MergeField => ({
+        label: id.endsWith('.value') ? valueOf(title) : title,
+        ...{ id, group, ...(place && { place }) },
+      })),
     [translated, valueOf],
-  )
-  return { isLoading: state === 'loading', fields }
+  );
+  return { isLoading: state === 'loading', fields };
 }

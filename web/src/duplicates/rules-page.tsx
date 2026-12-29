@@ -6,8 +6,10 @@ import {
   PencilSimpleIcon,
   PlusIcon,
   TrashIcon,
-} from '@phosphor-icons/react'
-import { api, useUser } from '@vocator/plugin-kit/screen'
+} from '@phosphor-icons/react';
+import { useEffect, useState } from 'react';
+
+import { api, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -24,60 +26,63 @@ import {
   toast,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useEffect, useState } from 'react'
-import { fieldWords } from '../fields/words.ts'
-import { useQuickTask, useTask } from '../use-task.ts'
-import { WaitsFor } from '../waits-for.tsx'
-import { words } from '../words.ts'
-import { RuleForm } from './rule-form.tsx'
-import { useComparable, useRules, type DuplicateRule } from './use-duplicates.ts'
-import { duplicateWords } from './words.ts'
+} from '@vocator/ui-kit';
 
+import { fieldWords } from '../fields/words.ts';
+import { useQuickTask, useTask } from '../use-task.ts';
+import { WaitsFor } from '../waits-for.tsx';
+import { words } from '../words.ts';
+import { RuleForm } from './rule-form.tsx';
+import { useComparable, useRules, type DuplicateRule } from './use-duplicates.ts';
+import { duplicateWords } from './words.ts';
+
+/** The rules that find duplicates, in the order in which Vocator tries them. */
 export function DuplicateRulesPage() {
-  const text = useWords(duplicateWords)
-  const { may } = useUser()
-  const { number } = useLanguage()
-  const answer = useRules()
-  const { reload } = answer
-  const rules = answer.data?.rules ?? []
-  const fields = useComparable(answer.data?.fields)
-  const [open, setOpen] = useState<{ kind: 'edit' | 'delete'; id: string } | 'new'>()
-  const quickly = useQuickTask()
-  const close = () => setOpen(undefined)
-  const mayEdit = may('duplicates.edit')
+  const text = useWords(duplicateWords);
+  const { may } = useUser();
+  const { number } = useLanguage();
+  const answer = useRules();
+  const { reload } = answer;
+  const rules = answer.data?.rules ?? [];
+  const fields = useComparable(answer.data?.fields);
+  const [open, setOpen] = useState<{ kind: 'edit' | 'delete'; id: string } | 'new'>();
+  const quickly = useQuickTask();
+  const close = () => setOpen(undefined);
+  const mayEdit = may('duplicates.edit');
   // Isolated, so a title in another direction does not turn the sentence around it.
   const nameOf = (rule: DuplicateRule) =>
     rule.fields
       .map(
         ({ name }) => `\u2068${fields.find((field) => field.name === name)?.title ?? name}\u2069`,
       )
-      .join(' + ')
+      .join(' + ');
 
-  const isBusy = rules.some(({ checked, works }) => !checked && works)
+  const isBusy = rules.some(({ checked, works }) => !checked && works);
   useEffect(() => {
-    if (!isBusy) return
-    const timer = setInterval(reload, 3000)
-    return () => clearInterval(timer)
-  }, [isBusy, reload])
+    if (!isBusy) {
+      return;
+    }
+    const timer = setInterval(reload, 3000);
+    return () => clearInterval(timer);
+  }, [isBusy, reload]);
 
   const move = (rule: DuplicateRule, step: -1 | 1) =>
     quickly(async () => {
-      const ids = rules.map(({ id }) => id)
-      const place = ids.indexOf(rule.id) + step
-      ids.splice(place, 0, ...ids.splice(place - step, 1))
-      await api('/duplicates/rules/order', { method: 'PUT', json: { ids } })
-      reload()
-      toast({ title: text.moved(nameOf(rule), number(place + 1)) })
-    })
+      const ids = rules.map(({ id }) => id);
+      const place = ids.indexOf(rule.id) + step;
+      ids.splice(place, 0, ...ids.splice(place - step, 1));
+      await api('/duplicates/rules/order', { method: 'PUT', json: { ids } });
+      reload();
+      toast({ title: text.moved(nameOf(rule), number(place + 1)) });
+    });
 
   const add = mayEdit && (
     <Button icon={PlusIcon} onClick={() => setOpen('new')}>
       {text.newRule}
     </Button>
-  )
-  const chosen = typeof open === 'object' ? open : undefined
-  const rule = rules.find(({ id }) => id === chosen?.id)
+  );
+  const chosen = typeof open === 'object' ? open : undefined;
+  const rule = rules.find(({ id }) => id === chosen?.id);
   return (
     <Page title={text.title} intro={text.intro} actions={rules.length > 0 && add}>
       <Content {...answer}>
@@ -118,8 +123,8 @@ export function DuplicateRulesPage() {
           fields={fields}
           onClose={close}
           onSaved={() => {
-            close()
-            reload()
+            close();
+            reload();
           }}
         />
       )}
@@ -127,9 +132,10 @@ export function DuplicateRulesPage() {
         <DeleteRule rule={rule} name={nameOf(rule)} onClose={close} reload={reload} />
       )}
     </Page>
-  )
+  );
 }
 
+/** One rule in the list, with what it does and its menu. */
 function RuleLine({
   rule,
   name,
@@ -139,19 +145,19 @@ function RuleLine({
   onMove,
   onOpen,
 }: {
-  rule: DuplicateRule
-  name: string
+  rule: DuplicateRule;
+  name: string;
   /** Whether the command runs that compares the contacts with it. */
-  isChecking: boolean
-  isFirst: boolean
-  isLast: boolean
-  onMove: (step: -1 | 1) => void
-  onOpen: (kind: 'edit' | 'delete') => void
+  isChecking: boolean;
+  isFirst: boolean;
+  isLast: boolean;
+  onMove: (step: -1 | 1) => void;
+  onOpen: (kind: 'edit' | 'delete') => void;
 }) {
-  const text = useWords(duplicateWords)
-  const order = useWords(fieldWords)
-  const own = useWords(words)
-  const { may } = useUser()
+  const text = useWords(duplicateWords);
+  const order = useWords(fieldWords);
+  const own = useWords(words);
+  const { may } = useUser();
   const items = [
     ...(may('duplicates.edit')
       ? [
@@ -174,8 +180,8 @@ function RuleLine({
           },
         ]
       : []),
-  ]
-  const isFuzzy = rule.fields.some(({ match }) => match !== 'exact')
+  ];
+  const isFuzzy = rule.fields.some(({ match }) => match !== 'exact');
   return (
     <ListItem
       title={name}
@@ -205,7 +211,7 @@ function RuleLine({
         </span>
       }
     />
-  )
+  );
 }
 
 function DeleteRule({
@@ -214,14 +220,14 @@ function DeleteRule({
   onClose,
   reload,
 }: {
-  rule: DuplicateRule
-  name: string
-  onClose: () => void
-  reload: () => void
+  rule: DuplicateRule;
+  name: string;
+  onClose: () => void;
+  reload: () => void;
 }) {
-  const text = useWords(duplicateWords)
-  const own = useWords(words)
-  const { busy, run, problem } = useTask()
+  const text = useWords(duplicateWords);
+  const own = useWords(words);
+  const { busy, run, problem } = useTask();
   return (
     <DeleteDialog
       open
@@ -231,13 +237,15 @@ function DeleteRule({
       deleteLabel={text.delete}
       keepLabel={own.cancel}
       onDelete={async () => {
-        if (!(await run(() => api(`/duplicates/rules/${rule.id}`, { method: 'DELETE' })))) return
-        onClose()
-        reload()
-        toast({ title: text.deleted(name) })
+        if (!(await run(() => api(`/duplicates/rules/${rule.id}`, { method: 'DELETE' })))) {
+          return;
+        }
+        onClose();
+        reload();
+        toast({ title: text.deleted(name) });
       }}
     >
       {problem ?? text.deleteText}
     </DeleteDialog>
-  )
+  );
 }

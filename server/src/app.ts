@@ -1,5 +1,9 @@
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+
+import express, { type ErrorRequestHandler, type RequestHandler, type Response } from 'express';
+import { sql, type Kysely } from 'kysely';
+
 import type {
   AttentionRow,
   CampaignStep,
@@ -18,72 +22,73 @@ import type {
   MailProvider,
   MergeValues,
   SpamCheck,
-} from '@vocator/plugin-kit/server'
-import express, { type ErrorRequestHandler, type RequestHandler, type Response } from 'express'
-import { sql, type Kysely } from 'kysely'
-import { record, recordPlugins } from './activity.ts'
-import { activityRouter } from './activity-routes.ts'
-import { tellAboutApps } from './app-notices.ts'
-import { appsRouter } from './apps.ts'
-import { addressesRouter, createAddresses } from './addresses.ts'
-import { createAuth } from './auth.ts'
-import { addPluginField, contactFieldsRouter, type FieldTypes } from './contact-fields.ts'
-import { addEvent } from './contact-events.ts'
-import { commandsRouter } from './commands-routes.ts'
-import { contactsRouter, contactWasActive, currentId } from './contacts.ts'
-import { createDashboard, type Source } from './dashboard.ts'
-import { coreAttention, coreParts } from './dashboard-parts.ts'
-import { campaignsRouter, startSources } from './campaigns.ts'
-import { createCampaignRuns } from './campaign-runs.ts'
-import { toPluginStart, type PluginStarts } from './campaign-plugin-starts.ts'
-import { createCampaignSteps } from './campaign-steps.ts'
-import { createStepRuns } from './campaign-work.ts'
-import { openCountry } from './default-country.ts'
-import { findTxt as askDns, type FindTxt } from './dns.ts'
-import { createDomainCheck } from './domain-check.ts'
-import { createBounces } from './bounces.ts'
-import { createMailboxes } from './bounce-mailbox.ts'
-import { createBroadcasts } from './broadcasts.ts'
-import { createBulkChanges, type ContactActions } from './bulk-changes.ts'
-import { checkFew, checkSomeContacts, type PluginWays, type Way } from './duplicates.ts'
-import { duplicatesRouter } from './duplicates-routes.ts'
-import { saveContact } from './save-contact.ts'
-import { emailRequestsRouter, ownEmailRequestRouter } from './email-requests.ts'
-import { emailsRouter } from './emails.ts'
-import { exportRouter, type ExportFormats } from './export-contacts.ts'
-import { createFormActions } from './form-actions.ts'
-import { createFormCounts } from './form-counts.ts'
-import { createEntryWork, entriesRouter } from './form-entries.ts'
-import { createPluginQuestions } from './form-questions.ts'
-import { formPreviewRouter, publicFormsRouter } from './form-routes.ts'
-import { createSpamChecks, createVisits } from './form-visits.ts'
-import { openFormWebsites } from './form-websites.ts'
-import { openAllowedHosts } from './allowed-hosts.ts'
-import { sendOutgoing } from './outgoing.ts'
-import { formsRouter } from './forms.ts'
-import { forSearchEngines, notFoundPage, pagesRouter, publicPages } from './pages.ts'
-import { createImportWork } from './import-work.ts'
-import { importsRouter, type ImportSources } from './imports.ts'
-import { mergeRouter, type Movers } from './merge-contacts.ts'
-import { generalRouter } from './general.ts'
-import { mergeSourcesRouter } from './merge-sources.ts'
-import { createRedirects, isPage } from './redirects.ts'
-import { migrate } from './database.ts'
-import { fail } from './errors.ts'
-import { checkAnswers, refuseOpenRoutes } from './guards.ts'
-import { securityHeaders } from './headers.ts'
-import { createMail, openMailSettings, type MailSender, type SendMail } from './mail.ts'
-import { pluginProvider } from './mail-providers.ts'
-import { mailReportsRouter, openReportAddress } from './mail-reports.ts'
-import { mailRouter } from './mail-routes.ts'
-import { connectRouter, oauthPlaces, tokenRouter } from './oauth.ts'
-import { adminOnly, createAllow, listPermissions } from './permissions.ts'
-import { patternsRouter } from './patterns.ts'
-import { createPublicApi } from './public-api.ts'
-import { mediaRouter, picturesRouter } from './pictures.ts'
-import { pluginPath } from './page-plugins.ts'
-import { createPluginBlocks } from './plugin-blocks.ts'
-import { retirePluginThemes, savePluginThemes } from './plugin-themes.ts'
+} from '@vocator/plugin-kit/server';
+
+import { activityRouter } from './activity-routes.ts';
+import { record, recordPlugins } from './activity.ts';
+import { addressesRouter, createAddresses } from './addresses.ts';
+import { openAllowedHosts } from './allowed-hosts.ts';
+import { tellAboutApps } from './app-notices.ts';
+import { appsRouter } from './apps.ts';
+import { createAuth } from './auth.ts';
+import { createMailboxes } from './bounce-mailbox.ts';
+import { createBounces } from './bounces.ts';
+import { createBroadcasts } from './broadcasts.ts';
+import { createBulkChanges, type ContactActions } from './bulk-changes.ts';
+import { toPluginStart, type PluginStarts } from './campaign-plugin-starts.ts';
+import { createCampaignRuns } from './campaign-runs.ts';
+import { createCampaignSteps } from './campaign-steps.ts';
+import { createStepRuns } from './campaign-work.ts';
+import { campaignsRouter, startSources } from './campaigns.ts';
+import { commandsRouter } from './commands-routes.ts';
+import { addEvent } from './contact-events.ts';
+import { addPluginField, contactFieldsRouter, type FieldTypes } from './contact-fields.ts';
+import { contactsRouter, contactWasActive, currentId } from './contacts.ts';
+import { coreAttention, coreParts } from './dashboard-parts.ts';
+import { createDashboard, type Source } from './dashboard.ts';
+import { migrate } from './database.ts';
+import { openCountry } from './default-country.ts';
+import { findTxt as askDns, type FindTxt } from './dns.ts';
+import { createDomainCheck } from './domain-check.ts';
+import { duplicatesRouter } from './duplicates-routes.ts';
+import { checkFew, checkSomeContacts, type PluginWays, type Way } from './duplicates.ts';
+import { createEmailClicks } from './email-clicks.ts';
+import { openFollowing } from './email-following.ts';
+import { openLimit } from './email-limit.ts';
+import { createPacer, openPace } from './email-pace.ts';
+import { emailRequestsRouter, ownEmailRequestRouter } from './email-requests.ts';
+import { emailResultsRouter } from './email-results.ts';
+import { emailsRouter } from './emails.ts';
+import { fail } from './errors.ts';
+import { exportRouter, type ExportFormats } from './export-contacts.ts';
+import { createFormActions } from './form-actions.ts';
+import { createFormCounts } from './form-counts.ts';
+import { createEntryWork, entriesRouter } from './form-entries.ts';
+import { createPluginQuestions } from './form-questions.ts';
+import { formPreviewRouter, publicFormsRouter } from './form-routes.ts';
+import { createSpamChecks, createVisits } from './form-visits.ts';
+import { openFormWebsites } from './form-websites.ts';
+import { formsRouter } from './forms.ts';
+import { generalRouter } from './general.ts';
+import { checkAnswers, refuseOpenRoutes } from './guards.ts';
+import { securityHeaders } from './headers.ts';
+import { createImportWork } from './import-work.ts';
+import { importsRouter, type ImportSources } from './imports.ts';
+import { pluginProvider } from './mail-providers.ts';
+import { mailReportsRouter, openReportAddress } from './mail-reports.ts';
+import { mailRouter } from './mail-routes.ts';
+import { createMail, openMailSettings, type MailSender, type SendMail } from './mail.ts';
+import { mergeRouter, type Movers } from './merge-contacts.ts';
+import { mergeSourcesRouter } from './merge-sources.ts';
+import { connectRouter, oauthPlaces, tokenRouter } from './oauth.ts';
+import { sendOutgoing } from './outgoing.ts';
+import { pluginPath } from './page-plugins.ts';
+import { forSearchEngines, notFoundPage, pagesRouter, publicPages } from './pages.ts';
+import { patternsRouter } from './patterns.ts';
+import { adminOnly, createAllow, listPermissions } from './permissions.ts';
+import { mediaRouter, picturesRouter } from './pictures.ts';
+import { createPluginBlocks } from './plugin-blocks.ts';
+import { retirePluginThemes, savePluginThemes } from './plugin-themes.ts';
 import {
   importServerPart,
   listPlugins,
@@ -101,87 +106,89 @@ import {
   type PluginPart,
   type PluginQuestionInfo,
   type PluginSpamCheck,
-} from './plugins.ts'
-import { readPluginPattern, type ReadyPattern } from './ready-patterns.ts'
-import { rolesRouter } from './roles.ts'
-import type { PluginRules } from './rule-query.ts'
-import { createVault, useNewestSecret } from './secrets.ts'
-import { securityRouter } from './security.ts'
-import { segmentsRouter } from './segments.ts'
-import { createEmailClicks } from './email-clicks.ts'
-import { openFollowing } from './email-following.ts'
-import { openLimit } from './email-limit.ts'
-import { createPacer, openPace } from './email-pace.ts'
-import { emailResultsRouter } from './email-results.ts'
-import { createSending } from './sending.ts'
-import { openUnsubscribeLines } from './unsubscribe-line.ts'
-import { unsubscribeRouter } from './unsubscribe-page.ts'
-import { setContactable } from './unsubscribing.ts'
-import { sentEmailsRouter, viewRouter } from './sent-emails.ts'
-import { templatesRouter, themesRouter } from './themes.ts'
-import { createSettings, type Env } from './settings.ts'
-import { timelineRouter } from './timeline.ts'
-import { openTimeZone } from './time-zone.ts'
-import { usersRouter } from './users.ts'
-import { trustProxy } from './visitor.ts'
+} from './plugins.ts';
+import { createPublicApi } from './public-api.ts';
+import { readPluginPattern, type ReadyPattern } from './ready-patterns.ts';
+import { createRedirects, isPage } from './redirects.ts';
+import { rolesRouter } from './roles.ts';
+import type { PluginRules } from './rule-query.ts';
+import { saveContact } from './save-contact.ts';
+import { createVault, useNewestSecret } from './secrets.ts';
+import { securityRouter } from './security.ts';
+import { segmentsRouter } from './segments.ts';
+import { createSending } from './sending.ts';
+import { sentEmailsRouter, viewRouter } from './sent-emails.ts';
+import { createSettings, type Env } from './settings.ts';
+import { templatesRouter, themesRouter } from './themes.ts';
+import { openTimeZone } from './time-zone.ts';
+import { timelineRouter } from './timeline.ts';
+import { openUnsubscribeLines } from './unsubscribe-line.ts';
+import { unsubscribeRouter } from './unsubscribe-page.ts';
+import { setContactable } from './unsubscribing.ts';
+import { usersRouter } from './users.ts';
+import { trustProxy } from './visitor.ts';
 
 interface Options {
-  db: Kysely<Database>
+  db: Kysely<Database>;
   /** The address people open Vocator at. */
-  publicUrl: string
+  publicUrl: string;
   /** Signs the login cookies. */
-  secret: string
+  secret: string;
   /** What the names of the cookies start with. */
-  cookiePrefix?: string
+  cookiePrefix?: string;
   /** What is in .env. It wins from what administrators set in Vocator. */
-  env?: Env
+  env?: Env;
   /** For when no mail server is set, in .env or in Vocator. */
-  sendMail?: SendMail
+  sendMail?: SendMail;
   /** Who the emails of `sendMail` come from. */
-  sender?: MailSender
+  sender?: MailSender;
   /** Sees every request first. */
-  log?: RequestHandler
-  pluginsDir: string
-  webDir: string
+  log?: RequestHandler;
+  pluginsDir: string;
+  webDir: string;
   /** After how many days an entry of the activity log is deleted. */
-  activityDays: number
+  activityDays: number;
   /** Gets the rules for segments of every plugin that starts. */
-  rules?: PluginRules
+  rules?: PluginRules;
   /** How long Vocator waits before it believes that a person clicked, in milliseconds. */
-  clickPatience?: number
+  clickPatience?: number;
   /** Looks in the DNS. */
-  findTxt?: FindTxt
+  findTxt?: FindTxt;
 }
 
 /** What the browser gets to know about a plugin. */
 interface PluginInfo {
-  packageName: string
-  version: string
-  id: string
-  title: string
-  titles: Record<string, string>
-  description: string
-  permissions: string[]
-  menu: PluginMenu
-  blocks: PluginEditorBlock[]
-  questions: PluginQuestionInfo[]
-  campaignSteps: PluginBlockInfo[]
-  campaignStarts: PluginCampaignStart[]
-  spamChecks: PluginSpamCheck[]
-  parts: PluginPart[]
-  fieldTypes: PluginFieldType[]
-  comparisons: PluginComparison[]
-  importSources: PluginImportSource[]
-  contactEvents: PluginContactEvent[]
+  packageName: string;
+  version: string;
+  id: string;
+  title: string;
+  titles: Record<string, string>;
+  description: string;
+  permissions: string[];
+  menu: PluginMenu;
+  blocks: PluginEditorBlock[];
+  questions: PluginQuestionInfo[];
+  campaignSteps: PluginBlockInfo[];
+  campaignStarts: PluginCampaignStart[];
+  spamChecks: PluginSpamCheck[];
+  parts: PluginPart[];
+  fieldTypes: PluginFieldType[];
+  comparisons: PluginComparison[];
+  importSources: PluginImportSource[];
+  contactEvents: PluginContactEvent[];
   /** What someone can do with many contacts at once. */
-  contactActions: PluginContactAction[]
-  formActions: PluginFormAction[]
-  exportFormats: PluginExportFormat[]
-  error: string | null
-  screen: string | null
-  style: string | null
+  contactActions: PluginContactAction[];
+  formActions: PluginFormAction[];
+  exportFormats: PluginExportFormat[];
+  error: string | null;
+  screen: string | null;
+  style: string | null;
 }
 
+/**
+ * Puts the whole server together: the settings, the plugins, the work in the background and all
+ * routes.
+ */
 export async function createApp({
   db,
   publicUrl,
@@ -198,68 +205,70 @@ export async function createApp({
   clickPatience,
   findTxt = askDns,
 }: Options) {
-  const vault = createVault(secret)
-  const settings = createSettings(db, vault, env)
-  const country = openCountry(settings)
-  const mailSettings = openMailSettings(settings, db)
-  const timeZone = openTimeZone(settings)
-  const formWebsites = openFormWebsites(settings)
-  const allowedHosts = openAllowedHosts(settings)
-  const pace = openPace(settings)
-  const following = openFollowing(settings)
-  const limit = openLimit(settings, timeZone.current)
-  const { groups: unsubscribeLines, lineFor } = openUnsubscribeLines(settings, country)
-  const mail = createMail(mailSettings, sendMail, sender)
-  const auth = createAuth({ db, publicUrl, secret, mail, cookiePrefix })
-  await useNewestSecret(db, vault)
-  const app = express()
-  app.disable('x-powered-by')
-  app.set('trust proxy', trustProxy)
-  if (log) app.use(log)
-  app.use(securityHeaders(publicUrl, webDir))
+  const vault = createVault(secret);
+  const settings = createSettings(db, vault, env);
+  const country = openCountry(settings);
+  const mailSettings = openMailSettings(settings, db);
+  const timeZone = openTimeZone(settings);
+  const formWebsites = openFormWebsites(settings);
+  const allowedHosts = openAllowedHosts(settings);
+  const pace = openPace(settings);
+  const following = openFollowing(settings);
+  const limit = openLimit(settings, timeZone.current);
+  const { groups: unsubscribeLines, lineFor } = openUnsubscribeLines(settings, country);
+  const mail = createMail(mailSettings, sendMail, sender);
+  const auth = createAuth({ db, publicUrl, secret, mail, cookiePrefix });
+  await useNewestSecret(db, vault);
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', trustProxy);
+  if (log) {
+    app.use(log);
+  }
+  app.use(securityHeaders(publicUrl, webDir));
 
   // Something new outside these that needs the address of the visitor has to be added here.
-  const addresses = createAddresses(db)
-  app.use(['/auth', '/api', '/e'], addresses.findVisitor)
+  const addresses = createAddresses(db);
+  app.use(['/auth', '/api', '/e'], addresses.findVisitor);
   // Before everything under /auth, so there is no way around it.
-  app.use('/auth', addresses.keepOut)
+  app.use('/auth', addresses.keepOut);
 
   // The pictures in emails. Everyone who gets an email has to see them, from any address.
-  app.use('/media', mediaRouter(db))
+  app.use('/media', mediaRouter(db));
   // An email in the browser, for who got it. Only the link in that email leads there.
-  app.use('/v', viewRouter(db, publicUrl))
+  app.use('/v', viewRouter(db, publicUrl));
   // Where the links in emails go, which count clicks. A colleague is someone who is logged in here.
   const emailClicks = createEmailClicks({
     ...{ db, publicUrl },
     isColleague: async (request, response) =>
       Boolean(request.headers.cookie && (await auth.findUser(request, response)).user),
     patience: clickPatience,
-  })
-  app.use('/r', emailClicks.router)
-  app.use('/unsubscribe', unsubscribeRouter(db))
+  });
+  app.use('/r', emailClicks.router);
+  app.use('/unsubscribe', unsubscribeRouter(db));
   // Where mail services tell what happened to an email. The address has a secret in it.
-  const bounces = createBounces(db)
+  const bounces = createBounces(db);
   const mailboxes = createMailboxes({
     ...{ db, settings: mailSettings, bounces, patience: clickPatience },
-  })
-  const reportAddress = openReportAddress(settings, publicUrl)
+  });
+  const reportAddress = openReportAddress(settings, publicUrl);
   app.use(
     '/webhooks/mail',
     mailReportsRouter({
       ...{ db, settings: mailSettings, address: reportAddress, bounces },
       patience: clickPatience,
     }),
-  )
+  );
 
   // Browsers say which site a change comes from. Refuse other sites, which could abuse a login.
-  const { origin } = new URL(publicUrl)
+  const { origin } = new URL(publicUrl);
   app.use('/auth/api', (request, _response, next) => {
-    const from = request.headers.origin
+    const from = request.headers.origin;
     if (from && from !== origin && !['GET', 'HEAD'].includes(request.method)) {
-      throw fail(403, `Open Vocator at ${publicUrl}. To use another address, set PUBLIC_URL.`)
+      throw fail(403, `Open Vocator at ${publicUrl}. To use another address, set PUBLIC_URL.`);
     }
-    next()
-  })
+    next();
+  });
 
   // Only these parts of Better Auth are open. There is no way to sign up.
   app.post(
@@ -275,209 +284,243 @@ export async function createApp({
       '/auth/api/auth/passkey/verify-authentication',
     ],
     auth.handler,
-  )
-  app.get('/auth/api/auth/passkey/generate-authenticate-options', auth.handler)
-  app.post('/auth/api/auth/change-password', auth.requireLogin, auth.changePassword)
+  );
+  app.get('/auth/api/auth/passkey/generate-authenticate-options', auth.handler);
+  app.post('/auth/api/auth/change-password', auth.requireLogin, auth.changePassword);
   // These can be long. This comes first, because the other one refuses it.
   const long = ['emails', 'patterns', 'forms', 'pages', 'campaigns'].map(
     (name) => `/auth/api/${name}`,
-  )
-  app.use(long, express.json({ limit: '2mb' }))
-  app.use('/auth/api', express.json())
+  );
+  app.use(long, express.json({ limit: '2mb' }));
+  app.use('/auth/api', express.json());
 
   // Apps get their tokens here, from any address. They prove who they are with a code and a secret.
-  app.use('/api/oauth', tokenRouter({ db, auth, publicUrl }))
+  app.use('/api/oauth', tokenRouter({ db, auth, publicUrl }));
   app.get('/.well-known/oauth-authorization-server', (_request, response) => {
-    response.json(oauthPlaces(publicUrl))
-  })
+    response.json(oauthPlaces(publicUrl));
+  });
 
   app.get('/api/health', async (_request, response) => {
-    await sql`select 1`.execute(db)
-    response.json({ status: 'ok' })
-  })
+    await sql`select 1`.execute(db);
+    response.json({ status: 'ok' });
+  });
 
   // The first thing a browser asks: who am I?
   app.get('/auth/api/session', async (request, response) => {
-    const { user, settingUp = null, mode = null } = await auth.findUser(request, response)
-    const needsSetup = !user && !settingUp && !(await auth.hasUsers())
+    const { user, settingUp = null, mode = null } = await auth.findUser(request, response);
+    const needsSetup = !user && !settingUp && !(await auth.hasUsers());
     response.json({
       user,
       settingUp,
       mode,
       needsSetup,
       canEmail: await mail.canSend(),
-    })
-  })
+    });
+  });
 
   // For the first visitor of a new Vocator. It refuses everyone after the first user.
-  app.post('/auth/api/setup', auth.setUp)
+  app.post('/auth/api/setup', auth.setUp);
 
   // For people with a link to choose a password. They are not logged in yet.
-  app.post('/auth/api/link', auth.showLink)
-  app.post('/auth/api/link/use', auth.usePasswordLink)
+  app.post('/auth/api/link', auth.showLink);
+  app.post('/auth/api/link/use', auth.usePasswordLink);
 
   // An administrator without a second step can only use these, to set one up.
-  app.post('/auth/api/session/confirm', auth.requirePerson, auth.confirmPassword)
+  app.post('/auth/api/session/confirm', auth.requirePerson, auth.confirmPassword);
   const security = securityRouter({
     ...{ db, auth, vault, mail },
     allow: createAllow([]),
-  })
-  refuseOpenRoutes(security)
-  app.use('/auth/api/security', auth.requirePerson, checkAnswers, security)
+  });
+  refuseOpenRoutes(security);
+  app.use('/auth/api/security', auth.requirePerson, checkAnswers, security);
 
   // Everything below is only for people who are logged in. Each route in `api` also says who of them
   // may use it, or Vocator does not start.
-  const api = express.Router()
-  app.use('/auth/api', auth.requireLogin, checkAnswers, api)
-  app.use('/auth/plugin-files', auth.requireLogin)
+  const api = express.Router();
+  app.use('/auth/api', auth.requireLogin, checkAnswers, api);
+  app.use('/auth/plugin-files', auth.requireLogin);
 
-  const installed = listPlugins(pluginsDir)
-  await recordPlugins(db, installed)
-  await retirePluginThemes(db, installed)
-  const groups = listPermissions(installed)
-  const allow = createAllow(groups)
-  api.put('/account', allow('signed-in'), auth.changeAccount)
-  api.put('/account/mode', allow('signed-in'), auth.changeMode)
-  api.use('/account/email-request', ownEmailRequestRouter({ db, auth, allow, mail, publicUrl }))
-  api.use('/users/email-requests', emailRequestsRouter({ db, auth, allow }))
-  api.use('/users', usersRouter({ db, auth, allow, mail }))
+  const installed = listPlugins(pluginsDir);
+  await recordPlugins(db, installed);
+  await retirePluginThemes(db, installed);
+  const groups = listPermissions(installed);
+  const allow = createAllow(groups);
+  api.put('/account', allow('signed-in'), auth.changeAccount);
+  api.put('/account/mode', allow('signed-in'), auth.changeMode);
+  api.use('/account/email-request', ownEmailRequestRouter({ db, auth, allow, mail, publicUrl }));
+  api.use('/users/email-requests', emailRequestsRouter({ db, auth, allow }));
+  api.use('/users', usersRouter({ db, auth, allow, mail }));
   // Plugins start later, and add their types of fields then.
-  const fieldTypes: FieldTypes = new Map()
-  const ways: PluginWays = new Map()
-  const zone = timeZone.current
-  const actions: ContactActions = new Map()
-  const { confirmChanges } = auth
+  const fieldTypes: FieldTypes = new Map();
+  const ways: PluginWays = new Map();
+  const zone = timeZone.current;
+  const actions: ContactActions = new Map();
+  const { confirmChanges } = auth;
   /** The change itself is saved by then, so a mistake here only means that `duplicate:find` does it. */
   const checkNow = async () =>
     checkFew(db, ways, await country.current()).catch((error) =>
       console.error('Could not look for duplicate contacts.', error),
-    )
+    );
   const bulk = createBulkChanges({
     ...{ db, allow, confirmChanges, rules, timeZone: zone, actions, checkFew: checkNow },
     addToCampaign: async (db, campaign, who) =>
       (await campaigns.startByHand(db, campaign, who)).filter((result) =>
         ['started', 'kept'].includes(result),
       ).length,
-  })
-  api.use('/contacts/bulk', bulk.router)
-  const formats: ExportFormats = new Map()
+  });
+  api.use('/contacts/bulk', bulk.router);
+  const formats: ExportFormats = new Map();
   api.use(
     '/contacts/export',
     exportRouter({ db, allow, confirmChanges, rules, timeZone: zone, formats }),
-  )
-  api.use('/contacts', contactsRouter({ db, allow, fieldTypes, ways, rules, timeZone: zone }))
-  api.use('/duplicates', duplicatesRouter({ db, allow, ways, country: country.current, checkFew: checkNow }))
-  api.use('/contacts', timelineRouter({ db, allow, rules }))
-  const movers: Movers = new Map()
-  api.use('/contacts', mergeRouter({ db, allow, ways, movers, rules }))
-  const importSources: ImportSources = new Map()
-  const imports = createImportWork(db, { fieldTypes, ways, rules, mail, publicUrl })
-  api.use('/imports', importsRouter({ db, allow, sources: importSources, work: imports, rules }))
-  api.use('/contact-fields', contactFieldsRouter({ db, allow, fieldTypes, checkFew: checkNow }))
-  api.use('/segments', segmentsRouter({ db, allow, rules, timeZone: timeZone.current }))
+  );
+  api.use('/contacts', contactsRouter({ db, allow, fieldTypes, ways, rules, timeZone: zone }));
+  api.use(
+    '/duplicates',
+    duplicatesRouter({ db, allow, ways, country: country.current, checkFew: checkNow }),
+  );
+  api.use('/contacts', timelineRouter({ db, allow, rules }));
+  const movers: Movers = new Map();
+  api.use('/contacts', mergeRouter({ db, allow, ways, movers, rules }));
+  const importSources: ImportSources = new Map();
+  const imports = createImportWork(db, { fieldTypes, ways, rules, mail, publicUrl });
+  api.use('/imports', importsRouter({ db, allow, sources: importSources, work: imports, rules }));
+  api.use('/contact-fields', contactFieldsRouter({ db, allow, fieldTypes, checkFew: checkNow }));
+  api.use('/segments', segmentsRouter({ db, allow, rules, timeZone: timeZone.current }));
   // Plugins start later, and add their blocks then.
-  const maker = { publicUrl, plugins: createPluginBlocks() }
-  api.use('/emails', emailsRouter({ db, allow, maker, mail, timeZone: zone, lineFor, following: following.current }))
-  api.use('/emails', emailResultsRouter({ db, allow, timeZone: zone }))
-  const pacer = createPacer(db, pace.current)
+  const maker = { publicUrl, plugins: createPluginBlocks() };
+  api.use(
+    '/emails',
+    emailsRouter({ db, allow, maker, mail, timeZone: zone, lineFor, following: following.current }),
+  );
+  api.use('/emails', emailResultsRouter({ db, allow, timeZone: zone }));
+  const pacer = createPacer(db, pace.current);
   const sending = createSending({
     ...{ db, maker, mail, timeZone: zone, lineFor, pacer, bounces },
     ...{ following: following.current, limit: limit.today },
-  })
+  });
   const broadcasts = createBroadcasts({
     ...{ db, allow, rules, mail, sending, bounces, publicUrl },
     ...{ pace: pace.current, limit: limit.today },
-  })
-  api.use('/broadcasts', broadcasts.router)
-  api.use('/contacts', sentEmailsRouter({ db, allow, mail, sending, publicUrl }))
-  api.use('/patterns', patternsRouter({ db, allow, maker }))
-  const questions = createPluginQuestions()
-  const spamChecks = createSpamChecks()
+  });
+  api.use('/broadcasts', broadcasts.router);
+  api.use('/contacts', sentEmailsRouter({ db, allow, mail, sending, publicUrl }));
+  api.use('/patterns', patternsRouter({ db, allow, maker }));
+  const questions = createPluginQuestions();
+  const spamChecks = createSpamChecks();
   // Plugins start later, and add their steps then.
   const steps = createCampaignSteps(
     createStepRuns({
       ...{ sending, rules, timeZone: zone, fieldTypes, ways, maker, mail, publicUrl },
       ...{ vault, hosts: allowedHosts.current },
     }),
-  )
-  const starts: PluginStarts = new Map()
+  );
+  const starts: PluginStarts = new Map();
   const campaigns = createCampaignRuns({
     ...{ db, steps, starts, rules, timeZone: zone, mail, publicUrl },
-  })
-  const counts = createFormCounts(db, zone)
-  const formActions = createFormActions({ db, mail, sending, publicUrl, rules, timeZone: zone })
+  });
+  const counts = createFormCounts(db, zone);
+  const formActions = createFormActions({ db, mail, sending, publicUrl, rules, timeZone: zone });
   const entries = createEntryWork({
     ...{ db, fieldTypes, ways, questions, counts, actions: formActions, checkFew: checkNow },
     startCampaigns: campaigns.startWithForm,
     ...{ startSpam: campaigns.startWithSpam, endSpam: campaigns.endSpam },
-  })
-  api.use('/forms', formsRouter({
-    ...{ db, allow, questions, counts, actions: formActions, publicUrl },
-    websites: formWebsites.current,
-  }))
-  api.use('/forms', formPreviewRouter({ db, allow, questions }))
-  api.use('/forms', entriesRouter({ db, allow, work: entries, confirmChanges, timeZone: zone }))
+  });
+  api.use(
+    '/forms',
+    formsRouter({
+      ...{ db, allow, questions, counts, actions: formActions, publicUrl },
+      websites: formWebsites.current,
+    }),
+  );
+  api.use('/forms', formPreviewRouter({ db, allow, questions }));
+  api.use('/forms', entriesRouter({ db, allow, work: entries, confirmChanges, timeZone: zone }));
   // For visitors of websites, so everyone can open what is under /e, from any address.
-  const visits = createVisits(secret)
-  app.use('/e', publicFormsRouter({
+  const visits = createVisits(secret);
+  app.use(
+    '/e',
+    publicFormsRouter({
       ...{ db, visits, counts, questions, spamChecks, websites: formWebsites.current, publicUrl },
       work: entries,
-    }))
-  api.use('/pages', pagesRouter({ db, allow, maker, timeZone: zone }))
-  api.use('/campaigns', campaignsRouter({
-    ...{ db, allow, steps, starts, questions, rules, timeZone: zone },
-    ...{ runs: campaigns, maker, mail, lineFor, following: following.current },
-    ...{ vault, hosts: allowedHosts.current },
-  }))
-  api.use('/merge-sources', mergeSourcesRouter(db, maker.plugins.sources, (id) => startSources(db, questions, starts, id)))
-  api.use('/pictures', picturesRouter({ db, allow }))
-  api.use('/themes', themesRouter({ db, allow, plugins: installed }))
-  api.use('/templates', templatesRouter({ db, allow, maker }))
-  api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups))
-  api.use('/addresses', adminOnly, auth.confirmChanges, addressesRouter(db, addresses))
-  api.use('/commands', commandsRouter(db, allow))
-  const domains = createDomainCheck({ db, allow, settings, mail: mailSettings, findTxt })
+    }),
+  );
+  api.use('/pages', pagesRouter({ db, allow, maker, timeZone: zone }));
+  api.use(
+    '/campaigns',
+    campaignsRouter({
+      ...{ db, allow, steps, starts, questions, rules, timeZone: zone },
+      ...{ runs: campaigns, maker, mail, lineFor, following: following.current },
+      ...{ vault, hosts: allowedHosts.current },
+    }),
+  );
+  api.use(
+    '/merge-sources',
+    mergeSourcesRouter(db, maker.plugins.sources, (id) => startSources(db, questions, starts, id)),
+  );
+  api.use('/pictures', picturesRouter({ db, allow }));
+  api.use('/themes', themesRouter({ db, allow, plugins: installed }));
+  api.use('/templates', templatesRouter({ db, allow, maker }));
+  api.use('/roles', adminOnly, auth.confirmChanges, rolesRouter(db, groups));
+  api.use('/addresses', adminOnly, auth.confirmChanges, addressesRouter(db, addresses));
+  api.use('/commands', commandsRouter(db, allow));
+  const domains = createDomainCheck({ db, allow, settings, mail: mailSettings, findTxt });
   // Plugins start later, and add their parts then.
   const dashboard = createDashboard({
     ...{ db, allow, timeZone: zone },
     ...{ parts: coreParts(activityDays, installed), attention: coreAttention(domains) },
-  })
-  api.use('/dashboard', dashboard.router)
+  });
+  api.use('/dashboard', dashboard.router);
   // Plugins start later, and add their requests then.
   const publicApi = createPublicApi({
     ...{ db, groups, publicUrl, fieldTypes, ways, rules },
     ...{ country: country.current, checkFew: checkNow, plugins: maker.plugins, activityDays },
     ...{ auth, mail, sending, broadcasts, questions, entries, campaigns },
-  })
-  api.use('/connect', connectRouter({ db, auth, allow, groups, publicUrl }))
-  api.use('/apps', appsRouter({ db, allow, confirmChanges, groups, publicApi, publicUrl, timeZone: zone }))
+  });
+  api.use('/connect', connectRouter({ db, auth, allow, groups, publicUrl }));
+  api.use(
+    '/apps',
+    appsRouter({ db, allow, confirmChanges, groups, publicApi, publicUrl, timeZone: zone }),
+  );
   api.use(
     '/general',
     generalRouter({
       ...{ db, allow, timeZone, country, formWebsites, allowedHosts, unsubscribeLines },
       checkFew: checkNow,
     }),
-  )
+  );
   api.use(
     '/mail',
     mailRouter({
-      ...{ db, auth, allow, settings: mailSettings, pace, following, limit, reportAddress, domains, mailboxes },
+      ...{
+        db,
+        auth,
+        allow,
+        settings: mailSettings,
+        pace,
+        following,
+        limit,
+        reportAddress,
+        domains,
+        mailboxes,
+      },
     }),
-  )
+  );
   api.use(
     '/activity',
     activityRouter({ db, allow, groups, plugins: installed, days: activityDays }),
-  )
+  );
 
-  const plugins: PluginInfo[] = []
+  const plugins: PluginInfo[] = [];
   // Everyone needs the plugins for the menu. What went wrong with one is not for everyone.
   api.get('/plugins', allow('signed-in'), ({ user }, response) => {
-    if (user.may('plugins.view')) return void response.json(plugins)
+    if (user.may('plugins.view')) {
+      return void response.json(plugins);
+    }
     response.json(
       plugins.map((plugin) => ({ ...plugin, error: plugin.error && 'It did not start.' })),
-    )
-  })
-  refuseOpenRoutes(api)
+    );
+  });
+  refuseOpenRoutes(api);
 
   for (const plugin of installed) {
     const {
@@ -509,42 +552,43 @@ export async function createApp({
       serverFile,
       screenDir,
       pageDir,
-    } = plugin
-    let error: string | null = problem
-    const checks = new Map<string, FieldCheck>()
-    const runs = new Map<string, ContactAction>()
-    const formRuns = new Map<string, FormActionRun>()
-    const writers = new Map<string, ExportFormat>()
-    const ownWays = new Map<string, Comparison>()
-    const values = new Map<string, ContactRuleValue>()
-    const readers = new Map<string, ImportSource>()
-    const dashboardParts = new Map<string, Source>()
-    const attention: Source<AttentionRow[]>[] = []
-    const holds: Parameters<typeof sending.holdBack>[0][] = []
-    const tells: Parameters<typeof sending.whenSent>[0][] = []
-    const bounceTells: Parameters<typeof bounces.whenBounced>[0][] = []
-    const clickTells: Parameters<typeof emailClicks.whenClicked>[0][] = []
-    const fillers = new Map<string, MergeValues>()
+    } = plugin;
+    let error: string | null = problem;
+    const checks = new Map<string, FieldCheck>();
+    const runs = new Map<string, ContactAction>();
+    const formRuns = new Map<string, FormActionRun>();
+    const writers = new Map<string, ExportFormat>();
+    const ownWays = new Map<string, Comparison>();
+    const values = new Map<string, ContactRuleValue>();
+    const readers = new Map<string, ImportSource>();
+    const dashboardParts = new Map<string, Source>();
+    const attention: Source<AttentionRow[]>[] = [];
+    const holds: Parameters<typeof sending.holdBack>[0][] = [];
+    const tells: Parameters<typeof sending.whenSent>[0][] = [];
+    const bounceTells: Parameters<typeof bounces.whenBounced>[0][] = [];
+    const clickTells: Parameters<typeof emailClicks.whenClicked>[0][] = [];
+    const fillers = new Map<string, MergeValues>();
     if (!problem) {
       try {
-        await savePluginThemes(db, plugin)
+        await savePluginThemes(db, plugin);
       } catch (cause) {
-        error = cause instanceof Error ? cause.message : String(cause)
+        error = cause instanceof Error ? cause.message : String(cause);
       }
     }
-    if (error) console.error(`Plugin ${packageName} did not start. ${error}`)
-    else if (serverFile) {
+    if (error) {
+      console.error(`Plugin ${packageName} did not start. ${error}`);
+    } else if (serverFile) {
       try {
-        const start = await importServerPart(serverFile)
-        const router = express.Router()
-        let provider: MailProvider | undefined
-        let mover: ContactsMerged | undefined
-        const own = new Map<string, EmailBlock<any>>()
-        const onPages = new Map<string, PageBlock<any>>()
-        const patterns = new Map<string, ReadyPattern>()
-        const asked = new Map<string, FormQuestion<any>>()
-        const guards = new Map<string, SpamCheck>()
-        const ownSteps = new Map<string, CampaignStep<any>>()
+        const start = await importServerPart(serverFile);
+        const router = express.Router();
+        let provider: MailProvider | undefined;
+        let mover: ContactsMerged | undefined;
+        const own = new Map<string, EmailBlock<any>>();
+        const onPages = new Map<string, PageBlock<any>>();
+        const patterns = new Map<string, ReadyPattern>();
+        const asked = new Map<string, FormQuestion<any>>();
+        const guards = new Map<string, SpamCheck>();
+        const ownSteps = new Map<string, CampaignStep<any>>();
         await start({
           router,
           db,
@@ -552,255 +596,307 @@ export async function createApp({
           contactWasActive,
           currentContactId: currentId,
           whenContactsMerge(move) {
-            if (mover) throw new Error('A plugin can use whenContactsMerge once.')
-            mover = move
+            if (mover) {
+              throw new Error('A plugin can use whenContactsMerge once.');
+            }
+            mover = move;
           },
           async callSystem(request) {
-            return sendOutgoing(request, await allowedHosts.current())
+            return sendOutgoing(request, await allowedHosts.current());
           },
-          saveContact: (db, details) => saveContact(db, details, { fieldTypes, ways, plugin: title }),
+          saveContact: (db, details) =>
+            saveContact(db, details, { fieldTypes, ways, plugin: title }),
           setContactable: (db, contactId, way, reason) =>
             setContactable(db, contactId, way, { reason, details: { plugin: title } }),
           async sendEmail({ contactId, emailId, why, once }) {
-            const source = { type: 'plugin' as const, id, name: title, why }
-            const own = once === undefined ? undefined : `${id}:${once}`
-            const { status, ...sent } = await sending.send({ contactId, emailId, source, once: own })
-            return { id: sent.id, status, ...(sent.problem && { problem: sent.problem }) }
+            const source = { type: 'plugin' as const, id, name: title, why };
+            const own = once === undefined ? undefined : `${id}:${once}`;
+            const { status, ...sent } = await sending.send({
+              contactId,
+              emailId,
+              source,
+              once: own,
+            });
+            return { id: sent.id, status, ...(sent.problem && { problem: sent.problem }) };
           },
           holdBackEmails(check) {
             holds.push(async (db, email) => {
-              const hold = await check(db, email)
-              return hold && { ...hold, plugin: title }
-            })
+              const hold = await check(db, email);
+              return hold && { ...hold, plugin: title };
+            });
           },
           whenEmailSent: (tell) => void tells.push(tell),
           whenEmailClicked: (tell) => void clickTells.push(tell),
           whenEmailBounced: (tell) => void bounceTells.push(tell),
           addMergeValues(source, read) {
             if (!mergeSources.some((known) => known.id === source)) {
-              throw new Error(`"${source}" is not under "mergeSources" in the package.json.`)
+              throw new Error(`"${source}" is not under "mergeSources" in the package.json.`);
             }
-            fillers.set(source, read)
+            fillers.set(source, read);
           },
           addComparison(key, comparison) {
             if (!comparisons.some((known) => known.key === key)) {
-              throw new Error(`"${key}" is not under "comparisons" in the package.json.`)
+              throw new Error(`"${key}" is not under "comparisons" in the package.json.`);
             }
-            ownWays.set(key, comparison)
+            ownWays.set(key, comparison);
           },
           addImportSource(key, source) {
             if (!ownSources.some((known) => known.key === key)) {
-              throw new Error(`"${key}" is not under "importSources" in the package.json.`)
+              throw new Error(`"${key}" is not under "importSources" in the package.json.`);
             }
-            readers.set(key, source)
+            readers.set(key, source);
           },
           async addContactEvent(db, { contactId, kind, userId, at, what, detail, why }) {
             if (!contactEvents.some(({ key }) => key === kind)) {
-              throw new Error(`"${kind}" is not under "contactEvents" in the package.json.`)
+              throw new Error(`"${kind}" is not under "contactEvents" in the package.json.`);
             }
-            const details = { what, detail, why }
-            const now = await currentId(db, contactId)
-            await addEvent(db, { contactId: now, kind: `${id}:${kind}`, userId, at, details })
+            const details = { what, detail, why };
+            const now = await currentId(db, contactId);
+            await addEvent(db, { contactId: now, kind: `${id}:${kind}`, userId, at, details });
           },
           addContactField: (field) => addPluginField(db, { id, title, types: ownTypes }, field),
           checkFieldType(key, check) {
             if (!ownTypes.some((known) => known.key === key)) {
-              throw new Error(`"${key}" is not under "fieldTypes" in the package.json.`)
+              throw new Error(`"${key}" is not under "fieldTypes" in the package.json.`);
             }
-            checks.set(key, check)
+            checks.set(key, check);
           },
           addContactRule(key, value) {
             if (!ownRules.some(({ on }) => on === `${id}:${key}`)) {
-              throw new Error(`"${key}" is not under "rules" in the package.json.`)
+              throw new Error(`"${key}" is not under "rules" in the package.json.`);
             }
-            values.set(`${id}:${key}`, value)
+            values.set(`${id}:${key}`, value);
           },
           addContactAction(key, run) {
             if (!contactActions.some((known) => known.key === key)) {
-              throw new Error(`"${key}" is not under "contactActions" in the package.json.`)
+              throw new Error(`"${key}" is not under "contactActions" in the package.json.`);
             }
-            runs.set(key, run)
+            runs.set(key, run);
           },
           addFormAction(key, run) {
             if (!ownFormActions.some((known) => known.key === key)) {
-              throw new Error(`"${key}" is not under "formActions" in the package.json.`)
+              throw new Error(`"${key}" is not under "formActions" in the package.json.`);
             }
-            formRuns.set(key, run)
+            formRuns.set(key, run);
           },
           addExportFormat(key, write) {
             if (!exportFormats.some((known) => known.key === key)) {
-              throw new Error(`"${key}" is not under "exportFormats" in the package.json.`)
+              throw new Error(`"${key}" is not under "exportFormats" in the package.json.`);
             }
-            writers.set(key, write)
+            writers.set(key, write);
           },
           async record(db, entry) {
-            const kind = `${id}:${entry.kind}` as const
+            const kind = `${id}:${entry.kind}` as const;
             if (!activity.some((known) => known.kind === kind)) {
-              throw new Error(`"${entry.kind}" is not under "activity" in the package.json.`)
+              throw new Error(`"${entry.kind}" is not under "activity" in the package.json.`);
             }
-            await record(db, { ...entry, kind })
+            await record(db, { ...entry, kind });
           },
           migrate: (migrations) =>
             migrate(db, `plugin_${id.replaceAll('-', '_')}_migrations`, migrations),
           addDashboardPart(key, source) {
-            const part = parts.find((known) => known.key === key && known.place === 'dashboard.part')
-            if (!part) throw new Error(`"${key}" is not a part of the dashboard in the package.json.`)
-            const { permission, default: isDefault } = part
+            const part = parts.find(
+              (known) => known.key === key && known.place === 'dashboard.part',
+            );
+            if (!part) {
+              throw new Error(`"${key}" is not a part of the dashboard in the package.json.`);
+            }
+            const { permission, default: isDefault } = part;
             // Throws when one of them does not exist.
-            source.dependsOn?.forEach((key) => allow(key))
+            source.dependsOn?.forEach((key) => allow(key));
             dashboardParts.set(key, {
               ...source,
               ...{ id: `${id}:${key}`, version, permission, isDefault },
-            })
+            });
           },
           addAttention(key, source) {
             // Throws when one of them does not exist.
-            const { permission, dependsOn = [] } = source
-            for (const key of [...(permission ? [permission] : []), ...dependsOn]) allow(key)
-            attention.push({ ...source, id: `attention/${id}:${key}`, version })
+            const { permission, dependsOn = [] } = source;
+            for (const key of [...(permission ? [permission] : []), ...dependsOn]) {
+              allow(key);
+            }
+            attention.push({ ...source, id: `attention/${id}:${key}`, version });
           },
           addApiRequest: (key, request) => publicApi.add(key, request, { id, title }),
           addMailProvider(added) {
-            if (provider) throw new Error('A plugin can add one mail provider.')
-            provider = added
+            if (provider) {
+              throw new Error('A plugin can add one mail provider.');
+            }
+            provider = added;
           },
           addEmailBlock(key, block) {
             if (!blocks.some((known) => known.key === key && known.on.includes('email'))) {
-              throw new Error(`"${key}" is not under "blocks" in the package.json.`)
+              throw new Error(`"${key}" is not under "blocks" in the package.json.`);
             }
-            own.set(key, block)
+            own.set(key, block);
           },
           addPageBlock(key, block) {
             if (!blocks.some((known) => known.key === key && known.on.includes('page'))) {
-              throw new Error(`"${key}" is not under "blocks" for "page" in the package.json.`)
+              throw new Error(`"${key}" is not under "blocks" for "page" in the package.json.`);
             }
-            onPages.set(key, block)
+            onPages.set(key, block);
           },
           addFormQuestion(key, question) {
             if (!ownQuestions.some((known) => known.key === key)) {
-              throw new Error(`"${key}" is not under "questions" in the package.json.`)
+              throw new Error(`"${key}" is not under "questions" in the package.json.`);
             }
-            asked.set(key, question)
+            asked.set(key, question);
           },
           addCampaignStep(key, step) {
             if (!campaignSteps.some((known) => known.key === key)) {
-              throw new Error(`"${key}" is not under "campaignSteps" in the package.json.`)
+              throw new Error(`"${key}" is not under "campaignSteps" in the package.json.`);
             }
-            ownSteps.set(key, step)
+            ownSteps.set(key, step);
           },
           async startCampaigns(db, key, start) {
             if (!campaignStarts.some((known) => known.key === key)) {
-              throw new Error(`"${key}" is not under "campaignStarts" in the package.json.`)
+              throw new Error(`"${key}" is not under "campaignStarts" in the package.json.`);
             }
-            await campaigns.startWithPlugin(db, `${id}:${key}`, start)
+            await campaigns.startWithPlugin(db, `${id}:${key}`, start);
           },
           addSpamCheck(key, check) {
             if (!ownSpamChecks.some((known) => known.key === key)) {
-              throw new Error(`"${key}" is not under "spamChecks" in the package.json.`)
+              throw new Error(`"${key}" is not under "spamChecks" in the package.json.`);
             }
-            guards.set(key, check)
+            guards.set(key, check);
           },
           addEmailPattern(key, pattern) {
-            patterns.set(key, readPluginPattern(key, pattern, { id, title, titles, blocks }))
+            patterns.set(key, readPluginPattern(key, pattern, { id, title, titles, blocks }));
           },
-        })
-        refuseOpenRoutes(router)
-        const noWay = comparisons.find(({ key }) => !ownWays.has(key))
-        if (noWay) throw new Error(`server.ts does not add the comparison "${noWay.key}".`)
-        const noReader = ownSources.find(({ key }) => !readers.has(key))
-        if (noReader) throw new Error(`server.ts does not add the import source "${noReader.key}".`)
+        });
+        refuseOpenRoutes(router);
+        const noWay = comparisons.find(({ key }) => !ownWays.has(key));
+        if (noWay) {
+          throw new Error(`server.ts does not add the comparison "${noWay.key}".`);
+        }
+        const noReader = ownSources.find(({ key }) => !readers.has(key));
+        if (noReader) {
+          throw new Error(`server.ts does not add the import source "${noReader.key}".`);
+        }
         const noPart = parts.find(
           ({ place, key }) => place === 'dashboard.part' && !dashboardParts.has(key),
-        )
-        if (noPart) throw new Error(`server.ts does not add the dashboard part "${noPart.key}".`)
+        );
+        if (noPart) {
+          throw new Error(`server.ts does not add the dashboard part "${noPart.key}".`);
+        }
         const missing = blocks.find(
           ({ key, on }) =>
             (on.includes('email') && !own.has(key)) || (on.includes('page') && !onPages.has(key)),
-        )
-        if (missing) throw new Error(`server.ts does not add the block "${missing.key}".`)
-        const noQuestion = ownQuestions.find(({ key }) => !asked.has(key))
-        if (noQuestion) throw new Error(`server.ts does not add the question "${noQuestion.key}".`)
-        const noStep = campaignSteps.find(({ key }) => !ownSteps.has(key))
-        if (noStep) throw new Error(`server.ts does not add the campaign step "${noStep.key}".`)
-        const noCheck = ownSpamChecks.find(({ key }) => !guards.has(key))
-        if (noCheck) throw new Error(`server.ts does not add the spam check "${noCheck.key}".`)
-        const noRule = ownRules.find(({ on }) => !values.has(on))
-        if (noRule) throw new Error(`server.ts does not add the rule "${noRule.title}".`)
-        const noAction = contactActions.find(({ key }) => !runs.has(key))
-        if (noAction) throw new Error(`server.ts does not add the action "${noAction.title}".`)
-        const noFormAction = ownFormActions.find(({ key }) => !formRuns.has(key))
+        );
+        if (missing) {
+          throw new Error(`server.ts does not add the block "${missing.key}".`);
+        }
+        const noQuestion = ownQuestions.find(({ key }) => !asked.has(key));
+        if (noQuestion) {
+          throw new Error(`server.ts does not add the question "${noQuestion.key}".`);
+        }
+        const noStep = campaignSteps.find(({ key }) => !ownSteps.has(key));
+        if (noStep) {
+          throw new Error(`server.ts does not add the campaign step "${noStep.key}".`);
+        }
+        const noCheck = ownSpamChecks.find(({ key }) => !guards.has(key));
+        if (noCheck) {
+          throw new Error(`server.ts does not add the spam check "${noCheck.key}".`);
+        }
+        const noRule = ownRules.find(({ on }) => !values.has(on));
+        if (noRule) {
+          throw new Error(`server.ts does not add the rule "${noRule.title}".`);
+        }
+        const noAction = contactActions.find(({ key }) => !runs.has(key));
+        if (noAction) {
+          throw new Error(`server.ts does not add the action "${noAction.title}".`);
+        }
+        const noFormAction = ownFormActions.find(({ key }) => !formRuns.has(key));
         if (noFormAction) {
-          throw new Error(`server.ts does not add the form action "${noFormAction.title}".`)
+          throw new Error(`server.ts does not add the form action "${noFormAction.title}".`);
         }
-        const noWriter = exportFormats.find(({ key }) => !writers.has(key))
+        const noWriter = exportFormats.find(({ key }) => !writers.has(key));
         if (noWriter) {
-          throw new Error(`server.ts does not add the export format "${noWriter.title}".`)
+          throw new Error(`server.ts does not add the export format "${noWriter.title}".`);
         }
-        for (const [key, block] of own) maker.plugins.add(id, key, block)
+        for (const [key, block] of own) {
+          maker.plugins.add(id, key, block);
+        }
         for (const { key, script, websites } of blocks) {
-          const block = onPages.get(key)
-          if (block) maker.plugins.addPage(key, { plugin: id, block, script, websites })
+          const block = onPages.get(key);
+          if (block) {
+            maker.plugins.addPage(key, { plugin: id, block, script, websites });
+          }
         }
         for (const { key, base } of ownQuestions) {
-          questions.add(id, key, { ...asked.get(key)!, base })
+          questions.add(id, key, { ...asked.get(key)!, base });
         }
-        for (const [key, step] of ownSteps) steps.add(`${id}:${key}`, step)
-        for (const [key, check] of guards) spamChecks.add(`${id}:${key}`, check)
-        maker.plugins.patterns.push(...patterns.values())
-        for (const source of dashboardParts.values()) dashboard.addPart(source)
-        attention.forEach(dashboard.addAttention)
-        if (mover) movers.set(id, mover)
-        if (provider) mailSettings.add(pluginProvider(id, provider))
-        api.use(`/plugins/${id}`, router)
+        for (const [key, step] of ownSteps) {
+          steps.add(`${id}:${key}`, step);
+        }
+        for (const [key, check] of guards) {
+          spamChecks.add(`${id}:${key}`, check);
+        }
+        maker.plugins.patterns.push(...patterns.values());
+        for (const source of dashboardParts.values()) {
+          dashboard.addPart(source);
+        }
+        attention.forEach(dashboard.addAttention);
+        if (mover) {
+          movers.set(id, mover);
+        }
+        if (provider) {
+          mailSettings.add(pluginProvider(id, provider));
+        }
+        api.use(`/plugins/${id}`, router);
       } catch (cause) {
         // One broken plugin must not stop Vocator, so its error is kept and shown instead.
-        error = cause instanceof Error ? cause.message : String(cause)
-        publicApi.removePlugin(id)
-        console.error(`Plugin ${packageName} did not start.`, cause)
+        error = cause instanceof Error ? cause.message : String(cause);
+        publicApi.removePlugin(id);
+        console.error(`Plugin ${packageName} did not start.`, cause);
       }
     }
     if (!error) {
-      maker.plugins.sources.push(...mergeSources)
-      for (const [source, read] of fillers) maker.plugins.values.set(source, read)
-      holds.forEach(sending.holdBack)
-      tells.forEach(sending.whenSent)
-      clickTells.forEach(emailClicks.whenClicked)
-      bounceTells.forEach(bounces.whenBounced)
+      maker.plugins.sources.push(...mergeSources);
+      for (const [source, read] of fillers) {
+        maker.plugins.values.set(source, read);
+      }
+      holds.forEach(sending.holdBack);
+      tells.forEach(sending.whenSent);
+      clickTells.forEach(emailClicks.whenClicked);
+      bounceTells.forEach(bounces.whenBounced);
       for (const rule of ownRules) {
-        const subject = { ...rule, sensitive: false, plugin: { title, titles } }
-        rules.set(rule.on, { subject, value: values.get(rule.on)! })
+        const subject = { ...rule, sensitive: false, plugin: { title, titles } };
+        rules.set(rule.on, { subject, value: values.get(rule.on)! });
       }
       for (const { key, permission } of contactActions) {
-        actions.set(`${id}:${key}`, { permission, run: runs.get(key)! })
+        actions.set(`${id}:${key}`, { permission, run: runs.get(key)! });
       }
       for (const { key, permission, needsContact, fields } of ownFormActions) {
-        formActions.add(id, key, { permission, needsContact, fields, run: formRuns.get(key)! })
+        formActions.add(id, key, { permission, needsContact, fields, run: formRuns.get(key)! });
       }
       for (const { key, permission } of exportFormats) {
-        formats.set(`${id}:${key}`, { permission, format: writers.get(key)! })
+        formats.set(`${id}:${key}`, { permission, format: writers.get(key)! });
       }
       for (const { key, base } of ownTypes) {
-        fieldTypes.set(`${id}:${key}`, { base, check: checks.get(key) })
+        fieldTypes.set(`${id}:${key}`, { base, check: checks.get(key) });
       }
       for (const { key, title, permission } of ownSources) {
-        importSources.set(`${id}:${key}`, { ...readers.get(key)!, title, permission })
+        importSources.set(`${id}:${key}`, { ...readers.get(key)!, title, permission });
       }
       for (const start of campaignStarts) {
-        const added = toPluginStart({ id, title, titles }, start)
-        starts.set(added.id, added)
+        const added = toPluginStart({ id, title, titles }, start);
+        starts.set(added.id, added);
       }
       for (const { key, types } of comparisons) {
-        ways.set(`${id}:${key}`, { ...pluginWay(`${id}:${key}`, ownWays.get(key)!), types })
+        ways.set(`${id}:${key}`, { ...pluginWay(`${id}:${key}`, ownWays.get(key)!), types });
       }
     }
-    const files = `/auth/plugin-files/${id}`
-    if (screenDir) app.use(files, express.static(screenDir))
+    const files = `/auth/plugin-files/${id}`;
+    if (screenDir) {
+      app.use(files, express.static(screenDir));
+    }
     // Everyone may load these. The preview of a page is in a sandbox, so for a browser that is
     // another website.
     if (pageDir && !error) {
       const open = (response: Response) =>
-        void response.set({ 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-cache' })
-      app.use(pluginPath(id), express.static(pageDir, { index: false, setHeaders: open }))
+        void response.set({ 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-cache' });
+      app.use(pluginPath(id), express.static(pageDir, { index: false, setHeaders: open }));
     }
     plugins.push({
       packageName,
@@ -827,36 +923,36 @@ export async function createApp({
       error,
       screen: screenDir ? `${files}/index.js` : null,
       style: screenDir && existsSync(join(screenDir, 'style.css')) ? `${files}/style.css` : null,
-    })
+    });
   }
-  publicApi.open()
-  app.use('/api/v1', publicApi.router)
+  publicApi.open();
+  app.use('/api/v1', publicApi.router);
 
   // So a page never answers in the place of data.
   api.use(() => {
-    throw fail(404, 'Not found')
-  })
+    throw fail(404, 'Not found');
+  });
 
   // Everyone may load what is in /assets. Files of a build have a hash in their name, so they never
   // change.
   app.use(
     '/assets/build',
     express.static(join(webDir, 'assets/build'), { immutable: true, maxAge: '1y' }),
-  )
-  app.use(express.static(webDir, { index: false }))
+  );
+  app.use(express.static(webDir, { index: false }));
   // The landing pages. Everyone may see them, from any IP address.
-  app.use(forSearchEngines(db, publicUrl))
-  app.use(publicPages(db, maker, zone))
+  app.use(forSearchEngines(db, publicUrl));
+  app.use(publicPages(db, maker, zone));
   // What is left after this is a screen, and the browser decides which one to show.
-  app.use(createRedirects(auth, notFoundPage(db, publicUrl)))
+  app.use(createRedirects(auth, notFoundPage(db, publicUrl)));
 
   app.use((request, response) => {
     if (isPage(request)) {
-      return response.sendFile('index.html', { root: webDir })
+      return response.sendFile('index.html', { root: webDir });
     }
-    response.status(404).json({ message: 'Not found' })
-  })
-  app.use(handleError)
+    response.status(404).json({ message: 'Not found' });
+  });
+  app.use(handleError);
 
   return Object.assign(app, {
     /** Changes of many contacts, for the command `bulk-change:run`. */
@@ -877,46 +973,48 @@ export async function createApp({
     /** Emails about apps that stop soon, for the command `api:app:notify`. */
     tellAboutApps: (signal?: AbortSignal) =>
       tellAboutApps(db, { mail, publicUrl, timeZone: zone }, signal),
-  })
+  });
 }
 
 /** A mistake in a plugin only means that nothing is the same, so the other rules go on. */
 function pluginWay(id: string, { keys, same }: Comparison): Way {
   function attempt<Result>(work: () => Result, instead: Result) {
     try {
-      return work()
+      return work();
     } catch (error) {
-      console.error(`The comparison ${id} failed.`, error)
-      return instead
+      console.error(`The comparison ${id} failed.`, error);
+      return instead;
     }
   }
   return {
     keys: (text) => attempt(() => [...new Set(keys(text).map(String))].slice(0, mostKeys), []),
     same: (one, other) => attempt(() => Boolean(same(one, other)), false),
-  }
+  };
 }
 
 /** Of one value. More would make the search slow for everyone. */
-const mostKeys = 50
+const mostKeys = 50;
 
 /** Express refuses a request of more than 100 kB itself, without a code for the screens. */
-const tooLarge = ({ status }: { status: number }) => (status === 413 ? 'too-large' : undefined)
+const tooLarge = ({ status }: { status: number }) => (status === 413 ? 'too-large' : undefined);
 
 const handleError: ErrorRequestHandler = (error, _request, response, next) => {
-  if (response.headersSent) return next(error)
-  response.locals.problem = error.message
+  if (response.headersSent) {
+    return next(error);
+  }
+  response.locals.problem = error.message;
   // Input that does not match its Zod schema. Plugins bring their own Zod, so look at the name.
   if (error.name === 'ZodError') {
     return response
       .status(400)
-      .json({ message: 'Check your input.', code: 'check-input', issues: error.issues })
+      .json({ message: 'Check your input.', code: 'check-input', issues: error.issues });
   }
   if (error.status >= 400 && error.status < 500) {
-    const { message, code = tooLarge(error), wait, issues } = error
-    return response.status(error.status).json({ message, code, wait, issues })
+    const { message, code = tooLarge(error), wait, issues } = error;
+    return response.status(error.status).json({ message, code, wait, issues });
   }
-  console.error(error)
+  console.error(error);
   response
     .status(500)
-    .json({ message: 'Something went wrong. The log of Vocator says more.', code: 'server-error' })
-}
+    .json({ message: 'Something went wrong. The log of Vocator says more.', code: 'server-error' });
+};

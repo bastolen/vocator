@@ -1,4 +1,6 @@
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+import { useState } from 'react';
+
+import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -9,14 +11,13 @@ import {
   Page,
   Section,
   useWords,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
+} from '@vocator/ui-kit';
 
-export { campaignSteps } from './greet-step-look.tsx'
-export { emailBlocks } from './greeting-look.tsx'
-export { formQuestions } from './scale-look.tsx'
-export { parts } from './parts.tsx'
-export { fieldTypes } from './stars.tsx'
+export { campaignSteps } from './greet-step-look.tsx';
+export { emailBlocks } from './greeting-look.tsx';
+export { formQuestions } from './scale-look.tsx';
+export { parts } from './parts.tsx';
+export { fieldTypes } from './stars.tsx';
 
 const words = {
   en: {
@@ -37,24 +38,24 @@ const words = {
     latest: 'Laatste groeten',
     none: 'Er is nog niemand gegroet',
   },
-}
+};
 
 interface Greeting {
-  from: string
-  to: string
-  count: number
+  from: string;
+  to: string;
+  count: number;
 }
 
 export default function HelloScreen() {
-  const text = useWords(words)
-  const user = useUser()
-  const [name, setName] = useState(user.name)
-  const [greeting, setGreeting] = useState<Greeting>()
-  const greetings = useApi<{ id: string; name: string }[]>('/plugins/hello/greetings')
+  const text = useWords(words);
+  const user = useUser();
+  const [name, setName] = useState(user.name);
+  const [greeting, setGreeting] = useState<Greeting>();
+  const greetings = useApi<{ id: string; name: string }[]>('/plugins/hello/greetings');
 
   async function greet() {
-    setGreeting(await api<Greeting>('/plugins/hello/greetings', { json: { name } }))
-    greetings.reload()
+    setGreeting(await api<Greeting>('/plugins/hello/greetings', { json: { name } }));
+    greetings.reload();
   }
 
   return (
@@ -85,5 +86,5 @@ export default function HelloScreen() {
         </Section>
       )}
     </Page>
-  )
+  );
 }

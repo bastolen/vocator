@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function campaignWaits(db: Kysely<unknown>) {
   // What happened in a plugin during a run that has a step for it. Vocator finds everything else that
@@ -12,5 +12,5 @@ export async function campaignWaits(db: Kysely<unknown>) {
       values jsonb not null default '{}',
       at timestamptz not null default clock_timestamp(),
       primary key (run_id, start, once)
-    )`.execute(db)
+    )`.execute(db);
 }

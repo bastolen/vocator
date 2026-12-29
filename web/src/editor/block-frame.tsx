@@ -3,7 +3,18 @@ import {
   DotsSixVerticalIcon,
   SlidersHorizontalIcon,
   TrashIcon,
-} from '@phosphor-icons/react'
+} from '@phosphor-icons/react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
+import { createPortal } from 'react-dom';
+
 import {
   Button,
   cx,
@@ -13,46 +24,37 @@ import {
   Menu,
   useWords,
   type MenuItem,
-} from '@vocator/ui-kit'
-import {
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type PointerEvent,
-  type ReactNode,
-} from 'react'
-import { createPortal } from 'react-dom'
-import { altKey } from '../device.ts'
-import { placeBar, type Around } from '../emails/bar-place.ts'
-import { emailWords } from '../emails/words.ts'
-import { words } from '../words.ts'
-import type { step, Step } from './tree.ts'
+} from '@vocator/ui-kit';
 
-export type Way = Parameters<typeof step>[2]
+import { altKey } from '../device.ts';
+import { placeBar, type Around } from '../emails/bar-place.ts';
+import { emailWords } from '../emails/words.ts';
+import { words } from '../words.ts';
+import type { step, Step } from './tree.ts';
+
+export type Way = Parameters<typeof step>[2];
 
 /** What the frame around a block needs from the editor. */
 export interface FrameTools {
-  selected?: Step
+  selected?: Step;
   /** The block that someone drags now. */
-  dragged?: string
-  errorOf: (id: string) => string[]
-  select: (step: Step) => void
+  dragged?: string;
+  errorOf: (id: string) => string[];
+  select: (step: Step) => void;
   /** Puts the keyboard at what is selected. */
-  focus: () => void
-  move: (id: string, way: Way) => void
-  copy: (id: string) => void
-  remove: (id: string) => void
-  grab: (event: PointerEvent, id: string) => void
+  focus: () => void;
+  move: (id: string, way: Way) => void;
+  copy: (id: string) => void;
+  remove: (id: string) => void;
+  grab: (event: PointerEvent, id: string) => void;
   /** The side of the editor that shows the settings of the selected block. */
-  side: HTMLElement | null
+  side: HTMLElement | null;
   /** What the bar of a block has to stay in. */
-  around: () => Around
+  around: () => Around;
 }
 
 /** Keeps the selection in the text while someone presses a button. */
-export const keepFocus = (event: { preventDefault: () => void }) => event.preventDefault()
+export const keepFocus = (event: { preventDefault: () => void }) => event.preventDefault();
 
 /** Everything around a block: its frame, its toolbar and the keys. */
 export function BlockFrame({
@@ -67,86 +69,99 @@ export function BlockFrame({
   onEnter,
   enterTo,
 }: {
-  id: string
-  label: string
-  tools: FrameTools
+  id: string;
+  label: string;
+  tools: FrameTools;
   /** What is in the menu to move it. */
-  moves: MenuItem[]
+  moves: MenuItem[];
   /** Buttons for text. */
-  extra?: ReactNode
+  extra?: ReactNode;
   /** Everything in the panel for this block. */
-  settings?: ReactNode
+  settings?: ReactNode;
   /** For when it is one of several blocks that someone selected. */
-  together?: { label: string; bar: ReactNode; side: ReactNode }
-  children: ReactNode
+  together?: { label: string; bar: ReactNode; side: ReactNode };
+  children: ReactNode;
   /** Goes into the block from the keyboard. */
-  onEnter?: () => void
+  onEnter?: () => void;
   /** What that is for, to say so. */
-  enterTo: string
+  enterTo: string;
 }) {
-  const text = useWords(emailWords)
-  const own = useWords(words)
-  const bar = useRef<HTMLDivElement>(null)
-  const inside = tools.selected?.id === id
-  const selected = inside && tools.selected?.column === undefined
-  const errors = tools.errorOf(id)
-  const errorId = `${id}-error`
-  const hintId = `${id}-hint`
+  const text = useWords(emailWords);
+  const own = useWords(words);
+  const bar = useRef<HTMLDivElement>(null);
+  const inside = tools.selected?.id === id;
+  const selected = inside && tools.selected?.column === undefined;
+  const errors = tools.errorOf(id);
+  const errorId = `${id}-error`;
+  const hintId = `${id}-hint`;
   /** Where someone was before the toolbar. */
-  const before = useRef<HTMLElement>(null)
+  const before = useRef<HTMLElement>(null);
   /** Where there is no room for a side, the settings are in a dialog. */
-  const [sheet, setSheet] = useState(false)
+  const [sheet, setSheet] = useState(false);
   function openSettings() {
-    if (!tools.side?.checkVisibility()) return setSheet(true)
-    tools.side.querySelector<HTMLElement>('input, button')?.focus()
+    if (!tools.side?.checkVisibility()) {
+      return setSheet(true);
+    }
+    tools.side.querySelector<HTMLElement>('input, button')?.focus();
   }
 
+  /**
+   * The keys on a block: F10 to its buttons, Alt with an arrow to move it, and Delete to remove it.
+   */
   function keys(event: KeyboardEvent<HTMLElement>) {
     if (event.key === 'F10' && event.altKey && bar.current) {
-      event.preventDefault()
-      event.stopPropagation()
-      const { activeElement } = document
-      if (bar.current.contains(activeElement)) return
-      before.current = activeElement as HTMLElement
+      event.preventDefault();
+      event.stopPropagation();
+      const { activeElement } = document;
+      if (bar.current.contains(activeElement)) {
+        return;
+      }
+      before.current = activeElement as HTMLElement;
       // It hides where there is no room, and then nothing in it can have the focus.
-      bar.current.style.visibility = ''
-      return bar.current.querySelector<HTMLElement>(':scope > button')?.focus()
+      bar.current.style.visibility = '';
+      return bar.current.querySelector<HTMLElement>(':scope > button')?.focus();
     }
-    const here = event.target === event.currentTarget
+    const here = event.target === event.currentTarget;
     // Not in the address of a link, which has its own keys.
-    const inText = (event.target as HTMLElement).matches('.tiptap')
-    if (!here && !inText) return
+    const inText = (event.target as HTMLElement).matches('.tiptap');
+    if (!here && !inText) {
+      return;
+    }
     if (event.altKey && !event.metaKey && !event.ctrlKey) {
-      const rtl = getComputedStyle(event.currentTarget).direction === 'rtl'
+      const rtl = getComputedStyle(event.currentTarget).direction === 'rtl';
       const way = {
         ArrowUp: 'up',
         ArrowDown: 'down',
         // In text these go to another word.
         ...(here && { ArrowLeft: rtl ? 'after' : 'before', ArrowRight: rtl ? 'before' : 'after' }),
-      }[event.key] as Way | undefined
+      }[event.key] as Way | undefined;
       if (way) {
-        event.preventDefault()
-        event.stopPropagation()
+        event.preventDefault();
+        event.stopPropagation();
         // Several blocks stay where they are.
-        return together ? undefined : tools.move(id, way)
+        return together ? undefined : tools.move(id, way);
       }
     }
     if (inText && event.key === 'Escape') {
-      event.preventDefault()
-      event.stopPropagation()
-      return event.currentTarget.focus()
+      event.preventDefault();
+      event.stopPropagation();
+      return event.currentTarget.focus();
     }
-    if (!here) return
+    if (!here) {
+      return;
+    }
     if (event.key === 'Enter' && onEnter) {
-      event.preventDefault()
-      event.stopPropagation()
-      onEnter()
+      event.preventDefault();
+      event.stopPropagation();
+      onEnter();
     }
     if (event.key === 'Delete' || event.key === 'Backspace') {
-      event.preventDefault()
-      event.stopPropagation()
+      event.preventDefault();
+      event.stopPropagation();
       // Not for someone who still holds the key from the text that was here.
-      if (!event.repeat) tools.remove(id)
+      if (!event.repeat) {
+        tools.remove(id);
+      }
     }
   }
 
@@ -159,21 +174,27 @@ export function BlockFrame({
       data-block={id}
       data-name={id}
       onFocus={(event) => {
-        event.stopPropagation()
-        if (!selected) tools.select({ id })
-        const inside = event.target !== event.currentTarget
-        letTab(event.currentTarget, inside && !bar.current?.contains(event.target))
+        event.stopPropagation();
+        if (!selected) {
+          tools.select({ id });
+        }
+        const inside = event.target !== event.currentTarget;
+        letTab(event.currentTarget, inside && !bar.current?.contains(event.target));
       }}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) letTab(event.currentTarget, false)
+        if (!event.currentTarget.contains(event.relatedTarget)) {
+          letTab(event.currentTarget, false);
+        }
       }}
       onKeyDown={keys}
       onPointerDown={(event) => {
         // With a mouse, anywhere that is not text. A finger scrolls the page there.
         const inside = (event.target as HTMLElement).closest(
           '[contenteditable], button, input, textarea, [popover], [data-edge]',
-        )
-        if (event.pointerType === 'mouse' && !inside) tools.grab(event, id)
+        );
+        if (event.pointerType === 'mouse' && !inside) {
+          tools.grab(event, id);
+        }
       }}
       className={cx(
         'group/block scroll-my-2 rounded-[4px] outline-offset-0 hover:shadow-[0_0_0_1px_#b9a3ad]',
@@ -248,8 +269,10 @@ export function BlockFrame({
             onPointerDown={(event) => event.stopPropagation()}
             onKeyDown={(event) => {
               // The first Escape closes a list that is open.
-              if (event.key !== 'Escape' || tools.side?.querySelector(':popover-open')) return
-              tools.focus()
+              if (event.key !== 'Escape' || tools.side?.querySelector(':popover-open')) {
+                return;
+              }
+              tools.focus();
             }}
           >
             {together
@@ -289,13 +312,15 @@ export function BlockFrame({
         </p>
       )}
     </div>
-  )
+  );
 }
 
 /** Tab goes from block to block, and only stops in the block where someone is working. */
 function letTab(block: HTMLElement, inside: boolean) {
   for (const element of block.querySelectorAll<HTMLElement>('.tiptap, [data-choose]')) {
-    if (element.closest('[data-block]') === block) element.tabIndex = inside ? 0 : -1
+    if (element.closest('[data-block]') === block) {
+      element.tabIndex = inside ? 0 : -1;
+    }
   }
 }
 
@@ -308,47 +333,51 @@ function Toolbar({
   onLeave,
   children,
 }: {
-  bar: { current: HTMLDivElement | null }
-  label: string
-  around: () => Around
-  hidden: boolean
-  onLeave: () => void
-  children: ReactNode
+  bar: { current: HTMLDivElement | null };
+  label: string;
+  around: () => Around;
+  hidden: boolean;
+  onLeave: () => void;
+  children: ReactNode;
 }) {
-  const buttons = () => [...bar.current!.querySelectorAll<HTMLElement>(':scope > button')]
+  const buttons = () => [...bar.current!.querySelectorAll<HTMLElement>(':scope > button')];
   useLayoutEffect(() => {
-    for (const button of buttons()) button.tabIndex = -1
-  })
+    for (const button of buttons()) {
+      button.tabIndex = -1;
+    }
+  });
 
-  const place = useRef(() => {})
+  const place = useRef(() => {});
   place.current = () => {
-    const { current: element } = bar
-    const block = element?.closest('[data-block]')
-    if (!element || !block) return
-    const room = around()
-    const { offsetWidth: width, offsetHeight: height, style } = element
-    const to = placeBar(block.getBoundingClientRect(), { width, height }, room)
+    const { current: element } = bar;
+    const block = element?.closest('[data-block]');
+    if (!element || !block) {
+      return;
+    }
+    const room = around();
+    const { offsetWidth: width, offsetHeight: height, style } = element;
+    const to = placeBar(block.getBoundingClientRect(), { width, height }, room);
     // Someone with the keyboard in the bar keeps it.
-    style.visibility = to || element.contains(document.activeElement) ? '' : 'hidden'
-    style.left = `${to ? to.left - room.middle.left : 0}px`
-    style.top = `${to ? to.top - room.middle.top : 0}px`
-  }
+    style.visibility = to || element.contains(document.activeElement) ? '' : 'hidden';
+    style.left = `${to ? to.left - room.middle.left : 0}px`;
+    style.top = `${to ? to.top - room.middle.top : 0}px`;
+  };
   // Every change of the email draws this again.
-  useLayoutEffect(() => place.current())
+  useLayoutEffect(() => place.current());
   useEffect(() => {
-    const again = () => place.current()
-    const sizes = new ResizeObserver(again)
+    const again = () => place.current();
+    const sizes = new ResizeObserver(again);
     for (const element of [bar.current!, bar.current!.closest('[data-canvas]')!]) {
-      sizes.observe(element)
+      sizes.observe(element);
     }
-    addEventListener('scroll', again, { capture: true, passive: true })
-    addEventListener('resize', again)
+    addEventListener('scroll', again, { capture: true, passive: true });
+    addEventListener('resize', again);
     return () => {
-      sizes.disconnect()
-      removeEventListener('scroll', again, { capture: true })
-      removeEventListener('resize', again)
-    }
-  }, [bar])
+      sizes.disconnect();
+      removeEventListener('scroll', again, { capture: true });
+      removeEventListener('resize', again);
+    };
+  }, [bar]);
 
   return (
     <div
@@ -358,24 +387,28 @@ function Toolbar({
       dir={document.documentElement.dir}
       data-surface="white"
       onKeyDown={(event) => {
-        const all = buttons()
-        const index = all.indexOf(event.target as HTMLElement)
-        if (index < 0) return
-        const forward = getComputedStyle(bar.current!).direction === 'rtl' ? -1 : 1
+        const all = buttons();
+        const index = all.indexOf(event.target as HTMLElement);
+        if (index < 0) {
+          return;
+        }
+        const forward = getComputedStyle(bar.current!).direction === 'rtl' ? -1 : 1;
         const next = {
           ArrowRight: index + forward,
           ArrowLeft: index - forward,
           Home: 0,
           End: all.length - 1,
-        }[event.key]
+        }[event.key];
         if (event.key === 'Escape') {
-          event.stopPropagation()
-          return onLeave()
+          event.stopPropagation();
+          return onLeave();
         }
-        if (next === undefined) return
-        event.preventDefault()
-        event.stopPropagation()
-        all.at(next % all.length)?.focus()
+        if (next === undefined) {
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        all.at(next % all.length)?.focus();
       }}
       // A finger that holds the button to move with needs the bar to stay.
       className={cx(
@@ -385,5 +418,5 @@ function Toolbar({
     >
       {children}
     </div>
-  )
+  );
 }

@@ -1,5 +1,7 @@
-import { CodeIcon, DesktopIcon, DeviceMobileIcon } from '@phosphor-icons/react'
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+import { CodeIcon, DesktopIcon, DeviceMobileIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+
+import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Code,
@@ -12,24 +14,24 @@ import {
   toast,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import { ContactChoice } from '../contacts/contact-choice.tsx'
-import { sentWords } from '../contacts/sent-words.ts'
-import { usePhone } from '../use-phone.ts'
-import { useQuickTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { dataFields } from '../../../server/src/email-content.ts'
-import { fillIn, nameOf, type Content as Written, type Email, type Person } from './draft.ts'
-import { emailWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import { dataFields } from '../../../server/src/email-content.ts';
+import { ContactChoice } from '../contacts/contact-choice.tsx';
+import { sentWords } from '../contacts/sent-words.ts';
+import { usePhone } from '../use-phone.ts';
+import { useQuickTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { fillIn, nameOf, type Content as Written, type Email, type Person } from './draft.ts';
+import { emailWords } from './words.ts';
 
 /** A version by its id, or the draft. */
-export const isDraft = (which: string) => which === 'draft'
+export const isDraft = (which: string) => which === 'draft';
 
 /** What someone can choose from to look at. */
 export function useVersions({ versions }: Email) {
-  const text = useWords(emailWords)
-  const { number } = useLanguage()
+  const text = useWords(emailWords);
+  const { number } = useLanguage();
   return [
     { value: 'draft', label: text.draft },
     ...versions.map((version) => ({
@@ -37,14 +39,14 @@ export function useVersions({ versions }: Email) {
       label: text.version(number(version.number)),
       detail: version.note || undefined,
     })),
-  ]
+  ];
 }
 
 const addressOf = (id: string, page: string, which: string, more: Record<string, string> = {}) =>
-  `/emails/${id}/${page}?${new URLSearchParams({ ...(!isDraft(which) && { version: which }), ...more })}`
+  `/emails/${id}/${page}?${new URLSearchParams({ ...(!isDraft(which) && { version: which }), ...more })}`;
 
-export type Width = 'computer' | 'phone'
-export type Shown = 'tags' | 'contact' | 'sample' | 'nobody'
+export type Width = 'computer' | 'phone';
+export type Shown = 'tags' | 'contact' | 'sample' | 'nobody';
 
 /**
  * The email in a frame, as the server makes it. It has its own address and headers. Nothing in it
@@ -58,22 +60,22 @@ export function Frame({
   contact,
   width,
 }: {
-  email: Email
-  which: string
+  email: Email;
+  which: string;
   /** The draft that was saved last, so the frame loads again after a change. */
-  revision: string
+  revision: string;
   /** `tags` shows the merge tags themselves. */
-  person: keyof Email['people'] | 'tags'
+  person: keyof Email['people'] | 'tags';
   /** The id of a contact, which wins from `person`. */
-  contact?: string
-  width: Width
+  contact?: string;
+  width: Width;
 }) {
-  const text = useWords(emailWords)
-  const label = useVersions(email).find(({ value }) => value === which)?.label ?? ''
+  const text = useWords(emailWords);
+  const label = useVersions(email).find(({ value }) => value === which)?.label ?? '';
   const address = addressOf(email.id, 'preview', which, {
     ...(contact ? { contact } : { person }),
     ...(isDraft(which) && { revision }),
-  })
+  });
   return (
     <div className="overflow-x-auto rounded-card bg-surface-strong p-3">
       <iframe
@@ -88,7 +90,7 @@ export function Frame({
         }
       />
     </div>
-  )
+  );
 }
 
 /** What someone sees before they open the email. */
@@ -97,8 +99,8 @@ export function Inbox({
   preview,
   person,
 }: Pick<Written, 'subject' | 'preview'> & { person: Person | 'tags' }) {
-  const text = useWords(emailWords)
-  const line = fillIn(preview, person)
+  const text = useWords(emailWords);
+  const line = fillIn(preview, person);
   return (
     <div>
       <p>
@@ -114,12 +116,12 @@ export function Inbox({
         </p>
       )}
     </div>
-  )
+  );
 }
 
 /** Where the server says what the inbox of a contact shows. */
 export const inboxAddress = (id: string, which: string, revision: string, contact: string) =>
-  addressOf(id, 'inbox', which, { contact, ...(isDraft(which) && { revision }) })
+  addressOf(id, 'inbox', which, { contact, ...(isDraft(which) && { revision }) });
 
 /** The same for a contact. Only the server knows the details, and which ones to hide. */
 function InboxOf({
@@ -128,16 +130,16 @@ function InboxOf({
   revision,
   contact,
 }: {
-  id: string
-  which: string
-  revision: string
-  contact: string
+  id: string;
+  which: string;
+  revision: string;
+  contact: string;
 }) {
   const answer = useApi<{ subject: string; preview: string; hides: boolean }>(
     inboxAddress(id, which, revision, contact),
-  )
-  const sent = useWords(sentWords)
-  const words = (text: string) => [{ type: 'text' as const, text }]
+  );
+  const sent = useWords(sentWords);
+  const words = (text: string) => [{ type: 'text' as const, text }];
   return (
     <Content {...answer} kind="text">
       {({ subject, preview, hides }) => (
@@ -147,9 +149,13 @@ function InboxOf({
         </>
       )}
     </Content>
-  )
+  );
 }
 
+/**
+ * The email as people get it: with the merge tags, an example or a contact filled in, and on a
+ * computer or a phone.
+ */
 export function Preview({
   email,
   content,
@@ -157,24 +163,24 @@ export function Preview({
   which,
   onWhich,
 }: {
-  email: Email
+  email: Email;
   /** The draft as it is now. */
-  content: Written
-  revision: string
-  which: string
-  onWhich: (which: string) => void
+  content: Written;
+  revision: string;
+  which: string;
+  onWhich: (which: string) => void;
 }) {
-  const text = useWords(emailWords)
-  const phone = usePhone()
-  const versions = useVersions(email)
-  const [person, setPerson] = useState<Shown>('tags')
-  const [contact, setContact] = useState<{ id: string; name: string }>()
-  const [width, setWidth] = useState<Width>(phone ? 'phone' : 'computer')
-  const { may } = useUser()
+  const text = useWords(emailWords);
+  const phone = usePhone();
+  const versions = useVersions(email);
+  const [person, setPerson] = useState<Shown>('tags');
+  const [contact, setContact] = useState<{ id: string; name: string }>();
+  const [width, setWidth] = useState<Width>(phone ? 'phone' : 'computer');
+  const { may } = useUser();
   // Until someone chose a contact, there is nobody to fill in.
-  const known = person === 'contact' ? 'tags' : person
-  const { sample } = email.people
-  const shown = email.versions.find(({ id }) => id === which) ?? content
+  const known = person === 'contact' ? 'tags' : person;
+  const { sample } = email.people;
+  const shown = email.versions.find(({ id }) => id === which) ?? content;
   return (
     <Stack>
       <div className="flex flex-wrap items-end gap-4 *:min-w-0">
@@ -232,25 +238,25 @@ export function Preview({
         contact={person === 'contact' ? contact?.id : undefined}
       />
     </Stack>
-  )
+  );
 }
 
 function CopyHtml({ id, which }: { id: string; which: string }) {
-  const text = useWords(emailWords)
-  const { done } = useWords(words)
-  const quickly = useQuickTask()
-  const [shown, setShown] = useState<string>()
+  const text = useWords(emailWords);
+  const { done } = useWords(words);
+  const quickly = useQuickTask();
+  const [shown, setShown] = useState<string>();
   const copy = () =>
     quickly(async () => {
-      const { html } = await api<{ html: string }>(addressOf(id, 'html', which))
+      const { html } = await api<{ html: string }>(addressOf(id, 'html', which));
       try {
-        await navigator.clipboard.writeText(html)
-        toast({ title: text.htmlCopied, detail: text.htmlCopiedText })
+        await navigator.clipboard.writeText(html);
+        toast({ title: text.htmlCopied, detail: text.htmlCopiedText });
       } catch {
         // Not every browser allows it.
-        setShown(html)
+        setShown(html);
       }
-    })
+    });
   return (
     <Row>
       <Button kind="second" icon={CodeIcon} onClick={copy}>
@@ -267,5 +273,5 @@ function CopyHtml({ id, which }: { id: string; which: string }) {
         <Code>{shown ?? ''}</Code>
       </Dialog>
     </Row>
-  )
+  );
 }

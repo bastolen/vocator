@@ -1,4 +1,4 @@
-import type { Image, Video } from '../email-content.ts'
+import type { Image, Video } from '../email-content.ts';
 import {
   goodLink,
   only,
@@ -7,12 +7,12 @@ import {
   type Media,
   type Node,
   type PutLink,
-} from '../email-render.ts'
-import type { Final } from '../email-style.ts'
-import { playPath } from '../picture-limits.ts'
+} from '../email-render.ts';
+import type { Final } from '../email-style.ts';
+import { playPath } from '../picture-limits.ts';
 
 /** For a block that has nothing to show yet. */
-export const nothing: Node = { tagName: 'mj-raw' }
+export const nothing: Node = { tagName: 'mj-raw' };
 
 /**
  * A picture. That of a video has a play button drawn in it, so every email program that shows
@@ -24,10 +24,12 @@ export function drawImage(
   { media, safe }: { media: Media; safe: (text: string) => string },
   attributes: Record<string, string>,
 ): Node {
-  const found = media.pictures.get(block.picture ?? '')
-  if (!found) return nothing
-  const link = goodLink({ link: block.link ?? '' })
-  const path = block.type === 'video' ? playPath(found.path) : found.path
+  const found = media.pictures.get(block.picture ?? '');
+  if (!found) {
+    return nothing;
+  }
+  const link = goodLink({ link: block.link ?? '' });
+  const path = block.type === 'video' ? playPath(found.path) : found.path;
   return {
     tagName: 'mj-image',
     attributes: {
@@ -42,12 +44,12 @@ export function drawImage(
         border: border && writeBorder(border),
       }),
     },
-  }
+  };
 }
 
 /** What someone reads in place of a picture, with the address behind it. */
 export const plainImage = ({ alt, link }: { alt?: string; link?: string }, putLink: PutLink) =>
-  [alt?.trim(), putLink(goodLink({ link: link ?? '' }) ?? '')].filter(Boolean).join(': ')
+  [alt?.trim(), putLink(goodLink({ link: link ?? '' }) ?? '')].filter(Boolean).join(': ');
 
 /**
  * MJML only writes a height that a phone would keep when the picture gets smaller. This writes it
@@ -55,16 +57,18 @@ export const plainImage = ({ alt, link }: { alt?: string; link?: string }, putLi
  */
 export const withHeights = (html: string, { pictures }: Media) =>
   html.replace(/<img\b[^>]*>/g, (img) => {
-    const found = pictures.get(img.match(/\/media\/([\da-f-]{36})[.-]/)?.[1] ?? '')
-    const width = Number(img.match(/\swidth="(\d+)"/)?.[1])
-    if (!found || !width) return img
+    const found = pictures.get(img.match(/\/media\/([\da-f-]{36})[.-]/)?.[1] ?? '');
+    const width = Number(img.match(/\swidth="(\d+)"/)?.[1]);
+    if (!found || !width) {
+      return img;
+    }
     return (
       img
         .replace('height="auto"', `height="${heightOf(found, width)}"`)
         // Otherwise the border sticks out at the side.
         .replace(/style="(?=[^"]*border:[1-9])/, 'style="box-sizing:border-box;')
-    )
-  })
+    );
+  });
 
 export const heightOf = (picture: { width: number; height: number }, width: number) =>
-  Math.max(1, Math.round((width * picture.height) / picture.width))
+  Math.max(1, Math.round((width * picture.height) / picture.width));

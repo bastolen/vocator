@@ -1,7 +1,9 @@
-import { GearSixIcon, PathIcon } from '@phosphor-icons/react'
-import { Button, FindAnything, Key } from '@vocator/ui-kit'
-import { useState } from 'react'
-import preview from '../.storybook/preview.tsx'
+import { GearSixIcon, PathIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+
+import { Button, FindAnything, Key } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Finds a person, a campaign or a screen from anywhere, with ⌘K.
@@ -18,11 +20,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Overlays/FindAnything',
   component: FindAnything,
-})
+});
 
 export const Examples = meta.story(function Example() {
-  const [open, setOpen] = useState(true)
-  const [query, setQuery] = useState('san')
+  const [open, setOpen] = useState(true);
+  const [query, setQuery] = useState('san');
   return (
     <>
       <Button kind="second" onClick={() => setOpen(true)}>
@@ -72,5 +74,5 @@ export const Examples = meta.story(function Example() {
         ]}
       />
     </>
-  )
-})
+  );
+});

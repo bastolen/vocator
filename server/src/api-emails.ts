@@ -1,16 +1,18 @@
-import type { ApiRequest, Database } from '@vocator/plugin-kit/server'
-import { sql, type Kysely } from 'kysely'
-import { z } from 'zod'
-import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts'
-import { fill, fillHtml, fillSubject } from './email-render.ts'
-import { Theme } from './email-style.ts'
-import { findEmail, noEmail } from './emails.ts'
-import { finish } from './finished-html.ts'
-import { noPattern, readContent } from './patterns.ts'
-import { noTheme, startContent, themeOf } from './themes.ts'
+import { sql, type Kysely } from 'kysely';
+import { z } from 'zod';
 
-const Time = z.iso.datetime()
-const by = z.string().nullable().describe('Who changed it last. Empty when that person is gone.')
+import type { ApiRequest, Database } from '@vocator/plugin-kit/server';
+
+import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts';
+import { fill, fillHtml, fillSubject } from './email-render.ts';
+import { Theme } from './email-style.ts';
+import { findEmail, noEmail } from './emails.ts';
+import { finish } from './finished-html.ts';
+import { noPattern, readContent } from './patterns.ts';
+import { noTheme, startContent, themeOf } from './themes.ts';
+
+const Time = z.iso.datetime();
+const by = z.string().nullable().describe('Who changed it last. Empty when that person is gone.');
 
 const Email = z.object({
   id: z.uuid(),
@@ -19,24 +21,24 @@ const Email = z.object({
   changed: z.boolean().describe('Whether the draft is different from the last version.'),
   changedAt: Time,
   changedBy: by,
-})
+});
 const Version = z.object({
   id: z.uuid(),
   number: z.int(),
   note: z.string(),
   publishedAt: Time,
   publishedBy: z.string(),
-})
+});
 const Data = z.object({
   name: z.string(),
   example: z.string().describe('What people filled in, to show what they expect.'),
-})
+});
 const EmailContent = z.object({
   version: z.int().nullable().describe('Empty for the draft.'),
   subject: z.string(),
   html: z.string(),
   text: z.string().describe('The same email as plain text.'),
-})
+});
 
 const Pattern = z.object({
   id: z.uuid(),
@@ -49,7 +51,7 @@ const Pattern = z.object({
   changed: z.boolean().describe('Whether the draft is different from the published version.'),
   changedAt: Time,
   changedBy: by,
-})
+});
 
 const AnyTheme = z.object({
   id: z.uuid(),
@@ -59,13 +61,13 @@ const AnyTheme = z.object({
     .describe('Whether new emails get it. When no theme has this, they get the look of Vocator.'),
   changedAt: Time,
   changedBy: by,
-})
+});
 
-const EmailId = z.object({ id: z.uuid().describe('The ID of the email.') })
-const PatternId = z.object({ id: z.uuid().describe('The ID of the pattern.') })
-const ThemeId = z.object({ id: z.uuid().describe('The ID of the theme.') })
+const EmailId = z.object({ id: z.uuid().describe('The ID of the email.') });
+const PatternId = z.object({ id: z.uuid().describe('The ID of the pattern.') });
+const ThemeId = z.object({ id: z.uuid().describe('The ID of the theme.') });
 
-const changedAt = '2027-01-14T09:30:00.000Z'
+const changedAt = '2027-01-14T09:30:00.000Z';
 const example = {
   email: {
     id: '0199f200-1a2b-7c3d-8e4f-5a6b7c8d9e0f',
@@ -84,7 +86,7 @@ const example = {
     id: '0199f203-5e6f-7a8b-9c0d-1e2f3a4b5c6d',
     ...{ name: 'Autumn', isDefault: true, changedAt, changedBy: null },
   },
-}
+};
 
 /** The extra data of the last version, which is the one that goes out. */
 export async function readData(db: Kysely<Database>, emailId: string) {
@@ -94,8 +96,8 @@ export async function readData(db: Kysely<Database>, emailId: string) {
     .where('emailId', '=', emailId)
     .orderBy('number', 'desc')
     .limit(1)
-    .executeTakeFirst()
-  return version?.content.data ?? []
+    .executeTakeFirst();
+  return version?.content.data ?? [];
 }
 
 /** What other systems can read of emails, patterns and themes. */
@@ -111,8 +113,8 @@ export const emailRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
       const rows = await readEmails(db)
         .$if(after !== undefined, (query) => query.where('emails.id', '>', idIn(after)))
         .limit(tools.pageSize + 1)
-        .execute()
-      return tools.page(rows, '/emails', {}, ({ id }) => [id], withTime)
+        .execute();
+      return tools.page(rows, '/emails', {}, ({ id }) => [id], withTime);
     },
   }),
 
@@ -135,21 +137,23 @@ export const emailRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
       },
     },
     async run({ db, params: { id } }) {
-      const email = await readEmails(db).where('emails.id', '=', id).executeTakeFirst()
-      if (!email) throw noEmail()
+      const email = await readEmails(db).where('emails.id', '=', id).executeTakeFirst();
+      if (!email) {
+        throw noEmail();
+      }
       const versions = await db
         .selectFrom('emailVersions')
         .select(['id', 'number', 'note', 'createdAt', 'makerName as publishedBy'])
         .where('emailId', '=', id)
         .orderBy('number', 'desc')
-        .execute()
+        .execute();
       return {
         ...{ ...withTime(email), data: await readData(db, id) },
         versions: versions.map(({ createdAt, ...version }) => ({
           ...version,
           publishedAt: createdAt.toISOString(),
         })),
-      }
+      };
     },
   }),
 
@@ -168,11 +172,11 @@ export const emailRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
       },
     },
     async run({ db, params: { id }, query: { version } }) {
-      const { number, subject, html, plain } = await findEmail(db, tools.maker, id, version)
+      const { number, subject, html, plain } = await findEmail(db, tools.maker, id, version);
       return {
         ...{ version: number ?? null, subject: fillSubject(subject, {}) },
         ...{ html: fillHtml(html, {}), text: fill(plain, {}) },
-      }
+      };
     },
   }),
 
@@ -188,8 +192,8 @@ export const emailRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
       const rows = await readPatterns(db)
         .$if(after !== undefined, (query) => query.where('patterns.id', '>', idIn(after)))
         .limit(tools.pageSize + 1)
-        .execute()
-      return tools.page(rows, '/patterns', {}, ({ id }) => [id], withTime)
+        .execute();
+      return tools.page(rows, '/patterns', {}, ({ id }) => [id], withTime);
     },
   }),
 
@@ -205,13 +209,15 @@ export const emailRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
       const pattern = await readPatterns(db)
         .select((row) => row.fn.coalesce('patterns.published', 'draft').as('content'))
         .where('patterns.id', '=', id)
-        .executeTakeFirst()
-      if (!pattern) throw noPattern()
-      const { content, ...about } = pattern
-      const { blocks } = await readContent(db, content)
-      const email = { ...(await startContent(db)).content, blocks }
-      const { html } = await finish(db, email, await themeOf(db, email), tools.maker)
-      return { ...withTime(about), html: fillHtml(html, {}) }
+        .executeTakeFirst();
+      if (!pattern) {
+        throw noPattern();
+      }
+      const { content, ...about } = pattern;
+      const { blocks } = await readContent(db, content);
+      const email = { ...(await startContent(db)).content, blocks };
+      const { html } = await finish(db, email, await themeOf(db, email), tools.maker);
+      return { ...withTime(about), html: fillHtml(html, {}) };
     },
   }),
 
@@ -226,8 +232,8 @@ export const emailRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
       const rows = await readThemes(db)
         .$if(after !== undefined, (query) => query.where('themes.id', '>', idIn(after)))
         .limit(tools.pageSize + 1)
-        .execute()
-      return tools.page(rows, '/themes', {}, ({ id }) => [id], withTime)
+        .execute();
+      return tools.page(rows, '/themes', {}, ({ id }) => [id], withTime);
     },
   }),
 
@@ -254,21 +260,23 @@ export const emailRequests = (tools: ApiTools): Record<string, ApiRequest> => ({
       const found = await readThemes(db)
         .select('theme')
         .where('themes.id', '=', id)
-        .executeTakeFirst()
-      if (!found) throw noTheme()
-      const { theme, ...about } = found
-      const { colors, fonts, sizes } = theme satisfies z.infer<typeof Theme>
-      return { ...withTime(about), colors, fonts, sizes }
+        .executeTakeFirst();
+      if (!found) {
+        throw noTheme();
+      }
+      const { theme, ...about } = found;
+      const { colors, fonts, sizes } = theme satisfies z.infer<typeof Theme>;
+      return { ...withTime(about), colors, fonts, sizes };
     },
   }),
-})
+});
 
-const idIn = (after: string | undefined) => readCursor(after, z.tuple([z.uuid()]))![0]
+const idIn = (after: string | undefined) => readCursor(after, z.tuple([z.uuid()]))![0];
 
 const withTime = <Row extends { changedAt: Date }>({ changedAt, ...row }: Row) => ({
   ...row,
   changedAt: changedAt.toISOString(),
-})
+});
 
 const readEmails = (db: Kysely<Database>) =>
   db
@@ -283,7 +291,7 @@ const readEmails = (db: Kysely<Database>) =>
         .whereRef('emailId', '=', 'emails.id')
         .as('version'),
     )
-    .orderBy('emails.id')
+    .orderBy('emails.id');
 
 const readPatterns = (db: Kysely<Database>) =>
   db
@@ -294,7 +302,7 @@ const readPatterns = (db: Kysely<Database>) =>
     .select(sql<boolean>`published is not null`.as('published'))
     .select(sql<boolean>`published_revision is distinct from revision`.as('changed'))
     .where('deletedAt', 'is', null)
-    .orderBy('patterns.id')
+    .orderBy('patterns.id');
 
 const readThemes = (db: Kysely<Database>) =>
   db
@@ -303,4 +311,4 @@ const readThemes = (db: Kysely<Database>) =>
     .select(['themes.id', 'themes.name', 'isDefault', 'themes.changedAt'])
     .select('users.name as changedBy')
     .where('deletedAt', 'is', null)
-    .orderBy('themes.id')
+    .orderBy('themes.id');

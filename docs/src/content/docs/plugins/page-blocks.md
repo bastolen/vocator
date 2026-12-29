@@ -24,11 +24,11 @@ both, and a countdown that is only for pages.
 ]
 ```
 
-| Part | What it is for |
-| --- | --- |
-| `on` | `"email"`, `"page"` or both. Without it, a block is only for emails. People only see the blocks that fit what they are making |
-| `script` | Whether a page with this block needs your [JavaScript](#javascript) |
-| `websites` | The [other websites](#other-websites) that the block uses |
+| Part       | What it is for                                                                                                                |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `on`       | `"email"`, `"page"` or both. Without it, a block is only for emails. People only see the blocks that fit what they are making |
+| `script`   | Whether a page with this block needs your [JavaScript](#javascript)                                                           |
+| `websites` | The [other websites](#other-websites) that the block uses                                                                     |
 
 ## Draw the block
 
@@ -38,17 +38,18 @@ const plugin: ServerPlugin = ({ addPageBlock }) => {
     settings: z.object({ day: z.string() }),
     findProblems: ({ day }) =>
       day ? [] : [{ text: 'choose a day.', texts: { nl: 'kies een dag.' } }],
-    draw: ({ day }, { text }) => `<p class="hello-days"><time datetime="${text(day)}">${text(day)}</time></p>`,
+    draw: ({ day }, { text }) =>
+      `<p class="hello-days"><time datetime="${text(day)}">${text(day)}</time></p>`,
     css: '.hello-days{font-size:2em}',
-  })
-}
+  });
+};
 ```
 
-| Part | What it is for |
-| --- | --- |
-| `settings` and `findProblems` | The same as for [emails](email-blocks.md#in-the-email) |
-| `draw` | The HTML. Put everything that someone wrote in it with `text`, and every address in an `href` with `link` |
-| `css` | Styles for your blocks. They are on a page once. Start the names of your classes with the id of your plugin |
+| Part                          | What it is for                                                                                              |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `settings` and `findProblems` | The same as for [emails](email-blocks.md#in-the-email)                                                      |
+| `draw`                        | The HTML. Put everything that someone wrote in it with `text`, and every address in an `href` with `link`   |
+| `css`                         | Styles for your blocks. They are on a page once. Start the names of your classes with the id of your plugin |
 
 Vocator puts the space, the colors and the font that someone chose around it. `look` tells you what those are.
 
@@ -61,8 +62,10 @@ that someone publishes after that.
 turns it into `dist/page/index.js`. Pages load it once, and only when they have a block with `"script": true`.
 
 ```ts title="src/page.ts"
-for (const time of document.querySelectorAll<HTMLTimeElement>('[data-block="hello/countdown"] time')) {
-  time.textContent = daysUntil(time.dateTime)
+for (const time of document.querySelectorAll<HTMLTimeElement>(
+  '[data-block="hello/countdown"] time',
+)) {
+  time.textContent = daysUntil(time.dateTime);
 }
 ```
 

@@ -1,38 +1,40 @@
-import type { Database } from '@vocator/plugin-kit/server'
-import { sql, type ColumnType, type Generated, type Kysely } from 'kysely'
-import type { Content } from './email-content.ts'
-import { render, type Pieces } from './email-render.ts'
-import { withPatterns } from './patterns.ts'
-import { picturesOf } from './pictures.ts'
-import type { Maker } from './plugin-blocks.ts'
-import type { UsedTheme } from './themes.ts'
+import { sql, type ColumnType, type Generated, type Kysely } from 'kysely';
+
+import type { Database } from '@vocator/plugin-kit/server';
+
+import type { Content } from './email-content.ts';
+import { render, type Pieces } from './email-render.ts';
+import { withPatterns } from './patterns.ts';
+import { picturesOf } from './pictures.ts';
+import type { Maker } from './plugin-blocks.ts';
+import type { UsedTheme } from './themes.ts';
 
 // pg would turn a list into a list of PostgreSQL, so it has to be written as text.
-type List<T> = ColumnType<T, string, never>
+type List<T> = ColumnType<T, string, never>;
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
     /** Finished HTML with its plain text, each only once. PostgreSQL refuses every change. */
     emailHtml: {
-      id: Generated<string>
-      hash: ColumnType<Buffer, never, never>
-      html: List<Pieces>
-      plain: List<Pieces>
-      createdAt: Generated<Date>
-    }
+      id: Generated<string>;
+      hash: ColumnType<Buffer, never, never>;
+      html: List<Pieces>;
+      plain: List<Pieces>;
+      createdAt: Generated<Date>;
+    };
     /** All the HTML that a version had. The newest one is what people get now. */
     emailVersionHtml: {
-      id: Generated<string>
-      versionId: string
-      htmlId: string
-      createdAt: Generated<Date>
-    }
+      id: Generated<string>;
+      versionId: string;
+      htmlId: string;
+      createdAt: Generated<Date>;
+    };
   }
 }
 
 export interface Finished {
-  html: Pieces
-  plain: Pieces
+  html: Pieces;
+  plain: Pieces;
 }
 
 /** Makes the HTML and the plain text, with what is in the synced patterns now. */
@@ -42,9 +44,9 @@ export async function finish(
   { theme, css }: UsedTheme,
   maker: Maker,
 ) {
-  const all = await withPatterns(db, content)
-  const pictures = await picturesOf(db, all)
-  return { content: all, ...(await render(all, { ...theme, css }, { ...maker, pictures })) }
+  const all = await withPatterns(db, content);
+  const pictures = await picturesOf(db, all);
+  return { content: all, ...(await render(all, { ...theme, css }, { ...maker, pictures })) };
 }
 
 /**
@@ -55,7 +57,7 @@ export async function finish(
 export const lockHtml = (transaction: Kysely<Database>, what: 'one' | 'all') =>
   sql`lock table email_html in ${sql.raw(what === 'one' ? 'row exclusive' : 'share row exclusive')} mode`.execute(
     transaction,
-  )
+  );
 
 /** Stores the finished HTML of a version, on top of what it had. Says whether it is different. */
 export async function keepHtml(
@@ -63,24 +65,24 @@ export async function keepHtml(
   versionId: string,
   { html, plain }: Finished,
 ) {
-  const made = sql`(select ${JSON.stringify(html)}::jsonb as html, ${JSON.stringify(plain)}::jsonb as plain) made`
-  const hash = sql`sha256(convert_to(jsonb_build_array(made.html, made.plain)::text, 'UTF8'))`
+  const made = sql`(select ${JSON.stringify(html)}::jsonb as html, ${JSON.stringify(plain)}::jsonb as plain) made`;
+  const hash = sql`sha256(convert_to(jsonb_build_array(made.html, made.plain)::text, 'UTF8'))`;
   await sql`
     insert into email_html (hash, html, plain) select ${hash}, made.html, made.plain from ${made}
-    on conflict (hash) do nothing`.execute(transaction)
+    on conflict (hash) do nothing`.execute(transaction);
   const { rows } = await sql`
     insert into email_version_html (version_id, html_id)
     select ${versionId}::uuid, email_html.id from ${made} join email_html on email_html.hash = ${hash}
     where email_html.id is distinct from (
       select html_id from email_version_html where version_id = ${versionId} order by id desc limit 1
-    ) returning id`.execute(transaction)
-  return rows.length > 0
+    ) returning id`.execute(transaction);
+  return rows.length > 0;
 }
 
 /** The newest finished HTML of a version. */
 export async function findHtml(db: Kysely<Database>, versionId: string): Promise<Finished> {
-  const { htmlId: _, ...finished } = await findNewestHtml(db, versionId)
-  return finished
+  const { htmlId: _, ...finished } = await findNewestHtml(db, versionId);
+  return finished;
 }
 
 /** The same with its id, to remember what someone got. */
@@ -95,18 +97,18 @@ export const findNewestHtml = (
     .where('versionId', '=', versionId)
     .orderBy('emailVersionHtml.id', 'desc')
     .limit(1)
-    .executeTakeFirstOrThrow()
+    .executeTakeFirstOrThrow();
 
 /** Deletes what no version has any more, after someone deleted a whole email. */
 export async function dropHtml(transaction: Kysely<Database>, ids: string[]) {
-  if (!ids.length) return
+  if (!ids.length) {
+    return;
+  }
   await sql`
     delete from email_html where id = any(${ids}::uuid[])
       and not exists (select from email_version_html where html_id = email_html.id)
       -- What people got can always be shown again.
-      and not exists (select from sent_emails where html_id = email_html.id)`.execute(
-    transaction,
-  )
+      and not exists (select from sent_emails where html_id = email_html.id)`.execute(transaction);
 }
 
 /** All the finished HTML that the versions of an email had. */
@@ -117,6 +119,6 @@ export async function listHtml(db: Kysely<Database>, emailId: string) {
     .select('htmlId')
     .distinct()
     .where('emailId', '=', emailId)
-    .execute()
-  return found.map(({ htmlId }) => htmlId)
+    .execute();
+  return found.map(({ htmlId }) => htmlId);
 }

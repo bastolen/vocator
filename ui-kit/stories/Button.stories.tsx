@@ -1,6 +1,8 @@
-import { PaperPlaneTiltIcon, PlusIcon } from '@phosphor-icons/react'
-import { Button, Row, Stack, Surface } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { PaperPlaneTiltIcon, PlusIcon } from '@phosphor-icons/react';
+
+import { Button, Row, Stack, Surface } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Starts something. The label says what happens, such as "Send invitation", never "OK" or "Submit".
@@ -17,11 +19,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Actions/Button',
   component: Button,
-})
+});
 
 export const Playground = meta.story({
   args: { children: 'New campaign' },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -48,5 +50,5 @@ export const Examples = meta.story(function Example() {
         </Row>
       </Surface>
     </Stack>
-  )
-})
+  );
+});

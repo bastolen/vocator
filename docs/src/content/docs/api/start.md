@@ -29,8 +29,8 @@ curl https://vocator.example.com/api/v1/app \
 ```js
 const response = await fetch('https://vocator.example.com/api/v1/app', {
   headers: { Authorization: `Bearer ${process.env.VOCATOR_KEY}` },
-})
-const app = await response.json()
+});
+const app = await response.json();
 ```
 
 The answer is the app that the key belongs to, and what it may do:
@@ -52,15 +52,15 @@ Next, [send your first contacts](contacts.md).
 
 ## What an app can work with
 
-| Part | An app can |
-| --- | --- |
-| [Contacts](contacts.md), with their notes and tags | Read, send, change and delete them |
-| [Contact fields](fields.md) and their groups | Read, add, change and delete them |
-| [Segments](segments.md) | Read, add, change and delete them, and choose people |
-| [Duplicate rules](duplicate-rules.md) | Read, add, change and delete them |
-| [Forms](forms.md) and their entries | Read them, and send entries |
-| [Users](users.md) | Read, invite, change and delete them, except administrators |
-| [Emails, patterns, themes, landing pages, imports, roles and the activity log](read-only.md) | Read them |
+| Part                                                                                         | An app can                                                  |
+| -------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| [Contacts](contacts.md), with their notes and tags                                           | Read, send, change and delete them                          |
+| [Contact fields](fields.md) and their groups                                                 | Read, add, change and delete them                           |
+| [Segments](segments.md)                                                                      | Read, add, change and delete them, and choose people        |
+| [Duplicate rules](duplicate-rules.md)                                                        | Read, add, change and delete them                           |
+| [Forms](forms.md) and their entries                                                          | Read them, and send entries                                 |
+| [Users](users.md)                                                                            | Read, invite, change and delete them, except administrators |
+| [Emails, patterns, themes, landing pages, imports, roles and the activity log](read-only.md) | Read them                                                   |
 
 An app cannot make other apps, or change how people sign in, the roles, the IP addresses, the email settings and
 the plugins. So whoever steals a key cannot take over Vocator with it. A [plugin](../plugins/api.md) can add more requests.

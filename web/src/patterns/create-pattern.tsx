@@ -1,12 +1,14 @@
-import { api, useUser } from '@vocator/plugin-kit/screen'
-import { Button, Dialog, Field, Switch, useWords } from '@vocator/ui-kit'
-import { useState } from 'react'
-import { patternsIn, type Block } from '../../../server/src/email-content.ts'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { CategoryField } from './category-field.tsx'
-import type { Inside } from './use-patterns.ts'
-import { patternWords } from './words.ts'
+import { useState } from 'react';
+
+import { api, useUser } from '@vocator/plugin-kit/screen';
+import { Button, Dialog, Field, Switch, useWords } from '@vocator/ui-kit';
+
+import { patternsIn, type Block } from '../../../server/src/email-content.ts';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { CategoryField } from './category-field.tsx';
+import type { Inside } from './use-patterns.ts';
+import { patternWords } from './words.ts';
 
 /** Asks how the pattern is called, and whether it stays the same everywhere. Without blocks, it starts empty. */
 export function CreatePattern({
@@ -16,21 +18,21 @@ export function CreatePattern({
   onClose,
   onMade,
 }: {
-  blocks?: Block[]
+  blocks?: Block[];
   /** Whether they are in a group or a column, where no synced pattern can be. */
-  inBlock?: boolean
+  inBlock?: boolean;
   /** Whether they are in a synced pattern, where no other one can be. */
-  inSynced?: boolean
-  onClose: () => void
-  onMade: (pattern: Omit<Inside, 'blocks'>) => void
+  inSynced?: boolean;
+  onClose: () => void;
+  onMade: (pattern: Omit<Inside, 'blocks'>) => void;
 }) {
-  const text = useWords(patternWords)
-  const own = useWords(words)
-  const { may } = useUser()
-  const [name, setName] = useState('')
-  const [category, setCategory] = useState('')
-  const [synced, setSynced] = useState(false)
-  const { busy, run, problem } = useTask()
+  const text = useWords(patternWords);
+  const own = useWords(words);
+  const { may } = useUser();
+  const [name, setName] = useState('');
+  const [category, setCategory] = useState('');
+  const [synced, setSynced] = useState(false);
+  const { busy, run, problem } = useTask();
   const cannot = !may('emails.edit')
     ? text.cannotEdit
     : inBlock
@@ -39,13 +41,13 @@ export function CreatePattern({
         ? text.cannotInSynced
         : blocks && patternsIn(blocks).length
           ? text.cannotTwice
-          : undefined
+          : undefined;
   const create = () =>
     run(async () => {
-      const json = { name, category, synced, ...(blocks && { content: { format: 3, blocks } }) }
-      const { id } = await api<{ id: string }>('/patterns', { json })
-      onMade({ id, name: name.trim(), synced })
-    })
+      const json = { name, category, synced, ...(blocks && { content: { format: 3, blocks } }) };
+      const { id } = await api<{ id: string }>('/patterns', { json });
+      onMade({ id, name: name.trim(), synced });
+    });
   return (
     <Dialog
       large
@@ -83,5 +85,5 @@ export function CreatePattern({
         disabled={!!cannot}
       />
     </Dialog>
-  )
+  );
 }

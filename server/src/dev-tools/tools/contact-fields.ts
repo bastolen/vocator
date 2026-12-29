@@ -1,10 +1,11 @@
-import { sql } from 'kysely'
-import { addEvent } from '../../contact-events.ts'
-import { addExampleFields, findExampleFields, makeValues } from '../fields.ts'
-import type { Tool } from '../tool.ts'
+import { sql } from 'kysely';
+
+import { addEvent } from '../../contact-events.ts';
+import { addExampleFields, findExampleFields, makeValues } from '../fields.ts';
+import type { Tool } from '../tool.ts';
 
 /** Who did it, in the timeline. */
-const plugin = 'Example data'
+const plugin = 'Example data';
 
 export default {
   title: 'Contact fields',
@@ -14,9 +15,9 @@ export default {
   /** Only for contacts that the tool "Contacts" made, and each of them once. */
   async add(db, count) {
     return db.transaction().execute(async (transaction) => {
-      await addExampleFields(transaction)
-      const fields = await findExampleFields(transaction)
-      const names = fields.map(({ name }) => name)
+      await addExampleFields(transaction);
+      const fields = await findExampleFields(transaction);
+      const names = fields.map(({ name }) => name);
       const contacts = await transaction
         .selectFrom('contacts')
         .select(['id', 'createdAt', 'phone', 'fields'])
@@ -32,9 +33,9 @@ export default {
         .orderBy('createdAt', 'desc')
         .limit(count)
         .forUpdate()
-        .execute()
+        .execute();
       for (const { id: contactId, fields: own, ...person } of contacts) {
-        const values = makeValues(fields, { ...person, ...own })
+        const values = makeValues(fields, { ...person, ...own });
         await transaction
           .updateTable('contacts')
           .set({
@@ -42,14 +43,14 @@ export default {
             changedAt: sql`now()`,
           })
           .where('id', '=', contactId)
-          .execute()
+          .execute();
         const changes = fields.flatMap(({ name, sensitive }) =>
           name in values ? [[name, sensitive ? null : [null, values[name]]] as const] : [],
-        )
-        const details = { plugin, fields: Object.fromEntries(changes) }
-        await addEvent(transaction, { contactId, kind: 'contact.changed', details })
+        );
+        const details = { plugin, fields: Object.fromEntries(changes) };
+        await addEvent(transaction, { contactId, kind: 'contact.changed', details });
       }
-      return contacts.length
-    })
+      return contacts.length;
+    });
   },
-} satisfies Tool
+} satisfies Tool;

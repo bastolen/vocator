@@ -1,7 +1,8 @@
-import { Bars } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Bars } from '@vocator/ui-kit';
 
-const bookings = [12, 18, 9, 22, 31, 14, 8, 16, 24, 28, 19, 33, 41, 38]
+import preview from '../.storybook/preview.tsx';
+
+const bookings = [12, 18, 9, 22, 31, 14, 8, 16, 24, 28, 19, 33, 41, 38];
 
 /**
  * A number per hour, day or week.
@@ -18,7 +19,7 @@ const bookings = [12, 18, 9, 22, 31, 14, 8, 16, 24, 28, 19, 33, 41, 38]
 const meta = preview.meta({
   title: 'Charts/Bars',
   component: Bars,
-})
+});
 
 export const Playground = meta.story({
   args: {
@@ -30,7 +31,7 @@ export const Playground = meta.story({
       { label: 'Thu', value: 890 },
     ],
   },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -39,5 +40,5 @@ export const Examples = meta.story(function Example() {
       bars={bookings.map((value, index) => ({ label: `${index + 1} January`, value }))}
       height={170}
     />
-  )
-})
+  );
+});

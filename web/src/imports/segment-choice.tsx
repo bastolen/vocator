@@ -1,10 +1,12 @@
-import { useApi } from '@vocator/plugin-kit/screen'
-import { ChoiceField, useWords } from '@vocator/ui-kit'
-import { useEffect } from 'react'
-import type { SegmentRow } from '../segments/use-segments.ts'
-import { importWords } from './words.ts'
+import { useEffect } from 'react';
 
-const newSegment = 'new'
+import { useApi } from '@vocator/plugin-kit/screen';
+import { ChoiceField, useWords } from '@vocator/ui-kit';
+
+import type { SegmentRow } from '../segments/use-segments.ts';
+import { importWords } from './words.ts';
+
+const newSegment = 'new';
 
 /** The segment that everyone in the import joins. */
 export function SegmentChoice({
@@ -12,17 +14,19 @@ export function SegmentChoice({
   onChange,
   onNew,
 }: {
-  value: string | null
-  onChange: (id: string | null) => void
+  value: string | null;
+  onChange: (id: string | null) => void;
   /** Someone wants a new one. The form for it cannot be inside another form. */
-  onNew: () => void
+  onNew: () => void;
 }) {
-  const text = useWords(importWords)
-  const { data = [], reload } = useApi<SegmentRow[]>('/segments')
+  const text = useWords(importWords);
+  const { data = [], reload } = useApi<SegmentRow[]>('/segments');
   useEffect(() => {
     // Someone just made it.
-    if (value && !data.some(({ id }) => id === value)) reload()
-  }, [value])
+    if (value && !data.some(({ id }) => id === value)) {
+      reload();
+    }
+  }, [value]);
   return (
     <ChoiceField
       label={text.segment}
@@ -35,5 +39,5 @@ export function SegmentChoice({
       ]}
       onChange={(chosen) => (chosen === newSegment ? onNew() : onChange(chosen || null))}
     />
-  )
+  );
 }

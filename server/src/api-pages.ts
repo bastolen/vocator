@@ -1,10 +1,12 @@
-import type { ApiRequest, Database } from '@vocator/plugin-kit/server'
-import { sql, type Kysely } from 'kysely'
-import { z } from 'zod'
-import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts'
-import { noPage } from './pages.ts'
+import { sql, type Kysely } from 'kysely';
+import { z } from 'zod';
 
-const Time = z.iso.datetime()
+import type { ApiRequest, Database } from '@vocator/plugin-kit/server';
+
+import { apiRequest, Page, pageOf, readCursor, type ApiTools } from './api-request.ts';
+import { noPage } from './pages.ts';
+
+const Time = z.iso.datetime();
 
 const LandingPage = z.object({
   id: z.uuid(),
@@ -20,11 +22,8 @@ const LandingPage = z.object({
   language: z.string().describe('Such as `en`.'),
   publishedAt: Time.nullable(),
   changedAt: Time,
-  changedBy: z
-    .string()
-    .nullable()
-    .describe('Who changed it last. Empty when that person is gone.'),
-})
+  changedBy: z.string().nullable().describe('Who changed it last. Empty when that person is gone.'),
+});
 
 const example = {
   id: '0199f204-6f70-7b8c-9d0e-1f2a3b4c5d6e',
@@ -33,18 +32,18 @@ const example = {
   ...{ status: 'published' as const, changed: false, language: 'en' },
   publishedAt: '2027-01-14T09:30:00.000Z',
   ...{ changedAt: '2027-01-14T09:30:00.000Z', changedBy: 'Noor Bakker' },
-}
+};
 
 /** What other systems can read of landing pages. */
 export const pageRequests = (tools: ApiTools): Record<string, ApiRequest> => {
-  const { publicUrl } = tools.maker
+  const { publicUrl } = tools.maker;
   const shown = ({ publishedAt, changedAt, published, ...page }: Row) => ({
     ...page,
     url: published ? `${publicUrl}/${page.address}` : null,
     status: published ? ('published' as const) : ('draft' as const),
     publishedAt: published ? (publishedAt?.toISOString() ?? null) : null,
     changedAt: changedAt.toISOString(),
-  })
+  });
   return {
     'pages.list': apiRequest({
       ...{ method: 'GET', path: '/pages', permission: 'pages.view' },
@@ -55,15 +54,15 @@ export const pageRequests = (tools: ApiTools): Record<string, ApiRequest> => {
       answer: pageOf(LandingPage),
       example: { answer: { data: [example], next: null } },
       async run({ db, query: { after, status } }) {
-        const from = readCursor(after, z.tuple([z.uuid()]))
+        const from = readCursor(after, z.tuple([z.uuid()]));
         const rows = await readPages(db)
           .$if(from !== undefined, (query) => query.where('pages.id', '>', from![0]))
           .$if(status !== undefined, (query) =>
             query.where('published', status === 'published' ? 'is not' : 'is', null),
           )
           .limit(tools.pageSize + 1)
-          .execute()
-        return tools.page(rows, '/pages', { status }, ({ id }) => [id], shown)
+          .execute();
+        return tools.page(rows, '/pages', { status }, ({ id }) => [id], shown);
       },
     }),
 
@@ -75,13 +74,15 @@ export const pageRequests = (tools: ApiTools): Record<string, ApiRequest> => {
       answer: LandingPage,
       example: { answer: example },
       async run({ db, params: { id } }) {
-        const page = await readPages(db).where('pages.id', '=', id).executeTakeFirst()
-        if (!page) throw noPage()
-        return shown(page)
+        const page = await readPages(db).where('pages.id', '=', id).executeTakeFirst();
+        if (!page) {
+          throw noPage();
+        }
+        return shown(page);
       },
     }),
-  }
-}
+  };
+};
 
 const readPages = (db: Kysely<Database>) =>
   db
@@ -93,6 +94,6 @@ const readPages = (db: Kysely<Database>) =>
     .select(sql<string>`coalesce(published, draft)->>'language'`.as('language'))
     .select(sql<boolean>`published is not null`.as('published'))
     .select(sql<boolean>`published_revision is distinct from revision`.as('changed'))
-    .orderBy('pages.id')
+    .orderBy('pages.id');
 
-type Row = Awaited<ReturnType<ReturnType<typeof readPages>['execute']>>[number]
+type Row = Awaited<ReturnType<ReturnType<typeof readPages>['execute']>>[number];

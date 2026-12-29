@@ -3,6 +3,7 @@
 @import '@fontsource-variable/hanken-grotesk';
 @import '@fontsource-variable/noto-sans-arabic';
 @import '@vocator/ui-kit/theme.css';
+
 @source '../../ui-kit/src';
 
 /*
@@ -13,6 +14,7 @@
   overflow: hidden;
   overscroll-behavior: none;
 }
+
 [data-fixed] [data-app] {
   position: fixed;
   inset: 0;

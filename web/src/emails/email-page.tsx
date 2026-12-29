@@ -1,5 +1,14 @@
-import { PaperPlaneTiltIcon, PencilSimpleIcon } from '@phosphor-icons/react'
-import { api, MergeFieldsContext, useApi, useMergeFields, useUser } from '@vocator/plugin-kit/screen'
+import { PaperPlaneTiltIcon, PencilSimpleIcon } from '@phosphor-icons/react';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
+
+import {
+  api,
+  MergeFieldsContext,
+  useApi,
+  useMergeFields,
+  useUser,
+} from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -14,47 +23,46 @@ import {
   toast,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useEffect, useMemo, useState } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
-import { dataPrefix } from '../../../server/src/email-content.ts'
-import { renameCampaign } from '../../../server/src/utm.ts'
-import { EntryChoice } from '../forms/entry-choice.tsx'
-import { Named } from '../forms/form-menu.tsx'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { Details } from './details.tsx'
-import { nameOf, useDraft, type Email, type Problem, type Version } from './draft.ts'
-import { EmailMenu } from './email-menu.tsx'
-import { State } from './emails-page.tsx'
-import { KindOf } from './kind.tsx'
-import { useMergeSources } from './merge-fields.ts'
-import { Results } from './results.tsx'
-import { resultWords } from './results-words.ts'
-import { Send } from './send.tsx'
-import { sendWords } from './send-words.ts'
-import { NotSaved, useLeave, useSay } from './not-saved.tsx'
-import { isDraft, Preview, useVersions } from './preview.tsx'
-import { Versions } from './versions.tsx'
-import { emailWords } from './words.ts'
-import { Write } from './write.tsx'
+} from '@vocator/ui-kit';
 
-type Tab = 'details' | 'editor' | 'preview' | 'versions' | 'send' | 'results'
+import { dataPrefix } from '../../../server/src/email-content.ts';
+import { renameCampaign } from '../../../server/src/utm.ts';
+import { EntryChoice } from '../forms/entry-choice.tsx';
+import { Named } from '../forms/form-menu.tsx';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { Details } from './details.tsx';
+import { nameOf, useDraft, type Email, type Problem, type Version } from './draft.ts';
+import { EmailMenu } from './email-menu.tsx';
+import { State } from './emails-page.tsx';
+import { KindOf } from './kind.tsx';
+import { useMergeSources } from './merge-fields.ts';
+import { NotSaved, useLeave, useSay } from './not-saved.tsx';
+import { isDraft, Preview, useVersions } from './preview.tsx';
+import { resultWords } from './results-words.ts';
+import { Results } from './results.tsx';
+import { sendWords } from './send-words.ts';
+import { Send } from './send.tsx';
+import { Versions } from './versions.tsx';
+import { emailWords } from './words.ts';
+import { Write } from './write.tsx';
+
+type Tab = 'details' | 'editor' | 'preview' | 'versions' | 'send' | 'results';
 
 interface Props {
-  email: Email
-  reload: () => void
-  canEmail: boolean
+  email: Email;
+  reload: () => void;
+  canEmail: boolean;
 }
 
 export function EmailPage({ canEmail }: { canEmail: boolean }) {
-  const own = useWords(words)
-  const { may } = useUser()
-  const { id } = useParams()
-  const answer = useApi<Email>(`/emails/${id}`)
-  const campaign = useCampaign()
-  const back = useBack()
-  const { isLoading, fields } = useMergeSources({ campaign })
+  const own = useWords(words);
+  const { may } = useUser();
+  const { id } = useParams();
+  const answer = useApi<Email>(`/emails/${id}`);
+  const campaign = useCampaign();
+  const back = useBack();
+  const { isLoading, fields } = useMergeSources({ campaign });
   if (!answer.data || isLoading) {
     return (
       <Page title={own.emails} back={back}>
@@ -62,43 +70,45 @@ export function EmailPage({ canEmail }: { canEmail: boolean }) {
           {() => null}
         </Content>
       </Page>
-    )
+    );
   }
-  const props = { email: answer.data, reload: answer.reload, canEmail }
-  if (!may('emails.edit')) return <ReadEmail key={id} {...props} />
+  const props = { email: answer.data, reload: answer.reload, canEmail };
+  if (!may('emails.edit')) {
+    return <ReadEmail key={id} {...props} />;
+  }
   return (
     <MergeFieldsContext value={fields}>
       <EditEmail key={id} {...props} />
     </MergeFieldsContext>
-  )
+  );
 }
 
 /** The campaign that someone came from. It is in the address, so a reload keeps it. */
-const useCampaign = () => useSearchParams()[0].get('campaign')
+const useCampaign = () => useSearchParams()[0].get('campaign');
 
 /** Back to that campaign, or else to all emails. */
 function useBack() {
-  const campaign = useCampaign()
-  return campaign ? `/campaigns/${encodeURIComponent(campaign)}` : '/emails'
+  const campaign = useCampaign();
+  return campaign ? `/campaigns/${encodeURIComponent(campaign)}` : '/emails';
 }
 
 /** The tab and the version are in the address, so Back and a reload keep them. */
 function useTab(first: Tab) {
-  const [search, setSearch] = useSearchParams()
-  const wanted = search.get('tab') as Tab | null
-  const campaign = search.get('campaign')
+  const [search, setSearch] = useSearchParams();
+  const wanted = search.get('tab') as Tab | null;
+  const campaign = search.get('campaign');
   const go = (tab: Tab, version?: string) =>
     setSearch(
       { tab, ...(version && { version }), ...(campaign && { campaign }) },
       { replace: true },
-    )
-  return { tab: wanted ?? first, which: search.get('version') ?? 'draft', go }
+    );
+  return { tab: wanted ?? first, which: search.get('version') ?? 'draft', go };
 }
 
 /** The merge tags, also those of the extra data that this email says it can get. */
 function useWithData({ data }: Email['draft']) {
-  const text = useWords(emailWords)
-  const others = useMergeFields()
+  const text = useWords(emailWords);
+  const others = useMergeFields();
   return useMemo(
     () => [
       ...others,
@@ -107,18 +117,18 @@ function useWithData({ data }: Email['draft']) {
       })),
     ],
     [others, data, text],
-  )
+  );
 }
 
 /** For someone who may only look. */
 function ReadEmail({ email, canEmail }: Props) {
-  const text = useWords(emailWords)
-  const send = useWords(sendWords)
-  const results = useWords(resultWords)
-  const navigate = useNavigate()
-  const { tab, which, go } = useTab('preview')
-  const back = useBack()
-  const { id, name, kind, draft, revision, publishedRevision, versions } = email
+  const text = useWords(emailWords);
+  const send = useWords(sendWords);
+  const results = useWords(resultWords);
+  const navigate = useNavigate();
+  const { tab, which, go } = useTab('preview');
+  const back = useBack();
+  const { id, name, kind, draft, revision, publishedRevision, versions } = email;
   return (
     <Page
       title={name}
@@ -166,82 +176,98 @@ function ReadEmail({ email, canEmail }: Props) {
         )}
       </Tabs>
     </Page>
-  )
+  );
 }
 
+/**
+ * The page of one email: the editor, the preview, the versions, and the dialogs to publish and test
+ * it.
+ */
 function EditEmail({ email, reload, canEmail }: Props) {
-  const text = useWords(emailWords)
-  const send = useWords(sendWords)
-  const results = useWords(resultWords)
-  const { number } = useLanguage()
-  const navigate = useNavigate()
-  const { tab, which, go } = useTab('details')
-  const back = useBack()
-  const { draft, state } = useDraft(email)
-  const [open, setOpen] = useState<'publish' | 'test' | 'rename'>()
+  const text = useWords(emailWords);
+  const send = useWords(sendWords);
+  const results = useWords(resultWords);
+  const { number } = useLanguage();
+  const navigate = useNavigate();
+  const { tab, which, go } = useTab('details');
+  const back = useBack();
+  const { draft, state } = useDraft(email);
+  const [open, setOpen] = useState<'publish' | 'test' | 'rename'>();
   /** Whether someone wants a name of only spaces. */
-  const [noName, setNoName] = useState(false)
+  const [noName, setNoName] = useState(false);
   /** What was still missing when someone wanted to publish. `round` makes the list come back. */
-  const [wanted, setWanted] = useState<{ problems: Problem[]; round: number }>()
-  const { id, versions } = email
-  const newest = versions[0]?.number ?? null
+  const [wanted, setWanted] = useState<{ problems: Problem[]; round: number }>();
+  const { id, versions } = email;
+  const newest = versions[0]?.number ?? null;
   // While something is not saved, the revision is still the one before it.
-  const changed = state.revision !== email.publishedRevision || !draft.isSaved()
+  const changed = state.revision !== email.publishedRevision || !draft.isSaved();
 
-  useLeave(draft)
+  useLeave(draft);
 
   // The other tabs show what the server has.
   useEffect(() => {
-    if (tab === 'preview' || tab === 'versions') void draft.flush()
-  }, [tab, draft])
+    if (tab === 'preview' || tab === 'versions') {
+      void draft.flush();
+    }
+  }, [tab, draft]);
 
   async function publish() {
-    if (!(await draft.flush())) return
-    const { problems, revision } = draft.get()
+    if (!(await draft.flush())) {
+      return;
+    }
+    const { problems, revision } = draft.get();
     if (problems.length) {
-      return setWanted((before) => ({ problems, round: (before?.round ?? 0) + 1 }))
+      return setWanted((before) => ({ problems, round: (before?.round ?? 0) + 1 }));
     }
     if (revision === email.publishedRevision) {
-      return void toast({ kind: 'info', title: text.nothingNew })
+      return void toast({ kind: 'info', title: text.nothingNew });
     }
-    setOpen('publish')
+    setOpen('publish');
   }
 
-  const { content, problems } = state
-  const say = useSay(content.blocks)
-  const fields = useWithData(content)
+  const { content, problems } = state;
+  const say = useSay(content.blocks);
+  const fields = useWithData(content);
   // Nobody has to see what is missing before they want to publish. But a picture or a
   // pattern that someone deleted was there before, so nobody expects that.
   const shown = problems.filter(
     ({ at, problem }) =>
       ['gone', 'pattern'].includes(problem) || wanted?.problems.some((other) => other.at === at),
-  )
-  const errorOf = (at: string) => shown.filter((problem) => problem.at === at).map(say)[0]
+  );
+  const errorOf = (at: string) => shown.filter((problem) => problem.at === at).map(say)[0];
 
   /** The field to go to. It can be on another tab, which has to be there first. */
-  const [aim, setAim] = useState<string>()
+  const [aim, setAim] = useState<string>();
   useEffect(() => {
-    if (aim && goTo(aim)) setAim(undefined)
-  }, [aim, tab])
+    if (aim && goTo(aim)) {
+      setAim(undefined);
+    }
+  }, [aim, tab]);
 
   /** Saves by itself, like everything else in the draft. */
   function rename(typed: string) {
-    const name = typed.trim()
-    setNoName(!name)
-    if (!name) return
-    const { name: old, content } = draft.get()
-    if (name !== old) draft.change({ name, content: renameCampaign(content, old, name) })
-    setOpen(undefined)
+    const name = typed.trim();
+    setNoName(!name);
+    if (!name) {
+      return;
+    }
+    const { name: old, content } = draft.get();
+    if (name !== old) {
+      draft.change({ name, content: renameCampaign(content, old, name) });
+    }
+    setOpen(undefined);
   }
 
   async function putBack(version: Version) {
-    if (!(await draft.flush())) return
-    const json = { revision: draft.get().revision, version: version.id }
-    await api(`/emails/${id}/put-back`, { json })
-    draft.reset(await api<Email>(`/emails/${id}`))
-    setWanted(undefined)
-    reload()
-    toast({ title: text.putBackDone(number(version.number)) })
+    if (!(await draft.flush())) {
+      return;
+    }
+    const json = { revision: draft.get().revision, version: version.id };
+    await api(`/emails/${id}/put-back`, { json });
+    draft.reset(await api<Email>(`/emails/${id}`));
+    setWanted(undefined);
+    reload();
+    toast({ title: text.putBackDone(number(version.number)) });
   }
 
   return (
@@ -249,11 +275,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
       compact
       title={state.name.trim() || email.name}
       titleAction={
-        <IconButton
-          icon={PencilSimpleIcon}
-          label={text.rename}
-          onClick={() => setOpen('rename')}
-        />
+        <IconButton icon={PencilSimpleIcon} label={text.rename} onClick={() => setOpen('rename')} />
       }
       back={back}
       intro={
@@ -272,8 +294,8 @@ function EditEmail({ email, reload, canEmail }: Props) {
             kind={email.kind}
             draft={draft}
             onDeleted={() => {
-              draft.forget()
-              navigate(back)
+              draft.forget();
+              void navigate(back);
             }}
           />
           <Button kind="second" icon={PaperPlaneTiltIcon} onClick={() => setOpen('test')}>
@@ -294,8 +316,8 @@ function EditEmail({ email, reload, canEmail }: Props) {
             text: say(problem),
           }))}
           onGo={(field) => {
-            go(['subject', 'preview', 'replyTo'].includes(field) ? 'details' : 'editor')
-            setAim(field)
+            go(['subject', 'preview', 'replyTo'].includes(field) ? 'details' : 'editor');
+            setAim(field);
           }}
         />
       )}
@@ -318,9 +340,7 @@ function EditEmail({ email, reload, canEmail }: Props) {
         {tab === 'send' && <Send email={email} canEmail={canEmail} />}
         {tab === 'results' && <Results email={email} />}
         <MergeFieldsContext value={fields}>
-          {tab === 'details' && (
-            <Details {...{ email, draft, content, errorOf }} {...state} />
-          )}
+          {tab === 'details' && <Details {...{ email, draft, content, errorOf }} {...state} />}
           {tab === 'editor' && (
             <Write draft={draft} content={content} problems={problems} open={shown} say={say} />
           )}
@@ -350,8 +370,8 @@ function EditEmail({ email, reload, canEmail }: Props) {
           busy={false}
           problem={noName ? text.nameEmpty : undefined}
           onClose={() => {
-            setNoName(false)
-            setOpen(undefined)
+            setNoName(false);
+            setOpen(undefined);
           }}
           onSave={rename}
         />
@@ -361,14 +381,14 @@ function EditEmail({ email, reload, canEmail }: Props) {
           number={number((newest ?? 0) + 1)}
           onClose={() => setOpen(undefined)}
           onPublish={async (note) => {
-            const { revision } = draft.get()
+            const { revision } = draft.get();
             const made = await api<{ number: number }>(`/emails/${id}/publish`, {
               json: { revision, note },
-            })
-            setOpen(undefined)
-            setWanted(undefined)
-            reload()
-            toast({ title: text.published(number(made.number)) })
+            });
+            setOpen(undefined);
+            setWanted(undefined);
+            reload();
+            toast({ title: text.published(number(made.number)) });
           }}
         />
       )}
@@ -381,13 +401,13 @@ function EditEmail({ email, reload, canEmail }: Props) {
           mayHaveAnswers={hasAnswers(state.content)}
           onClose={() => setOpen(undefined)}
           onSent={(to) => {
-            setOpen(undefined)
-            toast({ title: text.testSent(to) })
+            setOpen(undefined);
+            toast({ title: text.testSent(to) });
           }}
         />
       )}
     </Page>
-  )
+  );
 }
 
 function Publish({
@@ -395,14 +415,14 @@ function Publish({
   onClose,
   onPublish,
 }: {
-  number: string
-  onClose: () => void
-  onPublish: (note: string) => Promise<void>
+  number: string;
+  onClose: () => void;
+  onPublish: (note: string) => Promise<void>;
 }) {
-  const text = useWords(emailWords)
-  const own = useWords(words)
-  const [note, setNote] = useState('')
-  const { busy, run, problem } = useTask()
+  const text = useWords(emailWords);
+  const own = useWords(words);
+  const [note, setNote] = useState('');
+  const { busy, run, problem } = useTask();
   return (
     <Dialog
       large
@@ -431,12 +451,12 @@ function Publish({
         onChange={(event) => setNote(event.target.value)}
       />
     </Dialog>
-  )
+  );
 }
 
 /** What is in a synced pattern is not in the email, so then it can always have answers. */
 const hasAnswers = (content: Email['draft']) =>
-  /entry:[a-z]|"type":"pattern"/.test(JSON.stringify(content))
+  /entry:[a-z]|"type":"pattern"/.test(JSON.stringify(content));
 
 function SendTest({
   email,
@@ -447,24 +467,24 @@ function SendTest({
   onClose,
   onSent,
 }: {
-  email: Email
-  canEmail: boolean
+  email: Email;
+  canEmail: boolean;
   /** What to send, unless someone chooses something else. */
-  first: string
-  save: () => Promise<boolean>
+  first: string;
+  save: () => Promise<boolean>;
   /** Whether answers of a form can be in it. */
-  mayHaveAnswers: boolean
-  onClose: () => void
-  onSent: (to: string) => void
+  mayHaveAnswers: boolean;
+  onClose: () => void;
+  onSent: (to: string) => void;
 }) {
-  const text = useWords(emailWords)
-  const own = useWords(words)
-  const me = useUser()
-  const versions = useVersions(email)
-  const [which, setWhich] = useState(first)
-  const [to, setTo] = useState(me.email)
-  const [entry, setEntry] = useState<{ id?: string; isReady: boolean }>({ isReady: true })
-  const { busy, run, problem } = useTask()
+  const text = useWords(emailWords);
+  const own = useWords(words);
+  const me = useUser();
+  const versions = useVersions(email);
+  const [which, setWhich] = useState(first);
+  const [to, setTo] = useState(me.email);
+  const [entry, setEntry] = useState<{ id?: string; isReady: boolean }>({ isReady: true });
+  const { busy, run, problem } = useTask();
   if (!canEmail) {
     return (
       <Dialog
@@ -474,15 +494,19 @@ function SendTest({
         intro={text.cannotTest}
         actions={<Button onClick={onClose}>{own.done}</Button>}
       />
-    )
+    );
   }
   const send = async () => {
     // Without a connection, the page behind this says so.
-    if (isDraft(which) && !(await save())) return onClose()
-    const json = { to, entry: entry.id, ...(!isDraft(which) && { version: which }) }
-    if (await run(() => api(`/emails/${email.id}/test`, { json }))) onSent(to)
-  }
-  const { sample } = email.people
+    if (isDraft(which) && !(await save())) {
+      return onClose();
+    }
+    const json = { to, entry: entry.id, ...(!isDraft(which) && { version: which }) };
+    if (await run(() => api(`/emails/${email.id}/test`, { json }))) {
+      onSent(to);
+    }
+  };
+  const { sample } = email.people;
   return (
     <Dialog
       large
@@ -525,5 +549,5 @@ function SendTest({
         onChange={(event) => setTo(event.target.value)}
       />
     </Dialog>
-  )
+  );
 }

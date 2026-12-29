@@ -1,5 +1,6 @@
-import { cx } from '@vocator/ui-kit'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react';
+
+import { cx } from '@vocator/ui-kit';
 
 /**
  * A template or a pattern as the server makes it, but small. Like the preview of an email, nothing in
@@ -11,22 +12,24 @@ export function SmallPreview({
   name,
   large,
 }: {
-  src: string
-  name: string
+  src: string;
+  name: string;
   /** For a part of an email, which has less in it. */
-  large?: boolean
+  large?: boolean;
 }) {
-  const place = useRef<HTMLSpanElement>(null)
-  const [seen, setSeen] = useState(false)
+  const place = useRef<HTMLSpanElement>(null);
+  const [seen, setSeen] = useState(false);
   useEffect(() => {
     const observer = new IntersectionObserver((entries) => {
-      if (!entries.some(({ isIntersecting }) => isIntersecting)) return
-      setSeen(true)
-      observer.disconnect()
-    })
-    observer.observe(place.current!)
-    return () => observer.disconnect()
-  }, [])
+      if (!entries.some(({ isIntersecting }) => isIntersecting)) {
+        return;
+      }
+      setSeen(true);
+      observer.disconnect();
+    });
+    observer.observe(place.current!);
+    return () => observer.disconnect();
+  }, []);
   return (
     <span ref={place} className="absolute inset-0">
       {seen && (
@@ -43,5 +46,5 @@ export function SmallPreview({
         />
       )}
     </span>
-  )
+  );
 }

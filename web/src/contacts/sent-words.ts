@@ -1,6 +1,7 @@
-import type { BounceReason } from '@vocator/plugin-kit/server'
-import { plural } from '@vocator/ui-kit'
-import type { SendProblem, SentStatus } from '../../../server/src/sending.ts'
+import type { BounceReason } from '@vocator/plugin-kit/server';
+import { plural } from '@vocator/ui-kit';
+
+import type { SendProblem, SentStatus } from '../../../server/src/sending.ts';
 
 const en = {
   sendEmail: 'Send email',
@@ -94,12 +95,12 @@ const en = {
     bounced: 'Emails do not arrive at this address.',
     enough: 'This person already got the most marketing emails for now.',
   } satisfies Problems as Problems,
-}
+};
 
-type Results = Record<SentStatus, (name: string) => string>
-type Events = Record<Exclude<SentStatus, 'sending'>, (email: string) => string>
-type BounceReasons = Record<BounceReason, string>
-type Problems = Record<SendProblem, string>
+type Results = Record<SentStatus, (name: string) => string>;
+type Events = Record<Exclude<SentStatus, 'sending'>, (email: string) => string>;
+type BounceReasons = Record<BounceReason, string>;
+type Problems = Record<SendProblem, string>;
 
 const nl: typeof en = {
   sendEmail: 'E-mail versturen',
@@ -111,7 +112,8 @@ const nl: typeof en = {
   subject: 'Onderwerp',
   previewFor: (name) => `Voorbeeld voor ${name}`,
   previewOf: (name) => `De e-mail ${name}`,
-  hides: '•••• staat voor een gevoelig veld dat je niet kunt zien. Het contact krijgt de echte waarde.',
+  hides:
+    '•••• staat voor een gevoelig veld dat je niet kunt zien. Het contact krijgt de echte waarde.',
   noAddress: 'Dit contact heeft nog geen e-mailadres. Voeg dat eerst toe.',
   cannotEmail: 'Vocator kan nog geen e-mail versturen. Iemand moet eerst een maildienst kiezen.',
   toSettings: 'E-mailinstellingen',
@@ -120,7 +122,8 @@ const nl: typeof en = {
 
   results: {
     sent: (name) => `De e-mail naar ${name} is verstuurd`,
-    waiting: (name) => `De e-mail naar ${name} is nog niet verstuurd. Vocator probeert het opnieuw.`,
+    waiting: (name) =>
+      `De e-mail naar ${name} is nog niet verstuurd. Vocator probeert het opnieuw.`,
     sending: (name) => `De e-mail naar ${name} wordt verstuurd`,
     failed: (name) => `De e-mail naar ${name} is niet verstuurd`,
     held: (name) => `De e-mail naar ${name} is tegengehouden. In de tijdlijn staat waarom.`,
@@ -190,6 +193,6 @@ const nl: typeof en = {
     bounced: 'E-mails komen niet aan op dit adres.',
     enough: 'Deze persoon kreeg voorlopig al het maximale aantal marketingmails.',
   },
-}
+};
 
-export const sentWords = { en, nl }
+export const sentWords = { en, nl };

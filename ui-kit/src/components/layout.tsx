@@ -1,30 +1,31 @@
-import { ArrowLeftIcon, CaretRightIcon, XIcon } from '@phosphor-icons/react'
-import { useEffect, type ComponentProps, type ReactNode } from 'react'
-import { Link } from 'react-router'
-import { IconButton } from './actions.tsx'
-import { cx, Glyph, IconTile, type Icon } from './base.tsx'
-import { useText } from './language.tsx'
-import { Tabs, type TabsProps } from './navigation.tsx'
+import { ArrowLeftIcon, CaretRightIcon, XIcon } from '@phosphor-icons/react';
+import { useEffect, type ComponentProps, type ReactNode } from 'react';
+import { Link } from 'react-router';
+
+import { IconButton } from './actions.tsx';
+import { cx, Glyph, IconTile, type Icon } from './base.tsx';
+import { useText } from './language.tsx';
+import { Tabs, type TabsProps } from './navigation.tsx';
 
 export interface PageProps {
-  title: string
+  title: string;
   /** One sentence under the title. */
-  intro?: ReactNode
+  intro?: ReactNode;
   /** Buttons on the right, with the main one last. */
-  actions?: ReactNode
+  actions?: ReactNode;
   /** The screen that the arrow before the title goes to. */
-  back?: string
+  back?: string;
   /** Before the title, such as the `Avatar` of the person that the screen is about. */
-  before?: ReactNode
+  before?: ReactNode;
   /** One small button behind the title, such as an `IconButton` to change the name. */
-  titleAction?: ReactNode
+  titleAction?: ReactNode;
   /** Right behind the title, such as how many there are. */
-  count?: ReactNode
+  count?: ReactNode;
   /** Use wine only when people are moving on this screen right now. */
-  surface?: 'white' | 'wine'
+  surface?: 'white' | 'wine';
   /** For an editor that fills the window. In a low window, the rest of the page takes less room. */
-  compact?: boolean
-  children?: ReactNode
+  compact?: boolean;
+  children?: ReactNode;
 }
 
 /** Every screen starts with this. */
@@ -40,13 +41,13 @@ export function Page({
   compact,
   children,
 }: PageProps) {
-  const text = useText()
+  const text = useText();
   useEffect(() => {
-    document.title = `${title} | Vocator`
-  }, [title])
+    document.title = `${title} | Vocator`;
+  }, [title]);
   const explanation = intro && (
-    <p className="mt-0.5 text-lead text-text-muted wrap-anywhere">{intro}</p>
-  )
+    <p className="mt-0.5 text-lead wrap-anywhere text-text-muted">{intro}</p>
+  );
   return (
     <div
       data-surface={surface}
@@ -65,7 +66,7 @@ export function Page({
               <Link
                 to={back}
                 aria-label={text.back}
-                className="-ms-2 grid size-9 shrink-0 place-items-center rounded-control text-text max-sm:size-11 hover:bg-surface-strong"
+                className="-ms-2 grid size-9 shrink-0 place-items-center rounded-control text-text hover:bg-surface-strong max-sm:size-11"
               >
                 <Glyph mirror icon={ArrowLeftIcon} size={22} />
               </Link>
@@ -94,7 +95,7 @@ export function Page({
       </header>
       {children}
     </div>
-  )
+  );
 }
 
 /** A part of a screen on its own colour. */
@@ -103,7 +104,7 @@ export function Surface({
   className,
   ...props
 }: { on?: 'white' | 'wine' } & ComponentProps<'section'>) {
-  return <section {...props} data-surface={on} className={cx('p-6', className)} />
+  return <section {...props} data-surface={on} className={cx('p-6', className)} />;
 }
 
 export function Section({
@@ -112,10 +113,10 @@ export function Section({
   actions,
   children,
 }: {
-  title: string
-  intro?: ReactNode
-  actions?: ReactNode
-  children?: ReactNode
+  title: string;
+  intro?: ReactNode;
+  actions?: ReactNode;
+  children?: ReactNode;
 }) {
   return (
     <section className="flex min-w-0 flex-col gap-4">
@@ -130,7 +131,7 @@ export function Section({
       </header>
       {children}
     </section>
-  )
+  );
 }
 
 /** For something you can open or move. Not for every group on a screen. */
@@ -141,20 +142,21 @@ export function Card({
   children,
   ...props
 }: {
-  /** Makes the whole card a link. */ to?: string
-  /** Mist instead of a line. */ quiet?: boolean
+  /** Makes the whole card a link. */ to?: string;
+  /** Mist instead of a line. */ quiet?: boolean;
 } & ComponentProps<'div'>) {
   const look = cx(
     'block min-w-0 rounded-card p-6 text-text max-sm:p-4',
     quiet ? 'bg-surface-tint' : 'bg-surface shadow-[0_0_0_1px_var(--color-line)]',
     className,
-  )
-  if (!to)
+  );
+  if (!to) {
     return (
       <div {...props} className={look}>
         {children}
       </div>
-    )
+    );
+  }
   return (
     <Link
       to={to}
@@ -162,10 +164,10 @@ export function Card({
     >
       {children}
     </Link>
-  )
+  );
 }
 
-const gaps = { small: 'gap-2', normal: 'gap-4', large: 'gap-8' }
+const gaps = { small: 'gap-2', normal: 'gap-4', large: 'gap-8' };
 
 /** Things under each other. */
 export function Stack({
@@ -173,7 +175,7 @@ export function Stack({
   className,
   ...props
 }: { gap?: keyof typeof gaps } & ComponentProps<'div'>) {
-  return <div {...props} className={cx('flex min-w-0 flex-col', gaps[gap], className)} />
+  return <div {...props} className={cx('flex min-w-0 flex-col', gaps[gap], className)} />;
 }
 
 /** Things next to each other. They wrap when there is no room. */
@@ -183,8 +185,8 @@ export function Row({
   className,
   ...props
 }: {
-  gap?: keyof typeof gaps
-  /** Pushes the first and the last to the edges. */ spread?: boolean
+  gap?: keyof typeof gaps;
+  /** Pushes the first and the last to the edges. */ spread?: boolean;
 } & ComponentProps<'div'>) {
   return (
     <div
@@ -196,7 +198,7 @@ export function Row({
         className,
       )}
     />
-  )
+  );
 }
 
 /** Equal columns, each at least `min` pixels wide. On a phone they go under each other. */
@@ -215,11 +217,11 @@ export function Columns({
         ...style,
       }}
     />
-  )
+  );
 }
 
 export function Divider() {
-  return <hr className="border-0 border-t border-line" />
+  return <hr className="border-0 border-t border-line" />;
 }
 
 /** Fields under each other, at a width that reads well. */
@@ -229,25 +231,25 @@ export function Form(props: ComponentProps<'form'>) {
       {...props}
       className={cx('flex w-full max-w-lg flex-col items-start gap-5', props.className)}
     />
-  )
+  );
 }
 
 export interface SidePanelProps<T extends string> {
   /** With `tabs`, only screen readers get it. */
-  title: string
-  icon?: Icon
+  title: string;
+  icon?: Icon;
   /** The name for screen readers, when the title changes with what is selected. */
-  label?: string
+  label?: string;
   /** In pixels. */
-  width?: number
+  width?: number;
   /** For its place on the screen. */
-  className?: string
+  className?: string;
   /** In place of the title. What is in the panel belongs to the open tab, and scrolls below them. */
-  tabs?: Omit<TabsProps<T>, 'edge' | 'children'>
-  onClose?: () => void
+  tabs?: Omit<TabsProps<T>, 'edge' | 'children'>;
+  onClose?: () => void;
   /** Buttons at the bottom. */
-  footer?: ReactNode
-  children: ReactNode
+  footer?: ReactNode;
+  children: ReactNode;
 }
 
 /**
@@ -265,7 +267,7 @@ export function SidePanel<T extends string>({
   footer,
   children,
 }: SidePanelProps<T>) {
-  const text = useText()
+  const text = useText();
   const inside = (
     <>
       {children}
@@ -275,7 +277,7 @@ export function SidePanel<T extends string>({
         </footer>
       )}
     </>
-  )
+  );
   return (
     <aside
       data-surface="white"
@@ -302,33 +304,25 @@ export function SidePanel<T extends string>({
         </>
       )}
     </aside>
-  )
+  );
 }
 
 /** Lines in a list, each with an icon or a person, a title and something on the right. */
 export function List({ children }: { children: ReactNode }) {
-  return <ul className="flex flex-col divide-y divide-line">{children}</ul>
+  return <ul className="flex flex-col divide-y divide-line">{children}</ul>;
 }
 
 export interface ListItemProps extends Omit<ComponentProps<'li'>, 'title'> {
-  title: ReactNode
-  detail?: ReactNode
+  title: ReactNode;
+  detail?: ReactNode;
   /** An `IconTile` or an `Avatar`. */
-  before?: ReactNode
+  before?: ReactNode;
   /** A status, a time or a button. */
-  after?: ReactNode
-  to?: string
+  after?: ReactNode;
+  to?: string;
 }
 
-export function ListItem({
-  title,
-  detail,
-  before,
-  after,
-  to,
-  className,
-  ...props
-}: ListItemProps) {
+export function ListItem({ title, detail, before, after, to, className, ...props }: ListItemProps) {
   const inside = (
     <>
       {before}
@@ -345,8 +339,8 @@ export function ListItem({
       {after && <span className="shrink-0 text-small text-text-muted">{after}</span>}
       {to && <Glyph mirror icon={CaretRightIcon} size={16} className="text-text-muted" />}
     </>
-  )
-  const look = 'flex min-h-[62px] items-center gap-3.5 py-2'
+  );
+  const look = 'flex min-h-[62px] items-center gap-3.5 py-2';
   return (
     <li {...props} className={className}>
       {to ? (
@@ -360,5 +354,5 @@ export function ListItem({
         <div className={look}>{inside}</div>
       )}
     </li>
-  )
+  );
 }

@@ -16,9 +16,9 @@ await migrate({
         id uuid primary key default uuidv7(),
         name text not null,
         user_id uuid not null references users on delete cascade
-      )`.execute(db)
+      )`.execute(db);
   },
-})
+});
 ```
 
 - Never change a migration that people already have. Add a new one instead.

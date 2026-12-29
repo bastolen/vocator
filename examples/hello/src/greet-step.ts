@@ -1,15 +1,16 @@
-import type { CampaignStep, Database } from '@vocator/plugin-kit/server'
-import type { Kysely } from 'kysely'
-import { z } from 'zod'
+import type { Kysely } from 'kysely';
+import { z } from 'zod';
+
+import type { CampaignStep, Database } from '@vocator/plugin-kit/server';
 
 /** A step for campaigns that greets the contact. It is not finished while someone still writes. */
-const Settings = z.object({ words: z.string().max(100).default('') })
+const Settings = z.object({ words: z.string().max(100).default('') });
 
 type Greet = (
   db: Kysely<Database>,
   contactIds: string[],
   event: { detail: string; why: string },
-) => Promise<void>
+) => Promise<void>;
 
 export const greetStep = (greet: Greet): CampaignStep<z.infer<typeof Settings>> => ({
   settings: Settings,
@@ -22,10 +23,10 @@ export const greetStep = (greet: Greet): CampaignStep<z.infer<typeof Settings>> 
 
   // Vocator calls this when it is the turn of someone. After an error it tries again later.
   async run({ words }, { db, contactId, campaign }) {
-    const why = `Campaign ${campaign.name}`
+    const why = `Campaign ${campaign.name}`;
     await db
       .transaction()
-      .execute((transaction) => greet(transaction, [contactId], { detail: words, why }))
+      .execute((transaction) => greet(transaction, [contactId], { detail: words, why }));
   },
 
   // Vocator shows this when someone tests the campaign. Nobody is greeted then.
@@ -33,4 +34,4 @@ export const greetStep = (greet: Greet): CampaignStep<z.infer<typeof Settings>> 
     text: `Greets with "${words}"`,
     texts: { nl: `Groet met "${words}"` },
   }),
-})
+});

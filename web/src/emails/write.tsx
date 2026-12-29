@@ -1,12 +1,14 @@
-import { ArrowUUpLeftIcon } from '@phosphor-icons/react'
-import { api } from '@vocator/plugin-kit/screen'
-import { Button, Dialog, Stack, TextArea, useWords } from '@vocator/ui-kit'
-import { useEffect, useRef, useState } from 'react'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import type { Content, Draft, Problem } from './draft.ts'
-import { Editor } from './editor.tsx'
-import { emailWords } from './words.ts'
+import { ArrowUUpLeftIcon } from '@phosphor-icons/react';
+import { useEffect, useRef, useState } from 'react';
+
+import { api } from '@vocator/plugin-kit/screen';
+import { Button, Dialog, Stack, TextArea, useWords } from '@vocator/ui-kit';
+
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import type { Content, Draft, Problem } from './draft.ts';
+import { Editor } from './editor.tsx';
+import { emailWords } from './words.ts';
 
 /** Where someone writes the email itself, in parts or in code. */
 export function Write({
@@ -16,31 +18,33 @@ export function Write({
   open,
   say,
 }: {
-  draft: Draft
-  content: Content
+  draft: Draft;
+  content: Content;
   /** What has to change, as of the last save. */
-  problems: Problem[]
+  problems: Problem[];
   /** The ones to show at the parts. */
-  open: Problem[]
-  say: (problem: Problem) => string
+  open: Problem[];
+  say: (problem: Problem) => string;
 }) {
-  const text = useWords(emailWords)
-  const own = useWords(words)
-  const [asking, setAsking] = useState<'code' | 'parts'>()
+  const text = useWords(emailWords);
+  const own = useWords(words);
+  const [asking, setAsking] = useState<'code' | 'parts'>();
   // The button that someone pressed is gone then, so the keyboard goes on in what came.
-  const inCode = content.mjml !== undefined
-  const before = useRef(inCode)
-  const page = useRef<HTMLDivElement>(null)
+  const inCode = content.mjml !== undefined;
+  const before = useRef(inCode);
+  const page = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (before.current === inCode) return
-    before.current = inCode
+    if (before.current === inCode) {
+      return;
+    }
+    before.current = inCode;
     // The dialog gives the focus back first.
     requestAnimationFrame(() =>
       page.current?.querySelector<HTMLElement>(inCode ? '[name=mjml]' : 'button:enabled')?.focus(),
-    )
-  }, [inCode])
+    );
+  }, [inCode]);
   const set = (change: Partial<Content>) =>
-    draft.change({ content: { ...draft.get().content, ...change } })
+    draft.change({ content: { ...draft.get().content, ...change } });
 
   return (
     <>
@@ -90,9 +94,9 @@ export function Write({
           draft={draft}
           onClose={() => setAsking(undefined)}
           onDone={(mjml) => {
-            setAsking(undefined)
+            setAsking(undefined);
             // The blocks stay, for when someone goes back.
-            set({ mjml })
+            set({ mjml });
           }}
         />
       )}
@@ -109,8 +113,8 @@ export function Write({
             <Button
               type="button"
               onClick={() => {
-                setAsking(undefined)
-                set({ mjml: undefined })
+                setAsking(undefined);
+                set({ mjml: undefined });
               }}
             >
               {text.toParts}
@@ -119,7 +123,7 @@ export function Write({
         }
       />
     </>
-  )
+  );
 }
 
 /** Asks first, because a change in the code does not come back in the blocks. */
@@ -128,18 +132,20 @@ function ToCode({
   onClose,
   onDone,
 }: {
-  draft: Draft
-  onClose: () => void
-  onDone: (mjml: string) => void
+  draft: Draft;
+  onClose: () => void;
+  onDone: (mjml: string) => void;
 }) {
-  const text = useWords(emailWords)
-  const own = useWords(words)
-  const { busy, run, problem } = useTask()
+  const text = useWords(emailWords);
+  const own = useWords(words);
+  const { busy, run, problem } = useTask();
   const change = async () => {
     // Without a connection, the page behind this says so.
-    if (!(await draft.flush())) return onClose()
-    onDone((await api<{ mjml: string }>(`/emails/${draft.id}/mjml`)).mjml)
-  }
+    if (!(await draft.flush())) {
+      return onClose();
+    }
+    onDone((await api<{ mjml: string }>(`/emails/${draft.id}/mjml`)).mjml);
+  };
   return (
     <Dialog
       open
@@ -158,5 +164,5 @@ function ToCode({
     >
       {problem && <p className="text-danger">{problem}</p>}
     </Dialog>
-  )
+  );
 }

@@ -1,44 +1,46 @@
-import { api, useUser } from '@vocator/plugin-kit/screen'
-import { Button, Field, NoAccess, Page, Stack, toast, useWords } from '@vocator/ui-kit'
-import { useState } from 'react'
-import { useNavigate } from 'react-router'
-import type { CampaignStart } from '../../../server/src/campaign-content.ts'
-import { FormScreen, useKeepTyped } from '../form-screen.tsx'
-import { lastAddress } from '../list-address.ts'
-import { useCloseOver } from '../over.ts'
-import { useTask } from '../use-task.ts'
-import { words } from '../words.ts'
-import { newStart, StartChoice, startId } from './start-choice.tsx'
-import { useChoices } from './use-choices.ts'
-import { campaignWords } from './words.ts'
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+
+import { api, useUser } from '@vocator/plugin-kit/screen';
+import { Button, Field, NoAccess, Page, Stack, toast, useWords } from '@vocator/ui-kit';
+
+import type { CampaignStart } from '../../../server/src/campaign-content.ts';
+import { FormScreen, useKeepTyped } from '../form-screen.tsx';
+import { lastAddress } from '../list-address.ts';
+import { useCloseOver } from '../over.ts';
+import { useTask } from '../use-task.ts';
+import { words } from '../words.ts';
+import { newStart, StartChoice, startId } from './start-choice.tsx';
+import { useChoices } from './use-choices.ts';
+import { campaignWords } from './words.ts';
 
 /** At `/campaigns/new`. The steps come after it, on the canvas. */
 export function NewCampaign({ asPage }: { asPage?: boolean }) {
-  const text = useWords(campaignWords)
-  const own = useWords(words)
-  const navigate = useNavigate()
-  const back = lastAddress('/campaigns')
-  const close = useCloseOver(back)
-  const mayEdit = useUser().may('campaigns.edit')
-  const [name, setName] = useState('')
-  const [start, setStart] = useState(newStart('form'))
-  const typed = useKeepTyped(Boolean(name.trim() || startId(start)))
-  const { busy, run, problem } = useTask()
+  const text = useWords(campaignWords);
+  const own = useWords(words);
+  const navigate = useNavigate();
+  const back = lastAddress('/campaigns');
+  const close = useCloseOver(back);
+  const mayEdit = useUser().may('campaigns.edit');
+  const [name, setName] = useState('');
+  const [start, setStart] = useState(newStart('form'));
+  const typed = useKeepTyped(Boolean(name.trim() || startId(start)));
+  const { busy, run, problem } = useTask();
   if (!mayEdit) {
     return (
       <Page title={text.newCampaign} back={back}>
         <NoAccess />
       </Page>
-    )
+    );
   }
   const make = () =>
     run(async () => {
-      const json = { name, start }
-      const { id } = await api<{ id: string }>('/campaigns', { json })
-      typed.saved()
-      toast({ title: text.made(`\u2068${name.trim()}\u2069`) })
-      navigate(`/campaigns/${id}`, { replace: true })
-    })
+      const json = { name, start };
+      const { id } = await api<{ id: string }>('/campaigns', { json });
+      typed.saved();
+      toast({ title: text.made(`\u2068${name.trim()}\u2069`) });
+      void navigate(`/campaigns/${id}`, { replace: true });
+    });
   return (
     <FormScreen
       asPage={asPage}
@@ -58,7 +60,7 @@ export function NewCampaign({ asPage }: { asPage?: boolean }) {
     >
       <Fields {...{ name, setName, start, setStart, problem }} />
     </FormScreen>
-  )
+  );
 }
 
 function Fields({
@@ -68,14 +70,14 @@ function Fields({
   setStart,
   problem,
 }: {
-  name: string
-  setName: (name: string) => void
-  start: CampaignStart
-  setStart: (start: CampaignStart) => void
-  problem?: string
+  name: string;
+  setName: (name: string) => void;
+  start: CampaignStart;
+  setStart: (start: CampaignStart) => void;
+  problem?: string;
 }) {
-  const text = useWords(campaignWords)
-  const choices = useChoices().data
+  const text = useWords(campaignWords);
+  const choices = useChoices().data;
   return (
     <Stack className="gap-5!">
       <Field
@@ -94,5 +96,5 @@ function Fields({
         <StartChoice {...{ start, choices }} onChange={setStart} />
       </section>
     </Stack>
-  )
+  );
 }

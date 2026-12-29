@@ -1,21 +1,23 @@
-import theme from '../src/theme.css?raw'
+import theme from '../src/theme.css?raw';
 
 /** Every value in theme.css that has a comment above it. The comment says what it is for. */
-const values = [...theme.matchAll(/\n  \/\* (.*?) \*\/\n  --([\w-]+): ([^;]+);/g)].map((found) => ({
-  usage: found[1]!,
-  name: found[2]!,
-  value: found[3]!,
-}))
-const startingWith = (start: string) => values.filter(({ name }) => name.startsWith(start))
+const values = [...theme.matchAll(/\n {2}\/\* (.*?) \*\/\n {2}--([\w-]+): ([^;]+);/g)].map(
+  (found) => ({
+    usage: found[1]!,
+    name: found[2]!,
+    value: found[3]!,
+  }),
+);
+const startingWith = (start: string) => values.filter(({ name }) => name.startsWith(start));
 
-const cell = 'py-2 pr-4 text-left align-middle'
+const cell = 'py-2 pr-4 text-left align-middle';
 
 export function Colours() {
   const places = [
     { title: 'White', mode: 'light' },
     { title: 'Dark', mode: 'dark' },
     { title: 'Wine', mode: 'light', surface: 'wine' },
-  ]
+  ];
   return (
     <Frame>
       <table className="w-full border-collapse">
@@ -57,11 +59,11 @@ export function Colours() {
         </tbody>
       </table>
     </Frame>
-  )
+  );
 }
 
 export function TypeSizes() {
-  const speaks = ['text-display', 'text-title', 'text-heading']
+  const speaks = ['text-display', 'text-title', 'text-heading'];
   return (
     <Frame>
       {startingWith('text-').map(({ name, value, usage }) => (
@@ -79,7 +81,7 @@ export function TypeSizes() {
         </div>
       ))}
     </Frame>
-  )
+  );
 }
 
 export function Corners() {
@@ -102,7 +104,7 @@ export function Corners() {
           ))}
       </div>
     </Frame>
-  )
+  );
 }
 
 /** Keeps Storybook's own styles for text and tables out. */
@@ -114,5 +116,5 @@ export function Frame({ children }: { children: React.ReactNode }) {
     >
       {children}
     </div>
-  )
+  );
 }

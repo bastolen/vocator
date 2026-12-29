@@ -32,25 +32,25 @@ You can also:
 
 You never have to line up anything, because Vocator places the steps itself.
 
-| Step | What it does |
-| --- | --- |
-| **Email** | Sends an [email](emails.md) that is published |
-| **Wait** | Waits for a while, until a date, or until a number of days before or after a date |
-| **Wait until** | Waits until someone does something, such as clicking in an email, for as long as you choose |
-| **Split on data** | Chooses a path by the answers of the form or by what Vocator knows about the contact |
-| **Split on an email** | Chooses a path by what someone did with an email of this campaign |
-| **Split at random** | Divides people over paths by percentages |
-| **Tell a colleague** | Sends an email about the contact to a colleague, the owner or another address |
-| **Tell a system** | Sends data to a web address, such as that of a web shop |
-| **Change fields** | Fills in, changes or empties [contact fields](contact-fields.md) |
-| **Change tags** | Adds and removes tags |
-| **Change owner** | Gives the contact another owner, or none |
-| **Change segments** | Adds the contact to a [segment](segments.md), or removes them from it |
-| **Change subscription** | Unsubscribes the contact from marketing emails, or subscribes them again |
-| **Add a note** | Writes a note in the timeline |
-| **Start campaign** | Starts another campaign for this person, or this one again |
-| **Delete contact** | Deletes the contact for good |
-| **Leave campaign** | Ends this campaign or another one for this person |
+| Step                    | What it does                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------- |
+| **Email**               | Sends an [email](emails.md) that is published                                               |
+| **Wait**                | Waits for a while, until a date, or until a number of days before or after a date           |
+| **Wait until**          | Waits until someone does something, such as clicking in an email, for as long as you choose |
+| **Split on data**       | Chooses a path by the answers of the form or by what Vocator knows about the contact        |
+| **Split on an email**   | Chooses a path by what someone did with an email of this campaign                           |
+| **Split at random**     | Divides people over paths by percentages                                                    |
+| **Tell a colleague**    | Sends an email about the contact to a colleague, the owner or another address               |
+| **Tell a system**       | Sends data to a web address, such as that of a web shop                                     |
+| **Change fields**       | Fills in, changes or empties [contact fields](contact-fields.md)                            |
+| **Change tags**         | Adds and removes tags                                                                       |
+| **Change owner**        | Gives the contact another owner, or none                                                    |
+| **Change segments**     | Adds the contact to a [segment](segments.md), or removes them from it                       |
+| **Change subscription** | Unsubscribes the contact from marketing emails, or subscribes them again                    |
+| **Add a note**          | Writes a note in the timeline                                                               |
+| **Start campaign**      | Starts another campaign for this person, or this one again                                  |
+| **Delete contact**      | Deletes the contact for good                                                                |
+| **Leave campaign**      | Ends this campaign or another one for this person                                           |
 
 [Plugins](../plugins/campaign-steps.md) can add more.
 
@@ -141,7 +141,7 @@ Give each path a percentage. Together they have to be 100%. **Divide evenly** ma
 - **Change fields** changes one or more fields. You can fill in a value, make the field empty, or copy a value from the start
   or from another field. A number can go up or down, and a date can become the day that someone gets here, with some days more or
   less. A value in a text field can have [merge tags](emails.md#merge-tags), such as `{{contact:first_name}} from
-  {{entry:city}}`. When there is nothing to copy or to fill in, the field stays as it is. The email address and the external ID say who someone is, so a
+{{entry:city}}`. When there is nothing to copy or to fill in, the field stays as it is. The email address and the external ID say who someone is, so a
   step cannot change those.
 - **Change owner** gives every contact the same owner, or divides them over a few colleagues in turn. Whoever cannot sign in
   any more, or may not see contacts, misses a turn.
@@ -188,11 +188,11 @@ to the address that was there when you saved it. When you change the address, fi
 
 What happens next depends on the answer:
 
-| Answer | What Vocator does |
-| --- | --- |
-| A status from 200 to 299 | The contact goes on. Vocator does nothing with the content of the answer |
-| 408, 425, 429, or 500 and higher, or no answer within ten seconds | Tries again for up to a day |
-| Anything else, also a redirect | The contact stays at the step, and [you can see why](#when-something-goes-wrong) |
+| Answer                                                            | What Vocator does                                                                |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| A status from 200 to 299                                          | The contact goes on. Vocator does nothing with the content of the answer         |
+| 408, 425, 429, or 500 and higher, or no answer within ten seconds | Tries again for up to a day                                                      |
+| Anything else, also a redirect                                    | The contact stays at the step, and [you can see why](#when-something-goes-wrong) |
 
 In rare cases the same request arrives twice, such as when the server stops halfway. Both then have the same
 `Idempotency-Key` header, so the other system can leave out the second one.
@@ -206,13 +206,13 @@ Vocator only sends data to hosts that an administrator allows, so nobody can sen
 Without a list, it sends nothing. An administrator adds the hosts under **Settings**, **General**, or in
 [`.env`](../install/settings.md) as `ALLOWED_HOSTS`. The list is for every campaign and every plugin.
 
-| Type | What it allows |
-| --- | --- |
-| `shop.example.com` | Only this domain |
-| `*.example.com` | Every subdomain, such as `shop.example.com`, but not `example.com` itself |
-| `10.0.0.5` | An IP address |
-| `10.0.0.0/24` | Every IP address in a subnet |
-| `erp.internal:8080` | Only this port. Without a port, every port is allowed |
+| Type                | What it allows                                                            |
+| ------------------- | ------------------------------------------------------------------------- |
+| `shop.example.com`  | Only this domain                                                          |
+| `*.example.com`     | Every subdomain, such as `shop.example.com`, but not `example.com` itself |
+| `10.0.0.5`          | An IP address                                                             |
+| `10.0.0.0/24`       | Every IP address in a subnet                                              |
+| `erp.internal:8080` | Only this port. Without a port, every port is allowed                     |
 
 When you remove a host, contacts stay at the steps that send something to it, and
 [you can see why](#when-something-goes-wrong).
@@ -527,17 +527,17 @@ campaign, and gets a mark. While the campaign is live, you cannot delete them.
 
 ## Keyboard
 
-| Keys | What they do |
-| --- | --- |
-| Arrow keys | Go to another step. On the canvas, up and down go to the path above or below |
-| **Home**, **End** | Go to the start or the last step |
-| **Enter** | Change the step |
-| **Escape** | Go back from the settings to the step |
-| **Alt** + an arrow key | Move the step, also to another path |
-| **Tab** | Go to the plus after the step |
-| **Delete** | Remove the step |
-| **Ctrl** + **C**, **Ctrl** + **V** | Copy the step, and paste it after the selected one |
-| **Ctrl** + **D** | Duplicate the step |
-| **Ctrl** + **Z**, **Ctrl** + **Shift** + **Z** | Undo and redo |
+| Keys                                           | What they do                                                                 |
+| ---------------------------------------------- | ---------------------------------------------------------------------------- |
+| Arrow keys                                     | Go to another step. On the canvas, up and down go to the path above or below |
+| **Home**, **End**                              | Go to the start or the last step                                             |
+| **Enter**                                      | Change the step                                                              |
+| **Escape**                                     | Go back from the settings to the step                                        |
+| **Alt** + an arrow key                         | Move the step, also to another path                                          |
+| **Tab**                                        | Go to the plus after the step                                                |
+| **Delete**                                     | Remove the step                                                              |
+| **Ctrl** + **C**, **Ctrl** + **V**             | Copy the step, and paste it after the selected one                           |
+| **Ctrl** + **D**                               | Duplicate the step                                                           |
+| **Ctrl** + **Z**, **Ctrl** + **Shift** + **Z** | Undo and redo                                                                |
 
 On a Mac, use **⌘** for **Ctrl** and **⌥** for **Alt**.

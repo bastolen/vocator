@@ -1,12 +1,13 @@
-import type { FormQuestion } from '@vocator/plugin-kit/server'
-import { z } from 'zod'
+import { z } from 'zod';
+
+import type { FormQuestion } from '@vocator/plugin-kit/server';
 
 /** A question for forms, with an answer from 1 to 5. It is not finished while someone still writes. */
 const Settings = z.object({
   /** What 1 and 5 mean. */
   low: z.string().max(100).default(''),
   high: z.string().max(100).default(''),
-})
+});
 
 export const scaleQuestion: FormQuestion<z.infer<typeof Settings>> = {
   settings: Settings,
@@ -25,10 +26,10 @@ export const scaleQuestion: FormQuestion<z.infer<typeof Settings>> = {
           <input type="radio" id="${id}-${step}" name="${name}" value="${step}" ${attributes} ${
             sent[0] === String(step) ? 'checked' : ''
           }><br>${step}</label>`,
-    )
+    );
     return `<div id="${id}" style="display:flex;gap:8px">${steps.join('')}</div>
       <div style="display:flex;justify-content:space-between;gap:16px;font-size:14px">
         <span>${text(low)}</span><span>${text(high)}</span>
-      </div>`
+      </div>`;
   },
-}
+};

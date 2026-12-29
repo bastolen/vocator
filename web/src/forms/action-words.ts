@@ -1,4 +1,4 @@
-import { plural } from '@vocator/ui-kit'
+import { plural } from '@vocator/ui-kit';
 
 const en = {
   title: 'When someone sends it',
@@ -39,7 +39,8 @@ const en = {
     'Goes to the address that someone filled in. The email can have their answers, as merge tags. Only published emails are here.',
   noEmails: 'No email is published yet',
   noEmailsText: 'Make and publish an email first. You can then choose it here.',
-  replyText: 'Meant as a reply, such as a thank you or a link to a brochure. One address gets at most 5 of these emails a day.',
+  replyText:
+    'Meant as a reply, such as a thank you or a link to a brochure. One address gets at most 5 of these emails a day.',
   tagsToAdd: 'Tags to add',
   tagsToRemove: 'Tags to remove',
   tagsHint: 'Press Enter after each tag.',
@@ -104,7 +105,7 @@ const en = {
   retryText: 'The command form:entry:retry also tries it again, for 7 days.',
   retried: 'It worked this time',
   retryFailed: 'It still does not work',
-}
+};
 
 const nl: typeof en = {
   title: 'Wanneer iemand het verstuurt',
@@ -113,7 +114,10 @@ const nl: typeof en = {
   editAll: 'Acties bewerken',
   intro: 'De acties lopen van boven naar beneden, nadat je het formulier hebt gepubliceerd.',
   count: (count, shown) =>
-    plural('nl', count, { one: '1 actie na het versturen', other: `${shown} acties na het versturen` }),
+    plural('nl', count, {
+      one: '1 actie na het versturen',
+      other: `${shown} acties na het versturen`,
+    }),
   notLive: 'Je hebt de acties gewijzigd. Publiceer het formulier om ze te gebruiken.',
   removed: 'De actie is verwijderd',
   undo: 'Ongedaan maken',
@@ -144,7 +148,8 @@ const nl: typeof en = {
     'Gaat naar het adres dat iemand invulde. In de e-mail kunnen de antwoorden staan, als merge tags. Alleen gepubliceerde e-mails staan hier.',
   noEmails: 'Er is nog geen e-mail gepubliceerd',
   noEmailsText: 'Maak en publiceer eerst een e-mail. Daarna kun je die hier kiezen.',
-  replyText: 'Bedoeld als antwoord, zoals een bedankje of een link naar een brochure. Eén adres krijgt hooguit 5 van deze e-mails per dag.',
+  replyText:
+    'Bedoeld als antwoord, zoals een bedankje of een link naar een brochure. Eén adres krijgt hooguit 5 van deze e-mails per dag.',
   tagsToAdd: 'Tags om toe te voegen',
   tagsToRemove: 'Tags om te verwijderen',
   tagsHint: 'Druk na elke tag op Enter.',
@@ -208,6 +213,6 @@ const nl: typeof en = {
   retryText: 'Het commando form:entry:retry probeert het ook opnieuw, 7 dagen lang.',
   retried: 'Nu is het gelukt',
   retryFailed: 'Het lukt nog steeds niet',
-}
+};
 
-export const actionWords = { en, nl }
+export const actionWords = { en, nl };

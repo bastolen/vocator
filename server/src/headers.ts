@@ -1,7 +1,8 @@
-import { createHash } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import type { RequestHandler } from 'express'
+import { createHash } from 'node:crypto';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import type { RequestHandler } from 'express';
 
 /** Tells browsers what Vocator never does, so they can refuse it when an attacker tries. */
 export function securityHeaders(publicUrl: string, webDir: string): RequestHandler {
@@ -15,7 +16,7 @@ export function securityHeaders(publicUrl: string, webDir: string): RequestHandl
     "base-uri 'none'",
     "form-action 'self'",
     "frame-ancestors 'none'",
-  ].join('; ')
+  ].join('; ');
 
   return (request, response, next) => {
     response.set({
@@ -23,13 +24,16 @@ export function securityHeaders(publicUrl: string, webDir: string): RequestHandl
       'Cross-Origin-Opener-Policy': 'same-origin',
       'Referrer-Policy': 'same-origin',
       'X-Content-Type-Options': 'nosniff',
-    })
-    if (publicUrl.startsWith('https:'))
-      response.set('Strict-Transport-Security', 'max-age=31536000')
+    });
+    if (publicUrl.startsWith('https:')) {
+      response.set('Strict-Transport-Security', 'max-age=31536000');
+    }
     // Answers of the API are personal, so nothing may keep a copy.
-    if (/^\/(auth\/)?api\//.test(request.path)) response.set('Cache-Control', 'no-store')
-    next()
-  }
+    if (/^\/(auth\/)?api\//.test(request.path)) {
+      response.set('Cache-Control', 'no-store');
+    }
+    next();
+  };
 }
 
 /**
@@ -49,21 +53,21 @@ export const previewHeaders = {
   ].join('; '),
   'Referrer-Policy': 'no-referrer',
   'Cross-Origin-Resource-Policy': 'same-origin',
-}
+};
 
 /** What a landing page loads for the blocks of plugins that are on it. */
 export interface PageNeeds {
   /** The addresses of the folders with their scripts. */
-  scripts: string[]
+  scripts: string[];
   /** The websites that they get data from, and that they show in a frame. */
-  data: string[]
-  frames: string[]
+  data: string[];
+  frames: string[];
 }
 const needs = ({ scripts, data, frames }: PageNeeds) => [
   ...(scripts.length ? [`script-src ${scripts.join(' ')}`] : []),
   ...(data.length ? [`connect-src ${data.join(' ')}`] : []),
   ...(frames.length ? [`frame-src ${frames.join(' ')}`] : []),
-]
+];
 
 /**
  * For a landing page. It has the same address as the screens of Vocator, so a script in it could do
@@ -85,7 +89,7 @@ export const pageHeaders = (styles: string, plugins: PageNeeds) => ({
   'Referrer-Policy': 'strict-origin-when-cross-origin',
   // Browsers ask every time whether it changed, so an old version is never there for long.
   'Cache-Control': 'no-cache',
-})
+});
 
 /**
  * For a landing page with a code in its address, on top of `pageHeaders`. It can have the details of
@@ -95,7 +99,7 @@ export const personalHeaders = {
   'Referrer-Policy': 'same-origin',
   'Cache-Control': 'private, no-store',
   'X-Robots-Tag': 'noindex, nofollow, noarchive',
-}
+};
 
 /**
  * For an email in the browser of who got it. Its links work and open next to it, and its pictures can
@@ -114,7 +118,7 @@ export const viewHeaders = {
   'Referrer-Policy': 'no-referrer',
   'Cache-Control': 'private, no-store',
   'X-Robots-Tag': 'noindex, nofollow, noarchive',
-}
+};
 
 /** The same for a page of Vocator itself that someone gets to from an email, with a form in it. */
 export const formPageHeaders = {
@@ -126,17 +130,17 @@ export const formPageHeaders = {
     "form-action 'self'",
     "frame-ancestors 'none'",
   ].join('; '),
-}
+};
 
 /** For a link in an email, on its way to the website. The address in it is secret. */
 export const redirectHeaders = {
   'Referrer-Policy': 'no-referrer',
   'Cache-Control': 'private, no-store',
   'X-Robots-Tag': 'noindex, nofollow, noarchive',
-}
+};
 
 /** For the picture that counts opens. Email programs on the web show it on their own website. */
-export const pixelHeaders = { ...redirectHeaders, 'Cross-Origin-Resource-Policy': 'cross-origin' }
+export const pixelHeaders = { ...redirectHeaders, 'Cross-Origin-Resource-Policy': 'cross-origin' };
 
 /**
  * The same as `previewHeaders`, but the scripts of plugins work. The page is in a sandbox, so they
@@ -150,8 +154,12 @@ export const pagePreviewHeaders = (plugins: PageNeeds) => ({
     ...(plugins.scripts.length ? ['allow-scripts allow-forms'] : []),
   ]
     .join(' ')
-    .concat(needs(plugins).map((rule) => `; ${rule}`).join('')),
-})
+    .concat(
+      needs(plugins)
+        .map((rule) => `; ${rule}`)
+        .join(''),
+    ),
+});
 
 /**
  * For a picture, which everyone may load from everywhere. Someone uploaded it, so a browser that
@@ -161,15 +169,17 @@ export const mediaHeaders = {
   'Content-Security-Policy': "default-src 'none'; frame-ancestors 'none'; sandbox",
   'Cross-Origin-Resource-Policy': 'cross-origin',
   'X-Content-Type-Options': 'nosniff',
-}
+};
 
 /** The page has one script inside it, the list of shared modules. Allow exactly that one. */
 function inlineScripts(page: string) {
-  if (!existsSync(page)) return ''
+  if (!existsSync(page)) {
+    return '';
+  }
   const scripts = readFileSync(page, 'utf8').matchAll(
     /<script(?![^>]*\ssrc=)[^>]*>([^]*?)<\/script>/g,
-  )
+  );
   return [...scripts]
     .map(([, code]) => `'sha256-${createHash('sha256').update(code!).digest('base64')}'`)
-    .join(' ')
+    .join(' ');
 }

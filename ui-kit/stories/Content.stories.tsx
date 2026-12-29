@@ -1,13 +1,15 @@
-import { PlusIcon, UsersThreeIcon } from '@phosphor-icons/react'
-import { Button, Content, Empty, List, ListItem, Segmented, Stack } from '@vocator/ui-kit'
-import { useState } from 'react'
-import { expect, fn } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
+import { PlusIcon, UsersThreeIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+import { expect, fn } from 'storybook/test';
+
+import { Button, Content, Empty, List, ListItem, Segmented, Stack } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 const segments = [
   { id: '1', name: 'Newsletter readers', people: '4,210 people' },
   { id: '2', name: 'Took a course before', people: '1,204 people' },
-]
+];
 
 /**
  * Goes around every list and every form that has to be loaded. It shows that something is loading,
@@ -28,12 +30,12 @@ const segments = [
 const meta = preview.meta({
   title: 'Feedback/Content',
   component: Content,
-})
+});
 
-const states = ['loading', 'failed', 'no-access', 'empty', 'ready'] as const
+const states = ['loading', 'failed', 'no-access', 'empty', 'ready'] as const;
 
 export const Examples = meta.story(function Example() {
-  const [state, setState] = useState<(typeof states)[number]>('ready')
+  const [state, setState] = useState<(typeof states)[number]>('ready');
   return (
     <Stack gap="large">
       <Segmented
@@ -71,45 +73,45 @@ export const Examples = meta.story(function Example() {
         )}
       </Content>
     </Stack>
-  )
-})
+  );
+});
 
 export const Loading = meta.story(() => (
   <Content state="loading" kind="form">
     {() => null}
   </Content>
-))
+));
 
 export const Failed = meta.story(() => (
   <Content state="failed" onRetry={() => {}}>
     {() => null}
   </Content>
-))
+));
 
-export const NoAccess = meta.story(() => <Content state="no-access">{() => null}</Content>)
+export const NoAccess = meta.story(() => <Content state="no-access">{() => null}</Content>);
 
-const retry = fn()
+const retry = fn();
 
 export const TryAgain = meta.story({
   tags: ['!autodocs'],
   render: function Example() {
-    const [state, setState] = useState<'failed' | 'ready'>('failed')
+    const [state, setState] = useState<'failed' | 'ready'>('failed');
     return (
       <Content
         state={state}
         onRetry={() => {
-          retry()
-          setState('ready')
+          retry();
+          setState('ready');
         }}
       >
         {() => <Button>Open</Button>}
       </Content>
-    )
+    );
   },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }))
-    await expect(retry).toHaveBeenCalled()
-    await userEvent.tab()
-    await expect(canvas.getByRole('button', { name: 'Open' })).toHaveFocus()
+    await userEvent.click(canvas.getByRole('button', { name: 'Try again' }));
+    await expect(retry).toHaveBeenCalled();
+    await userEvent.tab();
+    await expect(canvas.getByRole('button', { name: 'Open' })).toHaveFocus();
   },
-})
+});

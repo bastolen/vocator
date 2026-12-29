@@ -1,9 +1,9 @@
-import { create } from 'storybook/theming'
+import { create } from 'storybook/theming';
 
 const shared = {
   brandTitle: 'Vocator UI kit',
   fontBase: "'Hanken Grotesk Variable', system-ui, sans-serif",
-}
+};
 
 /** Storybook's own menus and pages, in Vocator's colours. */
 export const light = create({
@@ -14,7 +14,7 @@ export const light = create({
   appBg: '#f8f4f6',
   appBorderColor: '#ebe1e5',
   textColor: '#2a0718',
-})
+});
 
 export const dark = create({
   ...shared,
@@ -27,4 +27,4 @@ export const dark = create({
   barBg: '#170a10',
   appBorderColor: '#3a2630',
   textColor: '#fbefec',
-})
+});

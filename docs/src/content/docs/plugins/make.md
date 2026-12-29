@@ -8,13 +8,13 @@ sidebar:
 A plugin is an npm package. Copy
 [examples/hello](https://github.com/bastolen/vocator/tree/main/examples/hello), which has both parts:
 
-| File | What it does |
-| --- | --- |
-| `package.json` | `"vocator"` holds the id of the plugin, its title, its place in [the menu](#the-menu), its [permissions](permissions.md) and its [activity](activity.md) |
-| `src/server.ts` | Exports a function that adds routes to an [Express](https://expressjs.com) router, at `/auth/api/plugins/<id>` |
-| `src/screen.tsx` | Exports a React component, shown at `/auth/plugins/<id>`, and [parts and types of fields for contacts](contacts.md), and [parts of the dashboard](dashboard.md) |
-| `src/page.ts` | Makes your blocks on [landing pages](page-blocks.md#javascript) do something |
-| `themes/*/theme.json` | [Themes](themes.md) with their templates, which need no code |
+| File                  | What it does                                                                                                                                                    |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `package.json`        | `"vocator"` holds the id of the plugin, its title, its place in [the menu](#the-menu), its [permissions](permissions.md) and its [activity](activity.md)        |
+| `src/server.ts`       | Exports a function that adds routes to an [Express](https://expressjs.com) router, at `/auth/api/plugins/<id>`                                                  |
+| `src/screen.tsx`      | Exports a React component, shown at `/auth/plugins/<id>`, and [parts and types of fields for contacts](contacts.md), and [parts of the dashboard](dashboard.md) |
+| `src/page.ts`         | Makes your blocks on [landing pages](page-blocks.md#javascript) do something                                                                                    |
+| `themes/*/theme.json` | [Themes](themes.md) with their templates, which need no code                                                                                                    |
 
 Leave out the file you do not need. `vite build` turns them into the `dist` folder that Vocator loads.
 
@@ -22,34 +22,34 @@ Leave out the file you do not need. `vite build` turns them into the `dist` fold
 
 Your function in `server.ts` gets:
 
-| Part | What it does |
-| --- | --- |
-| `router` | Only lets in people who are signed in. `request.user` is the one who asks |
-| `allow('hello.greet')` | Says who may use a route, here people whose role has [that permission](permissions.md) |
-| `db` | The database, through [Kysely](https://kysely.dev). `user_id` in the database is `userId` in the code |
-| `record(…)` | Writes down in the [activity log](activity.md) what someone did |
-| `addMailProvider({ … })` | Adds [a service to send email with](email.md) |
-| `addEmailBlock('course', { … })` | Adds [a block to the email editor](email-blocks.md) |
-| `addPageBlock('countdown', { … })` | Adds [a block to landing pages](page-blocks.md) |
-| `addEmailPattern('new-course', { … })` | Adds [a pattern to the email editor](email-blocks.md#patterns) |
-| `addFormQuestion('mood', { … })` | Adds [a question for forms](form-questions.md) |
-| `addFormAction('card', …)` | Adds [something that happens after someone sent a form](form-actions.md) |
-| `addCampaignStep('call', { … })` | Adds [a step for campaigns](campaign-steps.md) |
-| `startCampaigns(db, 'ordered', { … })` | [Starts campaigns](campaign-starts.md) for a contact |
-| `callSystem({ address, … })` | [Sends a request to another system](campaign-steps.md#send-something-to-another-system), only at a host that is allowed |
-| `addSpamCheck('links', …)` | Adds [a check for spam](form-questions.md#look-for-spam) in what people send with a form |
-| `addContactField({ … })` | Adds [a field to contacts](contacts.md#add-a-field) |
-| `addContactEvent(db, { … })` | Adds something to [the timeline of a contact](contacts.md#add-to-the-timeline) |
-| `checkFieldType('stars', …)` | Checks the values of [a type of field](contacts.md#add-a-type-of-field) |
-| `saveContact(…)` | Adds or changes [a contact](contacts.md#save-a-contact), by the duplicate rules |
-| `setContactable(…)` | [Unsubscribes or blocks](email.md#unsubscribe-someone) a contact, or takes that back |
-| `addComparison('words', { … })` | Adds [a way to compare](contacts.md#add-a-way-to-compare) in duplicate rules |
-| `addContactRule('orders', …)` | Adds [a rule for segments](contacts.md#add-a-rule-for-segments) |
-| `addImportSource('customers', { … })` | Adds [a source to import contacts from](contacts.md#add-an-import-source) |
-| `addExportFormat('json', …)` | Adds [a kind of file to export contacts to](contacts.md#add-an-export-format) |
-| `addDashboardPart('latest', { … })` | Adds [a part to the dashboard](dashboard.md) |
-| `addAttention('unpaid', { … })` | Adds [something to Needs attention](dashboard.md#add-to-needs-attention) on the dashboard |
-| `migrate({ … })` | Creates and changes [your own tables](tables.md) |
+| Part                                   | What it does                                                                                                            |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `router`                               | Only lets in people who are signed in. `request.user` is the one who asks                                               |
+| `allow('hello.greet')`                 | Says who may use a route, here people whose role has [that permission](permissions.md)                                  |
+| `db`                                   | The database, through [Kysely](https://kysely.dev). `user_id` in the database is `userId` in the code                   |
+| `record(…)`                            | Writes down in the [activity log](activity.md) what someone did                                                         |
+| `addMailProvider({ … })`               | Adds [a service to send email with](email.md)                                                                           |
+| `addEmailBlock('course', { … })`       | Adds [a block to the email editor](email-blocks.md)                                                                     |
+| `addPageBlock('countdown', { … })`     | Adds [a block to landing pages](page-blocks.md)                                                                         |
+| `addEmailPattern('new-course', { … })` | Adds [a pattern to the email editor](email-blocks.md#patterns)                                                          |
+| `addFormQuestion('mood', { … })`       | Adds [a question for forms](form-questions.md)                                                                          |
+| `addFormAction('card', …)`             | Adds [something that happens after someone sent a form](form-actions.md)                                                |
+| `addCampaignStep('call', { … })`       | Adds [a step for campaigns](campaign-steps.md)                                                                          |
+| `startCampaigns(db, 'ordered', { … })` | [Starts campaigns](campaign-starts.md) for a contact                                                                    |
+| `callSystem({ address, … })`           | [Sends a request to another system](campaign-steps.md#send-something-to-another-system), only at a host that is allowed |
+| `addSpamCheck('links', …)`             | Adds [a check for spam](form-questions.md#look-for-spam) in what people send with a form                                |
+| `addContactField({ … })`               | Adds [a field to contacts](contacts.md#add-a-field)                                                                     |
+| `addContactEvent(db, { … })`           | Adds something to [the timeline of a contact](contacts.md#add-to-the-timeline)                                          |
+| `checkFieldType('stars', …)`           | Checks the values of [a type of field](contacts.md#add-a-type-of-field)                                                 |
+| `saveContact(…)`                       | Adds or changes [a contact](contacts.md#save-a-contact), by the duplicate rules                                         |
+| `setContactable(…)`                    | [Unsubscribes or blocks](email.md#unsubscribe-someone) a contact, or takes that back                                    |
+| `addComparison('words', { … })`        | Adds [a way to compare](contacts.md#add-a-way-to-compare) in duplicate rules                                            |
+| `addContactRule('orders', …)`          | Adds [a rule for segments](contacts.md#add-a-rule-for-segments)                                                         |
+| `addImportSource('customers', { … })`  | Adds [a source to import contacts from](contacts.md#add-an-import-source)                                               |
+| `addExportFormat('json', …)`           | Adds [a kind of file to export contacts to](contacts.md#add-an-export-format)                                           |
+| `addDashboardPart('latest', { … })`    | Adds [a part to the dashboard](dashboard.md)                                                                            |
+| `addAttention('unpaid', { … })`        | Adds [something to Needs attention](dashboard.md#add-to-needs-attention) on the dashboard                               |
+| `migrate({ … })`                       | Creates and changes [your own tables](tables.md)                                                                        |
 
 Check input with [Zod](https://zod.dev). Vocator answers with status 400 when it does not match.
 
@@ -92,12 +92,12 @@ choose another place:
 }
 ```
 
-| Part | What it does |
-| --- | --- |
-| `category` | A category of Vocator, `"contacts"`, `"content"` or `"plugins"`, or your own with a `title`. Plugins with the same title share a category |
-| `items` | More than one item, or one with another title. Without it, there is one item with the title of your plugin |
-| `path` | The part of your screen that opens, here `/auth/plugins/courses/teachers`. Without it, your first screen opens |
-| `permission` | Only shows the item to people with this [permission](permissions.md) of your plugin |
+| Part         | What it does                                                                                                                              |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `category`   | A category of Vocator, `"contacts"`, `"content"` or `"plugins"`, or your own with a `title`. Plugins with the same title share a category |
+| `items`      | More than one item, or one with another title. Without it, there is one item with the title of your plugin                                |
+| `path`       | The part of your screen that opens, here `/auth/plugins/courses/teachers`. Without it, your first screen opens                            |
+| `permission` | Only shows the item to people with this [permission](permissions.md) of your plugin                                                       |
 
 People who have none of the permissions of your plugin do not see it in the menu. A category without items
 is not there.

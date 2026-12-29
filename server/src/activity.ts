@@ -1,20 +1,22 @@
-import type { ActivityEntry, Database } from '@vocator/plugin-kit/server'
-import { sql, type Generated, type Kysely } from 'kysely'
-import type { Plugin } from './plugins.ts'
+import { sql, type Generated, type Kysely } from 'kysely';
+
+import type { ActivityEntry, Database } from '@vocator/plugin-kit/server';
+
+import type { Plugin } from './plugins.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
     activity: {
-      id: Generated<string>
-      at: Generated<Date>
-      kind: string
-      userId: string | null
-      userName: string | null
-      subjectId: string | null
-      subjectName: string | null
-      details: Record<string, unknown>
-      address: string | null
-    }
+      id: Generated<string>;
+      at: Generated<Date>;
+      kind: string;
+      userId: string | null;
+      userName: string | null;
+      subjectId: string | null;
+      subjectName: string | null;
+      details: Record<string, unknown>;
+      address: string | null;
+    };
   }
 }
 
@@ -176,12 +178,12 @@ export const kinds = [
   'plugin.added',
   'plugin.updated',
   'plugin.removed',
-] as const
+] as const;
 
-export type Kind = (typeof kinds)[number]
+export type Kind = (typeof kinds)[number];
 
 export interface Entry extends ActivityEntry {
-  kind: Kind | `${string}:${string}`
+  kind: Kind | `${string}:${string}`;
 }
 
 /**
@@ -193,8 +195,8 @@ export async function record(db: Kysely<Database>, entry: Entry) {
     .insertInto('activity')
     .values(await toRow(db, entry))
     .returning('id')
-    .executeTakeFirstOrThrow()
-  return id
+    .executeTakeFirstOrThrow();
+  return id;
 }
 
 /** The names are copied, so an entry still says who it was after someone is deleted. */
@@ -204,7 +206,7 @@ export async function toRow(
 ) {
   const user =
     userId &&
-    (await db.selectFrom('users').select('name').where('id', '=', userId).executeTakeFirst())
+    (await db.selectFrom('users').select('name').where('id', '=', userId).executeTakeFirst());
   return {
     kind,
     userId: userId ?? null,
@@ -213,17 +215,17 @@ export async function toRow(
     subjectName: subject?.name ?? null,
     details,
     address: address ?? null,
-  }
+  };
 }
 
 /** The fields that are different, as `[old, new]`. */
 export function changes<T extends object>(before: T, after: T) {
-  const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])] as (keyof T)[]
+  const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])] as (keyof T)[];
   return Object.fromEntries(
     keys
       .filter((key) => before[key] !== after[key])
       .map((key) => [key, [before[key] ?? null, after[key] ?? null]]),
-  )
+  );
 }
 
 /**
@@ -231,45 +233,51 @@ export function changes<T extends object>(before: T, after: T) {
  * start. Nobody knows who did it. The very first time it only remembers which ones there are.
  */
 export async function recordPlugins(db: Kysely<Database>, installed: Plugin[]) {
-  type Known = Pick<Plugin, 'packageName' | 'title' | 'version'>
+  type Known = Pick<Plugin, 'packageName' | 'title' | 'version'>;
   const now: Known[] = installed.map(({ packageName, title, version }) => ({
     packageName,
     title,
     version,
-  }))
+  }));
   await db.transaction().execute(async (transaction) => {
     // Two copies of Vocator that start together would otherwise both write it down.
-    await sql`lock table known_plugins in share row exclusive mode`.execute(transaction)
+    await sql`lock table known_plugins in share row exclusive mode`.execute(transaction);
     const { rows } = await sql<{ plugins: Known[] }>`select plugins from known_plugins`.execute(
       transaction,
-    )
+    );
     await sql`
       insert into known_plugins (plugins) values (${JSON.stringify(now)}::jsonb)
-      on conflict (only_one) do update set plugins = excluded.plugins`.execute(transaction)
-    if (!rows[0]) return
-
-    const before = new Map(rows[0].plugins.map((plugin) => [plugin.packageName, plugin]))
-    const write = (kind: Kind, { title }: Known, version: unknown) =>
-      record(transaction, { kind, subject: { name: title }, details: { version } })
-    for (const plugin of now) {
-      const old = before.get(plugin.packageName)
-      before.delete(plugin.packageName)
-      if (!old) await write('plugin.added', plugin, plugin.version)
-      else if (old.version !== plugin.version)
-        await write('plugin.updated', plugin, [old.version, plugin.version])
+      on conflict (only_one) do update set plugins = excluded.plugins`.execute(transaction);
+    if (!rows[0]) {
+      return;
     }
-    for (const plugin of before.values()) await write('plugin.removed', plugin, plugin.version)
-  })
+
+    const before = new Map(rows[0].plugins.map((plugin) => [plugin.packageName, plugin]));
+    const write = (kind: Kind, { title }: Known, version: unknown) =>
+      record(transaction, { kind, subject: { name: title }, details: { version } });
+    for (const plugin of now) {
+      const old = before.get(plugin.packageName);
+      before.delete(plugin.packageName);
+      if (!old) {
+        await write('plugin.added', plugin, plugin.version);
+      } else if (old.version !== plugin.version) {
+        await write('plugin.updated', plugin, [old.version, plugin.version]);
+      }
+    }
+    for (const plugin of before.values()) {
+      await write('plugin.removed', plugin, plugin.version);
+    }
+  });
 }
 
 /** Refuses a number of days that would keep nothing, or that is not a number. */
 export function checkActivityDays(days: number) {
   if (!Number.isSafeInteger(days) || days < 1) {
-    throw new Error('Set ACTIVITY_DAYS to a whole number of days, 1 or more, or leave it out.')
+    throw new Error('Set ACTIVITY_DAYS to a whole number of days, 1 or more, or leave it out.');
   }
 }
 
 /** Entries hold names and addresses, so they do not stay forever. */
 export async function forgetActivity(db: Kysely<Database>, days: number) {
-  await sql`delete from activity where at < now() - ${days} * interval '1 day'`.execute(db)
+  await sql`delete from activity where at < now() - ${days} * interval '1 day'`.execute(db);
 }

@@ -1,15 +1,15 @@
 #!/usr/bin/env node
-import { allowAllAddresses } from './allow-all-addresses.ts'
-import { backgroundCommand, isBackground } from './background-commands.ts'
-import { isCommand, type CommandName } from './commands.ts'
-import { config } from './config.ts'
-import { createAdmin } from './create-admin.ts'
-import { connect } from './database.ts'
-import { addPlugin, listPlugins, removePlugin } from './plugins.ts'
-import { resetTwoStep } from './reset-two-step.ts'
-import { runOnce } from './run-once.ts'
-import { start } from './start.ts'
-import { updateSegments } from './update-segments.ts'
+import { allowAllAddresses } from './allow-all-addresses.ts';
+import { backgroundCommand, isBackground } from './background-commands.ts';
+import { isCommand, type CommandName } from './commands.ts';
+import { config } from './config.ts';
+import { createAdmin } from './create-admin.ts';
+import { connect } from './database.ts';
+import { addPlugin, listPlugins, removePlugin } from './plugins.ts';
+import { resetTwoStep } from './reset-two-step.ts';
+import { runOnce } from './run-once.ts';
+import { start } from './start.ts';
+import { updateSegments } from './update-segments.ts';
 
 const startHelp = `Starts Vocator, and keeps running until you stop it. In Docker this happens by itself.
 
@@ -21,7 +21,7 @@ It only shows the app. For work that takes long, there are commands to run on a 
 bulk-change:run and cleanup:run.
 
 Options:
-  -h, --help  Show this text`
+  -h, --help  Show this text`;
 
 const help = `Usage:
   vocator start
@@ -44,21 +44,31 @@ const help = `Usage:
   vocator plugin:add <npm package, .tgz file, folder or URL>
   vocator plugin:remove <package name>
 
-Add --help to a command to read more about it.`
+Add --help to a command to read more about it.`;
 
+/** Runs the command that someone typed, or shows the help. */
 async function run([command, ...args]: string[]) {
-  const wantsHelp = args.some((option) => option === '--help' || option === '-h')
-  if (command === 'start') return wantsHelp ? console.log(startHelp) : start()
-  if (command === '--help' || command === '-h') return console.log(help)
-  if (!isCommand(command) || (command.startsWith('plugin:') && wantsHelp)) {
-    if (wantsHelp) return console.log(help)
-    throw new Error(help)
+  const wantsHelp = args.some((option) => option === '--help' || option === '-h');
+  if (command === 'start') {
+    return wantsHelp ? console.log(startHelp) : start();
   }
-  const good = wantsHelp || isBackground(command)
-    ? await runCommand(command, args)
-    : await runAndSave(command, () => runCommand(command, args))
+  if (command === '--help' || command === '-h') {
+    return console.log(help);
+  }
+  if (!isCommand(command) || (command.startsWith('plugin:') && wantsHelp)) {
+    if (wantsHelp) {
+      return console.log(help);
+    }
+    throw new Error(help);
+  }
+  const good =
+    wantsHelp || isBackground(command)
+      ? await runCommand(command, args)
+      : await runAndSave(command, () => runCommand(command, args));
   // A plugin can keep running after a command that started it, so nothing waits for it to stop.
-  if (isBackground(command) || command === 'segment:update') process.exit(good ? 0 : 1)
+  if (isBackground(command) || command === 'segment:update') {
+    process.exit(good ? 0 : 1);
+  }
 }
 
 /**
@@ -66,49 +76,60 @@ async function run([command, ...args]: string[]) {
  * database too, such as `plugin:add`, and at the same time as another one.
  */
 async function runAndSave(command: CommandName, work: () => Promise<boolean>) {
-  if (!config.databaseUrl) return work()
-  const db = connect(config.databaseUrl)
-  let started = false
-  const start = () => {
-    started = true
-    return work()
+  if (!config.databaseUrl) {
+    return work();
   }
+  const db = connect(config.databaseUrl);
+  let started = false;
+  const start = () => {
+    started = true;
+    return work();
+  };
   try {
-    const good = await runOnce(db, command, start)
-    return good === 'busy' ? await work() : good
+    const good = await runOnce(db, command, start);
+    return good === 'busy' ? await work() : good;
   } catch (error) {
-    if (started) throw error
-    return await work()
+    if (started) {
+      throw error;
+    }
+    return await work();
   } finally {
-    await db.destroy()
+    await db.destroy();
   }
 }
 
 /** Gives whether everything went well. */
 async function runCommand(command: CommandName, args: string[]): Promise<boolean> {
-  const [target] = args
-  if (command === 'segment:update') return updateSegments(args)
-  if (isBackground(command)) return backgroundCommand(command, args)
-  if (command === 'admin:create') await createAdmin(args)
-  else if (command === 'user:two-step:reset') await resetTwoStep(args)
-  else if (command === 'ip-list:disable') await allowAllAddresses(args)
-  else if (command === 'plugin:list') {
+  const [target] = args;
+  if (command === 'segment:update') {
+    return updateSegments(args);
+  }
+  if (isBackground(command)) {
+    return backgroundCommand(command, args);
+  }
+  if (command === 'admin:create') {
+    await createAdmin(args);
+  } else if (command === 'user:two-step:reset') {
+    await resetTwoStep(args);
+  } else if (command === 'ip-list:disable') {
+    await allowAllAddresses(args);
+  } else if (command === 'plugin:list') {
     for (const { packageName, version, title } of listPlugins(config.pluginsDir)) {
-      console.log(`${packageName} ${version} (${title})`)
+      console.log(`${packageName} ${version} (${title})`);
     }
   } else if (!target) {
-    throw new Error(help)
+    throw new Error(help);
   } else if (command === 'plugin:add') {
-    addPlugin(config.pluginsDir, target)
-    console.log('Installed. Restart Vocator to use it.')
+    addPlugin(config.pluginsDir, target);
+    console.log('Installed. Restart Vocator to use it.');
   } else {
-    removePlugin(config.pluginsDir, target)
-    console.log('Removed. Restart Vocator to finish.')
+    removePlugin(config.pluginsDir, target);
+    console.log('Removed. Restart Vocator to finish.');
   }
-  return true
+  return true;
 }
 
 run(process.argv.slice(2)).catch((error) => {
-  console.error(error.message)
-  process.exit(1)
-})
+  console.error(error.message);
+  process.exit(1);
+});

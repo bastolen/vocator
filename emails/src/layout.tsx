@@ -10,28 +10,29 @@ import {
   Preview,
   Section,
   Text,
-} from 'react-email'
-import { darkStyles, display, light, sans, wine } from './theme.ts'
-import type { Words } from './words.ts'
+} from 'react-email';
 
-const paragraph = { margin: '0 0 16px', fontSize: 16, lineHeight: '25px', color: light.text }
-const small = { margin: 0, fontSize: 13, lineHeight: '20px', color: light.muted }
+import { darkStyles, display, light, sans, wine } from './theme.ts';
+import type { Words } from './words.ts';
+
+const paragraph = { margin: '0 0 16px', fontSize: 16, lineHeight: '25px', color: light.text };
+const small = { margin: 0, fontSize: 13, lineHeight: '20px', color: light.muted };
 
 export interface LayoutProps {
-  language: string
-  words: Words
-  title: string
+  language: string;
+  words: Words;
+  title: string;
   /** What the inbox shows after the subject. */
-  preview: string
-  paragraphs: string[]
+  preview: string;
+  paragraphs: string[];
   /** Names with what belongs to them, such as questions with their answers. */
-  details?: { name: string; value: string }[]
-  button?: string
-  link?: string
+  details?: { name: string; value: string }[];
+  button?: string;
+  link?: string;
   /** To type somewhere, in place of a button. */
-  code?: string
+  code?: string;
   /** What to do when this email is a surprise. */
-  surprise: string
+  surprise: string;
 }
 
 /** What every email from Vocator itself looks like. */
@@ -47,7 +48,7 @@ export function Layout({
   code,
   surprise,
 }: LayoutProps) {
-  const { direction } = new Intl.Locale(language).getTextInfo()
+  const { direction } = new Intl.Locale(language).getTextInfo();
   return (
     <Html lang={language} dir={direction}>
       <Head>
@@ -172,5 +173,5 @@ export function Layout({
         </Container>
       </Body>
     </Html>
-  )
+  );
 }

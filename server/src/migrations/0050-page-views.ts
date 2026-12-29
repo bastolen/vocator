@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function pageViews(db: Kysely<unknown>) {
   // Only how often, for every day. There is nothing in it about who looked.
@@ -7,5 +7,5 @@ export async function pageViews(db: Kysely<unknown>) {
     day date not null,
     views integer not null,
     primary key (page_id, day)
-  )`.execute(db)
+  )`.execute(db);
 }

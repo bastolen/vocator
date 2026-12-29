@@ -1,8 +1,10 @@
-import { ClockIcon, EnvelopeSimpleIcon, SlidersHorizontalIcon } from '@phosphor-icons/react'
-import { Button, IconTile, List, ListItem, NumberField, SidePanel, Switch } from '@vocator/ui-kit'
-import { useState } from 'react'
-import { expect } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
+import { ClockIcon, EnvelopeSimpleIcon, SlidersHorizontalIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+import { expect } from 'storybook/test';
+
+import { Button, IconTile, List, ListItem, NumberField, SidePanel, Switch } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Lies next to a list or canvas, with what you can add to it or what you selected in it.
@@ -19,7 +21,7 @@ const meta = preview.meta({
   title: 'Layout/SidePanel',
   component: SidePanel,
   parameters: { wide: true },
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -32,8 +34,8 @@ export const Examples = meta.story(function Example() {
       <NumberField label="How long" defaultValue={3} unit="days" />
       <Switch label="Only on working days" on onChange={() => {}} />
     </SidePanel>
-  )
-})
+  );
+});
 
 /** A panel on both sides of a canvas. */
 export const BothSides = meta.story(function Example() {
@@ -50,12 +52,12 @@ export const BothSides = meta.story(function Example() {
         <p className="text-text-muted">Choose a step to see its settings here.</p>
       </SidePanel>
     </div>
-  )
-})
+  );
+});
 
 /** What is in the panel belongs to the open tab. */
 export const WithTabs = meta.story(function Example() {
-  const [tab, setTab] = useState('campaign')
+  const [tab, setTab] = useState('campaign');
   return (
     <div className="flex h-72 rounded-float bg-surface-strong p-5">
       <SidePanel
@@ -78,18 +80,18 @@ export const WithTabs = meta.story(function Example() {
         )}
       </SidePanel>
     </div>
-  )
-})
+  );
+});
 
 export const TabsWithKeyboard = WithTabs.extend({
   tags: ['!autodocs'],
   play: async ({ canvas, userEvent }) => {
-    const [first, second] = canvas.getAllByRole('tab')
-    await userEvent.click(first!)
-    await userEvent.keyboard(document.dir === 'rtl' ? '{ArrowLeft}' : '{ArrowRight}')
-    await expect(second).toHaveFocus()
-    await expect(second).toHaveAttribute('aria-selected', 'true')
-    await userEvent.tab()
-    await expect(canvas.getByRole('spinbutton')).toHaveFocus()
+    const [first, second] = canvas.getAllByRole('tab');
+    await userEvent.click(first!);
+    await userEvent.keyboard(document.dir === 'rtl' ? '{ArrowLeft}' : '{ArrowRight}');
+    await expect(second).toHaveFocus();
+    await expect(second).toHaveAttribute('aria-selected', 'true');
+    await userEvent.tab();
+    await expect(canvas.getByRole('spinbutton')).toHaveFocus();
   },
-})
+});

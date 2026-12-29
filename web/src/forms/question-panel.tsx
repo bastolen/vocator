@@ -1,19 +1,21 @@
-import { cx, SearchField, SidePanel, useLanguage, useWords } from '@vocator/ui-kit'
-import { useState, type PointerEvent } from 'react'
-import { isMac } from '../device.ts'
-import { Tiles, type TileGroup } from '../editor/tiles.tsx'
-import { matches } from '../emails/find.ts'
-import type { Dragged } from '../emails/use-drag.ts'
-import { emailWords } from '../emails/words.ts'
-import { kindGroups, type FormAdded } from './blocks.ts'
-import { formIcons } from './form-block.tsx'
-import { usePluginQuestions } from './plugin-questions.tsx'
-import { formWords } from './words.ts'
+import { useState, type PointerEvent } from 'react';
+
+import { cx, SearchField, SidePanel, useLanguage, useWords } from '@vocator/ui-kit';
+
+import { isMac } from '../device.ts';
+import { Tiles, type TileGroup } from '../editor/tiles.tsx';
+import { matches } from '../emails/find.ts';
+import type { Dragged } from '../emails/use-drag.ts';
+import { emailWords } from '../emails/words.ts';
+import { kindGroups, type FormAdded } from './blocks.ts';
+import { formIcons } from './form-block.tsx';
+import { usePluginQuestions } from './plugin-questions.tsx';
+import { formWords } from './words.ts';
 
 /** Everything someone can add to a form, with that of each plugin together at the end. */
 export function useKindGroups(): TileGroup<FormAdded>[] {
-  const text = useWords(formWords)
-  const { kinds, iconOf } = usePluginQuestions()
+  const text = useWords(formWords);
+  const { kinds, iconOf } = usePluginQuestions();
   return [
     ...kindGroups.map(({ group, kinds }) => ({
       ...{ id: group, title: text.groups[group] },
@@ -23,7 +25,7 @@ export function useKindGroups(): TileGroup<FormAdded>[] {
       ...{ id: `plugin ${id}`, title: kinds[0]!.pluginName },
       kinds: kinds.map((type) => ({ type, name: type.kind, icon: iconOf(type) })),
     })),
-  ]
+  ];
 }
 
 /** The questions that someone can add, next to the form. */
@@ -34,26 +36,26 @@ export function QuestionPanel({
   isLow,
   className,
 }: {
-  onAdd: (type: FormAdded) => void
-  onGrab: (event: PointerEvent, what: Dragged<FormAdded>, label: string) => void
+  onAdd: (type: FormAdded) => void;
+  onGrab: (event: PointerEvent, what: Dragged<FormAdded>, label: string) => void;
   /** Someone goes back to the form from the search. */
-  onLeave: () => void
+  onLeave: () => void;
   /** Then the search scrolls along, or there is hardly any room for the questions. */
-  isLow?: boolean
-  className?: string
+  isLow?: boolean;
+  className?: string;
 }) {
-  const text = useWords(formWords)
-  const { search } = useWords(emailWords)
-  const { number } = useLanguage()
-  const [typed, setTyped] = useState('')
-  const wanted = typed.trim()
+  const text = useWords(formWords);
+  const { search } = useWords(emailWords);
+  const { number } = useLanguage();
+  const [typed, setTyped] = useState('');
+  const wanted = typed.trim();
   const groups = useKindGroups()
     .map((group) => ({
       ...group,
       kinds: group.kinds.filter(({ name }) => matches(wanted, name, group.title)),
     }))
-    .filter(({ kinds }) => kinds.length)
-  const count = groups.reduce((sum, { kinds }) => sum + kinds.length, 0)
+    .filter(({ kinds }) => kinds.length);
+  const count = groups.reduce((sum, { kinds }) => sum + kinds.length, 0);
   return (
     <SidePanel
       title={text.add}
@@ -70,10 +72,14 @@ export function QuestionPanel({
         value={typed}
         onChange={({ target }) => setTyped(target.value)}
         onKeyDown={(event) => {
-          if (event.key !== 'Escape') return
-          event.preventDefault()
-          if (!typed) return onLeave()
-          setTyped('')
+          if (event.key !== 'Escape') {
+            return;
+          }
+          event.preventDefault();
+          if (!typed) {
+            return onLeave();
+          }
+          setTyped('');
         }}
       />
       <p role="status" className="sr-only">
@@ -100,5 +106,5 @@ export function QuestionPanel({
         )}
       </div>
     </SidePanel>
-  )
+  );
 }

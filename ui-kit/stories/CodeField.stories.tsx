@@ -1,7 +1,9 @@
-import { CodeField, Stack } from '@vocator/ui-kit'
-import { useState } from 'react'
-import { expect } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
+import { useState } from 'react';
+import { expect } from 'storybook/test';
+
+import { CodeField, Stack } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * A few lines of code, such as custom CSS for a block.
@@ -18,11 +20,11 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Fields/CodeField',
   component: CodeField,
-})
+});
 
 export const Examples = meta.story(function Example() {
-  const [good, setGood] = useState('& a {\n  color: #1d6a5c;\n}')
-  const [wrong, setWrong] = useState('& {\n  padding: 8px;\n  colr: red;\n}')
+  const [good, setGood] = useState('& a {\n  color: #1d6a5c;\n}');
+  const [wrong, setWrong] = useState('& {\n  padding: 8px;\n  colr: red;\n}');
   return (
     <Stack className="w-[208px]">
       <CodeField
@@ -42,15 +44,15 @@ export const Examples = meta.story(function Example() {
         error="“colr” does not exist. Did you mean “color”?"
       />
     </Stack>
-  )
-})
+  );
+});
 
 export const GoesToTheLine = Examples.extend({
   tags: ['!autodocs'],
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Go to line 3' }))
-    const field = canvas.getByRole<HTMLTextAreaElement>('textbox', { name: 'CSS of the column' })
-    await expect(field).toHaveFocus()
-    await expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe('  colr: red;')
+    await userEvent.click(canvas.getByRole('button', { name: 'Go to line 3' }));
+    const field = canvas.getByRole<HTMLTextAreaElement>('textbox', { name: 'CSS of the column' });
+    await expect(field).toHaveFocus();
+    await expect(field.value.slice(field.selectionStart, field.selectionEnd)).toBe('  colr: red;');
   },
-})
+});

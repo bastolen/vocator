@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function sentEmails(db: Kysely<unknown>) {
   await sql`
@@ -31,10 +31,10 @@ export async function sentEmails(db: Kysely<unknown>) {
       -- When the last try began, so a server that stopped halfway is noticed.
       started_at timestamptz,
       ended_at timestamptz
-    )`.execute(db)
-  await sql`create index on sent_emails (contact_id)`.execute(db)
-  await sql`create index on sent_emails (email_id)`.execute(db)
-  await sql`create index on sent_emails (html_id)`.execute(db)
-  await sql`create index on sent_emails (try_at) where status = 'waiting'`.execute(db)
-  await sql`create index on sent_emails (started_at) where status = 'sending'`.execute(db)
+    )`.execute(db);
+  await sql`create index on sent_emails (contact_id)`.execute(db);
+  await sql`create index on sent_emails (email_id)`.execute(db);
+  await sql`create index on sent_emails (html_id)`.execute(db);
+  await sql`create index on sent_emails (try_at) where status = 'waiting'`.execute(db);
+  await sql`create index on sent_emails (started_at) where status = 'sending'`.execute(db);
 }

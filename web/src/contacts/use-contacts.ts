@@ -1,69 +1,71 @@
-import { api, ApiError, useApi, type Contact } from '@vocator/plugin-kit/screen'
-import type { BounceReason } from '@vocator/plugin-kit/server'
-import { useWords } from '@vocator/ui-kit'
-import { useCallback, useEffect, useState } from 'react'
-import type { FieldGroup } from '../../../server/src/contact-field-groups.ts'
-import type { RuleGroup } from '../../../server/src/rules.ts'
-import { useTranslated, type ContactField } from '../fields/use-fields.ts'
-import { contactWords } from './words.ts'
+import { useCallback, useEffect, useState } from 'react';
+
+import { api, ApiError, useApi, type Contact } from '@vocator/plugin-kit/screen';
+import type { BounceReason } from '@vocator/plugin-kit/server';
+import { useWords } from '@vocator/ui-kit';
+
+import type { FieldGroup } from '../../../server/src/contact-field-groups.ts';
+import type { RuleGroup } from '../../../server/src/rules.ts';
+import { useTranslated, type ContactField } from '../fields/use-fields.ts';
+import { contactWords } from './words.ts';
 
 /** What the page of one contact gets. */
 export interface OneContact extends Contact {
-  createdBy: string | null
-  changedAt: string
+  createdBy: string | null;
+  changedAt: string;
   /** Since when they get no marketing, why, and with which email they said so. */
-  unsubscribedAt: string | null
-  unsubscribedReason: string | null
-  unsubscribedWith: string | null
-  unsubscribedCause: 'bounce' | 'spam' | null
+  unsubscribedAt: string | null;
+  unsubscribedReason: string | null;
+  unsubscribedWith: string | null;
+  unsubscribedCause: 'bounce' | 'spam' | null;
   /** Since when nothing arrives at their address, and why. */
-  bouncedAt: string | null
-  bouncedReason: BounceReason | null
+  bouncedAt: string | null;
+  bouncedReason: BounceReason | null;
   /** Since when they get no email at all. */
-  blockedAt: string | null
-  blockedReason: string | null
-  mayEdit: boolean
-  mayDelete: boolean
+  blockedAt: string | null;
+  blockedReason: string | null;
+  mayEdit: boolean;
+  mayDelete: boolean;
 }
 
 export interface AboutContacts {
-  owners: { id: string; name: string }[]
+  owners: { id: string; name: string }[];
   /** Every tag that a contact has. */
-  tags: string[]
+  tags: string[];
   /** The ones that this person chose. */
-  columns: string[] | null
-  hasAnonymous: boolean
+  columns: string[] | null;
+  hasAnonymous: boolean;
   /** The fields that people added themselves. */
-  fields: ContactField[]
+  fields: ContactField[];
   /** The tabs with fields on the contact page. */
-  groups: FieldGroup[]
-  maySeeSensitive: boolean
+  groups: FieldGroup[];
+  maySeeSensitive: boolean;
 }
 
 export function useAboutContacts() {
-  const { data, ...answer } = useApi<AboutContacts>('/contacts/about')
-  const fields = useTranslated(data?.fields)
-  return { ...answer, data: data && { ...data, fields: fields! } }
+  const { data, ...answer } = useApi<AboutContacts>('/contacts/about');
+  const fields = useTranslated(data?.fields);
+  return { ...answer, data: data && { ...data, fields: fields! } };
 }
 
 export interface Search {
-  query: string
-  sort: 'activity' | 'added' | 'name'
-  down: boolean
-  page: number
-  anonymous: boolean
+  query: string;
+  sort: 'activity' | 'added' | 'name';
+  down: boolean;
+  page: number;
+  anonymous: boolean;
   /** The same rules as those of a segment. */
-  rules?: RuleGroup
+  rules?: RuleGroup;
   /** Only the contacts of one import. */
-  import?: { id: string; only?: 'added' | 'changed' }
+  import?: { id: string; only?: 'added' | 'changed' };
 }
 
 interface Found {
-  contacts: Contact[]
-  total: number
-  pageSize: number
+  contacts: Contact[];
+  total: number;
+  pageSize: number;
   /** The name of the import that it was about. */
-  import?: string | null
+  import?: string | null;
 }
 
 /**
@@ -71,24 +73,24 @@ interface Found {
  * was found before stays until there is something new, so the list does not flash while someone types.
  */
 export function useSearch(search: Search) {
-  const wanted = JSON.stringify(search)
-  const [answer, setAnswer] = useState<{ data?: Found; failed?: unknown; of?: string }>({})
-  const [round, setRound] = useState(0)
+  const wanted = JSON.stringify(search);
+  const [answer, setAnswer] = useState<{ data?: Found; failed?: unknown; of?: string }>({});
+  const [round, setRound] = useState(0);
 
   useEffect(() => {
-    const stop = new AbortController()
+    const stop = new AbortController();
     api<Found>('/contacts/search', { json: JSON.parse(wanted), signal: stop.signal }).then(
       (data) => !stop.signal.aborted && setAnswer({ data, of: wanted }),
       (failed) => !stop.signal.aborted && setAnswer({ failed }),
-    )
-    return () => stop.abort()
-  }, [wanted, round])
+    );
+    return () => stop.abort();
+  }, [wanted, round]);
 
   const onRetry = useCallback(() => {
-    setAnswer({})
-    setRound((round) => round + 1)
-  }, [])
-  const { data, failed, of } = answer
+    setAnswer({});
+    setRound((round) => round + 1);
+  }, []);
+  const { data, failed, of } = answer;
   return {
     data,
     onRetry,
@@ -102,29 +104,32 @@ export function useSearch(search: Search) {
     /** Whether the list is what someone asked for last. */
     current: of === wanted,
     state: failed ? ('failed' as const) : data ? ('ready' as const) : ('loading' as const),
-  }
+  };
 }
 
 /** What a plugin gets. Sensitive fields are not for plugins, also when this person may see them. */
-export const forPlugins = <One extends Contact>(contact: One, fields: ContactField[] = []): One => ({
+export const forPlugins = <One extends Contact>(
+  contact: One,
+  fields: ContactField[] = [],
+): One => ({
   ...contact,
   fields: Object.fromEntries(
     Object.entries(contact.fields).filter(([name]) =>
       fields.some((field) => field.name === name && !field.sensitive),
     ),
   ),
-})
+});
 
 /** The name of a contact, or what else is known. */
 export function useNameOf() {
-  const { anonymous } = useWords(contactWords)
+  const { anonymous } = useWords(contactWords);
   return ({
     firstName,
     lastName,
     email,
     externalId,
   }: Pick<Contact, 'firstName' | 'lastName' | 'email' | 'externalId'>) =>
-    [firstName, lastName].filter(Boolean).join(' ') || email || externalId || anonymous
+    [firstName, lastName].filter(Boolean).join(' ') || email || externalId || anonymous;
 }
 
-export const hasName = ({ firstName, lastName }: Contact) => Boolean(firstName || lastName)
+export const hasName = ({ firstName, lastName }: Contact) => Boolean(firstName || lastName);

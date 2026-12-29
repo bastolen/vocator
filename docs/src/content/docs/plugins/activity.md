@@ -29,10 +29,10 @@ subject. Then call `record` in the same transaction as the change, so both are s
 
 ```ts title="src/server.ts"
 await db.transaction().execute(async (transaction) => {
-  const userId = request.user.id
-  await transaction.insertInto('helloGreetings').values({ name, userId }).execute()
-  await record(transaction, { kind: 'greeted', userId, subject: { name }, address: request.ip })
-})
+  const userId = request.user.id;
+  await transaction.insertInto('helloGreetings').values({ name, userId }).execute();
+  await record(transaction, { kind: 'greeted', userId, subject: { name }, address: request.ip });
+});
 ```
 
 `details` holds what else to know, such as `{ name: ['Spring', 'Summer'] }` for a value that changed.

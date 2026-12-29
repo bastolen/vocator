@@ -1,11 +1,13 @@
-import { cx, useWords } from '@vocator/ui-kit'
-import { useRef } from 'react'
-import type { Section } from '../../../server/src/email-content.ts'
-import { fullBackground } from '../../../server/src/email-style.ts'
-import { AnyBlock, finalOf, Frame, type Tools } from './block.tsx'
-import { useInPage } from './in-page.ts'
-import { boxCss, classesOf } from './look.ts'
-import { emailWords } from './words.ts'
+import { useRef } from 'react';
+
+import { cx, useWords } from '@vocator/ui-kit';
+
+import type { Section } from '../../../server/src/email-content.ts';
+import { fullBackground } from '../../../server/src/email-style.ts';
+import { AnyBlock, finalOf, Frame, type Tools } from './block.tsx';
+import { useInPage } from './in-page.ts';
+import { boxCss, classesOf } from './look.ts';
+import { emailWords } from './words.ts';
 
 /** A box around blocks. What is in it can be a row with columns too. */
 export function GroupBlock({
@@ -13,15 +15,15 @@ export function GroupBlock({
   label,
   tools,
 }: {
-  block: Section
-  label: string
-  tools: Tools
+  block: Section;
+  label: string;
+  tools: Tools;
 }) {
-  const text = useWords(emailWords)
-  const list = useRef<HTMLOListElement>(null)
-  const { blocks, style } = block
-  const { background, border, borderRadius, padding, width } = finalOf(block, tools)
-  const isFull = useInPage() && width === 'full'
+  const text = useWords(emailWords);
+  const list = useRef<HTMLOListElement>(null);
+  const { blocks, style } = block;
+  const { background, border, borderRadius, padding, width } = finalOf(block, tools);
+  const isFull = useInPage() && width === 'full';
   return (
     <Frame
       block={block}
@@ -57,5 +59,5 @@ export function GroupBlock({
         </ol>
       </div>
     </Frame>
-  )
+  );
 }

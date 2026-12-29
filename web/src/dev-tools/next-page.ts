@@ -1,4 +1,4 @@
-import { wantedPage } from '../session.tsx'
+import { wantedPage } from '../session.tsx';
 
 /**
  * Where to go after signing in with the developer tools. From a screen for signing in that is the page
@@ -7,4 +7,4 @@ import { wantedPage } from '../session.tsx'
 export const pageAfterSignIn = () =>
   /^\/(setup|auth\/(login|forgot-password|choose-password))(\/|$)/.test(location.pathname)
     ? wantedPage()
-    : undefined
+    : undefined;

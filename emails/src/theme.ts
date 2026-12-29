@@ -7,7 +7,7 @@ export const light = {
   line: '#ebe1e5',
   action: '#8e1b4f',
   onAction: '#ffffff',
-}
+};
 
 export const dark: typeof light = {
   background: '#170a10',
@@ -17,13 +17,13 @@ export const dark: typeof light = {
   line: '#3a2630',
   action: '#fbefec',
   onAction: '#2a0718',
-}
+};
 
-export const wine = '#4a0d2b'
+export const wine = '#4a0d2b';
 
 // Most email programs only show fonts that the computer has, so these end with common ones.
-export const display = "'Ysabeau Office', 'Gill Sans', 'Trebuchet MS', sans-serif"
-export const sans = "'Hanken Grotesk', system-ui, 'Helvetica Neue', Arial, sans-serif"
+export const display = "'Ysabeau Office', 'Gill Sans', 'Trebuchet MS', sans-serif";
+export const sans = "'Hanken Grotesk', system-ui, 'Helvetica Neue', Arial, sans-serif";
 
 /** For programs that follow the device. The others show the light colours. */
 export const darkStyles = `
@@ -38,4 +38,4 @@ export const darkStyles = `
   }
   @media (max-width: 480px) {
     .inside { padding: 28px 22px 30px !important }
-  }`
+  }`;

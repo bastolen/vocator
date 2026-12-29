@@ -1,4 +1,4 @@
-import { plural } from '@vocator/ui-kit'
+import { plural } from '@vocator/ui-kit';
 
 const en = {
   newContacts: (count: number, shown: string) =>
@@ -61,7 +61,8 @@ const en = {
   howToArrange: 'Drag a part, or use its handle with the arrow keys. Only you see these changes.',
   reset: 'Back to default',
   resetTitle: 'Back to the default dashboard?',
-  resetText: 'The default parts come back in their usual places. This only changes your own dashboard.',
+  resetText:
+    'The default parts come back in their usual places. This only changes your own dashboard.',
   resetDone: 'Your dashboard is back to default',
   add: 'Add a part',
   addShort: 'Add',
@@ -95,7 +96,7 @@ const en = {
     'form-entries': 'What people sent with your forms.',
     activity: 'What people did in Vocator.',
   } as Record<string, string>,
-}
+};
 
 const nl: typeof en = {
   newContacts: (count, shown) =>
@@ -193,6 +194,6 @@ const nl: typeof en = {
     'form-entries': 'Wat mensen met je formulieren verstuurden.',
     activity: 'Wat mensen in Vocator deden.',
   },
-}
+};
 
-export const dashboardWords = { en, nl }
+export const dashboardWords = { en, nl };

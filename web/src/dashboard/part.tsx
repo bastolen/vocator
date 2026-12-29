@@ -1,4 +1,6 @@
-import { ArrowsClockwiseIcon } from '@phosphor-icons/react'
+import { ArrowsClockwiseIcon } from '@phosphor-icons/react';
+import { useEffect, useState, type ReactNode } from 'react';
+
 import {
   Button,
   Content,
@@ -8,13 +10,13 @@ import {
   TextLink,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useEffect, useState, type ReactNode } from 'react'
-import { useArranging } from './arrange.tsx'
-import { usePart } from './use-part.ts'
-import { dashboardWords } from './words.ts'
+} from '@vocator/ui-kit';
 
-type Counted = ReturnType<typeof usePart<unknown>>
+import { useArranging } from './arrange.tsx';
+import { usePart } from './use-part.ts';
+import { dashboardWords } from './words.ts';
+
+type Counted = ReturnType<typeof usePart<unknown>>;
 
 /** Says how old the numbers are, and counts them again. */
 export function Updated({
@@ -22,30 +24,36 @@ export function Updated({
   title,
   hideAge,
 }: {
-  part: Pick<Counted, 'countedAt' | 'busy' | 'failed' | 'state' | 'refresh'>
+  part: Pick<Counted, 'countedAt' | 'busy' | 'failed' | 'state' | 'refresh'>;
   /** What the button updates, for a screen reader. */
-  title: string
+  title: string;
   /** On a phone there is only room for the button, and a screen reader still says it. */
-  hideAge?: boolean
+  hideAge?: boolean;
 }) {
-  const text = useWords(dashboardWords)
-  const { locale } = useLanguage()
-  const [asked, setAsked] = useState(false)
-  const [, setRound] = useState(0)
+  const text = useWords(dashboardWords);
+  const { locale } = useLanguage();
+  const [asked, setAsked] = useState(false);
+  const [, setRound] = useState(0);
   useEffect(() => {
-    const timer = setInterval(() => setRound((round) => round + 1), 30_000)
-    return () => clearInterval(timer)
-  }, [])
+    const timer = setInterval(() => setRound((round) => round + 1), 30_000);
+    return () => clearInterval(timer);
+  }, []);
 
   function ageOf(moment: number) {
-    const minutes = Math.floor((Date.now() - moment) / 60_000)
-    const ago = new Intl.RelativeTimeFormat(locale, { numeric: 'always' })
-    if (minutes < 1) return text.updatedNow
-    if (minutes < 60) return text.updated(ago.format(-minutes, 'minute'))
-    const hours = Math.floor(minutes / 60)
-    return text.updated(hours < 24 ? ago.format(-hours, 'hour') : ago.format(-Math.floor(hours / 24), 'day'))
+    const minutes = Math.floor((Date.now() - moment) / 60_000);
+    const ago = new Intl.RelativeTimeFormat(locale, { numeric: 'always' });
+    if (minutes < 1) {
+      return text.updatedNow;
+    }
+    if (minutes < 60) {
+      return text.updated(ago.format(-minutes, 'minute'));
+    }
+    const hours = Math.floor(minutes / 60);
+    return text.updated(
+      hours < 24 ? ago.format(-hours, 'hour') : ago.format(-Math.floor(hours / 24), 'day'),
+    );
   }
-  const age = countedAt === undefined ? '' : ageOf(countedAt)
+  const age = countedAt === undefined ? '' : ageOf(countedAt);
 
   // The icon ends where the text below it ends, and not the space around it.
   return (
@@ -63,8 +71,8 @@ export function Updated({
         aria-busy={busy || undefined}
         className={busy ? 'text-link [&>svg]:animate-spin' : 'text-link'}
         onClick={() => {
-          setAsked(true)
-          void refresh()
+          setAsked(true);
+          void refresh();
         }}
       />
       {/* Only after someone asked for it, because the parts also update by themselves. */}
@@ -72,13 +80,15 @@ export function Updated({
         {asked && (busy ? text.updating : failed || state === 'failed' ? text.notUpdated : age)}
       </span>
     </div>
-  )
+  );
 }
 
 /** The numbers stay, with a line that says that they are not the newest. */
 export function NotUpdated({ part }: { part: Pick<Counted, 'failed' | 'refresh'> }) {
-  const text = useWords(dashboardWords)
-  if (!part.failed) return null
+  const text = useWords(dashboardWords);
+  if (!part.failed) {
+    return null;
+  }
   return (
     <p className="flex flex-wrap items-center gap-x-1 text-small text-text-muted">
       {text.notUpdated}
@@ -86,7 +96,7 @@ export function NotUpdated({ part }: { part: Pick<Counted, 'failed' | 'refresh'>
         {text.tryAgain}
       </Button>
     </p>
-  )
+  );
 }
 
 /** A part of the dashboard: a title, how old it is, what is in it and the page with everything. */
@@ -96,15 +106,15 @@ export function Part<Data>({
   link,
   children,
 }: {
-  id: string
-  title: string
+  id: string;
+  title: string;
   /** The page with everything, when there is something. */
-  link?: { to: string; title: string }
-  children: (data: Data) => ReactNode
+  link?: { to: string; title: string };
+  children: (data: Data) => ReactNode;
 }) {
-  const text = useWords(dashboardWords)
-  const part = usePart<Data>(id)
-  const arranging = useArranging()
+  const text = useWords(dashboardWords);
+  const part = usePart<Data>(id);
+  const arranging = useArranging();
   const inside = (
     <>
       <NotUpdated part={part} />
@@ -117,8 +127,10 @@ export function Part<Data>({
         {children}
       </Content>
     </>
-  )
-  if (arranging) return arranging.frame(id, title, inside)
+  );
+  if (arranging) {
+    return arranging.frame(id, title, inside);
+  }
   return (
     <Section title={title} actions={<Updated part={part} title={title} hideAge />}>
       {inside}
@@ -130,5 +142,5 @@ export function Part<Data>({
         </p>
       )}
     </Section>
-  )
+  );
 }

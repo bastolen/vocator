@@ -1,15 +1,12 @@
-import type {
-  BounceReason,
-  DnsRecord,
-  MailProvider,
-  MailReport,
-} from '@vocator/plugin-kit/server'
-import { z } from 'zod'
-import { addToSpf } from './domain-records.ts'
-import { ascii, call, post, problem } from './mail-providers.ts'
+import { z } from 'zod';
+
+import type { BounceReason, DnsRecord, MailProvider, MailReport } from '@vocator/plugin-kit/server';
+
+import { addToSpf } from './domain-records.ts';
+import { ascii, call, post, problem } from './mail-providers.ts';
 
 /** Accounts in the United States have their own address, and the other one does not know their key. */
-const hosts = ['api.mailjet.com', 'api.us.mailjet.com']
+const hosts = ['api.mailjet.com', 'api.us.mailjet.com'];
 
 /** Mailjet, through version 3.1 of its Send API. */
 export const mailjet: MailProvider<'key' | 'secret'> = {
@@ -34,9 +31,10 @@ export const mailjet: MailProvider<'key' | 'secret'> = {
     },
   },
 
+  /** Sends one email, at the first server of Mailjet that knows the key. */
   async send({ key, secret }, mail) {
-    const { from, to, replyTo, subject, html, text, attachments, headers: more } = mail
-    const headers = headersFor(key, secret)
+    const { from, to, replyTo, subject, html, text, attachments, headers: more } = mail;
+    const headers = headersFor(key, secret);
     const body = JSON.stringify({
       Messages: [
         {
@@ -61,87 +59,105 @@ export const mailjet: MailProvider<'key' | 'secret'> = {
           TrackOpens: 'disabled',
         },
       ],
-    })
-    let refusal: Error | undefined
+    });
+    let refusal: Error | undefined;
     for (const host of hosts) {
-      const { status, answer } = await post(`https://${host}/v3.1/send`, headers, body)
-      const [message] = Array.isArray(answer.Messages) ? answer.Messages : []
-      if (status === 200 && message?.Status === 'success') return { id: mail.id }
+      const { status, answer } = await post(`https://${host}/v3.1/send`, headers, body);
+      const [message] = Array.isArray(answer.Messages) ? answer.Messages : [];
+      if (status === 200 && message?.Status === 'success') {
+        return { id: mail.id };
+      }
       // What is wrong with one email is in that email, sometimes next to status 200.
-      const { StatusCode, ErrorCode } = message?.Errors?.[0] ?? answer
-      const code = Number(StatusCode) || status
-      refusal ??= problem(reasonOf(code, ErrorCode), `Mailjet: ${code}`)
-      if (code !== 401) break
+      const { StatusCode, ErrorCode } = message?.Errors?.[0] ?? answer;
+      const code = Number(StatusCode) || status;
+      refusal ??= problem(reasonOf(code, ErrorCode), `Mailjet: ${code}`);
+      if (code !== 401) {
+        break;
+      }
     }
-    throw refusal
+    throw refusal;
   },
 
   reports: {
+    /**
+     * Asks Mailjet to send its reports to this address, unless something else gets them already.
+     */
     async turnOn({ key, secret }, address) {
-      const headers = headersFor(key, secret)
-      const path = '/v3/REST/eventcallbackurl'
+      const headers = headersFor(key, secret);
+      const path = '/v3/REST/eventcallbackurl';
       for (const [index, host] of hosts.entries()) {
-        const { status, answer } = await call('GET', `https://${host}${path}?Limit=100`, headers)
-        if (status === 401 && index < hosts.length - 1) continue
-        if (status !== 200) throw problem(reasonOf(status, undefined), `Mailjet: ${status}`)
-        const { Data: there } = Callbacks.parse(answer)
-        const own = there.filter(({ IsBackup }) => !IsBackup)
+        const { status, answer } = await call('GET', `https://${host}${path}?Limit=100`, headers);
+        if (status === 401 && index < hosts.length - 1) {
+          continue;
+        }
+        if (status !== 200) {
+          throw problem(reasonOf(status, undefined), `Mailjet: ${status}`);
+        }
+        const { Data: there } = Callbacks.parse(answer);
+        const own = there.filter(({ IsBackup }) => !IsBackup);
         // Something else listens already, and there can be only one address for each kind.
         const taken = own.some(
           ({ EventType, Url }) => events.includes(EventType) && Url && !isOurs(Url, address),
-        )
-        if (taken) throw problem('taken', 'Mailjet: another address gets the reports.')
+        );
+        if (taken) {
+          throw problem('taken', 'Mailjet: another address gets the reports.');
+        }
         for (const EventType of events) {
-          const old = own.find((one) => one.EventType === EventType)
-          const wanted = { EventType, Url: address, Version: 2, Status: 'alive', IsBackup: false }
+          const old = own.find((one) => one.EventType === EventType);
+          const wanted = { EventType, Url: address, Version: 2, Status: 'alive', IsBackup: false };
           const { status } = await call(
             old ? 'PUT' : 'POST',
             `https://${host}${path}${old ? `/${old.ID}` : ''}`,
             headers,
             JSON.stringify(wanted),
-          )
+          );
           // 304 says that it was like this already.
           if (![200, 201, 304].includes(status)) {
-            throw problem(reasonOf(status, undefined), `Mailjet: ${status}`)
+            throw problem(reasonOf(status, undefined), `Mailjet: ${status}`);
           }
         }
-        return
+        return;
       }
     },
 
     async read(_settings, { body }) {
-      const all: unknown = JSON.parse(body)
+      const all: unknown = JSON.parse(body);
       return (Array.isArray(all) ? all : [all]).flatMap((event) => {
-        const { success, data } = Event.safeParse(event)
-        return success ? reportOf(data) : []
-      })
+        const { success, data } = Event.safeParse(event);
+        return success ? reportOf(data) : [];
+      });
     },
   },
 
+  /**
+   * Whether Mailjet finds the SPF and DKIM records of the domain, with what has to be in the DNS.
+   */
   async checkDomain({ key, secret }, { domain }, { findTxt }) {
-    const headers = headersFor(key, secret)
+    const headers = headersFor(key, secret);
     for (const [index, host] of hosts.entries()) {
-      const path = `https://${host}/v3/REST/dns/${encodeURIComponent(domain)}`
+      const path = `https://${host}/v3/REST/dns/${encodeURIComponent(domain)}`;
       // Mailjet looks now and then by itself. This makes it look again.
-      const { status } = await call('POST', `${path}/check`, headers, '{}')
-      if (status === 401 && index < hosts.length - 1) continue
-      const known = status === 404 ? { status, answer: {} } : await call('GET', path, headers)
+      const { status } = await call('POST', `${path}/check`, headers, '{}');
+      if (status === 401 && index < hosts.length - 1) {
+        continue;
+      }
+      const known = status === 404 ? { status, answer: {} } : await call('GET', path, headers);
       if (known.status === 404) {
-        const part = { state: 'wrong', why: 'not-there' } as const
-        return { spf: part, dkim: part }
+        const part = { state: 'wrong', why: 'not-there' } as const;
+        return { spf: part, dkim: part };
       }
       if (known.status !== 200) {
-        throw problem(reasonOf(known.status, undefined), `Mailjet: ${known.status}`)
+        throw problem(reasonOf(known.status, undefined), `Mailjet: ${known.status}`);
       }
-      const [dns] = Dns.parse(known.answer).Data
-      const found = (await findTxt(domain)).find((text) => /^v=spf1( |$)/i.test(text))
+      const [dns] = Dns.parse(known.answer).Data;
+      const found = (await findTxt(domain)).find((text) => /^v=spf1( |$)/i.test(text));
       const spf: DnsRecord = {
         ...{ type: 'TXT', name: domain, value: addToSpf(found, dns.SPFRecordValue) },
-      }
+      };
       const dkim: DnsRecord = {
         ...{ type: 'TXT', name: dns.DKIMRecordName.replace(/\.$/, ''), value: dns.DKIMRecordValue },
-      }
-      const about = { ...(found && { name: domain, found }) }
+      };
+      const about = { ...(found && { name: domain, found }) };
       return {
         spf:
           dns.SPFStatus === 'OK'
@@ -151,11 +167,11 @@ export const mailjet: MailProvider<'key' | 'secret'> = {
           dns.DKIMStatus === 'OK'
             ? { state: 'good', name: dkim.name }
             : { state: 'wrong', why: 'missing', records: [dkim] },
-      }
+      };
     }
-    throw problem('key', 'Mailjet: 401')
+    throw problem('key', 'Mailjet: 401');
   },
-}
+};
 
 const Dns = z.object({
   Data: z.tuple(
@@ -167,15 +183,15 @@ const Dns = z.object({
     ],
     z.unknown(),
   ),
-})
+});
 
 const headersFor = (key: string, secret: string) => ({
   authorization: `Basic ${Buffer.from(`${key}:${secret}`).toString('base64')}`,
   'content-type': 'application/json',
-})
+});
 
 /** The kinds of reports that Vocator listens to. */
-const events = ['sent', 'bounce', 'blocked', 'spam']
+const events = ['sent', 'bounce', 'blocked', 'spam'];
 
 const Callbacks = z.object({
   Data: z.array(
@@ -186,11 +202,11 @@ const Callbacks = z.object({
       IsBackup: z.boolean().default(false),
     }),
   ),
-})
+});
 
 /** An address of this Vocator, also when it had another secret. */
 const isOurs = (url: string, address: string) =>
-  url.slice(0, url.lastIndexOf('/')) === address.slice(0, address.lastIndexOf('/'))
+  url.slice(0, url.lastIndexOf('/')) === address.slice(0, address.lastIndexOf('/'));
 
 const Event = z.object({
   event: z.string(),
@@ -200,7 +216,7 @@ const Event = z.object({
   error_related_to: z.string().optional(),
   error: z.string().optional(),
   comment: z.string().optional(),
-})
+});
 
 /** What Mailjet calls it, and whether the address itself is wrong. */
 const errors: Record<string, [BounceReason, isAddress?: true]> = {
@@ -211,27 +227,44 @@ const errors: Record<string, [BounceReason, isAddress?: true]> = {
   ...{ 'spam reporter': ['suppressed', true], blacklisted: ['suppressed', true] },
   ...{ 'content blocked': ['content'], 'policy issue': ['content'], 'sender blocked': ['refused'] },
   ...{ 'relay/access denied': ['refused'] },
-}
+};
 
+/** What one event of Mailjet says about an email. Nothing for what does not matter here. */
 function reportOf(event: z.infer<typeof Event>): MailReport[] {
-  const { CustomID: id, time, error = '', comment } = event
-  const at = time ? new Date(time * 1000) : undefined
-  if (event.event === 'sent') return [{ id, at, kind: 'arrived' }]
-  if (event.event === 'spam') return [{ id, at, kind: 'spam' }]
-  if (event.event !== 'bounce' && event.event !== 'blocked') return []
+  const { CustomID: id, time, error = '', comment } = event;
+  const at = time ? new Date(time * 1000) : undefined;
+  if (event.event === 'sent') {
+    return [{ id, at, kind: 'arrived' }];
+  }
+  if (event.event === 'spam') {
+    return [{ id, at, kind: 'spam' }];
+  }
+  if (event.event !== 'bounce' && event.event !== 'blocked') {
+    return [];
+  }
   // Mailjet tries this one again by itself.
-  if (error === 'greylisted') return []
-  const [reason, isAddress] = errors[error] ?? ['unknown' as const]
-  const answer = comment || error
+  if (error === 'greylisted') {
+    return [];
+  }
+  const [reason, isAddress] = errors[error] ?? ['unknown' as const];
+  const answer = comment || error;
   // A permanent error can also be about what is in the email, or about the sender.
-  const permanent = Boolean(isAddress && (event.event === 'blocked' || event.hard_bounce))
-  return [{ id, at, kind: 'bounced', reason, permanent, answer }]
+  const permanent = Boolean(isAddress && (event.event === 'blocked' || event.hard_bounce));
+  return [{ id, at, kind: 'bounced', reason, permanent, answer }];
 }
 
 function reasonOf(status: number, code: unknown) {
-  if (status === 401) return 'key'
-  if (code === 'send-0008') return 'sender'
-  if (status === 403) return 'access'
-  if (status === 429) return 'limit'
-  return status >= 500 ? 'offline' : 'refused'
+  if (status === 401) {
+    return 'key';
+  }
+  if (code === 'send-0008') {
+    return 'sender';
+  }
+  if (status === 403) {
+    return 'access';
+  }
+  if (status === 429) {
+    return 'limit';
+  }
+  return status >= 500 ? 'offline' : 'refused';
 }

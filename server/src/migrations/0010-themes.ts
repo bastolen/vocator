@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function themes(db: Kysely<unknown>) {
   await sql`
@@ -17,10 +17,10 @@ export async function themes(db: Kysely<unknown>) {
       changed_at timestamptz not null default now(),
       -- Nobody can choose it any more, but the emails that have it keep their look.
       deleted_at timestamptz
-    )`.execute(db)
-  await sql`create index on themes (changed_by)`.execute(db)
-  await sql`create unique index on themes (lower(name)) where deleted_at is null`.execute(db)
-  await sql`create unique index on themes (is_default) where is_default`.execute(db)
+    )`.execute(db);
+  await sql`create index on themes (changed_by)`.execute(db);
+  await sql`create unique index on themes (lower(name)) where deleted_at is null`.execute(db);
+  await sql`create unique index on themes (is_default) where is_default`.execute(db);
 
   await sql`
     create table email_templates (
@@ -32,10 +32,10 @@ export async function themes(db: Kysely<unknown>) {
       content jsonb not null,
       created_by uuid references users on delete set null,
       created_at timestamptz not null default now()
-    )`.execute(db)
-  await sql`create index on email_templates (theme_id)`.execute(db)
-  await sql`create index on email_templates (created_by)`.execute(db)
+    )`.execute(db);
+  await sql`create index on email_templates (theme_id)`.execute(db);
+  await sql`create index on email_templates (created_by)`.execute(db);
 
   // The theme and its CSS as they were when the version was published. Empty without a theme.
-  await sql`alter table email_versions add column theme jsonb`.execute(db)
+  await sql`alter table email_versions add column theme jsonb`.execute(db);
 }

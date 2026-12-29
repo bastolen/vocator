@@ -1,5 +1,6 @@
-import { Button, Tip } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { Button, Tip } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Says why a button is off, when you point at it or reach it with the keyboard.
@@ -15,12 +16,12 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Overlays/Tip',
   component: Tip,
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
     <Tip text="Add a reply address first, under Settings.">
       <Button disabled>Go live</Button>
     </Tip>
-  )
-})
+  );
+});

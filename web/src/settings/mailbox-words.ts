@@ -27,7 +27,7 @@ const en = {
   removeText:
     'Vocator stops reading it, and emails come back to the sender again. The mailbox itself stays as it is.',
   removed: 'The mailbox is removed',
-}
+};
 
 const nl: typeof en = {
   title: 'Mailbox voor bounces',
@@ -58,6 +58,6 @@ const nl: typeof en = {
   removeText:
     'Vocator leest hem niet meer, en e-mails komen weer terug bij de afzender. De mailbox zelf blijft zoals hij is.',
   removed: 'De mailbox is verwijderd',
-}
+};
 
-export const mailboxWords = { en, nl }
+export const mailboxWords = { en, nl };

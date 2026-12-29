@@ -1,6 +1,8 @@
-import { EnvelopeSimpleIcon, NotePencilIcon } from '@phosphor-icons/react'
-import { Avatar, IconTile, List, ListItem, Status } from '@vocator/ui-kit'
-import preview from '../.storybook/preview.tsx'
+import { EnvelopeSimpleIcon, NotePencilIcon } from '@phosphor-icons/react';
+
+import { Avatar, IconTile, List, ListItem, Status } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * Things under each other, each with a title, a line of detail and something on the right.
@@ -12,7 +14,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Layout/List',
   component: List,
-})
+});
 
 export const Examples = meta.story(function Example() {
   return (
@@ -38,5 +40,5 @@ export const Examples = meta.story(function Example() {
         after="09:42"
       />
     </List>
-  )
-})
+  );
+});

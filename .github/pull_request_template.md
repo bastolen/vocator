@@ -13,4 +13,4 @@ Closes #<!-- issue number, if there is one -->
 - [ ] The title follows Conventional Commits (e.g. `feat: add a contact list`)
 - [ ] Tests are added or updated
 - [ ] The documentation is updated if needed
-- [ ] `pnpm typecheck` and `pnpm test` pass
+- [ ] `pnpm typecheck`, `pnpm lint` and `pnpm test` pass

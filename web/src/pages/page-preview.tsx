@@ -1,12 +1,14 @@
-import { DesktopIcon, DeviceMobileIcon } from '@phosphor-icons/react'
-import { useUser } from '@vocator/plugin-kit/screen'
-import { Segmented, SelectField, Stack, useWords } from '@vocator/ui-kit'
-import { useState } from 'react'
-import { ContactChoice } from '../contacts/contact-choice.tsx'
-import { Which, type Version } from '../editor/versions.tsx'
-import { emailWords } from '../emails/words.ts'
-import { usePhone } from '../use-phone.ts'
-import { pageWords } from './words.ts'
+import { DesktopIcon, DeviceMobileIcon } from '@phosphor-icons/react';
+import { useState } from 'react';
+
+import { useUser } from '@vocator/plugin-kit/screen';
+import { Segmented, SelectField, Stack, useWords } from '@vocator/ui-kit';
+
+import { ContactChoice } from '../contacts/contact-choice.tsx';
+import { Which, type Version } from '../editor/versions.tsx';
+import { emailWords } from '../emails/words.ts';
+import { usePhone } from '../use-phone.ts';
+import { pageWords } from './words.ts';
 
 /** The page as the server makes it, on a computer or a phone. */
 export function PagePreview({
@@ -18,31 +20,36 @@ export function PagePreview({
   onWhich,
   children,
 }: {
-  id: string
-  name: string
+  id: string;
+  name: string;
   /** Of what is shown, so the frame loads again after a change. */
-  revision: string
+  revision: string;
   /** Whether there is a published version to choose. */
-  published: boolean
-  which: Version
-  onWhich: (which: Version) => void
+  published: boolean;
+  which: Version;
+  onWhich: (which: Version) => void;
   /** What this version means for visitors. */
-  children: string
+  children: string;
 }) {
-  const text = useWords(pageWords)
-  const { width: widthLabel, computer, phone, contact: contactLabel, findContact } =
-    useWords(emailWords)
-  const { may } = useUser()
-  const onPhone = usePhone()
-  const [width, setWidth] = useState<'computer' | 'phone'>(onPhone ? 'phone' : 'computer')
-  const [shownFor, setShownFor] = useState<'everyone' | 'contact'>('everyone')
-  const [contact, setContact] = useState<{ id: string; name: string }>()
+  const text = useWords(pageWords);
+  const {
+    width: widthLabel,
+    computer,
+    phone,
+    contact: contactLabel,
+    findContact,
+  } = useWords(emailWords);
+  const { may } = useUser();
+  const onPhone = usePhone();
+  const [width, setWidth] = useState<'computer' | 'phone'>(onPhone ? 'phone' : 'computer');
+  const [shownFor, setShownFor] = useState<'everyone' | 'contact'>('everyone');
+  const [contact, setContact] = useState<{ id: string; name: string }>();
   const search = new URLSearchParams({
     revision,
     ...(which === 'live' && { version: 'live' }),
     ...(shownFor === 'contact' && contact && { contact: contact.id }),
-  })
-  const address = `/auth/api/pages/${id}/preview?${search}`
+  });
+  const address = `/auth/api/pages/${id}/preview?${search}`;
   return (
     <Stack>
       <Which {...{ text, published, which, onWhich }}>{children}</Which>
@@ -101,5 +108,5 @@ export function PagePreview({
         />
       </div>
     </Stack>
-  )
+  );
 }

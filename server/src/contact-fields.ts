@@ -1,78 +1,80 @@
+import { Router } from 'express';
+import { sql, type ColumnType, type Generated, type Kysely, type RawBuilder } from 'kysely';
+import { z } from 'zod';
+
 import type {
   Database,
   FieldCheck,
   NewContactField,
   PluginContext,
   User,
-} from '@vocator/plugin-kit/server'
-import { Router } from 'express'
-import { sql, type ColumnType, type Generated, type Kysely, type RawBuilder } from 'kysely'
-import { z } from 'zod'
-import { refuseWhileLive } from './campaign-uses.ts'
-import { byPerson, recordBy, type By } from './by.ts'
-import { forgetValues } from './contact-events.ts'
+} from '@vocator/plugin-kit/server';
+
+import { byPerson, recordBy, type By } from './by.ts';
+import { refuseWhileLive } from './campaign-uses.ts';
+import { forgetValues } from './contact-events.ts';
 import {
   fieldGroupsRouter,
   findGroup,
   findOrAddGroup,
   GroupTitle,
   readGroups,
-} from './contact-field-groups.ts'
-import { Words } from './email-content.ts'
-import { fail, isTaken } from './errors.ts'
-import { FieldName, FieldType, type FieldValue, type Option } from './field-types.ts'
-import { readValue } from './field-values.ts'
-import { guard } from './guards.ts'
-import { notAllowed } from './permissions.ts'
-import type { PluginFieldType } from './plugins.ts'
-import { segmentsWithField } from './segment-uses.ts'
+} from './contact-field-groups.ts';
+import { Words } from './email-content.ts';
+import { fail, isTaken } from './errors.ts';
+import { FieldName, FieldType, type FieldValue, type Option } from './field-types.ts';
+import { readValue } from './field-values.ts';
+import { guard } from './guards.ts';
+import { notAllowed } from './permissions.ts';
+import type { PluginFieldType } from './plugins.ts';
+import { segmentsWithField } from './segment-uses.ts';
 
 declare module '@vocator/plugin-kit/server' {
   interface Database {
     contactFields: {
-      id: Generated<string>
-      name: ColumnType<string, string, never>
-      title: string
-      type: ColumnType<FieldType, FieldType, never>
-      description: Generated<string>
-      groupId: string
-      position: Generated<number>
-      required: Generated<boolean>
-      isUnique: Generated<boolean>
-      searchable: Generated<boolean>
-      sensitive: Generated<boolean>
-      least: number | null
-      most: number | null
-      maxLength: number | null
-      options: ColumnType<Option[], string | undefined, string>
-      pluginType: ColumnType<string | null, string | null | undefined, never>
-      plugin: string | null
-      pluginTitle: string | null
-      createdAt: Generated<Date>
-      deletedAt: ColumnType<Date | null, never, Date | null>
-    }
-    pluginContactFields: { name: string }
+      id: Generated<string>;
+      name: ColumnType<string, string, never>;
+      title: string;
+      type: ColumnType<FieldType, FieldType, never>;
+      description: Generated<string>;
+      groupId: string;
+      position: Generated<number>;
+      required: Generated<boolean>;
+      isUnique: Generated<boolean>;
+      searchable: Generated<boolean>;
+      sensitive: Generated<boolean>;
+      least: number | null;
+      most: number | null;
+      maxLength: number | null;
+      options: ColumnType<Option[], string | undefined, string>;
+      pluginType: ColumnType<string | null, string | null | undefined, never>;
+      plugin: string | null;
+      pluginTitle: string | null;
+      createdAt: Generated<Date>;
+      deletedAt: ColumnType<Date | null, never, Date | null>;
+    };
+    pluginContactFields: { name: string };
   }
 }
 
 /** The types of fields of plugins that run now, by the plugin and its key: `hello:stars`. */
-export type FieldTypes = Map<string, { base: FieldType; check?: FieldCheck }>
+export type FieldTypes = Map<string, { base: FieldType; check?: FieldCheck }>;
 
 /** For how many days someone can bring a deleted field back. */
-export const daysToRestore = 30
+export const daysToRestore = 30;
 
 /** The names that contacts already have, so a merge tag always means one thing. */
-const standardNames = ['email', 'external_id', 'first_name', 'last_name', 'phone', 'id', 'owner']
+const standardNames = ['email', 'external_id', 'first_name', 'last_name', 'phone', 'id', 'owner'];
 
-const Line = (most: number) => Words(most).pipe(z.string().trim())
-const Filled = (most: number) => Line(most).pipe(z.string().min(1))
+const Line = (most: number) => Words(most).pipe(z.string().trim());
+const Filled = (most: number) => Line(most).pipe(z.string().min(1));
 const Options = z
   .array(z.object({ label: Filled(200), value: Filled(200) }))
   .max(1000)
   .refine((options) => new Set(options.map(({ value }) => value)).size === options.length, {
     message: 'Two options have the same value',
     params: { problem: 'same-value' },
-  })
+  });
 export const settings = {
   title: Filled(100),
   description: Line(500),
@@ -84,7 +86,7 @@ export const settings = {
   most: z.number().nullable(),
   maxLength: z.int().min(1).max(10_000).nullable(),
   options: Options,
-}
+};
 export const ChangedField = z
   .object(settings)
   .partial()
@@ -92,44 +94,46 @@ export const ChangedField = z
     groupId: z.uuid().optional(),
     /** What comes in the place of an option that is gone: a value that stays, or nothing. */
     replace: z.record(z.string(), z.string().nullable()).optional(),
-  })
+  });
 const NewField = z
   .object(settings)
   .partial()
-  .extend({ title: settings.title, name: FieldName, type: FieldType })
+  .extend({ title: settings.title, name: FieldName, type: FieldType });
 export const NewFieldOfPerson = NewField.extend({
   pluginType: z.string().max(200).optional(),
   /** The first group without it. */
   groupId: z.uuid().optional(),
-})
-const NewFieldOfPlugin = NewField.extend({ group: GroupTitle.optional() })
+});
+const NewFieldOfPlugin = NewField.extend({ group: GroupTitle.optional() });
 /** The position after every other field. */
 export const atTheEnd = sql<number>`(
   select coalesce(max(position), 0) + 1 from (
     select position from contact_fields union all select position from standard_contact_fields
   ) field
-)`
-const Id = z.object({ id: z.uuid() })
+)`;
+const Id = z.object({ id: z.uuid() });
 
 interface RouterOptions {
-  db: Kysely<Database>
-  allow: PluginContext['allow']
-  fieldTypes: FieldTypes
+  db: Kysely<Database>;
+  allow: PluginContext['allow'];
+  fieldTypes: FieldTypes;
   /** Looks for duplicates right away, when that is little work. */
-  checkFew: () => Promise<void>
+  checkFew: () => Promise<void>;
 }
 
 /** Whoever works with contacts needs the fields too. */
 const reader = guard(({ user }) => {
-  if (!user.may('contacts.view') && !user.may('fields.view')) throw notAllowed()
-})
+  if (!user.may('contacts.view') && !user.may('fields.view')) {
+    throw notAllowed();
+  }
+});
 
 /** The routes of custom fields, at `/auth/api/contact-fields`. */
 export function contactFieldsRouter({ db, allow, fieldTypes, checkFew }: RouterOptions) {
-  const router = Router().use(fieldGroupsRouter(db, allow))
+  const router = Router().use(fieldGroupsRouter(db, allow));
 
   router.get('/', reader, async ({ user }, response) => {
-    const fields = await readFields(db)
+    const fields = await readFields(db);
     const deleted = user.may('fields.delete')
       ? await db
           .selectFrom('contactFields')
@@ -137,39 +141,41 @@ export function contactFieldsRouter({ db, allow, fieldTypes, checkFew }: RouterO
           .where('deletedAt', 'is not', null)
           .orderBy('deletedAt', 'desc')
           .execute()
-      : []
-    response.json({ fields, groups: await readGroups(db), deleted, daysToRestore })
-  })
+      : [];
+    response.json({ fields, groups: await readGroups(db), deleted, daysToRestore });
+  });
 
   router.post('/', allow('fields.edit'), async (request, response) => {
-    const field = NewFieldOfPerson.parse(request.body)
+    const field = NewFieldOfPerson.parse(request.body);
     const id = await db
       .transaction()
-      .execute((transaction) => addField(transaction, field, byPerson(request), fieldTypes))
-    response.status(201).json({ id })
-  })
+      .execute((transaction) => addField(transaction, field, byPerson(request), fieldTypes));
+    response.status(201).json({ id });
+  });
 
   router.patch('/:id', allow('fields.edit'), async (request, response) => {
-    const { id } = Id.parse(request.params)
-    const change = ChangedField.parse(request.body)
+    const { id } = Id.parse(request.params);
+    const change = ChangedField.parse(request.body);
     await db
       .transaction()
-      .execute((transaction) => changeField(transaction, id, change, byPerson(request)))
+      .execute((transaction) => changeField(transaction, id, change, byPerson(request)));
     // A unique field also says who is the same.
-    await checkFew()
-    response.json({ id })
-  })
+    await checkFew();
+    response.json({ id });
+  });
 
   /** What someone has to know before they delete a field. */
   router.get('/:id/use', allow('fields.view'), async ({ params, user }, response) => {
-    const { id } = Id.parse(params)
+    const { id } = Id.parse(params);
     const field = await db
       .selectFrom('contactFields')
       .select('name')
       .where('id', '=', id)
-      .executeTakeFirst()
-    if (!field) throw noField()
-    const uses = await findUses(db, field.name)
+      .executeTakeFirst();
+    if (!field) {
+      throw noField();
+    }
+    const uses = await findUses(db, field.name);
     response.json({
       contacts: await countFilled(db, field.name),
       // Someone who may not see emails, for example, only hears how many there are.
@@ -179,18 +185,20 @@ export function contactFieldsRouter({ db, allow, fieldTypes, checkFew }: RouterO
       rules: uses.rules,
       segments: user.may('segments.view') ? uses.segments : [],
       total: countUses(uses),
-    })
-  })
+    });
+  });
 
   router.delete('/:id', allow('fields.delete'), async (request, response) => {
-    const { id } = Id.parse(request.params)
-    await db.transaction().execute((transaction) => deleteField(transaction, id, byPerson(request)))
-    await checkFew()
-    response.json({ id })
-  })
+    const { id } = Id.parse(request.params);
+    await db
+      .transaction()
+      .execute((transaction) => deleteField(transaction, id, byPerson(request)));
+    await checkFew();
+    response.json({ id });
+  });
 
   router.post('/:id/restore', allow('fields.delete'), async (request, response) => {
-    const { id } = Id.parse(request.params)
+    const { id } = Id.parse(request.params);
     await db.transaction().execute(async (transaction) => {
       const field = await transaction
         .updateTable('contactFields')
@@ -198,27 +206,33 @@ export function contactFieldsRouter({ db, allow, fieldTypes, checkFew }: RouterO
         .where('id', '=', id)
         .where('deletedAt', 'is not', null)
         .returning(['name', 'title', 'searchable'])
-        .executeTakeFirst()
-      if (!field) throw noField()
-      if (field.searchable) await refreshSearch(transaction, field.name)
-      await recordBy(transaction, byPerson(request), 'field.restored', { id, name: field.title })
-    })
-    await checkFew()
-    response.json({ id })
-  })
+        .executeTakeFirst();
+      if (!field) {
+        throw noField();
+      }
+      if (field.searchable) {
+        await refreshSearch(transaction, field.name);
+      }
+      await recordBy(transaction, byPerson(request), 'field.restored', { id, name: field.title });
+    });
+    await checkFew();
+    response.json({ id });
+  });
 
   /** Only a deleted field, so nobody erases one by accident. */
   router.delete('/:id/values', allow('fields.delete'), async (request, response) => {
-    const { id } = Id.parse(request.params)
+    const { id } = Id.parse(request.params);
     await db.transaction().execute(async (transaction) => {
-      const [title] = await erase(transaction, [id])
-      if (title === undefined) throw noField()
-      await recordBy(transaction, byPerson(request), 'field.erased', { id, name: title })
-    })
-    response.json({ id })
-  })
+      const [title] = await erase(transaction, [id]);
+      if (title === undefined) {
+        throw noField();
+      }
+      await recordBy(transaction, byPerson(request), 'field.erased', { id, name: title });
+    });
+    response.json({ id });
+  });
 
-  return router
+  return router;
 }
 
 /** Makes a contact field, and gives its ID. Give it a transaction. */
@@ -229,11 +243,13 @@ export async function addField(
   fieldTypes: FieldTypes,
 ) {
   if (field.pluginType && fieldTypes.get(field.pluginType)?.base !== field.type) {
-    throw fail(400, `There is no type "${field.pluginType}".`, 'no-field-type')
+    throw fail(400, `There is no type "${field.pluginType}".`, 'no-field-type');
   }
-  if (standardNames.includes(field.name)) throw nameTaken()
-  checkSettings(field)
-  const { options = [], ...rest } = field
+  if (standardNames.includes(field.name)) {
+    throw nameTaken();
+  }
+  checkSettings(field);
+  const { options = [], ...rest } = field;
   try {
     const { id } = await db
       .insertInto('contactFields')
@@ -245,12 +261,14 @@ export async function addField(
         position: atTheEnd,
       })
       .returning('id')
-      .executeTakeFirstOrThrow()
-    await recordBy(db, by, 'field.made', { id, name: field.title })
-    return id
+      .executeTakeFirstOrThrow();
+    await recordBy(db, by, 'field.made', { id, name: field.title });
+    return id;
   } catch (error) {
-    if (isTaken(error)) throw nameTaken()
-    throw error
+    if (isTaken(error)) {
+      throw nameTaken();
+    }
+    throw error;
   }
 }
 
@@ -267,13 +285,19 @@ export async function changeField(
     .where('id', '=', id)
     .where('deletedAt', 'is', null)
     .forUpdate()
-    .executeTakeFirst()
-  if (!old) throw noField()
+    .executeTakeFirst();
+  if (!old) {
+    throw noField();
+  }
   // Whoever may not see the values could otherwise open them for themselves.
-  if (old.sensitive && values.sensitive === false && !maySeeSensitive(by.user)) throw notAllowed()
-  const field = { ...old, ...values, options: options ?? old.options }
-  checkSettings(field)
-  if (field.groupId !== old.groupId) await findGroup(db, field.groupId)
+  if (old.sensitive && values.sensitive === false && !maySeeSensitive(by.user)) {
+    throw notAllowed();
+  }
+  const field = { ...old, ...values, options: options ?? old.options };
+  checkSettings(field);
+  if (field.groupId !== old.groupId) {
+    await findGroup(db, field.groupId);
+  }
   await db
     .updateTable('contactFields')
     .set({
@@ -282,18 +306,22 @@ export async function changeField(
       ...(field.groupId !== old.groupId && { position: atTheEnd }),
     })
     .where('id', '=', id)
-    .execute()
+    .execute();
   if (options) {
-    const sensitive = old.sensitive || field.sensitive
-    await replaceOptions(db, old, options, replace, { by, sensitive })
+    const sensitive = old.sensitive || field.sensitive;
+    await replaceOptions(db, old, options, replace, { by, sensitive });
   }
-  if (field.sensitive && !old.sensitive) await forgetValues(db, old.name)
+  if (field.sensitive && !old.sensitive) {
+    await forgetValues(db, old.name);
+  }
   const searchChanged =
     old.searchable !== field.searchable ||
     old.sensitive !== field.sensitive ||
-    (field.searchable && options !== undefined)
-  if (searchChanged) await refreshSearch(db, old.name)
-  await recordBy(db, by, 'field.changed', { id, name: field.title })
+    (field.searchable && options !== undefined);
+  if (searchChanged) {
+    await refreshSearch(db, old.name);
+  }
+  await recordBy(db, by, 'field.changed', { id, name: field.title });
 }
 
 /** Someone can still restore it for some time. Give it a transaction. */
@@ -304,14 +332,18 @@ export async function deleteField(db: Kysely<Database>, id: string, by: By) {
     .where('id', '=', id)
     .where('deletedAt', 'is', null)
     .returning(['name', 'title', 'searchable'])
-    .executeTakeFirst()
-  if (!field) throw noField()
-  if (countUses(await findUses(db, field.name))) {
-    throw fail(409, 'Something still uses this field.', 'field-in-use')
+    .executeTakeFirst();
+  if (!field) {
+    throw noField();
   }
-  await refuseWhileLive(db, { type: 'field', id: `contact:${field.name}` })
-  if (field.searchable) await refreshSearch(db, field.name)
-  await recordBy(db, by, 'field.deleted', { id, name: field.title })
+  if (countUses(await findUses(db, field.name))) {
+    throw fail(409, 'Something still uses this field.', 'field-in-use');
+  }
+  await refuseWhileLive(db, { type: 'field', id: `contact:${field.name}` });
+  if (field.searchable) {
+    await refreshSearch(db, field.name);
+  }
+  await recordBy(db, by, 'field.deleted', { id, name: field.title });
 }
 
 export const readFields = (db: Kysely<Database>) =>
@@ -325,11 +357,11 @@ export const readFields = (db: Kysely<Database>) =>
     .orderBy('contactFieldGroups.position')
     .orderBy('contactFields.position')
     .orderBy('name')
-    .execute()
+    .execute();
 
-export type ContactField = Awaited<ReturnType<typeof readFields>>[number]
+export type ContactField = Awaited<ReturnType<typeof readFields>>[number];
 
-export const maySeeSensitive = (user: Pick<User, 'may'>) => user.may('contacts.sensitive')
+export const maySeeSensitive = (user: Pick<User, 'may'>) => user.may('contacts.sensitive');
 
 /** What a plugin says about a field is checked in the same way as what a person fills in. */
 export async function addPluginField(
@@ -337,25 +369,27 @@ export async function addPluginField(
   plugin: { id: string; title: string; types: PluginFieldType[] },
   given: NewContactField,
 ) {
-  const { fieldType } = given
-  const own = plugin.types.find(({ key }) => key === fieldType)
+  const { fieldType } = given;
+  const own = plugin.types.find(({ key }) => key === fieldType);
   if (fieldType && own?.base !== given.type) {
-    throw new Error(`"${fieldType}" is not a type of field with the base "${given.type}".`)
+    throw new Error(`"${fieldType}" is not a type of field with the base "${given.type}".`);
   }
-  const { options = [], group, ...field } = NewFieldOfPlugin.parse(given)
-  const start = `${plugin.id.replaceAll('-', '_')}_`
+  const { options = [], group, ...field } = NewFieldOfPlugin.parse(given);
+  const start = `${plugin.id.replaceAll('-', '_')}_`;
   if (!field.name.startsWith(start)) {
-    throw new Error(`The name of the contact field "${field.name}" has to start with "${start}".`)
+    throw new Error(`The name of the contact field "${field.name}" has to start with "${start}".`);
   }
-  checkSettings({ ...field, options })
+  checkSettings({ ...field, options });
   await db.transaction().execute(async (transaction) => {
     // Only the first time. After that, it is up to the people who work with it.
     const { numInsertedOrUpdatedRows: isNew } = await transaction
       .insertInto('pluginContactFields')
       .values({ name: field.name })
       .onConflict((conflict) => conflict.doNothing())
-      .executeTakeFirstOrThrow()
-    if (!isNew) return
+      .executeTakeFirstOrThrow();
+    if (!isNew) {
+      return;
+    }
     await transaction
       .insertInto('contactFields')
       .values({
@@ -365,8 +399,8 @@ export async function addPluginField(
         ...{ plugin: plugin.id, pluginTitle: plugin.title },
         pluginType: own && `${plugin.id}:${own.key}`,
       })
-      .execute()
-  })
+      .execute();
+  });
 }
 
 /** Leaves out what is deleted, and what this person may not see. The names of those are apart. */
@@ -375,12 +409,12 @@ export function visibleValues(
   values: Record<string, FieldValue>,
   user: Pick<User, 'may'>,
 ) {
-  const maySee = maySeeSensitive(user)
+  const maySee = maySeeSensitive(user);
   return Object.fromEntries(
     fields.flatMap(({ name, sensitive }) =>
       values[name] === undefined || (sensitive && !maySee) ? [] : [[name, values[name]]],
     ),
-  )
+  );
 }
 
 /**
@@ -394,32 +428,40 @@ export function readValues(
   isNew: boolean,
   types: FieldTypes,
 ) {
-  const values: Record<string, FieldValue | null> = {}
+  const values: Record<string, FieldValue | null> = {};
   for (const [name, value] of Object.entries(given)) {
-    const field = fields.find((field) => field.name === name)
-    if (!field) throw fail(400, `There is no field "${name}".`, 'no-field')
-    if (field.sensitive && !maySeeSensitive(user)) throw notAllowed()
+    const field = fields.find((field) => field.name === name);
+    if (!field) {
+      throw fail(400, `There is no field "${name}".`, 'no-field');
+    }
+    if (field.sensitive && !maySeeSensitive(user)) {
+      throw notAllowed();
+    }
     try {
-      const read = readValue(field, value)
+      const read = readValue(field, value);
       // A sensitive value never goes to a plugin.
-      const type = field.sensitive ? undefined : types.get(field.pluginType ?? '')
+      const type = field.sensitive ? undefined : types.get(field.pluginType ?? '');
       // What the plugin makes of it still has to fit.
-      values[name] = read !== null && type?.check ? readValue(field, type.check(read)) : read
+      values[name] = read !== null && type?.check ? readValue(field, type.check(read)) : read;
     } catch {
-      throw wrongValue(field, 'field-value')
+      throw wrongValue(field, 'field-value');
     }
   }
   for (const field of fields) {
     // Someone who may not see a field cannot be asked to fill it in.
-    if (!field.required || (field.sensitive && !maySeeSensitive(user))) continue
-    const empty = isNew ? values[field.name] == null : values[field.name] === null
-    if (empty) throw wrongValue(field, 'field-required')
+    if (!field.required || (field.sensitive && !maySeeSensitive(user))) {
+      continue;
+    }
+    const empty = isNew ? values[field.name] == null : values[field.name] === null;
+    if (empty) {
+      throw wrongValue(field, 'field-required');
+    }
   }
-  return values
+  return values;
 }
 
 const wrongValue = ({ name, title }: ContactField, code: string) =>
-  Object.assign(fail(400, `The value of "${title}" does not fit.`, code), { field: name })
+  Object.assign(fail(400, `The value of "${title}" does not fit.`, code), { field: name });
 
 /** Erases what was deleted too long ago. */
 export async function eraseOldFields(db: Kysely<Database>) {
@@ -428,14 +470,14 @@ export async function eraseOldFields(db: Kysely<Database>) {
       .selectFrom('contactFields')
       .select('id')
       .where('deletedAt', '<', sql<Date>`now() - ${daysToRestore} * interval '1 day'`)
-      .execute()
+      .execute();
     if (old.length) {
       await erase(
         transaction,
         old.map(({ id }) => id),
-      )
+      );
     }
-  })
+  });
 }
 
 async function erase(db: Kysely<Database>, ids: string[]) {
@@ -444,16 +486,16 @@ async function erase(db: Kysely<Database>, ids: string[]) {
     .where('id', 'in', ids)
     .where('deletedAt', 'is not', null)
     .returning(['name', 'title'])
-    .execute()
+    .execute();
   for (const { name } of erased) {
     await sql`
-      update contacts set fields = fields - ${name}::text where fields ? ${name}`.execute(db)
-    await forgetValues(db, name)
+      update contacts set fields = fields - ${name}::text where fields ? ${name}`.execute(db);
+    await forgetValues(db, name);
     await sql`
       update sent_emails set filled = filled - ${[`contact:${name}`, `contact:${name}.value`]}::text[]
-      where filled ?| ${[`contact:${name}`, `contact:${name}.value`]}::text[]`.execute(db)
+      where filled ?| ${[`contact:${name}`, `contact:${name}.value`]}::text[]`.execute(db);
   }
-  return erased.map(({ title }) => title)
+  return erased.map(({ title }) => title);
 }
 
 function checkSettings({
@@ -464,21 +506,21 @@ function checkSettings({
   searchable,
   sensitive,
 }: {
-  type: FieldType
-  least?: number | null
-  most?: number | null
-  options?: Option[]
-  searchable?: boolean
-  sensitive?: boolean
+  type: FieldType;
+  least?: number | null;
+  most?: number | null;
+  options?: Option[];
+  searchable?: boolean;
+  sensitive?: boolean;
 }) {
   if (least != null && most != null && least > most) {
-    throw fail(400, 'The lowest number is higher than the highest.', 'field-range')
+    throw fail(400, 'The lowest number is higher than the highest.', 'field-range');
   }
   if ((type === 'choice' || type === 'choices') !== options.length > 0) {
-    throw fail(400, 'Only a field with choices has options, at least one.', 'field-options')
+    throw fail(400, 'Only a field with choices has options, at least one.', 'field-options');
   }
   if (searchable && sensitive) {
-    throw fail(400, 'A sensitive field cannot be searched.', 'field-sensitive-search')
+    throw fail(400, 'A sensitive field cannot be searched.', 'field-sensitive-search');
   }
 }
 
@@ -505,23 +547,25 @@ async function replaceOptions(
         'fields', jsonb_build_object(${name}::text, ${
           sensitive ? sql`null` : sql`jsonb_build_array(before, after)`
         })
-      ) from changed`.execute(db)
-  const gone = before.filter(({ value }) => !after.some((option) => option.value === value))
+      ) from changed`.execute(db);
+  const gone = before.filter(({ value }) => !after.some((option) => option.value === value));
   for (const { value } of gone) {
     // A rule never changes by itself, because then other people would be in the segment.
     if ((await segmentsWithField(db, name, value)).length) {
-      throw fail(409, `A segment uses the option "${value}".`, 'option-in-segment')
+      throw fail(409, `A segment uses the option "${value}".`, 'option-in-segment');
     }
-    const holds = type === 'choices' ? [value] : value
-    const used = sql<boolean>`fields @> ${JSON.stringify({ [name]: holds })}::jsonb`
-    const next = replace[value]
+    const holds = type === 'choices' ? [value] : value;
+    const used = sql<boolean>`fields @> ${JSON.stringify({ [name]: holds })}::jsonb`;
+    const next = replace[value];
     if (next === undefined) {
-      const user = await db.selectFrom('contacts').select('id').where(used).limit(1).execute()
-      if (user.length) throw fail(409, `The option "${value}" is in use.`, 'option-in-use')
-      continue
+      const user = await db.selectFrom('contacts').select('id').where(used).limit(1).execute();
+      if (user.length) {
+        throw fail(409, `The option "${value}" is in use.`, 'option-in-use');
+      }
+      continue;
     }
     if (next !== null && !after.some((option) => option.value === next)) {
-      throw fail(400, `"${next}" is no option.`, 'no-option')
+      throw fail(400, `"${next}" is no option.`, 'no-option');
     }
     if (type === 'choice') {
       await told(sql`
@@ -529,8 +573,8 @@ async function replaceOptions(
           next === null
             ? sql`fields - ${name}::text`
             : sql`jsonb_set(fields, array[${name}::text], to_jsonb(${next}::text))`
-        } where ${used}`)
-      continue
+        } where ${used}`);
+      continue;
     }
     // In the order that it had, and never the same one twice.
     await told(sql`
@@ -547,21 +591,21 @@ async function replaceOptions(
           ) single
         ) as list
         from contacts where ${used}
-      ) kept where contacts.id = kept.contact_id`)
+      ) kept where contacts.id = kept.contact_id`);
   }
 }
 
 /** The trigger on `fields` makes the text for the search box again. */
 const refreshSearch = (db: Kysely<Database>, name: string) =>
-  sql`update contacts set fields = fields where fields ? ${name}`.execute(db)
+  sql`update contacts set fields = fields where fields ? ${name}`.execute(db);
 
 async function countFilled(db: Kysely<Database>, name: string) {
   const { total } = await db
     .selectFrom('contacts')
     .select((row) => row.fn.countAll<string>().as('total'))
     .where(sql<boolean>`fields ? ${name}`)
-    .executeTakeFirstOrThrow()
-  return Number(total)
+    .executeTakeFirstOrThrow();
+  return Number(total);
 }
 
 /**
@@ -570,26 +614,29 @@ async function countFilled(db: Kysely<Database>, name: string) {
  */
 async function findUses(db: Kysely<Database>, name: string) {
   // As a field in a text, and as a tag in a link or in code.
-  const tag = `("field": "|\\{\\{\\s*)contact:${name}(\\.value)?\\s*["|}]`
-  type Use = { id: string; name: string }
+  const tag = `("field": "|\\{\\{\\s*)contact:${name}(\\.value)?\\s*["|}]`;
+  interface Use {
+    id: string;
+    name: string;
+  }
   const { rows: emails } = await sql<Use>`
     select id, name from emails
     where draft::text ~ ${tag} or (
       select content::text from email_versions where email_id = emails.id
       order by number desc limit 1
     ) ~ ${tag}
-    order by lower(name), id`.execute(db)
+    order by lower(name), id`.execute(db);
   const { rows: patterns } = await sql<Use>`
     select id, name from patterns
     where deleted_at is null and (draft::text ~ ${tag} or published::text ~ ${tag})
-    order by lower(name), id`.execute(db)
+    order by lower(name), id`.execute(db);
   const rules = await db
     .selectFrom('duplicateRules')
     .select('id')
     .where(sql<boolean>`fields @> ${JSON.stringify([{ name }])}::jsonb`)
-    .execute()
-  const segments = await segmentsWithField(db, name)
-  const field = JSON.stringify({ name })
+    .execute();
+  const segments = await segmentsWithField(db, name);
+  const field = JSON.stringify({ name });
   const asks = (content: string) =>
     sql.join(
       ['$.blocks[*]', '$.blocks[*].columns[*].blocks[*]'].map(
@@ -597,11 +644,11 @@ async function findUses(db: Kysely<Database>, name: string) {
           sql`jsonb_path_exists(${sql.ref(content)}, ${`${blocks} ? (@.field == $name)`}::jsonpath, ${field}::jsonb)`,
       ),
       sql` or `,
-    )
+    );
   const { rows: forms } = await sql<Use>`
     select id, name from forms where ${asks('draft')} or ${asks('published')}
-    order by lower(name), id`.execute(db)
-  return { emails, patterns, forms, segments, rules: rules.length }
+    order by lower(name), id`.execute(db);
+  return { emails, patterns, forms, segments, rules: rules.length };
 }
 
 const countUses = ({
@@ -611,7 +658,7 @@ const countUses = ({
   segments,
   rules,
 }: Awaited<ReturnType<typeof findUses>>) =>
-  emails.length + patterns.length + forms.length + segments.length + rules
+  emails.length + patterns.length + forms.length + segments.length + rules;
 
-const noField = () => fail(404, 'This field does not exist.', 'no-field')
-const nameTaken = () => fail(409, 'There is already a field with this name.', 'field-name-taken')
+const noField = () => fail(404, 'This field does not exist.', 'no-field');
+const nameTaken = () => fail(409, 'There is already a field with this name.', 'field-name-taken');

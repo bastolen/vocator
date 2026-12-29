@@ -1,5 +1,6 @@
-import { FunnelSimpleIcon, PlusIcon } from '@phosphor-icons/react'
-import { useApi, useUser } from '@vocator/plugin-kit/screen'
+import { FunnelSimpleIcon, PlusIcon } from '@phosphor-icons/react';
+
+import { useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -11,29 +12,30 @@ import {
   TextLink,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useOpenOver } from '../over.ts'
-import { usePhone } from '../use-phone.ts'
-import { useWhen } from '../when.ts'
-import { words } from '../words.ts'
-import { SegmentMenu } from './segment-menu.tsx'
-import type { SegmentRow } from './use-segments.ts'
-import { segmentWords } from './words.ts'
+} from '@vocator/ui-kit';
+
+import { useOpenOver } from '../over.ts';
+import { usePhone } from '../use-phone.ts';
+import { useWhen } from '../when.ts';
+import { words } from '../words.ts';
+import { SegmentMenu } from './segment-menu.tsx';
+import type { SegmentRow } from './use-segments.ts';
+import { segmentWords } from './words.ts';
 
 export function SegmentsPage() {
-  const text = useWords(segmentWords)
-  const own = useWords(words)
-  const { number, date } = useLanguage()
-  const phone = usePhone()
-  const when = useWhen()
-  const openOver = useOpenOver()
-  const mayEdit = useUser().may('segments.edit')
-  const segments = useApi<SegmentRow[]>('/segments')
+  const text = useWords(segmentWords);
+  const own = useWords(words);
+  const { number, date } = useLanguage();
+  const phone = usePhone();
+  const when = useWhen();
+  const openOver = useOpenOver();
+  const mayEdit = useUser().may('segments.edit');
+  const segments = useApi<SegmentRow[]>('/segments');
   const make = mayEdit && (
     <Button icon={PlusIcon} onClick={() => openOver('/segments/new')}>
       {text.newSegment}
     </Button>
-  )
+  );
   return (
     <Page title={own.segments} actions={segments.state !== 'empty' && make}>
       <Content
@@ -72,7 +74,7 @@ export function SegmentsPage() {
                         <bdi>{name}</bdi>
                       </TextLink>
                       {description && (
-                        <bdi className="block text-small text-text-muted wrap-anywhere">
+                        <bdi className="block text-small wrap-anywhere text-text-muted">
                           {description}
                         </bdi>
                       )}
@@ -124,5 +126,5 @@ export function SegmentsPage() {
         }
       </Content>
     </Page>
-  )
+  );
 }

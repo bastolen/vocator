@@ -1,35 +1,39 @@
-import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen'
-import { LanguageProvider } from '@vocator/ui-kit'
-import { createRoot } from 'react-dom/client'
-import { MemoryRouter } from 'react-router'
-import { afterEach, expect, test, vi } from 'vitest'
-import { page, userEvent } from 'vitest/browser'
-import '../style.css'
-import { ContactSegments } from './contact-segments.tsx'
+import { createRoot } from 'react-dom/client';
+import { MemoryRouter } from 'react-router';
+import { afterEach, expect, test, vi } from 'vitest';
+import { page, userEvent } from 'vitest/browser';
 
-const contact = { id: 'anna', firstName: 'Anna', lastName: null, email: null, externalId: '1' }
-const at = new Date().toISOString()
+import { UserContext, type CurrentUser } from '@vocator/plugin-kit/screen';
+import { LanguageProvider } from '@vocator/ui-kit';
+
+import '../style.css';
+import { ContactSegments } from './contact-segments.tsx';
+
+const contact = { id: 'anna', firstName: 'Anna', lastName: null, email: null, externalId: '1' };
+const at = new Date().toISOString();
 const its = Array.from({ length: 30 }, (_, n) => ({
   ...{ id: `s${n}`, name: `Segment ${n}`, joinedAt: at },
   ...{ included: null, chosenAt: null, chosenBy: null as string | null },
   chosenByApp: null as string | null,
-}))
-its.push({ ...its[0]!, id: 'gone', name: 'Pottery', joinedAt: null!, included: false as never })
-Object.assign(its.at(-1)!, { chosenAt: at, chosenBy: 'Lotte' })
-its.push({ ...its[0]!, id: 'app', name: 'Open day', included: true as never })
-Object.assign(its.at(-1)!, { chosenAt: at, chosenByApp: 'Website' })
-let sent: unknown[]
-let stop = () => {}
-afterEach(() => stop())
+}));
+its.push({ ...its[0]!, id: 'gone', name: 'Pottery', joinedAt: null!, included: false as never });
+Object.assign(its.at(-1)!, { chosenAt: at, chosenBy: 'Lotte' });
+its.push({ ...its[0]!, id: 'app', name: 'Open day', included: true as never });
+Object.assign(its.at(-1)!, { chosenAt: at, chosenByApp: 'Website' });
+let sent: unknown[];
+let stop = () => {};
+afterEach(() => stop());
 
 function open(may = (_: string) => true) {
-  sent = []
+  sent = [];
   vi.spyOn(window, 'fetch').mockImplementation(async (url, options) => {
-    if (options?.method === 'POST') sent.push(JSON.parse(options.body as string))
-    return Response.json(String(url).includes('/of/') ? its : [])
-  })
-  const place = document.body.appendChild(document.createElement('div'))
-  const root = createRoot(place)
+    if (options?.method === 'POST') {
+      sent.push(JSON.parse(options.body as string));
+    }
+    return Response.json(String(url).includes('/of/') ? its : []);
+  });
+  const place = document.body.appendChild(document.createElement('div'));
+  const root = createRoot(place);
   root.render(
     <LanguageProvider>
       <MemoryRouter>
@@ -38,39 +42,39 @@ function open(may = (_: string) => true) {
         </UserContext>
       </MemoryRouter>
     </LanguageProvider>,
-  )
+  );
   stop = () => {
-    root.unmount()
-    place.remove()
-    vi.restoreAllMocks()
-  }
+    root.unmount();
+    place.remove();
+    vi.restoreAllMocks();
+  };
 }
-const tag = (name: string) => page.getByRole('button', { name, exact: true })
+const tag = (name: string) => page.getByRole('button', { name, exact: true });
 
 test('many segments start short, and each one says when and why', async () => {
-  open()
-  await expect.element(tag('Segment 11')).toBeVisible()
-  await expect.element(tag('Segment 12')).not.toBeInTheDocument()
-  await page.getByRole('button', { name: 'Show all 31' }).click()
-  await expect.element(tag('Segment 29')).toBeVisible()
-  await expect.element(tag('Segment 3')).toHaveAccessibleDescription(/^Added by the rules/)
-  await expect.element(tag('Pottery')).toHaveAccessibleDescription(/^Removed by Lotte/)
-  await expect.element(tag('Open day')).toHaveAccessibleDescription(/^Added by the app Website/)
-})
+  open();
+  await expect.element(tag('Segment 11')).toBeVisible();
+  await expect.element(tag('Segment 12')).not.toBeInTheDocument();
+  await page.getByRole('button', { name: 'Show all 31' }).click();
+  await expect.element(tag('Segment 29')).toBeVisible();
+  await expect.element(tag('Segment 3')).toHaveAccessibleDescription(/^Added by the rules/);
+  await expect.element(tag('Pottery')).toHaveAccessibleDescription(/^Removed by Lotte/);
+  await expect.element(tag('Open day')).toHaveAccessibleDescription(/^Added by the app Website/);
+});
 
 test('with the keyboard, someone goes out of a segment', async () => {
-  open()
-  await expect.element(tag('Segment 0')).toBeVisible()
-  await userEvent.keyboard('{Tab}{Enter}')
-  const panel = page.getByRole('dialog', { name: 'Segment 0' })
-  await expect.element(panel.getByRole('link')).toHaveAttribute('href', '/segments/s0')
-  await userEvent.keyboard('{Tab}{Tab}{Enter}')
-  await vi.waitFor(() => expect(sent).toEqual([{ contactId: 'anna', choice: 'out' }]))
-})
+  open();
+  await expect.element(tag('Segment 0')).toBeVisible();
+  await userEvent.keyboard('{Tab}{Enter}');
+  const panel = page.getByRole('dialog', { name: 'Segment 0' });
+  await expect.element(panel.getByRole('link')).toHaveAttribute('href', '/segments/s0');
+  await userEvent.keyboard('{Tab}{Tab}{Enter}');
+  await vi.waitFor(() => expect(sent).toEqual([{ contactId: 'anna', choice: 'out' }]));
+});
 
 test('someone who can only look has no buttons to change it', async () => {
-  open((right) => right !== 'segments.edit')
-  await tag('Segment 0').click()
-  await expect.element(page.getByRole('link', { name: 'Go to this segment' })).toBeVisible()
-  await expect.element(page.getByText('Remove from the segment')).not.toBeInTheDocument()
-})
+  open((right) => right !== 'segments.edit');
+  await tag('Segment 0').click();
+  await expect.element(page.getByRole('link', { name: 'Go to this segment' })).toBeVisible();
+  await expect.element(page.getByText('Remove from the segment')).not.toBeInTheDocument();
+});

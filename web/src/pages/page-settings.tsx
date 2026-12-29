@@ -1,4 +1,6 @@
-import { useUser } from '@vocator/plugin-kit/screen'
+import { useMemo, useState } from 'react';
+
+import { useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Field,
@@ -9,16 +11,16 @@ import {
   TextArea,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useMemo, useState } from 'react'
+} from '@vocator/ui-kit';
+
 import {
   pageLanguages,
   type PageContent,
   type PageLanguage,
-} from '../../../server/src/page-content.ts'
-import { PictureField } from '../pictures/picture-field.tsx'
-import { AddressDialog, PageLink } from './address.tsx'
-import { pageWords } from './words.ts'
+} from '../../../server/src/page-content.ts';
+import { PictureField } from '../pictures/picture-field.tsx';
+import { AddressDialog, PageLink } from './address.tsx';
+import { pageWords } from './words.ts';
 
 /** Everything about a page that is not on the page itself. */
 export function PageSettings({
@@ -29,23 +31,23 @@ export function PageSettings({
   onChange,
   onMoved,
 }: {
-  page: { id: string; address: string; publicUrl: string }
-  published: boolean
-  content: PageContent
-  errorOf: (at: string) => string | undefined
-  onChange: (change: Partial<PageContent>) => void
-  onMoved: () => void
+  page: { id: string; address: string; publicUrl: string };
+  published: boolean;
+  content: PageContent;
+  errorOf: (at: string) => string | undefined;
+  onChange: (change: Partial<PageContent>) => void;
+  onMoved: () => void;
 }) {
-  const text = useWords(pageWords)
-  const { locale } = useLanguage()
-  const mayEdit = useUser().may('pages.edit')
-  const [moving, setMoving] = useState(false)
+  const text = useWords(pageWords);
+  const { locale } = useLanguage();
+  const mayEdit = useUser().may('pages.edit');
+  const [moving, setMoving] = useState(false);
   const languages = useMemo(() => {
-    const names = new Intl.DisplayNames(locale, { type: 'language' })
+    const names = new Intl.DisplayNames(locale, { type: 'language' });
     return pageLanguages
       .map((value) => ({ value, label: capital(names.of(value) ?? value, locale) }))
-      .toSorted((one, other) => one.label.localeCompare(other.label, locale))
-  }, [locale])
+      .toSorted((one, other) => one.label.localeCompare(other.label, locale));
+  }, [locale]);
   return (
     <Stack gap="large" className="max-w-2xl">
       <Section title={text.settings}>
@@ -120,15 +122,15 @@ export function PageSettings({
           {...{ id, address, published }}
           onClose={() => setMoving(false)}
           onDone={() => {
-            setMoving(false)
-            onMoved()
+            setMoving(false);
+            onMoved();
           }}
         />
       )}
     </Stack>
-  )
+  );
 }
 
 /** Some languages write the name of a language with a small letter, but a list starts with a capital. */
 const capital = (name: string, locale: string) =>
-  name.charAt(0).toLocaleUpperCase(locale) + name.slice(1)
+  name.charAt(0).toLocaleUpperCase(locale) + name.slice(1);

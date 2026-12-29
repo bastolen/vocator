@@ -1,4 +1,4 @@
-import { sql, type Kysely } from 'kysely'
+import { sql, type Kysely } from 'kysely';
 
 export async function emails(db: Kysely<unknown>) {
   await sql`
@@ -16,9 +16,9 @@ export async function emails(db: Kysely<unknown>) {
       created_at timestamptz not null default now(),
       changed_by uuid references users on delete set null,
       changed_at timestamptz not null default now()
-    )`.execute(db)
-  await sql`create index on emails (created_by)`.execute(db)
-  await sql`create index on emails (changed_by)`.execute(db)
+    )`.execute(db);
+  await sql`create index on emails (created_by)`.execute(db);
+  await sql`create index on emails (changed_by)`.execute(db);
 
   // What was sent to someone later points to a row here, which also keeps the email from being
   // deleted. The name of the maker is copied, so it stays when that person is deleted.
@@ -35,7 +35,7 @@ export async function emails(db: Kysely<unknown>) {
       maker_name text not null,
       created_at timestamptz not null default now(),
       unique (email_id, number)
-    )`.execute(db)
+    )`.execute(db);
 
   // Also for whoever works in the database by hand. Deleting the whole email is possible.
   await sql`
@@ -45,8 +45,8 @@ export async function emails(db: Kysely<unknown>) {
         return old;
       end if;
       raise exception 'A published version of an email never changes.';
-    end $$`.execute(db)
+    end $$`.execute(db);
   await sql`
     create trigger keep_email_version before update or delete on email_versions
-    for each row execute function keep_email_version()`.execute(db)
+    for each row execute function keep_email_version()`.execute(db);
 }

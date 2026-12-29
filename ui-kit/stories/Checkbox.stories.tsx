@@ -1,6 +1,8 @@
-import { Checkbox, Columns, Radios, Stack } from '@vocator/ui-kit'
-import { useState } from 'react'
-import preview from '../.storybook/preview.tsx'
+import { useState } from 'react';
+
+import { Checkbox, Columns, Radios, Stack } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * A yes or no that is saved with the rest of a form.
@@ -12,10 +14,10 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Fields/Checkbox',
   component: Checkbox,
-})
+});
 
 export const Examples = meta.story(function Example() {
-  const [again, setAgain] = useState('always')
+  const [again, setAgain] = useState('always');
   return (
     <Columns>
       <Stack gap="small">
@@ -33,5 +35,5 @@ export const Examples = meta.story(function Example() {
         ]}
       />
     </Columns>
-  )
-})
+  );
+});

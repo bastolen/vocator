@@ -1,4 +1,4 @@
-import { Meta } from '@storybook/addon-docs/blocks'
+import { Meta } from '@storybook/addon-docs/blocks';
 
 <Meta title="Guide/Languages" />
 
@@ -13,16 +13,16 @@ The globe at the top changes the language of the components here. The arrows nex
 Never write a sentence straight into a component or a screen. Put the words of a screen together, and pick them with `useWords`. A plugin does the same and brings its own translations:
 
 ```tsx
-import { Page, useWords } from '@vocator/ui-kit'
+import { Page, useWords } from '@vocator/ui-kit';
 
 const words = {
   en: { title: 'Courses', free: (seats: string) => `${seats} seats free` },
   nl: { title: 'Cursussen', free: (seats: string) => `${seats} plekken vrij` },
-}
+};
 
 export default function CoursesScreen() {
-  const text = useWords(words)
-  return <Page title={text.title}>…</Page>
+  const text = useWords(words);
+  return <Page title={text.title}>…</Page>;
 }
 ```
 
@@ -36,12 +36,12 @@ export default function CoursesScreen() {
 `useLanguage` writes them the way people do in their own country:
 
 ```tsx
-const { date, number } = useLanguage()
+const { date, number } = useLanguage();
 
-date('2027-01-14') // 14 January 2027, or 14 januari 2027
-date(course.start, { dateStyle: 'medium', timeStyle: 'short' })
-number(1204) // 1,204 or 1.204
-number(0.42, { style: 'percent' })
+date('2027-01-14'); // 14 January 2027, or 14 januari 2027
+date(course.start, { dateStyle: 'medium', timeStyle: 'short' });
+number(1204); // 1,204 or 1.204
+number(0.42, { style: 'percent' });
 ```
 
 ## From right to left

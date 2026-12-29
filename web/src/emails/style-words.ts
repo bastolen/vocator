@@ -1,4 +1,4 @@
-import type { CssMistake } from '../../../server/src/email-css.ts'
+import type { CssMistake } from '../../../server/src/email-css.ts';
 
 const en = {
   titles: {
@@ -102,7 +102,7 @@ const en = {
   keepColor: (color: string) => `Keep ${color}`,
   colorFor: (color: string) => `In place of ${color}`,
   useTheme: 'Use this theme',
-}
+};
 
 const nl: typeof en = {
   titles: {
@@ -206,6 +206,6 @@ const nl: typeof en = {
   keepColor: (color) => `${color} houden`,
   colorFor: (color) => `In plaats van ${color}`,
   useTheme: 'Dit thema gebruiken',
-}
+};
 
-export const styleWords = { en, nl }
+export const styleWords = { en, nl };

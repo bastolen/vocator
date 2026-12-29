@@ -1,7 +1,9 @@
-import { FunnelSimpleIcon } from '@phosphor-icons/react'
-import { Button, Checkbox, Explain, Popover, Row, Stack } from '@vocator/ui-kit'
-import { expect, screen } from 'storybook/test'
-import preview from '../.storybook/preview.tsx'
+import { FunnelSimpleIcon } from '@phosphor-icons/react';
+import { expect, screen } from 'storybook/test';
+
+import { Button, Checkbox, Explain, Popover, Row, Stack } from '@vocator/ui-kit';
+
+import preview from '../.storybook/preview.tsx';
 
 /**
  * A small panel next to a button, for one or two fields or an explanation.
@@ -17,7 +19,7 @@ import preview from '../.storybook/preview.tsx'
 const meta = preview.meta({
   title: 'Overlays/Popover',
   component: Popover,
-})
+});
 
 export const Examples = meta.story({
   render: function Example() {
@@ -42,10 +44,10 @@ export const Examples = meta.story({
           The email came back, because the address does not exist or the mailbox is full.
         </Explain>
       </Row>
-    )
+    );
   },
   play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByRole('button', { name: 'Filter' }))
-    await expect(await screen.findByText('Show only')).toBeVisible()
+    await userEvent.click(canvas.getByRole('button', { name: 'Filter' }));
+    await expect(await screen.findByText('Show only')).toBeVisible();
   },
-})
+});

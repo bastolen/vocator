@@ -1,10 +1,11 @@
-import { plural } from '@vocator/ui-kit'
-import type { FuzzyKind } from '../../../server/src/match-kinds.ts'
+import { plural } from '@vocator/ui-kit';
+
+import type { FuzzyKind } from '../../../server/src/match-kinds.ts';
 
 const fuzzy: Record<FuzzyKind, string> = {
   text: 'Capitals, accents, spaces and punctuation do not matter, as in José and jose.',
   phone: 'The way of writing does not matter, as in 06 5550 1234 and +31 6 55501234.',
-}
+};
 
 const en = {
   title: 'Duplicate rules',
@@ -114,7 +115,7 @@ const en = {
   mergeGoneText:
     'One of them is gone, they are merged already, or your role does not let you see both.',
   lookAgain: 'Look again',
-}
+};
 
 const nl: typeof en = {
   title: 'Regels voor dubbele contacten',
@@ -224,6 +225,6 @@ const nl: typeof en = {
   mergeGoneText:
     'Een van de twee is weg, ze zijn al samengevoegd, of je mag ze met je rol niet allebei zien.',
   lookAgain: 'Opnieuw bekijken',
-}
+};
 
-export const duplicateWords = { en, nl }
+export const duplicateWords = { en, nl };

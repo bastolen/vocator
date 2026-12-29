@@ -1,4 +1,7 @@
-import { useApi, useUser } from '@vocator/plugin-kit/screen'
+import { useRef, useState, type ReactNode } from 'react';
+import { useSearchParams } from 'react-router';
+
+import { useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Button,
   Content,
@@ -10,78 +13,94 @@ import {
   TextLink,
   useLanguage,
   useWords,
-} from '@vocator/ui-kit'
-import { useRef, useState, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
-import type { CampaignStep } from '../../../server/src/campaign-content.ts'
-import { allSteps } from '../../../server/src/campaign-paths.ts'
-import type { CampaignResults, PersonRun, RunPerson } from '../../../server/src/campaign-results.ts'
-import { ContactChoice } from '../contacts/contact-choice.tsx'
-import type { Run } from '../contacts/use-timeline.ts'
-import { words } from '../words.ts'
-import { useCampaign } from './context.ts'
-import { moment } from './live.tsx'
-import { resultWords } from './results-words.ts'
-import { RunSteps, runState } from './run-steps.tsx'
-import { describe, pathTitles, useStepKinds } from './steps.tsx'
-import { campaignWords } from './words.ts'
+} from '@vocator/ui-kit';
 
-const periods = ['7', '30', 'all'] as const
-type Days = (typeof periods)[number]
-const pageSize = 25
+import type { CampaignStep } from '../../../server/src/campaign-content.ts';
+import { allSteps } from '../../../server/src/campaign-paths.ts';
+import type {
+  CampaignResults,
+  PersonRun,
+  RunPerson,
+} from '../../../server/src/campaign-results.ts';
+import { ContactChoice } from '../contacts/contact-choice.tsx';
+import type { Run } from '../contacts/use-timeline.ts';
+import { words } from '../words.ts';
+import { useCampaign } from './context.ts';
+import { moment } from './live.tsx';
+import { resultWords } from './results-words.ts';
+import { RunSteps, runState } from './run-steps.tsx';
+import { describe, pathTitles, useStepKinds } from './steps.tsx';
+import { campaignWords } from './words.ts';
+
+const periods = ['7', '30', 'all'] as const;
+type Days = (typeof periods)[number];
+const pageSize = 25;
 
 /** As the browser gets it. */
 type Person = Omit<RunPerson, 'startedAt' | 'endedAt' | 'since' | 'dueAt' | 'fullUntil'> &
   Record<'startedAt' | 'since', string> &
-  Record<'endedAt' | 'dueAt' | 'fullUntil', string | null>
+  Record<'endedAt' | 'dueAt' | 'fullUntil', string | null>;
 type WayOf = Run &
-  Pick<PersonRun, 'id' | 'step'> & { startedAt: string } & Record<'dueAt' | 'fullUntil', string | null>
+  Pick<PersonRun, 'id' | 'step'> & { startedAt: string } & Record<
+    'dueAt' | 'fullUntil',
+    string | null
+  >;
 
 /** Keeps what is there while other numbers load, so the page does not jump. */
 function useSteady<T>(path: string) {
-  const answer = useApi<T>(path)
-  const before = useRef<T>(undefined)
-  if (answer.data) before.current = answer.data
-  const data = answer.data ?? (answer.error ? undefined : before.current)
-  return { ...answer, data, ...(data && { state: 'ready' as const }) }
+  const answer = useApi<T>(path);
+  const before = useRef<T>(undefined);
+  if (answer.data) {
+    before.current = answer.data;
+  }
+  const data = answer.data ?? (answer.error ? undefined : before.current);
+  return { ...answer, data, ...(data && { state: 'ready' as const }) };
 }
 
 /** What someone chose is in the address, so Back and a reload keep it. */
 export function usePeriod() {
-  const [search, setSearch] = useSearchParams()
-  const days = periods.find((one) => one === search.get('days')) ?? 'all'
+  const [search, setSearch] = useSearchParams();
+  const days = periods.find((one) => one === search.get('days')) ?? 'all';
   const setDays = (days: Days) =>
-    setSearch((now) => ({ ...Object.fromEntries(now), days }), { replace: true })
-  return { days, setDays }
+    setSearch((now) => ({ ...Object.fromEntries(now), days }), { replace: true });
+  return { days, setDays };
 }
 
 export const useResults = (id: string, version: number, days: Days) =>
-  useSteady<CampaignResults>(`/campaigns/${id}/results?version=${version}&days=${days}`)
+  useSteady<CampaignResults>(`/campaigns/${id}/results?version=${version}&days=${days}`);
 
 /** What came of a step, in a few words. */
 export function useSayResult(results?: CampaignResults) {
-  const text = useWords(resultWords)
-  const { number } = useLanguage()
-  const part = (count: number, of: number) => number(count / of, { style: 'percent' })
+  const text = useWords(resultWords);
+  const { number } = useLanguage();
+  const part = (count: number, of: number) => number(count / of, { style: 'percent' });
   return ({ id, type }: Pick<CampaignStep, 'id' | 'type'>) => {
-    if (!results) return
-    const step = results.steps[id]
-    const email = results.emails[id]
-    // A wait says how many are there now, because that is what it is for.
-    if (type === 'wait' || type === 'until') return text.waiting(number(step?.waiting ?? 0))
-    if (type === 'email' && email?.sent) {
-      const { sent, followsOpens, opened, followsClicks, clicked } = email
-      if (followsOpens) return text.opened(part(opened, followsOpens))
-      if (followsClicks) return text.clicked(part(clicked, followsClicks))
-      return text.sent(number(sent))
+    if (!results) {
+      return;
     }
-    return text.done(step?.done ?? 0, number(step?.done ?? 0))
-  }
+    const step = results.steps[id];
+    const email = results.emails[id];
+    // A wait says how many are there now, because that is what it is for.
+    if (type === 'wait' || type === 'until') {
+      return text.waiting(number(step?.waiting ?? 0));
+    }
+    if (type === 'email' && email?.sent) {
+      const { sent, followsOpens, opened, followsClicks, clicked } = email;
+      if (followsOpens) {
+        return text.opened(part(opened, followsOpens));
+      }
+      if (followsClicks) {
+        return text.clicked(part(clicked, followsClicks));
+      }
+      return text.sent(number(sent));
+    }
+    return text.done(step?.done ?? 0, number(step?.done ?? 0));
+  };
 }
 
 export function PeriodChoice() {
-  const text = useWords(resultWords)
-  const { days, setDays } = usePeriod()
+  const text = useWords(resultWords);
+  const { days, setDays } = usePeriod();
   return (
     <Segmented<Days>
       label={text.period}
@@ -89,13 +108,13 @@ export function PeriodChoice() {
       value={days}
       onChange={setDays}
     />
-  )
+  );
 }
 
 const nothing: CampaignResults['steps'][string] = {
   ...{ done: 0, waiting: 0, full: 0, failed: 0 },
   paths: {},
-}
+};
 
 /** The numbers of a step and who waits there, above its settings. */
 export function StepResults({
@@ -104,21 +123,21 @@ export function StepResults({
   step,
   results,
 }: {
-  id: string
-  version: number
-  step: CampaignStep
-  results: CampaignResults
+  id: string;
+  version: number;
+  step: CampaignStep;
+  results: CampaignResults;
 }) {
-  const text = useWords(resultWords)
-  const { number } = useLanguage()
-  const { may } = useUser()
-  const { days } = usePeriod()
-  const { done, waiting, full, failed, paths } = results.steps[step.id] ?? nothing
-  const email = results.emails[step.id]
-  const { tools } = useCampaign()
-  const kinds = useStepKinds()
-  const own = useWords(campaignWords)
-  const names = text.numbers
+  const text = useWords(resultWords);
+  const { number } = useLanguage();
+  const { may } = useUser();
+  const { days } = usePeriod();
+  const { done, waiting, full, failed, paths } = results.steps[step.id] ?? nothing;
+  const email = results.emails[step.id];
+  const { tools } = useCampaign();
+  const kinds = useStepKinds();
+  const own = useWords(campaignWords);
+  const names = text.numbers;
   const shown: { name: string; count: number }[] = [
     ...(email
       ? [
@@ -137,7 +156,7 @@ export function StepResults({
     ...(waiting > full ? [{ name: names.waiting, count: waiting - full }] : []),
     ...(full ? [{ name: names.full, count: full }] : []),
     ...(failed ? [{ name: names.failed, count: failed }] : []),
-  ]
+  ];
   return (
     <section aria-label={text.results} className="flex flex-col gap-5">
       <dl className="grid grid-cols-2 gap-x-5 gap-y-4 rounded-control p-4 shadow-[0_0_0_1px_var(--color-edge)] forced-colors:border">
@@ -161,31 +180,31 @@ export function StepResults({
         </div>
       )}
     </section>
-  )
+  );
 }
 
 const isAhead = (moment: string | null): moment is string =>
-  moment !== null && Date.parse(moment) > Date.now()
+  moment !== null && Date.parse(moment) > Date.now();
 
 /** Until when someone waits, and since when. */
 function Until({ person }: { person: Person }) {
-  const text = useWords(resultWords)
-  const { date } = useLanguage()
-  const short = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } as const
-  const { failed, fullUntil, dueAt, since } = person
+  const text = useWords(resultWords);
+  const { date } = useLanguage();
+  const short = { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' } as const;
+  const { failed, fullUntil, dueAt, since } = person;
   const until = failed
     ? text.stuck
     : isAhead(fullUntil)
       ? text.fullUntil(date(fullUntil, short))
       : isAhead(dueAt)
         ? text.until(date(dueAt, short))
-        : text.soon
+        : text.soon;
   return (
     <>
       <span className="block">{until}</span>
       <span className="block">{text.since(date(since, short))}</span>
     </>
-  )
+  );
 }
 
 /** A list of people that gets longer when someone asks. */
@@ -194,15 +213,15 @@ function People({
   empty,
   say,
 }: {
-  path: string
-  empty: ReactNode
-  say: (person: Person) => ReactNode
+  path: string;
+  empty: ReactNode;
+  say: (person: Person) => ReactNode;
 }) {
-  const text = useWords(resultWords)
-  const own = useWords(campaignWords)
-  const { may } = useUser()
-  const [limit, setLimit] = useState(pageSize)
-  const answer = useSteady<{ people: Person[]; more: boolean }>(`${path}&limit=${limit}`)
+  const text = useWords(resultWords);
+  const own = useWords(campaignWords);
+  const { may } = useUser();
+  const [limit, setLimit] = useState(pageSize);
+  const answer = useSteady<{ people: Person[]; more: boolean }>(`${path}&limit=${limit}`);
   return (
     <Content {...answer} kind="list">
       {({ people, more }) =>
@@ -210,7 +229,7 @@ function People({
           <div className="flex flex-col gap-3">
             <List>
               {people.map((person) => {
-                const { run, contact, entry } = person
+                const { run, contact, entry } = person;
                 return (
                   <ListItem
                     key={run}
@@ -231,7 +250,7 @@ function People({
                     }
                     detail={say(person)}
                   />
-                )
+                );
               })}
             </List>
             {more && (
@@ -250,27 +269,31 @@ function People({
         )
       }
     </Content>
-  )
+  );
 }
 
 const useTitles = (steps: CampaignStep[]) => {
-  const own = useWords(campaignWords)
-  const { tools } = useCampaign()
-  const kinds = useStepKinds()
+  const own = useWords(campaignWords);
+  const { tools } = useCampaign();
+  const kinds = useStepKinds();
   return (id: string) => {
-    const step = allSteps(steps).find((step) => step.id === id)
-    if (!step) return own.goneStep
+    const step = allSteps(steps).find((step) => step.id === id);
+    if (!step) {
+      return own.goneStep;
+    }
     // An email and a split on that email have the same name, so it says what kind of step it is.
-    const { kind, title } = describe(step, kinds, tools, own.email)
-    return kind === title ? title : `${kind} \u2068${title}\u2069`
-  }
-}
+    const { kind, title } = describe(step, kinds, tools, own.email);
+    return kind === title ? title : `${kind} \u2068${title}\u2069`;
+  };
+};
 
-const Close = ({ onClose }: { onClose: () => void }) => (
-  <Button type="button" kind="second" onClick={onClose}>
-    {useWords(words).close}
-  </Button>
-)
+function Close({ onClose }: { onClose: () => void }) {
+  return (
+    <Button type="button" kind="second" onClick={onClose}>
+      {useWords(words).close}
+    </Button>
+  );
+}
 
 /** Who went through a version, or who is in it now. */
 export function PeopleDialog({
@@ -280,18 +303,18 @@ export function PeopleDialog({
   now: isNow,
   onClose,
 }: {
-  id: string
-  version: number
-  steps: CampaignStep[]
-  now: boolean
-  onClose: () => void
+  id: string;
+  version: number;
+  steps: CampaignStep[];
+  now: boolean;
+  onClose: () => void;
 }) {
-  const text = useWords(resultWords)
-  const own = useWords(campaignWords)
-  const { date } = useLanguage()
-  const { days } = usePeriod()
-  const titleOf = useTitles(steps)
-  const [only, setOnly] = useState<'all' | 'now'>(isNow ? 'now' : 'all')
+  const text = useWords(resultWords);
+  const own = useWords(campaignWords);
+  const { date } = useLanguage();
+  const { days } = usePeriod();
+  const titleOf = useTitles(steps);
+  const [only, setOnly] = useState<'all' | 'now'>(isNow ? 'now' : 'all');
   return (
     <Dialog
       open
@@ -330,13 +353,13 @@ export function PeopleDialog({
         />
       </div>
     </Dialog>
-  )
+  );
 }
 
 /** Finds someone, and shows which way each of their runs took. */
 export function FindPerson({ id, onClose }: { id: string; onClose: () => void }) {
-  const text = useWords(resultWords)
-  const [contact, setContact] = useState<{ id: string; name: string }>()
+  const text = useWords(resultWords);
+  const [contact, setContact] = useState<{ id: string; name: string }>();
   return (
     <Dialog
       open
@@ -356,21 +379,21 @@ export function FindPerson({ id, onClose }: { id: string; onClose: () => void })
         {contact && <Runs key={contact.id} path={`/campaigns/${id}/people/${contact.id}`} />}
       </div>
     </Dialog>
-  )
+  );
 }
 
 function Runs({ path }: { path: string }) {
-  const text = useWords(resultWords)
-  const own = useWords(campaignWords)
-  const { number, date } = useLanguage()
-  const answer = useApi<WayOf[]>(path)
+  const text = useWords(resultWords);
+  const own = useWords(campaignWords);
+  const { number, date } = useLanguage();
+  const answer = useApi<WayOf[]>(path);
   return (
     <Content {...answer} empty={<p className="text-text-muted">{text.noRuns}</p>}>
       {(runs) => (
         <div className="flex flex-col gap-7">
           {runs.map((run) => {
-            const title = text.run(own.version(number(run.version)), date(run.startedAt, moment))
-            const { dueAt, fullUntil, failed } = run
+            const title = text.run(own.version(number(run.version)), date(run.startedAt, moment));
+            const { dueAt, fullUntil, failed } = run;
             return (
               <section key={run.id} aria-label={title}>
                 <h3 className="font-semibold">{title}</h3>
@@ -390,12 +413,12 @@ function Runs({ path }: { path: string }) {
                 </p>
                 <RunSteps run={run} />
               </section>
-            )
+            );
           })}
         </div>
       )}
     </Content>
-  )
+  );
 }
 
 /** How many runs left, why, and after which step. */
@@ -404,15 +427,15 @@ export function LeftDialog({
   steps,
   onClose,
 }: {
-  results: CampaignResults
-  steps: CampaignStep[]
-  onClose: () => void
+  results: CampaignResults;
+  steps: CampaignStep[];
+  onClose: () => void;
 }) {
-  const text = useWords(resultWords)
-  const own = useWords(campaignWords)
-  const { number } = useLanguage()
-  const titleOf = useTitles(steps)
-  const { left, atEnd } = results
+  const text = useWords(resultWords);
+  const own = useWords(campaignWords);
+  const { number } = useLanguage();
+  const titleOf = useTitles(steps);
+  const { left, atEnd } = results;
   return (
     <Dialog
       open
@@ -439,5 +462,5 @@ export function LeftDialog({
         <p className="mt-4 text-small text-text-muted">{text.atEnd(atEnd, number(atEnd))}</p>
       )}
     </Dialog>
-  )
+  );
 }

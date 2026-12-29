@@ -27,9 +27,9 @@ edit campaigns can still move or remove a step that is in one.
 ## On the canvas
 
 ```tsx title="src/screen.tsx"
-import { GraduationCapIcon } from '@phosphor-icons/react'
-import type { CampaignStepScreen } from '@vocator/plugin-kit/screen'
-import { Field } from '@vocator/ui-kit'
+import { GraduationCapIcon } from '@phosphor-icons/react';
+import type { CampaignStepScreen } from '@vocator/plugin-kit/screen';
+import { Field } from '@vocator/ui-kit';
 
 const enroll: CampaignStepScreen<{ course: string }> = {
   icon: GraduationCapIcon,
@@ -42,27 +42,27 @@ const enroll: CampaignStepScreen<{ course: string }> = {
       onChange={({ target }) => onChange({ course: target.value })}
     />
   ),
-}
+};
 
-export const campaignSteps = { enroll }
+export const campaignSteps = { enroll };
 ```
 
-| Part | What it is for |
-| --- | --- |
-| `icon` | An icon from [Phosphor](https://phosphoricons.com) |
-| `start` | The settings of a new step. They can be anything that fits in JSON, up to 50,000 characters |
-| `look` | `tile` for a small step that does nothing for a person itself, such as waiting. Otherwise leave it out |
-| `paths` | For a step that splits, see [Paths](#paths) |
-| `title` | What the step is called until someone gives it a name |
-| `Settings` | The fields next to the canvas. Leave it out when there is nothing to choose |
+| Part       | What it is for                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------ |
+| `icon`     | An icon from [Phosphor](https://phosphoricons.com)                                                     |
+| `start`    | The settings of a new step. They can be anything that fits in JSON, up to 50,000 characters            |
+| `look`     | `tile` for a small step that does nothing for a person itself, such as waiting. Otherwise leave it out |
+| `paths`    | For a step that splits, see [Paths](#paths)                                                            |
+| `title`    | What the step is called until someone gives it a name                                                  |
+| `Settings` | The fields next to the canvas. Leave it out when there is nothing to choose                            |
 
 `title`, `paths` and `Settings` also get `tools`:
 
-| Part | What it is for |
-| --- | --- |
-| `fields` | What the step can use, with an `id`, a `title` and a `type`: what came with the start, such as `entry:course` for an answer of the form, and the fields of the contact, such as `contact:city` |
-| `emails` | Every email, with its `id`, its `name` and whether it is `published` |
-| `language`, `locale` | The language of the person, and how they write dates and numbers |
+| Part                 | What it is for                                                                                                                                                                                 |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fields`             | What the step can use, with an `id`, a `title` and a `type`: what came with the start, such as `entry:course` for an answer of the form, and the fields of the contact, such as `contact:city` |
+| `emails`             | Every email, with its `id`, its `name` and whether it is `published`                                                                                                                           |
+| `language`, `locale` | The language of the person, and how they write dates and numbers                                                                                                                               |
 
 ## On the server
 
@@ -73,20 +73,20 @@ const plugin: ServerPlugin = ({ addCampaignStep }) => {
     findProblems: ({ course }) =>
       course ? [] : [{ text: 'Choose a course.', texts: { nl: 'Kies een cursus.' } }],
     async run({ course }, { contactId, key }) {
-      await courses.enroll({ course, contact: contactId, reference: key })
+      await courses.enroll({ course, contact: contactId, reference: key });
     },
-  })
-}
+  });
+};
 ```
 
-| Part | What it is for |
-| --- | --- |
-| `settings` | Checks what is stored, such as with [Zod](https://zod.dev). It also has to accept a step that is not finished |
-| `run` | What the step does for one contact, see [For a contact](#for-a-contact) |
-| `test` | What the step would do, see [In a test](#in-a-test) |
-| `findProblems` | What someone still has to do. It gets `db` and the same `fields` as on the screen |
-| `paths` | For a step that splits, see [Paths](#paths) |
-| `uses` | The emails, forms, segments, contact fields and other campaigns that the step needs, such as `[{ type: 'email', id }]`. Vocator then warns before someone deletes one |
+| Part           | What it is for                                                                                                                                                        |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settings`     | Checks what is stored, such as with [Zod](https://zod.dev). It also has to accept a step that is not finished                                                         |
+| `run`          | What the step does for one contact, see [For a contact](#for-a-contact)                                                                                               |
+| `test`         | What the step would do, see [In a test](#in-a-test)                                                                                                                   |
+| `findProblems` | What someone still has to do. It gets `db` and the same `fields` as on the screen                                                                                     |
+| `paths`        | For a step that splits, see [Paths](#paths)                                                                                                                           |
+| `uses`         | The emails, forms, segments, contact fields and other campaigns that the step needs, such as `[{ type: 'email', id }]`. Vocator then warns before someone deletes one |
 
 :::caution
 When you change the settings in a new version of your plugin, keep accepting the old ones. They are in campaigns that
@@ -98,13 +98,13 @@ people made before.
 The command [`campaign:run`](../install/commands.md#do-the-steps-of-campaigns) calls `run` when it is the turn of someone.
 It gets the settings and:
 
-| Part | What it is for |
-| --- | --- |
-| `db` | The database |
-| `contactId` | Who it is |
-| `campaign` | The `id` and the `name` of the campaign |
-| `values` | What came with the start, as it was then, such as `entry:course` or `segment:name`. It is empty for someone who was added by hand |
-| `key` | A text that is different for each step of each person |
+| Part        | What it is for                                                                                                                    |
+| ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `db`        | The database                                                                                                                      |
+| `contactId` | Who it is                                                                                                                         |
+| `campaign`  | The `id` and the `name` of the campaign                                                                                           |
+| `values`    | What came with the start, as it was then, such as `entry:course` or `segment:name`. It is empty for someone who was added by hand |
+| `key`       | A text that is different for each step of each person                                                                             |
 
 When `run` throws an error, Vocator tries again later, for a day at most. When a server stops halfway, `run` can happen
 twice for the same person. Give the `key` to another system, so that it does something only once. Without `run`, people go
@@ -120,7 +120,7 @@ const { status, content } = await callSystem({
   method: 'POST',
   headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key },
   content: JSON.stringify({ course }),
-})
+});
 ```
 
 It only sends to the [hosts that an administrator allows](../use/campaigns.md#allowed-hosts), so tell people which host to add. It

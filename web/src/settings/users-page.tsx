@@ -9,8 +9,11 @@ import {
   TrashIcon,
   UserIcon,
   UserPlusIcon,
-} from '@phosphor-icons/react'
-import { api, useApi, useUser } from '@vocator/plugin-kit/screen'
+} from '@phosphor-icons/react';
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+
+import { api, useApi, useUser } from '@vocator/plugin-kit/screen';
 import {
   Avatar,
   Button,
@@ -33,141 +36,144 @@ import {
   useLanguage,
   useWords,
   type MenuItem,
-} from '@vocator/ui-kit'
-import { useState } from 'react'
-import { useNavigate } from 'react-router'
-import { appWords } from '../apps/words.ts'
-import { usePhone } from '../use-phone.ts'
-import { useRoleName } from '../use-role-name.ts'
-import { useQuickTask, useTask } from '../use-task.ts'
-import { useWhen } from '../when.ts'
-import { words } from '../words.ts'
-import { EmailRequests } from './email-requests.tsx'
-import type { Role } from './roles-page.tsx'
+} from '@vocator/ui-kit';
+
+import { appWords } from '../apps/words.ts';
+import { usePhone } from '../use-phone.ts';
+import { useRoleName } from '../use-role-name.ts';
+import { useQuickTask, useTask } from '../use-task.ts';
+import { useWhen } from '../when.ts';
+import { words } from '../words.ts';
+import { EmailRequests } from './email-requests.tsx';
+import type { Role } from './roles-page.tsx';
 
 /** A role that this person may give to others. */
-type GivenRole = Pick<Role, 'id' | 'name' | 'description' | 'admin'>
+type GivenRole = Pick<Role, 'id' | 'name' | 'description' | 'admin'>;
 
 interface User {
-  id: string
-  name: string
-  email: string
-  roleId: string
-  role: string
-  admin: boolean
-  active: boolean
+  id: string;
+  name: string;
+  email: string;
+  roleId: string;
+  role: string;
+  admin: boolean;
+  active: boolean;
   /** Whether they still have to use their invitation. */
-  invited: boolean
-  invitedAt: string | null
-  lastSeenAt: string | null
+  invited: boolean;
+  invitedAt: string | null;
+  lastSeenAt: string | null;
   /** Whether their role leaves room to change them. Never for an administrator, except by another. */
-  mayManage: boolean
+  mayManage: boolean;
   /** Whether they use one besides their password. Only administrators get to know this. */
-  secondStep?: boolean
+  secondStep?: boolean;
 }
 
 interface NewLink {
-  id: string
-  link: string
-  emailed: boolean
+  id: string;
+  link: string;
+  emailed: boolean;
 }
 
 /** What a dialog on this screen is about. */
-type Task = { kind: 'invite' } | { kind: 'change' | 'reset' | 'delete'; user: User }
+type Task = { kind: 'invite' } | { kind: 'change' | 'reset' | 'delete'; user: User };
 
-const firstName = (user: User) => user.name.split(' ')[0]!
+const firstName = (user: User) => user.name.split(' ')[0]!;
 
+/** The users of Vocator, with their role, their access and the links to log in. */
 export function UsersPage({
   canEmail,
   reloadSession,
 }: {
-  canEmail: boolean
-  reloadSession: () => void
+  canEmail: boolean;
+  reloadSession: () => void;
 }) {
-  const text = useWords(words)
-  const phone = usePhone()
-  const users = useApi<User[]>('/users')
-  const roles = useApi<GivenRole[]>('/users/roles').data ?? []
-  const [task, setTask] = useState<Task>()
-  const [link, setLink] = useState<string>()
-  const navigate = useNavigate()
-  const me = useUser()
-  const roleName = useRoleName()
-  const quickly = useQuickTask()
-  const done = () => setTask(undefined)
+  const text = useWords(words);
+  const phone = usePhone();
+  const users = useApi<User[]>('/users');
+  const roles = useApi<GivenRole[]>('/users/roles').data ?? [];
+  const [task, setTask] = useState<Task>();
+  const [link, setLink] = useState<string>();
+  const navigate = useNavigate();
+  const me = useUser();
+  const roleName = useRoleName();
+  const quickly = useQuickTask();
+  const done = () => setTask(undefined);
 
   const put = (user: User, change: Partial<User>, action: string, reason: string) => {
-    const { name, email, roleId, active } = { ...user, ...change }
+    const { name, email, roleId, active } = { ...user, ...change };
     return api(`/users/${user.id}`, {
       method: 'PUT',
       json: { name, email, roleId, active },
       reason: { text: reason, action },
-    })
-  }
+    });
+  };
 
   const changeRole = (user: User, roleId: string) =>
     quickly(async () => {
-      const role = roleName(roles.find(({ id }) => id === roleId)!)
-      const reason = text.reasonRole(firstName(user), role)
-      await put(user, { roleId }, text.changeTheRole, reason)
-      users.reload()
-      toast({ title: text.roleChanged(user.name, role) })
-    })
+      const role = roleName(roles.find(({ id }) => id === roleId)!);
+      const reason = text.reasonRole(firstName(user), role);
+      await put(user, { roleId }, text.changeTheRole, reason);
+      users.reload();
+      toast({ title: text.roleChanged(user.name, role) });
+    });
 
   const switchUser = (user: User, active: boolean) =>
     quickly(async () => {
       const [action, reason] = active
         ? [text.switchOn, text.reasonSwitchOn(user.name)]
-        : [text.switchOff, text.reasonSwitchOff(user.name)]
-      await put(user, { active }, action, reason)
-      users.reload()
-      toast({ title: active ? text.switchedOnNow(user.name) : text.switchedOffNow(user.name) })
-    })
+        : [text.switchOff, text.reasonSwitchOff(user.name)];
+      await put(user, { active }, action, reason);
+      users.reload();
+      toast({ title: active ? text.switchedOnNow(user.name) : text.switchedOffNow(user.name) });
+    });
 
   const makeLink = (user: User, send: boolean) =>
     quickly(async () => {
-      const action = send ? text.sendLink : text.copyLink
-      const reason = { text: text.reasonLink(user.name), action }
-      const made = await api<NewLink>(`/users/${user.id}/link`, { json: { send }, reason })
-      users.reload()
-      if (made.emailed) toast({ title: text.linkSentTo(user.email) })
-      else await passOn(made.link)
-    })
+      const action = send ? text.sendLink : text.copyLink;
+      const reason = { text: text.reasonLink(user.name), action };
+      const made = await api<NewLink>(`/users/${user.id}/link`, { json: { send }, reason });
+      users.reload();
+      if (made.emailed) {
+        toast({ title: text.linkSentTo(user.email) });
+      } else {
+        await passOn(made.link);
+      }
+    });
 
   /** Puts the link on the clipboard. Not every browser allows that, so otherwise it is shown. */
   async function passOn(link: string) {
     try {
-      await navigator.clipboard.writeText(link)
-      toast({ title: text.linkCopied, detail: text.linkWorks })
+      await navigator.clipboard.writeText(link);
+      toast({ title: text.linkCopied, detail: text.linkWorks });
     } catch {
-      setLink(link)
+      setLink(link);
     }
   }
 
-  const canEdit = (user: User) => user.mayManage && me.may('users.edit')
+  const canEdit = (user: User) => user.mayManage && me.may('users.edit');
 
   /** Also someone who may do more, but an administrator only by another. */
-  const canDelete = (user: User) => me.may('users.delete') && (me.admin || !user.admin)
+  const canDelete = (user: User) => me.may('users.delete') && (me.admin || !user.admin);
 
   /** Empty when there is nothing that this person may do. */
   function actions(user: User): MenuItem[] {
     if (user.id === me.id) {
-      const onSelect = () => navigate('/settings/account')
-      return [{ label: text.yourAccount, icon: UserIcon, onSelect }]
+      const onSelect = () => navigate('/settings/account');
+      return [{ label: text.yourAccount, icon: UserIcon, onSelect }];
     }
-    const first: MenuItem[] = []
-    const last: MenuItem[] = []
+    const first: MenuItem[] = [];
+    const last: MenuItem[] = [];
     if (canEdit(user)) {
       first.push({
         label: text.change,
         icon: PencilSimpleIcon,
         onSelect: () => setTask({ kind: 'change', user }),
-      })
+      });
       last.push(
         user.active
           ? { label: text.switchOff, icon: ProhibitIcon, onSelect: () => switchUser(user, false) }
           : { label: text.switchOn, icon: SignInIcon, onSelect: () => switchUser(user, true) },
-      )
+      );
     }
     if (user.active && canEdit(user)) {
       if (canEmail) {
@@ -175,20 +181,20 @@ export function UsersPage({
           label: user.invited ? text.inviteAgain : text.sendPasswordLink,
           icon: EnvelopeSimpleIcon,
           onSelect: () => makeLink(user, true),
-        })
+        });
       }
       first.push({
         label: user.invited ? text.copyLink : text.copyPasswordLink,
         icon: LinkSimpleIcon,
         onSelect: () => makeLink(user, false),
-      })
+      });
     }
     if (me.admin && user.secondStep) {
       first.push({
         label: text.resetStep,
         icon: ShieldSlashIcon,
         onSelect: () => setTask({ kind: 'reset', user }),
-      })
+      });
     }
     if (canDelete(user)) {
       last.push({
@@ -196,12 +202,12 @@ export function UsersPage({
         icon: TrashIcon,
         danger: true,
         onSelect: () => setTask({ kind: 'delete', user }),
-      })
+      });
     }
-    return first.length && last.length ? [...first, 'divider', ...last] : [...first, ...last]
+    return first.length && last.length ? [...first, 'divider', ...last] : [...first, ...last];
   }
 
-  const invite = () => setTask({ kind: 'invite' })
+  const invite = () => setTask({ kind: 'invite' });
   return (
     <Page
       title={text.users}
@@ -224,8 +230,8 @@ export function UsersPage({
       {me.may('users.edit') && (
         <EmailRequests
           onApproved={() => {
-            users.reload()
-            reloadSession()
+            users.reload();
+            reloadSession();
           }}
         />
       )}
@@ -301,8 +307,10 @@ export function UsersPage({
                   hideTitle: true,
                   width: '7%',
                   cell: (user) => {
-                    const items = actions(user)
-                    if (!items.length) return null
+                    const items = actions(user);
+                    if (!items.length) {
+                      return null;
+                    }
                     return (
                       <Menu
                         align="end"
@@ -315,7 +323,7 @@ export function UsersPage({
                           />
                         )}
                       />
-                    )
+                    );
                   },
                 },
               ]}
@@ -343,11 +351,15 @@ export function UsersPage({
           canEmail={canEmail}
           onClose={done}
           onInvited={async ({ link, emailed }, email, send) => {
-            done()
-            users.reload()
-            if (emailed) return void toast({ title: text.invitationSentTo(email) })
-            if (send) toast({ kind: 'wait', title: text.couldNotEmail })
-            await passOn(link)
+            done();
+            users.reload();
+            if (emailed) {
+              return void toast({ title: text.invitationSentTo(email) });
+            }
+            if (send) {
+              toast({ kind: 'wait', title: text.couldNotEmail });
+            }
+            await passOn(link);
           }}
         />
       )}
@@ -357,11 +369,11 @@ export function UsersPage({
           roles={roles}
           onClose={done}
           onSave={async (change) => {
-            await put(task.user, change, text.save, text.reasonChange(task.user.name))
-            done()
-            users.reload()
-            reloadSession()
-            toast({ title: text.saved })
+            await put(task.user, change, text.save, text.reasonChange(task.user.name));
+            done();
+            users.reload();
+            reloadSession();
+            toast({ title: text.saved });
           }}
         />
       )}
@@ -370,9 +382,9 @@ export function UsersPage({
           user={task.user}
           onClose={done}
           onReset={() => {
-            done()
-            users.reload()
-            toast({ title: text.stepReset(task.user.name) })
+            done();
+            users.reload();
+            toast({ title: text.stepReset(task.user.name) });
           }}
         />
       )}
@@ -381,42 +393,46 @@ export function UsersPage({
           user={task.user}
           onClose={done}
           onDeleted={() => {
-            done()
-            users.reload()
-            toast({ title: text.deleted(task.user.name) })
+            done();
+            users.reload();
+            toast({ title: text.deleted(task.user.name) });
           }}
         />
       )}
     </Page>
-  )
+  );
 }
 
 function Access({ user, short }: { user: User; short?: boolean }) {
-  const text = useWords(words)
-  const when = useWhen()
-  if (!user.active) return <Status tone="quiet">{text.switchedOff}</Status>
-  if (!user.invited) return <Status tone="good">{text.canLogIn}</Status>
+  const text = useWords(words);
+  const when = useWhen();
+  if (!user.active) {
+    return <Status tone="quiet">{text.switchedOff}</Status>;
+  }
+  if (!user.invited) {
+    return <Status tone="good">{text.canLogIn}</Status>;
+  }
   return (
     <Status tone="wait">
       {user.invitedAt && !short ? text.invitedOn(when.day(user.invitedAt)) : text.invited}
     </Status>
-  )
+  );
 }
 
 function LastHere({ user, short }: { user: User; short?: boolean }) {
-  const text = useWords(words)
-  const when = useWhen()
+  const text = useWords(words);
+  const when = useWhen();
   return (
     <span className="text-text-muted">
       {user.lastSeenAt ? when.moment(user.lastSeenAt, short) : text.notYet}
     </span>
-  )
+  );
 }
 
 /** On a phone, a row opens the menu with what you can do, if there is anything. */
 function PhoneList({ users, actions }: { users: User[]; actions: (user: User) => MenuItem[] }) {
-  const roleName = useRoleName()
-  const row = 'flex min-h-[75px] w-full items-center gap-3 px-4 py-2 text-start -outline-offset-2'
+  const roleName = useRoleName();
+  const row = 'flex min-h-[75px] w-full items-center gap-3 px-4 py-2 text-start -outline-offset-2';
   const about = (user: User) => (
     <>
       <Avatar name={user.name} size={46} off={!user.active} />
@@ -434,11 +450,11 @@ function PhoneList({ users, actions }: { users: User[]; actions: (user: User) =>
         )}
       </span>
     </>
-  )
+  );
   return (
     <ul className="-mx-4 divide-y divide-line border-y border-line">
       {users.map((user) => {
-        const items = actions(user)
+        const items = actions(user);
         return (
           <li key={user.id}>
             {items.length ? (
@@ -455,10 +471,10 @@ function PhoneList({ users, actions }: { users: User[]; actions: (user: User) =>
               <div className={row}>{about(user)}</div>
             )}
           </li>
-        )
+        );
       })}
     </ul>
-  )
+  );
 }
 
 function InviteDialog({
@@ -467,27 +483,29 @@ function InviteDialog({
   onClose,
   onInvited,
 }: {
-  roles: GivenRole[]
-  canEmail: boolean
-  onClose: () => void
-  onInvited: (made: NewLink, email: string, send: boolean) => void
+  roles: GivenRole[];
+  canEmail: boolean;
+  onClose: () => void;
+  onInvited: (made: NewLink, email: string, send: boolean) => void;
 }) {
-  const text = useWords(words)
-  const roleName = useRoleName()
-  const [email, setEmail] = useState('')
-  const [chosen, setChosen] = useState<string>()
+  const text = useWords(words);
+  const roleName = useRoleName();
+  const [email, setEmail] = useState('');
+  const [chosen, setChosen] = useState<string>();
   // Not the administrator by accident, when there is another role.
-  const roleId = chosen ?? (roles.find(({ admin }) => !admin) ?? roles[0])?.id
-  const { busy, run, problem } = useTask()
+  const roleId = chosen ?? (roles.find(({ admin }) => !admin) ?? roles[0])?.id;
+  const { busy, run, problem } = useTask();
 
   async function invite(send: boolean) {
-    const action = send ? text.sendInvitation : text.copyLink
-    const reason = { text: text.reasonInvite(email), action }
-    let made: NewLink
+    const action = send ? text.sendInvitation : text.copyLink;
+    const reason = { text: text.reasonInvite(email), action };
+    let made: NewLink;
     const work = async () => {
-      made = await api<NewLink>('/users', { json: { email, roleId, send }, reason })
+      made = await api<NewLink>('/users', { json: { email, roleId, send }, reason });
+    };
+    if (await run(work)) {
+      onInvited(made!, email, send);
     }
-    if (await run(work)) onInvited(made!, email, send)
   }
 
   return (
@@ -506,7 +524,9 @@ function InviteDialog({
               icon={LinkSimpleIcon}
               className="sm:me-auto"
               onClick={(event) => {
-                if (event.currentTarget.form!.reportValidity()) void invite(false)
+                if (event.currentTarget.form!.reportValidity()) {
+                  void invite(false);
+                }
               }}
             >
               {text.copyLinkInstead}
@@ -547,7 +567,7 @@ function InviteDialog({
         {canEmail ? text.inviteNote : text.inviteNoteNoEmail}
       </p>
     </Dialog>
-  )
+  );
 }
 
 function ChangeDialog({
@@ -556,17 +576,17 @@ function ChangeDialog({
   onClose,
   onSave,
 }: {
-  user: User
-  roles: GivenRole[]
-  onClose: () => void
-  onSave: (change: Pick<User, 'name' | 'email' | 'roleId'>) => Promise<void>
+  user: User;
+  roles: GivenRole[];
+  onClose: () => void;
+  onSave: (change: Pick<User, 'name' | 'email' | 'roleId'>) => Promise<void>;
 }) {
-  const text = useWords(words)
-  const roleName = useRoleName()
-  const [name, setName] = useState(user.name)
-  const [email, setEmail] = useState(user.email)
-  const [roleId, setRoleId] = useState(user.roleId)
-  const { busy, run, problem } = useTask()
+  const text = useWords(words);
+  const roleName = useRoleName();
+  const [name, setName] = useState(user.name);
+  const [email, setEmail] = useState(user.email);
+  const [roleId, setRoleId] = useState(user.roleId);
+  const { busy, run, problem } = useTask();
   return (
     <Dialog
       large
@@ -610,7 +630,7 @@ function ChangeDialog({
         options={roles.map((role) => ({ value: role.id, label: roleName(role) }))}
       />
     </Dialog>
-  )
+  );
 }
 
 /** For someone who lost their phone and backup codes. */
@@ -619,28 +639,30 @@ function ResetStep({
   onClose,
   onReset,
 }: {
-  user: User
-  onClose: () => void
-  onReset: () => void
+  user: User;
+  onClose: () => void;
+  onReset: () => void;
 }) {
-  const text = useWords(words)
-  const { busy, run, problem } = useTask()
+  const text = useWords(words);
+  const { busy, run, problem } = useTask();
   return (
     <DeleteDialog
       open
       busy={busy}
       onClose={onClose}
       onDelete={async () => {
-        const reason = { text: text.reasonResetStep(user.name), action: text.resetStep }
-        const path = `/users/${user.id}/second-step`
-        if (await run(() => api(path, { method: 'DELETE', reason }))) onReset()
+        const reason = { text: text.reasonResetStep(user.name), action: text.resetStep };
+        const path = `/users/${user.id}/second-step`;
+        if (await run(() => api(path, { method: 'DELETE', reason }))) {
+          onReset();
+        }
       }}
       title={text.resetStepQuestion(user.name)}
       deleteLabel={text.resetStep}
     >
       {problem ?? text.resetStepText(firstName(user))}
     </DeleteDialog>
-  )
+  );
 }
 
 function DeleteUser({
@@ -648,24 +670,26 @@ function DeleteUser({
   onClose,
   onDeleted,
 }: {
-  user: User
-  onClose: () => void
-  onDeleted: () => void
+  user: User;
+  onClose: () => void;
+  onDeleted: () => void;
 }) {
-  const text = useWords(words)
-  const own = useWords(appWords)
-  const { locale } = useLanguage()
-  const { busy, run, problem } = useTask()
-  const apps = useApi<{ id: string; name: string }[]>(`/users/${user.id}/apps`).data ?? []
-  const names = new Intl.ListFormat(locale).format(apps.map(({ name }) => `\u2068${name}\u2069`))
+  const text = useWords(words);
+  const own = useWords(appWords);
+  const { locale } = useLanguage();
+  const { busy, run, problem } = useTask();
+  const apps = useApi<{ id: string; name: string }[]>(`/users/${user.id}/apps`).data ?? [];
+  const names = new Intl.ListFormat(locale).format(apps.map(({ name }) => `\u2068${name}\u2069`));
   return (
     <DeleteDialog
       open
       busy={busy}
       onClose={onClose}
       onDelete={async () => {
-        const reason = { text: text.reasonDelete(user.name), action: text.delete }
-        if (await run(() => api(`/users/${user.id}`, { method: 'DELETE', reason }))) onDeleted()
+        const reason = { text: text.reasonDelete(user.name), action: text.delete };
+        if (await run(() => api(`/users/${user.id}`, { method: 'DELETE', reason }))) {
+          onDeleted();
+        }
       }}
       title={text.deleteQuestion(user.name)}
       deleteLabel={text.deleteUser}
@@ -678,5 +702,5 @@ function DeleteUser({
           .filter(Boolean)
           .join(' ')}
     </DeleteDialog>
-  )
+  );
 }
